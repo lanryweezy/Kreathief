@@ -32,7 +32,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4"
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-modal flex items-center justify-center p-4"
           onClick={onClose}
         >
           <motion.div
@@ -45,7 +45,11 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
           >
             <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06]">
               <h3 className="text-base font-bold text-white">Help & Support</h3>
-              <button onClick={onClose} aria-label="Close help modal" className="text-white/40 hover:text-white transition-colors">
+              <button
+                onClick={onClose}
+                aria-label="Close help modal"
+                className="text-white/40 hover:text-white transition-colors"
+              >
                 <Icons.X className="w-5 h-5" />
               </button>
             </div>

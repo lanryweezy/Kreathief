@@ -7,9 +7,10 @@ import { createProjectSlice, ProjectSlice } from './slices/projectSlice';
 import { createHistorySlice, HistorySlice } from './slices/historySlice';
 import { createAISlice, AISlice } from './slices/aiSlice';
 import { createBrandSlice, BrandSlice } from './slices/brandSlice';
-import { createAgentSlice, AgentSlice } from './slices/agentSlice';
+import { createAgentSlice } from './slices/agentSlice';
+import { createAIAssistantSlice } from './slices/aiAssistantSlice';
+import { createUnifiedAISlice, UnifiedAISlice } from './slices/unifiedAiSlice';
 import { createCollaborationSlice, CollaborationSlice } from './slices/collaborationSlice';
-import { createAIAssistantSlice, AIAssistantSlice } from './slices/aiAssistantSlice';
 import { createIntentSlice, IntentSlice } from './slices/intentSlice';
 import { DEFAULT_CANVAS_FILTERS, DEFAULT_CANVAS_SIZE } from './slices/canvasSlice';
 import { DEFAULT_BRAND_KITS } from '../config/defaultBrandKits';
@@ -25,9 +26,8 @@ export type StoreState = UISlice &
   HistorySlice &
   AISlice &
   BrandSlice &
-  AgentSlice &
+  UnifiedAISlice &
   CollaborationSlice &
-  AIAssistantSlice &
   IntentSlice & {
     reset: () => void;
   };
@@ -42,14 +42,23 @@ export const useStore = create<StoreState>()((set, get, store) => ({
   ...createHistorySlice(set, get, store),
   ...createAISlice(set, get, store),
   ...createBrandSlice(set, get, store),
-  ...createAgentSlice(set, get, store),
+  ...createUnifiedAISlice(set, get, createAgentSlice(set, get, store), createAIAssistantSlice(set, get, store)),
   ...createCollaborationSlice(set, get, store),
-  ...createAIAssistantSlice(set, get, store),
   ...createIntentSlice(set, get, store),
 
   // Common action to reset the store completely
   reset: () => {
     get().stopAutoSave?.();
+    const existingUploads = get().uploads || [];
+    for (const url of existingUploads) {
+      if (typeof url === 'string' && url.startsWith('blob:')) {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // Ignore invalid blob URL
+        }
+      }
+    }
     set({
       // UI Slice
       activeTab: 'TEMPLATES' as NavTab,

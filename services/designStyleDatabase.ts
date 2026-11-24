@@ -2298,6 +2298,77 @@ export function classifyStyleFromPrompt(prompt: string): string | null {
 }
 
 /**
+ * Rank the 65+ design styles against a user prompt so the AI Strategy & Blueprint
+ * agents can draw from a 65+ style vocabulary tailored to what the user wants to see.
+ */
+export function rankStylesForPrompt(prompt: string, limit = 8): DesignStyleEntry[] {
+  const p = (prompt || '').toLowerCase();
+  const tokens = p
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3);
+
+  const allStyles = Object.values(DESIGN_STYLE_DATABASE);
+
+  const scored = allStyles.map((entry, idx) => {
+    let score = 0;
+    for (const kw of entry.keywords) {
+      const k = kw.toLowerCase();
+      if (p.includes(k)) {
+        score += k.length * 3;
+      } else if (tokens.some((t) => k.includes(t) || t.includes(k))) {
+        score += 4;
+      }
+    }
+    for (const bf of entry.bestFor) {
+      const b = bf.toLowerCase();
+      if (p.includes(b)) {
+        score += b.length * 2.5;
+      } else if (tokens.some((t) => b.includes(t))) {
+        score += 3;
+      }
+    }
+    for (const m of entry.mood) {
+      const moodLower = m.toLowerCase();
+      if (p.includes(moodLower) || tokens.includes(moodLower)) {
+        score += 5;
+      }
+    }
+    if (p.includes(entry.name.toLowerCase())) {
+      score += 25;
+    }
+    return { entry, score, idx };
+  });
+
+  scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx));
+
+  // Pick top matches while ensuring category diversity when scores are tied/low
+  const selected: DesignStyleEntry[] = [];
+  const usedCategories = new Set<string>();
+
+  for (const item of scored) {
+    if (selected.length >= limit) {
+      break;
+    }
+    if (item.score > 0 || !usedCategories.has(item.entry.category)) {
+      selected.push(item.entry);
+      usedCategories.add(item.entry.category);
+    }
+  }
+
+  for (const item of scored) {
+    if (selected.length >= limit) {
+      break;
+    }
+    if (!selected.includes(item.entry)) {
+      selected.push(item.entry);
+    }
+  }
+
+  return selected;
+}
+
+/**
  * Get all style categories with their styles
  */
 export function getStyleCategoriesWithEntries(): Array<{

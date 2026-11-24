@@ -1,9 +1,10 @@
-import { 
-  CreativeBrief, 
-  IntentParsingResult, 
+import {
+  CreativeBrief,
+  IntentParsingResult,
   BriefClarificationQuestion,
-  CreativeBriefDimensions
+  CreativeBriefDimensions,
 } from '../types/brief';
+import { rankStylesForPrompt } from './designStyleDatabase';
 
 export type ClarificationKey =
   | 'subject'
@@ -21,8 +22,55 @@ export interface ClarificationContext {
   hasExistingDesign: boolean;
   canvasSize?: { width: number; height: number };
   hasBrandKit?: boolean;
+  brandName?: string;
+  brandPalette?: string[];
+  hasStyleReference?: boolean;
+  styleReferenceName?: string;
   designWeaknesses?: string[];
   sessionAnswers?: Record<string, string>;
+  projectId?: string;
+}
+
+export type PromptVaguenessLevel =
+  | 1 // Level 1 — Clear instructions -> Execute
+  | 2 // Level 2 — Slightly incomplete -> Infer / Inspect
+  | 3 // Level 3 — Broad creative instruction -> Offer directions
+  | 4 // Level 4 — Missing essential information -> Clarify
+  | 5 // Level 5 — Subjective creative direction -> Explore visual directions
+  | 6 // Level 6 — Conflicting instructions -> Resolve
+  | 7; // Level 7 — High-impact or destructive operation -> Confirm
+
+export type ResponseStrategy = 'execute' | 'assume' | 'explore' | 'clarify' | 'confirm';
+
+export type QuestionInteractionType =
+  | 'single_choice'
+  | 'multi_choice'
+  | 'visual_board'
+  | 'text_answer'
+  | 'reference_upload'
+  | 'color_picker'
+  | 'range_control'
+  | 'brand_selector'
+  | 'format_selector'
+  | 'approval_card';
+
+export interface CreativeBriefMemory {
+  project_id: string;
+  objective: string;
+  brand?: {
+    name: string;
+    identity_source: 'user_explicit' | 'brand_library' | 'inferred';
+  };
+  audience?: string;
+  creative_direction?: string;
+  palette: string[];
+  deliverables: string[];
+  dimensions: { width: number; height: number };
+  references: string[];
+  assumptions: Assumption[];
+  unresolved_questions: string[];
+  user_approved: string[];
+  revision_history: Array<{ timestamp: number; field: string; value: string }>;
 }
 
 export interface DesignBrief {
@@ -33,6 +81,7 @@ export interface DesignBrief {
   callToAction?: string;
   channel?: string;
   confidence?: Record<string, number>;
+  memory?: CreativeBriefMemory;
   [key: string]: any;
 }
 
@@ -40,6 +89,10 @@ export interface ClarificationQuestion {
   requirementKey: ClarificationKey;
   question: string;
   options: string[];
+  optionSwatches?: Record<string, string[]>;
+  optionDescriptions?: Record<string, string>;
+  interactionType?: QuestionInteractionType;
+  rangeConfig?: { min: number; max: number; step?: number; unit?: string; defaultValue?: number };
   suggestedDefault?: string;
   allowFreeText?: boolean;
 }
@@ -48,7 +101,7 @@ export interface Assumption {
   id: string;
   category: string;
   statement: string;
-  source: 'user_explicit' | 'system_default' | 'inferred';
+  source: 'user_explicit' | 'system_default' | 'inferred' | 'reference_extracted';
   reversible: boolean;
   userConfirmed: boolean;
 }
@@ -56,6 +109,8 @@ export interface Assumption {
 export interface ClarificationResult {
   status: 'ready' | 'ready_with_assumptions' | 'needs_questions';
   executionMode: 'direct' | 'require_clarification' | 'ask_targeted_questions';
+  vaguenessLevel?: PromptVaguenessLevel;
+  responseStrategy?: ResponseStrategy;
   nextAction?: 'generate' | 'clarify';
   confidence: number;
   brief: DesignBrief;
@@ -102,10 +157,16 @@ export function describeAssumptions(assumptions: Assumption[]): string[] {
 export function briefToPrompt(prompt: string, brief: DesignBrief): string {
   const parts = [
     `Design brief (from user request): ${prompt}`,
-    `Subject: ${brief.subject || 'Not specified'}`,
+    `Subject: ${brief.subject || prompt || 'Not specified'}`,
     `Format: ${brief.format || 'Standard'}`,
     `Audience: ${brief.audience || 'General'}`,
   ];
+  if (brief.designDirection) {
+    parts.push(`Design Direction: ${brief.designDirection}`);
+  }
+  if (brief.headline) {
+    parts.push(`Headline Direction: ${brief.headline}`);
+  }
   if (brief.tone && brief.tone.length > 0) {
     parts.push(`Tone: ${brief.tone.join(', ')}`);
   }
@@ -113,6 +174,160 @@ export function briefToPrompt(prompt: string, brief: DesignBrief): string {
     parts.push(`Call to Action: ${brief.callToAction}`);
   }
   return parts.join('\n');
+}
+
+/**
+ * Classifies a prompt into one of the 7 vagueness levels and maps it to its response strategy:
+ * - Level 1: Clear instructions -> execute
+ * - Level 2: Slightly incomplete (on existing design) -> assume / inspect
+ * - Level 3: Broad creative instruction -> clarify / offer directions
+ * - Level 4: Missing essential information -> clarify
+ * - Level 5: Subjective creative direction -> explore visual directions
+ * - Level 6: Conflicting instructions -> clarify / resolve
+ * - Level 7: High-impact or destructive operation -> confirm
+ */
+export function classifyPromptVaguenessLevel(
+  prompt: string,
+  context: ClarificationContext = { hasExistingDesign: false }
+): { level: PromptVaguenessLevel; strategy: ResponseStrategy } {
+  const raw = (prompt || '').trim();
+  const lower = raw.toLowerCase();
+
+  // Level 7 — High-impact or destructive operation
+  if (
+    /\b(change\s+everything|replace\s+all|delete\s+all|wipe\s+(?:the\s+)?canvas|start\s+from\s+scratch|clear\s+everything|overwrite\s+project)\b/i.test(
+      lower
+    )
+  ) {
+    return { level: 7, strategy: 'confirm' };
+  }
+
+  // Level 6 — Conflicting instructions
+  if (
+    /\b(playful,?\s+but\s+corporate|corporate,?\s+but\s+playful|cheap,?\s+but\s+luxury|minimal,?\s+but\s+(?:dense|fill\s+every|cluttered)|dark,?\s+but\s+bright\s+white)\b/i.test(
+      lower
+    )
+  ) {
+    return { level: 6, strategy: 'clarify' };
+  }
+
+  // Level 5 — Subjective creative direction / creative discovery
+  if (
+    /^(?:make\s+(?:me\s+)?something\s+(?:beautiful|extraordinary|amazing|cool|stunning|unique)|i\s+don'?t\s+know\s+what\s+i\s+want|surprise\s+me\s+with\s+something|inspire\s+me)$/i.test(
+      lower
+    )
+  ) {
+    return { level: 5, strategy: 'explore' };
+  }
+
+  // Level 2 — Slightly incomplete refinement on an existing design
+  if (
+    context.hasExistingDesign &&
+    /^(?:make\s+(?:it|this(?:\s+poster|\s+flyer|\s+design)?)\s+(?:better|more\s+professional|cleaner|pop|modern)|improve\s+(?:it|this)|fix\s+(?:it|this)|polish\s+this|make\s+this\s+look\s+good)\b/i.test(
+      lower
+    )
+  ) {
+    return { level: 2, strategy: 'clarify' };
+  }
+
+  // Level 4 — Missing essential information (bare deliverable with no subject, e.g. "Make me a poster", "Design an invitation", "Create a logo", "Design an Instagram post")
+  if (
+    /^(?:make|create|design|build|generate)\s+(?:me\s+)?(?:a|an)\s+(?:poster|flyer|invitation|invite|logo|instagram\s+post|social\s+media\s+post|banner|ad|advertisement|card|brochure)\.?$/i.test(
+      lower
+    )
+  ) {
+    return { level: 4, strategy: 'clarify' };
+  }
+
+  // Level 3 — Broad creative instruction ("Create a poster for my business", "Create a campaign for my new product")
+  if (
+    /\b(for\s+my\s+business|for\s+our\s+app|for\s+my\s+new\s+product|for\s+my\s+company|for\s+an\s+event|i\s+need\s+something\s+for\s+my\s+business)\b/i.test(
+      lower
+    )
+  ) {
+    return { level: 3, strategy: 'clarify' };
+  }
+
+  // Level 1 — Clear instruction
+  return { level: 1, strategy: 'execute' };
+}
+
+/**
+ * Builds or updates the structured CreativeBriefMemory object for the active project,
+ * strictly separating user-provided facts, reference-extracted signals, AI assumptions,
+ * user-approved decisions, and unresolved questions.
+ */
+export function buildCreativeBriefMemory(
+  prompt: string,
+  brief: DesignBrief,
+  context: ClarificationContext,
+  assumptions: Assumption[],
+  questions: ClarificationQuestion[]
+): CreativeBriefMemory {
+  const answers = context.sessionAnswers || {};
+  const size = context.canvasSize || { width: 1080, height: 1080 };
+  const palette: string[] = [];
+  if (answers['palette']) {
+    palette.push(
+      ...answers['palette']
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    );
+  } else if (context.brandPalette?.length) {
+    palette.push(...context.brandPalette);
+  }
+
+  const deliverables: string[] = [];
+  if (brief.format) {
+    deliverables.push(brief.format);
+  }
+  if (/\b(instagram|post|story|reel|poster|flyer|logo|banner|invitation)\b/i.test(prompt)) {
+    const match = prompt.match(/\b(instagram\s+post|story|reel|poster|flyer|logo|banner|invitation)\b/i);
+    if (match) {
+      deliverables.push(match[1].toLowerCase().replace(/\s+/g, '_'));
+    }
+  }
+
+  const brandName = answers['subject'] || answers['brandName'] || context.brandName;
+  const brandSource: 'user_explicit' | 'brand_library' | 'inferred' =
+    answers['subject'] || answers['brandName'] ? 'user_explicit' : context.hasBrandKit ? 'brand_library' : 'inferred';
+
+  const revisionHistory = Object.entries(answers).map(([field, value], idx) => ({
+    timestamp: Date.now() - (Object.keys(answers).length - idx) * 1000,
+    field,
+    value,
+  }));
+
+  return {
+    project_id: context.projectId || 'project_active',
+    objective: brief.subject || prompt.slice(0, 80) || 'graphic_design',
+    ...(brandName ? { brand: { name: brandName, identity_source: brandSource } } : {}),
+    audience: brief.audience || answers['audience'],
+    creative_direction: brief.designDirection || answers['designDirection'],
+    palette,
+    deliverables: deliverables.length > 0 ? deliverables : ['canvas_design'],
+    dimensions: { width: size.width, height: size.height },
+    references: context.hasStyleReference ? [context.styleReferenceName || 'uploaded_reference'] : [],
+    assumptions,
+    unresolved_questions: questions.map((q) => q.requirementKey),
+    user_approved: assumptions.filter((a) => a.userConfirmed).map((a) => a.id),
+    revision_history: revisionHistory,
+  };
+}
+
+/**
+ * Computes Clarification Efficiency:
+ * CE = Useful ambiguities resolved / Clarification interactions
+ */
+export function calculateClarificationEfficiency(
+  usefulAmbiguitiesResolved: number,
+  clarificationInteractions: number
+): number {
+  if (clarificationInteractions <= 0) {
+    return 1;
+  }
+  return Math.round((usefulAmbiguitiesResolved / clarificationInteractions) * 100) / 100;
 }
 
 /**
@@ -131,12 +346,15 @@ export function assessDesignRequest(
     format: answers['format'] || undefined,
     audience: answers['audience'] || undefined,
     callToAction: answers['callToAction'] || undefined,
+    designDirection: answers['designDirection'] || undefined,
+    headline: answers['headline'] || undefined,
     confidence: {},
   };
 
   const questions: ClarificationQuestion[] = [];
   const assumptions: Assumption[] = [];
   const missingRequirements: Array<{ key: string; importance: 'blocking' | 'important' | 'nice_to_have' }> = [];
+  const { level: vaguenessLevel, strategy: responseStrategy } = classifyPromptVaguenessLevel(raw, context);
 
   // Format handling from canvas context
   if (context.canvasSize) {
@@ -152,8 +370,222 @@ export function assessDesignRequest(
     });
   }
 
-  // 1. Existing Design with vague refinement (e.g. "make it better")
-  if (context.hasExistingDesign && /^(make it better|improve it|fix it|polish this|make this look good)\b/i.test(lower)) {
+  // 0. Level 7 — High-impact or destructive operation (Scenario 7: "Change everything", "Replace all images")
+  if (vaguenessLevel === 7 && !answers['destructiveApproval'] && !answers['judgment']) {
+    questions.push({
+      requirementKey: 'destructiveApproval',
+      question:
+        'Do you want a complete redesign while preserving the existing content, or should I replace the entire composition?',
+      options: [
+        'Redesign layout, keep existing text & content',
+        'Replace the entire composition (create beside current board)',
+        'Cancel — keep my current design',
+      ],
+      interactionType: 'approval_card',
+      allowFreeText: true,
+    });
+    missingRequirements.push({ key: 'destructiveApproval', importance: 'blocking' });
+    brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, questions);
+    return {
+      status: 'needs_questions',
+      executionMode: 'require_clarification',
+      vaguenessLevel,
+      responseStrategy,
+      confidence: 0.45,
+      brief,
+      questions,
+      assumptions,
+      missingRequirements,
+      enrichedIntent: raw,
+    };
+  }
+
+  // 0b. Scenario 6 — Reference Image Intent ("Make it like this", "Use this style") when styleReference is attached
+  if (
+    context.hasStyleReference &&
+    /^(?:make\s+it\s+like\s+this|use\s+this(?:\s+style|\s+reference)?|match\s+this|copy\s+this\s+style|design\s+something\s+like\s+this)\.?$/i.test(
+      lower
+    ) &&
+    !answers['referenceUsage'] &&
+    !answers['judgment']
+  ) {
+    questions.push({
+      requirementKey: 'referenceUsage',
+      question: `How would you like to use "${context.styleReferenceName || 'your reference image'}"?`,
+      options: [
+        'Match the overall visual style & color palette',
+        'Follow the layout & spatial composition',
+        'Create a fresh concept inspired by this reference',
+      ],
+      interactionType: 'single_choice',
+      allowFreeText: true,
+    });
+    missingRequirements.push({ key: 'referenceUsage', importance: 'blocking' });
+    brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, questions);
+    return {
+      status: 'needs_questions',
+      executionMode: 'require_clarification',
+      vaguenessLevel: 3,
+      responseStrategy: 'clarify',
+      confidence: 0.65,
+      brief,
+      questions,
+      assumptions,
+      missingRequirements,
+      enrichedIntent: raw,
+    };
+  }
+
+  // 0c. Level 5 — Subjective Creative Discovery (Scenario 1: "Make me something beautiful", Scenario 8: "I don't know what I want")
+  if (vaguenessLevel === 5 && !answers['designDirection'] && !answers['judgment']) {
+    const visualSwatches: Record<string, string[]> = {
+      'Luxury Editorial (Elegant, restrained, premium)': ['#090a0f', '#f5f5f4', '#d4af37'],
+      'Experimental Brutalist (Bold typography, high contrast)': ['#111111', '#ff3b00', '#ffffff'],
+      'Swiss Minimal (Clean, structured, intentional)': ['#f8fafc', '#0f172a', '#2563eb'],
+      'Futuristic Chromatic (Digital, immersive, neon accents)': ['#090418', '#a855f7', '#06b6d4'],
+    };
+    const visualDescriptions: Record<string, string> = {
+      'Luxury Editorial (Elegant, restrained, premium)':
+        'High-contrast serif display, generous negative space, studio lighting',
+      'Experimental Brutalist (Bold typography, high contrast)':
+        'Oversized condensed grotesk, asymmetric grid, kinetic energy',
+      'Swiss Minimal (Clean, structured, intentional)':
+        'Strict modular grid, crisp sans-serif hierarchy, disciplined palette',
+      'Futuristic Chromatic (Digital, immersive, neon accents)':
+        '3D chrome & glass depth, atmospheric glow, contemporary tech feel',
+    };
+    questions.push(
+      {
+        requirementKey: 'subject',
+        question: "I'd love to explore something visually striking. What are you creating?",
+        options: [
+          'A poster or advertisement',
+          'A social media graphic',
+          'A brand identity',
+          'An event or product launch flyer',
+        ],
+        interactionType: 'single_choice',
+        allowFreeText: true,
+      },
+      {
+        requirementKey: 'designDirection',
+        question: 'Which visual direction feels closest to what you imagine?',
+        options: Object.keys(visualSwatches),
+        optionSwatches: visualSwatches,
+        optionDescriptions: visualDescriptions,
+        interactionType: 'visual_board',
+        allowFreeText: true,
+      }
+    );
+    missingRequirements.push(
+      { key: 'subject', importance: 'blocking' },
+      { key: 'designDirection', importance: 'important' }
+    );
+    brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, questions);
+    return {
+      status: 'needs_questions',
+      executionMode: 'require_clarification',
+      vaguenessLevel,
+      responseStrategy,
+      confidence: 0.5,
+      brief,
+      questions,
+      assumptions,
+      missingRequirements,
+      enrichedIntent: raw,
+    };
+  }
+
+  // 0d. Level 4 — Bare Deliverable Without Subject (Scenario 2: "Create a logo", Scenario 3: "Design an Instagram post", "Make me a poster", "Design an invitation")
+  if (vaguenessLevel === 4 && !answers['subject'] && !answers['judgment']) {
+    if (/\blogo\b/i.test(lower)) {
+      questions.push(
+        {
+          requirementKey: 'subject',
+          question: 'What is the brand name and what does the business do?',
+          options: ['Tech & AI Startup', 'Fashion & Streetwear Brand', 'Fintech & Payments', 'Food & Hospitality'],
+          interactionType: 'single_choice',
+          allowFreeText: true,
+        },
+        {
+          requirementKey: 'designDirection',
+          question: 'Should the logo be typographic, symbolic, or a combination?',
+          options: [
+            'Combination Mark (Icon + Wordmark)',
+            'Bold Typographic Wordmark',
+            'Minimal Geometric Symbol / Monogram',
+          ],
+          interactionType: 'visual_board',
+          allowFreeText: true,
+        }
+      );
+    } else if (/\b(?:invitation|invite)\b/i.test(lower)) {
+      questions.push({
+        requirementKey: 'subject',
+        question: 'What occasion is this invitation for?',
+        options: ['Wedding Celebration', 'Birthday / VIP Party', 'Corporate Launch Event', ' Gala / Award Night'],
+        interactionType: 'single_choice',
+        allowFreeText: true,
+      });
+    } else if (/\binstagram\s+post\b/i.test(lower)) {
+      // Scenario 3: Do NOT ask what platform — the user already said Instagram post!
+      assumptions.push({
+        id: 'a_platform_ig',
+        category: 'Platform',
+        statement: 'Optimized for Instagram Feed (1:1 / 4:5)',
+        source: 'user_explicit',
+        reversible: true,
+        userConfirmed: true,
+      });
+      questions.push({
+        requirementKey: 'subject',
+        question: 'What is the Instagram post about?',
+        options: [
+          'Product Launch / Promotion',
+          'Brand Announcement / Story',
+          'Educational Carousel / Tip',
+          'Event / Sale Countdown',
+        ],
+        interactionType: 'single_choice',
+        allowFreeText: true,
+      });
+    } else {
+      questions.push({
+        requirementKey: 'subject',
+        question: 'What kind of poster or flyer are we creating?',
+        options: [
+          'Promotional / Product Advertisement',
+          'Concert / Nightlife / Event Poster',
+          'Corporate Hiring / Business Flyer',
+          'Brand Awareness Campaign',
+        ],
+        interactionType: 'single_choice',
+        allowFreeText: true,
+      });
+    }
+    missingRequirements.push({ key: 'subject', importance: 'blocking' });
+    brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, questions);
+    return {
+      status: 'needs_questions',
+      executionMode: 'require_clarification',
+      vaguenessLevel,
+      responseStrategy,
+      confidence: 0.55,
+      brief,
+      questions: questions.slice(0, 3),
+      assumptions,
+      missingRequirements,
+      enrichedIntent: raw,
+    };
+  }
+
+  // 1. Existing Design with vague refinement (e.g. "make it better", "make this poster more professional")
+  if (
+    context.hasExistingDesign &&
+    /^(?:make\s+(?:it|this(?:\s+poster|\s+flyer|\s+design)?)\s+(?:better|more\s+professional|cleaner|pop|modern)|improve\s+(?:it|this)|fix\s+(?:it|this)|polish\s+this|make\s+this\s+look\s+good)\b/i.test(
+      lower
+    )
+  ) {
     if (!answers['improvementScope']) {
       const weaknesses = context.designWeaknesses || [];
       const notice = weaknesses.length > 0 ? `I noticed: ${weaknesses.join(', ')}. ` : '';
@@ -161,11 +593,15 @@ export function assessDesignRequest(
         requirementKey: 'improvementScope',
         question: `${notice}What would you like to improve first?`,
         options: ['All of them, worst first', 'Just alignment', 'Just contrast and colors'],
+        interactionType: 'single_choice',
         allowFreeText: true,
       });
+      brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, questions);
       return {
         status: 'needs_questions',
         executionMode: 'ask_targeted_questions',
+        vaguenessLevel,
+        responseStrategy,
         confidence: 0.7,
         brief,
         questions,
@@ -176,19 +612,39 @@ export function assessDesignRequest(
     }
   }
 
-  // 2. Contradiction Detection (e.g. "playful but corporate")
-  const hasContradiction = /\b(playful but corporate|corporate but playful|cheap but luxury|minimal but dense)\b/i.test(lower);
+  // 2. Contradiction Detection (e.g. "playful but corporate", "minimal, but fill every available space")
+  const hasContradiction =
+    /\b(playful,?\s+but\s+corporate|corporate,?\s+but\s+playful|cheap,?\s+but\s+luxury|minimal,?\s+but\s+(?:dense|fill\s+every|cluttered)|dark,?\s+but\s+bright\s+white)\b/i.test(
+      lower
+    );
   if (hasContradiction && !answers['contradiction']) {
+    const isMinimalVsDense = /minimal,?\s+but\s+(?:dense|fill\s+every|cluttered)/i.test(lower);
     questions.push({
       requirementKey: 'contradiction',
-      question: 'How should we balance playful and corporate elements?',
-      options: ['A blend — one clearly dominant', 'More playful with clean typography', 'Strictly corporate with energetic colors'],
+      question: isMinimalVsDense
+        ? 'How should we balance a minimal aesthetic with rich graphic detail?'
+        : 'How should we balance playful and corporate elements?',
+      options: isMinimalVsDense
+        ? [
+            'A blend — structured Swiss grid with rich focal graphics',
+            'Keep it clean and minimal with generous breathing room',
+            'Go maximalist and dense with layered collage graphics',
+          ]
+        : [
+            'A blend — one clearly dominant',
+            'More playful with clean typography',
+            'Strictly corporate with energetic colors',
+          ],
+      interactionType: 'single_choice',
       allowFreeText: true,
     });
     missingRequirements.push({ key: 'contradiction', importance: 'blocking' });
+    brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, questions);
     return {
       status: 'needs_questions',
       executionMode: 'require_clarification',
+      vaguenessLevel: 6,
+      responseStrategy: 'clarify',
       confidence: 0.5,
       brief,
       questions,
@@ -211,7 +667,9 @@ export function assessDesignRequest(
   }
 
   // 3. Judgment / Escape Hatch (e.g. "use your judgment", "surprise me", "you decide", "first draft")
-  const isJudgmentRequest = /\b(use your judgment|surprise me|you decide|first draft|take creative liberty)\b/i.test(lower);
+  const isJudgmentRequest = /\b(use your judgment|surprise me|you decide|first draft|take creative liberty)\b/i.test(
+    lower
+  );
   if (isJudgmentRequest) {
     assumptions.push(
       {
@@ -244,7 +702,8 @@ export function assessDesignRequest(
       assumptions.push({
         id: 'a_contact',
         category: 'Contact details',
-        statement: 'MISSING: phone number and price will use clear placeholder text (never a made-up value, not a made-up value)',
+        statement:
+          'MISSING: phone number and price will use clear placeholder text (never a made-up value, not a made-up value)',
         source: 'system_default',
         reversible: true,
         userConfirmed: false,
@@ -278,7 +737,8 @@ export function assessDesignRequest(
     missingRequirements.push({ key: 'exactContent', importance: 'blocking' });
   }
 
-  // 5. Subject requirement (e.g. "Make a flyer for my business" vs specific "Jollof cook-off")
+  // 5. Subject & Design Direction requirement
+  // (a) Explicit vague ownership ("Make a flyer for my business")
   const isVagueSubject =
     /\b(for my business|for our app|for my new product|for my company|for an event)\b/i.test(lower) &&
     !answers['subject'];
@@ -294,12 +754,70 @@ export function assessDesignRequest(
     missingRequirements.unshift({ key: 'subject', importance: 'blocking' });
   }
 
+  // (b) Bare subject-only phrase (e.g. "little school girl", "luxury perfume", "coffee shop")
+  // where the user hasn't specified what kind of graphic design or message they want built around it.
+  const wordCount = raw.split(/\s+/).filter(Boolean).length;
+  const hasDesignDeliverableKeyword =
+    /\b(flyer|poster|banner|post|ad|advertisement|cover|card|invite|invitation|menu|logo|billboard|thumbnail|story|reel|brochure|header|launch|promote|announcement|sale|discount|event|summit|conference|festival|concert|hackathon|workshop|cook-off|headline|cta)\b/i.test(
+      lower
+    );
+  const isBareSubjectOnly =
+    !context.hasExistingDesign &&
+    !isVagueSubject &&
+    wordCount >= 1 &&
+    wordCount <= 5 &&
+    !hasDesignDeliverableKeyword &&
+    !answers['designDirection'];
+
+  if (isBareSubjectOnly) {
+    const matchedStyles = rankStylesForPrompt(raw, 3);
+    const optionSwatches: Record<string, string[]> = {};
+    const styleOptionLabels = matchedStyles.map((s) => {
+      const label = `${s.name} (${s.tagline})`;
+      optionSwatches[label] = [s.palette.background, s.palette.primary, s.palette.accent];
+      return label;
+    });
+
+    questions.unshift(
+      {
+        requirementKey: 'designDirection',
+        question: `What kind of graphic design or aesthetic direction should we build around "${raw}"?`,
+        options: [
+          ...styleOptionLabels,
+          'Social Media Campaign Post',
+          'Editorial Poster / Flyer',
+          'Use your judgment — surprise me',
+        ],
+        optionSwatches,
+        suggestedDefault: styleOptionLabels[0] || 'Social Media Campaign Post',
+        allowFreeText: true,
+      },
+      {
+        requirementKey: 'headline',
+        question: 'What headline or message should appear on the design?',
+        options: [
+          'Write a creative headline for me',
+          'Minimal text — focus on the visual',
+          'Bold title + Call to Action',
+        ],
+        suggestedDefault: 'Write a creative headline for me',
+        allowFreeText: true,
+      }
+    );
+    missingRequirements.unshift(
+      { key: 'designDirection', importance: 'blocking' },
+      { key: 'headline', importance: 'important' }
+    );
+  }
+
   // Soft targeting requirement: audience (important, never blocking, never on existing design)
   const hasAudience =
     context.hasExistingDesign ||
     Boolean(context.hasBrandKit) ||
     Boolean(brief.headline) ||
-    /\b(young|professional|developer|student|parent|audience|banking|card|consumer|business|client|customer)\b/i.test(lower) ||
+    /\b(young|professional|developer|student|parent|audience|banking|card|consumer|business|client|customer)\b/i.test(
+      lower
+    ) ||
     Boolean(answers['audience']);
 
   if (!hasAudience && questions.length < 3) {
@@ -316,13 +834,15 @@ export function assessDesignRequest(
   // Check if complete brief with subject & context
   const isDetailedPrompt =
     !isVagueSubject &&
-    (lower.length > 55 ||
-      /\b(jollof|summit|conference|festival|concert|hackathon|workshop)\b/i.test(lower));
+    (lower.length > 55 || /\b(jollof|summit|conference|festival|concert|hackathon|workshop)\b/i.test(lower));
 
   if (isDetailedPrompt && questions.length === 0) {
+    brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, []);
     return {
       status: 'ready',
       executionMode: 'direct',
+      vaguenessLevel: 1,
+      responseStrategy: 'execute',
       nextAction: 'generate',
       confidence: 0.95,
       brief,
@@ -337,22 +857,29 @@ export function assessDesignRequest(
     // If the blocking subject has been resolved, downgrade to ask_targeted_questions
     const hasBlockingGap = missingRequirements.some((m) => m.importance === 'blocking');
     const executionMode = hasBlockingGap ? 'require_clarification' : 'ask_targeted_questions';
+    const trimmedQuestions = questions.slice(0, 3);
+    brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, trimmedQuestions);
 
     return {
       status: 'needs_questions',
       executionMode,
+      vaguenessLevel,
+      responseStrategy,
       confidence: 0.6,
       brief,
-      questions: questions.slice(0, 3),
+      questions: trimmedQuestions,
       assumptions,
       missingRequirements,
       enrichedIntent: raw,
     };
   }
 
+  brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, []);
   return {
     status: assumptions.length > 0 ? 'ready_with_assumptions' : 'ready',
     executionMode: 'direct',
+    vaguenessLevel,
+    responseStrategy: assumptions.length > 0 ? 'assume' : 'execute',
     nextAction: 'generate',
     confidence: 0.9,
     brief,
@@ -403,8 +930,29 @@ export function applyClarificationAnswer(
     result.executionMode = 'ask_targeted_questions';
   }
 
+  if (key === 'designDirection') {
+    result.brief.designDirection = answer;
+    if (/use your judgment|surprise me/i.test(answer)) {
+      result.status = 'ready_with_assumptions';
+      result.executionMode = 'direct';
+      result.questions = [];
+      result.missingRequirements = [];
+      result.enrichedIntent = briefToPrompt(prompt, result.brief);
+    } else {
+      result.executionMode = 'ask_targeted_questions';
+    }
+  }
+
+  if (key === 'headline') {
+    result.brief.headline = answer;
+  }
+
   if (key === 'exactContent') {
     result.executionMode = 'ask_targeted_questions';
+  }
+
+  if (result.status !== 'needs_questions') {
+    result.enrichedIntent = briefToPrompt(prompt, result.brief);
   }
 
   return result;

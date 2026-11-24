@@ -44,19 +44,19 @@ describe('TextEffectPresets Engine', () => {
 
     const popular = getPresetsByCategory('popular');
     expect(popular.length).toBeGreaterThan(0);
-    popular.forEach((p) => expect(p.category).toBe('popular'));
+    popular.forEach((p) => expect(p.category === 'popular' || p.tags?.includes('popular')).toBe(true));
 
     const retro = getPresetsByCategory('retro');
     expect(retro.length).toBeGreaterThan(0);
-    retro.forEach((p) => expect(p.category).toBe('retro'));
+    retro.forEach((p) => expect(p.category === 'retro' || p.tags?.includes('retro')).toBe(true));
 
     const futuristic = getPresetsByCategory('futuristic');
     expect(futuristic.length).toBeGreaterThan(0);
-    futuristic.forEach((p) => expect(p.category).toBe('futuristic'));
+    futuristic.forEach((p) => expect(p.category === 'futuristic' || p.tags?.includes('futuristic')).toBe(true));
 
     const luxury = getPresetsByCategory('luxury');
     expect(luxury.length).toBeGreaterThan(0);
-    luxury.forEach((p) => expect(p.category).toBe('luxury'));
+    luxury.forEach((p) => expect(p.category === 'luxury' || p.tags?.includes('luxury')).toBe(true));
   });
 
   it('should apply liquidChrome preset with spec silver gradient and cyan neon glow', () => {

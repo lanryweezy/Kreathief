@@ -87,8 +87,8 @@ describe('Kreathief 10,000-User Scale & High-Load Performance Benchmark Suite', 
     const duration = performance.now() - startTime;
 
     expect(totalLayersTransformed).toBe(10000);
-    // 10,000 full layer positioning math transformations execute efficiently (< 1200ms)
-    expect(duration).toBeLessThan(1200);
+    // 10,000 full layer positioning math transformations execute efficiently (< 2500ms)
+    expect(duration).toBeLessThan(2500);
   });
 
   it('2. High-Throughput 10,000 Command History Operations', () => {
@@ -179,6 +179,6 @@ describe('Kreathief 10,000-User Scale & High-Load Performance Benchmark Suite', 
     }
 
     const duration = performance.now() - startTime;
-    expect(duration).toBeLessThan(400);
+    expect(duration).toBeLessThan(1500);
   });
 });

@@ -52,6 +52,9 @@ interface CanvasRendererProps {
   handleDrawingMouseDown: (e: React.PointerEvent | React.MouseEvent) => void;
   handleDrawingMouseMove: (e: React.PointerEvent | React.MouseEvent) => void;
   handleDrawingMouseUp: (e?: React.PointerEvent | React.MouseEvent) => void;
+  handleRefineMouseDown?: (e: React.PointerEvent | React.MouseEvent) => void;
+  handleRefineMouseMove?: (e: React.PointerEvent | React.MouseEvent) => void;
+  handleRefineMouseUp?: (e?: React.PointerEvent | React.MouseEvent) => void;
   isLassoMode: boolean;
   localLassoPoints: { x: number; y: number }[];
   booleanPreview: { path: string; operation: string } | null;
@@ -102,6 +105,9 @@ interface ArtboardItemProps {
   handleDrawingMouseDown: (e: React.PointerEvent | React.MouseEvent) => void;
   handleDrawingMouseMove: (e: React.PointerEvent | React.MouseEvent) => void;
   handleDrawingMouseUp: (e?: React.PointerEvent | React.MouseEvent) => void;
+  handleRefineMouseDown?: (e: React.PointerEvent | React.MouseEvent) => void;
+  handleRefineMouseMove?: (e: React.PointerEvent | React.MouseEvent) => void;
+  handleRefineMouseUp?: (e?: React.PointerEvent | React.MouseEvent) => void;
   isLassoMode: boolean;
   localLassoPoints: { x: number; y: number }[];
   booleanPreview: { path: string; operation: string } | null;
@@ -148,6 +154,9 @@ const ArtboardItem = React.memo(
     handleDrawingMouseDown,
     handleDrawingMouseMove,
     handleDrawingMouseUp,
+    handleRefineMouseDown,
+    handleRefineMouseMove,
+    handleRefineMouseUp,
     isLassoMode,
     localLassoPoints,
     booleanPreview,
@@ -165,17 +174,14 @@ const ArtboardItem = React.memo(
       return found && found.type === 'image' ? found : null;
     });
 
-    const { cachedUrl, cachedLayerIds } = useBitmapCache(
-      artboard.layers,
-      selectedLayerIds,
-      zoom,
-      isInteracting
-    );
+    const { cachedUrl, cachedLayerIds } = useBitmapCache(artboard.layers, selectedLayerIds, zoom, isInteracting);
 
     const effectiveLayers = React.useMemo(() => {
       const layers = artboard.layers || [];
       // Skip map if getEffectiveLayer is basically an identity function and we don't have cached layers
-      const isIdentity = (!getEffectiveLayer || (layers.length > 0 && getEffectiveLayer(layers[0]) === layers[0])) && cachedLayerIds.size === 0;
+      const isIdentity =
+        (!getEffectiveLayer || (layers.length > 0 && getEffectiveLayer(layers[0]) === layers[0])) &&
+        cachedLayerIds.size === 0;
       if (isIdentity) {
         return layers;
       }
@@ -183,7 +189,9 @@ const ArtboardItem = React.memo(
       // Bolt: Use a single pass to map, filter, and unique to avoid O(N) intermediate allocations
       const uniqueMap = new Map<string, Layer>();
       for (const l of layers) {
-        if (cachedLayerIds.has(l.id)) continue;
+        if (cachedLayerIds.has(l.id)) {
+          continue;
+        }
         const effective = getEffectiveLayer(l);
         if (effective) {
           uniqueMap.set(effective.id, effective as Layer);
@@ -264,6 +272,12 @@ const ArtboardItem = React.memo(
 
         <div
           data-artboard-content={artboard.id}
+          onScroll={(e) => {
+            if (e.currentTarget.scrollTop !== 0 || e.currentTarget.scrollLeft !== 0) {
+              e.currentTarget.scrollTop = 0;
+              e.currentTarget.scrollLeft = 0;
+            }
+          }}
           className={`relative shadow-2xl bg-white overflow-hidden ${
             activeArtboardId === artboard.id && !isExporting ? 'ring-2 ring-brand-600/50' : 'ring-1 ring-white/10'
           }`}
@@ -277,30 +291,42 @@ const ArtboardItem = React.memo(
         >
           {/* Render Cached Bitmap Layer below active DOM layers */}
           {cachedUrl && (
-            <img 
-              src={cachedUrl} 
-              alt="Cached static layers" 
+            <img
+              src={cachedUrl}
+              alt="Cached static layers"
               className="absolute inset-0 w-full h-full pointer-events-none z-[1]"
             />
           )}
 
           {/* Artboard Texture Overlay Layer */}
-          {artboard.textureOverlay && (
-            <div
-              data-testid={`artboard-texture-overlay-${artboard.textureOverlay.id}`}
-              className="absolute inset-0 w-full h-full pointer-events-none z-[999]"
-              style={{
-                backgroundImage: `url("${artboard.textureOverlay.svgDataUri}")`,
-                backgroundRepeat: 'repeat',
-                backgroundSize: artboard.textureOverlay.scale && artboard.textureOverlay.scale !== 1 
-                  ? `${artboard.textureOverlay.scale * 100}%` 
-                  : 'auto',
-                opacity: artboard.textureOverlay.opacity,
-                mixBlendMode: artboard.textureOverlay.blendMode as any,
-                filter: artboard.textureOverlay.invert ? 'invert(1)' : undefined,
-              }}
-            />
-          )}
+          {artboard.textureOverlay &&
+            (() => {
+              const cat = artboard.textureOverlay.category;
+              const isFullBleed =
+                cat === 'light-leak' ||
+                cat === 'gradient' ||
+                cat === 'liquid' ||
+                cat === 'holographic' ||
+                cat === 'foil';
+              return (
+                <div
+                  data-testid={`artboard-texture-overlay-${artboard.textureOverlay.id}`}
+                  className="absolute inset-0 w-full h-full pointer-events-none z-[999]"
+                  style={{
+                    backgroundImage: `url("${artboard.textureOverlay.svgDataUri}")`,
+                    backgroundRepeat: isFullBleed ? 'no-repeat' : 'repeat',
+                    backgroundSize: isFullBleed
+                      ? '100% 100%'
+                      : artboard.textureOverlay.scale && artboard.textureOverlay.scale !== 1
+                        ? `${artboard.textureOverlay.scale * 100}%`
+                        : 'auto',
+                    opacity: artboard.textureOverlay.opacity,
+                    mixBlendMode: artboard.textureOverlay.blendMode as any,
+                    filter: artboard.textureOverlay.invert ? 'invert(1)' : undefined,
+                  }}
+                />
+              );
+            })()}
 
           {isOffscreen ? (
             <div
@@ -315,38 +341,38 @@ const ArtboardItem = React.memo(
             </div>
           ) : (
             <CanvasLayerRenderer
-            layers={artboard.layers}
-            effectiveLayers={effectiveLayers}
-            selectedLayerId={selectedLayerId}
-            selectedLayerIds={selectedLayerIds}
-            hoveredLayerId={hoveredLayerId}
-            setHoveredLayerId={setHoveredLayerId}
-            setLayerRef={onLayerRef}
-            handleMouseDownLayer={handleMouseDownLayer}
-            handleResizeStart={handleResizeStart}
-            handleRotateStart={handleRotateStart}
-            handleContextMenu={handleContextMenu}
-            handleTextDoubleClick={handleTextDoubleClick}
-            handleDropShape={handleDropShape}
-            onDoubleClickLayer={onDoubleClickLayer}
-            editingTextId={editingTextId}
-            textEditRef={textEditRef}
-            finishEditingText={finishEditingText}
-            editingPathId={editingPathId}
-            onUpdatePath={onUpdatePath || noop}
-            zoom={zoom}
-            previewAnimation={previewAnimation}
-            interactionPreviewUpdates={interactionPreviewUpdates}
-            viewportBounds={
-              viewportBounds
-                ? {
-                    ...viewportBounds,
-                    x: viewportBounds.x - artboard.x,
-                    y: viewportBounds.y - artboard.y,
-                  }
-                : null
-            }
-          />
+              layers={artboard.layers}
+              effectiveLayers={effectiveLayers}
+              selectedLayerId={selectedLayerId}
+              selectedLayerIds={selectedLayerIds}
+              hoveredLayerId={hoveredLayerId}
+              setHoveredLayerId={setHoveredLayerId}
+              setLayerRef={onLayerRef}
+              handleMouseDownLayer={handleMouseDownLayer}
+              handleResizeStart={handleResizeStart}
+              handleRotateStart={handleRotateStart}
+              handleContextMenu={handleContextMenu}
+              handleTextDoubleClick={handleTextDoubleClick}
+              handleDropShape={handleDropShape}
+              onDoubleClickLayer={onDoubleClickLayer}
+              editingTextId={editingTextId}
+              textEditRef={textEditRef}
+              finishEditingText={finishEditingText}
+              editingPathId={editingPathId}
+              onUpdatePath={onUpdatePath || noop}
+              zoom={zoom}
+              previewAnimation={previewAnimation}
+              interactionPreviewUpdates={interactionPreviewUpdates}
+              viewportBounds={
+                viewportBounds
+                  ? {
+                      ...viewportBounds,
+                      x: viewportBounds.x - artboard.x,
+                      y: viewportBounds.y - artboard.y,
+                    }
+                  : null
+              }
+            />
           )}
 
           {/* Global Texture/Grain Overlay */}
@@ -385,9 +411,9 @@ const ArtboardItem = React.memo(
                   className="absolute inset-0 z-[70] cursor-crosshair touch-none"
                   width={artboard.width}
                   height={artboard.height}
-                  onPointerDown={isRefining ? undefined : handleDrawingMouseDown}
-                  onPointerMove={isRefining ? handleDrawingMouseMove : handleDrawingMouseMove}
-                  onPointerUp={handleDrawingMouseUp}
+                  onPointerDown={isRefining ? handleRefineMouseDown : handleDrawingMouseDown}
+                  onPointerMove={isRefining ? handleRefineMouseMove : handleDrawingMouseMove}
+                  onPointerUp={isRefining ? handleRefineMouseUp : handleDrawingMouseUp}
                 />
               )}
 
@@ -479,6 +505,9 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(
     handleDrawingMouseDown,
     handleDrawingMouseMove,
     handleDrawingMouseUp,
+    handleRefineMouseDown,
+    handleRefineMouseMove,
+    handleRefineMouseUp,
     isLassoMode,
     localLassoPoints,
     booleanPreview,
@@ -532,6 +561,9 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(
             handleDrawingMouseDown={handleDrawingMouseDown}
             handleDrawingMouseMove={handleDrawingMouseMove}
             handleDrawingMouseUp={handleDrawingMouseUp}
+            handleRefineMouseDown={handleRefineMouseDown}
+            handleRefineMouseMove={handleRefineMouseMove}
+            handleRefineMouseUp={handleRefineMouseUp}
             isLassoMode={isLassoMode}
             localLassoPoints={localLassoPoints}
             booleanPreview={booleanPreview}

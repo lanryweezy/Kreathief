@@ -4,23 +4,29 @@ import { PanelHeader } from './PanelHeader';
 import { useStore } from '../../store/useStore';
 import {
   ALL_TEXTURE_DEFINITIONS,
+  TEXTURE_STUDIO_CATEGORIES,
+  TextureStudioCategory,
   TextureDefinition,
   createTextureOverlayConfig,
+  normalizeTextureCategory,
 } from '../../services/textureOverlayEngine';
 import { TextLayer } from '../../types';
 
 export const TexturesPanel: React.FC = () => {
   // ⚡ Bolt Optimization: Consolidate multiple useStore hooks into a single useShallow call
   // Reduces store subscriptions from 5 to 1, minimizing CPU overhead during state updates
-  const { artboards, activeArtboardId, updateArtboard, selectedLayerIds, updateLayer } = useStore(
-    useShallow((state) => ({
-      artboards: state.artboards,
-      activeArtboardId: state.activeArtboardId,
-      updateArtboard: state.updateArtboard,
-      selectedLayerIds: state.selectedLayerIds,
-      updateLayer: state.updateLayer,
-    }))
-  );
+  const { artboards, activeArtboardId, updateArtboard, selectedLayerIds, updateLayer, addImageLayer, addToast } =
+    useStore(
+      useShallow((state) => ({
+        artboards: state.artboards,
+        activeArtboardId: state.activeArtboardId,
+        updateArtboard: state.updateArtboard,
+        selectedLayerIds: state.selectedLayerIds,
+        updateLayer: state.updateLayer,
+        addImageLayer: state.addImageLayer,
+        addToast: state.addToast,
+      }))
+    );
 
   const activeArtboard = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
 
@@ -38,8 +44,30 @@ export const TexturesPanel: React.FC = () => {
     return undefined;
   }, [activeArtboard, selectedLayerIds]);
 
-  const [target, setTarget] = useState<'artboard' | 'layer'>('artboard');
+  const [target, setTarget] = useState<'new-layer' | 'artboard' | 'layer'>('new-layer');
+  const [activeCategory, setActiveCategory] = useState<TextureStudioCategory>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedTextureId, setSelectedTextureId] = useState<string | null>(activeArtboard?.textureOverlay?.id || null);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: ALL_TEXTURE_DEFINITIONS.length };
+    for (const def of ALL_TEXTURE_DEFINITIONS) {
+      const cat = normalizeTextureCategory(def.category);
+      counts[cat] = (counts[cat] || 0) + 1;
+    }
+    return counts;
+  }, []);
+
+  const filteredTextures = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return ALL_TEXTURE_DEFINITIONS.filter((def) => {
+      const cat = normalizeTextureCategory(def.category);
+      const matchesCat = activeCategory === 'all' || cat === activeCategory;
+      const matchesQuery =
+        !q || def.name.toLowerCase().includes(q) || def.description.toLowerCase().includes(q) || cat.includes(q);
+      return matchesCat && matchesQuery;
+    });
+  }, [activeCategory, searchQuery]);
   const [opacity, setOpacity] = useState<number>(activeArtboard?.textureOverlay?.opacity ?? 0.35);
   const [blendMode, setBlendMode] = useState<
     'overlay' | 'multiply' | 'screen' | 'soft-light' | 'hard-light' | 'normal'
@@ -65,7 +93,27 @@ export const TexturesPanel: React.FC = () => {
       return;
     }
 
-    if (target === 'artboard' && activeArtboard) {
+    if (target === 'new-layer' && activeArtboard) {
+      const w = activeArtboard.width || 1080;
+      const h = activeArtboard.height || 1080;
+      const normalizedCat = normalizeTextureCategory(def.category);
+      const isFullBleed = normalizedCat === 'light-leak' || normalizedCat === 'gradient' || normalizedCat === 'liquid';
+      const tileSize = Math.round(240 * (scale || 1));
+      const renderedSvg = isFullBleed
+        ? `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><image href="${config.svgDataUri}" width="${w}" height="${h}" preserveAspectRatio="none" /></svg>`
+        : `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><pattern id="tex" width="${tileSize}" height="${tileSize}" patternUnits="userSpaceOnUse"><image href="${config.svgDataUri}" width="${tileSize}" height="${tileSize}" /></pattern></defs><rect width="${w}" height="${h}" fill="url(#tex)" /></svg>`;
+      const dataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderedSvg)}`;
+      addImageLayer(dataUri, `Texture: ${def.name}`, 0, 0, w, h);
+      const latest = useStore.getState().selectedLayerIds?.[0];
+      if (latest) {
+        updateLayer(latest, {
+          opacity: newOpacity,
+          blendMode: newBlend as any,
+          filters: invert ? ({ invert: 100 } as any) : undefined,
+        });
+      }
+      addToast?.(`Added "${def.name}" as a single layer`, 'success');
+    } else if (target === 'artboard' && activeArtboard) {
       updateArtboard(activeArtboard.id, {
         textureOverlay: config,
       });
@@ -146,26 +194,36 @@ export const TexturesPanel: React.FC = () => {
           <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest block">
             Apply Texture To
           </label>
-          <div className="grid grid-cols-2 gap-1 bg-white/5 p-1 rounded-xl">
+          <div className="grid grid-cols-3 gap-1 bg-white/5 p-1 rounded-xl">
+            <button
+              type="button"
+              data-testid="texture-target-new-layer"
+              onClick={() => setTarget('new-layer')}
+              className={`py-1.5 px-1.5 rounded-lg text-[10px] font-bold transition-all ${
+                target === 'new-layer' ? 'bg-purple-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              Single Layer
+            </button>
             <button
               type="button"
               data-testid="texture-target-artboard"
               onClick={() => setTarget('artboard')}
-              className={`py-1.5 px-2 rounded-lg text-[10px] font-bold transition-all ${
+              className={`py-1.5 px-1.5 rounded-lg text-[10px] font-bold transition-all ${
                 target === 'artboard' ? 'bg-purple-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'
               }`}
             >
-              Canvas Artboard
+              Full Overlay
             </button>
             <button
               type="button"
               data-testid="texture-target-layer"
               onClick={() => setTarget('layer')}
-              className={`py-1.5 px-2 rounded-lg text-[10px] font-bold transition-all ${
+              className={`py-1.5 px-1.5 rounded-lg text-[10px] font-bold transition-all ${
                 target === 'layer' ? 'bg-purple-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'
               }`}
             >
-              Selected Layer
+              Clip Layer
             </button>
           </div>
           {target === 'layer' && !selectedLayer && (
@@ -244,19 +302,52 @@ export const TexturesPanel: React.FC = () => {
           </div>
         )}
 
+        {/* Search & Category Pills */}
+        <div className="space-y-2.5">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search paper, grain, light leak, liquid..."
+            className="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+          />
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 shrink-0 min-h-[30px] custom-scrollbar no-scrollbar">
+            {TEXTURE_STUDIO_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                data-testid={`texture-cat-${cat.id}`}
+                onClick={() => setActiveCategory(cat.id)}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 transition-all cursor-pointer flex items-center gap-1 ${
+                  activeCategory === cat.id
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <span>{cat.label}</span>
+                <span className="text-[8px] opacity-70 font-mono">{categoryCounts[cat.id] || 0}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Textures Grid */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest block">
-              {ALL_TEXTURE_DEFINITIONS.length} Vector Textures
+              {filteredTextures.length} Vector Textures
             </label>
             <span className="text-[9px] font-mono text-purple-400">100% SVG Vector</span>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            {ALL_TEXTURE_DEFINITIONS.map((texture) => {
+            {filteredTextures.map((texture) => {
               const isSelected = selectedTextureId === texture.id;
               const dataUri = texture.generateSvgUri();
+              const normCat = normalizeTextureCategory(texture.category);
+              const isFullCoverSwatch =
+                normCat === 'gradient' || normCat === 'light-leak' || normCat === 'liquid' || normCat === 'smudge';
 
               return (
                 <button
@@ -271,11 +362,12 @@ export const TexturesPanel: React.FC = () => {
                 >
                   {/* Visual SVG Pattern Swatch */}
                   <div
-                    className="w-full h-12 rounded-lg mb-1.5 overflow-hidden border border-white/10 shadow-inner bg-slate-900 transition-transform group-hover:scale-[1.02]"
+                    className="w-full h-14 rounded-lg mb-1.5 overflow-hidden border border-white/10 shadow-inner bg-slate-900 transition-transform group-hover:scale-[1.02]"
                     style={{
                       backgroundImage: `url("${dataUri}")`,
-                      backgroundRepeat: 'repeat',
-                      backgroundSize: '40px',
+                      backgroundRepeat: isFullCoverSwatch ? 'no-repeat' : 'repeat',
+                      backgroundSize: isFullCoverSwatch ? 'cover' : '56px',
+                      backgroundPosition: 'center',
                     }}
                   />
 

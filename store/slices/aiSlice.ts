@@ -17,7 +17,7 @@ import {
   PromptArchetype,
 } from '../../types';
 import { CURATED_STYLE_PRESETS, presetToStyleReference } from '../../config/stylePresets';
-import { vectorizerService, VectorizeOptions } from '../../services/vectorizerService';
+import type { VectorizeOptions } from '../../services/vectorizerService';
 import { aiModelsService } from '../../services/aiModelsService';
 import { safeParseJSON } from '../../utils/errorHandling';
 import { SchemaType } from '@google/generative-ai';
@@ -25,7 +25,6 @@ import { removeBackground } from '../../utils/imageProcessor';
 import * as geminiService from '../../services/geminiService';
 import { v4 as uuidv4 } from 'uuid';
 import { DEFAULT_CORNER_RADIUS } from '../../constants';
-import { performBooleanOnLayers } from '../../utils/booleanOperations';
 import { VectorUtils } from '../../utils/vectorUtils';
 import { getErrorDetails, getAIErrorMessage } from '../../utils/errorMessages';
 import { generateImageWithModel, composeGenerationPrompt } from '../../services/imageGenService';
@@ -71,9 +70,15 @@ export interface AISlice {
   generateImage: () => Promise<void>;
   generateLayerAwareDesign: (promptOverride?: string) => Promise<void>;
   vectorizeLayer: (id: string, options: VectorizeOptions) => Promise<void>;
+  decomposeImageLayer: (id: string, numLayers?: number) => Promise<void>;
   onRmBg: (id: string) => Promise<void>;
+  cutoutObject: (id: string, objectPrompt: string) => Promise<void>;
   onRemix: (id: string, promptOverride?: string) => Promise<void>;
-  onMagicExpand: (id: string) => Promise<void>;
+  onMagicExpand: (
+    id: string,
+    targetAspectRatio?: '16:9' | '9:16' | '4:5' | '1:1' | 'auto',
+    promptHint?: string
+  ) => Promise<void>;
   onEnhance: (id: string) => Promise<void>;
   onUpscale: (id: string) => Promise<void>;
   onRetouch: (id: string) => Promise<void>;
@@ -325,29 +330,39 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ isGenerating: true });
     updateLayer(id, { isProcessing: true });
     try {
-      let result: string | undefined;
-
-      // Primary: Recraft V3 Vector (Professional quality)
-      if (aiModelsService.isConfigured()) {
+      // Primary: Recraft Vectorize (image-to-SVG)
+      let svgMarkup: string | undefined;
+      if (aiModelsService.isConfigured() && layer.src) {
         try {
-          // We prompt the AI to reconstruct the image as a vector
-          const prompt = `Convert this image perfectly into a vector: ${layer.name || 'graphic'}`;
-          result = await aiModelsService.generateVectorRecraft(prompt);
+          const recraftResult = await aiModelsService.vectorizeImageRecraft(layer.src);
+          if (recraftResult) {
+            if (recraftResult.startsWith('http')) {
+              const svgRes = await fetch(recraftResult);
+              if (svgRes.ok) {
+                const text = await svgRes.text();
+                if (text.includes('<svg')) {
+                  svgMarkup = text;
+                }
+              }
+            } else if (recraftResult.includes('<svg') || recraftResult.trim().startsWith('M')) {
+              svgMarkup = recraftResult;
+            }
+          }
         } catch (e) {
-          log.warn('Recraft failed, falling back to local tracer', { error: e });
+          log.warn('Recraft Vectorize failed, falling back to local tracer', { error: e });
         }
       }
 
       saveToHistory();
 
-      if (result && !result.startsWith('http')) {
-        // Raw SVG from Recraft
+      if (svgMarkup && !svgMarkup.includes('<svg')) {
+        // Single raw pathData string
         addLayers([
           {
             id: uuidv4(),
             type: 'path',
             name: 'AI Vector Path',
-            pathData: result,
+            pathData: svgMarkup,
             color: '#000000',
             x: layer.x,
             y: layer.y,
@@ -363,8 +378,17 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
         ]);
         deleteLayer(id);
       } else {
-        // Fallback: Local ImageTracer
-        const svgString = await vectorizerService.traceImage(layer.src, options);
+        // Parse Recraft SVG or fall back to high-detail Local ImageTracer
+        const { vectorizerService } = await import('../../services/vectorizerService');
+        const svgString =
+          svgMarkup ||
+          (await vectorizerService.traceImage(layer.src, {
+            numberofcolors: Math.max(options?.numberofcolors || 16, 12),
+            ltres: 0.3,
+            qtres: 0.3,
+            pathomit: 4,
+            ...options,
+          }));
         const pathElements = vectorizerService.extractPaths(svgString);
 
         const groupId = uuidv4();
@@ -417,6 +441,43 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     }
   },
 
+  decomposeImageLayer: async (id, numLayers = 4) => {
+    const { artboards, activeArtboardId, addLayers, updateLayer, deleteLayer, saveToHistory, addToast } = get();
+    const artboard = artboards.find((a: any) => a.id === activeArtboardId);
+    const layer = artboard?.layers.find((l: Layer) => l.id === id) as ImageLayer;
+    if (!layer || layer.type !== 'image') {
+      return;
+    }
+
+    set({ isGenerating: true });
+    updateLayer(id, { isProcessing: true });
+    try {
+      const layerUrls = await aiModelsService.decomposeImageIntoLayers(layer.src, numLayers);
+      if (layerUrls && layerUrls.length > 0) {
+        saveToHistory();
+        const decomposedLayers: ImageLayer[] = layerUrls.map((url, idx) => ({
+          ...layer,
+          id: uuidv4(),
+          name: `${layer.name || 'Image'} — Layer ${idx + 1}`,
+          src: url,
+          isProcessing: false,
+        }));
+        addLayers(decomposedLayers);
+        deleteLayer(id);
+        addToast?.(`Decomposed image into ${decomposedLayers.length} editable RGBA layers`, 'success');
+      } else {
+        updateLayer(id, { isProcessing: false });
+        addToast?.('Layer decomposition returned no sub-layers', 'warning');
+      }
+    } catch (error) {
+      log.error('Layer decomposition failed', error, { layerId: id });
+      updateLayer(id, { isProcessing: false });
+      addToast?.(`Layer decomposition failed: ${getErrorDetails(error).message}`, 'error');
+    } finally {
+      set({ isGenerating: false });
+    }
+  },
+
   onRemix: async (id, promptOverride) => {
     const prompt = promptOverride?.trim();
     if (!prompt) {
@@ -436,15 +497,12 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     try {
       let newSrc: string | undefined;
 
-      // Primary: SDXL / Flux Edit
-      if (aiModelsService.isConfigured()) {
+      // Primary: FLUX.2 [pro] Edit
+      if (typeof aiModelsService?.isConfigured === 'function' && aiModelsService.isConfigured()) {
         try {
-          // Using generative fill with a full mask acts as a remix
-          const fullWhiteMask =
-            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
-          newSrc = await aiModelsService.generativeFillSDXL(layer.src, fullWhiteMask, prompt);
+          newSrc = await aiModelsService.editImageFlux2(layer.src, prompt);
         } catch (e) {
-          log.warn('High-end remix failed, falling back to Gemini', { error: e });
+          log.warn('FLUX.2 Pro Edit failed, falling back to Gemini', { error: e });
         }
       }
 
@@ -466,7 +524,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     }
   },
 
-  onMagicExpand: async (id) => {
+  onMagicExpand: async (id, targetAspectRatio = 'auto', promptHint) => {
     const { artboards, activeArtboardId, updateLayer, saveToHistory } = get();
     const artboard = artboards.find((a: any) => a.id === activeArtboardId);
     const layer = artboard?.layers.find((l: Layer) => l.id === id) as ImageLayer;
@@ -474,17 +532,138 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       return;
     }
 
+    const w = Math.max(64, Math.round(layer.width || 512));
+    const h = Math.max(64, Math.round(layer.height || 512));
+    let targetW = w;
+    let targetH = h;
+    if (targetAspectRatio === '16:9') {
+      targetH = h;
+      targetW = Math.max(w, Math.round((h * 16) / 9));
+    } else if (targetAspectRatio === '9:16') {
+      targetW = w;
+      targetH = Math.max(h, Math.round((w * 16) / 9));
+    } else if (targetAspectRatio === '4:5') {
+      targetW = w;
+      targetH = Math.max(h, Math.round((w * 5) / 4));
+    } else if (targetAspectRatio === '1:1') {
+      const side = Math.max(w, h);
+      targetW = side;
+      targetH = side;
+    } else {
+      targetW = Math.round(w * 1.35);
+      targetH = Math.round(h * 1.35);
+    }
+
+    const maxGenDim = 2048;
+    const genScale = Math.max(targetW, targetH) > maxGenDim ? maxGenDim / Math.max(targetW, targetH) : 1;
+    const genW = Math.max(64, Math.round(targetW * genScale));
+    const genH = Math.max(64, Math.round(targetH * genScale));
+    const drawnW = Math.max(32, Math.round(w * genScale));
+    const drawnH = Math.max(32, Math.round(h * genScale));
+    const offsetX = Math.round((genW - drawnW) / 2);
+    const offsetY = Math.round((genH - drawnH) / 2);
+
+    const expandPrompt =
+      promptHint?.trim() ||
+      'Seamlessly expand and outpaint the scene beyond its original borders with matching lighting, perspective, atmosphere, and contextual narrative harmony. No text, no borders, no watermarks.';
+
     set({ isGenerating: true });
     updateLayer(id, { isProcessing: true });
     try {
-      // Note: SDXL outpainting was never implemented (the old call passed an empty
-      // mask, which always failed). Go straight to the expand pipeline, which
-      // falls back to Freepik outpainting internally.
-      const newSrc = await geminiService.expandImage(layer.src);
+      let paddedDataUrl: string | undefined;
+      let maskDataUrl: string | undefined;
+
+      if (typeof document !== 'undefined' && typeof Image !== 'undefined' && aiModelsService.isConfigured()) {
+        try {
+          const loaded = await new Promise<{ base: string; mask: string }>((resolve, reject) => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+              const baseCanvas = document.createElement('canvas');
+              baseCanvas.width = genW;
+              baseCanvas.height = genH;
+              const bCtx = baseCanvas.getContext('2d');
+
+              const maskCanvas = document.createElement('canvas');
+              maskCanvas.width = genW;
+              maskCanvas.height = genH;
+              const mCtx = maskCanvas.getContext('2d');
+
+              if (!bCtx || !mCtx) {
+                reject(new Error('2d context unavailable'));
+                return;
+              }
+
+              bCtx.fillStyle = '#090a0f';
+              bCtx.fillRect(0, 0, genW, genH);
+              bCtx.drawImage(img, offsetX, offsetY, drawnW, drawnH);
+
+              // White = outpaint region, Black inset by 6px = preserve original pixels with soft seam
+              mCtx.fillStyle = '#ffffff';
+              mCtx.fillRect(0, 0, genW, genH);
+              mCtx.fillStyle = '#000000';
+              const inset = Math.min(6, Math.floor(Math.min(drawnW, drawnH) / 6));
+              mCtx.fillRect(
+                offsetX + inset,
+                offsetY + inset,
+                Math.max(1, drawnW - inset * 2),
+                Math.max(1, drawnH - inset * 2)
+              );
+
+              resolve({
+                base: baseCanvas.toDataURL('image/png'),
+                mask: maskCanvas.toDataURL('image/png'),
+              });
+            };
+            img.onerror = () => reject(new Error('Failed to load image for outpainting canvas'));
+            img.src = layer.src;
+          });
+          paddedDataUrl = loaded.base;
+          maskDataUrl = loaded.mask;
+        } catch (prepErr) {
+          log.warn('Canvas padding for outpainting skipped, using direct source', { error: prepErr });
+        }
+      }
+
+      let newSrc: string | undefined;
+      if (aiModelsService.isConfigured() && paddedDataUrl && maskDataUrl) {
+        try {
+          newSrc = await aiModelsService.generativeFillSDXL(paddedDataUrl, maskDataUrl, expandPrompt);
+        } catch (fillErr) {
+          log.warn('FLUX Pro Fill outpainting failed, falling back to FLUX.2 edit', { error: fillErr });
+        }
+      }
+
+      if (!newSrc && aiModelsService.isConfigured()) {
+        try {
+          newSrc = await aiModelsService.editImageFlux2(paddedDataUrl || layer.src, expandPrompt);
+        } catch (editErr) {
+          log.warn('FLUX.2 Edit outpainting failed, falling back to Gemini expand', { error: editErr });
+        }
+      }
+
+      if (!newSrc) {
+        newSrc = await geminiService.expandImage(layer.src);
+      }
 
       if (newSrc) {
         saveToHistory();
-        updateLayer(id, { src: newSrc, isProcessing: false });
+        const nextX = Math.round((layer.x || 0) - (targetW - w) / 2);
+        const nextY = Math.round((layer.y || 0) - (targetH - h) / 2);
+        updateLayer(id, {
+          src: newSrc,
+          x: nextX,
+          y: nextY,
+          width: targetW,
+          height: targetH,
+          naturalWidth: targetW,
+          naturalHeight: targetH,
+          isProcessing: false,
+        });
+        const label = targetAspectRatio && targetAspectRatio !== 'auto' ? targetAspectRatio : 'wider canvas';
+        get().addToast?.(`Expanded image to ${label}`, 'success');
+      } else {
+        updateLayer(id, { isProcessing: false });
       }
     } catch (error) {
       log.error('Magic Expand failed', error, { layerId: id });
@@ -513,7 +692,17 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ isGenerating: true, isRemovingBg: true });
     updateLayer(id, { isProcessing: true });
     try {
-      const result = await removeBackground(layer.src);
+      let result: string | undefined;
+      if (typeof aiModelsService?.isConfigured === 'function' && aiModelsService.isConfigured()) {
+        try {
+          result = await aiModelsService.removeBackgroundBria(layer.src);
+        } catch (briaErr) {
+          log.warn('Bria RMBG 2.0 failed, falling back to standard rembg', { error: briaErr });
+        }
+      }
+      if (!result) {
+        result = await removeBackground(layer.src);
+      }
       saveToHistory();
       updateLayer(id, { src: result, isProcessing: false });
     } catch (e) {
@@ -522,6 +711,98 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     } finally {
       set({ isGenerating: false, isRemovingBg: false });
       updateLayer(id, { isProcessing: false });
+    }
+  },
+
+  cutoutObject: async (id, objectPrompt) => {
+    const prompt = objectPrompt?.trim();
+    if (!prompt) {
+      get().addToast?.('Describe the object you want to match and cut out', 'info');
+      return;
+    }
+
+    const { artboards, activeArtboardId, addLayers, updateLayer, selectLayer, saveToHistory } = get();
+    const artboard = artboards.find((a: any) => a.id === activeArtboardId);
+    const layer = artboard?.layers.find((l: Layer) => l.id === id) as ImageLayer;
+    if (!layer || layer.type !== 'image') {
+      return;
+    }
+
+    set({ isGenerating: true });
+    updateLayer(id, { isProcessing: true });
+    try {
+      let cutoutSrc: string | undefined;
+
+      if (typeof aiModelsService?.isConfigured === 'function' && aiModelsService.isConfigured()) {
+        try {
+          const { imageUrl, maskUrl } = await aiModelsService.cutoutObjectByPrompt(layer.src, prompt);
+          if (imageUrl) {
+            cutoutSrc = imageUrl;
+          } else if (maskUrl) {
+            // Composite maskUrl onto base image in-browser for clean RGBA cutout
+            cutoutSrc = await new Promise<string>((resolve, reject) => {
+              const baseImg = new Image();
+              baseImg.crossOrigin = 'anonymous';
+              baseImg.onload = () => {
+                const maskImg = new Image();
+                maskImg.crossOrigin = 'anonymous';
+                maskImg.onload = () => {
+                  const canvas = document.createElement('canvas');
+                  canvas.width = baseImg.naturalWidth || layer.width || 512;
+                  canvas.height = baseImg.naturalHeight || layer.height || 512;
+                  const ctx = canvas.getContext('2d');
+                  if (!ctx) {
+                    return reject(new Error('No canvas context'));
+                  }
+                  ctx.drawImage(baseImg, 0, 0, canvas.width, canvas.height);
+                  ctx.globalCompositeOperation = 'destination-in';
+                  ctx.drawImage(maskImg, 0, 0, canvas.width, canvas.height);
+                  resolve(canvas.toDataURL('image/png'));
+                };
+                maskImg.onerror = () => reject(new Error('Failed to load segmentation mask'));
+                maskImg.src = maskUrl;
+              };
+              baseImg.onerror = () => reject(new Error('Failed to load base image'));
+              baseImg.src = layer.src;
+            });
+          }
+        } catch (e) {
+          log.warn('Prompted object cutout failed, falling back to background removal', { error: e });
+        }
+      }
+
+      // Ultimate fallback: Bria RMBG 2.0 / BiRefNet v2 / on-device RMBG
+      if (!cutoutSrc) {
+        try {
+          cutoutSrc = await aiModelsService.removeBackgroundBria(layer.src);
+        } catch {
+          cutoutSrc = await removeBackground(layer.src);
+        }
+      }
+
+      if (cutoutSrc) {
+        saveToHistory();
+        const newId = uuidv4();
+        addLayers([
+          {
+            ...layer,
+            id: newId,
+            name: `Cutout: ${prompt.slice(0, 24)}`,
+            src: cutoutSrc,
+            x: layer.x + 20,
+            y: layer.y + 20,
+            isProcessing: false,
+          } as ImageLayer,
+        ]);
+        selectLayer(newId);
+        get().addToast?.(`Cut out "${prompt}" as a new transparent layer`, 'success');
+      }
+    } catch (error) {
+      log.error('Object cutout failed', error, { layerId: id, prompt });
+      get().addToast?.(`Object cutout failed: ${getErrorDetails(error).message}`, 'error');
+    } finally {
+      updateLayer(id, { isProcessing: false });
+      set({ isGenerating: false });
     }
   },
 
@@ -562,7 +843,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       let newSrc: string | undefined;
 
       // Primary: High-End Fal.ai Super Resolution Upscaler
-      if (aiModelsService.isConfigured()) {
+      if (typeof aiModelsService?.isConfigured === 'function' && aiModelsService.isConfigured()) {
         try {
           newSrc = await aiModelsService.upscaleImage(layer.src);
         } catch (e) {
@@ -570,9 +851,39 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
         }
       }
 
-      // Fallback: Gemini
+      // Fallback 1: Gemini
       if (!newSrc) {
-        newSrc = await geminiService.upscaleImage(layer.src);
+        try {
+          newSrc = await geminiService.upscaleImage(layer.src);
+        } catch (gemErr) {
+          log.warn('Gemini upscale failed, using local 2x high-quality canvas upscale', { error: gemErr });
+        }
+      }
+
+      // Fallback 2: Local 2x bicubic Canvas2D upscale so Upscale never dead-ends
+      if (!newSrc && typeof document !== 'undefined') {
+        newSrc = await new Promise<string>((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            const w = Math.min(4096, (img.naturalWidth || layer.width || 512) * 2);
+            const h = Math.min(4096, (img.naturalHeight || layer.height || 512) * 2);
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              return reject(new Error('No 2d context'));
+            }
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.filter = 'contrast(104%) saturate(103%)';
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/png'));
+          };
+          img.onerror = () => reject(new Error('Failed to load image for local upscale'));
+          img.src = layer.src;
+        });
       }
 
       if (newSrc) {
@@ -1026,7 +1337,7 @@ Layers: ${JSON.stringify(layerSummaries)}`;
     setPenMode(false);
   },
 
-  handleBooleanOperation: (operation) => {
+  handleBooleanOperation: async (operation) => {
     const { artboards, activeArtboardId, selectedLayerIds, updateLayer, deleteLayer, saveToHistory, addToast } = get();
     const artboard = artboards.find((a: any) => a.id === activeArtboardId);
     if (!artboard || selectedLayerIds.length < 2) {
@@ -1034,7 +1345,7 @@ Layers: ${JSON.stringify(layerSummaries)}`;
       return;
     }
 
-    // ⚡ Bolt: Use a Map for O(N) lookup instead of nested O(N*M) .find() calls
+    // Use a Map for O(N) lookup instead of nested O(N*M) .find() calls
     const layerMap = new Map(artboard.layers.map((l: any) => [l.id, l]));
     const layers = selectedLayerIds.map((id: string) => layerMap.get(id)).filter(Boolean) as ShapeLayer[];
 
@@ -1042,6 +1353,7 @@ Layers: ${JSON.stringify(layerSummaries)}`;
       return;
     }
     const [base, ...operands] = layers;
+    const { performBooleanOnLayers } = await import('../../utils/booleanOperations');
     const result = performBooleanOnLayers(layers, operation);
     if (!result) {
       addToast?.('Boolean operation failed — selected layers have no valid paths.', 'error');

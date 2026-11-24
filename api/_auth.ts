@@ -1,10 +1,10 @@
 import { jwtVerify } from 'jose';
 
 const jwtSecretRaw = process.env.SUPABASE_JWT_SECRET;
-if (!jwtSecretRaw) {
-  console.error('[Auth] SUPABASE_JWT_SECRET is not set — all auth will fail');
+const SUPABASE_JWT_SECRET = jwtSecretRaw ? new TextEncoder().encode(jwtSecretRaw) : null;
+if (!SUPABASE_JWT_SECRET) {
+  console.error('[Auth] SUPABASE_JWT_SECRET is not set — all JWT verification will fail closed');
 }
-const SUPABASE_JWT_SECRET = new TextEncoder().encode(jwtSecretRaw || 'REQUIRES_SUPABASE_JWT_SECRET');
 
 interface AuthUser {
   id: string;
@@ -22,8 +22,7 @@ export async function requireAuth(request: Request | any): Promise<AuthUser> {
   }
 
   // Accept both native Request (edge fns) and VercelRequest (node fns, plain-object headers)
-  const headers: Headers =
-    request.headers instanceof Headers ? request.headers : new Headers(request.headers || {});
+  const headers: Headers = request.headers instanceof Headers ? request.headers : new Headers(request.headers || {});
 
   const authHeader = headers.get('Authorization');
   const cookieHeader = headers.get('Cookie');
@@ -40,17 +39,15 @@ export async function requireAuth(request: Request | any): Promise<AuthUser> {
   }
 
   if (!token) {
-    const guestId = headers.get('X-Kreathief-Guest');
-    if (guestId && /^(guest|qa)_[a-zA-Z0-9_-]{3,64}$/.test(guestId)) {
-      return {
-        id: guestId,
-        email: 'guest@kreathief.app',
-        role: 'guest',
-      };
-    }
-
     throw new Response(JSON.stringify({ error: 'Authentication required' }), {
       status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  if (!SUPABASE_JWT_SECRET) {
+    throw new Response(JSON.stringify({ error: 'Authentication service misconfigured' }), {
+      status: 500,
       headers: { 'Content-Type': 'application/json' },
     });
   }
@@ -62,6 +59,7 @@ export async function requireAuth(request: Request | any): Promise<AuthUser> {
       : undefined;
 
     const { payload } = await jwtVerify(token, SUPABASE_JWT_SECRET, {
+      algorithms: ['HS256'],
       ...(allowedIssuers ? { issuer: allowedIssuers } : {}),
     });
 

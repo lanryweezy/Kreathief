@@ -82,12 +82,11 @@ export const Header: React.FC<HeaderProps> = ({
   );
 
   const [isEditingTitle, setIsEditingTitle] = React.useState(false);
-  const [showZoomMenu, setShowZoomMenu] = React.useState(false);
+  const [avatarError, setAvatarError] = React.useState(false);
   // AI overlay state lives in the store so Command Palette / other surfaces can open it
   const setShowAIOverlay = s.setShowAIOverlay;
   const setAiTab = s.setAIOverlayTab;
 
-  const zoomButtonRef = React.useRef<HTMLButtonElement>(null);
   const titleSnapshotRef = React.useRef<string>(String(projectTitle || ''));
 
   const onShare = () => setShowShareModal(true);
@@ -233,29 +232,21 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="flex items-center justify-end gap-2 md:gap-4 shrink-0 z-30">
-        {/* Zoom Level Selector */}
-        <button
-          ref={zoomButtonRef}
-          onClick={() => setShowZoomMenu(!showZoomMenu)}
-          className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 text-[11px] font-mono font-bold text-gray-300 hover:text-white transition-colors"
-          title="Canvas Zoom Level"
-          aria-label="Canvas zoom level"
-        >
-          <span>{Math.round(zoom * 100)}%</span>
-          <Icons.ChevronDown className="w-3 h-3 text-gray-500" />
-        </button>
-
-        {/* AI Button — unified entry point for all AI features */}
+        {/* AI Button — prominent unified entry point for all AI features */}
         <Button
           onClick={() => setShowAIOverlay(!showAIOverlay)}
           aria-label="Open AI tools"
-          title="AI Tools (Image Gen + Design Agent)"
+          title="Open Kreathief Agent (AI Design & Image Studio)"
           variant={showAIOverlay ? 'secondary' : 'ghost'}
           size="sm"
-          className="flex items-center gap-1.5 font-bold"
+          className={`flex items-center gap-1.5 font-bold px-3 rounded-lg border transition-all ${
+            showAIOverlay
+              ? 'bg-brand-600 text-white border-brand-400 shadow-[0_0_20px_rgba(125,42,232,0.45)]'
+              : 'bg-gradient-to-r from-brand-600/20 via-purple-600/15 to-indigo-600/20 border-brand-500/40 hover:border-brand-400 text-white shadow-[0_0_14px_rgba(125,42,232,0.2)]'
+          }`}
         >
-          <Icons.Sparkles className="w-3.5 h-3.5 text-brand-400" />
-          <span className="text-brand-400">Agent</span>
+          <Icons.Sparkles className={`w-3.5 h-3.5 ${showAIOverlay ? 'text-white' : 'text-brand-400'}`} />
+          <span>Agent</span>
         </Button>
 
         <div className="h-4 w-px bg-gray-800"></div>
@@ -304,51 +295,25 @@ export const Header: React.FC<HeaderProps> = ({
         {user && (
           <button
             onClick={() => useStore.getState().setShowProfileModal(true)}
-            className="w-7 h-7 rounded-full border border-surface-dark-5 flex items-center justify-center overflow-hidden shadow-sm hover:border-brand-600 transition-colors cursor-pointer relative"
+            className="w-7 h-7 rounded-full border border-surface-dark-5 flex items-center justify-center overflow-hidden shadow-sm hover:border-brand-600 transition-colors cursor-pointer relative bg-brand-600/20 text-[10px] font-bold text-brand-300"
             title="Click to open Account Hub & Profile"
             aria-label="Open Account Hub"
           >
-            <img src={user.avatar} className="w-full h-full object-cover" alt={user.name} />
+            {user.avatar && !avatarError ? (
+              <img
+                src={user.avatar}
+                onError={() => setAvatarError(true)}
+                className="w-full h-full object-cover"
+                alt={user.name}
+              />
+            ) : (
+              <span>{(user.name || user.email || 'U').slice(0, 2).toUpperCase()}</span>
+            )}
           </button>
         )}
       </div>
 
-      {/* Zoom Dropdown */}
-      {showZoomMenu && (
-        <div
-          className="fixed z-[100] mt-2 bg-surface-dark-3 border border-white/10 rounded-xl shadow-2xl overflow-hidden p-1.5 w-32"
-          style={{
-            top: zoomButtonRef.current?.getBoundingClientRect().bottom,
-            left: zoomButtonRef.current?.getBoundingClientRect().left,
-          }}
-        >
-          {[0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5].map((z) => (
-            <button
-              key={z}
-              onClick={() => {
-                onZoomChange(z);
-                setShowZoomMenu(false);
-              }}
-              className={`w-full text-left px-3 py-2 text-[10px] uppercase tracking-wider font-bold transition-colors rounded-lg ${zoom === z ? 'bg-brand-600 text-white' : 'text-gray-300 hover:bg-white/10'}`}
-            >
-              {z * 100}%
-            </button>
-          ))}
-          <div className="h-px bg-white/5 my-1" />
-          <button
-            onClick={() => {
-              onZoomChange(1);
-              setShowZoomMenu(false);
-            }}
-            className="w-full text-left px-3 py-2 text-[10px] uppercase tracking-wider font-bold text-gray-400 hover:text-white hover:bg-white/10 rounded-lg"
-          >
-            Fit Screen
-          </button>
-        </div>
-      )}
-      {showPricingModal && (
-        <PricingModal onClose={() => setShowPricingModal(false)} />
-      )}
+      {showPricingModal && <PricingModal onClose={() => setShowPricingModal(false)} />}
     </header>
   );
 };

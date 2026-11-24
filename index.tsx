@@ -3,31 +3,35 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { Analytics } from '@vercel/analytics/react';
-import * as Sentry from '@sentry/react';
-import { useStore } from './store/useStore';
 import App from './App';
 import './index.css';
 import './styles/cursors.css';
 
-if (typeof window !== 'undefined' && import.meta.env.DEV) {
-  (window as any).useStore = useStore;
-}
-
-if (import.meta.env.PROD && import.meta.env.VITE_SENTRY_DSN) {
-  Sentry.init({
-    dsn: import.meta.env.VITE_SENTRY_DSN,
-    integrations: [
-      Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration(),
-    ],
-    // Tracing
-    tracesSampleRate: 0.1, // 10% sample rate — sufficient for production monitoring
-    // Set 'tracePropagationTargets' to control for which URLs distributed tracing should be enabled
-    tracePropagationTargets: [/^https:\/\/kreathief\.vercel\.app\/api/, /^https:\/\/.*\.vercel\.app\/api/],
-    // Session Replay
-    replaysSessionSampleRate: 0.1, // This sets the sample rate at 10%. You may want to change it to 100% while in development and then sample at a lower rate in production.
-    replaysOnErrorSampleRate: 1.0, // If you're not already sampling the entire session, change the sample rate to 100% when sampling sessions where errors occur.
-  });
+// Defer Sentry SDK initialization off the critical rendering path
+if (import.meta.env.PROD && import.meta.env.VITE_SENTRY_DSN && typeof window !== 'undefined') {
+  const initSentry = () => {
+    import('@sentry/react')
+      .then((Sentry) => {
+        Sentry.init({
+          dsn: import.meta.env.VITE_SENTRY_DSN,
+          integrations: [Sentry.browserTracingIntegration(), Sentry.replayIntegration()],
+          tracesSampleRate: 0.1,
+          tracePropagationTargets: [/^https:\/\/kreathief\.vercel\.app\/api/, /^https:\/\/.*\.vercel\.app\/api/],
+          replaysSessionSampleRate: 0.1,
+          replaysOnErrorSampleRate: 1.0,
+        });
+      })
+      .catch(() => {
+        // Ignore telemetry load failure
+      });
+  };
+  if ('requestIdleCallback' in window) {
+    (
+      window as unknown as { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void }
+    ).requestIdleCallback(initSentry, { timeout: 3000 });
+  } else {
+    setTimeout(initSentry, 1500);
+  }
 }
 
 if (typeof window !== 'undefined') {

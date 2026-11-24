@@ -28,7 +28,9 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, 
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+      }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -61,18 +63,13 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, 
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 outline-none"
+      className="fixed inset-0 z-modal flex items-center justify-center p-4 outline-none"
     >
       <div className="absolute inset-0 bg-black/90 backdrop-blur-md animate-fadeIn" onClick={onClose} />
 
       <div className="bg-surface-dark-3 border border-gray-700/50 rounded-xl w-full max-w-4xl overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.5)] animate-scaleIn relative z-10 border-t-white/10">
         <div className="p-6 border-b border-gray-800 flex justify-between items-center bg-gradient-to-r from-surface-dark-4 to-surface-dark-3">
-          <h2 className="text-xl font-black flex items-center gap-3 tracking-tight">
-            <div className="w-10 h-10 bg-brand-600/20 rounded-xl flex items-center justify-center text-brand-600 shadow-[0_0_15px_rgba(125,42,232,0.2)]">
-              <Icons.FolderPlus className="w-6 h-6" />
-            </div>
-            Create New Design
-          </h2>
+          <h2 className="text-xl font-black tracking-tight">Create New Design</h2>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close modal">
             <Icons.X className="w-6 h-6" />
           </Button>

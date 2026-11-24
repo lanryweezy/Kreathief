@@ -20,6 +20,14 @@ import { v4 as uuidv4 } from 'uuid';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { MockupLibrary } from './MockupLibrary';
 import { MockupControls } from './MockupControls';
+import type { PrintFinish } from '../../workers/mockup.worker';
+
+const toHighResMockupUrl = (url: string, targetWidth = 2000): string => {
+  if (!url || !url.includes('images.unsplash.com')) {
+    return url;
+  }
+  return url.replace(/([?&])w=\d+/i, `$1w=${targetWidth}`).replace(/([?&])q=\d+/i, '$1q=95');
+};
 
 interface MockupPanelProps {
   onExportForMockup: () => Promise<string>;
@@ -34,16 +42,19 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
   const artboards = useStore((state) => state.artboards);
   const canvasBackgroundColor = useStore((state) => state.canvasBackgroundColor);
 
-  const onAddToCanvas = (src: string) => {
+  const onAddToCanvas = (src: string, customName?: string, aspect = 1) => {
+    const maxDim = 540;
+    const w = aspect >= 1 ? maxDim : Math.round(maxDim * aspect);
+    const h = aspect >= 1 ? Math.round(maxDim / Math.max(0.2, aspect)) : maxDim;
     addLayer({
       id: uuidv4(),
       type: 'image',
-      name: 'Mockup Layer',
+      name: customName || `${currentMockup?.name || 'Studio'} Mockup`,
       src,
-      x: canvasSize.width / 2 - 250,
-      y: canvasSize.height / 2 - 250,
-      width: 500,
-      height: 500,
+      x: Math.round(canvasSize.width / 2 - w / 2),
+      y: Math.round(canvasSize.height / 2 - h / 2),
+      width: w,
+      height: h,
       rotation: 0,
       opacity: 1,
       locked: false,
@@ -68,7 +79,7 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
   };
   const [activeCategory, setActiveCategory] = useState('All');
   const [activeTab, setActiveTab] = useState<'placement' | 'effects' | 'presets'>('placement');
-  const [activeMockupId, setActiveMockupId] = useState<string>('tshirt_flat');
+  const [activeMockupId, setActiveMockupId] = useState<string>('boxy_tee_front');
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [generatedPreview, setGeneratedPreview] = useState<string | null>(null);
   const previousBlobUrlRef = useRef<string | null>(null);
@@ -81,6 +92,19 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     setGeneratedPreview(url);
   }, []);
   const [isGenerating, setIsGenerating] = useState(false);
+  const imageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const workerRef = useRef<Worker | null>(null);
+  const workerQueueRef = useRef<Promise<any>>(Promise.resolve());
+
+  useEffect(() => {
+    return () => {
+      if (workerRef.current) {
+        workerRef.current.terminate();
+        workerRef.current = null;
+      }
+      imageCacheRef.current.clear();
+    };
+  }, []);
   const [isLive, setIsLive] = useState(false);
   const [isProGenerating, setIsProGenerating] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -137,13 +161,88 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     }
   }, [storeActiveTab, globalIntent]);
   const APP_STORE_PRESETS = {
-    'iOS Complete': ['iphone', 'ipad', 'macbook'],
-    'Android Complete': ['android_phone', 'macbook'],
-    'Merchandise Pack': ['tshirt', 'hoodie', 'mug', 'tote_bag'],
-    'Print Pack': ['business_card', 'flyer_table', 'magazine', 'poster_frame'],
+    'Streetwear Drop': ['boxy_tee_front', 'onyx_streetwear_tee', 'heavyweight_hoodie', 'vintage_dad_cap_charcoal'],
+    'Brand Unboxing': ['box', 'shipping_box', 'eco_paper_bag', 'streetwear_hangtag_macro'],
+    'Studio Tech': ['iphone', 'ipad', 'macbook'],
+    'Editorial Print': ['poster_frame', 'business_card', 'magazine', 'vinyl_record_12inch'],
   };
 
   const [isDetecting, setIsDetecting] = useState(false);
+  const [detectedSurfaceInfo, setDetectedSurfaceInfo] = useState<{
+    surfaceName: string;
+    substrateType: string;
+    lightingDirection: string;
+  } | null>(null);
+
+  const handleAutoDetect = async (srcOverride?: string) => {
+    setIsDetecting(true);
+    try {
+      const bgImageSrc = srcOverride || customMockup || currentMockup?.bg;
+      if (!bgImageSrc) {
+        return;
+      }
+
+      const { detectSmartSurfaceFromPhoto } = await import('../../services/mockupSceneDirector');
+      const detected = await detectSmartSurfaceFromPhoto(bgImageSrc);
+
+      const newPlacement: MockupPlacement = {
+        top: detected.placement.top,
+        left: detected.placement.left,
+        width: detected.placement.width,
+        rotate: detected.placement.rotate,
+        skewX: detected.placement.skewX,
+        skewY: detected.placement.skewY,
+        opacity: 0.92,
+        blendMode: detected.substrateType === 'device' ? 'source-over' : 'multiply',
+      };
+
+      setPlacement(newPlacement);
+      setPrintFinish(detected.recommendedFinish);
+      setUseCylindricalWrap(detected.substrateType === 'cylindrical');
+      setDisplacementIntensity(detected.substrateType === 'fabric' ? 14 : 4);
+      setDetectedSurfaceInfo({
+        surfaceName: detected.surfaceName,
+        substrateType: detected.substrateType,
+        lightingDirection: detected.lightingDirection,
+      });
+
+      if (detected.lightingDirection === 'backlit') {
+        setLightingBrightness(96);
+        setLightingContrast(108);
+      } else if (detected.lightingDirection === 'top-left' || detected.lightingDirection === 'top-right') {
+        setLightingBrightness(102);
+        setLightingContrast(104);
+      }
+
+      if (detected.normalizedCorners && previewContainerSize.width > 0) {
+        const W = previewContainerSize.width;
+        const H = previewContainerSize.height;
+        setCornerPoints({
+          topLeft: { x: detected.normalizedCorners.topLeft.x * W, y: detected.normalizedCorners.topLeft.y * H },
+          topRight: { x: detected.normalizedCorners.topRight.x * W, y: detected.normalizedCorners.topRight.y * H },
+          bottomLeft: {
+            x: detected.normalizedCorners.bottomLeft.x * W,
+            y: detected.normalizedCorners.bottomLeft.y * H,
+          },
+          bottomRight: {
+            x: detected.normalizedCorners.bottomRight.x * W,
+            y: detected.normalizedCorners.bottomRight.y * H,
+          },
+        });
+      }
+
+      addToast(
+        `Detected ${detected.surfaceName} (${detected.substrateType}, ${detected.lightingDirection} light)`,
+        'success'
+      );
+    } catch (error) {
+      log.error('[MockupPanel] Auto-detect failed', error);
+      const details = getErrorDetails(error);
+      addToast(`Auto-detect failed: ${details.message}. ${details.suggestion}`, 'error');
+    } finally {
+      setIsDetecting(false);
+    }
+  };
 
   const handleUploadMockup = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -151,105 +250,42 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
       const reader = new FileReader();
       reader.onload = (ev) => {
         if (ev.target?.result) {
-          setCustomMockup(ev.target.result as string);
-          addToast('Custom mockup uploaded! Adjust placement to fit.', 'success');
+          const uploadedSrc = ev.target.result as string;
+          setCustomMockup(uploadedSrc);
+          setActiveMockupId('custom');
+          addToast('Custom photo uploaded — running 1-click Smart-Surface Detection...', 'info');
+          void handleAutoDetect(uploadedSrc);
         }
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const handleAutoDetect = async () => {
-    setIsDetecting(true);
+  const handleGenerateAIScene = async (promptOverride?: string) => {
+    const promptToUse = (promptOverride || aiScenePrompt).trim();
+    if (!promptToUse || !generatedPreview || isGeneratingAIScene) {
+      return;
+    }
+    setIsGeneratingAIScene(true);
     try {
-      const bgImageSrc = customMockup || currentMockup?.bg;
-      if (!bgImageSrc) {
-        return;
+      const { generateLogoSafeAIScene } = await import('../../services/mockupSceneDirector');
+      const resultUrl = await generateLogoSafeAIScene(
+        generatedPreview,
+        { top: placement.top, left: placement.left, width: placement.width },
+        promptToUse
+      );
+      if (isMountedRef.current && resultUrl) {
+        setAiSceneResult(resultUrl);
+        addToast('AI Scene generated with pixel-locked logo protection.', 'success');
       }
-
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.src = bgImageSrc;
-
-      await new Promise((resolve, reject) => {
-        img.onload = resolve;
-        img.onerror = reject;
-      });
-
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        return;
-      }
-
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      ctx.drawImage(img, 0, 0);
-
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const data = imageData.data;
-
-      const regions: { x: number; y: number; width: number; height: number; variance: number }[] = [];
-
-      const gridSize = 20;
-      const regionW = canvas.width / gridSize;
-      const regionH = canvas.height / gridSize;
-
-      for (let gy = 5; gy < gridSize - 5; gy++) {
-        for (let gx = 5; gx < gridSize - 5; gx++) {
-          const x = Math.floor(gx * regionW);
-          const y = Math.floor(gy * regionH);
-          const w = Math.floor(regionW * 3);
-          const h = Math.floor(regionH * 3);
-
-          let sum = 0;
-          let sumSq = 0;
-          let count = 0;
-
-          for (let py = y; py < y + h; py += 4) {
-            for (let px = x; px < x + w; px += 4) {
-              const idx = (py * canvas.width + px) * 4;
-              const gray = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
-              sum += gray;
-              sumSq += gray * gray;
-              count++;
-            }
-          }
-
-          const mean = sum / count;
-          const variance = sumSq / count - mean * mean;
-
-          regions.push({ x, y, width: w, height: h, variance });
-        }
-      }
-
-      regions.sort((a, b) => a.variance - b.variance);
-
-      const best = regions[0];
-
-      if (best) {
-        const newPlacement: MockupPlacement = {
-          top: (best.y / canvas.height) * 100,
-          left: (best.x / canvas.width) * 100,
-          width: (best.width / canvas.width) * 100,
-          rotate: 0,
-          skewX: 0,
-          skewY: 0,
-          opacity: 0.9,
-          blendMode: 'multiply' as const,
-        };
-
-        setPlacement(newPlacement);
-        addToast('Auto-detected optimal placement area!', 'success');
-      } else {
-        addToast('Could not detect placement area. Try manual adjustment.', 'error');
-      }
-    } catch (error) {
-      log.error('[MockupPanel] Auto-detect failed', error);
-      const details = getErrorDetails(error);
-      addToast(`Auto-detect failed: ${details.message}. ${details.suggestion} Or adjust manually.`, 'error');
+    } catch (err) {
+      log.error('[MockupPanel] AI Scene Director failed', err);
+      const details = getErrorDetails(err);
+      addToast(`AI Scene Director: ${details.message}`, 'error');
     } finally {
-      setIsDetecting(false);
+      if (isMountedRef.current) {
+        setIsGeneratingAIScene(false);
+      }
     }
   };
 
@@ -292,19 +328,51 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
       canvas.height = img.height;
       ctx.drawImage(img, 0, 0);
 
-      const designAspect = canvas.width / canvas.height;
+      const designAspect = canvas.width / Math.max(1, canvas.height);
+      const cornerAlpha = ctx.getImageData(0, 0, 1, 1).data[3];
+      const isTransparentGraphic = cornerAlpha < 240;
 
-      const suggestions = mockups
-        .filter((m) => {
-          const placementAspect =
-            m.defaultPlacement.width / ((m.defaultPlacement as any).height || m.defaultPlacement.width);
-          return Math.abs(designAspect - placementAspect) < 0.6;
-        })
-        .slice(0, 6)
-        .map((m) => m.id);
+      // Score mockups by design transparency (die-cut graphic -> Streetwear/Apparel/Packaging; full-bleed -> Print/Digital/Outdoor)
+      // and aspect ratio compatibility while ensuring category diversity
+      const scored = mockups.map((m) => {
+        let score = 0;
+        if (isTransparentGraphic) {
+          if (m.category === 'Streetwear' || m.category === 'Apparel') {
+            score += 40;
+          } else if (m.category === 'Packaging' || m.category === 'Sustainable Packaging') {
+            score += 30;
+          }
+        } else {
+          if (m.category === 'Print' || m.category === 'Outdoor') {
+            score += 35;
+          } else if (m.category === 'Digital' || m.category === '3D Clay Devices') {
+            score += 30;
+          } else if (m.category === 'Streetwear') {
+            score += 25;
+          }
+        }
+        if (designAspect > 1.35 && (m.id.includes('macbook') || m.id.includes('card') || m.id.includes('box'))) {
+          score += 20;
+        } else if (
+          designAspect < 0.85 &&
+          (m.id.includes('iphone') || m.id.includes('poster') || m.id.includes('can'))
+        ) {
+          score += 20;
+        } else if (
+          designAspect >= 0.85 &&
+          designAspect <= 1.35 &&
+          (m.substrateType === 'fabric' || m.id.includes('vinyl'))
+        ) {
+          score += 20;
+        }
+        return { id: m.id, category: m.category, score };
+      });
+
+      scored.sort((a, b) => b.score - a.score);
+      const suggestions = scored.slice(0, 6).map((s) => s.id);
 
       setSuggestedMockups(suggestions);
-      addToast(`Found ${suggestions.length} matching mockups for your design aspect ratio!`, 'success');
+      addToast(`Curated ${suggestions.length} studio mockups tailored to your artwork.`, 'success');
     } catch (error) {
       log.error('[MockupPanel] Suggestion failed', error);
       const details = getErrorDetails(error);
@@ -350,51 +418,39 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
 
         setBatchProgress({ current: i + 1, total: selectedMockupIds.length, name: mockup.name });
 
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
+        const hdBgUrl = toHighResMockupUrl(mockup.bg, 2000);
+        const blobUrl = await generateComposite(hdBgUrl, mockup.defaultPlacement, mockup.substrateType);
+        if (!blobUrl) {
           continue;
         }
-
-        const bgImg = new Image();
-        bgImg.crossOrigin = 'anonymous';
-        bgImg.src = mockup.bg;
-        await new Promise((resolve, reject) => {
-          bgImg.onload = resolve;
-          bgImg.onerror = () => reject(new Error('Image failed to load'));
+        // Convert worker blob URL to data URL for persistent canvas layer storage
+        const blob = await fetch(blobUrl).then((r) => r.blob());
+        URL.revokeObjectURL(blobUrl);
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
         });
-
-        canvas.width = bgImg.naturalWidth;
-        canvas.height = bgImg.naturalHeight;
-        ctx.drawImage(bgImg, 0, 0);
-
-        const designImg = new Image();
-        designImg.src = designUrl;
-        await new Promise((resolve, reject) => {
-          designImg.onload = resolve;
-          designImg.onerror = () => reject(new Error('Image failed to load'));
+        const dims = await new Promise<{ w: number; h: number }>((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve({ w: img.naturalWidth || 1000, h: img.naturalHeight || 1000 });
+          img.onerror = () => resolve({ w: 1000, h: 1000 });
+          img.src = dataUrl;
         });
-
-        const { top, left, width } = mockup.defaultPlacement;
-        const x = (left / 100) * canvas.width;
-        const y = (top / 100) * canvas.height;
-        const w = (width / 100) * canvas.width;
-        const h = w / (designImg.width / designImg.height);
-
-        ctx.globalAlpha = 0.9;
-        ctx.globalCompositeOperation = 'multiply';
-        ctx.drawImage(designImg, x, y, w, h);
-
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+        const aspect = dims.w / Math.max(1, dims.h);
+        const maxDim = 500;
+        const layerW = aspect >= 1 ? maxDim : Math.round(maxDim * aspect);
+        const layerH = aspect >= 1 ? Math.round(maxDim / Math.max(0.2, aspect)) : maxDim;
         addLayer({
           id: uuidv4(),
           type: 'image',
           name: `${mockup.name} Mockup`,
           src: dataUrl,
-          x: 50 + selectedMockupIds.indexOf(mockupId) * 520,
+          x: 50 + generatedCount * (layerW + 24),
           y: 50,
-          width: 500,
-          height: 500,
+          width: layerW,
+          height: layerH,
           rotation: 0,
           opacity: 1,
           visible: true,
@@ -458,6 +514,14 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
   const [lightingContrast, setLightingContrast] = useState(100);
   const [lightingBrightness, setLightingBrightness] = useState(100);
   const [substrateColor, setSubstrateColor] = useState<string>('');
+  const [printFinish, setPrintFinish] = useState<PrintFinish>('auto');
+  const [displacementIntensity, setDisplacementIntensity] = useState<number>(10);
+  const [useCylindricalWrap, setUseCylindricalWrap] = useState<boolean>(false);
+  const [snapGuides, setSnapGuides] = useState<{ x: boolean; y: boolean }>({ x: false, y: false });
+  const [isDownloadingHD, setIsDownloadingHD] = useState(false);
+  const [aiScenePrompt, setAiScenePrompt] = useState('');
+  const [isGeneratingAIScene, setIsGeneratingAIScene] = useState(false);
+  const [aiSceneResult, setAiSceneResult] = useState<string | null>(null);
 
   const liveIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -469,7 +533,7 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
   }, [activeCategory, searchQuery]);
 
   const filteredMockups = useMemo(() => {
-    // ⚡ Bolt Optimization: Replace O(N*M) double-array traversal (.filter().includes())
+    // Bolt Optimization: Replace O(N*M) double-array traversal (.filter().includes())
     // with an O(N) single-pass loop utilizing O(1) Set lookups.
     let result = mockups;
 
@@ -533,10 +597,17 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
 
   useEffect(() => {
     if (currentMockup) {
+      setAiSceneResult(null);
+      if (currentMockup.id !== 'custom') {
+        setDetectedSurfaceInfo(null);
+      }
       setPlacement(currentMockup.defaultPlacement);
       setCornerPoints(null);
       setCurve(0);
       setPerspectivePreset('flat');
+      const def = currentMockup as { displacementIntensity?: number; substrateType?: string };
+      setDisplacementIntensity(def.displacementIntensity ?? (def.substrateType === 'fabric' ? 12 : 4));
+      setUseCylindricalWrap(def.substrateType === 'cylindrical');
     }
   }, [currentMockup]);
 
@@ -591,8 +662,13 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
   };
 
   useEffect(() => {
-    captureDesign();
-    return () => stopLive();
+    const timer = setTimeout(() => {
+      captureDesign();
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+      stopLive();
+    };
   }, [artboards, canvasBackgroundColor]);
 
   const stopLive = () => {
@@ -612,64 +688,114 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     return () => stopLive();
   }, [isLive]);
 
-  const generateComposite = async (): Promise<string | null> => {
+  const generateComposite = async (
+    bgOverride?: string,
+    placementOverride?: MockupPlacement,
+    substrateTypeOverride?: 'fabric' | 'cylindrical' | 'flat' | 'glass' | 'paper' | 'device'
+  ): Promise<string | null> => {
     if (!previewImage) {
       return null;
     }
 
     try {
-      const worker = new Worker(new URL('../../workers/mockup.worker.ts', import.meta.url), { type: 'module' });
+      const targetPlacement = placementOverride || placement;
+      const def = currentMockup as {
+        substrateType?: 'fabric' | 'cylindrical' | 'flat' | 'glass' | 'paper' | 'device';
+        displacementIntensity?: number;
+      };
+      const targetSubstrate = substrateTypeOverride || def.substrateType;
 
-      const [bgImg, designImg] = await Promise.all([
-        new Promise<HTMLImageElement>((res, rej) => {
+      const loadCachedImage = (src: string): Promise<HTMLImageElement> => {
+        const cached = imageCacheRef.current.get(src);
+        if (cached && cached.complete && cached.naturalWidth > 0) {
+          return Promise.resolve(cached);
+        }
+        return new Promise<HTMLImageElement>((res, rej) => {
           const img = new Image();
           img.crossOrigin = 'anonymous';
-          img.onload = () => res(img);
+          img.onload = () => {
+            if (imageCacheRef.current.size >= 12) {
+              const oldestKey = imageCacheRef.current.keys().next().value;
+              if (oldestKey) {
+                imageCacheRef.current.delete(oldestKey);
+              }
+            }
+            imageCacheRef.current.set(src, img);
+            res(img);
+          };
           img.onerror = rej;
-          img.src = currentMockup.bg;
-        }),
-        new Promise<HTMLImageElement>((res, rej) => {
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => res(img);
-          img.onerror = rej;
-          img.src = previewImage;
-        }),
-      ]);
+          img.src = src;
+        });
+      };
+
+      const targetBgSrc = bgOverride || currentMockup.bg;
+      const [bgImg, designImg] = await Promise.all([loadCachedImage(targetBgSrc), loadCachedImage(previewImage)]);
 
       const [bgBitmap, designBitmap] = await Promise.all([createImageBitmap(bgImg), createImageBitmap(designImg)]);
 
-      return new Promise<string | null>((resolve, reject) => {
-        worker.onmessage = (e) => {
-          if (e.data.type === 'SUCCESS') {
-            const url = URL.createObjectURL(e.data.payload);
-            resolve(url);
-          } else {
-            reject(new Error(e.data.error));
+      // Serialize worker jobs so rapid dragging or concurrent HD/batch renders never overwrite onmessage
+      const runJob = () =>
+        new Promise<string | null>((resolve, reject) => {
+          if (!workerRef.current) {
+            workerRef.current = new Worker(new URL('../../workers/mockup.worker.ts', import.meta.url), {
+              type: 'module',
+            });
           }
-          worker.terminate();
-        };
+          const worker = workerRef.current;
 
-        worker.onerror = (err) => {
-          reject(err);
-          worker.terminate();
-        };
+          const cleanup = () => {
+            worker.onmessage = null;
+            worker.onerror = null;
+          };
 
-        worker.postMessage(
-          {
-            bgBitmap,
-            designBitmap,
-            placement: { ...placement, useCornerPinning },
-            cornerPoints: useCornerPinning ? cornerPoints : undefined,
-            shadowIntensity,
-            reflectionIntensity,
-            lightingBrightness,
-            lightingContrast,
-            substrateColor,
-          },
-          [bgBitmap, designBitmap]
-        );
-      });
+          worker.onmessage = (e) => {
+            cleanup();
+            if (e.data.type === 'SUCCESS') {
+              const url = URL.createObjectURL(e.data.payload);
+              resolve(url);
+            } else {
+              reject(new Error(e.data.error));
+            }
+          };
+
+          worker.onerror = (err) => {
+            cleanup();
+            worker.terminate();
+            workerRef.current = null;
+            reject(err);
+          };
+
+          worker.postMessage(
+            {
+              bgBitmap,
+              designBitmap,
+              placement: {
+                ...targetPlacement,
+                useCornerPinning: placementOverride ? false : useCornerPinning,
+                curve: placementOverride ? 0 : curve,
+              },
+              cornerPoints: !placementOverride && useCornerPinning ? cornerPoints : undefined,
+              shadowIntensity,
+              reflectionIntensity,
+              lightingBrightness,
+              lightingContrast,
+              substrateColor,
+              displacementIntensity: placementOverride
+                ? targetSubstrate === 'fabric'
+                  ? 12
+                  : 4
+                : displacementIntensity,
+              useCylindricalWrap: placementOverride ? targetSubstrate === 'cylindrical' : useCylindricalWrap,
+              substrateType: targetSubstrate,
+              printFinish,
+            },
+            [bgBitmap, designBitmap]
+          );
+        });
+
+      const jobPromise = workerQueueRef.current.then(runJob, runJob);
+      workerQueueRef.current = jobPromise.catch(() => null);
+      return await jobPromise;
     } catch (err) {
       log.error('Mockup Worker setup failed', err);
       return null;
@@ -710,14 +836,67 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     lightingBrightness,
     lightingContrast,
     substrateColor,
+    printFinish,
+    displacementIntensity,
+    useCylindricalWrap,
+    useCornerPinning,
+    cornerPoints,
+    curve,
   ]);
 
-  const handleDownload = () => {
-    if (generatedPreview) {
-      const link = document.createElement('a');
-      link.href = generatedPreview;
-      link.download = `${(currentMockup?.name || 'mockup').toLowerCase().replace(/\s/g, '-')}-mockup.jpg`;
-      link.click();
+  const handleDownload = async () => {
+    if (!previewImage || isDownloadingHD) {
+      return;
+    }
+    setIsDownloadingHD(true);
+    try {
+      const hdUrl = toHighResMockupUrl(currentMockup.bg, 2400);
+      const exportUrl = aiSceneResult || (await generateComposite(hdUrl)) || generatedPreview;
+      if (exportUrl) {
+        const link = document.createElement('a');
+        link.href = exportUrl;
+        link.download = `${(currentMockup?.name || 'mockup').toLowerCase().replace(/\s/g, '-')}-hd-mockup.jpg`;
+        link.click();
+        if (exportUrl !== generatedPreview && exportUrl !== aiSceneResult && exportUrl.startsWith('blob:')) {
+          setTimeout(() => URL.revokeObjectURL(exportUrl), 5000);
+        }
+      }
+    } finally {
+      setIsDownloadingHD(false);
+    }
+  };
+
+  const handleCopyToClipboard = async () => {
+    const activeSrc = aiSceneResult || generatedPreview;
+    if (!activeSrc) {
+      return;
+    }
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Failed to load mockup for clipboard'));
+        img.src = activeSrc;
+      });
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth || 1200;
+      c.height = img.naturalHeight || 1200;
+      const ctx = c.getContext('2d');
+      if (!ctx) {
+        throw new Error('No 2D context');
+      }
+      ctx.drawImage(img, 0, 0);
+      const pngBlob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, 'image/png'));
+      if (pngBlob && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+        addToast('Copied HD mockup to clipboard!', 'success');
+      } else {
+        throw new Error('Clipboard API unavailable');
+      }
+    } catch (err) {
+      log.error('[MockupPanel] Copy to clipboard failed', err);
+      addToast('Could not copy to clipboard — use Download HD instead.', 'error');
     }
   };
 
@@ -729,10 +908,8 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
         throw new Error('Failed to capture design');
       }
 
-      // 🚀 Phase 3: Native Canvas Warp Integration 🚀
-      // We bypass the external API and use our zero-latency WebGL/Canvas2D native warp map
       const activeMockupConfig = getMockupById(activeMockupId);
-      let result = null;
+      let result: string | null = null;
 
       if (activeMockupConfig && activeMockupConfig.perspectiveCorners) {
         log.info('[MockupPanel] Running local affine warp to corners:', activeMockupConfig.perspectiveCorners);
@@ -740,29 +917,34 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
           activeMockupConfig.previewUrl || activeMockupConfig.bg,
           designUrl,
           activeMockupConfig.perspectiveCorners,
+          1600,
           1200,
-          800,
-          'multiply' // standard blend for tshirts/print
+          'multiply'
         );
       } else {
-        // Fallback if no corners defined
-        result = await dynamicMockupsService.generateMockup({
-          mockupId: activeMockupId,
-          designUrl: designUrl,
-          placement: { top: placement.top, left: placement.left, width: placement.width, rotate: placement.rotate },
-        });
+        // Render 2400px Ultra-HD Studio Master via our Tier 1 physical compositor
+        const hdBgUrl = toHighResMockupUrl(currentMockup.bg, 2400);
+        result = await generateComposite(hdBgUrl);
       }
 
       if (result) {
         updateGeneratedPreview(result);
-        addToast('Pro mockup rendered successfully!', 'success');
+        addToast('2400px Ultra-HD Studio Master rendered!', 'success');
       } else {
-        addToast('Pro render service unconfigured. Using high-fidelity local compositor.', 'info');
+        const cloudResult = await dynamicMockupsService.generateMockup({
+          mockupId: activeMockupId,
+          designUrl: designUrl,
+          placement: { top: placement.top, left: placement.left, width: placement.width, rotate: placement.rotate },
+        });
+        if (cloudResult) {
+          updateGeneratedPreview(cloudResult);
+          addToast('Studio Master mockup rendered!', 'success');
+        }
       }
     } catch (e) {
       log.error('[MockupPanel] Pro mockup render failed', e);
       const details = getErrorDetails(e);
-      addToast(`Pro render failed: ${details.message}. ${details.suggestion}`, 'error');
+      addToast(`Render failed: ${details.message}. ${details.suggestion}`, 'error');
     } finally {
       if (isMountedRef.current) {
         setIsProGenerating(false);
@@ -771,8 +953,32 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
   };
 
   const handleAddToCanvas = async () => {
-    if (generatedPreview && onAddToCanvas) {
-      onAddToCanvas(generatedPreview);
+    const activeSrc = aiSceneResult || generatedPreview;
+    if (!activeSrc) {
+      return;
+    }
+    try {
+      let persistentDataUrl = activeSrc;
+      if (activeSrc.startsWith('blob:')) {
+        const blob = await fetch(activeSrc).then((r) => r.blob());
+        persistentDataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      }
+      const dims = await new Promise<{ w: number; h: number }>((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve({ w: img.naturalWidth || 1000, h: img.naturalHeight || 1000 });
+        img.onerror = () => resolve({ w: 1000, h: 1000 });
+        img.src = persistentDataUrl;
+      });
+      onAddToCanvas(persistentDataUrl, `${currentMockup?.name || 'Studio'} Mockup`, dims.w / Math.max(1, dims.h));
+      addToast(`Added ${currentMockup?.name || 'Mockup'} to canvas.`, 'success');
+    } catch (err) {
+      log.error('[MockupPanel] Failed to add mockup to canvas', err);
+      onAddToCanvas(activeSrc);
     }
   };
 
@@ -785,18 +991,23 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     setIsGeneratingPack(true);
     try {
       const { generateScenePack } = await import('../../services/mockupScenePack');
-      const result = await generateScenePack(previewImage, activeMockupId);
+      const activeComposite = aiSceneResult || generatedPreview;
+      const result = await generateScenePack(previewImage, activeMockupId, activeComposite, placement);
       if (result && result.slides.length > 0) {
         result.slides.forEach((slide, idx) => {
+          const aspect = (slide.width || 1000) / Math.max(1, slide.height || 1000);
+          const maxDim = 500;
+          const w = aspect >= 1 ? maxDim : Math.round(maxDim * aspect);
+          const h = aspect >= 1 ? Math.round(maxDim / Math.max(0.2, aspect)) : maxDim;
           addLayer({
             id: uuidv4(),
             type: 'image',
             name: slide.label,
             src: slide.blobUrl,
-            x: 50 + idx * 520,
+            x: 50 + idx * (w + 24),
             y: 50,
-            width: 500,
-            height: 500,
+            width: w,
+            height: h,
             rotation: 0,
             opacity: 1,
             visible: true,
@@ -817,10 +1028,10 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
             },
           });
         });
-        addToast(`Social Pack added — ${result.slides.length} slides for ${result.mockupName}.`, 'success');
+        addToast(`3-Slide Lookbook Pack added for ${result.mockupName}.`, 'success');
       }
     } catch (e) {
-      addToast('Social Pack generation failed.', 'error');
+      addToast('Lookbook Pack generation failed.', 'error');
     } finally {
       setIsGeneratingPack(false);
     }
@@ -864,6 +1075,7 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     isDetecting,
     handleAutoDetect,
     mockups,
+    previewImage,
   };
 
   const controlsProps = {
@@ -883,6 +1095,18 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     setLightingContrast,
     substrateColor,
     setSubstrateColor,
+    printFinish,
+    setPrintFinish,
+    displacementIntensity,
+    setDisplacementIntensity,
+    useCylindricalWrap,
+    setUseCylindricalWrap,
+    aiScenePrompt,
+    setAiScenePrompt,
+    isGeneratingAIScene,
+    onGenerateAIScene: handleGenerateAIScene,
+    hasAISceneOverride: Boolean(aiSceneResult),
+    onResetAIScene: () => setAiSceneResult(null),
     useCornerPinning,
     setUseCornerPinning,
     setCornerPoints,
@@ -908,6 +1132,29 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
         <div className="flex-1 flex flex-col items-center justify-center p-8 bg-surface-dark-1 relative">
           {generatedPreview && (
             <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+              {detectedSurfaceInfo && (
+                <div className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-[10px] font-bold text-cyan-200 flex items-center gap-1.5">
+                  <Icons.Magic className="w-3 h-3 text-cyan-300" />
+                  <span>
+                    {detectedSurfaceInfo.surfaceName} · {detectedSurfaceInfo.substrateType} ·{' '}
+                    {detectedSurfaceInfo.lightingDirection} light
+                  </span>
+                </div>
+              )}
+              {aiSceneResult && (
+                <div className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-200 flex items-center gap-1.5">
+                  <span>Logo-Safe AI Scene Active</span>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={handleCopyToClipboard}
+                className="px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all flex items-center gap-1.5 bg-surface-dark-3 text-gray-300 border border-gray-700 hover:border-white/25 hover:text-white"
+                title="Copy HD Mockup to Clipboard"
+              >
+                <Icons.Copy className="w-3.5 h-3.5" />
+                Copy HD
+              </button>
               <button
                 onClick={() => setShowComparison(!showComparison)}
                 className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all flex items-center gap-2 ${
@@ -934,14 +1181,12 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
             {generatedPreview ? (
               showComparison ? (
                 <div className="relative w-full h-full flex items-center justify-center">
-                  <div className="relative w-full h-full">
-                    {previewImage && (
-                      <img
-                        src={previewImage}
-                        className="max-w-full max-h-full object-contain shadow-2xl rounded-xl border border-white/5"
-                        alt="Original design"
-                      />
-                    )}
+                  <div className="relative w-full h-full flex items-center justify-center">
+                    <img
+                      src={currentMockup.bg}
+                      className="max-w-full max-h-full object-contain shadow-2xl rounded-xl border border-white/5"
+                      alt="Blank product"
+                    />
                   </div>
 
                   <div
@@ -993,12 +1238,129 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
                   </div>
                 </div>
               ) : (
-                <div className="relative group">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Interactive Mockup Preview Stage — drag or use arrow keys to nudge placement"
+                  className="relative group select-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-xl"
+                  onKeyDown={(e) => {
+                    if (useCornerPinning) {
+                      return;
+                    }
+                    const step = e.shiftKey ? 5 : 1;
+                    if (e.key === 'ArrowLeft') {
+                      e.preventDefault();
+                      setPlacement((p) => ({ ...p, left: Math.max(-20, p.left - step) }));
+                    } else if (e.key === 'ArrowRight') {
+                      e.preventDefault();
+                      setPlacement((p) => ({ ...p, left: Math.min(95, p.left + step) }));
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setPlacement((p) => ({ ...p, top: Math.max(-20, p.top - step) }));
+                    } else if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setPlacement((p) => ({ ...p, top: Math.min(95, p.top + step) }));
+                    } else if (e.key === '+' || e.key === '=') {
+                      e.preventDefault();
+                      setPlacement((p) => ({ ...p, width: Math.min(95, p.width + 2) }));
+                    } else if (e.key === '-' || e.key === '_') {
+                      e.preventDefault();
+                      setPlacement((p) => ({ ...p, width: Math.max(8, p.width - 2) }));
+                    }
+                  }}
+                  onDoubleClick={() => {
+                    if (useCornerPinning) {
+                      return;
+                    }
+                    setPlacement((prev) => ({ ...prev, left: 50 - prev.width / 2 }));
+                  }}
+                  onPointerDown={(e) => {
+                    if (useCornerPinning) {
+                      return;
+                    }
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    if (!rect.width || !rect.height) {
+                      return;
+                    }
+                    const startX = e.clientX;
+                    const startY = e.clientY;
+                    const startLeft = placement.left;
+                    const startTop = placement.top;
+                    const w = placement.width;
+                    const target = e.currentTarget;
+                    target.setPointerCapture(e.pointerId);
+
+                    const onMove = (ev: PointerEvent) => {
+                      const dxPct = ((ev.clientX - startX) / rect.width) * 100;
+                      const dyPct = ((ev.clientY - startY) / rect.height) * 100;
+                      let nextLeft = Math.max(-20, Math.min(95, startLeft + dxPct));
+                      let nextTop = Math.max(-20, Math.min(95, startTop + dyPct));
+
+                      // Magnetic center snap (within 2% of horizontal/vertical center)
+                      const centerX = nextLeft + w / 2;
+                      const snapX = Math.abs(centerX - 50) < 2;
+                      if (snapX) {
+                        nextLeft = 50 - w / 2;
+                      }
+                      const snapY = Math.abs(nextTop - 32) < 2;
+                      if (snapY) {
+                        nextTop = 32;
+                      }
+
+                      setSnapGuides({ x: snapX, y: snapY });
+                      setPlacement((prev) => ({ ...prev, left: nextLeft, top: nextTop }));
+                    };
+                    const onUp = () => {
+                      setSnapGuides({ x: false, y: false });
+                      document.removeEventListener('pointermove', onMove);
+                      document.removeEventListener('pointerup', onUp);
+                    };
+                    document.addEventListener('pointermove', onMove);
+                    document.addEventListener('pointerup', onUp);
+                  }}
+                >
                   <img
-                    src={generatedPreview}
+                    src={aiSceneResult || generatedPreview}
+                    draggable={false}
                     className="max-w-full max-h-full object-contain shadow-2xl rounded-xl border border-white/5"
                     alt="Mockup preview"
                   />
+                  {/* Magnetic Center Snap Guides */}
+                  {snapGuides.x && (
+                    <div className="absolute inset-y-0 left-1/2 w-px bg-cyan-400/80 pointer-events-none" />
+                  )}
+                  {snapGuides.y && (
+                    <div className="absolute inset-x-0 top-[32%] h-px bg-cyan-400/80 pointer-events-none" />
+                  )}
+                  {!useCornerPinning && (
+                    <div
+                      className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
+                      onPointerDown={(e) => e.stopPropagation()}
+                    >
+                      <span className="px-2.5 py-1 bg-black/70 backdrop-blur-sm rounded-md text-[10px] font-medium text-gray-200">
+                        Drag to move · Double-click to center
+                      </span>
+                      <div className="flex items-center gap-1 bg-black/75 backdrop-blur-sm rounded-md p-0.5 border border-white/10 pointer-events-auto">
+                        <button
+                          type="button"
+                          aria-label="Scale down artwork"
+                          onClick={() => setPlacement((prev) => ({ ...prev, width: Math.max(10, prev.width - 4) }))}
+                          className="px-2 py-0.5 text-xs font-bold text-gray-200 hover:text-white hover:bg-white/10 rounded"
+                        >
+                          -
+                        </button>
+                        <span className="text-[10px] font-mono text-gray-300 px-1">{Math.round(placement.width)}%</span>
+                        <button
+                          type="button"
+                          aria-label="Scale up artwork"
+                          onClick={() => setPlacement((prev) => ({ ...prev, width: Math.min(140, prev.width + 4) }))}
+                          className="px-2 py-0.5 text-xs font-bold text-gray-200 hover:text-white hover:bg-white/10 rounded"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {useCornerPinning && cornerPoints && (
                     <CornerHandles
                       cornerPoints={cornerPoints}
@@ -1054,12 +1416,66 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
               </div>
             )}
             {generatedPreview ? (
-              <>
+              <div
+                className="relative w-full h-full flex items-center justify-center group select-none cursor-grab active:cursor-grabbing"
+                onDoubleClick={() => {
+                  if (useCornerPinning) {
+                    return;
+                  }
+                  setPlacement((prev) => ({ ...prev, left: 50 - prev.width / 2 }));
+                }}
+                onPointerDown={(e) => {
+                  if (useCornerPinning) {
+                    return;
+                  }
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  if (!rect.width || !rect.height) {
+                    return;
+                  }
+                  const startX = e.clientX;
+                  const startY = e.clientY;
+                  const startLeft = placement.left;
+                  const startTop = placement.top;
+                  const w = placement.width;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+
+                  const onMove = (ev: PointerEvent) => {
+                    const dxPct = ((ev.clientX - startX) / rect.width) * 100;
+                    const dyPct = ((ev.clientY - startY) / rect.height) * 100;
+                    let nextLeft = Math.max(-20, Math.min(95, startLeft + dxPct));
+                    let nextTop = Math.max(-20, Math.min(95, startTop + dyPct));
+                    const snapX = Math.abs(nextLeft + w / 2 - 50) < 2.5;
+                    if (snapX) {
+                      nextLeft = 50 - w / 2;
+                    }
+                    const snapY = Math.abs(nextTop - 32) < 2.5;
+                    if (snapY) {
+                      nextTop = 32;
+                    }
+                    setSnapGuides({ x: snapX, y: snapY });
+                    setPlacement((prev) => ({ ...prev, left: nextLeft, top: nextTop }));
+                  };
+                  const onUp = () => {
+                    setSnapGuides({ x: false, y: false });
+                    document.removeEventListener('pointermove', onMove);
+                    document.removeEventListener('pointerup', onUp);
+                  };
+                  document.addEventListener('pointermove', onMove);
+                  document.addEventListener('pointerup', onUp);
+                }}
+              >
                 <img
-                  src={generatedPreview}
+                  src={aiSceneResult || generatedPreview}
+                  draggable={false}
                   className="max-w-full max-h-full object-contain shadow-2xl rounded"
                   alt="Mockup preview"
                 />
+                {snapGuides.x && (
+                  <div className="absolute inset-y-0 left-1/2 w-px bg-cyan-400/80 pointer-events-none" />
+                )}
+                {snapGuides.y && (
+                  <div className="absolute inset-x-0 top-[32%] h-px bg-cyan-400/80 pointer-events-none" />
+                )}
                 {useCornerPinning && cornerPoints && (
                   <CornerHandles
                     cornerPoints={cornerPoints}
@@ -1069,7 +1485,7 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
                     isVisible={useCornerPinning}
                   />
                 )}
-              </>
+              </div>
             ) : (
               <span className="text-gray-600 text-xs">Generating preview...</span>
             )}

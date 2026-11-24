@@ -15,13 +15,15 @@
  * Output is `AgentVariant[]`, consumed unchanged by the agentSlice
  * critic / performance / applyAgentVariant stages.
  */
-import { Layer } from '../types';
+import { Layer, AspectRatio } from '../types';
 import { log } from '../utils/log';
 import { v4 as uuidv4 } from 'uuid';
+import { generateImageWithModel } from './imageGenService';
 import {
   DesignBlueprint,
   DesignBlueprintLayer,
   classifyDesignIntent,
+  convertBlueprintLayerToCanvasLayer,
   generateDesignBlueprint,
   processDesignBlueprint,
 } from './aiDesignDirector';
@@ -38,13 +40,13 @@ import {
 } from './designIntentGraph';
 import { runRepair } from './repairEngine';
 import { auditGeometry, GeometryAudit } from '../utils/geometryJudge';
-import {
-  applyDesignCommand,
-  extractProtectedRoles,
-  planDesignCommand,
-} from './semanticTransformation';
+import { applyDesignCommand, extractProtectedRoles, planDesignCommand } from './semanticTransformation';
 import { AgentVariant, creativeAgentDraft } from './aiService';
 import { evaluateVariantOnKDAB } from './kdabBenchmarkService';
+import { rankStylesForPrompt } from './designStyleDatabase';
+import { inspectVisualAsset, VisualAssetInspection } from './visualAssetInspector';
+import { fitAndMeasureTypographyLayers, recomposeLayersAroundAsset } from './typographyFittingEngine';
+import { evaluateEngineeringQualityIndex, evaluateCreativeQualityIndex } from './designEvaluationIndices';
 
 export type DraftProgressStage = 'planning' | 'assets' | 'critique' | 'fallback';
 
@@ -53,6 +55,8 @@ export interface DraftStageOptions {
   plan: string;
   /** Live progress sink wired to the agent thinking log UI. */
   onProgress?: (stage: DraftProgressStage, message: string, current?: number, total?: number) => void;
+  /** Optional streaming callback invoked as soon as each blueprint is planned and each asset hydrates. */
+  onStreamingVariant?: (variant: AgentVariant) => void;
   /** Optional strategy brief from the Strategy Agent (forward-looking hook). */
   strategy?: any;
   /** Creative variation seed for procedural variation engine. */
@@ -67,6 +71,12 @@ const VALID_BLUEPRINT_TYPES = new Set([
   'gradient',
   'svg-icon',
   'group',
+  'circle',
+  'ellipse',
+  'rect',
+  'rectangle',
+  'star',
+  'image',
 ]);
 
 function num(value: unknown, fallback: number): number {
@@ -82,10 +92,7 @@ function clamp(value: number, min: number, max: number): number {
  * Returns null when the blueprint is too broken/poor to trust — the caller
  * then falls back to the procedural composition drafts.
  */
-export function sanitizeBlueprint(
-  raw: unknown,
-  canvasSize: { width: number; height: number }
-): DesignBlueprint | null {
+export function sanitizeBlueprint(raw: unknown, canvasSize: { width: number; height: number }): DesignBlueprint | null {
   const bp = raw as Partial<DesignBlueprint> | null;
   if (!bp || !Array.isArray(bp.layers) || bp.layers.length === 0) {
     return null;
@@ -97,7 +104,9 @@ export function sanitizeBlueprint(
 
   const layers: DesignBlueprintLayer[] = bp.layers
     .filter((l): l is DesignBlueprintLayer =>
-      Boolean(l && typeof l === 'object' && typeof l.type === 'string' && VALID_BLUEPRINT_TYPES.has(l.type) && l.properties)
+      Boolean(
+        l && typeof l === 'object' && typeof l.type === 'string' && VALID_BLUEPRINT_TYPES.has(l.type) && l.properties
+      )
     )
     .map((layer, i) => {
       const p = layer.properties;
@@ -120,8 +129,24 @@ export function sanitizeBlueprint(
       }
       seenIds.add(id);
 
+      const rawType = layer.type as string;
+      const normalizedType: DesignBlueprintLayer['type'] =
+        rawType === 'circle' ||
+        rawType === 'ellipse' ||
+        rawType === 'star' ||
+        rawType === 'rect' ||
+        rawType === 'rectangle'
+          ? 'shape'
+          : rawType === 'image'
+            ? 'generated-image'
+            : layer.type;
+      if (rawType === 'circle' || rawType === 'ellipse' || rawType === 'star') {
+        (p as any).shapeType = rawType === 'star' ? 'star' : 'circle';
+      }
+
       return {
         ...layer,
+        type: normalizedType,
         id,
         name: typeof layer.name === 'string' && layer.name.trim() ? layer.name : `${layer.type} ${i + 1}`,
         zIndex: num(layer.zIndex, i + 1),
@@ -145,7 +170,9 @@ export function sanitizeBlueprint(
       width: W,
       height: H,
       background:
-        bp.canvas && typeof bp.canvas.background === 'string' && bp.canvas.background ? bp.canvas.background : '#0f172a',
+        bp.canvas && typeof bp.canvas.background === 'string' && bp.canvas.background
+          ? bp.canvas.background
+          : '#0f172a',
       backgroundGradient: bp.canvas?.backgroundGradient,
     },
     layers,
@@ -180,16 +207,16 @@ function blueprintToVariant(
 ): AgentVariant {
   const sourceById = new Map(blueprint.layers.map((l) => [l.id, l]));
 
-  for (const layer of layers) {
+  for (let i = 0; i < layers.length; i++) {
+    const layer = layers[i];
     const origin = sourceById.get(layer.id);
+    if (origin?.zIndex !== undefined) {
+      (layer as any).zIndex = origin.zIndex;
+    }
     layer.aiProvenance = {
-      source: generatedAssets.has(layer.id)
-        ? 'generated'
-        : origin?.type === 'generated-image'
-          ? 'stock'
-          : 'blueprint',
+      source: generatedAssets.has(layer.id) ? 'generated' : origin?.type === 'generated-image' ? 'stock' : 'blueprint',
       prompt: origin?.properties.prompt || undefined,
-      role: origin?.name,
+      role: origin?.role || origin?.name,
     };
   }
 
@@ -216,19 +243,193 @@ function buildStrategyContext(strategy: any, intent: string): string {
   const archetype = classifyDesignIntent(intent);
   const pairing = recommendPairingForStyle(strategy?.typographyPairing?.heading || archetype);
   const lines: string[] = [];
-  if (strategy?.coreMetaphor) lines.push(`- Core visual metaphor: ${strategy.coreMetaphor}`);
-  if (strategy?.designObjective) lines.push(`- Communication objective: ${strategy.designObjective}`);
-  if (strategy?.audience) lines.push(`- Audience: ${strategy.audience}`);
-  lines.push(`- Typography: heading “${pairing.heading}”, body “${pairing.body}”${pairing.accent ? `, accent “${pairing.accent}”` : ''} (mood: ${pairing.mood})`);
-  if (strategy?.colorPsychology) lines.push(`- Color direction: ${strategy.colorPsychology}`);
+  if (strategy?.whatIsCommunicated) {
+    lines.push(`- What is being communicated: ${strategy.whatIsCommunicated}`);
+  }
+  if (strategy?.userVisionHypothesis) {
+    lines.push(`- What the user wants to see (vision hypothesis): ${strategy.userVisionHypothesis}`);
+  }
+  if (strategy?.coreMetaphor) {
+    lines.push(`- Core visual metaphor: ${strategy.coreMetaphor}`);
+  }
+  if (strategy?.designObjective) {
+    lines.push(`- Communication objective: ${strategy.designObjective}`);
+  }
+  if (strategy?.audience) {
+    lines.push(`- Audience: ${strategy.audience}`);
+  }
+  if (strategy?.whatAudienceShouldFeel) {
+    lines.push(`- What the audience should feel: ${strategy.whatAudienceShouldFeel}`);
+  }
+  if (strategy?.whatAudienceShouldUnderstand) {
+    lines.push(`- What the audience should understand: ${strategy.whatAudienceShouldUnderstand}`);
+  }
+  if (strategy?.desiredAudienceAction) {
+    lines.push(`- Desired audience action: ${strategy.desiredAudienceAction}`);
+  }
+  if (strategy?.effectiveVisualLanguage) {
+    lines.push(`- Visual language: ${strategy.effectiveVisualLanguage}`);
+  }
+  lines.push(
+    `- Typography: heading “${pairing.heading}”, body “${pairing.body}”${pairing.accent ? `, accent “${pairing.accent}”` : ''} (mood: ${pairing.mood})`
+  );
+  if (strategy?.colorPsychology) {
+    lines.push(`- Color direction: ${strategy.colorPsychology}`);
+  }
   if (Array.isArray(strategy?.palettes) && strategy.palettes[0]?.length) {
     lines.push(`- Preferred palette: ${strategy.palettes[0].join(', ')}`);
   }
-  if (strategy?.spacingSystem) lines.push(`- Spacing philosophy: ${strategy.spacingSystem}`);
+  if (strategy?.spacingSystem) {
+    lines.push(`- Spacing philosophy: ${strategy.spacingSystem}`);
+  }
   if (Array.isArray(strategy?.antiCliches) && strategy.antiCliches.length) {
     lines.push(`- BAN list (these make it look amateur): ${strategy.antiCliches.join(', ')}`);
   }
   return lines.join('\n');
+}
+
+export interface LayerDepthDecision {
+  needsDepth: boolean;
+  mode: 'cutout-over-masthead' | 'qwen-decompose' | 'flat-stage';
+  reason: string;
+}
+
+/**
+ * Sprint 5: Decides whether multi-layer depth (subject cutout overlapping
+ * masthead or multi-layer RGBA decomposition) serves the creative brief,
+ * or whether a clean flat editorial/typographic stage is superior.
+ */
+export function decideLayerDepthStrategy(intent: string, directionBrief?: string): LayerDepthDecision {
+  const combined = `${intent} ${directionBrief || ''}`.toLowerCase();
+
+  // Explicit flat / Swiss / minimal / typographic / grid-led briefs should NOT force cutout depth
+  if (
+    /\b(flat|minimalist|swiss|bauhaus|typographic|monochrome grid|clean grid|no image|text only|document|invoice|menu)\b/.test(
+      combined
+    )
+  ) {
+    return {
+      needsDepth: false,
+      mode: 'flat-stage',
+      reason:
+        'Clean typographic/editorial stage selected so geometric hierarchy remains crisp without forced cutout overlap.',
+    };
+  }
+
+  // Complex multi-element scenes benefit from Qwen-Image-Layered RGBA decomposition
+  if (
+    /\b(decompose|multi-layer scene|collage|surreal assemblage|exploded view|layered diorama|multiple objects)\b/.test(
+      combined
+    )
+  ) {
+    return {
+      needsDepth: true,
+      mode: 'qwen-decompose',
+      reason: 'Multi-plane scene benefits from RGBA layer decomposition (background, mid-ground, foreground props).',
+    };
+  }
+
+  // Hero subject / portrait / product / fashion / music / sports benefit from 3-plane depth (background -> masthead -> cutout)
+  if (
+    /\b(portrait|sneaker|watch|bottle|perfume|car|athlete|singer|artist|model|product|shoe|headphone|guitar|character|statue|sculpture|burger|drink|can)\b/.test(
+      combined
+    )
+  ) {
+    return {
+      needsDepth: true,
+      mode: 'cutout-over-masthead',
+      reason:
+        'Tactile foreground subject benefits from 3-plane depth (background stage zIndex 0 -> display masthead zIndex 4 -> isolated subject cutout zIndex 6).',
+    };
+  }
+
+  return {
+    needsDepth: false,
+    mode: 'flat-stage',
+    reason: 'Balanced editorial composition with clear negative-space framing between imagery and typography.',
+  };
+}
+
+interface ResolvedCreativeDirection {
+  summary: string;
+  brief: string;
+  imagePrompt: string;
+  depthDecision?: LayerDepthDecision;
+}
+
+/**
+ * Resolves 3 bespoke creative directions decided by the AI Strategy Agent
+ * (or dynamically synthesized from the 65+ Design Style Database when strategy
+ * directions are absent). Never falls back to a static 3-template list.
+ */
+export function resolveDynamicCreativeDirections(intent: string, strategy?: any): ResolvedCreativeDirection[] {
+  if (Array.isArray(strategy?.creativeDirections) && strategy.creativeDirections.length > 0) {
+    return strategy.creativeDirections.slice(0, 3).map((dir: any, idx: number) => {
+      if (typeof dir === 'string') {
+        const depthDecision = decideLayerDepthStrategy(intent, dir);
+        return {
+          summary: `Direction ${idx + 1}`,
+          brief: `${dir}\n- Depth strategy (${depthDecision.mode}): ${depthDecision.reason}`,
+          imagePrompt: `${intent}. ${dir}. High detail, studio art direction, no text or watermarks.`,
+          depthDecision,
+        };
+      }
+      const name = dir.name || `Bespoke Direction ${idx + 1}`;
+      const styleInspiration = dir.styleInspiration ? ` (${dir.styleInspiration})` : '';
+      const paletteStr = Array.isArray(dir.palette) && dir.palette.length > 0 ? dir.palette.join(', ') : '';
+      const depthDecision = decideLayerDepthStrategy(
+        intent,
+        `${name} ${dir.spatialComposition || ''} ${dir.aiImageDirection || ''}`
+      );
+      const briefLines = [
+        `Creative Direction ${idx + 1} — ${name}${styleInspiration}`,
+        dir.whatUserWantsToSee ? `- What the user wants to see: ${dir.whatUserWantsToSee}` : '',
+        dir.spatialComposition ? `- Spatial composition & layout: ${dir.spatialComposition}` : '',
+        dir.aiImageDirection ? `- AI image art direction: ${dir.aiImageDirection}` : '',
+        dir.headlineFont || dir.bodyFont
+          ? `- Typography pairing: Headline "${dir.headlineFont || 'Kreathief023'}", Body "${dir.bodyFont || 'Inter'}"`
+          : '',
+        paletteStr ? `- Direction palette (hex): ${paletteStr}` : '',
+        `- Layer depth strategy (${depthDecision.mode}): ${depthDecision.reason}`,
+      ].filter(Boolean);
+
+      return {
+        summary: name,
+        brief: briefLines.join('\n'),
+        imagePrompt: dir.aiImageDirection
+          ? `${intent}. ${dir.aiImageDirection}. High detail, studio quality, no text or watermarks.`
+          : `${intent}. ${name} aesthetic. High detail, studio quality, no text or watermarks.`,
+        depthDecision,
+      };
+    });
+  }
+
+  const matchedStyles = rankStylesForPrompt(intent, 6).slice(0, 3);
+  return matchedStyles.map((style, idx) => {
+    const headlineFont = idx === 0 ? 'Kreathief023' : style.typography.headlineFont;
+    const paletteHex = [
+      style.palette.background,
+      style.palette.surface,
+      style.palette.text,
+      style.palette.primary,
+      style.palette.accent,
+    ].join(', ');
+    const depthDecision = decideLayerDepthStrategy(intent, `${style.name} ${style.category} ${style.mood.join(' ')}`);
+    return {
+      summary: `${style.name} (${style.tagline})`,
+      brief: [
+        `Creative Direction ${idx + 1} — ${style.name}: ${style.tagline} (${style.category}, ${style.era})`,
+        `- What the user wants to see: ${style.description} Mood: ${style.mood.join(', ')}.`,
+        `- Spatial composition & layout: Intentional ${style.name} visual architecture with ${style.typography.textTransform} display typography (${style.typography.headlineWeight} weight) and expressive focal hierarchy.`,
+        `- AI image art direction: Bespoke AI-generated hero visual of "${intent}" in ${style.name} style (${style.mood.join(', ')}).`,
+        `- Typography pairing: Headline "${headlineFont}", Body "${style.typography.bodyFont}"`,
+        `- Direction palette (hex): ${paletteHex}`,
+        `- Layer depth strategy (${depthDecision.mode}): ${depthDecision.reason}`,
+      ].join('\n'),
+      imagePrompt: `${intent}. ${style.name} aesthetic (${style.tagline}), mood: ${style.mood.join(', ')}, color harmony ${style.palette.primary} and ${style.palette.accent}, high detail, no text or watermarks.`,
+      depthDecision,
+    };
+  });
 }
 
 /**
@@ -241,7 +442,9 @@ function enforceTextFidelity(variant: AgentVariant, intent: string): string[] {
     .map((s) => s.replace(/["“']/g, '').trim())
     .filter((s) => s.length > 2)
     .slice(0, 3);
-  if (required.length === 0) return [];
+  if (required.length === 0) {
+    return [];
+  }
 
   const existingText = variant.layers
     .filter((l) => l.type === 'text')
@@ -251,7 +454,9 @@ function enforceTextFidelity(variant: AgentVariant, intent: string): string[] {
 
   const repaired: string[] = [];
   for (const phrase of required) {
-    if (existingText.includes(phrase.toLowerCase())) continue;
+    if (existingText.includes(phrase.toLowerCase())) {
+      continue;
+    }
     // Promote the largest text layer (the headline slot) to carry the exact copy.
     const headline = variant.layers
       .filter((l) => l.type === 'text')
@@ -294,14 +499,22 @@ function intentContextFor(
  * future auto-KDAB HIR metric.
  */
 function judgesSummary(geometry: GeometryAudit | null, visionScore: number): string[] {
-  if (!geometry) return [];
+  if (!geometry) {
+    return [];
+  }
   const g = geometry.score;
   let verdict: string;
-  if (g >= 85 && visionScore >= 75) verdict = 'judges AGREE — structurally and aesthetically sound';
-  else if (g >= 85 && visionScore > 0 && visionScore < 60) verdict = 'DISAGREEMENT: geometry clean, vision weak → needs artistic intervention, not repair';
-  else if (g < 70 && visionScore >= 70) verdict = 'DISAGREEMENT: critics like it but geometry is broken → needs structural repair';
-  else if (g < 70 && visionScore > 0 && visionScore < 70) verdict = 'judges AGREE — the design needs work on both axes';
-  else verdict = 'mixed signals — keeping both reports for the next pass';
+  if (g >= 85 && visionScore >= 75) {
+    verdict = 'judges AGREE — structurally and aesthetically sound';
+  } else if (g >= 85 && visionScore > 0 && visionScore < 60) {
+    verdict = 'DISAGREEMENT: geometry clean, vision weak → needs artistic intervention, not repair';
+  } else if (g < 70 && visionScore >= 70) {
+    verdict = 'DISAGREEMENT: critics like it but geometry is broken → needs structural repair';
+  } else if (g < 70 && visionScore > 0 && visionScore < 70) {
+    verdict = 'judges AGREE — the design needs work on both axes';
+  } else {
+    verdict = 'mixed signals — keeping both reports for the next pass';
+  }
   return [`Judges: geometry ${g}/100 (post-repair), vision ${visionScore}/100 — ${verdict}`];
 }
 
@@ -336,6 +549,36 @@ async function polishVariantLayers(
     }
   }
 
+  // ── STAGE 0.5 — Visual Understanding & Physical Typography Fitting (K04 & K05)
+  // Inspect the primary visual asset so typography never obscures the primary focal subject
+  // and every text block is physically measured and fitted to its font metrics.
+  let assetInspection: VisualAssetInspection | undefined;
+  try {
+    const primaryImage = variant.layers.find((l) => l.type === 'image' && (l as any).src) as
+      | (Layer & { src?: string })
+      | undefined;
+
+    if (primaryImage?.src) {
+      assetInspection = await inspectVisualAsset(primaryImage.src, canvasSize.width, canvasSize.height, {
+        hintPrompt: primaryImage.aiProvenance?.prompt || primaryImage.name || intent,
+        isCutout: primaryImage.aiProvenance?.role === 'hero-cutout',
+      });
+      const recomposed = recomposeLayersAroundAsset(variant.layers, canvasSize, assetInspection);
+      variant.layers = recomposed.layers;
+      if (recomposed.adjustments.length > 0) {
+        variant.criticFeedback = [...(variant.criticFeedback || []), ...recomposed.adjustments.slice(0, 4)];
+      }
+    } else {
+      const fitted = fitAndMeasureTypographyLayers(variant.layers, canvasSize);
+      variant.layers = fitted.layers;
+      if (fitted.adjustments.length > 0) {
+        variant.criticFeedback = [...(variant.criticFeedback || []), ...fitted.adjustments.slice(0, 4)];
+      }
+    }
+  } catch (err) {
+    log.warn('[AgentOrchestrator] Visual-first composition pass skipped', String(err));
+  }
+
   const intentContext = describeIntentGraphForPrompt(graphOf(variant.layers));
 
   // ── JUDGE 1 — Geometry (pure math, zero tokens). Runs BEFORE the vision
@@ -347,7 +590,12 @@ async function polishVariantLayers(
     geometry = auditGeometry(variant.layers, canvasSize);
     if (geometry.findings.length > 0) {
       const ops = geometry.findings.map((f) => f.repair).filter(Boolean) as import('./repairEngine').RepairOperation[];
-      const repair = runRepair(variant.layers, ops, canvasSize, deriveDesignConstraints(graphOf(variant.layers), variant.layers));
+      const repair = runRepair(
+        variant.layers,
+        ops,
+        canvasSize,
+        deriveDesignConstraints(graphOf(variant.layers), variant.layers)
+      );
       variant.layers = repair.layers;
       geometry = auditGeometry(variant.layers, canvasSize); // re-audit post-repair
       variant.criticFeedback = [
@@ -356,7 +604,10 @@ async function polishVariantLayers(
         ...geometry.findings.slice(0, 3).map((f) => `Geometry: ${f.issue} — ${f.evidence[0]}`),
       ];
     } else {
-      variant.criticFeedback = [...(variant.criticFeedback || []), `Geometry judge: ${geometry.score}/100, no structural findings`];
+      variant.criticFeedback = [
+        ...(variant.criticFeedback || []),
+        `Geometry judge: ${geometry.score}/100, no structural findings`,
+      ];
     }
   } catch (err) {
     log.warn('[AgentOrchestrator] Geometry judge skipped', String(err));
@@ -377,7 +628,14 @@ async function polishVariantLayers(
       if (critique.score > 0) {
         variant.criticFeedback = [
           ...(variant.criticFeedback || []),
-          `Visual critic score: ${critique.score}/100${critique.history.length > 1 ? ` (ΔQ: ${critique.history.slice(1).map((h) => (h.delta ?? 0) > 0 ? `+${h.delta}` : h.delta).join(' → ')})` : ''}`,
+          `Visual critic score: ${critique.score}/100${
+            critique.history.length > 1
+              ? ` (ΔQ: ${critique.history
+                  .slice(1)
+                  .map((h) => ((h.delta ?? 0) > 0 ? `+${h.delta}` : h.delta))
+                  .join(' → ')})`
+              : ''
+          }`,
           ...critique.defects.slice(0, 3).map((d) => `Critic: ${d}`),
           ...judgesSummary(geometry, critique.score),
         ];
@@ -401,10 +659,7 @@ async function polishVariantLayers(
     if (postViolations <= preViolations) {
       variant.layers = solved.layers;
       if (solved.fixes.length > 0) {
-        variant.criticFeedback = [
-          ...(variant.criticFeedback || []),
-          ...solved.fixes.slice(0, 4).map((f) => f.message),
-        ];
+        variant.criticFeedback = [...(variant.criticFeedback || []), ...solved.fixes.slice(0, 4).map((f) => f.message)];
       }
     } else {
       log.warn('[AgentOrchestrator] Solver output rejected (breaks constraints); keeping repaired state');
@@ -418,6 +673,12 @@ async function polishVariantLayers(
   }
 
   enforceTextFidelity(variant, intent);
+  try {
+    const finalFit = fitAndMeasureTypographyLayers(variant.layers, canvasSize);
+    variant.layers = finalFit.layers;
+  } catch (err) {
+    log.warn('[AgentOrchestrator] Final typography fit pass skipped', String(err));
+  }
 
   // Final KDAB 20-dimension rubric audit (Judge 4): records a deterministic
   // 200-point agency benchmark score and "Would a Senior Designer Ship This?" verdict.
@@ -437,16 +698,29 @@ async function polishVariantLayers(
     variant.kdabScore = kdab.totalScore;
     variant.kdabClassification = kdab.classification;
     variant.kdabShip = kdab.shipVerdict;
-    variant.performanceScore = Math.max(
-      variant.performanceScore ?? 0,
-      Math.round(kdab.totalScore / 2)
-    );
+    variant.performanceScore = Math.max(variant.performanceScore ?? 0, Math.round(kdab.totalScore / 2));
     variant.criticFeedback = [
       ...(variant.criticFeedback || []),
       `KDAB rubric: ${kdab.totalScore}/200 (${kdab.classification}) — Ship: ${kdab.shipVerdict}`,
     ];
   } catch (err) {
     log.warn('[AgentOrchestrator] KDAB rubric evaluation skipped', String(err));
+  }
+
+  // Judge 5 — Independent Engineering Quality Index (EQI) & Creative Quality Index (CQI)
+  try {
+    const eqi = evaluateEngineeringQualityIndex(variant.layers, canvasSize, assetInspection);
+    const cqi = evaluateCreativeQualityIndex(intent, variant.layers, canvasSize);
+    variant.eqiScore = eqi.overallScore;
+    variant.eqiPassed = eqi.passed;
+    variant.cqiScore = cqi.averageScore;
+    variant.cqiPassed = cqi.passed;
+    variant.criticFeedback = [
+      ...(variant.criticFeedback || []),
+      `EQI: ${eqi.overallScore}/100 (${eqi.passed ? 'PASS' : 'NEEDS REVIEW'}) | CQI: ${cqi.averageScore}/5.0 (${cqi.passed ? 'PASS' : 'NEEDS REVIEW'})`,
+    ];
+  } catch (err) {
+    log.warn('[AgentOrchestrator] EQI/CQI evaluation skipped', String(err));
   }
 }
 
@@ -462,48 +736,143 @@ export async function draftAgentVariants(
   strategy?: any,
   options: DraftStageOptions = { plan: 'free' }
 ): Promise<AgentVariant[]> {
-  // Pathway A runs concurrently — it is the guaranteed floor for quality/latency.
-  const proceduralPromise = creativeAgentDraft(intent, canvasSize, 3, strategy, undefined, options.variationSeed);
+  const strategyContext = strategy ? buildStrategyContext(strategy, intent) : undefined;
 
-  let blueprintVariant: AgentVariant | null = null;
-  try {
-    options.onProgress?.('planning', 'Art-directing a bespoke multi-layer blueprint...');
-    const strategyContext = strategy ? buildStrategyContext(strategy, intent) : undefined;
-    const rawBlueprint = await generateDesignBlueprint(intent, canvasSize.width, canvasSize.height, strategyContext);
-    const sanitized = sanitizeBlueprint(rawBlueprint, canvasSize);
+  // Dynamically resolve 3 bespoke creative directions decided by the AI Strategy Agent
+  // (or synthesized from the 65+ Design Style Database based on what the user wants to see).
+  const dynamicDirections = resolveDynamicCreativeDirections(intent, strategy);
 
-    if (sanitized) {
-      // Allow specialist model generation for all users (metered by server-side credits)
-      const allowGeneration = true;
-      if (!allowGeneration) {
-        substituteStockAssets(sanitized, intent);
+  options.onProgress?.(
+    'planning',
+    `Art-directing ${dynamicDirections.length} AI-decided directions: ${dynamicDirections.map((d) => d.summary).join(' | ')}`
+  );
+
+  const blueprintResults = await Promise.allSettled(
+    dynamicDirections.map(async (direction, dirIdx) => {
+      const rawBlueprint = await generateDesignBlueprint(
+        intent,
+        canvasSize.width,
+        canvasSize.height,
+        strategyContext,
+        direction.brief
+      );
+      const sanitized = sanitizeBlueprint(rawBlueprint, canvasSize);
+      if (!sanitized) {
+        throw new Error(`Blueprint direction ${dirIdx + 1} failed sanitization`);
+      }
+
+      // Stream initial skeleton (background, shapes, and live typography) immediately
+      const streamAssets = new Map<string, string>();
+      const buildStreamingLayers = () =>
+        sanitized.layers
+          .slice()
+          .sort((a, b) => a.zIndex - b.zIndex)
+          .map((bl) => convertBlueprintLayerToCanvasLayer(bl, streamAssets.get(bl.id)));
+
+      const streamVariantId = `stream_${dirIdx}_${uuidv4().slice(0, 6)}`;
+      if (options.onStreamingVariant) {
+        const initialVariant = blueprintToVariant(sanitized, buildStreamingLayers(), streamAssets, intent, canvasSize);
+        initialVariant.id = streamVariantId;
+        options.onStreamingVariant(initialVariant);
       }
 
       const processed = await processDesignBlueprint(sanitized, {
+        onAssetGenerated: (layerId, imageUrl) => {
+          streamAssets.set(layerId, imageUrl);
+          if (options.onStreamingVariant) {
+            const hydratedVariant = blueprintToVariant(
+              sanitized,
+              buildStreamingLayers(),
+              streamAssets,
+              intent,
+              canvasSize
+            );
+            hydratedVariant.id = streamVariantId;
+            options.onStreamingVariant(hydratedVariant);
+          }
+        },
         onProgress: (current, total, layerName) =>
-          options.onProgress?.('assets', `Rendering "${layerName}" (${current}/${total})...`, current, total),
+          options.onProgress?.(
+            'assets',
+            `${direction.summary}: Rendering AI asset "${layerName}" (${current}/${total})...`,
+            current,
+            total
+          ),
       });
 
-      blueprintVariant = blueprintToVariant(sanitized, processed.layers, processed.generatedAssets, intent, canvasSize);
-      log.info(`[AgentOrchestrator] Blueprint variant accepted (${sanitized.layers.length} layers)`);
+      const finalVariant = blueprintToVariant(
+        sanitized,
+        processed.layers,
+        processed.generatedAssets,
+        intent,
+        canvasSize
+      );
+      finalVariant.id = streamVariantId;
+      return finalVariant;
+    })
+  );
+
+  const blueprintVariants = blueprintResults
+    .filter((r): r is PromiseFulfilledResult<AgentVariant> => r.status === 'fulfilled')
+    .map((r) => r.value);
+
+  if (blueprintVariants.length > 0) {
+    log.info(`[AgentOrchestrator] Generated ${blueprintVariants.length} bespoke AI blueprint variants`);
+  }
+
+  // Only top up from procedural frameworks if fewer than 3 AI blueprints succeeded
+  // (e.g., offline test environment or transient model timeout).
+  let variants: AgentVariant[] = [...blueprintVariants];
+  if (variants.length < 3) {
+    if (variants.length === 0) {
+      options.onProgress?.('fallback', 'Blueprint planner unavailable — synthesizing AI-assisted studio layouts.');
     }
-  } catch (err) {
-    log.warn('[AgentOrchestrator] Blueprint stage failed, relying on procedural drafts', String(err));
+    const procedural = await creativeAgentDraft(intent, canvasSize, 3, strategy, undefined, options.variationSeed);
+    const needed = 3 - variants.length;
+    const filler = procedural.slice(0, needed).map((v) => ({ ...v }));
+
+    // Generate live AI images for any procedural fallback variants using the
+    // AI-decided creative direction image prompts so every variant reflects
+    // the bespoke direction rather than static stock selection.
+    const aspectRatio: AspectRatio =
+      canvasSize.width > canvasSize.height
+        ? AspectRatio.LANDSCAPE
+        : canvasSize.width === canvasSize.height
+          ? AspectRatio.SQUARE
+          : AspectRatio.PORTRAIT;
+
+    await Promise.allSettled(
+      filler.map(async (variant, idx) => {
+        const hasImageLayer = variant.layers.some((l) => l.type === 'image');
+        if (!hasImageLayer) {
+          return;
+        }
+        try {
+          const directionForVariant = dynamicDirections[idx % dynamicDirections.length];
+          const generatedUrl = await generateImageWithModel(directionForVariant.imagePrompt, { aspectRatio });
+          if (generatedUrl) {
+            variant.layers = variant.layers.map((l) =>
+              l.type === 'image' ? ({ ...l, src: generatedUrl } as Layer) : l
+            );
+          }
+        } catch (genErr) {
+          log.warn(`[AgentOrchestrator] Live image variation ${idx + 1} skipped`, String(genErr));
+        }
+      })
+    );
+
+    variants = [...variants, ...filler];
   }
 
-  const procedural = await proceduralPromise;
-
-  if (!blueprintVariant) {
-    options.onProgress?.('fallback', 'Blueprint planner unavailable — using curated studio frameworks.');
-    // Shallow-clone: polish mutates variants; never corrupt the draft cache.
-    const variants = procedural.slice(0, 3).map((v) => ({ ...v }));
-    await polishAll(variants, intent, canvasSize, options);
-    return variants;
-  }
-
-  // Blueprint leads the lineup; keep two procedural directions for choice diversity.
-  const variants = [blueprintVariant, ...procedural.slice(0, 2).map((v) => ({ ...v }))];
   await polishAll(variants, intent, canvasSize, options);
+
+  // Rank variants so the highest-quality, best-critic-scored direction appears first
+  variants.sort((a, b) => {
+    const scoreA = (a.performanceScore ?? 0) + (a.eqiScore ?? 0) + (a.source === 'blueprint' ? 10 : 0);
+    const scoreB = (b.performanceScore ?? 0) + (b.eqiScore ?? 0) + (b.source === 'blueprint' ? 10 : 0);
+    return scoreB - scoreA;
+  });
+
   return variants;
 }
 
@@ -536,7 +905,9 @@ export async function transformExistingDesign(
   intent: string,
   existingLayers: Layer[],
   canvasSize: { width: number; height: number },
-  options: { plan: string; strategy?: any; onProgress?: (stage: DraftProgressStage, message: string) => void } = { plan: 'free' }
+  options: { plan: string; strategy?: any; onProgress?: (stage: DraftProgressStage, message: string) => void } = {
+    plan: 'free',
+  }
 ): Promise<AgentVariant | null> {
   const plan = planDesignCommand(intent, canvasSize);
   if (!plan.transformation && !plan.relayoutTo) {
@@ -549,9 +920,12 @@ export async function transformExistingDesign(
   const { protectedRoles } = intentContextFor(existingLayers, canvasSize, intent, options.strategy);
   plan.protectedRoles = [...new Set([...(plan.protectedRoles || []), ...protectedRoles])];
 
-  options.onProgress?.('critique', plan.transformation
-    ? `Applying the “${plan.transformation}” treatment to your design (protecting: ${plan.protectedRoles.length ? plan.protectedRoles.join(', ') : 'locked layers only'})...`
-    : 'Recomposing your design for the new format...');
+  options.onProgress?.(
+    'critique',
+    plan.transformation
+      ? `Applying the “${plan.transformation}” treatment to your design (protecting: ${plan.protectedRoles.length ? plan.protectedRoles.join(', ') : 'locked layers only'})...`
+      : 'Recomposing your design for the new format...'
+  );
 
   const applied = applyDesignCommand(existingLayers, intent, canvasSize, plan, options.strategy);
   const size = plan.relayoutTo || canvasSize;

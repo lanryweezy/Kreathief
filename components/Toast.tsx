@@ -16,10 +16,10 @@ const ICONS: Record<ToastType, any> = {
 };
 
 const COLORS: Record<ToastType, string> = {
-  success: 'bg-emerald-500/10 border-emerald-500/50 text-emerald-400 shadow-emerald-500/10',
-  error: 'bg-red-500/10 border-red-500/50 text-red-400 shadow-red-500/10',
-  info: 'bg-blue-500/10 border-blue-500/50 text-blue-400 shadow-blue-500/10',
-  warning: 'bg-amber-500/10 border-amber-500/50 text-amber-400 shadow-amber-500/10',
+  success: 'bg-surface-dark-2/95 border-emerald-500/50 text-emerald-300 shadow-emerald-500/10',
+  error: 'bg-surface-dark-2/95 border-red-500/50 text-red-300 shadow-red-500/10',
+  info: 'bg-surface-dark-2/95 border-blue-500/50 text-blue-300 shadow-blue-500/10',
+  warning: 'bg-surface-dark-2/95 border-amber-500/50 text-amber-300 shadow-amber-500/10',
 };
 
 const ToastItem: React.FC<ToastItemProps> = ({ toast, onRemove }) => {
@@ -31,7 +31,7 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast, onRemove }) => {
       animate={{ x: 0, opacity: 1, scale: 1 }}
       exit={{ x: 20, opacity: 0, scale: 0.95 }}
       transition={{ type: 'spring', damping: 20, stiffness: 200 }}
-      className={`flex flex-col gap-2 p-4 rounded-2xl border backdrop-blur-xl shadow-2xl min-w-[300px] max-w-[400px] ${COLORS[toast.type]}`}
+      className={`flex flex-col gap-2 p-4 rounded-2xl border backdrop-blur-xl shadow-2xl w-full sm:min-w-[300px] sm:max-w-[400px] ${COLORS[toast.type]}`}
       role="alert"
     >
       <div className="flex items-start gap-3">
@@ -71,14 +71,12 @@ interface ToastContainerProps {
   onRemove: (id: string) => void;
 }
 
-interface ToastContainerProps {
-  toasts: Toast[];
-  onRemove: (id: string) => void;
-}
-
 export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onRemove }) => {
   return (
-    <div className="fixed bottom-8 right-8 z-toast flex flex-col gap-3 pointer-events-none" aria-live="polite">
+    <div
+      className="fixed bottom-20 md:bottom-8 inset-x-4 md:inset-x-auto md:right-8 z-toast flex flex-col gap-3 pointer-events-none"
+      aria-live="polite"
+    >
       <AnimatePresence mode="popLayout">
         {toasts.map((toast: Toast) => (
           <div key={toast.id} className="pointer-events-auto">

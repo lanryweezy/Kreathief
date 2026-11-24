@@ -4,6 +4,7 @@ import { PanelHeader } from './PanelHeader';
 import {
   TEXT_EFFECT_PRESETS,
   TEXT_EFFECT_PRESET_LIST,
+  TEXT_EFFECT_STUDIO_CATEGORIES,
   getPresetsByCategory,
   TextEffectCategory,
   TextEffectPreset,
@@ -196,9 +197,15 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
     (updates: Partial<{ is3dExtrusion: boolean; depth3d: number; lightAngle: number }>) => {
       const prev = effects.warpParams || { rotateX: warpRotateX, rotateY: warpRotateY, perspective: warpPerspective };
       const newParams = { ...prev, ...updates };
-      if (updates.is3dExtrusion !== undefined) setExtrusion3d(updates.is3dExtrusion);
-      if (updates.depth3d !== undefined) setDepth3d(updates.depth3d);
-      if (updates.lightAngle !== undefined) setLightAngle(updates.lightAngle);
+      if (updates.is3dExtrusion !== undefined) {
+        setExtrusion3d(updates.is3dExtrusion);
+      }
+      if (updates.depth3d !== undefined) {
+        setDepth3d(updates.depth3d);
+      }
+      if (updates.lightAngle !== undefined) {
+        setLightAngle(updates.lightAngle);
+      }
       onChange({ ...effects, warpParams: newParams });
     },
     [effects, warpRotateX, warpRotateY, warpPerspective, onChange]
@@ -217,10 +224,18 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
       setActivePresetId(preset.id);
       const c = preset.changes;
 
-      if (c.styleType !== undefined) setStyleType(c.styleType);
-      if (c.warpStyle !== undefined) setWarpStyle(c.warpStyle);
-      if (c.curve !== undefined) setCurve(c.curve);
-      if (c.depth !== undefined) setDepth(c.depth);
+      if (c.styleType !== undefined) {
+        setStyleType(c.styleType);
+      }
+      if (c.warpStyle !== undefined) {
+        setWarpStyle(c.warpStyle);
+      }
+      if (c.curve !== undefined) {
+        setCurve(c.curve);
+      }
+      if (c.depth !== undefined) {
+        setDepth(c.depth);
+      }
 
       if (c.neonGlow) {
         setNeonEnabled(c.neonGlow.enabled);
@@ -248,9 +263,15 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
 
       if ((c as any).warpParams) {
         const wp = (c as any).warpParams;
-        if (wp.rotateX !== undefined) setWarpRotateX(wp.rotateX);
-        if (wp.rotateY !== undefined) setWarpRotateY(wp.rotateY);
-        if (wp.perspective !== undefined) setWarpPerspective(wp.perspective);
+        if (wp.rotateX !== undefined) {
+          setWarpRotateX(wp.rotateX);
+        }
+        if (wp.rotateY !== undefined) {
+          setWarpRotateY(wp.rotateY);
+        }
+        if (wp.perspective !== undefined) {
+          setWarpPerspective(wp.perspective);
+        }
       }
 
       onChange({
@@ -278,19 +299,15 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
         <div className="space-y-3 bg-gradient-to-b from-purple-500/10 to-transparent p-3 rounded-2xl border border-purple-500/20">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <span className="text-amber-400 text-xs">⚡</span>
-              <label className="text-[10px] font-black text-white uppercase tracking-widest">
-                Style Presets
-              </label>
+              <Icons.Zap className="w-3.5 h-3.5 text-amber-400" />
+              <label className="text-[10px] font-black text-white uppercase tracking-widest">Style Presets</label>
             </div>
-            <span className="text-[9px] font-bold text-purple-400 font-mono">
-              {displayedPresets.length} Styles
-            </span>
+            <span className="text-[9px] font-bold text-purple-400 font-mono">{displayedPresets.length} Styles</span>
           </div>
 
           {/* Category Filter Pills */}
-          <div className="flex items-center gap-1 overflow-x-auto custom-scrollbar pb-1">
-            {(['all', 'popular', 'retro', 'futuristic', 'luxury'] as TextEffectCategory[]).map((cat) => (
+          <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar no-scrollbar pb-1 shrink-0 min-h-[30px]">
+            {TEXT_EFFECT_STUDIO_CATEGORIES.map(({ id: cat, label }) => (
               <button
                 key={cat}
                 data-testid={`preset-cat-${cat}`}
@@ -301,7 +318,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                     : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
                 }`}
               >
-                {cat}
+                {label}
               </button>
             ))}
           </div>
@@ -341,9 +358,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                     </span>
                   </div>
 
-                  <p className="text-[8px] text-gray-400 mt-0.5 line-clamp-1 leading-tight">
-                    {preset.tagline}
-                  </p>
+                  <p className="text-[8px] text-gray-400 mt-0.5 line-clamp-1 leading-tight">{preset.tagline}</p>
                 </button>
               );
             })}
@@ -427,7 +442,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
             ))}
           </div>
           <div className="flex items-center justify-between pt-1">
-            <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest">On-Canvas Bézier Editing</label>
+            <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest">
+              On-Canvas Bézier Editing
+            </label>
             <button
               data-testid="toggle-canvas-warp-editing"
               onClick={handleWarpEditingToggle}
@@ -553,7 +570,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
             <>
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
-                  <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Extrusion Depth</label>
+                  <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest">
+                    Extrusion Depth
+                  </label>
                   <span className="text-[9px] font-black text-white font-mono">{depth3d}px</span>
                 </div>
                 <input

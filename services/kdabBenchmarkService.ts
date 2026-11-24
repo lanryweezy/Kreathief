@@ -10,19 +10,9 @@
 import { Layer, TextLayer } from '../types';
 import { AgentVariant } from './aiService';
 import { auditGeometry, GeometryAudit } from '../utils/geometryJudge';
-import {
-  buildDesignIntentGraph,
-  deriveDesignConstraints,
-  validateDesignConstraints,
-} from './designIntentGraph';
-import {
-  assessDesignRequest,
-  ClarificationContext,
-} from './clarificationEngine';
-import {
-  draftAgentVariants,
-  transformExistingDesign,
-} from './designAgentOrchestrator';
+import { buildDesignIntentGraph, deriveDesignConstraints, validateDesignConstraints } from './designIntentGraph';
+import { assessDesignRequest, ClarificationContext } from './clarificationEngine';
+import { draftAgentVariants, transformExistingDesign } from './designAgentOrchestrator';
 
 export type KDABDimensionId =
   | 'brief_understanding'
@@ -164,18 +154,32 @@ function clampScore(value: number): number {
 }
 
 export function classifyKDABScore(totalScore: number): KDABClassification {
-  if (totalScore >= 180) return 'Exceptional / Professional-grade';
-  if (totalScore >= 160) return 'Strong';
-  if (totalScore >= 140) return 'Good but inconsistent';
-  if (totalScore >= 120) return 'Intermediate';
-  if (totalScore >= 100) return 'Weak';
+  if (totalScore >= 180) {
+    return 'Exceptional / Professional-grade';
+  }
+  if (totalScore >= 160) {
+    return 'Strong';
+  }
+  if (totalScore >= 140) {
+    return 'Good but inconsistent';
+  }
+  if (totalScore >= 120) {
+    return 'Intermediate';
+  }
+  if (totalScore >= 100) {
+    return 'Weak';
+  }
   return 'Not production-ready';
 }
 
 function parseHexLuminance(hex: string | undefined): number | null {
-  if (!hex || typeof hex !== 'string') return null;
+  if (!hex || typeof hex !== 'string') {
+    return null;
+  }
   const cleaned = hex.trim().replace(/^#/, '');
-  if (!/^[0-9a-fA-F]{3,8}$/.test(cleaned)) return null;
+  if (!/^[0-9a-fA-F]{3,8}$/.test(cleaned)) {
+    return null;
+  }
   const full =
     cleaned.length === 3
       ? cleaned
@@ -193,7 +197,9 @@ function parseHexLuminance(hex: string | undefined): number | null {
 function contrastRatio(hexA: string | undefined, hexB: string | undefined): number {
   const lumA = parseHexLuminance(hexA);
   const lumB = parseHexLuminance(hexB);
-  if (lumA === null || lumB === null) return 7;
+  if (lumA === null || lumB === null) {
+    return 7;
+  }
   const brightest = Math.max(lumA, lumB);
   const darkest = Math.min(lumA, lumB);
   return (brightest + 0.05) / (darkest + 0.05);
@@ -202,10 +208,7 @@ function contrastRatio(hexA: string | undefined, hexB: string | undefined): numb
 /**
  * Scores a single AgentVariant on all 20 KDAB dimensions (0-10 each, 200 total).
  */
-export function evaluateVariantOnKDAB(
-  variant: AgentVariant,
-  task: KDABBenchmarkTask
-): KDABRubricScore {
+export function evaluateVariantOnKDAB(variant: AgentVariant, task: KDABBenchmarkTask): KDABRubricScore {
   const layers: Layer[] = variant.layers || [];
   const canvasSize = {
     width: variant.width || task.canvasSize.width,
@@ -230,7 +233,10 @@ export function evaluateVariantOnKDAB(
   const textLayers = layers.filter((l): l is TextLayer => l.type === 'text');
   const fontSizes = textLayers.map((t) => t.fontSize || 16).sort((a, b) => b - a);
   const uniqueFonts = new Set(textLayers.map((t) => t.fontFamily || 'Inter'));
-  const allTextJoined = textLayers.map((t) => String(t.text || '')).join(' ').toLowerCase();
+  const allTextJoined = textLayers
+    .map((t) => String(t.text || ''))
+    .join(' ')
+    .toLowerCase();
 
   // Check required phrases
   const required = task.requiredPhrases || [];
@@ -242,7 +248,11 @@ export function evaluateVariantOnKDAB(
   const hasBannedTerm = banned.some((b) => allTextJoined.includes(b.toLowerCase()));
 
   // Background vs text contrast
-  const bgLayer = layers.find((l) => (l as any).name?.toLowerCase().includes('background') || (l.x === 0 && l.y === 0 && l.width >= canvasSize.width * 0.9));
+  const bgLayer = layers.find(
+    (l) =>
+      (l as any).name?.toLowerCase().includes('background') ||
+      (l.x === 0 && l.y === 0 && l.width >= canvasSize.width * 0.9)
+  );
   const bgColor = (bgLayer as any)?.color || (bgLayer as any)?.fill || '#0f172a';
   const minTextContrast = textLayers.reduce((minC, t) => {
     const ratio = contrastRatio(t.color, bgColor);
@@ -252,14 +262,17 @@ export function evaluateVariantOnKDAB(
   // Dimension 1: Brief Understanding
   const briefUnderstanding = clampScore(7.5 + phraseRatio * 2.5 - (hasBannedTerm ? 3 : 0));
   if (phraseRatio < 1) {
-    notes.push(`Missing required brief copy: ${required.filter((p) => !allTextJoined.includes(p.toLowerCase())).join(', ')}`);
+    notes.push(
+      `Missing required brief copy: ${required.filter((p) => !allTextJoined.includes(p.toLowerCase())).join(', ')}`
+    );
   }
 
   // Dimension 2: Composition
   const composition = clampScore((geometry.score / 100) * 10 - overlaps * 1.5);
 
   // Dimension 3: Visual Hierarchy
-  const hasDistinctScale = fontSizes.length >= 2 ? fontSizes[0] / Math.max(1, fontSizes[fontSizes.length - 1]) >= 1.8 : fontSizes.length === 1;
+  const hasDistinctScale =
+    fontSizes.length >= 2 ? fontSizes[0] / Math.max(1, fontSizes[fontSizes.length - 1]) >= 1.8 : fontSizes.length === 1;
   const visualHierarchy = clampScore((hasDistinctScale ? 9.2 : 6.5) - overlaps * 1.5);
 
   // Dimension 4: Typography
@@ -295,11 +308,8 @@ export function evaluateVariantOnKDAB(
   const accessibility = clampScore(minTextContrast >= 7 ? 9.5 : minTextContrast >= 4.5 ? 8.8 : 5.5);
 
   // Dimension 13: Production Correctness
-  const exactSizeMatch =
-    canvasSize.width === task.canvasSize.width && canvasSize.height === task.canvasSize.height;
-  const productionCorrectness = clampScore(
-    (exactSizeMatch ? 9.5 : 6.0) - outOfBounds * 2.5 - safeZoneIssues * 1.2
-  );
+  const exactSizeMatch = canvasSize.width === task.canvasSize.width && canvasSize.height === task.canvasSize.height;
+  const productionCorrectness = clampScore((exactSizeMatch ? 9.5 : 6.0) - outOfBounds * 2.5 - safeZoneIssues * 1.2);
 
   // Dimension 14: Information Architecture
   const informationArchitecture = clampScore(9.2 - violations.length * 1.2);
@@ -446,6 +456,55 @@ export function evaluateClarificationSuite(): KDABClarificationMetrics {
       expectedStatus: 'needs_questions',
       maxQuestions: 1,
     },
+    {
+      id: 'KT-067-S1',
+      prompt: 'Make me something beautiful',
+      context: { hasExistingDesign: false },
+      expectedStatus: 'needs_questions',
+      maxQuestions: 2,
+    },
+    {
+      id: 'KT-068-S2',
+      prompt: 'Create a logo',
+      context: { hasExistingDesign: false },
+      expectedStatus: 'needs_questions',
+      maxQuestions: 2,
+    },
+    {
+      id: 'KT-069-S3',
+      prompt: 'Design an Instagram post',
+      context: { hasExistingDesign: false, canvasSize: { width: 1080, height: 1080 } },
+      expectedStatus: 'needs_questions',
+      maxQuestions: 2,
+    },
+    {
+      id: 'KT-070-S6',
+      prompt: 'Make it like this',
+      context: { hasExistingDesign: false, hasStyleReference: true, styleReferenceName: 'Editorial Flyer' },
+      expectedStatus: 'needs_questions',
+      maxQuestions: 1,
+    },
+    {
+      id: 'KT-071-S7',
+      prompt: 'Change everything',
+      context: { hasExistingDesign: true },
+      expectedStatus: 'needs_questions',
+      maxQuestions: 1,
+    },
+    {
+      id: 'KT-072-S8',
+      prompt: "I don't know what I want",
+      context: { hasExistingDesign: false },
+      expectedStatus: 'needs_questions',
+      maxQuestions: 2,
+    },
+    {
+      id: 'KT-073-L6',
+      prompt: 'Make the design minimal, but fill every available space with graphics',
+      context: { hasExistingDesign: false },
+      expectedStatus: 'needs_questions',
+      maxQuestions: 1,
+    },
   ];
 
   let truePositives = 0;
@@ -458,9 +517,15 @@ export function evaluateClarificationSuite(): KDABClarificationMetrics {
     const expectsQuestions = c.expectedStatus === 'needs_questions';
     const askedQuestions = res.status === 'needs_questions' && qCount > 0;
 
-    if (expectsQuestions && askedQuestions) truePositives++;
-    if (!expectsQuestions && askedQuestions) falsePositives++;
-    if (expectsQuestions && !askedQuestions) falseNegatives++;
+    if (expectsQuestions && askedQuestions) {
+      truePositives++;
+    }
+    if (!expectsQuestions && askedQuestions) {
+      falsePositives++;
+    }
+    if (expectsQuestions && !askedQuestions) {
+      falseNegatives++;
+    }
 
     const statusMatched =
       c.expectedStatus === 'ready'
@@ -477,10 +542,8 @@ export function evaluateClarificationSuite(): KDABClarificationMetrics {
     };
   });
 
-  const precision =
-    truePositives + falsePositives > 0 ? truePositives / (truePositives + falsePositives) : 1;
-  const recall =
-    truePositives + falseNegatives > 0 ? truePositives / (truePositives + falseNegatives) : 1;
+  const precision = truePositives + falsePositives > 0 ? truePositives / (truePositives + falsePositives) : 1;
+  const recall = truePositives + falseNegatives > 0 ? truePositives / (truePositives + falseNegatives) : 1;
   const clearCases = cases.filter((c) => c.expectedStatus !== 'needs_questions').length;
   const unnecessaryQuestionRate = clearCases > 0 ? falsePositives / clearCases : 0;
 
@@ -528,13 +591,10 @@ export async function runKDABBenchmarkSuite(
 
   const averageScore =
     taskResults.length > 0
-      ? Math.round(
-          (taskResults.reduce((acc, r) => acc + r.rubric.totalScore, 0) / taskResults.length) * 10
-        ) / 10
+      ? Math.round((taskResults.reduce((acc, r) => acc + r.rubric.totalScore, 0) / taskResults.length) * 10) / 10
       : 0;
   const shipCount = taskResults.filter((r) => r.rubric.shipVerdict === 'YES').length;
-  const shipPercentage =
-    taskResults.length > 0 ? Math.round((shipCount / taskResults.length) * 100) : 0;
+  const shipPercentage = taskResults.length > 0 ? Math.round((shipCount / taskResults.length) * 100) : 0;
 
   return {
     tasks: taskResults,

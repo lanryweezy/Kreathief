@@ -13,7 +13,17 @@ export interface MockupLibraryProps {
   setSearchQuery: (q: string) => void;
   activeCategory: string;
   setActiveCategory: (c: string) => void;
-  filteredMockups: Array<{ id: string; name: string; bg: string; category?: string }>;
+  filteredMockups: Array<{
+    id: string;
+    name: string;
+    bg: string;
+    category?: string;
+    defaultPlacement?: MockupPlacement;
+    substrateType?: string;
+    surfaceTone?: 'light' | 'dark';
+    studioBadge?: string;
+  }>;
+  previewImage?: string | null;
   activeMockupId: string;
   setActiveMockupId: (id: string) => void;
   batchMode: boolean;
@@ -40,7 +50,16 @@ export interface MockupLibraryProps {
   setPlacement: React.Dispatch<React.SetStateAction<MockupPlacement>>;
   isDetecting: boolean;
   handleAutoDetect: () => void;
-  mockups: Array<{ id: string; name: string; bg: string; category?: string }>;
+  mockups: Array<{
+    id: string;
+    name: string;
+    bg: string;
+    category?: string;
+    defaultPlacement?: MockupPlacement;
+    substrateType?: string;
+    surfaceTone?: 'light' | 'dark';
+    studioBadge?: string;
+  }>;
 }
 
 export const MockupLibrary: React.FC<MockupLibraryProps> = ({
@@ -51,6 +70,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
   activeCategory,
   setActiveCategory,
   filteredMockups,
+  previewImage,
   activeMockupId,
   setActiveMockupId,
   batchMode,
@@ -334,12 +354,39 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
 
                 <button
                   onClick={() => !batchMode && setActiveMockupId(m.id)}
-                  className={`w-full aspect-square rounded-lg overflow-hidden border-2 transition-all group ${
+                  className={`relative w-full aspect-square rounded-lg overflow-hidden border-2 transition-all group ${
                     activeMockupId === m.id ? 'border-brand-600' : 'border-transparent hover:border-gray-600'
                   }`}
                 >
                   <AssetThumbnail src={m.bg} alt={m.name} className="w-full h-full object-cover" />
-                  <div className="absolute inset-x-0 bottom-0 bg-black/60 p-1.5 backdrop-blur-sm">
+                  {m.studioBadge && (
+                    <div className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 bg-black/75 border border-white/15 backdrop-blur-md rounded text-[7px] font-black uppercase tracking-wider text-gray-200 pointer-events-none">
+                      {m.studioBadge}
+                    </div>
+                  )}
+                  {/* Kittl-style Live Mockup Wall: preview active design directly on every card */}
+                  {previewImage && m.defaultPlacement && (
+                    <img
+                      src={previewImage}
+                      alt=""
+                      aria-hidden="true"
+                      className="absolute pointer-events-none object-contain"
+                      style={{
+                        top: `${m.defaultPlacement.top}%`,
+                        left: `${m.defaultPlacement.left}%`,
+                        width: `${m.defaultPlacement.width}%`,
+                        transform: `rotate(${m.defaultPlacement.rotate || 0}deg)`,
+                        opacity: m.defaultPlacement.opacity ?? 0.9,
+                        mixBlendMode:
+                          m.surfaceTone === 'dark'
+                            ? 'normal'
+                            : m.substrateType === 'fabric' || m.substrateType === 'paper'
+                              ? 'multiply'
+                              : 'normal',
+                      }}
+                    />
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 bg-black/75 p-1.5 backdrop-blur-sm">
                     <span className="text-[8px] font-bold text-white block truncate">{m.name}</span>
                   </div>
                 </button>
@@ -475,7 +522,33 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
                 }`}
               >
                 <AssetThumbnail src={m.bg} alt={m.name} className="w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent flex items-end p-2">
+                {m.studioBadge && (
+                  <div className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 bg-black/75 border border-white/15 backdrop-blur-md rounded text-[7px] font-black uppercase tracking-wider text-gray-200 pointer-events-none">
+                    {m.studioBadge}
+                  </div>
+                )}
+                {previewImage && m.defaultPlacement && (
+                  <img
+                    src={previewImage}
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute pointer-events-none object-contain"
+                    style={{
+                      top: `${m.defaultPlacement.top}%`,
+                      left: `${m.defaultPlacement.left}%`,
+                      width: `${m.defaultPlacement.width}%`,
+                      transform: `rotate(${m.defaultPlacement.rotate || 0}deg)`,
+                      opacity: m.defaultPlacement.opacity ?? 0.9,
+                      mixBlendMode:
+                        m.surfaceTone === 'dark'
+                          ? 'normal'
+                          : m.substrateType === 'fabric' || m.substrateType === 'paper'
+                            ? 'multiply'
+                            : 'normal',
+                    }}
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent flex items-end p-2">
                   <span className="text-[10px] font-bold text-white shadow-sm">{m.name}</span>
                 </div>
                 {m.category && (

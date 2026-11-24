@@ -84,7 +84,7 @@ export const BlogPreview: React.FC = () => {
 };
 
 export const Footer: React.FC = () => {
-  const creativeTools = [
+  const creativeTools: Array<{ label: string; href: string; badge?: string; highlight?: boolean }> = [
     { label: 'Magic Object Eraser', href: '/tools/magic-eraser', badge: 'Hot' },
     { label: 'AI Background Remover', href: '/tools/background-remover' },
     { label: 'Image to SVG Vectorizer', href: '/tools/vectorizer', badge: 'New' },
@@ -118,20 +118,20 @@ export const Footer: React.FC = () => {
   ];
 
   const resources = [
-    { label: 'Design Templates', href: '/dashboard' },
-    { label: 'Creative Blog & Guides', href: '/blog' },
-    { label: 'Node Workspace Canvas', href: '/node' },
-    { label: 'Help Center & Docs', href: '/help' },
-    { label: 'Product Changelog', href: '/changelog' },
-    { label: 'Tools Directory', href: '/tools' },
+    { label: 'Templates', href: '/dashboard' },
+    { label: 'Blog', href: '/blog' },
+    { label: 'Node', href: '/node' },
+    { label: 'Help Center', href: '/help' },
+    { label: 'Changelog', href: '/changelog' },
+    { label: 'Tools', href: '/tools' },
   ];
 
   const company = [
-    { label: 'About Kreathief', href: '/about' },
-    { label: 'Contact & Support', href: '/contact' },
-    { label: 'Privacy Policy', href: '/privacy' },
-    { label: 'Terms of Service', href: '/terms' },
-    { label: 'Security & Safety', href: '/security' },
+    { label: 'About', href: '/about' },
+    { label: 'Contact', href: '/contact' },
+    { label: 'Privacy', href: '/privacy' },
+    { label: 'Terms', href: '/terms' },
+    { label: 'Security', href: '/security' },
   ];
 
   return (
@@ -147,18 +147,25 @@ export const Footer: React.FC = () => {
               <span className="font-black text-2xl tracking-tighter text-white">Kreathief</span>
             </Link>
             <p className="text-gray-400 text-sm leading-relaxed">
-              The browser-first creative studio combining multi-agent generative intelligence with precision vector craftsmanship.
+              The browser-first creative studio combining multi-agent generative intelligence with precision vector
+              craftsmanship.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-dark-2 border border-white/5 text-xs text-gray-400">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>All Systems Operational</span>
             </div>
+
             <div className="flex items-center gap-2 ml-auto lg:ml-4">
               {[
                 { Icon: Icons.Twitter, label: 'Twitter / X', href: 'https://twitter.com/kreathief' },
+                {
+                  Icon: Icons.Linkedin,
+                  label: 'LinkedIn',
+                  href: 'https://ng.linkedin.com/in/sulaiman-olanrewaju-adebayo-b7b29612a',
+                },
                 { Icon: Icons.Instagram, label: 'Instagram', href: 'https://instagram.com/kreathief' },
                 { Icon: Icons.Facebook, label: 'Facebook', href: 'https://facebook.com/kreathief' },
               ].map(({ Icon, label, href }) => (
@@ -181,26 +188,19 @@ export const Footer: React.FC = () => {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8 lg:gap-10 mb-20 text-sm">
           {/* Column 1: AI Creative Tools */}
           <div>
-            <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] mb-6 flex items-center gap-1.5">
-              <span>AI Creative Tools</span>
-            </h3>
+            <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] mb-6">AI Creative Tools</h3>
             <ul className="space-y-3">
               {creativeTools.map((item) => (
                 <li key={item.label}>
                   <Link
                     to={item.href}
-                    className={`transition-colors flex items-center justify-between group ${
+                    className={`transition-colors ${
                       item.highlight
                         ? 'text-brand-400 font-bold hover:text-brand-300'
                         : 'text-gray-400 hover:text-white'
                     }`}
                   >
-                    <span>{item.label}</span>
-                    {item.badge && (
-                      <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-brand-500/20 text-brand-300 border border-brand-500/30">
-                        {item.badge}
-                      </span>
-                    )}
+                    {item.label}
                   </Link>
                 </li>
               ))}
@@ -209,16 +209,11 @@ export const Footer: React.FC = () => {
 
           {/* Column 2: Design Studio */}
           <div>
-            <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] mb-6">
-              Design Studio
-            </h3>
+            <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] mb-6">Design Studio</h3>
             <ul className="space-y-3">
               {designStudio.map((item) => (
                 <li key={item.label}>
-                  <Link
-                    to={item.href}
-                    className="text-gray-400 hover:text-white transition-colors"
-                  >
+                  <Link to={item.href} className="text-gray-400 hover:text-white transition-colors">
                     {item.label}
                   </Link>
                 </li>
@@ -228,16 +223,11 @@ export const Footer: React.FC = () => {
 
           {/* Column 3: Use Cases */}
           <div>
-            <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] mb-6">
-              Use Cases
-            </h3>
+            <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] mb-6">Use Cases</h3>
             <ul className="space-y-3">
               {useCases.map((item) => (
                 <li key={item.label}>
-                  <Link
-                    to={item.href}
-                    className="text-gray-400 hover:text-white transition-colors"
-                  >
+                  <Link to={item.href} className="text-gray-400 hover:text-white transition-colors">
                     {item.label}
                   </Link>
                 </li>
@@ -247,16 +237,11 @@ export const Footer: React.FC = () => {
 
           {/* Column 4: Resources */}
           <div>
-            <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] mb-6">
-              Resources
-            </h3>
+            <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] mb-6">Resources</h3>
             <ul className="space-y-3">
               {resources.map((item) => (
                 <li key={item.label}>
-                  <Link
-                    to={item.href}
-                    className="text-gray-400 hover:text-white transition-colors"
-                  >
+                  <Link to={item.href} className="text-gray-400 hover:text-white transition-colors">
                     {item.label}
                   </Link>
                 </li>
@@ -264,18 +249,13 @@ export const Footer: React.FC = () => {
             </ul>
           </div>
 
-          {/* Column 5: Company & Trust */}
+          {/* Column 5: Company & Legal */}
           <div>
-            <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] mb-6">
-              Company & Legal
-            </h3>
+            <h3 className="text-xs font-black text-white uppercase tracking-[0.2em] mb-6">Company & Legal</h3>
             <ul className="space-y-3">
               {company.map((item) => (
                 <li key={item.label}>
-                  <Link
-                    to={item.href}
-                    className="text-gray-400 hover:text-white transition-colors"
-                  >
+                  <Link to={item.href} className="text-gray-400 hover:text-white transition-colors">
                     {item.label}
                   </Link>
                 </li>
@@ -288,9 +268,15 @@ export const Footer: React.FC = () => {
         <div className="pt-8 border-t border-white/5 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-gray-400">
           <div>© {new Date().getFullYear()} Kreathief Inc. All rights reserved.</div>
           <div className="flex items-center gap-6">
-            <Link to="/privacy" className="hover:text-white transition-colors">Privacy</Link>
-            <Link to="/terms" className="hover:text-white transition-colors">Terms</Link>
-            <Link to="/security" className="hover:text-white transition-colors">Security</Link>
+            <Link to="/privacy" className="hover:text-white transition-colors">
+              Privacy
+            </Link>
+            <Link to="/terms" className="hover:text-white transition-colors">
+              Terms
+            </Link>
+            <Link to="/security" className="hover:text-white transition-colors">
+              Security
+            </Link>
           </div>
         </div>
       </div>

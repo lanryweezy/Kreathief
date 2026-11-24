@@ -48,7 +48,9 @@ export default async function handler(req: Request) {
   try {
     authUser = await requireAuth(req);
   } catch (error) {
-    if (error instanceof Response) {return error;}
+    if (error instanceof Response) {
+      return error;
+    }
     return new Response(JSON.stringify({ error: 'Internal server error' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
@@ -101,7 +103,8 @@ export default async function handler(req: Request) {
 
   try {
     const body = await req.json();
-    const { model, messages, max_tokens = 4096, temperature } = body;
+    const { model, messages, max_tokens: rawMaxTokens = 4096, temperature } = body;
+    const max_tokens = Math.min(Math.max(1, Number(rawMaxTokens) || 4096), 4096);
 
     if (!model || !messages) {
       return new Response(JSON.stringify({ error: 'Missing required fields: model, messages' }), {
@@ -117,8 +120,15 @@ export default async function handler(req: Request) {
       'openai/gpt-4o',
       'openai/gpt-4o-mini',
       'openai/o3',
+      'openai/gpt-6-sol',
+      'openai/gpt-6.2-astra',
       'anthropic/claude-sonnet-4',
       'anthropic/claude-opus-4',
+      'anthropic/claude-sonnet-5.5',
+      'anthropic/claude-opus-5.5',
+      'anthropic/claude-haiku-5.5',
+      'deepseek/deepseek-v4.1-flash',
+      'qwen/qwen-4-max',
       'meta-llama/llama-4-scout',
     ];
 

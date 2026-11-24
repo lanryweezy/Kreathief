@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { motion, useScroll, useMotionValueEvent, AnimatePresence } from 'framer-motion';
+import React, { useState, useRef } from 'react';
+import { motion, useScroll, useSpring, useMotionValueEvent, AnimatePresence } from 'framer-motion';
 
 export interface AIModelShowcase {
   id: string;
@@ -31,7 +31,8 @@ const MODELS: AIModelShowcase[] = [
     description: 'Sub-millimeter material lighting, reflections, luxury packaging, and studio product setups.',
     image: '/images/showcase_google_mockup.webp',
     accentColor: '#3b82f6',
-    prompt: 'Photorealistic luxury matte black cosmetic bottle on wet slate stone, water droplets, cinematic studio rim lighting',
+    prompt:
+      'Photorealistic luxury matte black cosmetic bottle on wet slate stone, water droplets, cinematic studio rim lighting',
   },
   {
     id: 'recraft',
@@ -41,7 +42,8 @@ const MODELS: AIModelShowcase[] = [
     description: 'Infinite resolution scalable vector geometry, clean anchor points, and icon designs.',
     image: '/images/showcase_recraft_vector.webp',
     accentColor: '#10b981',
-    prompt: 'Clean precise vector illustration of a cybernetic falcon in flight, sharp geometric paths, neon cyan and violet gradients',
+    prompt:
+      'Clean precise vector illustration of a cybernetic falcon in flight, sharp geometric paths, neon cyan and violet gradients',
   },
   {
     id: 'luma',
@@ -51,7 +53,8 @@ const MODELS: AIModelShowcase[] = [
     description: 'Volumetric depth, complex caustics, subsurface refraction, and spatial lighting geometry.',
     image: '/images/showcase_luma_3d.webp',
     accentColor: '#a855f7',
-    prompt: 'Futuristic iridescent glass 3D sculpture floating in dark space, holographic caustics, subsurface scattering',
+    prompt:
+      'Futuristic iridescent glass 3D sculpture floating in dark space, holographic caustics, subsurface scattering',
   },
   {
     id: 'openai',
@@ -71,7 +74,8 @@ const MODELS: AIModelShowcase[] = [
     description: 'Temporal continuity, liquid chrome simulation, and high-fashion visual effects passes.',
     image: '/images/showcase_runway_vfx.webp',
     accentColor: '#ec4899',
-    prompt: 'High fashion avant-garde visual effects, chrome liquid ribbons swirling around silhouette, dramatic volumetric lighting',
+    prompt:
+      'High fashion avant-garde visual effects, chrome liquid ribbons swirling around silhouette, dramatic volumetric lighting',
   },
   {
     id: 'kling',
@@ -91,7 +95,8 @@ const MODELS: AIModelShowcase[] = [
     description: 'Editorial portraiture, natural skin pores, high-end fashion styling, and balanced keylights.',
     image: '/images/showcase_bytedance_studio.webp',
     accentColor: '#6366f1',
-    prompt: 'Vogue editorial studio fashion portrait, avant-garde sculptural metallic coat, dramatic chiaroscuro high-fashion lighting',
+    prompt:
+      'Vogue editorial studio fashion portrait, avant-garde sculptural metallic coat, dramatic chiaroscuro high-fashion lighting',
   },
 ];
 
@@ -99,18 +104,40 @@ export const ModelIntegration: React.FC = () => {
   const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Bind scroll progress directly to the section
+  // Bind scroll progress directly to the section and smooth mouse-wheel steps
   const { scrollYProgress } = useScroll({
     target: containerRef,
     offset: ['start start', 'end end'],
   });
 
-  useMotionValueEvent(scrollYProgress, 'change', (latest) => {
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 28,
+    restDelta: 0.001,
+  });
+
+  useMotionValueEvent(smoothProgress, 'change', (latest) => {
     // Map 0 -> 1 progress to activeIndex (0 to MODELS.length - 1)
     const clamped = Math.min(Math.max(latest, 0), 0.999);
     const index = Math.floor(clamped * MODELS.length);
-    setActiveIndex(index);
+    setActiveIndex((prev) => (prev === index ? prev : index));
   });
+
+  const scrollToModel = (idx: number) => {
+    const el = containerRef.current;
+    if (!el) {
+      setActiveIndex(idx);
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const sectionTop = window.scrollY + rect.top;
+    const scrollableHeight = Math.max(0, el.offsetHeight - window.innerHeight);
+    const targetProgress = (idx + 0.5) / MODELS.length;
+    window.scrollTo({
+      top: sectionTop + scrollableHeight * targetProgress,
+      behavior: 'smooth',
+    });
+  };
 
   const activeModel = MODELS[activeIndex];
 
@@ -118,22 +145,21 @@ export const ModelIntegration: React.FC = () => {
     <section
       ref={containerRef}
       className="relative bg-[#08080d] w-full"
-      style={{ height: `${MODELS.length * 50 + 100}vh` }}
+      style={{ height: `${MODELS.length * 32 + 100}vh` }}
     >
       {/* Sticky Fullscreen Viewport Container */}
       <div className="sticky top-0 h-screen w-full overflow-hidden flex items-center">
-        
         {/* Background Showcase Images (Crossfade Transition) */}
         {MODELS.map((model, idx) => (
           <motion.div
             key={model.id}
-            className="absolute inset-0 w-full h-full pointer-events-none"
+            className="absolute inset-0 w-full h-full pointer-events-none transform-gpu will-change-transform"
             initial={false}
             animate={{
               opacity: activeIndex === idx ? 1 : 0,
-              scale: activeIndex === idx ? 1 : 1.05,
+              scale: activeIndex === idx ? 1 : 1.03,
             }}
-            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           >
             <img
               src={model.image}
@@ -142,32 +168,36 @@ export const ModelIntegration: React.FC = () => {
               height="1080"
               loading="lazy"
               decoding="async"
-              className="w-full h-full object-cover filter brightness-[0.75] contrast-[1.08]"
+              className="w-full h-full object-cover object-center"
             />
-            {/* Dark Studio Vignette & Edge Shadows */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#08080d]/95 via-[#08080d]/70 to-[#08080d]/85" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#08080d] via-transparent to-[#08080d]/60" />
+            {/* Subtle top/bottom edge seams without obscuring the clear background image */}
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#08080d] to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#08080d] to-transparent pointer-events-none" />
           </motion.div>
         ))}
 
         {/* Content Container (Split Grid) */}
         <div className="relative z-10 max-w-[1400px] w-full mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center h-full py-12">
-          
           {/* LEFT SIDE: Stays completely still */}
           <div className="lg:col-span-6 flex flex-col justify-center">
             <div className="bg-black/40 backdrop-blur-2xl border border-white/10 p-8 sm:p-12 rounded-3xl max-w-xl shadow-2xl">
               {/* Fixed Headline */}
               <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tighter leading-[0.98] text-white mb-6">
-                Use all AI<br />
-                models,<br />
+                Use all AI
+                <br />
+                models,
+                <br />
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#e6ff00] to-emerald-400">
                   together
-                </span> at<br />
+                </span>{' '}
+                at
+                <br />
                 last.
               </h2>
 
               <p className="text-neutral-300 text-base sm:text-lg leading-relaxed font-normal mb-8">
-                Seamlessly combine different models in a single node-based workspace. Generate typography with Flux, scale vectors with Recraft, and compose lighting with ByteDance—all on one limitless canvas.
+                Seamlessly combine different models in a single node-based workspace. Generate typography with Flux,
+                scale vectors with Recraft, and compose lighting with ByteDance—all on one limitless canvas.
               </p>
 
               {/* Dynamic Active Model Card */}
@@ -177,9 +207,9 @@ export const ModelIntegration: React.FC = () => {
                     Model Specialization
                   </span>
                 </div>
-                
+
                 <div className="text-white font-bold text-lg flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#e6ff00]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#e6ff00] shadow-[0_0_8px_#e6ff00]" />
                   <span>{activeModel.name}</span>
                   <span className="text-xs font-mono text-neutral-400 font-normal">({activeModel.provider})</span>
                 </div>
@@ -188,7 +218,6 @@ export const ModelIntegration: React.FC = () => {
                   &ldquo;{activeModel.prompt}&rdquo;
                 </p>
               </div>
-
             </div>
           </div>
 
@@ -200,16 +229,15 @@ export const ModelIntegration: React.FC = () => {
                 return (
                   <button
                     key={model.id}
-                    onClick={() => setActiveIndex(idx)}
-                    className="text-left w-full group transition-all duration-300 py-1 flex flex-col justify-center focus:outline-none"
+                    type="button"
+                    onClick={() => scrollToModel(idx)}
+                    className="text-left w-full group transition-all duration-300 py-1 flex flex-col justify-center focus:outline-none cursor-pointer"
                   >
                     <div className="flex items-baseline gap-3">
                       {/* Active glowing indicator */}
                       <span
                         className={`transition-all duration-300 rounded-full shrink-0 ${
-                          isActive
-                            ? 'w-2.5 h-2.5 bg-[#e6ff00] shadow-[0_0_12px_#e6ff00]'
-                            : 'w-1.5 h-1.5 bg-transparent'
+                          isActive ? 'w-2.5 h-2.5 bg-[#e6ff00] shadow-[0_0_12px_#e6ff00]' : 'w-1.5 h-1.5 bg-transparent'
                         }`}
                       />
 
@@ -239,9 +267,7 @@ export const ModelIntegration: React.FC = () => {
                             <span className="text-xs font-mono font-bold tracking-[0.25em] uppercase text-[#e6ff00]">
                               {model.tag}
                             </span>
-                            <span className="text-[11px] font-mono text-neutral-400">
-                              / {model.description}
-                            </span>
+                            <span className="text-[11px] font-mono text-neutral-400">/ {model.description}</span>
                           </div>
                         </motion.div>
                       )}
@@ -256,9 +282,10 @@ export const ModelIntegration: React.FC = () => {
               {MODELS.map((_, dotIdx) => (
                 <button
                   key={dotIdx}
-                  onClick={() => setActiveIndex(dotIdx)}
+                  type="button"
+                  onClick={() => scrollToModel(dotIdx)}
                   aria-label={`Jump to model ${dotIdx + 1}`}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                     activeIndex === dotIdx
                       ? 'w-8 bg-[#e6ff00] shadow-[0_0_8px_#e6ff00]'
                       : 'w-2 bg-white/20 hover:bg-white/40'
@@ -266,11 +293,8 @@ export const ModelIntegration: React.FC = () => {
                 />
               ))}
             </div>
-
           </div>
-
         </div>
-
       </div>
     </section>
   );

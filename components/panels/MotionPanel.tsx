@@ -31,6 +31,18 @@ import { generateBeatSyncedDelays, analyzeAudioBeatSync } from '../../utils/moti
 import { extractPathFromLayer } from '../../utils/motion/motionPath';
 
 const PAGE_ANIMATIONS = [
+  {
+    id: 'streetwear',
+    label: 'Streetwear Drop',
+    icon: Icons.Zap,
+    desc: 'Punchy kinetic zoom + staggered impact for Reels & ads',
+  },
+  {
+    id: 'luxury',
+    label: 'Luxury Editorial',
+    icon: Icons.Sparkles,
+    desc: 'Cinematic slow float & fade for fashion & launches',
+  },
   { id: 'sleek', label: 'Sleek', icon: Icons.ArrowRight, desc: 'Smooth horizontal slides with staggered delays' },
   { id: 'party', label: 'Party', icon: Icons.Activity, desc: 'Bouncy, energetic pop-ins' },
   { id: 'corporate', label: 'Corporate', icon: Icons.Eye, desc: 'Professional, subtle fade-ins' },
@@ -154,6 +166,24 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
               iterationCount: 1,
             };
             break;
+          case 'streetwear':
+            animSettings = {
+              type: 'zoom',
+              duration: 0.45,
+              delay: idx * 0.1,
+              easing: 'ease-out',
+              iterationCount: 1,
+            };
+            break;
+          case 'luxury':
+            animSettings = {
+              type: 'float',
+              duration: 1.4,
+              delay: idx * 0.2,
+              easing: 'ease-in-out',
+              iterationCount: 'infinite',
+            };
+            break;
           case 'party':
             animSettings = { type: 'bounce', duration: 0.6, delay: staggerDelay, easing: 'bounce', iterationCount: 1 };
             break;
@@ -218,6 +248,21 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
               className="w-full p-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-xl transition-all text-xs font-bold mt-2"
             >
               Remove All Animations
+            </button>
+
+            <button
+              type="button"
+              data-testid="motion-export-mp4-btn"
+              onClick={() => {
+                try {
+                  localStorage.setItem('kreathief_export_format', 'mp4');
+                } catch {}
+                window.dispatchEvent(new CustomEvent('open-export-modal'));
+              }}
+              className="w-full flex items-center justify-center gap-2 p-3 bg-brand-600 hover:bg-brand-500 text-white rounded-xl transition-all text-xs font-black uppercase tracking-wider shadow-lg shadow-brand-600/25 mt-2 cursor-pointer"
+            >
+              <Icons.Play className="w-3.5 h-3.5" />
+              Export Animated MP4 Video
             </button>
           </div>
 

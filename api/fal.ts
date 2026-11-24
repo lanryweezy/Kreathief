@@ -47,7 +47,9 @@ export default async function handler(req: Request) {
   try {
     authUser = await requireAuth(req);
   } catch (error) {
-    if (error instanceof Response) return error;
+    if (error instanceof Response) {
+      return error;
+    }
     return new Response(JSON.stringify({ error: 'Internal server error' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
@@ -154,7 +156,9 @@ export default async function handler(req: Request) {
       const safeQueueBody: Record<string, unknown> = {};
       if (body && typeof body === 'object') {
         for (const key of ['prompt', 'negative_prompt', 'aspect_ratio', 'duration', 'image_url']) {
-          if (key in body) safeQueueBody[key] = body[key];
+          if (key in body) {
+            safeQueueBody[key] = body[key];
+          }
         }
       }
 
@@ -214,34 +218,55 @@ export default async function handler(req: Request) {
     'https://fal.run/fal-ai/flux-pro',
     'https://fal.run/fal-ai/flux-pro/v1.1',
     'https://fal.run/fal-ai/flux-pro/v1.1-ultra',
+    'https://fal.run/fal-ai/flux-pro/v1/fill',
     'https://fal.run/fal-ai/flux-2-pro',
+    'https://fal.run/fal-ai/flux-2-pro/edit',
+    'https://fal.run/fal-ai/flux-3-image',
+    'https://fal.run/fal-ai/flux-3-image/edit',
+    'https://fal.run/fal-ai/flux-3-image-klein',
     // Google Nano Banana
     'https://fal.run/fal-ai/nano-banana',
     'https://fal.run/fal-ai/nano-banana/edit',
     'https://fal.run/fal-ai/nano-banana-2',
     'https://fal.run/fal-ai/nano-banana-2/edit',
+    'https://fal.run/fal-ai/nano-banana-2-1',
+    'https://fal.run/fal-ai/nano-banana-2-1/edit',
     'https://fal.run/fal-ai/nano-banana-pro',
     'https://fal.run/fal-ai/nano-banana-pro/edit',
     // Chinese models
     'https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image',
+    'https://fal.run/fal-ai/bytedance/seedream/v5/flash/text-to-image',
+    'https://fal.run/fal-ai/bytedance/seedream/v5.5/text-to-image',
+    'https://fal.run/fal-ai/bytedance/seedream/v5.5/edit',
     'https://fal.run/fal-ai/bytedance/seedream/v4.5/text-to-image',
     'https://fal.run/fal-ai/bytedance/seedream/v4.5/edit',
     'https://fal.run/fal-ai/qwen-image',
     'https://fal.run/fal-ai/qwen-image-edit',
     'https://fal.run/fal-ai/qwen-image-2-1',
     'https://fal.run/fal-ai/qwen-image-2-1/edit',
+    'https://fal.run/fal-ai/qwen-image-layered',
     'https://fal.run/fal-ai/ideogram/v3',
 
     'https://fal.run/fal-ai/ideogram/v4',
     // OpenAI & Luma
     'https://fal.run/fal-ai/gpt-image-2',
     'https://fal.run/fal-ai/gpt-image-2-5',
+    'https://fal.run/fal-ai/gpt-image-2-6-sunburst',
+    'https://fal.run/fal-ai/gpt-image-2-6-sunburst/edit',
+    'https://fal.run/fal-ai/gpt-image-2-6-flare',
     'https://fal.run/fal-ai/luma/photon',
     // Recraft
+    'https://fal.run/fal-ai/recraft/vectorize',
     'https://fal.run/fal-ai/recraft-v3/vector',
     'https://fal.run/fal-ai/recraft-v3/text-to-svg',
     'https://fal.run/fal-ai/recraft/v4/pro/text-to-image',
-    // SDXL + utilities
+    'https://fal.run/fal-ai/recraft/v4.1/vector',
+    'https://fal.run/fal-ai/recraft/v4.1/pro/text-to-image',
+    // Bria, SAM & utilities
+    'https://fal.run/fal-ai/bria/background/remove',
+    'https://fal.run/fal-ai/birefnet/v2',
+    'https://fal.run/fal-ai/sam-3/image',
+    'https://fal.run/fal-ai/evf-sam',
     'https://fal.run/fal-ai/fast-sdxl/inpainting',
     'https://fal.run/fal-ai/fast-sdxl',
     'https://fal.run/fal-ai/aura-sr',
@@ -315,12 +340,20 @@ export default async function handler(req: Request) {
         'detail',
         // Qwen-Image-2.1 transparent output format flag ("png" → RGBA channel active)
         'output_format',
+        // Qwen-Image-Layered multi-layer RGBA decomposition count (3-8 layers)
+        'num_layers',
       ];
 
       for (const key of Object.keys(body)) {
         if (allowedFields.includes(key)) {
           safeBody[key] = body[key];
         }
+      }
+      if (typeof safeBody.num_images === 'number') {
+        safeBody.num_images = Math.min(Math.max(1, Math.floor(safeBody.num_images)), 4);
+      }
+      if (typeof safeBody.num_layers === 'number') {
+        safeBody.num_layers = Math.min(Math.max(1, Math.floor(safeBody.num_layers)), 8);
       }
     }
 

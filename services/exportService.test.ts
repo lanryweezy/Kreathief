@@ -201,6 +201,60 @@ describe('exportToSVG', () => {
     expect(svg).toContain('filter="url(#filter-sticker-layer)"');
   });
 
+  it('should export liquid-chrome and bubble-gloss surface effects in SVG defs', async () => {
+    const layers = [
+      {
+        id: 'chrome-logo',
+        type: 'rectangle',
+        x: 10,
+        y: 10,
+        width: 100,
+        height: 100,
+        color: '#a1a1aa',
+        surfaceEffect: { enabled: true, preset: 'liquid-chrome', intensity: 1.2 },
+      },
+      {
+        id: 'bubble-headline',
+        type: 'text',
+        x: 20,
+        y: 130,
+        width: 240,
+        height: 60,
+        text: 'BUBBLE',
+        fontSize: 48,
+        fontFamily: 'Fredoka',
+        color: '#ff6ec7',
+        surfaceEffect: { enabled: true, preset: 'bubble-gloss', intensity: 1.1 },
+      },
+    ] as any[];
+    const svg = await exportToSVG(300, 220, '#09090b', layers);
+    expect(svg).toContain('filter id="filter-chrome-logo"');
+    expect(svg).toContain('feComponentTransfer in="sMono" result="sCurve"');
+    expect(svg).toContain('filter="url(#filter-chrome-logo)"');
+    expect(svg).toContain('filter id="filter-bubble-headline"');
+    expect(svg).toContain('feSpecularLighting in="sBlur"');
+    expect(svg).toContain('filter="url(#filter-bubble-headline)"');
+  });
+
+  it('should export thermal-heatmap gradient map surface effect in SVG defs', async () => {
+    const layers = [
+      {
+        id: 'heatmap-photo',
+        type: 'rectangle',
+        x: 0,
+        y: 0,
+        width: 120,
+        height: 120,
+        color: '#888888',
+        surfaceEffect: { enabled: true, preset: 'thermal-heatmap', intensity: 1 },
+      },
+    ] as any[];
+    const svg = await exportToSVG(140, 140, '#000000', layers);
+    expect(svg).toContain('filter id="filter-heatmap-photo"');
+    expect(svg).toContain('feComponentTransfer in="gmMono" result="gmMapped"');
+    expect(svg).toContain('filter="url(#filter-heatmap-photo)"');
+  });
+
   it('should export image layer maskPath as SVG clipPath cutout', async () => {
     const layers = [
       {
@@ -257,7 +311,9 @@ describe('exportToSVG', () => {
     ] as any[];
     const svg = await exportToSVG(200, 200, '#ffffff', layers);
     expect(svg).toContain('clipPath id="clip-rect-img-rect"');
-    expect(svg).toContain('href="https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&amp;fit=crop&amp;w=400"');
+    expect(svg).toContain(
+      'href="https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&amp;fit=crop&amp;w=400"'
+    );
   });
 
   it('should export dashed stroke and skew transforms in SVG', async () => {

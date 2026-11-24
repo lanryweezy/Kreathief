@@ -299,7 +299,7 @@ export const useFileHandler = () => {
     });
   };
 
-  const handleExportDataUrl = async (): Promise<string> => {
+  const handleExportDataUrl = async (options?: { transparentForMockup?: boolean }): Promise<string> => {
     const store = useStore.getState();
     const artboards = store.artboards || [];
     const activeArtboard = artboards.find((a: any) => a.id === store.activeArtboardId) || artboards[0];
@@ -307,19 +307,20 @@ export const useFileHandler = () => {
     const canvasSize = store.canvasSize || { width: 1080, height: 1080 };
     const canvasBackgroundColor = store.canvasBackgroundColor || '#ffffff';
     const canvasFilters = store.canvasFilters;
-    const history = store.history || [];
-    const uploads = store.uploads || [];
-    const activeImage = history.length > 0 ? history[history.length - 1] || null : null;
-    const uploadedImage = uploads.length > 0 ? uploads[uploads.length - 1] || null : null;
-    const backgroundImageUrl = activeImage?.url || uploadedImage || null;
+
+    const rawBg = (activeArtboard?.backgroundColor || canvasBackgroundColor || '#ffffff').trim().toLowerCase();
+    const isDefaultWhiteBg =
+      rawBg === '#ffffff' || rawBg === '#fff' || rawBg === 'white' || rawBg === 'rgb(255, 255, 255)';
+    const hasVisibleLayers = layers.some((l: any) => l && l.visible !== false);
+    const useTransparentBg = Boolean(options?.transparentForMockup && isDefaultWhiteBg && hasVisibleLayers);
 
     const blob = await exportService.exportDesignToImage(layers as any, {
       width: activeArtboard?.width || canvasSize.width,
       height: activeArtboard?.height || canvasSize.height,
-      backgroundColor: activeArtboard?.backgroundColor || canvasBackgroundColor,
-      textureOverlay: activeArtboard?.textureOverlay,
+      backgroundColor: useTransparentBg ? 'transparent' : activeArtboard?.backgroundColor || canvasBackgroundColor,
+      textureOverlay: useTransparentBg ? undefined : activeArtboard?.textureOverlay,
       filters: canvasFilters,
-      background: true,
+      background: !useTransparentBg,
       artboardId: activeArtboard?.id,
       baseWidth: activeArtboard?.width || canvasSize.width,
       baseHeight: activeArtboard?.height || canvasSize.height,

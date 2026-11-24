@@ -59,6 +59,13 @@ export const SEO: React.FC<SEOProps> = ({
       <meta property="og:title" content={siteTitle} />
       <meta property="og:description" content={description} />
       <meta property="og:image" content={image} />
+      <meta property="og:image:type" content="image/png" />
+      <meta property="og:image:width" content="2880" />
+      <meta property="og:image:height" content="1800" />
+      <meta
+        property="og:image:alt"
+        content="Kreathief Studio interface showing live canvas, templates, and design tools"
+      />
 
       {/* Twitter */}
       <meta name="twitter:card" content="summary_large_image" />
@@ -66,6 +73,10 @@ export const SEO: React.FC<SEOProps> = ({
       <meta name="twitter:title" content={siteTitle} />
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={image} />
+      <meta
+        name="twitter:image:alt"
+        content="Kreathief Studio interface showing live canvas, templates, and design tools"
+      />
 
       {/* Structured Data (Schema.org) */}
       <script type="application/ld+json">{JSON.stringify(schemaGraph)}</script>

@@ -104,16 +104,23 @@ const App: React.FC = () => {
   const setUser = useStore((state) => state.setUser);
   const toasts = useStore((state) => state.toasts);
   const removeToast = useStore((state) => state.removeToast);
+  const showFeedbackModal = useStore((state) => state.showFeedbackModal);
+  const showProfileModal = useStore((state) => state.showProfileModal);
+  const showPresentation = useStore((state) => state.showPresentation);
+  const showVersionDiff = useStore((state) => state.showVersionDiff);
   const [currentProject, setCurrentProject] = useState<Project | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [, setDeferredInstallPrompt] = useState<unknown>(null);
 
   useEffect(() => {
+    let cancelled = false;
     const initApp = async () => {
       // Safety timeout to ensure app always boots
       const safetyTimeout = setTimeout(() => {
-        setLoading(false);
-        log.warn('App initialization timed out, forcing mount');
+        if (!cancelled) {
+          setLoading(false);
+          log.warn('App initialization timed out, forcing mount');
+        }
       }, 5000);
 
       try {
@@ -127,11 +134,15 @@ const App: React.FC = () => {
         });
 
         // Surface font-load failures to the user
-        import('./services/FontLoader').then((m) => {
-          m.setFontToastCallback((message, type) => {
-            useStore.getState().addToast(message, type);
+        import('./services/FontLoader')
+          .then((m) => {
+            m.setFontToastCallback((message, type) => {
+              useStore.getState().addToast(message, type);
+            });
+          })
+          .catch(() => {
+            // Non-critical toast callback registration
           });
-        });
 
         // Warn developers when Supabase creds are missing (client falls back to a placeholder endpoint)
         if (import.meta.env.DEV && !isSupabaseConfigured) {
@@ -140,14 +151,14 @@ const App: React.FC = () => {
 
         // Check Supabase auth session
         const savedUser = await authService.getSession();
-        if (savedUser) {
+        if (!cancelled && savedUser) {
           setUser(savedUser);
         }
 
         // Restore unsaved session mirror if landing on /editor
-        if (window.location.pathname === '/editor') {
+        if (!cancelled && window.location.pathname === '/editor') {
           const mirror = await storageService.getSessionMirror();
-          if (mirror && mirror.state) {
+          if (!cancelled && mirror && mirror.state) {
             let projectName = (mirror as { projectName?: string }).projectName;
             if (!projectName && mirror.projectId) {
               try {
@@ -166,18 +177,25 @@ const App: React.FC = () => {
               updatedAt: Date.now(),
               state: mirror.state,
             };
-            setCurrentProject(restoredProject);
-            log.info('Restored project from session mirror');
+            if (!cancelled) {
+              setCurrentProject(restoredProject);
+              log.info('Restored project from session mirror');
+            }
           }
         }
       } catch (error) {
         log.error('App initialization failed', error);
       } finally {
         clearTimeout(safetyTimeout);
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
     initApp();
+    return () => {
+      cancelled = true;
+    };
   }, [setUser]); // Only run on mount (setUser is stable)
 
   useEffect(() => {
@@ -319,7 +337,15 @@ const App: React.FC = () => {
     } as any;
   }, [location.pathname]);
 
-  if (loading) {
+  // Only gate authenticated workspace routes on async auth/storage init;
+  // public marketing, blog, and tool routes render immediately for fast FCP/LCP.
+  const requiresAuthInit =
+    location.pathname.startsWith('/dashboard') ||
+    location.pathname.startsWith('/studio') ||
+    location.pathname.startsWith('/editor') ||
+    location.pathname.startsWith('/auth/callback');
+
+  if (loading && requiresAuthInit) {
     return <LoadingFallback />;
   }
 
@@ -505,10 +531,10 @@ const App: React.FC = () => {
       <ToastContainer toasts={toasts} onRemove={removeToast} />
       <OnboardingTour />
       <Suspense fallback={null}>
-        <FeedbackModal />
-        <ProfileModal />
-        <PresentationModal />
-        <VersionDiffModal />
+        {showFeedbackModal && <FeedbackModal />}
+        {showProfileModal && <ProfileModal />}
+        {showPresentation && <PresentationModal />}
+        {showVersionDiff && <VersionDiffModal />}
       </Suspense>
     </ErrorBoundary>
   );

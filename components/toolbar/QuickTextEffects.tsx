@@ -3,7 +3,7 @@ import { Icons } from '../../constants';
 import { Dropdown } from '../Dropdown';
 import { TextLayer } from '../../types';
 import { ScrubbableNumberInput } from '../ScrubbableNumberInput';
-import { TEXT_EFFECT_PRESET_LIST } from '../../services/textEffectPresets';
+import { TEXT_EFFECT_PRESETS, TEXT_EFFECT_PRESET_LIST } from '../../services/textEffectPresets';
 
 interface QuickTextEffectsProps {
   layer: TextLayer;
@@ -19,6 +19,16 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
   const has3D = !!layer.depth && layer.depth > 0;
   const hasTransform = !!layer.transformType && layer.transformType !== 'none';
   const hasCurve = !!layer.curve && layer.curve !== 0;
+  const hasSurfaceFx = !!layer.surfaceEffect?.enabled && layer.surfaceEffect.preset !== 'none';
+  const activeSurfacePreset = hasSurfaceFx ? layer.surfaceEffect?.preset : 'none';
+
+  const toggleSurfacePreset = (preset: 'liquid-chrome' | 'bubble-gloss') => {
+    if (activeSurfacePreset === preset) {
+      onUpdateLayer(layer.id, { surfaceEffect: { enabled: false, preset: 'none' } });
+    } else {
+      onUpdateLayer(layer.id, { surfaceEffect: { enabled: true, preset, intensity: 1.15 } });
+    }
+  };
 
   const toggleShadow = () => {
     if (hasShadow) {
@@ -60,17 +70,89 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
         ref={effectsButtonRef}
         onClick={() => setShowEffects(!showEffects)}
         className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${
-          hasShadow || has3D || hasTransform || hasCurve
+          hasShadow || has3D || hasTransform || hasCurve || hasSurfaceFx
             ? 'bg-brand-600 border-brand-600 text-white shadow-lg shadow-brand-600/30'
             : 'bg-black/20 border-white/10 text-gray-300 hover:border-white/20 hover:bg-black/30'
         }`}
-        title="Text Effects"
+        title="Text Effects (Chrome, Bubble, 3D & Presets)"
       >
         <Icons.Zap className="w-3.5 h-3.5" /> Effects
       </button>
 
       <Dropdown anchorRef={effectsButtonRef} isOpen={showEffects} onClose={() => setShowEffects(false)} align="left">
-        <div className="w-72 bg-surface-dark-3 rounded-xl shadow-2xl border border-white/10 p-3 animate-fadeIn backdrop-blur-xl">
+        <div className="w-76 bg-surface-dark-3 rounded-xl shadow-2xl border border-white/10 p-3 animate-fadeIn backdrop-blur-xl">
+          {/* 1-Click Chrome & Bubble Quick Actions */}
+          <div className="mb-2.5">
+            <div className="text-[9px] font-black uppercase tracking-wider text-gray-400 mb-1.5">
+              1-Click Chrome & Bubble
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                data-testid="quick-fx-liquid-chrome"
+                onClick={() => {
+                  onUpdateLayer(layer.id, {
+                    ...TEXT_EFFECT_PRESETS.liquidChrome.changes,
+                    surfaceEffect: { enabled: true, preset: 'liquid-chrome', intensity: 1.15 },
+                  });
+                  setShowEffects(false);
+                }}
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/15 text-[10px] font-bold text-white transition-all cursor-pointer"
+              >
+                <span
+                  className="w-3.5 h-3.5 rounded-full shrink-0 border border-white/40"
+                  style={{ background: 'linear-gradient(135deg,#fff,#71717a,#18181b,#e4e4e7)' }}
+                />
+                <span className="truncate">Liquid Chrome</span>
+              </button>
+              <button
+                type="button"
+                data-testid="quick-fx-bubble-gum"
+                onClick={() => {
+                  onUpdateLayer(layer.id, TEXT_EFFECT_PRESETS.bubbleGumPop.changes);
+                  setShowEffects(false);
+                }}
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-pink-500/15 hover:bg-pink-500/25 border border-pink-400/35 text-[10px] font-bold text-pink-200 transition-all cursor-pointer"
+              >
+                <span
+                  className="w-3.5 h-3.5 rounded-full shrink-0 border border-white/50"
+                  style={{ background: 'linear-gradient(135deg,#fff,#f472b6,#db2777)' }}
+                />
+                <span className="truncate">Bubble Text</span>
+              </button>
+              <button
+                type="button"
+                data-testid="quick-fx-chrome-balloon"
+                onClick={() => {
+                  onUpdateLayer(layer.id, TEXT_EFFECT_PRESETS.inflatedChromeBubble.changes);
+                  setShowEffects(false);
+                }}
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-[10px] font-bold text-gray-200 transition-all cursor-pointer"
+              >
+                <span
+                  className="w-3.5 h-3.5 rounded-full shrink-0 border border-white/40"
+                  style={{ background: 'linear-gradient(135deg,#f8fafc,#94a3b8,#0f172a)' }}
+                />
+                <span className="truncate">Chrome Balloon</span>
+              </button>
+              <button
+                type="button"
+                data-testid="quick-fx-jelly-bubble"
+                onClick={() => {
+                  onUpdateLayer(layer.id, TEXT_EFFECT_PRESETS.skyJellyBubble.changes);
+                  setShowEffects(false);
+                }}
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-[10px] font-bold text-sky-200 transition-all cursor-pointer"
+              >
+                <span
+                  className="w-3.5 h-3.5 rounded-full shrink-0 border border-white/50"
+                  style={{ background: 'linear-gradient(135deg,#e0f2fe,#38bdf8,#0369a1)' }}
+                />
+                <span className="truncate">Jelly Bubble</span>
+              </button>
+            </div>
+          </div>
+
           {/* Header Tab Switcher */}
           <div className="flex items-center gap-1 bg-white/5 p-1 rounded-lg mb-3">
             <button
@@ -78,24 +160,20 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
               data-testid="quick-tab-presets"
               onClick={() => setActiveTab('presets')}
               className={`flex-1 py-1 px-2 rounded-md text-[9px] font-black uppercase tracking-wider transition-all ${
-                activeTab === 'presets'
-                  ? 'bg-purple-600 text-white shadow-sm'
-                  : 'text-gray-400 hover:text-white'
+                activeTab === 'presets' ? 'bg-purple-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'
               }`}
             >
-              ⚡ Presets (10)
+              Presets ({TEXT_EFFECT_PRESET_LIST.length})
             </button>
             <button
               type="button"
               data-testid="quick-tab-adjust"
               onClick={() => setActiveTab('adjust')}
               className={`flex-1 py-1 px-2 rounded-md text-[9px] font-black uppercase tracking-wider transition-all ${
-                activeTab === 'adjust'
-                  ? 'bg-purple-600 text-white shadow-sm'
-                  : 'text-gray-400 hover:text-white'
+                activeTab === 'adjust' ? 'bg-purple-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'
               }`}
             >
-              🛠️ Controls
+              Controls
             </button>
           </div>
 
@@ -126,9 +204,7 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
                     <div className="text-[10px] font-bold text-white group-hover:text-purple-300 truncate">
                       {preset.name}
                     </div>
-                    <div className="text-[8px] text-gray-400 truncate uppercase">
-                      {preset.category}
-                    </div>
+                    <div className="text-[8px] text-gray-400 truncate uppercase">{preset.category}</div>
                   </div>
                 </button>
               ))}
@@ -139,6 +215,36 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
             <>
               {/* Toggle Effects */}
               <div className="space-y-2 mb-4">
+                <button
+                  type="button"
+                  onClick={() => toggleSurfacePreset('liquid-chrome')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all ${
+                    activeSurfacePreset === 'liquid-chrome'
+                      ? 'bg-purple-600/20 text-purple-300 border border-purple-500/40'
+                      : 'bg-white/5 text-gray-300 hover:bg-white/10'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <Icons.Sparkles className="w-3.5 h-3.5" /> Liquid Chrome Surface
+                  </span>
+                  {activeSurfacePreset === 'liquid-chrome' && <Icons.Check className="w-3.5 h-3.5" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleSurfacePreset('bubble-gloss')}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all ${
+                    activeSurfacePreset === 'bubble-gloss'
+                      ? 'bg-pink-500/20 text-pink-300 border border-pink-400/40'
+                      : 'bg-white/5 text-gray-300 hover:bg-white/10'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <Icons.Sparkles className="w-3.5 h-3.5" /> Bubble Gloss Inflate
+                  </span>
+                  {activeSurfacePreset === 'bubble-gloss' && <Icons.Check className="w-3.5 h-3.5" />}
+                </button>
+
                 <button
                   onClick={toggleShadow}
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all ${
@@ -209,7 +315,7 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
                     snapToZeroRange={5}
                   />
                 </div>
-                
+
                 {hasTransform && layer.transformType !== 'circle' && (
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold text-gray-400">Transform Intensity</span>

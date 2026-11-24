@@ -3,7 +3,7 @@
  * KREATHIEF SYSTEM 1 DECISION ENGINE (Fast Typed Decision & Routing Layer)
  * =====================================================================
  * Inspired by ultra-fast decision models (like Jev by TypeSafe AI / OpenRouter Decisions).
- * 
+ *
  * Traditional LLMs (System 2) stream tokens and are slow/expensive for simple decisions.
  * System 1 provides sub-50ms deterministic structured decisions:
  *  - Choice: Multi-class categorical routing
@@ -16,29 +16,29 @@ import { log } from '../utils/log';
 import { CanvasSize, Layer } from '../types';
 
 export type UserIntentCategory =
-  | 'fresh_composition'       // Create brand new multi-layer design
-  | 'steal_and_remix'          // Deconstruct & remix visual reference
-  | 'in_place_transform'       // Modify existing layers on active canvas
-  | 'color_retheme'            // Change palette/mood across layers
-  | 'copy_refinement'          // Polish/translate/generate typography
-  | 'raster_background'        // Generate flat single image background
-  | 'vector_icon_search'       // Search or generate SVG vector asset
-  | 'accessibility_audit'      // Run WCAG and layout compliance check
-  | 'video_generation'         // Route to VideoAgentPanel
-  | 'omnichannel_campaign'     // Route to CampaignPanel
-  | 'text_effects_agent'       // Route to TextAgentPanel
-  | 'product_mockup';          // Route to MockupPanel
+  | 'fresh_composition' // Create brand new multi-layer design
+  | 'steal_and_remix' // Deconstruct & remix visual reference
+  | 'in_place_transform' // Modify existing layers on active canvas
+  | 'color_retheme' // Change palette/mood across layers
+  | 'copy_refinement' // Polish/translate/generate typography
+  | 'raster_background' // Generate flat single image background
+  | 'vector_icon_search' // Search or generate SVG vector asset
+  | 'accessibility_audit' // Run WCAG and layout compliance check
+  | 'video_generation' // Route to VideoAgentPanel
+  | 'omnichannel_campaign' // Route to CampaignPanel
+  | 'text_effects_agent' // Route to TextAgentPanel
+  | 'product_mockup'; // Route to MockupPanel
 
 export type GenerativeModelPathway =
-  | 'agentic_multilayer'       // 3-stage Design Agent (AST + Text + Shapes)
-  | 'fast_diffusion_raster'    // Flux Schnell / SDXL single image
-  | 'vector_svg_pipeline'      // Clean SVG vector generation
-  | 'typographic_typesetter'   // Brand font pair generator & warp engine
-  | 'direct_style_transfer';   // Deterministic aesthetic matrix
+  | 'agentic_multilayer' // 3-stage Design Agent (AST + Text + Shapes)
+  | 'fast_diffusion_raster' // Flux Schnell / SDXL single image
+  | 'vector_svg_pipeline' // Clean SVG vector generation
+  | 'typographic_typesetter' // Brand font pair generator & warp engine
+  | 'direct_style_transfer'; // Deterministic aesthetic matrix
 
 export interface DecisionResult<T> {
   decision: T;
-  confidence: number;          // 0.0 to 1.0
+  confidence: number; // 0.0 to 1.0
   latencyMs: number;
   reasoningBrief: string;
   source: 'local_fast_kernel' | 'cloud_decision_model';
@@ -55,14 +55,34 @@ export interface IntentClassificationContext {
 /**
  * Fast System 1 Intent Classifier (Sub-10ms Local Fast Kernel with Cloud API fallback)
  */
-export function classifyUserIntentFast(
-  context: IntentClassificationContext
-): DecisionResult<UserIntentCategory> {
+export function classifyUserIntentFast(context: IntentClassificationContext): DecisionResult<UserIntentCategory> {
   const startTime = performance.now();
   const rawPrompt = (context.prompt || '').trim().toLowerCase();
 
+  // Rule 0: Explicit workspace / history / brief inspection commands -> Copilot in-place handler
+  if (
+    /^(?:undo|undo\s+that|redo|redo\s+that|show\s+(?:my\s+|the\s+)?brief|active\s+brief|creative\s+brief|what\s+do\s+you\s+know\s+about\s+my\s+brief\??)$/i.test(
+      rawPrompt
+    )
+  ) {
+    return {
+      decision: 'in_place_transform',
+      confidence: 0.99,
+      latencyMs: Math.round(performance.now() - startTime),
+      reasoningBrief: 'Workspace history or creative brief inspection command',
+      source: 'local_fast_kernel',
+    };
+  }
+
   // Rule 1: Visual reference without extensive transform prompt -> Steal & Remix
-  if (context.hasStyleReference && (!rawPrompt || rawPrompt.startsWith('remix') || rawPrompt.startsWith('steal') || rawPrompt.includes('this reference') || rawPrompt.includes('reverse-engineer'))) {
+  if (
+    context.hasStyleReference &&
+    (!rawPrompt ||
+      rawPrompt.startsWith('remix') ||
+      rawPrompt.startsWith('steal') ||
+      rawPrompt.includes('this reference') ||
+      rawPrompt.includes('reverse-engineer'))
+  ) {
     const elapsed = Math.round(performance.now() - startTime);
     return {
       decision: 'steal_and_remix',
@@ -99,7 +119,7 @@ export function classifyUserIntentFast(
   if (/\b(text effect|3d text|typography effect|warp text|neon text|metal text)\b/i.test(rawPrompt)) {
     return {
       decision: 'text_effects_agent',
-      confidence: 0.90,
+      confidence: 0.9,
       latencyMs: Math.round(performance.now() - startTime),
       reasoningBrief: 'Detected 3D/stylized text effect request',
       source: 'local_fast_kernel',
@@ -107,7 +127,11 @@ export function classifyUserIntentFast(
   }
 
   // Domain Routing: Product Mockups
-  if (/\b(mockup|apparel|t-shirt|tshirt|hoodie|billboard|bus stop|iphone mockup|macbook mockup|put it on a)\b/i.test(rawPrompt)) {
+  if (
+    /\b(mockup|apparel|t-shirt|tshirt|hoodie|billboard|bus stop|iphone mockup|macbook mockup|put it on a)\b/i.test(
+      rawPrompt
+    )
+  ) {
     return {
       decision: 'product_mockup',
       confidence: 0.94,
@@ -129,11 +153,33 @@ export function classifyUserIntentFast(
     };
   }
 
-  // Rule 3: Canvas has active layers & prompt expresses edit commands
-  if (context.activeLayerCount >= 2) {
-    const isColorEdit = /\b(recolor|palette|dark mode|light mode|neon theme|gold|pastel|monochrome)\b/i.test(rawPrompt);
-    const isCopyEdit = /\b(change text|rewrite|headline|spelling|translate|slogan|tagline)\b/i.test(rawPrompt);
-    const isTransformEdit = /\b(make it|align|move|resize|scale|spacing|border|contrast|bigger|smaller)\b/i.test(rawPrompt);
+  // Rule 2.5: Accessibility / Audit (must run before in-place edit rules so "critique contrast" audits instead of editing)
+  if (/\b(score|audit|critique|review this|analyze this|check contrast|wcag|compliance)\b/i.test(rawPrompt)) {
+    return {
+      decision: 'accessibility_audit',
+      confidence: 0.96,
+      latencyMs: Math.round(performance.now() - startTime),
+      reasoningBrief: 'Accessibility and visual audit evaluation',
+      source: 'local_fast_kernel',
+    };
+  }
+
+  // Rule 3: Canvas has active layers & prompt expresses edit commands (unless explicitly starting fresh)
+  const isFreshCreationRequest = /\b(create|design|generate|build|make)\s+(a|an|me\s+a|some|new)\b/i.test(rawPrompt);
+  if (context.activeLayerCount >= 1 && !isFreshCreationRequest) {
+    const isColorEdit = /\b(recolor|rebrand|palette|dark mode|light mode|neon theme|gold|pastel|monochrome)\b/i.test(
+      rawPrompt
+    );
+    const isCopyEdit = /\b(change text|rewrite|headline|spelling|translate|slogan|tagline|shorten|punchier)\b/i.test(
+      rawPrompt
+    );
+    const isTransformEdit =
+      /\b(make it|make the|align|move|nudge|shift|center|resize|scale|spacing|border|contrast|bigger|larger|smaller|shrink|remove|delete|erase|inpaint|outpaint|expand|decompose|unflatten|rotate|straighten|duplicate|clone|hide|show|lock|unlock|opacity|transparent|shadow|corner|radius|font|bold|italic|uppercase|lowercase|cut\s*out|upscale|group|ungroup|adapt|reflow)\b/i.test(
+        rawPrompt
+      ) ||
+      /^add\s+(?:a\s+|an\s+)?(?:text|headline|title|label|caption|rectangle|rect|square|circle|star|box)\b/i.test(
+        rawPrompt
+      );
 
     if (isColorEdit) {
       return {
@@ -201,10 +247,7 @@ export function classifyUserIntentFast(
 /**
  * Fast Boolean Gating: Determines whether the agent should transform in-place vs create new project
  */
-export function decideEditInPlaceFast(
-  prompt: string,
-  layerCount: number
-): DecisionResult<boolean> {
+export function decideEditInPlaceFast(prompt: string, layerCount: number): DecisionResult<boolean> {
   const startTime = performance.now();
   const lower = prompt.toLowerCase();
 
@@ -220,7 +263,8 @@ export function decideEditInPlaceFast(
   }
 
   // Strong in-place keywords
-  const inPlaceRegex = /\b(make it|change|tweak|replace|swap|turn into|darker|lighter|recolor|shift|align|translate|fix|more premium)\b/i;
+  const inPlaceRegex =
+    /\b(make it|change|tweak|replace|swap|turn into|darker|lighter|recolor|shift|align|translate|fix|more premium)\b/i;
   const freshRegex = /\b(create a new|start fresh|new design|generate a flyer|from scratch|blank)\b/i;
 
   if (freshRegex.test(lower)) {
@@ -328,7 +372,8 @@ export const FAL_MODELS_DIRECTORY: Record<string, FalModelEntry> = {
     provider: 'Black Forest Labs',
     category: 'image',
     falEndpoint: 'fal-ai/flux-pro/v1.1-ultra',
-    bestFor: '4K ultra-high resolution generation, raw photo realism, medium-format camera aesthetics, and premium editorial campaigns.',
+    bestFor:
+      '4K ultra-high resolution generation, raw photo realism, medium-format camera aesthetics, and premium editorial campaigns.',
     speedRating: 'moderate',
     strengths: ['4K resolution', 'Raw textures', 'Master lighting', 'Editorial realism'],
     outputType: 'image',
@@ -340,7 +385,8 @@ export const FAL_MODELS_DIRECTORY: Record<string, FalModelEntry> = {
     provider: 'Black Forest Labs',
     category: 'image',
     falEndpoint: 'fal-ai/flux-pro/v1.1',
-    bestFor: 'State-of-the-art visual fidelity, photorealistic hero images, commercial advertising, and fine texture detail.',
+    bestFor:
+      'State-of-the-art visual fidelity, photorealistic hero images, commercial advertising, and fine texture detail.',
     speedRating: 'fast',
     strengths: ['SOTA detail', 'Prompt adherence', 'Lighting & textures', 'Photorealism'],
     outputType: 'image',
@@ -400,7 +446,8 @@ export const FAL_MODELS_DIRECTORY: Record<string, FalModelEntry> = {
     provider: 'Recraft',
     category: 'vector',
     falEndpoint: 'fal-ai/recraft-v3',
-    bestFor: 'Native vector (SVG) generation, clean UI icons, isometric illustrations, and strict brand palette matching.',
+    bestFor:
+      'Native vector (SVG) generation, clean UI icons, isometric illustrations, and strict brand palette matching.',
     speedRating: 'fast',
     strengths: ['Native SVG output', '3D icon sets', 'Color palette locking', 'Clean vectors'],
     outputType: 'svg',
@@ -450,7 +497,8 @@ export const FAL_MODELS_DIRECTORY: Record<string, FalModelEntry> = {
     provider: 'Wan',
     category: 'video',
     falEndpoint: 'fal-ai/wan/v2.1',
-    bestFor: 'Open-weight state-of-the-art text-to-video & image-to-video with seamless motion flow and long shot retention.',
+    bestFor:
+      'Open-weight state-of-the-art text-to-video & image-to-video with seamless motion flow and long shot retention.',
     speedRating: 'moderate',
     strengths: ['Temporal consistency', 'Fine-grained motion control', 'Seamless transitions'],
     outputType: 'video',
@@ -492,7 +540,7 @@ export const FAL_MODELS_DIRECTORY: Record<string, FalModelEntry> = {
     outputType: 'video',
     typicalLatencySeconds: 28.0,
   },
-  'latentsync': {
+  latentsync: {
     id: 'latentsync',
     name: 'LatentSync Lip Sync',
     provider: 'ByteDance',
@@ -594,6 +642,92 @@ export const FAL_MODELS_DIRECTORY: Record<string, FalModelEntry> = {
     outputType: '3d',
     typicalLatencySeconds: 6.5,
   },
+
+  // ─── November 2026 Specialized Portfolio ─────────────────────────
+  'qwen-image-layered': {
+    id: 'qwen-image-layered',
+    name: 'Qwen-Image Layered',
+    provider: 'Alibaba',
+    category: 'enhancement',
+    falEndpoint: 'fal-ai/qwen-image-layered',
+    bestFor: 'Decomposing flat raster images into 3-8 standalone RGBA transparent layers with inpainted backgrounds.',
+    speedRating: 'moderate',
+    strengths: ['RGBA layer decomposition', 'Occluded background fill', 'Editability'],
+    outputType: 'image',
+    typicalLatencySeconds: 5.5,
+  },
+  'qwen-image-2-1': {
+    id: 'qwen-image-2-1',
+    name: 'Qwen-Image 2.1',
+    provider: 'Alibaba',
+    category: 'image',
+    falEndpoint: 'fal-ai/qwen-image-2-1',
+    bestFor: 'Native RGBA transparent PNG cutouts and prompt-guided image editing.',
+    speedRating: 'fast',
+    strengths: ['Native alpha channel', 'Clean cutout edges', 'Text fidelity'],
+    outputType: 'image',
+    typicalLatencySeconds: 3.2,
+  },
+  'flux-3-image': {
+    id: 'flux-3-image',
+    name: 'FLUX 3 Image',
+    provider: 'Black Forest Labs',
+    category: 'enhancement',
+    falEndpoint: 'fal-ai/flux-3-image/edit',
+    bestFor: 'Object-level image editing that preserves untouched regions.',
+    speedRating: 'fast',
+    strengths: ['Object precision', 'Preserves surroundings', 'Photorealism'],
+    outputType: 'image',
+    typicalLatencySeconds: 3.5,
+  },
+  'gpt-image-2-6-sunburst': {
+    id: 'gpt-image-2-6-sunburst',
+    name: 'GPT-Image-2.6 Sunburst',
+    provider: 'OpenAI',
+    category: 'image',
+    falEndpoint: 'fal-ai/gpt-image-2-6-sunburst',
+    bestFor: 'Detailed complex compositions, markup-guided editing, and SVG/asset generation.',
+    speedRating: 'moderate',
+    strengths: ['Markup-guided edits', 'Complex scenes', 'Fine typography'],
+    outputType: 'image',
+    typicalLatencySeconds: 5.0,
+  },
+  'nano-banana-2-1': {
+    id: 'nano-banana-2-1',
+    name: 'Nano Banana 2.1',
+    provider: 'Google',
+    category: 'image',
+    falEndpoint: 'fal-ai/nano-banana-2-1/edit',
+    bestFor: 'Conversational editing, 4K character consistency, and clean text rendering.',
+    speedRating: 'fast',
+    strengths: ['Character consistency', 'Conversational edits', '4K output'],
+    outputType: 'image',
+    typicalLatencySeconds: 2.4,
+  },
+  'recraft-v4-1-vector': {
+    id: 'recraft-v4-1-vector',
+    name: 'Recraft V4.1 Vector',
+    provider: 'Recraft',
+    category: 'vector',
+    falEndpoint: 'fal-ai/recraft/v4.1/vector',
+    bestFor: 'Production-grade editable SVG vector graphics and brand design assets.',
+    speedRating: 'fast',
+    strengths: ['Editable SVG', 'Brand geometry', 'Crisp paths'],
+    outputType: 'svg',
+    typicalLatencySeconds: 2.6,
+  },
+  'seedream-5-5': {
+    id: 'seedream-5-5',
+    name: 'Seedream 5.5',
+    provider: 'ByteDance',
+    category: 'image',
+    falEndpoint: 'fal-ai/bytedance/seedream/v5.5/text-to-image',
+    bestFor: 'Multi-reference conditioned generation and stylized commercial visuals.',
+    speedRating: 'fast',
+    strengths: ['Multi-reference conditioning', 'Stylized realism', 'Fast turnarounds'],
+    outputType: 'image',
+    typicalLatencySeconds: 3.0,
+  },
 };
 
 export type BudgetMode = 'fast_draft' | 'balanced' | 'high_fidelity';
@@ -659,6 +793,57 @@ export function selectOptimalFalModel(
     };
   };
 
+  // 0. November 2026 Specialized Intents (Layer Decomposition, Native RGBA, Object Edit, Brand Vector)
+  if (/\b(decompose|unflatten|split\s+into\s+layers|layer\s+decomposition|separate\s+rgba)\b/i.test(lower)) {
+    return finalizeResult(
+      FAL_MODELS_DIRECTORY['qwen-image-layered'],
+      0.98,
+      'Selected Qwen-Image Layered for standalone RGBA layer decomposition'
+    );
+  }
+  if (/\b(native\s+rgba|transparent\s+png\s+cutout|qwen[\s-]?image[\s-]?2\.?1)\b/i.test(lower)) {
+    return finalizeResult(
+      FAL_MODELS_DIRECTORY['qwen-image-2-1'],
+      0.96,
+      'Selected Qwen-Image 2.1 for native alpha transparent cutouts'
+    );
+  }
+  if (/\b(object[-\s]?level\s+edit|preserve\s+untouched|flux\s*3)\b/i.test(lower)) {
+    return finalizeResult(
+      FAL_MODELS_DIRECTORY['flux-3-image'],
+      0.96,
+      'Selected FLUX 3 Image for precision object-level editing'
+    );
+  }
+  if (/\b(gpt[-\s]?image[-\s]?2\.?6|markup[-\s]?guided|sunburst)\b/i.test(lower)) {
+    return finalizeResult(
+      FAL_MODELS_DIRECTORY['gpt-image-2-6-sunburst'],
+      0.96,
+      'Selected GPT-Image-2.6 Sunburst for detailed composition and markup-guided editing'
+    );
+  }
+  if (/\b(nano\s+banana\s+2\.?1|conversational\s+edit|4k\s+character\s+consistency)\b/i.test(lower)) {
+    return finalizeResult(
+      FAL_MODELS_DIRECTORY['nano-banana-2-1'],
+      0.96,
+      'Selected Nano Banana 2.1 for conversational editing and character consistency'
+    );
+  }
+  if (/\b(recraft\s*v?4\.?1|editable\s+svg\s+brand\s+asset)\b/i.test(lower)) {
+    return finalizeResult(
+      FAL_MODELS_DIRECTORY['recraft-v4-1-vector'],
+      0.97,
+      'Selected Recraft V4.1 Vector for editable SVG brand design assets'
+    );
+  }
+  if (/\b(seedream\s*5\.?5|multi[-\s]?reference\s+edit)\b/i.test(lower)) {
+    return finalizeResult(
+      FAL_MODELS_DIRECTORY['seedream-5-5'],
+      0.95,
+      'Selected Seedream 5.5 for multi-reference generation and editing'
+    );
+  }
+
   // 1. Vector / Icon Intent
   if (preferredCategory === 'vector' || /\b(svg|vector|icon|glyph|flat logo|sticker)\b/i.test(lower)) {
     return finalizeResult(
@@ -677,7 +862,10 @@ export function selectOptimalFalModel(
     );
   }
 
-  if (preferredCategory === 'enhancement' || /\b(remove background|rmbg|cutout|transparent background|isolate subject)\b/i.test(lower)) {
+  if (
+    preferredCategory === 'enhancement' ||
+    /\b(remove background|rmbg|cutout|transparent background|isolate subject)\b/i.test(lower)
+  ) {
     return finalizeResult(
       FAL_MODELS_DIRECTORY['bria-rembg'],
       0.99,
@@ -702,7 +890,12 @@ export function selectOptimalFalModel(
   }
 
   // 4. Video & Motion Intent
-  if (preferredCategory === 'video' || /\b(video|animate|animation|animating|motion|clip|reel|cinematic camera|move|flythrough|lip sync|talking head)\b/i.test(lower)) {
+  if (
+    preferredCategory === 'video' ||
+    /\b(video|animate|animation|animating|motion|clip|reel|cinematic camera|move|flythrough|lip sync|talking head)\b/i.test(
+      lower
+    )
+  ) {
     if (/\b(lip sync|talking avatar|match mouth|voice sync)\b/i.test(lower)) {
       return finalizeResult(
         FAL_MODELS_DIRECTORY['latentsync'],
@@ -748,7 +941,10 @@ export function selectOptimalFalModel(
   }
 
   // 6. Voiceover & Audio Intent
-  if (preferredCategory === 'audio' || /\b(voiceover|speech|tts|audio|narration|voice|sound effect|sfx|soundtrack|music|foley)\b/i.test(lower)) {
+  if (
+    preferredCategory === 'audio' ||
+    /\b(voiceover|speech|tts|audio|narration|voice|sound effect|sfx|soundtrack|music|foley)\b/i.test(lower)
+  ) {
     if (/\b(sound effect|sfx|soundtrack|music|foley|ambience|bgm)\b/i.test(lower)) {
       return finalizeResult(
         FAL_MODELS_DIRECTORY['stable-audio'],
@@ -782,7 +978,10 @@ export function selectOptimalFalModel(
   }
 
   // 9. 4K Ultra Photorealism / High Fidelity Mode
-  if (budgetMode === 'high_fidelity' || /\b(4k|ultra|medium format|editorial|masterpiece|maximum detail)\b/i.test(lower)) {
+  if (
+    budgetMode === 'high_fidelity' ||
+    /\b(4k|ultra|medium format|editorial|masterpiece|maximum detail)\b/i.test(lower)
+  ) {
     return finalizeResult(
       FAL_MODELS_DIRECTORY['flux-1.1-pro-ultra'],
       0.96,
@@ -811,10 +1010,7 @@ export function selectOptimalFalModel(
  * Resilient multi-model fallback chain generator.
  * Used when primary endpoint is rate-limited, degraded, or offline.
  */
-export function getModelFallbackChain(
-  primaryModelId: string,
-  budgetMode: BudgetMode = 'balanced'
-): FalModelEntry[] {
+export function getModelFallbackChain(primaryModelId: string, budgetMode: BudgetMode = 'balanced'): FalModelEntry[] {
   const fallbackGraph: Record<string, string[]> = {
     'flux-1.1-pro-ultra': ['flux-1.1-pro', 'flux-dev', 'flux-schnell'],
     'flux-1.1-pro': ['flux-dev', 'flux-schnell', 'luma-photon'],
@@ -828,7 +1024,7 @@ export function getModelFallbackChain(
     'minimax-hailuo': ['wan-2.1', 'ltx-video', 'kling-3-pro'],
     'ltx-video': ['minimax-hailuo', 'wan-2.1'],
     'hunyuan-video': ['kling-3-pro', 'wan-2.1', 'ltx-video'],
-    'latentsync': ['ltx-video'],
+    latentsync: ['ltx-video'],
     'bria-rembg': ['flux-inpaint'],
     'flux-inpaint': ['bria-rembg'],
     'clarity-upscaler': ['aura-sr'],
@@ -837,6 +1033,13 @@ export function getModelFallbackChain(
     'trellis-3d': ['hunyuan-3d'],
     'f5-tts': ['stable-audio'],
     'stable-audio': ['f5-tts'],
+    'qwen-image-layered': ['bria-rembg', 'flux-inpaint'],
+    'qwen-image-2-1': ['bria-rembg', 'flux-1.1-pro'],
+    'flux-3-image': ['nano-banana-2-1', 'flux-inpaint', 'flux-1.1-pro'],
+    'gpt-image-2-6-sunburst': ['flux-1.1-pro-ultra', 'flux-1.1-pro'],
+    'nano-banana-2-1': ['nano-banana-pro', 'flux-1.1-pro'],
+    'recraft-v4-1-vector': ['recraft-20b', 'flux-dev'],
+    'seedream-5-5': ['flux-1.1-pro', 'flux-dev'],
   };
 
   const candidateIds = fallbackGraph[primaryModelId] || ['flux-1.1-pro', 'flux-schnell'];
@@ -893,7 +1096,13 @@ export function predictAndPrefetchResources(
 
   const predictedKeywords: string[] = [];
   const suggestedModels: string[] = [];
-  const suggestedToolAssets: ('svg_engine' | 'wasm_transformers' | 'canvas_filters' | 'paper_geometry' | 'video_canvas')[] = [];
+  const suggestedToolAssets: (
+    | 'svg_engine'
+    | 'wasm_transformers'
+    | 'canvas_filters'
+    | 'paper_geometry'
+    | 'video_canvas'
+  )[] = [];
   const newlyWarmed: string[] = [];
 
   const checkAndWarm = (
@@ -963,4 +1172,3 @@ export function predictAndPrefetchResources(
     newlyWarmed,
   };
 }
-

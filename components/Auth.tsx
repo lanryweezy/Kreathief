@@ -110,7 +110,7 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
         Back to Home
       </a>
 
-      <div className="flex w-full max-w-[1000px] h-[700px] bg-surface-dark-1 rounded-[32px] border border-white/5 shadow-2xl relative z-10 overflow-hidden m-6">
+      <div className="flex w-full max-w-[1000px] min-h-[600px] max-h-[calc(100dvh-3rem)] bg-surface-dark-1 rounded-[32px] border border-white/5 shadow-2xl relative z-10 overflow-y-auto m-6">
         {/* Left Side: Illustration/Text (Desktop Only) */}
         <div className="hidden lg:flex flex-1 bg-surface-dark-1 relative overflow-hidden p-16 flex-col justify-between border-r border-white/5">
           <div className="absolute inset-0 pointer-events-none">

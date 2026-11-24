@@ -48,18 +48,18 @@ export const TextTools = React.memo(
     setShowGlyphs,
   }: Omit<TextToolsProps, 'fontPickerRef' | 'textEffectsRef' | 'showTextEffects' | 'setShowTextEffects'>) => {
     const fontButtonRef = useRef<HTMLButtonElement>(null);
-    const [originalFont, setOriginalFont] = React.useState<string | null>(null);
+    const originalFontRef = React.useRef<string | null>(null);
 
     const handleHoverFont = (font: string | null) => {
       if (font) {
-        if (!originalFont) {
-          setOriginalFont(layer.fontFamily);
+        if (!originalFontRef.current) {
+          originalFontRef.current = layer.fontFamily;
         }
         loadFont(font);
         onUpdateTextLayer(layer.id, { fontFamily: font });
-      } else if (originalFont) {
-        onUpdateTextLayer(layer.id, { fontFamily: originalFont });
-        setOriginalFont(null);
+      } else if (originalFontRef.current) {
+        onUpdateTextLayer(layer.id, { fontFamily: originalFontRef.current });
+        originalFontRef.current = null;
       }
     };
 
@@ -88,16 +88,16 @@ export const TextTools = React.memo(
                   currentFont={layer.fontFamily}
                   onSelectFont={(font: string) => {
                     loadFont(font);
+                    originalFontRef.current = null;
                     onUpdateTextLayer(layer.id, { fontFamily: font });
-                    setOriginalFont(null);
                     setShowFontPicker(false);
                   }}
                   onHoverFont={handleHoverFont}
                   onClose={() => {
-                    if (originalFont) {
-                      onUpdateTextLayer(layer.id, { fontFamily: originalFont });
+                    if (originalFontRef.current) {
+                      onUpdateTextLayer(layer.id, { fontFamily: originalFontRef.current });
+                      originalFontRef.current = null;
                     }
-                    setOriginalFont(null);
                     setShowFontPicker(false);
                   }}
                   search={fontSearch}

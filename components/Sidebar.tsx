@@ -25,17 +25,7 @@ const PRIMARY_TABS = [
   { id: NavTab.ACCESSIBILITY, icon: Icons.Help, label: 'Linter' },
 ];
 
-const STUDIO_SUITE_TABS = [
-  { id: NavTab.CAMPAIGN, icon: Icons.Zap, label: 'Campaign' },
-  { id: NavTab.CAROUSEL, icon: Icons.LayoutCol, label: 'Carousel' },
-  { id: NavTab.SLIDES, icon: Icons.Monitor, label: 'Slides' },
-  { id: NavTab.MAGIC_IMAGE, icon: Icons.Wand, label: 'Image AI' },
-  { id: NavTab.VIDEO_AGENT, icon: Icons.Film, label: 'Video AI' },
-  { id: NavTab.WEBSITE, icon: Icons.Globe, label: 'Website' },
-  { id: NavTab.DOCUMENT, icon: Icons.FileText, label: 'Docs' },
-  { id: NavTab.PROTOTYPE, icon: Icons.Pointer, label: 'Prototype' },
-  { id: NavTab.COMPONENTS, icon: Icons.LayoutGrid, label: 'Assets' },
-];
+const STUDIO_SUITE_TABS = [{ id: NavTab.COMPONENTS, icon: Icons.LayoutGrid, label: 'Assets' }];
 
 export const Sidebar: React.FC<SidebarProps> = React.memo(
   ({ isCollapsed, isAutoCollapsed, onToggleCollapse, onExpand }) => {
@@ -87,8 +77,8 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
               />
             </div>
             <span
-              className={`text-[8.5px] font-semibold leading-none tracking-wide transition-all duration-150 truncate w-full text-center ${
-                isActive ? 'text-white/90' : 'text-gray-600 group-hover:text-gray-400'
+              className={`text-[9px] font-semibold leading-none tracking-normal transition-all duration-150 w-full text-center ${
+                isActive ? 'text-white/90' : 'text-gray-500 group-hover:text-gray-300'
               }`}
             >
               {item.label}
@@ -104,7 +94,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
         id="sidebar"
         role="navigation"
         aria-label="Design tools"
-        className="w-[64px] bg-surface-dark-1/90 backdrop-blur-3xl flex flex-col items-center z-[100] shrink-0 border-r border-white/5 h-full relative shadow-[20px_0_50px_rgba(0,0,0,0.5)]"
+        className="w-[74px] bg-surface-dark-1/90 backdrop-blur-3xl flex flex-col items-center z-[100] shrink-0 border-r border-white/5 h-full relative shadow-[20px_0_50px_rgba(0,0,0,0.5)]"
       >
         {/* Top accent gradient */}
         <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-brand-600/5 to-transparent pointer-events-none" />
@@ -119,7 +109,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
         </ErrorBoundary>
 
         {/* Bottom utilities */}
-        <div className="pb-4 border-t border-white/5 w-full flex flex-col items-center gap-1 px-1.5 pt-2">
+        <div className="pb-3 border-t border-white/5 w-full flex flex-col items-center gap-1 px-1.5 pt-2 shrink-0">
           <button
             onClick={() => useStore.getState().setShowFeedbackModal(true)}
             aria-label="Send Feedback"

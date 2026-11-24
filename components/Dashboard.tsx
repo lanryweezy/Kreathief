@@ -100,7 +100,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
   const credits = useStore((state) => (state as any).credits ?? 50);
   const [templateCategory, setTemplateCategory] = useState('All');
   const [templateSort, setTemplateSort] = useState<'newest' | 'popular' | 'name'>('newest');
-  const [templatePage, setTemplatePage] = useState(1);
+  const [activeLibraryTab, setActiveLibraryTab] = useState<'recent' | 'templates'>('recent');
+  const TEMPLATE_BATCH_SIZE = 12;
+  const [visibleTemplateCount, setVisibleTemplateCount] = useState(TEMPLATE_BATCH_SIZE);
+  const templatesSentinelRef = useRef<HTMLDivElement | null>(null);
   // Per-user template usage counts — the real signal behind the "Popular" sort
   const [templateUses, setTemplateUses] = useState<Record<string, number>>(() => {
     try {
@@ -114,8 +117,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
   const [aiPrompt, setAiPrompt] = useState('');
   const [selectedFormat, setSelectedFormat] = useState(0);
   const [selectedImageModel, setSelectedImageModel] = useState(DEFAULT_IMAGE_MODEL);
-  // 'design' = agent builds editable layers; 'image' = single flat AI image
-  const [generationMode, setGenerationMode] = useState<'design' | 'image'>('design');
+  // 'image' = generates prompt-faithful AI image variations; 'design' = agent builds editable template layers
+  const [generationMode, setGenerationMode] = useState<'design' | 'image'>('image');
+  const [imageVariationCount, setImageVariationCount] = useState<1 | 2 | 3 | 4>(3);
+  const [generatedImageVariations, setGeneratedImageVariations] = useState<
+    Array<{ id: string; url: string; prompt: string; label: string; size: CanvasSize }>
+  >([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   // Style picker state
@@ -257,59 +264,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
     onOpenProject,
   ]);
 
-  const handleAIGenerate = useCallback(async () => {
-    const effectivePrompt =
-      aiPrompt.trim() ||
-      (styleReference
-        ? `A high-aesthetic visual composition remixing the style, lighting, and palette of the visual reference, formatted for ${FORMAT_OPTIONS[selectedFormat].label}`
-        : '');
-    if (!effectivePrompt || isGenerating) {
-      return;
-    }
-    setIsGenerating(true);
-    const format = FORMAT_OPTIONS[selectedFormat];
-    const model = IMAGE_GEN_MODELS.find((m) => m.id === selectedImageModel);
-    try {
-      addToast(`Generating with ${model?.name || 'AI'}...`, 'info');
-
-      const aspectRatio =
-        format.size.width > format.size.height ? '16:9' : format.size.width === format.size.height ? '1:1' : '9:16';
-
-      // Unified generation path shared with the editor's Image Gen panel
-      const {
-        useBrandInPrompts,
-        brandKits,
-        activeBrandKitId,
-        styleReference: currentRef,
-        campaignGoal,
-      } = useStore.getState();
-      const fullPrompt = composeGenerationPrompt({
-        prompt: `${selectedStyle ? `${selectedStyle.name} style. ` : ''}${effectivePrompt}. Professional, high quality, suitable for ${format.label}. Clean composition, good typography.`,
-        brandKit: useBrandInPrompts ? brandKits?.find((bk) => bk.id === activeBrandKitId) : undefined,
-        styleReference: currentRef || styleReference,
-        campaignGoal,
-        canvasSize: format.size,
-      });
-      const imageUrl = await generateImageWithModel(fullPrompt, {
-        modelId: selectedImageModel,
-        aspectRatio: aspectRatio as AspectRatio,
-        styleReference: currentRef || styleReference,
-        onReferenceApplied: (mode) =>
-          log.debug('[Dashboard] Reference conditioning mode', { mode, model: selectedImageModel }),
-      });
-      if (!imageUrl) {
-        throw new Error('No image returned from model');
-      }
-
+  const openVariationInStudio = useCallback(
+    async (variation: { url: string; prompt: string; label: string; size: CanvasSize }) => {
       const imageLayer = {
         id: `ai_img_${Date.now()}`,
         type: 'image' as const,
-        name: 'AI Generated',
-        src: imageUrl,
+        name: variation.label || 'AI Generated',
+        src: variation.url,
         x: 0,
         y: 0,
-        width: format.size.width,
-        height: format.size.height,
+        width: variation.size.width,
+        height: variation.size.height,
         rotation: 0,
         opacity: 1,
         locked: false,
@@ -327,7 +292,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
           vignette: 0,
           opacity: 1,
         },
-        blendMode: 'normal',
+        blendMode: 'normal' as const,
         skewX: 0,
         skewY: 0,
         perspective: 0,
@@ -336,11 +301,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
       };
 
       const title =
-        aiPrompt.trim().length > 0
-          ? aiPrompt.trim().length > 40
-            ? aiPrompt.trim().slice(0, 40) + '...'
-            : aiPrompt.trim()
+        variation.prompt.trim().length > 0
+          ? variation.prompt.trim().length > 40
+            ? variation.prompt.trim().slice(0, 40) + '...'
+            : variation.prompt.trim()
           : `Remix: ${styleReference?.name || 'Visual Reference'}`;
+
       const initialState = {
         artboards: [
           {
@@ -348,8 +314,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
             name: 'Artboard 1',
             x: 0,
             y: 0,
-            width: format.size.width,
-            height: format.size.height,
+            width: variation.size.width,
+            height: variation.size.height,
             layers: [imageLayer],
           },
         ],
@@ -366,21 +332,218 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
           vignette: 0,
           hueRotate: 0,
         },
-        canvasSize: format.size,
+        canvasSize: variation.size,
       };
 
-      const projectId = await createProject(title, format.size, initialState);
-      const allProjects = useStore.getState().projects;
-      const created = allProjects.find((p) => p.id === projectId);
+      const projectId = await createProject(title, variation.size, initialState);
+      const created = useStore.getState().projects.find((p) => p.id === projectId);
       if (created) {
         loadProject(created.id);
-        addToast('Design created! Opening editor...', 'success');
+        addToast('Opening variation in Studio...', 'success');
         onOpenProject(created);
+      }
+    },
+    [styleReference, createProject, loadProject, addToast, onOpenProject]
+  );
+
+  const openAllVariationsInStudio = useCallback(
+    async (variations: Array<{ id: string; url: string; prompt: string; label: string; size: CanvasSize }>) => {
+      if (variations.length === 0) {
+        return;
+      }
+      const first = variations[0];
+      const gap = 120;
+      const artboards = variations.map((v, idx) => ({
+        id: idx === 0 ? 'default' : `artboard_${idx + 1}_${Date.now()}`,
+        name: v.label || `Variation ${idx + 1}`,
+        x: idx * (v.size.width + gap),
+        y: 0,
+        width: v.size.width,
+        height: v.size.height,
+        layers: [
+          {
+            id: `ai_img_${Date.now()}_${idx}`,
+            type: 'image' as const,
+            name: v.label || `Variation ${idx + 1}`,
+            src: v.url,
+            x: 0,
+            y: 0,
+            width: v.size.width,
+            height: v.size.height,
+            rotation: 0,
+            opacity: 1,
+            locked: false,
+            visible: true,
+            flipX: false,
+            flipY: false,
+            filters: {
+              brightness: 100,
+              contrast: 100,
+              saturation: 100,
+              grayscale: 0,
+              sepia: 0,
+              blur: 0,
+              hueRotate: 0,
+              vignette: 0,
+              opacity: 1,
+            },
+            blendMode: 'normal' as const,
+            skewX: 0,
+            skewY: 0,
+            perspective: 0,
+            rotateX: 0,
+            rotateY: 0,
+          },
+        ],
+      }));
+
+      const title =
+        first.prompt.trim().length > 0
+          ? first.prompt.trim().length > 40
+            ? first.prompt.trim().slice(0, 40) + '...'
+            : first.prompt.trim()
+          : 'AI Image Variations';
+
+      const initialState = {
+        artboards,
+        activeArtboardId: 'default',
+        canvasBackgroundColor: '#ffffff',
+        canvasFilters: {
+          brightness: 100,
+          contrast: 100,
+          saturation: 100,
+          sepia: 0,
+          grayscale: 0,
+          blur: 0,
+          opacity: 1,
+          vignette: 0,
+          hueRotate: 0,
+        },
+        canvasSize: first.size,
+      };
+
+      const projectId = await createProject(title, first.size, initialState);
+      const created = useStore.getState().projects.find((p) => p.id === projectId);
+      if (created) {
+        loadProject(created.id);
+        addToast(`Opened all ${variations.length} variations in Studio!`, 'success');
+        onOpenProject(created);
+      }
+    },
+    [createProject, loadProject, addToast, onOpenProject]
+  );
+
+  const handleAIGenerate = useCallback(async () => {
+    const effectivePrompt =
+      aiPrompt.trim() ||
+      (styleReference
+        ? `A high-aesthetic visual composition remixing the style, lighting, and palette of the visual reference, formatted for ${FORMAT_OPTIONS[selectedFormat].label}`
+        : '');
+    if (!effectivePrompt || isGenerating) {
+      return;
+    }
+    setIsGenerating(true);
+    const format = FORMAT_OPTIONS[selectedFormat];
+    const model = IMAGE_GEN_MODELS.find((m) => m.id === selectedImageModel);
+    try {
+      addToast(
+        imageVariationCount > 1
+          ? `Generating ${imageVariationCount} variations with ${model?.name || 'AI'}...`
+          : `Generating with ${model?.name || 'AI'}...`,
+        'info'
+      );
+
+      const aspectRatio =
+        format.size.width > format.size.height ? '16:9' : format.size.width === format.size.height ? '1:1' : '9:16';
+
+      // Unified generation path shared with the editor's Image Gen panel
+      const {
+        useBrandInPrompts,
+        brandKits,
+        activeBrandKitId,
+        styleReference: currentRef,
+        campaignGoal,
+      } = useStore.getState();
+
+      const variationNuances = [
+        {
+          label: 'Variation 1 · Primary Focus',
+          cue: 'Faithful subject accuracy, crisp focal clarity, natural lighting',
+        },
+        {
+          label: 'Variation 2 · Cinematic Angle',
+          cue: 'Faithful subject accuracy, cinematic depth of field, warm rim lighting',
+        },
+        {
+          label: 'Variation 3 · Atmospheric Detail',
+          cue: 'Faithful subject accuracy, expressive framing, rich studio detail',
+        },
+        {
+          label: 'Variation 4 · Editorial Framing',
+          cue: 'Faithful subject accuracy, editorial composition, balanced contrast',
+        },
+      ].slice(0, imageVariationCount);
+
+      const results = await Promise.allSettled(
+        variationNuances.map(async (nuance, idx) => {
+          const fullPrompt = composeGenerationPrompt({
+            prompt: `${selectedStyle ? `${selectedStyle.name} style. ` : ''}${effectivePrompt}. ${nuance.cue}. High quality, suitable for ${format.label}.`,
+            brandKit: useBrandInPrompts ? brandKits?.find((bk) => bk.id === activeBrandKitId) : undefined,
+            styleReference: currentRef || styleReference,
+            campaignGoal,
+            canvasSize: format.size,
+          });
+          const url = await generateImageWithModel(fullPrompt, {
+            modelId: selectedImageModel,
+            aspectRatio: aspectRatio as AspectRatio,
+            styleReference: currentRef || styleReference,
+            onReferenceApplied: (mode) =>
+              log.debug('[Dashboard] Reference conditioning mode', {
+                mode,
+                model: selectedImageModel,
+                variation: idx + 1,
+              }),
+          });
+          if (!url) {
+            throw new Error('No image returned from model');
+          }
+          return {
+            id: `var_${Date.now()}_${idx}`,
+            url,
+            prompt: effectivePrompt,
+            label: nuance.label,
+            size: format.size,
+          };
+        })
+      );
+
+      const fulfilled = results
+        .filter(
+          (
+            r
+          ): r is PromiseFulfilledResult<{
+            id: string;
+            url: string;
+            prompt: string;
+            label: string;
+            size: CanvasSize;
+          }> => r.status === 'fulfilled'
+        )
+        .map((r) => r.value);
+
+      if (fulfilled.length === 0) {
+        const firstRejected = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+        throw firstRejected?.reason || new Error('No image returned from model');
+      }
+
+      if (imageVariationCount === 1) {
+        await openVariationInStudio(fulfilled[0]);
+      } else {
+        setGeneratedImageVariations(fulfilled);
+        addToast(`Generated ${fulfilled.length} variations! Pick one or open all in Studio.`, 'success');
       }
     } catch (error) {
       log.error('[DashboardAI] Generation failed', error);
-      // 🌸 Bloom: Closed quality gap where AI generation errors showed generic, blocking alerts
-      // Improvement: Replaced getErrorDetails with getAIErrorMessage for specific, actionable feedback
       addToast(getAIErrorMessage(error), 'error');
     } finally {
       setIsGenerating(false);
@@ -391,11 +554,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
     selectedImageModel,
     selectedStyle,
     styleReference,
+    imageVariationCount,
     isGenerating,
-    createProject,
-    loadProject,
+    openVariationInStudio,
     addToast,
-    onOpenProject,
   ]);
 
   useEffect(() => {
@@ -568,7 +730,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
     return matchesSearch && matchesCategory;
   });
 
-  const TEMPLATES_PER_PAGE = 8;
   const sortedTemplates = [...filteredTemplates].sort((a, b) => {
     switch (templateSort) {
       case 'name':
@@ -583,17 +744,36 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
         return STARTER_TEMPLATES.indexOf(b) - STARTER_TEMPLATES.indexOf(a);
     }
   });
-  const templatePageCount = Math.max(1, Math.ceil(sortedTemplates.length / TEMPLATES_PER_PAGE));
-  const currentTemplatePage = Math.min(templatePage, templatePageCount);
-  const pagedTemplates = sortedTemplates.slice(
-    (currentTemplatePage - 1) * TEMPLATES_PER_PAGE,
-    currentTemplatePage * TEMPLATES_PER_PAGE
-  );
+  const visibleTemplates = sortedTemplates.slice(0, visibleTemplateCount);
+  const hasMoreTemplates = visibleTemplateCount < sortedTemplates.length;
 
-  // Jump back to page 1 whenever the visible template set changes
+  // Reset lazy batch count whenever the visible template set or tab changes
   useEffect(() => {
-    setTemplatePage(1);
-  }, [searchQuery, templateCategory, templateSort]);
+    setVisibleTemplateCount(TEMPLATE_BATCH_SIZE);
+  }, [searchQuery, templateCategory, templateSort, activeLibraryTab]);
+
+  // Lazy-load more templates only as the user scrolls near the bottom
+  useEffect(() => {
+    if (activeLibraryTab !== 'templates' || !hasMoreTemplates) {
+      return;
+    }
+    const sentinel = templatesSentinelRef.current;
+    if (!sentinel) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleTemplateCount((prev) => Math.min(prev + TEMPLATE_BATCH_SIZE, sortedTemplates.length));
+        }
+      },
+      { rootMargin: '200px' }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [activeLibraryTab, hasMoreTemplates, sortedTemplates.length]);
 
   return (
     <div className="min-h-dvh bg-surface-dark-0 text-white flex flex-col relative z-0">
@@ -634,6 +814,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
               className="bg-white/5 border border-white/10 rounded-full pl-10 pr-4 py-2.5 text-xs uppercase tracking-widest font-black w-64 focus:outline-none focus:border-brand-500 focus:w-80 transition-all"
             />
           </div>
+
+          <button
+            type="button"
+            data-testid="dashboard-new-blank-btn"
+            onClick={onCreateProject}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-brand-600 hover:bg-brand-500 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-brand-600/25 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            title="Start a new blank design"
+          >
+            <Icons.Plus className="w-4 h-4" />
+            <span className="hidden sm:inline">Blank Canvas</span>
+          </button>
 
           <div className="h-8 w-px bg-white/10 mx-2"></div>
 
@@ -684,13 +875,32 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                   setProfileDropdownOpen(false);
                 }
               }}
-              className="w-10 h-10 rounded-full border-2 border-white/10 group-hover:border-brand-500 focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/50 transition-colors overflow-hidden p-0.5 cursor-pointer relative"
+              className="w-10 h-10 rounded-full border-2 border-white/10 group-hover:border-brand-500 focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/50 transition-colors overflow-hidden p-0.5 cursor-pointer relative bg-brand-600/20 flex items-center justify-center text-xs font-bold text-brand-300"
               title="Click to open account hub & menu"
               aria-label="Open account menu"
               aria-expanded={profileDropdownOpen}
               aria-haspopup="true"
             >
-              <img src={user.avatar} className="w-full h-full rounded-full object-cover" alt="Profile" />
+              {user.avatar ? (
+                <img
+                  src={user.avatar}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
+                    if (fallback) {
+                      fallback.style.display = 'flex';
+                    }
+                  }}
+                  className="w-full h-full rounded-full object-cover"
+                  alt="Profile"
+                />
+              ) : null}
+              <span
+                style={{ display: user.avatar ? 'none' : 'flex' }}
+                className="w-full h-full rounded-full items-center justify-center bg-brand-600/25 text-brand-300 font-bold"
+              >
+                {(user.name || user.email || 'U').slice(0, 2).toUpperCase()}
+              </span>
             </button>
 
             <AnimatePresence>
@@ -1026,7 +1236,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                         )}
                         {/* Brand Kit Dropdown */}
                         {brandKits && brandKits.length > 0 && (
-                          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-white/5 text-muted hover:bg-white/10 hover:text-white border border-white/10 ml-2">
+                          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-white/5 text-muted hover:bg-white/10 hover:text-white border border-white/10">
                             <Icons.Star className="w-3 h-3 text-yellow-400" />
                             <select
                               value={activeBrandKitId || ''}
@@ -1046,30 +1256,63 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                           </div>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 ml-3 shrink-0">
-                        {/* Design = agent-built editable layers; Image = single flat AI image */}
-                        <div className="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5">
+                      <div className="flex items-center gap-2 ml-3 shrink-0 flex-wrap">
+                        {/* Explicit Image vs Template selector so users can clearly choose between generating AI images or an editable template */}
+                        <div
+                          role="group"
+                          aria-label="Choose generation output type"
+                          className="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5"
+                        >
                           <button
-                            onClick={() => setGenerationMode('design')}
-                            title="Agent builds a fully editable layered design"
-                            className={`flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-all ${generationMode === 'design' ? 'bg-brand-600 text-white shadow' : 'text-muted hover:text-white'}`}
-                          >
-                            <Icons.Layers className="w-3 h-3" />
-                            Design
-                          </button>
-                          <button
+                            type="button"
                             onClick={() => setGenerationMode('image')}
-                            title="Generate a single AI image as the background"
-                            className={`flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-all ${generationMode === 'image' ? 'bg-brand-600 text-white shadow' : 'text-muted hover:text-white'}`}
+                            title="Generate prompt-faithful AI images"
+                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${generationMode === 'image' ? 'bg-brand-600 text-white shadow' : 'text-muted hover:text-white'}`}
                           >
                             <Icons.Image className="w-3 h-3" />
                             Image
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => setGenerationMode('design')}
+                            title="Generate an editable multi-layer design template"
+                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${generationMode === 'design' ? 'bg-brand-600 text-white shadow' : 'text-muted hover:text-white'}`}
+                          >
+                            <Icons.Layers className="w-3 h-3" />
+                            Template
+                          </button>
                         </div>
 
-                        {/* Model Picker Dropdown — shared with the editor's Image Gen panel */}
+                        {/* Variation count selector (1x-4x, default 3x) + Model Picker when in Image mode */}
                         {generationMode === 'image' && (
-                          <ModelPicker value={selectedImageModel} onChange={setSelectedImageModel} dropDirection="up" />
+                          <>
+                            <div
+                              role="group"
+                              aria-label="Number of image variations"
+                              className="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5"
+                              title="Number of AI image variations to generate"
+                            >
+                              {([1, 2, 3, 4] as const).map((count) => (
+                                <button
+                                  key={count}
+                                  type="button"
+                                  onClick={() => setImageVariationCount(count)}
+                                  className={`px-2 py-1 rounded-md text-[10px] font-black transition-all cursor-pointer ${
+                                    imageVariationCount === count
+                                      ? 'bg-white/15 text-white'
+                                      : 'text-muted hover:text-white'
+                                  }`}
+                                >
+                                  {count}x
+                                </button>
+                              ))}
+                            </div>
+                            <ModelPicker
+                              value={selectedImageModel}
+                              onChange={setSelectedImageModel}
+                              dropDirection="up"
+                            />
+                          </>
                         )}
 
                         <motion.button
@@ -1077,7 +1320,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                           whileTap={{ scale: 0.98 }}
                           onClick={generationMode === 'design' ? handleDesignGenerate : handleAIGenerate}
                           disabled={(!aiPrompt.trim() && !styleReference) || isGenerating}
-                          className="px-4 py-2 bg-gradient-to-r from-brand-600 to-accent rounded-xl text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center shadow-lg shadow-brand-600/20 hover:shadow-xl hover:shadow-brand-600/30 transition-all"
+                          className="px-4 py-2 bg-gradient-to-r from-brand-600 to-accent rounded-xl text-white text-xs font-bold disabled:bg-none disabled:bg-white/10 disabled:text-gray-400 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center shadow-lg shadow-brand-600/20 hover:shadow-xl hover:shadow-brand-600/30 transition-all cursor-pointer"
                         >
                           {isGenerating ? (
                             <>
@@ -1086,14 +1329,90 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                             </>
                           ) : styleReference && !aiPrompt.trim() ? (
                             <>Remix Reference</>
+                          ) : generationMode === 'image' ? (
+                            <>{imageVariationCount > 1 ? `Generate ${imageVariationCount} Images` : 'Generate Image'}</>
                           ) : (
-                            <>Generate</>
+                            <>Generate Template</>
                           )}
                         </motion.button>
                       </div>
                     </div>
                   </div>
                 </div>
+
+                {/* Generated Image Variations Tray (Krea-style multi-variation picker) */}
+                <AnimatePresence>
+                  {generatedImageVariations.length > 0 && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      className="mt-4 p-5 rounded-2xl border border-white/10 bg-surface-dark-1/95 backdrop-blur-xl shadow-2xl"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-brand-400" />
+                          <span className="text-xs font-black uppercase tracking-[0.2em] text-white">
+                            Generated Variations ({generatedImageVariations.length})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openAllVariationsInStudio(generatedImageVariations)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 hover:bg-brand-500 text-white transition-all cursor-pointer"
+                          >
+                            Open All in Studio
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setGeneratedImageVariations([])}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white/5 hover:bg-white/10 text-muted hover:text-white transition-all cursor-pointer"
+                            aria-label="Dismiss variations"
+                          >
+                            Close
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        {generatedImageVariations.map((variation, idx) => (
+                          <div
+                            key={variation.id}
+                            className="group relative rounded-xl overflow-hidden border border-white/10 hover:border-brand-500/60 bg-surface-dark-2 transition-all flex flex-col"
+                          >
+                            <div className="aspect-square w-full overflow-hidden bg-black/40 relative">
+                              <img
+                                src={variation.url}
+                                alt={`${variation.prompt} - ${variation.label}`}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-3">
+                                <button
+                                  type="button"
+                                  onClick={() => openVariationInStudio(variation)}
+                                  className="w-full py-2 rounded-lg bg-white text-black font-black text-xs uppercase tracking-wider hover:bg-brand-400 hover:text-white transition-all cursor-pointer"
+                                >
+                                  Use Variation {idx + 1}
+                                </button>
+                              </div>
+                            </div>
+                            <div className="p-2.5 flex items-center justify-between text-[11px] text-muted">
+                              <span className="font-bold text-white/90 truncate">{variation.label}</span>
+                              <button
+                                type="button"
+                                onClick={() => openVariationInStudio(variation)}
+                                className="text-brand-300 hover:text-white font-bold shrink-0 ml-2 cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 {/* Style Picker Panel */}
                 <AnimatePresence>
@@ -1159,226 +1478,247 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
               </div>
             </div>
 
-            {/* Recent Projects */}
+            {/* Recent Projects & Templates */}
             <div className="mb-10">
-              <div className="flex items-center justify-between mb-5">
-                <span className="text-xs font-black text-muted uppercase tracking-[0.2em]">Recent</span>
-              </div>
-              {projects.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
-                  {projects.map((project) => (
-                    <motion.div
-                      layout
-                      key={project.id}
-                      data-testid={`project-card-${project.id}`}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => {
-                        loadProject(project.id);
-                        onOpenProject(project);
-                      }}
-                      className={`group bg-surface-dark-2 border rounded-xl overflow-hidden cursor-pointer transition-all shadow-lg hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${selectedProjectIds.includes(project.id) ? 'border-brand-500 ring-2 ring-brand-500/50' : 'border-white/5 hover:border-brand-500/50 hover:shadow-brand-500/10'}`}
+              <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+                <div className="flex items-center gap-6" role="tablist" aria-label="Library sections">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeLibraryTab === 'recent'}
+                    onClick={() => setActiveLibraryTab('recent')}
+                    className={`text-xs font-black uppercase tracking-[0.2em] pb-1.5 border-b-2 transition-all cursor-pointer ${
+                      activeLibraryTab === 'recent'
+                        ? 'text-white border-brand-500'
+                        : 'text-muted border-transparent hover:text-white'
+                    }`}
+                  >
+                    Recent
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeLibraryTab === 'templates'}
+                    data-testid="nav-templates"
+                    onClick={() => setActiveLibraryTab('templates')}
+                    className={`text-xs font-black uppercase tracking-[0.2em] pb-1.5 border-b-2 transition-all cursor-pointer ${
+                      activeLibraryTab === 'templates'
+                        ? 'text-white border-brand-500'
+                        : 'text-muted border-transparent hover:text-white'
+                    }`}
+                  >
+                    Templates
+                  </button>
+                </div>
+                {activeLibraryTab === 'templates' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {['All', 'Social', 'Business', 'Video', 'Personal'].map((cat) => (
+                      <button
+                        key={cat}
+                        onClick={() => setTemplateCategory(cat)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all ${templateCategory === cat ? 'bg-brand-600 text-white' : 'bg-white/5 text-muted hover:text-white hover:bg-white/10'}`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                    <select
+                      value={templateSort}
+                      onChange={(e) => setTemplateSort(e.target.value as 'newest' | 'popular' | 'name')}
+                      aria-label="Sort templates"
+                      className="ml-2 px-3 py-1.5 rounded-full text-xs font-bold bg-white/5 text-muted hover:text-white hover:bg-white/10 border border-white/10 focus:outline-none focus:border-brand-500 transition-all cursor-pointer [&>option]:bg-surface-dark-1 [&>option]:text-white"
                     >
-                      <div className="aspect-[16/10] bg-surface-dark-3 relative overflow-hidden">
-                        <div className="absolute top-3 left-3 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button
-                            onClick={(e) => toggleProjectSelection(e, project.id)}
-                            className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${selectedProjectIds.includes(project.id) ? 'bg-brand-500 border-brand-500 opacity-100' : 'bg-black/50 border-white/30 hover:border-white'}`}
-                          >
-                            {selectedProjectIds.includes(project.id) && <Icons.Check className="w-3 h-3 text-white" />}
-                          </button>
-                        </div>
-                        <div className="absolute top-3 right-3 z-10">
-                          <span className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider text-white">
-                            {project.state?.artboards?.[0]?.width || project.state.canvasSize?.width}×
-                            {project.state?.artboards?.[0]?.height || project.state.canvasSize?.height}
-                          </span>
-                        </div>
-                        <div className="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
-                          {project.state?.artboards?.length ? (
-                            <TemplatePreview template={project} containerWidth={280} containerHeight={180} />
-                          ) : project.thumbnail ? (
-                            <div
-                              style={{
-                                width: `${project.state.canvasSize?.width || 1080}px`,
-                                height: `${project.state.canvasSize?.height || 1080}px`,
-                                transform: `scale(${Math.min(280 / (project.state.canvasSize?.width || 1080), 180 / (project.state.canvasSize?.height || 1080))})`,
-                                transformOrigin: 'center',
-                                backgroundColor: project.state.canvasBackgroundColor || '#ffffff',
-                              }}
-                              className="shadow-xl rounded border border-white/5 overflow-hidden relative shrink-0"
-                            >
-                              <img
-                                src={project.thumbnail}
-                                alt={project.name}
-                                className="w-full h-full object-cover object-center"
-                              />
+                      <option value="newest">Newest</option>
+                      <option value="popular">Popular</option>
+                      <option value="name">Name</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+              {activeLibraryTab === 'recent' && (
+                <>
+                  {projects.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+                      {projects.map((project) => (
+                        <motion.div
+                          layout
+                          key={project.id}
+                          data-testid={`project-card-${project.id}`}
+                          whileHover={{ scale: 1.02 }}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => {
+                            loadProject(project.id);
+                            onOpenProject(project);
+                          }}
+                          className={`group bg-surface-dark-2 border rounded-xl overflow-hidden cursor-pointer transition-all shadow-lg hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${selectedProjectIds.includes(project.id) ? 'border-brand-500 ring-2 ring-brand-500/50' : 'border-white/5 hover:border-brand-500/50 hover:shadow-brand-500/10'}`}
+                        >
+                          <div className="aspect-[16/10] bg-surface-dark-3 relative overflow-hidden">
+                            <div className="absolute top-3 left-3 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <button
+                                onClick={(e) => toggleProjectSelection(e, project.id)}
+                                className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${selectedProjectIds.includes(project.id) ? 'bg-brand-500 border-brand-500 opacity-100' : 'bg-black/50 border-white/30 hover:border-white'}`}
+                              >
+                                {selectedProjectIds.includes(project.id) && (
+                                  <Icons.Check className="w-3 h-3 text-white" />
+                                )}
+                              </button>
                             </div>
-                          ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center bg-black/20 text-white/20 border border-white/5 rounded">
-                              <span className="text-[10px] font-bold uppercase tracking-widest text-center px-4 leading-tight">
-                                Empty Canvas
+                            <div className="absolute top-3 right-3 z-10">
+                              <span className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider text-white">
+                                {project.state?.artboards?.[0]?.width || project.state.canvasSize?.width}×
+                                {project.state?.artboards?.[0]?.height || project.state.canvasSize?.height}
                               </span>
                             </div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="p-4 flex items-start justify-between">
-                        <div className="min-w-0 flex-1">
-                          <div className="font-bold text-sm text-white truncate mb-1 group-hover:text-accent transition-colors">
-                            {editingProjectId === project.id ? (
-                              <input
-                                autoFocus
-                                value={newName}
-                                onChange={(e) => setNewName(e.target.value)}
-                                onBlur={() => handleRename(project.id)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    handleRename(project.id);
-                                  }
-                                  if (e.key === 'Escape') {
-                                    setEditingProjectId(null);
-                                  }
+                            <div className="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+                              {project.state?.artboards?.length ? (
+                                <TemplatePreview template={project} containerWidth={280} containerHeight={180} />
+                              ) : project.thumbnail ? (
+                                <div
+                                  style={{
+                                    width: `${project.state.canvasSize?.width || 1080}px`,
+                                    height: `${project.state.canvasSize?.height || 1080}px`,
+                                    transform: `scale(${Math.min(280 / (project.state.canvasSize?.width || 1080), 180 / (project.state.canvasSize?.height || 1080))})`,
+                                    transformOrigin: 'center',
+                                    backgroundColor: project.state.canvasBackgroundColor || '#ffffff',
+                                  }}
+                                  className="shadow-xl rounded border border-white/5 overflow-hidden relative shrink-0"
+                                >
+                                  <img
+                                    src={project.thumbnail}
+                                    alt={project.name}
+                                    className="w-full h-full object-cover object-center"
+                                  />
+                                </div>
+                              ) : (
+                                <div className="w-full h-full flex flex-col items-center justify-center bg-black/20 text-white/20 border border-white/5 rounded">
+                                  <span className="text-[10px] font-bold uppercase tracking-widest text-center px-4 leading-tight">
+                                    Empty Canvas
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="p-4 flex items-start justify-between">
+                            <div className="min-w-0 flex-1">
+                              <div className="font-bold text-sm text-white truncate mb-1 group-hover:text-accent transition-colors">
+                                {editingProjectId === project.id ? (
+                                  <input
+                                    autoFocus
+                                    value={newName}
+                                    onChange={(e) => setNewName(e.target.value)}
+                                    onBlur={() => handleRename(project.id)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        handleRename(project.id);
+                                      }
+                                      if (e.key === 'Escape') {
+                                        setEditingProjectId(null);
+                                      }
+                                    }}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="bg-black/50 border border-brand-500 rounded px-2 py-0.5 text-white w-full h-6 text-sm"
+                                  />
+                                ) : (
+                                  project.name
+                                )}
+                              </div>
+                              <div className="text-xs text-muted">
+                                {new Date(project.updatedAt).toLocaleDateString()}
+                              </div>
+                            </div>
+                            <div className="relative group/menu ml-2">
+                              <button
+                                type="button"
+                                aria-label="Project options"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  (e.currentTarget as HTMLButtonElement).focus();
                                 }}
-                                onClick={(e) => e.stopPropagation()}
-                                className="bg-black/50 border border-brand-500 rounded px-2 py-0.5 text-white w-full h-6 text-sm"
-                              />
-                            ) : (
-                              project.name
-                            )}
+                                className="p-1 rounded bg-transparent hover:bg-white/10 text-gray-400 hover:text-white"
+                              >
+                                <Icons.MoreHorizontal className="w-4 h-4" />
+                              </button>
+                              <div className="absolute bottom-full right-0 mb-1 w-32 bg-surface-dark-2 border border-white/10 rounded-lg shadow-xl opacity-0 invisible group-focus-within/menu:opacity-100 group-focus-within/menu:visible group-hover/menu:opacity-100 group-hover/menu:visible transition-all z-20 overflow-hidden">
+                                <button
+                                  onClick={(e) => startRenaming(e, project)}
+                                  className="w-full text-left px-3 py-2 text-xs text-gray-300 hover:bg-white/5 hover:text-white"
+                                >
+                                  Rename
+                                </button>
+                                <button
+                                  onClick={(e) => handleDuplicate(e, project)}
+                                  className="w-full text-left px-3 py-2 text-xs text-gray-300 hover:bg-white/5 hover:text-white"
+                                >
+                                  Duplicate
+                                </button>
+                                <div className="h-px bg-white/10 w-full" />
+                                <button
+                                  onClick={(e) => handleDelete(e, project.id)}
+                                  className="w-full text-left px-3 py-2 text-xs text-red-400 hover:bg-red-400/10 hover:text-red-300"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-xs text-muted">{new Date(project.updatedAt).toLocaleDateString()}</div>
-                        </div>
-                        <div className="relative group/menu ml-2">
-                          <button
-                            type="button"
-                            aria-label="Project options"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              (e.currentTarget as HTMLButtonElement).focus();
-                            }}
-                            className="p-1 rounded bg-transparent hover:bg-white/10 text-gray-400 hover:text-white"
-                          >
-                            <Icons.MoreHorizontal className="w-4 h-4" />
-                          </button>
-                          <div className="absolute bottom-full right-0 mb-1 w-32 bg-surface-dark-2 border border-white/10 rounded-lg shadow-xl opacity-0 invisible group-focus-within/menu:opacity-100 group-focus-within/menu:visible group-hover/menu:opacity-100 group-hover/menu:visible transition-all z-20 overflow-hidden">
-                            <button
-                              onClick={(e) => startRenaming(e, project)}
-                              className="w-full text-left px-3 py-2 text-xs text-gray-300 hover:bg-white/5 hover:text-white"
-                            >
-                              Rename
-                            </button>
-                            <button
-                              onClick={(e) => handleDuplicate(e, project)}
-                              className="w-full text-left px-3 py-2 text-xs text-gray-300 hover:bg-white/5 hover:text-white"
-                            >
-                              Duplicate
-                            </button>
-                            <div className="h-px bg-white/10 w-full" />
-                            <button
-                              onClick={(e) => handleDelete(e, project.id)}
-                              className="w-full text-left px-3 py-2 text-xs text-red-400 hover:bg-red-400/10 hover:text-red-300"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
-              ) : !isLoading ? (
-                <EmptyState
-                  icon={Icons.FolderPlus}
-                  title="No projects yet"
-                  description="Start creating amazing designs with AI-powered tools. Your projects will appear here."
-                  action={{ label: 'Create Your First Project', onClick: handleCreateClick }}
-                />
-              ) : null}
-            </div>
-
-            {/* Templates */}
-            <div className="mb-10">
-              <div className="flex items-center justify-between mb-5">
-                <span data-testid="nav-templates" className="text-xs font-bold text-muted uppercase tracking-[0.2em]">
-                  Templates
-                </span>
-                <div className="flex items-center gap-2">
-                  {['All', 'Social', 'Business', 'Video', 'Personal'].map((cat) => (
-                    <button
-                      key={cat}
-                      onClick={() => setTemplateCategory(cat)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all ${templateCategory === cat ? 'bg-brand-600 text-white' : 'bg-white/5 text-muted hover:text-white hover:bg-white/10'}`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                  <select
-                    value={templateSort}
-                    onChange={(e) => setTemplateSort(e.target.value as 'newest' | 'popular' | 'name')}
-                    aria-label="Sort templates"
-                    className="ml-2 px-3 py-1.5 rounded-full text-xs font-bold bg-white/5 text-muted hover:text-white hover:bg-white/10 border border-white/10 focus:outline-none focus:border-brand-500 transition-all cursor-pointer [&>option]:bg-surface-dark-1 [&>option]:text-white"
-                  >
-                    <option value="newest">Newest</option>
-                    <option value="popular">Popular</option>
-                    <option value="name">Name</option>
-                  </select>
-                </div>
-              </div>
-              <div
-                id="templates-grid"
-                data-testid="dashboard-templates-grid"
-                className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"
-              >
-                {pagedTemplates.map((tmpl) => (
-                  <button
-                    key={tmpl.id}
-                    data-testid={`dashboard-template-btn-${tmpl.id}`}
-                    onClick={() => handleStartFromTemplate(tmpl.id)}
-                    className="group bg-surface-dark-2 border border-white/5 rounded-xl overflow-hidden text-left hover:border-brand-500/50 hover:shadow-brand-500/10 transition-all shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                  >
-                    <div className="aspect-[4/3] relative overflow-hidden bg-black/40">
-                      <TemplatePreview template={tmpl} containerWidth={260} containerHeight={195} className="p-2" />
-                      <div className="absolute top-2 left-2 z-10">
-                        <span className="bg-brand-600 px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider text-white">
-                          {tmpl.category}
-                        </span>
-                      </div>
+                        </motion.div>
+                      ))}
                     </div>
-                    <div className="p-3">
-                      <div className="font-bold text-sm text-white truncate group-hover:text-accent transition-colors">
-                        {tmpl.name}
-                      </div>
-                      <div className="text-xs text-muted mt-0.5">{tmpl.size.name}</div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-              {sortedTemplates.length === 0 && (
-                <div className="text-center py-8 text-muted text-xs">
-                  No templates match your search. Try a different keyword or category.
-                </div>
+                  ) : !isLoading ? (
+                    <EmptyState
+                      title="No projects yet"
+                      description="Start creating amazing designs with AI-powered tools. Your projects will appear here."
+                      action={{ label: 'Create Your First Project', onClick: handleCreateClick }}
+                    />
+                  ) : null}
+                </>
               )}
-              {templatePageCount > 1 && (
-                <div className="flex items-center justify-center gap-3 mt-5">
-                  <button
-                    onClick={() => setTemplatePage(currentTemplatePage - 1)}
-                    disabled={currentTemplatePage === 1}
-                    className="px-3 py-1.5 rounded-full text-xs font-bold bg-white/5 text-muted hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+
+              {activeLibraryTab === 'templates' && (
+                <>
+                  <div
+                    id="templates-grid"
+                    data-testid="dashboard-templates-grid"
+                    className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"
                   >
-                    Prev
-                  </button>
-                  <span className="text-xs font-bold text-muted">
-                    Page {currentTemplatePage} of {templatePageCount}
-                  </span>
-                  <button
-                    onClick={() => setTemplatePage(currentTemplatePage + 1)}
-                    disabled={currentTemplatePage === templatePageCount}
-                    className="px-3 py-1.5 rounded-full text-xs font-bold bg-white/5 text-muted hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                  >
-                    Next
-                  </button>
-                </div>
+                    {visibleTemplates.map((tmpl) => (
+                      <button
+                        key={tmpl.id}
+                        data-testid={`dashboard-template-btn-${tmpl.id}`}
+                        onClick={() => handleStartFromTemplate(tmpl.id)}
+                        className="group bg-surface-dark-2 border border-white/5 rounded-xl overflow-hidden text-left hover:border-brand-500/50 hover:shadow-brand-500/10 transition-all shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                      >
+                        <div className="aspect-[4/3] relative overflow-hidden bg-black/40">
+                          <TemplatePreview template={tmpl} containerWidth={260} containerHeight={195} className="p-2" />
+                          <div className="absolute top-2 left-2 z-10">
+                            <span className="bg-brand-600 px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider text-white">
+                              {tmpl.category}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="p-3">
+                          <div className="font-bold text-sm text-white truncate group-hover:text-accent transition-colors">
+                            {tmpl.name}
+                          </div>
+                          <div className="text-xs text-muted mt-0.5">{tmpl.size.name}</div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  {sortedTemplates.length === 0 && (
+                    <div className="text-center py-8 text-muted text-xs">
+                      No templates match your search. Try a different keyword or category.
+                    </div>
+                  )}
+                  {hasMoreTemplates && (
+                    <div
+                      ref={templatesSentinelRef}
+                      aria-hidden="true"
+                      className="flex items-center justify-center py-8 text-xs font-bold text-muted uppercase tracking-[0.2em]"
+                    >
+                      Loading more templates...
+                    </div>
+                  )}
+                </>
               )}
             </div>
 

@@ -46,7 +46,7 @@ export const AlignmentPalette: React.FC<AlignmentPaletteProps> = React.memo(({ s
   }
 
   const bounds = GeometryOracle.getGroupBounds(selected);
-  const top = bounds.y - 38 / zoom;
+  const top = bounds.y - 44 / zoom;
   const left = bounds.x + bounds.width / 2;
 
   const act = (fn: () => void) => (e: React.MouseEvent) => {
@@ -57,8 +57,13 @@ export const AlignmentPalette: React.FC<AlignmentPaletteProps> = React.memo(({ s
 
   return (
     <div
-      className="absolute flex items-center gap-0.5 bg-surface-dark-3/80 backdrop-blur-xl border border-white/10 rounded-lg px-1.5 py-1 shadow-xl z-[90] pointer-events-auto"
-      style={{ left, top, transform: 'translateX(-50%)' }}
+      className="absolute flex items-center gap-0.5 bg-surface-dark-3/90 backdrop-blur-xl border border-white/15 rounded-lg px-1.5 py-1 shadow-xl z-[90] pointer-events-auto"
+      style={{
+        left,
+        top,
+        transform: `translateX(-50%) scale(${1 / zoom})`,
+        transformOrigin: 'top center',
+      }}
     >
       <Btn
         icon={<Icons.AlignLeft className="w-3.5 h-3.5" />}

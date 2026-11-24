@@ -1,17 +1,41 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { Icons } from '../../constants';
-import { ShapeLayer, ImageLayer } from '../../types';
-import { iconScoutService, IconScoutAsset } from '../../services/iconScoutService';
+import { ShapeLayer, ImageLayer, AspectRatio } from '../../types';
+import { iconScoutService } from '../../services/iconScoutService';
 import * as freepikService from '../../services/freepikService';
 import * as materialIconService from '../../services/materialIconService';
 import * as lucideIconService from '../../services/lucideIconService';
 import * as iconifyService from '../../services/iconifyService';
 import { AssetCacheService } from '../../services/AssetCacheService';
-import * as phosphorIconService from '../../services/phosphorIconService';
 import * as stickerService from '../../services/stickerService';
 import { searchBrandLogos } from '../../services/logoDevService';
+import { generateImageWithModel } from '../../services/imageGenService';
+import { aiModelsService } from '../../services/aiModelsService';
+import { removeBackground } from '../../utils/imageProcessor';
 import DOMPurify from 'dompurify';
 import { SHAPE_LIBRARY } from '../../constants/shapeLibrary';
+import { FRAME_LIBRARY, FramePreset, FrameSubcategory } from '../../constants/frameLibrary';
+import {
+  STUDIO_3D_PROPS,
+  STUDIO_3D_TYPOGRAPHY_PRESETS,
+  CURATED_VECTOR_PACKS,
+  ATMOSPHERIC_GRADIENTS,
+  build3DTypographySvg,
+  Typography3DMaterial,
+  AtmosphericGradientPreset,
+} from '../../constants/studioAssetsLibrary';
+import { PREMIUM_GRAPHIC_PACKS, PremiumGraphicPack } from '../../constants/premiumGraphicPacks';
+import {
+  FLUENT_3D_CATALOG,
+  searchFluent3D,
+  Fluent3DCategory,
+  ICONIFY_CURATED_PACKS,
+  buildIconifySvgUrl,
+  PROMO_BADGE_SHAPES,
+  PROMO_BADGE_PALETTES,
+  PromoBadgeShape,
+  buildEditablePromoBadgeSvg,
+} from '../../services/scalableAssetsService';
 import { ElementSkeleton } from '../Skeleton';
 import { PanelHeader } from './PanelHeader';
 import { SearchInput } from '../SearchInput';
@@ -50,7 +74,32 @@ type ShapeCategory =
   | 'ui'
   | 'arrows'
   | 'stars';
-type FilterCategory = 'all' | 'shapes' | 'stickers' | '3d' | 'illustrations' | 'icons' | 'logos';
+type FilterCategory =
+  | 'all'
+  | 'packs'
+  | 'fluent-3d'
+  | 'promo-badges'
+  | 'frames'
+  | '3d'
+  | '3d-type'
+  | 'illustrations'
+  | 'gradients'
+  | 'ai-generate'
+  | 'shapes'
+  | 'stickers'
+  | 'icons'
+  | 'logos';
+
+type AIAssetStyle = '3d-object' | 'vector-sticker' | '3d-letter' | 'sketch';
+
+const svgToDataUrl = (svg: string): string => {
+  const clean = DOMPurify.sanitize(svg);
+  try {
+    return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(clean)))}`;
+  } catch {
+    return `data:image/svg+xml;utf8,${encodeURIComponent(clean)}`;
+  }
+};
 
 interface ShapePreset {
   name: string;
@@ -72,14 +121,59 @@ interface RemoteAsset {
   url?: string;
 }
 
+const FramePreviewThumb = ({ frame }: { frame: FramePreset }) => {
+  const clipId = `thumb-clip-${frame.id}`;
+  const gradId = `thumb-sky-${frame.id}`;
+  return (
+    <svg viewBox={frame.viewBox || '0 0 100 100'} className="w-full h-full">
+      <defs>
+        <clipPath id={clipId}>
+          <path d={frame.pathData} />
+        </clipPath>
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#bfe6ff" />
+          <stop offset="65%" stopColor="#e8f6ff" />
+          <stop offset="100%" stopColor="#ffffff" />
+        </linearGradient>
+      </defs>
+      <path d={frame.pathData} fill={`url(#${gradId})`} />
+      <g clipPath={`url(#${clipId})`}>
+        <circle cx="52" cy="28" r="14" fill="#ffffff" fillOpacity="0.92" />
+        <circle cx="38" cy="32" r="10" fill="#ffffff" fillOpacity="0.92" />
+        <circle cx="65" cy="33" r="10" fill="#ffffff" fillOpacity="0.92" />
+        <path d="M -5,82 Q 25,62 58,76 T 105,72 L 105,105 L -5,105 Z" fill="#84b819" />
+        <path d="M -5,92 Q 40,74 82,86 T 105,84 L 105,105 L -5,105 Z" fill="#63960d" />
+      </g>
+      <path d={frame.pathData} fill="none" stroke="rgba(148,163,184,0.45)" strokeWidth="1.5" />
+    </svg>
+  );
+};
+
 export const ElementsPanel = () => {
   const addLayer = useStore((state) => state.addLayer);
   const canvasSize = useStore((state) => state.canvasSize);
 
   const [activeFilter, setActiveFilter] = useState<FilterCategory>('all');
   const [selectedCategory, setSelectedCategory] = useState<ShapeCategory>('all');
+  const [selectedFrameSubcat, setSelectedFrameSubcat] = useState<FrameSubcategory | 'all'>('all');
+  const [activePackId, setActivePackId] = useState<string | null>(null);
+  const [fluent3DCat, setFluent3DCat] = useState<Fluent3DCategory>('all');
+  const [badgeText, setBadgeText] = useState('50% OFF');
+  const [badgeShape, setBadgeShape] = useState<PromoBadgeShape>('starburst');
+  const [badgePaletteId, setBadgePaletteId] = useState(PROMO_BADGE_PALETTES[0].id);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedCategory, setExpandedCategory] = useState<FilterCategory | null>(null);
+
+  // 3D Typography customizer state
+  const [custom3DChar, setCustom3DChar] = useState('K');
+  const [custom3DMaterial, setCustom3DMaterial] = useState<Typography3DMaterial>('foil-gold');
+
+  // Inline AI Isolated Asset Generator state
+  const [aiAssetPrompt, setAiAssetPrompt] = useState('');
+  const [aiAssetStyle, setAiAssetStyle] = useState<AIAssetStyle>('3d-object');
+  const [isGeneratingAsset, setIsGeneratingAsset] = useState(false);
+  const [aiAssetError, setAiAssetError] = useState<string | null>(null);
+  const [generatedAssets, setGeneratedAssets] = useState<Array<{ id: string; name: string; src: string }>>([]);
 
   // Curated horizontal carousels data
   const [trending3D, setTrending3D] = useState<RemoteAsset[]>([]);
@@ -90,63 +184,30 @@ export const ElementsPanel = () => {
   const [searchResults, setSearchResults] = useState<RemoteAsset[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [recentNames, setRecentNames] = useState<string[]>(getRecentShapes);
+  const [, setRecentNames] = useState<string[]>(getRecentShapes);
 
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
 
-  // Load initial trending items for carousels
+  // Load initial trending items for carousels without firing unconfigured third-party proxy calls on mount
   useEffect(() => {
     let isMounted = true;
+    setTrending3D(
+      FLUENT_3D_CATALOG.slice(0, 12).map((item) => ({
+        id: item.id,
+        name: item.name,
+        thumbnailUrl: item.url,
+        url: item.url,
+        source: 'fluent-3d',
+        assetType: '3d',
+      }))
+    );
+
     const fetchTrendingCarousels = async () => {
       try {
-        const [scout3d, stickers, freepikRes, logosRes] = await Promise.allSettled([
-          iconScoutService.search('3d', '3d', 1),
-          stickerService.getTrendingStickers(),
-          freepikService.searchIcons('illustration', 8),
-          searchBrandLogos(''),
-        ]);
+        const [logosRes] = await Promise.allSettled([searchBrandLogos('')]);
 
         if (!isMounted) {
           return;
-        }
-
-        if (scout3d.status === 'fulfilled' && scout3d.value.length > 0) {
-          setTrending3D(
-            scout3d.value.map((item) => ({
-              id: `is3d-${item.uuid}`,
-              name: item.name,
-              thumbnailUrl: item.previewUrl,
-              source: 'iconscout',
-              assetType: '3d',
-            }))
-          );
-        }
-
-        if (stickers.status === 'fulfilled' && stickers.value.length > 0) {
-          setTrendingStickers(
-            stickers.value.map((st) => ({
-              id: st.id,
-              name: st.name,
-              thumbnailUrl: st.thumbnail,
-              source: st.source,
-              assetType: 'gif',
-              width: st.width,
-              height: st.height,
-              url: st.url,
-            }))
-          );
-        }
-
-        if (freepikRes.status === 'fulfilled' && freepikRes.value?.items?.length > 0) {
-          setTrendingIllustrations(
-            freepikRes.value.items.map((ic: any) => ({
-              id: `fp-${ic.id}`,
-              name: ic.name || 'Illustration',
-              thumbnailUrl: ic.thumbnailUrl || ic.image,
-              source: 'freepik',
-              assetType: 'svg',
-            }))
-          );
         }
 
         if (logosRes.status === 'fulfilled' && logosRes.value.length > 0) {
@@ -272,6 +333,45 @@ export const ElementsPanel = () => {
 
     const q = query.trim() || 'trending';
     const results: RemoteAsset[] = [];
+
+    // Instant local studio pack & Fluent 3D search matches
+    if (query.trim() && (filterCategory === 'all' || filterCategory === '3d' || filterCategory === 'fluent-3d')) {
+      for (const item of searchFluent3D(q)) {
+        results.push({
+          id: item.id,
+          name: item.name,
+          thumbnailUrl: item.url,
+          url: item.url,
+          source: 'fluent-3d',
+          assetType: '3d',
+          width: 280,
+          height: 280,
+        });
+      }
+    }
+
+    if (
+      query.trim() &&
+      (filterCategory === 'all' ||
+        filterCategory === 'illustrations' ||
+        filterCategory === 'stickers' ||
+        filterCategory === 'packs')
+    ) {
+      for (const pack of PREMIUM_GRAPHIC_PACKS) {
+        for (const item of pack.items) {
+          if (fuzzyMatch(q, item.name) || fuzzyMatch(q, pack.title) || item.keywords.some((k) => fuzzyMatch(q, k))) {
+            results.push({
+              id: `pack-${item.id}`,
+              name: item.name,
+              thumbnailUrl: '',
+              source: pack.title,
+              svgData: item.svgData,
+              assetType: 'svg',
+            });
+          }
+        }
+      }
+    }
 
     try {
       const promises: Promise<any>[] = [];
@@ -424,9 +524,116 @@ export const ElementsPanel = () => {
     }, 400);
   };
 
+  const internalAddFrame = (frame: FramePreset) => {
+    const w = frame.aspectWidth || 260;
+    const h = frame.aspectHeight || 260;
+    internalAddShape(
+      'path',
+      {
+        name: frame.name,
+        pathData: frame.pathData,
+        viewBox: frame.viewBox,
+        color: 'frame-placeholder',
+        width: w,
+        height: h,
+        x: Math.round(canvasSize.width / 2 - w / 2),
+        y: Math.round(canvasSize.height / 2 - h / 2),
+      },
+      frame.name
+    );
+  };
+
+  const internalAddGradientOverlay = (preset: AtmosphericGradientPreset) => {
+    const isBottomFade = preset.id === 'grad-bottom-shadow' || preset.id === 'grad-frost-veil';
+    const isTopFade = preset.id === 'grad-top-vignette';
+    const w = canvasSize.width;
+    const h = isBottomFade || isTopFade ? Math.round(canvasSize.height * 0.55) : canvasSize.height;
+    const y = isBottomFade ? canvasSize.height - h : 0;
+    internalAddShape(
+      'rectangle',
+      {
+        name: preset.name,
+        width: w,
+        height: h,
+        x: 0,
+        y,
+        color: 'transparent',
+        opacity: preset.defaultOpacity,
+        gradient: preset.gradient,
+      },
+      preset.name
+    );
+  };
+
+  const handleGenerateAIAsset = async () => {
+    const raw = aiAssetPrompt.trim();
+    if (!raw || isGeneratingAsset) {
+      return;
+    }
+    setIsGeneratingAsset(true);
+    setAiAssetError(null);
+    try {
+      const styleDirectives: Record<AIAssetStyle, string> = {
+        '3d-object':
+          'studio 3D render object, octane render, soft studio rim lighting, centered, isolated on pure solid white background, zero floor shadow, commercial 3D icon',
+        'vector-sticker':
+          'flat vector graphic sticker illustration, crisp bold edges, clean color palette, white die-cut sticker border, isolated on pure solid white background',
+        '3d-letter':
+          '3D sculptural metallic balloon typography character, glossy studio highlights, centered, isolated on pure solid white background, zero floor shadow',
+        sketch:
+          'hand-drawn editorial ink and pastel wash illustration, clean artistic strokes, isolated on pure solid white background',
+      };
+      const conditionedPrompt = `${raw}, ${styleDirectives[aiAssetStyle]}`;
+      const generatedUrl = await generateImageWithModel(conditionedPrompt, {
+        aspectRatio: AspectRatio.SQUARE,
+        quality: 'hd',
+      });
+      if (!generatedUrl) {
+        throw new Error('Image model returned an empty result.');
+      }
+
+      let isolatedSrc = generatedUrl;
+      try {
+        if (typeof aiModelsService?.isConfigured === 'function' && aiModelsService.isConfigured()) {
+          isolatedSrc = (await aiModelsService.removeBackgroundBria(generatedUrl)) || generatedUrl;
+        } else {
+          isolatedSrc = (await removeBackground(generatedUrl)) || generatedUrl;
+        }
+      } catch (bgErr) {
+        log.warn('[ElementsPanel] Background removal fallback to raw generated asset', bgErr);
+      }
+
+      const assetName = `AI ${raw.slice(0, 28)}`;
+      internalAddImageLayer(isolatedSrc, assetName, 320, 320);
+      setGeneratedAssets((prev) => [{ id: `ai-asset-${Date.now()}`, name: assetName, src: isolatedSrc }, ...prev]);
+      setAiAssetPrompt('');
+    } catch (err: any) {
+      log.error('[ElementsPanel] AI Asset generation failed', err);
+      setAiAssetError(err?.message || 'Unable to generate asset. Check your AI API configuration.');
+    } finally {
+      setIsGeneratingAsset(false);
+    }
+  };
+
   const handleFilterClick = (filter: FilterCategory) => {
     setActiveFilter(filter);
     setExpandedCategory(filter === 'all' ? null : filter);
+    if (filter !== 'packs') {
+      setActivePackId(null);
+    }
+    if (
+      filter === 'packs' ||
+      filter === 'fluent-3d' ||
+      filter === 'promo-badges' ||
+      filter === 'frames' ||
+      filter === '3d-type' ||
+      filter === 'gradients' ||
+      filter === 'ai-generate'
+    ) {
+      setHasSearched(false);
+      setIsSearching(false);
+      return;
+    }
     executeSearch(searchQuery, filter);
   };
 
@@ -444,7 +651,7 @@ export const ElementsPanel = () => {
                   shape.category === 'basic'
                     ? '#00c4cc'
                     : shape.category === 'frames'
-                      ? '#38bdf8'
+                      ? 'frame-placeholder'
                       : shape.category === 'blobs'
                         ? '#a855f7'
                         : shape.category === 'badges'
@@ -456,8 +663,8 @@ export const ElementsPanel = () => {
                               : shape.category === 'decorative'
                                 ? '#ec4899'
                                 : '#10b981',
-                width: 100,
-                height: 100,
+                width: shape.category === 'frames' ? 260 : 100,
+                height: shape.category === 'frames' ? 260 : 100,
               }
             : shape.type === 'rectangle'
               ? { width: 100, height: 100, color: '#00c4cc' }
@@ -470,7 +677,7 @@ export const ElementsPanel = () => {
     []
   );
 
-  // ⚡ Bolt Optimization: Pre-categorize shapes to avoid inline O(N) .filter().map() chains in render
+  // Bolt Optimization: Pre-categorize shapes to avoid inline O(N) .filter().map() chains in render
   const categorizedPresets = useMemo(() => {
     const basic: ShapePreset[] = [];
     const frames: ShapePreset[] = [];
@@ -489,10 +696,27 @@ export const ElementsPanel = () => {
     return { basic, frames, blobs };
   }, [shapePresets]);
 
+  const filteredFrames = useMemo(() => {
+    return FRAME_LIBRARY.filter((f) => {
+      const matchesSub = selectedFrameSubcat === 'all' || f.subcategory === selectedFrameSubcat;
+      const matchesSearch =
+        !searchQuery.trim() || fuzzyMatch(searchQuery, f.name) || f.keywords.some((k) => fuzzyMatch(searchQuery, k));
+      return matchesSub && matchesSearch;
+    });
+  }, [selectedFrameSubcat, searchQuery]);
+
+  const framesBySubcategory = useMemo(() => {
+    return {
+      retro: FRAME_LIBRARY.filter((f) => f.subcategory === 'retro'),
+      letters: FRAME_LIBRARY.filter((f) => f.subcategory === 'letters'),
+      numbers: FRAME_LIBRARY.filter((f) => f.subcategory === 'numbers'),
+      trending: FRAME_LIBRARY.filter((f) => f.subcategory === 'trending'),
+    };
+  }, []);
+
   const filteredShapePresets = useMemo(() => {
     return shapePresets.filter((item) => {
       const matchesCategory = selectedCategory === 'all' || item.category === selectedCategory;
-      // 🌸 Bloom: Replaced strict substring matching with fuzzyMatch for typo tolerance
       const matchesSearch =
         !searchQuery.trim() ||
         item.keywords.some((k) => fuzzyMatch(searchQuery, k)) ||
@@ -501,13 +725,25 @@ export const ElementsPanel = () => {
     });
   }, [shapePresets, selectedCategory, searchQuery]);
 
+  const activePack: PremiumGraphicPack | null = useMemo(
+    () => (activePackId ? PREMIUM_GRAPHIC_PACKS.find((p) => p.id === activePackId) || null : null),
+    [activePackId]
+  );
+
   const filterPills: { id: FilterCategory; label: string; icon: any }[] = [
     { id: 'all', label: 'All', icon: Icons.Grid },
-    { id: 'logos', label: 'Brand Logos', icon: Icons.Globe },
-    { id: 'shapes', label: 'Shapes & Frames', icon: Icons.Shapes },
+    { id: 'packs', label: 'Studio Packs', icon: Icons.Layers },
+    { id: 'fluent-3d', label: '3D Vault', icon: Icons.Box },
+    { id: 'promo-badges', label: 'Badges', icon: Icons.Zap },
+    { id: 'frames', label: 'Frames', icon: Icons.Image },
+    { id: '3d-type', label: '3D Type', icon: Icons.Type },
+    { id: '3d', label: '3D Search', icon: Icons.Box },
+    { id: 'illustrations', label: 'Graphics', icon: Icons.Sparkles },
+    { id: 'gradients', label: 'Gradients', icon: Icons.Palette },
+    { id: 'ai-generate', label: 'AI Asset', icon: Icons.Magic },
+    { id: 'shapes', label: 'Shapes', icon: Icons.Shapes },
+    { id: 'logos', label: 'Logos', icon: Icons.Globe },
     { id: 'stickers', label: 'Stickers', icon: Icons.Sticker },
-    { id: '3d', label: '3D Assets', icon: Icons.Box },
-    { id: 'illustrations', label: 'Graphics', icon: Icons.Image },
     { id: 'icons', label: 'Icons', icon: Icons.Star },
   ];
 
@@ -559,7 +795,7 @@ export const ElementsPanel = () => {
         />
 
         {/* Category Filter Pills (Canva Style) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar no-scrollbar">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 shrink-0 min-h-[34px] custom-scrollbar no-scrollbar">
           {filterPills.map((pill) => (
             <button
               key={pill.id}
@@ -634,7 +870,414 @@ export const ElementsPanel = () => {
               </div>
             )}
 
-            {activeFilter === 'shapes' ? (
+            {activeFilter === 'packs' ? (
+              activePack ? (
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between pb-1 border-b border-white/10">
+                    <button
+                      onClick={() => setActivePackId(null)}
+                      className="flex items-center gap-1 text-xs font-bold text-gray-300 hover:text-white cursor-pointer"
+                    >
+                      <Icons.ChevronRight className="w-3.5 h-3.5 rotate-180" />
+                      <span>Packs /</span>
+                      <span style={{ color: activePack.accentColor }}>{activePack.title}</span>
+                    </button>
+                    <span className="text-[10px] text-gray-500 font-mono">{activePack.items.length} assets</span>
+                  </div>
+                  <p className="text-[10px] text-gray-400">{activePack.subtitle}</p>
+                  <div className="grid grid-cols-4 gap-2">
+                    {activePack.items.map((item) => {
+                      const dataUrl = svgToDataUrl(item.svgData);
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => internalAddImageLayer(dataUrl, item.name, 260, 260)}
+                          className="group aspect-square rounded-xl bg-surface-dark-3 border border-white/10 hover:border-accent flex items-center justify-center p-2 transition-all hover:scale-[1.06] cursor-pointer"
+                          title={item.name}
+                        >
+                          <img src={dataUrl} alt={item.name} className="w-full h-full object-contain" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  <p className="text-[10px] text-gray-400">
+                    Curated dark-studio vector, aura, halftone, Bauhaus, and retro OS graphic packs.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {PREMIUM_GRAPHIC_PACKS.map((pack) => (
+                      <button
+                        key={pack.id}
+                        onClick={() => setActivePackId(pack.id)}
+                        className="group flex flex-col gap-1.5 text-left cursor-pointer"
+                        title={`Open ${pack.title} pack`}
+                      >
+                        <div className="w-full rounded-2xl bg-[#1a1b24] border border-white/10 group-hover:border-accent/70 p-2.5 grid grid-cols-3 gap-1.5 transition-all group-hover:scale-[1.02] relative overflow-hidden">
+                          {pack.items.slice(0, 6).map((item) => (
+                            <div key={item.id} className="aspect-square flex items-center justify-center p-0.5">
+                              <img
+                                src={svgToDataUrl(item.svgData)}
+                                alt={item.name}
+                                className="w-full h-full object-contain"
+                              />
+                            </div>
+                          ))}
+                          {pack.badge && (
+                            <span
+                              className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[7px] font-black tracking-wider bg-black/70 text-white"
+                              style={{ borderColor: pack.accentColor }}
+                            >
+                              {pack.badge}
+                            </span>
+                          )}
+                        </div>
+                        <div className="px-0.5">
+                          <span className="block text-[11px] font-bold text-gray-200 group-hover:text-white truncate">
+                            {pack.title}
+                          </span>
+                          <span className="block text-[9px] text-gray-500 truncate">{pack.items.length} assets</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )
+            ) : activeFilter === 'fluent-3d' ? (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 shrink-0 min-h-[28px] custom-scrollbar no-scrollbar">
+                  {(
+                    [
+                      'all',
+                      'lifestyle',
+                      'fashion',
+                      'music',
+                      'business',
+                      'food',
+                      'tech',
+                      'awards',
+                      'nature',
+                    ] as Fluent3DCategory[]
+                  ).map((cat) => (
+                    <button
+                      key={cat}
+                      onClick={() => setFluent3DCat(cat)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold capitalize transition-all shrink-0 cursor-pointer ${
+                        fluent3DCat === cat
+                          ? 'bg-purple-500/30 text-purple-200 border border-purple-400/50'
+                          : 'bg-white/5 text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-gray-400">
+                  Official MIT-licensed Microsoft Fluent 3D renders loaded on demand (zero bundle bloat).
+                </p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {searchFluent3D(searchQuery, fluent3DCat).map((asset) => (
+                    <button
+                      key={asset.id}
+                      onClick={() => internalAddImageLayer(asset.url, asset.name, 280, 280)}
+                      className="group relative aspect-square bg-surface-dark-3 border border-gray-800 hover:border-purple-400 rounded-xl flex flex-col items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
+                      title={asset.name}
+                    >
+                      {renderBadge('3d')}
+                      <img src={asset.url} alt={asset.name} className="w-14 h-14 object-contain" loading="lazy" />
+                      <span className="text-[8px] font-medium text-gray-400 group-hover:text-white truncate max-w-full mt-1">
+                        {asset.name.replace('3D ', '')}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : activeFilter === 'promo-badges' ? (
+              (() => {
+                const activePalette =
+                  PROMO_BADGE_PALETTES.find((p) => p.id === badgePaletteId) || PROMO_BADGE_PALETTES[0];
+                const liveSvg = buildEditablePromoBadgeSvg(badgeText, badgeShape, activePalette);
+                const liveUrl = svgToDataUrl(liveSvg);
+                return (
+                  <div className="flex flex-col gap-3">
+                    <div className="p-3.5 rounded-xl bg-surface-dark-3 border border-white/10 flex flex-col gap-3">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                        Editable Promo Badge Studio
+                      </span>
+                      <div className="w-full h-28 rounded-xl bg-black/40 border border-white/10 flex items-center justify-center p-3">
+                        <img
+                          src={liveUrl}
+                          alt="Live Promo Badge Preview"
+                          className="max-w-full max-h-full object-contain"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        maxLength={18}
+                        value={badgeText}
+                        onChange={(e) => setBadgeText(e.target.value)}
+                        placeholder="50% OFF, NEW DROP..."
+                        className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-amber-400"
+                      />
+                      <div className="flex flex-wrap gap-1">
+                        {['50% OFF', 'NEW DROP', 'VIP ONLY', 'LIMITED', 'SOLD OUT', 'FREE'].map((preset) => (
+                          <button
+                            key={preset}
+                            onClick={() => setBadgeText(preset)}
+                            className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[9px] font-bold text-gray-300 cursor-pointer"
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {PROMO_BADGE_SHAPES.map((sh) => (
+                          <button
+                            key={sh.id}
+                            onClick={() => setBadgeShape(sh.id)}
+                            className={`py-1 px-2 rounded-lg text-[9px] font-bold transition-all cursor-pointer ${
+                              badgeShape === sh.id
+                                ? 'bg-amber-500 text-black'
+                                : 'bg-white/5 text-gray-400 hover:text-white'
+                            }`}
+                          >
+                            {sh.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {PROMO_BADGE_PALETTES.map((pal) => (
+                          <button
+                            key={pal.id}
+                            onClick={() => setBadgePaletteId(pal.id)}
+                            className={`px-2 py-1 rounded-lg text-[9px] font-bold border transition-all cursor-pointer ${
+                              badgePaletteId === pal.id
+                                ? 'border-white scale-105'
+                                : 'border-white/10 opacity-80 hover:opacity-100'
+                            }`}
+                            style={{ backgroundColor: pal.bg, color: pal.fg }}
+                          >
+                            {pal.label}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        onClick={() => internalAddImageLayer(liveUrl, `Badge: ${badgeText || '50% OFF'}`, 280, 200)}
+                        className="w-full py-2 px-3 rounded-lg bg-accent hover:bg-accent/90 text-white text-xs font-bold transition-all cursor-pointer"
+                      >
+                        Add Badge to Canvas
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()
+            ) : activeFilter === 'frames' ? (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
+                  {(['all', 'retro', 'letters', 'numbers', 'trending'] as const).map((sub) => (
+                    <button
+                      key={sub}
+                      onClick={() => setSelectedFrameSubcat(sub)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold capitalize transition-all shrink-0 cursor-pointer ${
+                        selectedFrameSubcat === sub
+                          ? 'bg-sky-500/25 text-sky-300 border border-sky-400/40'
+                          : 'bg-white/5 text-gray-400 hover:text-white'
+                      }`}
+                    >
+                      {sub}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-gray-400">
+                  Click any frame to add it to the canvas, then drag &amp; drop any photo onto it to clip.
+                </p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {filteredFrames.map((frame) => (
+                    <button
+                      key={frame.id}
+                      onClick={() => internalAddFrame(frame)}
+                      className="group aspect-square bg-surface-dark-3 border border-gray-800 hover:border-sky-400 rounded-xl flex flex-col items-center justify-center p-2 transition-all hover:scale-[1.04] cursor-pointer"
+                      title={`${frame.name} - Drop any photo to clip`}
+                    >
+                      <div className="w-12 h-12 flex items-center justify-center">
+                        <FramePreviewThumb frame={frame} />
+                      </div>
+                      <span className="text-[9px] font-medium text-gray-400 group-hover:text-white truncate max-w-full mt-1">
+                        {frame.name.replace(' Frame', '')}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : activeFilter === '3d-type' ? (
+              <div className="flex flex-col gap-3">
+                <div className="p-3 rounded-xl bg-surface-dark-3 border border-white/10 flex flex-col gap-2.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-300">
+                    Custom 3D Letter / Number
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      maxLength={2}
+                      value={custom3DChar}
+                      onChange={(e) => setCustom3DChar(e.target.value.toUpperCase())}
+                      placeholder="A"
+                      className="w-14 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-center text-sm font-black text-white focus:outline-none focus:border-purple-400"
+                    />
+                    <button
+                      onClick={() => {
+                        const char = (custom3DChar.trim() || 'A').slice(0, 2);
+                        const svg = build3DTypographySvg(char, custom3DMaterial);
+                        internalAddImageLayer(svgToDataUrl(svg), `3D ${custom3DMaterial} ${char}`, 260, 260);
+                      }}
+                      className="flex-1 py-1.5 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      Insert 3D "{custom3DChar || 'A'}"
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'foil-gold', label: 'Gold Foil' },
+                        { id: 'foil-ruby', label: 'Ruby Foil' },
+                        { id: 'gummy-blue', label: 'Blue Gummy' },
+                        { id: 'gummy-pink', label: 'Pink Gummy' },
+                        { id: 'concrete', label: 'Concrete' },
+                        { id: 'faceted-mint', label: 'Mint Facet' },
+                        { id: 'cartoon-clay', label: 'Clay Pop' },
+                      ] as Array<{ id: Typography3DMaterial; label: string }>
+                    ).map((mat) => (
+                      <button
+                        key={mat.id}
+                        onClick={() => setCustom3DMaterial(mat.id)}
+                        className={`px-2 py-1 rounded-md text-[9px] font-bold transition-all cursor-pointer ${
+                          custom3DMaterial === mat.id
+                            ? 'bg-purple-500 text-white'
+                            : 'bg-white/5 text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        {mat.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  {STUDIO_3D_TYPOGRAPHY_PRESETS.map((preset) => {
+                    const dataUrl = svgToDataUrl(build3DTypographySvg(preset.char, preset.material));
+                    return (
+                      <button
+                        key={preset.id}
+                        onClick={() => internalAddImageLayer(dataUrl, preset.name, 260, 260)}
+                        className="group relative aspect-square bg-surface-dark-3 border border-gray-800 hover:border-purple-400 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.04] cursor-pointer"
+                        title={preset.name}
+                      >
+                        {renderBadge('3d')}
+                        <img src={dataUrl} alt={preset.name} className="w-full h-full object-contain" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : activeFilter === 'gradients' ? (
+              <div className="flex flex-col gap-2.5">
+                <p className="text-[10px] text-gray-400">
+                  Atmospheric gradient fades and vignettes for instant depth and headline contrast.
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {ATMOSPHERIC_GRADIENTS.map((grad) => (
+                    <button
+                      key={grad.id}
+                      onClick={() => internalAddGradientOverlay(grad)}
+                      className="group flex flex-col rounded-xl bg-surface-dark-3 border border-gray-800 hover:border-accent overflow-hidden text-left transition-all hover:scale-[1.02] cursor-pointer"
+                      title={grad.description}
+                    >
+                      <div
+                        className="w-full h-20 relative"
+                        style={{
+                          backgroundImage: `${grad.previewCss}, repeating-conic-gradient(#1f2937 0% 25%, #111827 0% 50%)`,
+                          backgroundSize: '100% 100%, 12px 12px',
+                        }}
+                      />
+                      <div className="p-2">
+                        <span className="block text-[10px] font-bold text-white truncate">{grad.name}</span>
+                        <span className="block text-[9px] text-gray-400 line-clamp-1">{grad.description}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : activeFilter === 'ai-generate' ? (
+              <div className="flex flex-col gap-3">
+                <div className="p-3.5 rounded-xl bg-surface-dark-3 border border-purple-500/25 flex flex-col gap-2.5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                    <Icons.Magic className="w-3.5 h-3.5" />
+                    AI Isolated Asset Generator
+                  </span>
+                  <p className="text-[10px] text-gray-400 leading-relaxed">
+                    Generate a transparent 3D object, sticker, or sketch cutout and drop it directly onto your canvas.
+                  </p>
+                  <textarea
+                    rows={2}
+                    value={aiAssetPrompt}
+                    onChange={(e) => setAiAssetPrompt(e.target.value)}
+                    placeholder="e.g. 3D holographic boombox, stippled palm tree..."
+                    className="w-full px-2.5 py-2 rounded-lg bg-black/40 border border-white/15 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-400 resize-none"
+                  />
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: '3d-object', label: '3D Object' },
+                        { id: 'vector-sticker', label: 'Vector Sticker' },
+                        { id: '3d-letter', label: '3D Letter' },
+                        { id: 'sketch', label: 'Sketch Art' },
+                      ] as Array<{ id: AIAssetStyle; label: string }>
+                    ).map((st) => (
+                      <button
+                        key={st.id}
+                        onClick={() => setAiAssetStyle(st.id)}
+                        className={`py-1.5 px-2 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                          aiAssetStyle === st.id
+                            ? 'bg-purple-600 text-white'
+                            : 'bg-white/5 text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={handleGenerateAIAsset}
+                    disabled={isGeneratingAsset || !aiAssetPrompt.trim()}
+                    className="w-full py-2 px-3 rounded-lg bg-accent hover:bg-accent/90 disabled:opacity-50 text-white text-xs font-bold transition-all cursor-pointer"
+                  >
+                    {isGeneratingAsset ? 'Generating & Cutting Out...' : 'Generate Transparent Asset'}
+                  </button>
+                  {aiAssetError && <span className="text-[10px] text-rose-400">{aiAssetError}</span>}
+                </div>
+
+                {generatedAssets.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                      Generated This Session
+                    </span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {generatedAssets.map((item) => (
+                        <button
+                          key={item.id}
+                          onClick={() => internalAddImageLayer(item.src, item.name, 300, 300)}
+                          className="aspect-square rounded-xl bg-surface-dark-3 border border-gray-800 hover:border-purple-400 p-1.5 flex items-center justify-center overflow-hidden cursor-pointer"
+                          title={item.name}
+                        >
+                          <img src={item.src} alt={item.name} className="w-full h-full object-contain" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : activeFilter === 'shapes' ? (
               <div className="grid grid-cols-4 gap-2">
                 {filteredShapePresets.map((item, idx) => (
                   <button
@@ -708,6 +1351,126 @@ export const ElementsPanel = () => {
         ) : (
           /* DEFAULT CANVAS-STYLE HORIZONTAL CAROUSELS */
           <div className="flex flex-col gap-6">
+            {/* Lane 0: Featured Studio Graphic Packs (2-Column Dark Pack Cards) */}
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
+                  <Icons.Layers className="w-3.5 h-3.5 text-accent" />
+                  Studio Graphic Packs
+                </span>
+                <button
+                  onClick={() => {
+                    setActivePackId(null);
+                    handleFilterClick('packs');
+                  }}
+                  className="text-[10px] font-bold text-accent hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  See all {PREMIUM_GRAPHIC_PACKS.length} <Icons.ChevronRight className="w-3 h-3" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {PREMIUM_GRAPHIC_PACKS.slice(0, 4).map((pack) => (
+                  <button
+                    key={pack.id}
+                    onClick={() => {
+                      setActivePackId(pack.id);
+                      handleFilterClick('packs');
+                    }}
+                    className="group flex flex-col gap-1 text-left cursor-pointer"
+                    title={`Browse ${pack.title}`}
+                  >
+                    <div className="w-full rounded-2xl bg-[#1a1b24] border border-white/10 group-hover:border-accent/70 p-2 grid grid-cols-3 gap-1 transition-all group-hover:scale-[1.02]">
+                      {pack.items.slice(0, 6).map((item) => (
+                        <div key={item.id} className="aspect-square flex items-center justify-center p-0.5">
+                          <img
+                            src={svgToDataUrl(item.svgData)}
+                            alt={item.name}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    <span className="text-[10px] font-bold text-gray-300 group-hover:text-white truncate px-0.5">
+                      {pack.title}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Lane 0B: Microsoft Fluent 3D Render Vault */}
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                  <Icons.Box className="w-3.5 h-3.5 text-purple-400" />
+                  Fluent 3D Render Vault ({FLUENT_3D_CATALOG.length}+)
+                </span>
+                <button
+                  onClick={() => handleFilterClick('fluent-3d')}
+                  className="text-[10px] font-bold text-purple-400 hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  Browse all <Icons.ChevronRight className="w-3 h-3" />
+                </button>
+              </div>
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
+                {FLUENT_3D_CATALOG.slice(0, 14).map((asset) => (
+                  <button
+                    key={asset.id}
+                    onClick={() => internalAddImageLayer(asset.url, asset.name, 280, 280)}
+                    className="group relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-purple-400 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
+                    title={asset.name}
+                  >
+                    {renderBadge('3d')}
+                    <img src={asset.url} alt={asset.name} className="w-14 h-14 object-contain" loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Lane 0C: Iconify Open-Source Vector Packs (200k+ SVGs) */}
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                  <Icons.Star className="w-3.5 h-3.5 text-emerald-400" />
+                  Iconify Vector Packs (200K+)
+                </span>
+                <button
+                  onClick={() => handleFilterClick('icons')}
+                  className="text-[10px] font-bold text-emerald-400 hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  Search 200K+ <Icons.ChevronRight className="w-3 h-3" />
+                </button>
+              </div>
+              <div className="flex flex-col gap-2">
+                {ICONIFY_CURATED_PACKS.map((pack) => (
+                  <div key={pack.prefix} className="p-2.5 rounded-xl bg-surface-dark-3 border border-white/10">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[10px] font-bold" style={{ color: pack.accentColor }}>
+                        {pack.name}
+                      </span>
+                      <span className="text-[8px] font-mono text-gray-500 uppercase">{pack.prefix}</span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {pack.sampleIcons.map((iconName) => {
+                        const url = buildIconifySvgUrl(pack.prefix, iconName, '#ffffff');
+                        return (
+                          <button
+                            key={`${pack.prefix}:${iconName}`}
+                            onClick={() => internalAddImageLayer(url, `${pack.name} ${iconName}`, 200, 200)}
+                            className="aspect-square rounded-lg bg-black/30 hover:bg-white/10 border border-white/5 hover:border-accent flex items-center justify-center p-2 transition-all hover:scale-105 cursor-pointer"
+                            title={`${pack.prefix}:${iconName}`}
+                          >
+                            <img src={url} alt={iconName} className="w-6 h-6 object-contain" loading="lazy" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             {/* Lane 1: Shapes & Primitives */}
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
@@ -760,17 +1523,17 @@ export const ElementsPanel = () => {
               </div>
             </div>
 
-            {/* Lane 2: Photo Frames & Masks */}
+            {/* Lane 2: Smart Photo Frames (Retro, Letters, Numbers, Trending) */}
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
                   <Icons.Image className="w-3.5 h-3.5 text-sky-400" />
-                  Photo Frames & Masks
+                  Photo Frames &amp; Letters
                 </span>
                 <button
                   onClick={() => {
-                    setSelectedCategory('frames');
-                    handleFilterClick('shapes');
+                    setSelectedFrameSubcat('all');
+                    handleFilterClick('frames');
                   }}
                   className="text-[10px] font-bold text-sky-400 hover:underline cursor-pointer flex items-center gap-1"
                 >
@@ -779,30 +1542,159 @@ export const ElementsPanel = () => {
               </div>
 
               <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
-                {categorizedPresets.frames.map((item, idx) => (
+                {[
+                  ...framesBySubcategory.retro.slice(0, 3),
+                  ...framesBySubcategory.letters.slice(0, 4),
+                  ...framesBySubcategory.numbers.slice(0, 3),
+                  ...framesBySubcategory.trending.slice(0, 2),
+                ].map((frame) => (
                   <button
-                    key={idx}
-                    onClick={() => internalAddShape(item.type, { ...item.props, name: item.name }, item.name)}
+                    key={frame.id}
+                    onClick={() => internalAddFrame(frame)}
                     className="group relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-sky-500/20 hover:border-sky-400 rounded-xl flex flex-col items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
-                    title={`${item.name} — Drop any photo to fill`}
+                    title={`${frame.name} - Drop any photo to clip`}
                   >
-                    <div className="w-10 h-10 flex items-center justify-center">
-                      <svg
-                        viewBox={(item.props as any).viewBox || '0 0 100 100'}
-                        width="100%"
-                        height="100%"
-                        className="w-full h-full text-sky-400 fill-sky-400/20 stroke-sky-400 stroke-[2]"
-                      >
-                        <path d={(item.props as any).pathData} />
-                      </svg>
+                    <div className="w-11 h-11 flex items-center justify-center">
+                      <FramePreviewThumb frame={frame} />
                     </div>
                     <span className="text-[8px] font-bold text-sky-300/80 group-hover:text-sky-200 truncate max-w-full mt-1">
-                      {item.name}
+                      {frame.name.replace(' Frame', '')}
                     </span>
                   </button>
                 ))}
               </div>
             </div>
+
+            {/* Lane 2B: 3D Typography & Numbers */}
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                  <Icons.Type className="w-3.5 h-3.5 text-purple-400" />
+                  3D Typography &amp; Numbers
+                </span>
+                <button
+                  onClick={() => handleFilterClick('3d-type')}
+                  className="text-[10px] font-bold text-purple-400 hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  Customize <Icons.ChevronRight className="w-3 h-3" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
+                {STUDIO_3D_TYPOGRAPHY_PRESETS.slice(0, 10).map((preset) => {
+                  const dataUrl = svgToDataUrl(build3DTypographySvg(preset.char, preset.material));
+                  return (
+                    <button
+                      key={preset.id}
+                      onClick={() => internalAddImageLayer(dataUrl, preset.name, 260, 260)}
+                      className="group relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-purple-400 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
+                      title={preset.name}
+                    >
+                      {renderBadge('3d')}
+                      <img src={dataUrl} alt={preset.name} className="w-full h-full object-contain" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Lane 2C: 3D Studio Props (Local 3D Renders & Decorative Objects) */}
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                  <Icons.Box className="w-3.5 h-3.5 text-amber-400" />
+                  3D Studio Props
+                </span>
+                <button
+                  onClick={() => handleFilterClick('ai-generate')}
+                  className="text-[10px] font-bold text-amber-400 hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  AI Generate <Icons.ChevronRight className="w-3 h-3" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
+                {STUDIO_3D_PROPS.map((prop) => {
+                  const src = prop.src || (prop.svgData ? svgToDataUrl(prop.svgData) : '');
+                  return (
+                    <button
+                      key={prop.id}
+                      onClick={() => internalAddImageLayer(src, prop.name, 280, 280)}
+                      className="group relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-amber-400 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
+                      title={prop.name}
+                    >
+                      {renderBadge('3d')}
+                      <img src={src} alt={prop.name} className="w-full h-full object-contain" loading="lazy" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Lane 2D: Atmospheric Gradients & Vignettes */}
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                  <Icons.Palette className="w-3.5 h-3.5 text-cyan-400" />
+                  Atmospheric Gradients
+                </span>
+                <button
+                  onClick={() => handleFilterClick('gradients')}
+                  className="text-[10px] font-bold text-cyan-400 hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  See all <Icons.ChevronRight className="w-3 h-3" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
+                {ATMOSPHERIC_GRADIENTS.map((grad) => (
+                  <button
+                    key={grad.id}
+                    onClick={() => internalAddGradientOverlay(grad)}
+                    className="group relative w-20 h-20 shrink-0 rounded-xl border border-gray-800 hover:border-cyan-400 overflow-hidden transition-all hover:scale-[1.05] cursor-pointer"
+                    title={`${grad.name} - ${grad.description}`}
+                    style={{
+                      backgroundImage: `${grad.previewCss}, repeating-conic-gradient(#1f2937 0% 25%, #111827 0% 50%)`,
+                      backgroundSize: '100% 100%, 10px 10px',
+                    }}
+                  >
+                    <span className="absolute inset-x-0 bottom-0 bg-black/70 px-1 py-0.5 text-[8px] font-bold text-white truncate">
+                      {grad.name.split(' ').slice(0, 2).join(' ')}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Lane 2E: Curated Vector Artpacks (Bold Foliage, Organic Summer, Y2K, Sketch) */}
+            {CURATED_VECTOR_PACKS.map((pack) => (
+              <div key={pack.id} className="flex flex-col gap-2.5">
+                <div className="flex items-center justify-between">
+                  <span
+                    className="text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
+                    style={{ color: pack.accentColor }}
+                  >
+                    <Icons.Sparkles className="w-3.5 h-3.5" />
+                    {pack.title}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
+                  {pack.items.map((item) => {
+                    const dataUrl = svgToDataUrl(item.svgData);
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => internalAddImageLayer(dataUrl, item.name, 260, 260)}
+                        className="group relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-accent rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
+                        title={item.name}
+                      >
+                        <img src={dataUrl} alt={item.name} className="w-full h-full object-contain" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
 
             {/* Lane: Brand Logos (Logo.dev) */}
             <div className="flex flex-col gap-2.5">

@@ -27,6 +27,7 @@ import {
   ARCHETYPE_SUBHEADS,
 } from './designCompositionEngine';
 import { classifyDesignMovement, buildCompositionByStyleId, GRAPHIC_DESIGN_STYLES } from './graphicDesignStyles';
+import { rankStylesForPrompt } from './designStyleDatabase';
 import {
   applyDesignGenome,
   COPY_ANGLES,
@@ -37,7 +38,6 @@ import {
   rememberHeadlines,
   seededShuffle,
 } from './creativeVariation';
-
 
 // ─── Cache ───────────────────────────────────────────────────────────────────
 
@@ -80,6 +80,10 @@ export interface AgentVariant {
   kdabScore?: number;
   kdabClassification?: string;
   kdabShip?: 'YES' | 'MAYBE' | 'NO';
+  eqiScore?: number;
+  cqiScore?: number;
+  eqiPassed?: boolean;
+  cqiPassed?: boolean;
 }
 
 // ─── Shared Helpers ──────────────────────────────────────────────────────────
@@ -323,28 +327,35 @@ export async function creativeAgentDraft(
   }
 
   // Generate high-aesthetic multi-layer graphic design variants with hero photography and contrast scrims
-  const proceduralVariants = generateProceduralDrafts(intent, canvasSize, brandKit, variationSeed);
+  const proceduralVariants = generateProceduralDrafts(intent, canvasSize, brandKit, variationSeed, strategy);
 
   const copyRng = variationSeed !== undefined ? mulberry32(variationSeed ^ 0x5bd1e995) : null;
   const angles = copyRng ? seededShuffle(COPY_ANGLES, copyRng).slice(0, 3) : null;
   const avoid = variationSeed !== undefined ? recentHeadlines(intent) : [];
   const variationDirective = angles
     ? `\nCREATIVE VARIATION (mandatory): write style 1 as ${angles[0]}, style 2 as ${angles[1]}, style 3 as ${angles[2]}. Each headline must use different vocabulary from the others.${
-        avoid.length ? `\nDo NOT reuse or paraphrase any of these previously generated headlines: ${avoid.map((h) => `"${h}"`).join(', ')}.` : ''
+        avoid.length
+          ? `\nDo NOT reuse or paraphrase any of these previously generated headlines: ${avoid.map((h) => `"${h}"`).join(', ')}.`
+          : ''
       }\nVariation token: ${variationSeed}`
     : '';
 
   // Attempt to enrich copy using AI if available, otherwise return the production-grade compositions immediately
   try {
-    const copyPrompt = `You are a World-Class Advertising Copywriter.
+    const copyPrompt = `You are a Principal Creative Director and Strategic Copywriter.
 Given the user's intent: "${intent.trim().substring(0, 500)}"
-Generate punchy, high-impact marketing copy for 3 visual design styles:
-1. Hero Split: { eyebrow: string (2-3 words), headline: string (3-5 words), subtitle: string (8-14 words, MUST be a distinct explanatory value proposition, NEVER repeat the headline), cta: string (2-3 words) }
-2. Full Bleed: { badge: string (2-3 words), headline: string (2-4 words), subtitle: string (8-14 words, MUST be a distinct explanatory sentence, NEVER repeat the headline), cta: string (2-3 words) }
-3. Glass Card: { tag: string (1-2 words), headline: string (3-5 words), subtitle: string (8-14 words), metric: string (e.g. "★ 4.9 Rating · Verified Authentic"), cta: string (2-3 words) }
 
-CRITICAL RULE: The subtitle MUST NEVER equal or repeat the headline. Subtitle must provide descriptive supporting detail.
-Return ONLY JSON array of 3 objects with these keys.${variationDirective}`;
+First, infer the core human and commercial objective behind this request — what action, emotion, belief, or response must this piece of communication trigger in the viewer?
+Then write original, specific, human-crafted copy for 3 distinct creative directions that achieves that exact objective:
+- Ground every word in the specific domain, culture, and audience of the user's request.
+- Never use generic filler, canned templates, or repeat the user's raw prompt instructions.
+
+Return copy for 3 distinct variations:
+1. Variation 1: { eyebrow: string (2-3 words), headline: string (2-5 words), subtitle: string (8-14 words, distinct supporting value or context — NEVER repeat the headline), cta: string (2-3 words) }
+2. Variation 2: { badge: string (2-3 words), headline: string (2-4 words), subtitle: string (8-14 words, distinct supporting sentence — NEVER repeat the headline), cta: string (2-3 words) }
+3. Variation 3: { tag: string (1-3 words), headline: string (2-5 words), subtitle: string (8-14 words), metric: string (short contextual proof or detail relevant to the prompt), cta: string (2-3 words) }
+
+CRITICAL RULE: The subtitle MUST NEVER equal or repeat the headline. Do NOT use emojis. Return ONLY JSON array of 3 objects with these keys.${variationDirective}`;
 
     const data = await callBackendGeminiAPI({
       modelName: 'gemini-2.5-flash',
@@ -379,25 +390,39 @@ Return ONLY JSON array of 3 objects with these keys.${variationDirective}`;
       // Inject AI-generated copy into the 3 composition frameworks
       const enriched = proceduralVariants.map((variant, idx) => {
         const copy = parsedCopy[idx];
-        if (!copy) return variant;
+        if (!copy) {
+          return variant;
+        }
 
         const assignedHeadline = (copy.headline || '').trim();
 
         // Helper: word-level similarity — returns true if ≥60% of subtitle words appear in headline
         const isTooSimilar = (sub: string, head: string): boolean => {
-          const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
+          const normalize = (s: string) =>
+            s
+              .toLowerCase()
+              .replace(/[^a-z0-9\s]/g, '')
+              .trim();
           const cleanSub2 = normalize(sub).replace(/[^a-z0-9]/g, '');
           const cleanHead2 = normalize(head).replace(/[^a-z0-9]/g, '');
-          if (cleanSub2 === cleanHead2) return true;
-          const subWords = normalize(sub).split(/\s+/).filter(w => w.length > 2);
+          if (cleanSub2 === cleanHead2) {
+            return true;
+          }
+          const subWords = normalize(sub)
+            .split(/\s+/)
+            .filter((w) => w.length > 2);
           const headWords = new Set(normalize(head).split(/\s+/));
-          if (subWords.length === 0) return false;
-          const overlap = subWords.filter(w => headWords.has(w)).length;
+          if (subWords.length === 0) {
+            return false;
+          }
+          const overlap = subWords.filter((w) => headWords.has(w)).length;
           return overlap / subWords.length >= 0.6;
         };
 
         const updatedLayers = variant.layers.map((layer) => {
-          if (layer.type !== 'text') return layer;
+          if (layer.type !== 'text') {
+            return layer;
+          }
           const name = (layer.name || '').toLowerCase();
           let newText = (layer as any).text;
 
@@ -411,9 +436,16 @@ Return ONLY JSON array of 3 objects with these keys.${variationDirective}`;
             if (rawSub && rawSub.length > 5 && !isTooSimilar(rawSub, assignedHeadline)) {
               newText = rawSub;
             } else {
-              newText = ARCHETYPE_SUBHEADS[primaryArch] || 'Engineered with relentless precision, authentic materials, and uncompromising aesthetic clarity.';
+              newText =
+                ARCHETYPE_SUBHEADS[primaryArch] ||
+                'Engineered with relentless precision, authentic materials, and uncompromising aesthetic clarity.';
             }
-          } else if (name.includes('metric') || name.includes('spec') || name.includes('rating') || name.includes('stat')) {
+          } else if (
+            name.includes('metric') ||
+            name.includes('spec') ||
+            name.includes('rating') ||
+            name.includes('stat')
+          ) {
             newText = copy.metric || ARCHETYPE_SPECS[primaryArch] || newText;
           } else if (name.includes('cta') || name.includes('action') || name.includes('button text')) {
             const cleanCta = (copy.cta || 'EXPLORE NOW').replace(/→/g, '').trim().toUpperCase();
@@ -670,13 +702,12 @@ export async function performanceAgentScore(variants: AgentVariant[]): Promise<A
         const match = scores.find((s: any) => s.id === v.id);
         const baseline = v.performanceScore || (v.kdabScore ? Math.round(v.kdabScore / 2) : 85);
         const blendedScore =
-          typeof match?.score === 'number' && match.score > 0
-            ? Math.round((match.score + baseline) / 2)
-            : baseline;
+          typeof match?.score === 'number' && match.score > 0 ? Math.round((match.score + baseline) / 2) : baseline;
         return {
           ...v,
           performanceScore: blendedScore,
-          performanceReasoning: match?.reasoning || v.performanceReasoning || 'Verified spatial hierarchy and conversion flow.',
+          performanceReasoning:
+            match?.reasoning || v.performanceReasoning || 'Verified spatial hierarchy and conversion flow.',
         };
       })
       .sort((a, b) => (b.performanceScore || 0) - (a.performanceScore || 0));
@@ -690,10 +721,13 @@ export function generateProceduralDrafts(
   intent: string,
   canvasSize: { width: number; height: number },
   brandKit?: import('../types').BrandKit | null,
-  variationSeed?: number
+  variationSeed?: number,
+  strategy?: any
 ): AgentVariant[] {
   const movement = classifyDesignMovement(intent);
   const primaryArchetype = classifyDesignIntent(intent);
+  const matchedStyles = rankStylesForPrompt(intent, 3);
+  const strategyDirections = Array.isArray(strategy?.creativeDirections) ? strategy.creativeDirections : [];
 
   // If a graphic movement is detected, synthesize authentic movement design as primary variant
   let movementVariant: AgentVariant | null = null;
@@ -721,77 +755,48 @@ export function generateProceduralDrafts(
     };
   }
 
-  // Curate compatible alternative archetypes tailored to the primary selection
-  const alternativeMap: Record<string, string[]> = {
-    saas: ['editorial', 'ecommerce', 'education'],
-    cyberpunk: ['event', 'fashion', 'saas'],
-    editorial: ['fashion', 'luxury', 'realEstate'],
-    luxury: ['editorial', 'fashion', 'realEstate'],
-    food: ['africanMarket', 'editorial', 'ecommerce'],
-    africanMarket: ['food', 'event', 'fashion'],
-    fitness: ['ecommerce', 'event', 'fashion'],
-    fashion: ['luxury', 'editorial', 'africanMarket'],
-    realEstate: ['luxury', 'editorial', 'saas'],
-    event: ['cyberpunk', 'africanMarket', 'fitness'],
-    education: ['saas', 'editorial', 'ecommerce'],
-    ecommerce: ['saas', 'fashion', 'luxury'],
-  };
-
-  const pool = ['editorial', 'saas', 'cyberpunk', 'luxury', 'event', 'fitness', 'fashion', 'ecommerce'];
   const rng = variationSeed !== undefined ? mulberry32(variationSeed) : null;
 
-  let selectedArchetypes: string[];
-  const neighbours = (alternativeMap[primaryArchetype] || ['editorial', 'saas', 'fashion']).filter(
-    (a) => a !== primaryArchetype
-  );
-  if (rng) {
-    // Seeded exploration within domain-compatible neighbours so variants stay on-brief.
-    selectedArchetypes = [primaryArchetype, ...seededShuffle(neighbours, rng).slice(0, 2)];
-  } else {
-    selectedArchetypes = [primaryArchetype, ...neighbours].slice(0, 3);
-  }
-
-  // Guarantee 3 unique archetypes
-  while (selectedArchetypes.length < 3) {
-    const candidate = pool.find((a) => !selectedArchetypes.includes(a));
-    if (candidate) selectedArchetypes.push(candidate);
-    else break;
-  }
+  // Keep all 3 procedural layout variants anchored to the user's primary archetype
+  // so layout diversity (Hero Split, Full-Bleed, Glass Card) never swaps the subject
+  // domain to an unrelated archetype (e.g., turning an education prompt into SaaS or architecture).
+  const selectedArchetypes: string[] = [primaryArchetype, primaryArchetype, primaryArchetype];
 
   // 3 Distinct Agency-Grade Graphic Design Composition Styles with photography & scrims
   const frameworks = [
     {
-      build: (arch: string) =>
+      build: (arch: string, effectiveKit?: import('../types').BrandKit | null) =>
         buildHeroSplitComposition({
           archetype: arch,
           width: canvasSize.width,
           height: canvasSize.height,
           prompt: intent,
-          brandKit,
+          brandKit: effectiveKit,
         }),
       styleName: '50/50 Hero Split',
-      rationale: 'Dual-zone balanced editorial layout with high-definition hero photography, category pill, and elevated CTA.',
+      rationale:
+        'Dual-zone balanced editorial layout with high-definition hero photography, category pill, and elevated CTA.',
     },
     {
-      build: (arch: string) =>
+      build: (arch: string, effectiveKit?: import('../types').BrandKit | null) =>
         buildFullBleedAtmosphericComposition({
           archetype: arch,
           width: canvasSize.width,
           height: canvasSize.height,
           prompt: intent,
-          brandKit,
+          brandKit: effectiveKit,
         }),
       styleName: 'Full-Bleed Atmospheric Scrim',
       rationale: 'Cinematic full-canvas photographic poster with 3-stop contrast scrim and dynamic angled badge.',
     },
     {
-      build: (arch: string) =>
+      build: (arch: string, effectiveKit?: import('../types').BrandKit | null) =>
         buildGlassCardComposition({
           archetype: arch,
           width: canvasSize.width,
           height: canvasSize.height,
           prompt: intent,
-          brandKit,
+          brandKit: effectiveKit,
         }),
       styleName: 'Floating Glassmorphism Card',
       rationale: 'Frosted glass container card with inset photography, ambient glow, and refined typography.',
@@ -801,7 +806,46 @@ export function generateProceduralDrafts(
 
   const variants = selectedArchetypes.map((archKey, index) => {
     const framework = orderedFrameworks[index % orderedFrameworks.length];
-    const rawResult = framework.build(archKey);
+    const dirObj = strategyDirections[index];
+    const fallbackStyle = matchedStyles[index % Math.max(1, matchedStyles.length)];
+    const dirName =
+      typeof dirObj === 'object' && dirObj?.name
+        ? dirObj.name
+        : fallbackStyle
+          ? `${fallbackStyle.name} — ${fallbackStyle.tagline}`
+          : archKey.toUpperCase();
+    const dirPalette: string[] =
+      typeof dirObj === 'object' && Array.isArray(dirObj?.palette) && dirObj.palette.length >= 3
+        ? dirObj.palette
+        : fallbackStyle
+          ? [
+              fallbackStyle.palette.primary,
+              fallbackStyle.palette.accent,
+              fallbackStyle.palette.background,
+              fallbackStyle.palette.surface,
+              fallbackStyle.palette.text,
+            ]
+          : [];
+    const dirFonts: string[] =
+      typeof dirObj === 'object' && (dirObj?.headlineFont || dirObj?.bodyFont)
+        ? [dirObj.headlineFont || 'Kreathief023', dirObj.bodyFont || 'Inter']
+        : fallbackStyle
+          ? [fallbackStyle.typography.headlineFont, fallbackStyle.typography.bodyFont]
+          : [];
+
+    const effectiveBrandKit: import('../types').BrandKit | null | undefined =
+      brandKit ||
+      (dirPalette.length > 0 || dirFonts.length > 0
+        ? ({
+            id: `dir_kit_${index}`,
+            name: dirName,
+            colors: dirPalette,
+            fonts: dirFonts,
+            logos: [],
+          } as any)
+        : undefined);
+
+    const rawResult = framework.build(archKey, effectiveBrandKit);
     const polished = polishDesignOutput(rawResult);
     const genome = variationSeed !== undefined ? deriveGenome(variationSeed, index + 1, archKey) : null;
     const baseLayers = polished.layers.map((l, lIdx) => ({
@@ -816,20 +860,20 @@ export function generateProceduralDrafts(
           height: canvasSize.height,
           archetype: archKey,
           prompt: intent,
-          lockFonts: Boolean(brandKit?.fonts?.length),
-          lockColors: Boolean(brandKit?.colors?.length),
+          lockFonts: Boolean(effectiveBrandKit?.fonts?.length),
+          lockColors: Boolean(effectiveBrandKit?.colors?.length),
         })
       : baseLayers;
 
     return {
       id: uuidv4(),
-      themeIdea: `${polished.title} (${archKey.toUpperCase()}) — ${polished.description}${genome ? ` · ${describeGenome(genome)}` : ''}`,
+      themeIdea: `${dirName} (${framework.styleName}) — ${polished.description}${genome ? ` · ${describeGenome(genome)}` : ''}`,
       source: 'procedural' as const,
       layers,
       width: canvasSize.width,
       height: canvasSize.height,
       performanceScore: 88 + index * 4,
-      performanceReasoning: `${framework.styleName}: ${framework.rationale}`,
+      performanceReasoning: `${dirName} · ${framework.styleName}: ${framework.rationale}`,
       criticFeedback: [
         'Verified photographic hero layer and contrast scrim legibility',
         'Checked typography alignment against 4px subpixel grid',
@@ -858,44 +902,119 @@ export function generateProceduralDrafts(
 }
 
 export async function researchAgentStrategy(intent: string, brandKit?: any): Promise<any> {
+  const candidateStyles = rankStylesForPrompt(intent, 8);
+  const topThreeStyles = candidateStyles.slice(0, 3);
+  const defaultCreativeDirections = topThreeStyles.map((style, idx) => ({
+    name: `${style.name} — ${style.tagline}`,
+    styleInspiration: `${style.name} (${style.category}, ${style.era})`,
+    whatUserWantsToSee: `${style.description} Mood: ${style.mood.join(', ')}.`,
+    spatialComposition: `Intentional layout guided by ${style.name}: ${style.tagline}. Clear focal hierarchy with ${style.typography.textTransform} display typography (${style.typography.headlineWeight} weight) and structured negative space.`,
+    aiImageDirection: `Bespoke AI-generated hero visual for "${intent}" rendered in ${style.name} aesthetic (${style.mood.join(', ')}), using color harmony ${style.palette.background}, ${style.palette.primary}, and ${style.palette.accent}.`,
+    headlineFont: idx === 0 ? 'Kreathief023' : style.typography.headlineFont,
+    bodyFont: style.typography.bodyFont,
+    palette: [
+      style.palette.background,
+      style.palette.surface,
+      style.palette.text,
+      style.palette.primary,
+      style.palette.accent,
+    ],
+  }));
+
   // Safe fallback so the pipeline never blocks on the strategy agent.
   const defaultStrategy = {
     designObjective: `Communicate the core message of: ${intent}`,
-    audience: 'General professional audience',
-    coreMetaphor: 'Clean modern clarity',
-    typographyPairing: { heading: 'Space Grotesk', body: 'Inter' },
-    colorPsychology: 'Neutral contemporary palette with a single strong accent color',
+    whatIsCommunicated: intent,
+    userVisionHypothesis: `The user wants a distinctive, studio-grade editable graphic design for "${intent}" featuring bespoke AI-generated imagery and expressive typography tailored to ${topThreeStyles[0]?.name || 'Modern Editorial'}.`,
+    audience: 'Discerning target audience aligned with the subject',
+    whatAudienceShouldFeel:
+      topThreeStyles[0]?.mood?.join(', ') || 'Conviction, intrigue, and immediate visual magnetism',
+    whatAudienceShouldUnderstand: `The concrete value, identity, and details of ${intent}`,
+    desiredAudienceAction: 'Engage immediately with the primary call-to-action',
+    effectiveVisualLanguage: `${topThreeStyles[0]?.name || 'Editorial'} (${topThreeStyles[0]?.tagline || 'High-contrast hierarchy'})`,
+    coreMetaphor: topThreeStyles[0]?.tagline || 'Clean modern clarity',
+    typographyPairing: {
+      heading: topThreeStyles[0]?.typography.headlineFont || 'Space Grotesk',
+      body: topThreeStyles[0]?.typography.bodyFont || 'Inter',
+    },
+    colorPsychology: topThreeStyles[0]
+      ? `${topThreeStyles[0].name} palette (${topThreeStyles[0].mood.join(', ')})`
+      : 'Neutral contemporary palette with a single strong accent color',
     spacingSystem: 'Balanced',
     avoidanceRules: ['Generic stock imagery', 'Overused gradients', 'Clip art icons', 'Comic Sans or Impact'],
-    palettes: [],
-    trends: [],
+    palettes: topThreeStyles.map((s) => [
+      s.palette.background,
+      s.palette.surface,
+      s.palette.text,
+      s.palette.primary,
+      s.palette.accent,
+    ]),
+    trends: topThreeStyles.map((s) => `${s.name}: ${s.tagline}`),
     antiCliches: ['Generic stock imagery', 'Overused gradients', 'Clip art icons', 'Comic Sans or Impact'],
+    creativeDirections: defaultCreativeDirections,
     layers: [],
   };
 
   // Strategy failures must degrade gracefully, never kill the workflow.
   try {
-    // 🤖 Astra: Sanitize and truncate user input to prevent prompt injection and payload bloat
+    // Astra: Sanitize and truncate user input to prevent prompt injection and payload bloat
     const sanitized = intent.trim().substring(0, 1000);
     const brandContext = brandKit
-      ? `The design must respect this brand kit — colors: ${JSON.stringify(
+      ? `The design must respect this brandKit — colors: ${JSON.stringify(
           brandKit.colors || []
         )}, fonts: ${JSON.stringify(brandKit.fonts || {})}.`
       : 'No brand kit is active; propose a fresh direction.';
 
+    const styleAtlasBrief = candidateStyles
+      .map(
+        (s, i) =>
+          `${i + 1}. ${s.name} [${s.id}] (${s.category}, ${s.era}) — "${s.tagline}". Mood: ${s.mood.join(', ')}. Fonts: ${s.typography.headlineFont} + ${s.typography.bodyFont}. Palette: bg ${s.palette.background}, text ${s.palette.text}, primary ${s.palette.primary}, accent ${s.palette.accent}.`
+      )
+      .join('\n');
+
     const data = await callBackendGeminiAPI({
       modelName: 'gemini-2.5-flash',
-      systemInstruction: `You are a World-Class Creative Strategist (ex Pentagram/Wieden+Kennedy). Before any layout is drawn you produce the creative brief that art directors must execute.
-Given a design request, define: the single communication objective, the specific audience, one core visual metaphor (a concrete spatial/typographic/form idea — NOT an image description), a Google-Fonts typography pairing (heading + body that genuinely contrast in character), color psychology direction, a spacing philosophy, 3+ named clichés to actively avoid for this category, 2 candidate palettes (4-5 hex colors each, sophisticated, non-generic), and 1-2 relevant design trends.
+      systemInstruction: `You are a World-Class Creative Strategist and Executive Art Director (ex Pentagram / Wieden+Kennedy / Collins).
+Your job is NOT to pick from a rigid 3-template menu. Instead, deeply analyze the user's prompt to understand WHAT THE USER TRULY WANTS TO SEE — emotionally, culturally, compositionally, and visually.
+
+We maintain an atlas of 65+ design movements and visual paradigms. Here are the top 8 candidate paradigms ranked for this request (you may adopt, fuse, remix, or invent beyond them if the user's vision calls for something even more specific):
+${styleAtlasBrief}
+
+Also available are custom Kreathief display fonts (Kreathief026, Kreathief025, Kreathief024, Kreathief023, Kreathief022, Kreathief021, Kreathief020, Kreathief019, Kreathief018, Kreathief017, Kreathief016, Kreathief015, Kreathief014, Kreathief013, Kreathief012, Kreathief011, Kreathief010, Kreathief009, Kreathief008, Kreathief007, Kreathief006, Kreathief005) alongside Google Fonts (Syne, Space Grotesk, Playfair Display, Cormorant Garamond, Fraunces, Anton, Bebas Neue,Plus Jakarta Sans, Inter, DM Sans, JetBrains Mono).
+
+Given the user's design request, reason from first principles (never rely on canned category formulas):
+1. Answer the 6 core creative problem-solving questions:
+   - \`whatIsCommunicated\`: What is being communicated?
+   - \`audience\`: Who needs to receive the message?
+   - \`whatAudienceShouldFeel\`: What should the audience feel immediately upon seeing the piece?
+   - \`whatAudienceShouldUnderstand\`: What concrete facts, value, or story must the audience understand?
+   - \`desiredAudienceAction\`: What specific action should the audience take?
+   - \`effectiveVisualLanguage\`: What visual language will communicate this most effectively?
+2. Formulate \`userVisionHypothesis\`: what the user is picturing in their mind and what will make them feel "this AI read my mind".
+3. Define \`designObjective\`, \`coreMetaphor\`, \`headingFont\`, \`bodyFont\`, \`colorPsychology\`, \`spacingSystem\`, \`antiCliches\`, \`palettes\`, and \`trends\`.
+4. Invent 3 bespoke \`creativeDirections\` specifically decided for this prompt. Each direction must be a complete, unique creative vision — NOT a generic layout label:
+   - \`name\`: A vivid title for this creative direction
+   - \`styleInspiration\`: Which paradigm(s) from the 65+ style atlas (or bespoke fusion) it draws from
+   - \`whatUserWantsToSee\`: Why this direction fulfills the user's unspoken visual expectation
+   - \`spatialComposition\`: Concrete art direction for layout, focal hierarchy, negative space, and vector accents
+   - \`aiImageDirection\`: Exact art direction for the live AI-generated hero image/cutout so it matches the prompt and aesthetic
+   - \`headlineFont\` & \`bodyFont\`: Intentional font pairing for this specific direction
+   - \`palette\`: 5 hex colors [background, surface, text, primary, accent]
 ${brandContext}
-Be specific and opinionated. No hedging, no generic advice. Return ONLY valid JSON.`,
+Be specific and opinionated. Return ONLY valid JSON.`,
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: {
           type: SchemaType.OBJECT,
           properties: {
             designObjective: { type: SchemaType.STRING },
+            whatIsCommunicated: { type: SchemaType.STRING },
+            userVisionHypothesis: { type: SchemaType.STRING },
             audience: { type: SchemaType.STRING },
+            whatAudienceShouldFeel: { type: SchemaType.STRING },
+            whatAudienceShouldUnderstand: { type: SchemaType.STRING },
+            desiredAudienceAction: { type: SchemaType.STRING },
+            effectiveVisualLanguage: { type: SchemaType.STRING },
             coreMetaphor: { type: SchemaType.STRING },
             headingFont: { type: SchemaType.STRING },
             bodyFont: { type: SchemaType.STRING },
@@ -907,9 +1026,36 @@ Be specific and opinionated. No hedging, no generic advice. Return ONLY valid JS
               items: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
             },
             trends: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
+            creativeDirections: {
+              type: SchemaType.ARRAY,
+              items: {
+                type: SchemaType.OBJECT,
+                properties: {
+                  name: { type: SchemaType.STRING },
+                  styleInspiration: { type: SchemaType.STRING },
+                  whatUserWantsToSee: { type: SchemaType.STRING },
+                  spatialComposition: { type: SchemaType.STRING },
+                  aiImageDirection: { type: SchemaType.STRING },
+                  headlineFont: { type: SchemaType.STRING },
+                  bodyFont: { type: SchemaType.STRING },
+                  palette: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
+                },
+                required: [
+                  'name',
+                  'styleInspiration',
+                  'whatUserWantsToSee',
+                  'spatialComposition',
+                  'aiImageDirection',
+                  'headlineFont',
+                  'bodyFont',
+                  'palette',
+                ],
+              },
+            },
           },
           required: [
             'designObjective',
+            'userVisionHypothesis',
             'audience',
             'coreMetaphor',
             'headingFont',
@@ -918,9 +1064,10 @@ Be specific and opinionated. No hedging, no generic advice. Return ONLY valid JS
             'spacingSystem',
             'antiCliches',
             'palettes',
+            'creativeDirections',
           ],
         },
-        temperature: 0.6,
+        temperature: 0.7,
       },
       contents: [{ role: 'user', parts: [{ text: `Design request: "${sanitized}"` }] }],
     });
@@ -930,9 +1077,20 @@ Be specific and opinionated. No hedging, no generic advice. Return ONLY valid JS
       return defaultStrategy;
     }
 
+    const resolvedDirections =
+      Array.isArray(parsed.creativeDirections) && parsed.creativeDirections.length > 0
+        ? parsed.creativeDirections.slice(0, 3)
+        : defaultCreativeDirections;
+
     return {
       designObjective: parsed.designObjective || defaultStrategy.designObjective,
+      whatIsCommunicated: parsed.whatIsCommunicated || defaultStrategy.whatIsCommunicated,
+      userVisionHypothesis: parsed.userVisionHypothesis || defaultStrategy.userVisionHypothesis,
       audience: parsed.audience || defaultStrategy.audience,
+      whatAudienceShouldFeel: parsed.whatAudienceShouldFeel || defaultStrategy.whatAudienceShouldFeel,
+      whatAudienceShouldUnderstand: parsed.whatAudienceShouldUnderstand || defaultStrategy.whatAudienceShouldUnderstand,
+      desiredAudienceAction: parsed.desiredAudienceAction || defaultStrategy.desiredAudienceAction,
+      effectiveVisualLanguage: parsed.effectiveVisualLanguage || defaultStrategy.effectiveVisualLanguage,
       coreMetaphor: parsed.coreMetaphor,
       typographyPairing: {
         heading: parsed.headingFont || defaultStrategy.typographyPairing.heading,
@@ -940,13 +1098,14 @@ Be specific and opinionated. No hedging, no generic advice. Return ONLY valid JS
       },
       colorPsychology: parsed.colorPsychology || defaultStrategy.colorPsychology,
       spacingSystem: parsed.spacingSystem || defaultStrategy.spacingSystem,
-      palettes: Array.isArray(parsed.palettes) ? parsed.palettes.slice(0, 3) : [],
-      trends: Array.isArray(parsed.trends) ? parsed.trends : [],
+      palettes: Array.isArray(parsed.palettes) ? parsed.palettes.slice(0, 3) : defaultStrategy.palettes,
+      trends: Array.isArray(parsed.trends) ? parsed.trends : defaultStrategy.trends,
       antiCliches: parsed.antiCliches,
+      creativeDirections: resolvedDirections,
       layers: [],
     };
   } catch (err) {
-    log.warn('[AI] Strategy research failed — using design-principles default brief', err);
+    log.warn('[AI] Strategy research failed — using style-atlas dynamic brief', err);
     return defaultStrategy;
   }
 }
@@ -965,11 +1124,7 @@ export async function motionDirectorAgent(
   const isEnergetic = /cyberpunk|party|neon|drop|sport|fitness|bounce|festival/.test(lower);
 
   const baseDuration = isLuxury ? 0.9 : isEnergetic ? 0.45 : 0.65;
-  const defaultEasing: AnimationSettings['easing'] = isLuxury
-    ? 'ease-in-out'
-    : isEnergetic
-      ? 'bounce'
-      : 'ease-out';
+  const defaultEasing: AnimationSettings['easing'] = isLuxury ? 'ease-in-out' : isEnergetic ? 'bounce' : 'ease-out';
 
   return layers.map((layer: Layer, idx: number) => {
     const role = classifyLayerRole(layer, canvasSize.width, canvasSize.height);

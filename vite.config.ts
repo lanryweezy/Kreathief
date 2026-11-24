@@ -52,7 +52,17 @@ const apiProxyPlugin = (env: Record<string, string>) => ({
           try {
             const parsed = JSON.parse(body);
             const { endpoint, body: falBody } = parsed;
+            if (typeof endpoint !== 'string' || !endpoint) {
+              res.statusCode = 400;
+              res.end(JSON.stringify({ error: 'Invalid endpoint' }));
+              return;
+            }
             const targetUrl = endpoint.startsWith('http') ? endpoint : `https://fal.run/${endpoint}`;
+            if (!targetUrl.startsWith('https://fal.run/') && !targetUrl.startsWith('https://queue.fal.run/')) {
+              res.statusCode = 403;
+              res.end(JSON.stringify({ error: 'Endpoint host not allowed' }));
+              return;
+            }
             const response = await fetch(targetUrl, {
               method: 'POST',
               headers: {
@@ -75,6 +85,11 @@ const apiProxyPlugin = (env: Record<string, string>) => ({
       if (req.url?.startsWith('/api/')) {
         const url = new URL(req.url, 'http://localhost:5173');
         const endpoint = url.pathname.replace('/api/', '').split('?')[0];
+        if (!/^[a-zA-Z0-9_-]+$/.test(endpoint)) {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ error: 'Invalid API endpoint' }));
+          return;
+        }
         try {
           const mod = await server.ssrLoadModule(`/api/${endpoint}.ts`);
           if (mod && mod.default) {
@@ -145,19 +160,11 @@ export default defineConfig(({ mode }) => {
               },
             },
             {
-              urlPattern: /\/api\//i,
-              handler: 'NetworkFirst',
-              options: {
-                cacheName: 'api-cache',
-                expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 },
-              },
-            },
-            {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'google-fonts-cache',
-                expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 * 365 },
               },
             },
             {
@@ -165,7 +172,7 @@ export default defineConfig(({ mode }) => {
               handler: 'CacheFirst',
               options: {
                 cacheName: 'gstatic-fonts-cache',
-                expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 365 },
               },
             },
           ],
@@ -185,12 +192,11 @@ export default defineConfig(({ mode }) => {
             'vendor-react': ['react', 'react-dom', 'react-router-dom'],
             'vendor-ui': ['framer-motion', 'zustand', 'zod'],
             'vendor-ai': ['@google/generative-ai'],
-            'vendor-pdf': ['jspdf', 'pdf-lib', 'ag-psd'],
-            'vendor-ml': ['@xenova/transformers'],
-            'vendor-vector': ['paper', 'imagetracerjs'],
+            'vendor-vector': ['paper', 'paper/dist/paper-core', 'imagetracerjs'],
             'vendor-canvas': ['html2canvas', 'jszip'],
             'vendor-sentry': ['@sentry/react'],
             'vendor-supabase': ['@supabase/supabase-js'],
+            'vendor-font': ['opentype.js'],
           },
         },
         onwarn(warning, warn) {

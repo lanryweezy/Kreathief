@@ -1,4 +1,3 @@
-import { TextEffectsPanel } from './panels/TextEffectsPanel';
 import React from 'react';
 import { motion } from 'framer-motion';
 import { NavTab, TextLayer, AnimationSettings } from '../types';
@@ -7,9 +6,12 @@ import { useShallow } from 'zustand/react/shallow';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Icons } from '../constants';
 
-import TemplatesPanel from './panels/TemplatesPanel';
-import BrandPanel from './panels/BrandPanel';
-import { ElementsPanel } from './panels/ElementsPanel';
+const TextEffectsPanel = React.lazy(() =>
+  import('./panels/TextEffectsPanel').then((m) => ({ default: m.TextEffectsPanel }))
+);
+const TemplatesPanel = React.lazy(() => import('./panels/TemplatesPanel'));
+const BrandPanel = React.lazy(() => import('./panels/BrandPanel'));
+const ElementsPanel = React.lazy(() => import('./panels/ElementsPanel').then((m) => ({ default: m.ElementsPanel })));
 
 const LayersPanel = React.lazy(() => import('./panels/LayersPanel'));
 const DrawPanel = React.lazy(() => import('./panels/DrawPanel'));
@@ -24,21 +26,7 @@ const AccessibilityPanel = React.lazy(() =>
   import('./panels/AccessibilityPanel').then((m) => ({ default: m.AccessibilityPanel }))
 );
 const MockupPanel = React.lazy(() => import('./panels/MockupPanel').then((m) => ({ default: m.MockupPanel })));
-const WebsitePanel = React.lazy(() => import('./panels/WebsitePanel'));
-const SlidesPanel = React.lazy(() => import('./panels/SlidesPanel'));
-const CarouselPanel = React.lazy(() => import('./panels/CarouselPanel').then((m) => ({ default: m.CarouselPanel })));
-const DocumentPanel = React.lazy(() => import('./panels/DocumentPanel').then((m) => ({ default: m.DocumentPanel })));
-const MagicImagePanel = React.lazy(() =>
-  import('./panels/MagicImagePanel').then((m) => ({ default: m.MagicImagePanel }))
-);
 const TextAgentPanel = React.lazy(() => import('./panels/TextAgentPanel').then((m) => ({ default: m.TextAgentPanel })));
-const VideoAgentPanel = React.lazy(() =>
-  import('./panels/VideoAgentPanel').then((m) => ({ default: m.VideoAgentPanel }))
-);
-const CampaignPanel = React.lazy(() => import('./panels/CampaignPanel').then((m) => ({ default: m.CampaignPanel })));
-const PrototypingPanel = React.lazy(() =>
-  import('./panels/PrototypingPanel').then((m) => ({ default: m.PrototypingPanel }))
-);
 
 import { ListSkeleton, GridSkeleton, CardSkeleton } from './Skeleton';
 
@@ -92,7 +80,6 @@ export const SidePanel = React.memo(
     const {
       activeArtboardId,
       activeTab,
-      _selectedLayerIds,
       updateLayer,
       setPenMode,
       brushColor,
@@ -116,7 +103,6 @@ export const SidePanel = React.memo(
       useShallow((state) => ({
         activeArtboardId: state.activeArtboardId,
         activeTab: state.activeTab,
-        _selectedLayerIds: state.selectedLayerIds,
         updateLayer: state.updateLayer,
         setPenMode: state.setPenMode,
         brushColor: state.brushColor,
@@ -139,7 +125,7 @@ export const SidePanel = React.memo(
       }))
     );
 
-    const selectedLayerIds = _selectedLayerIds || [];
+    const selectedLayerIds = useStore((state) => state.selectedLayerIds) || [];
 
     const activeArtboard = useStore((state) => state.artboards.find((a: any) => a.id === activeArtboardId));
     const layers = activeArtboard?.layers || [];
@@ -150,18 +136,10 @@ export const SidePanel = React.memo(
     const selectedTextLayer = selectedLayer?.type === 'text' ? (selectedLayer as TextLayer) : null;
 
     React.useEffect(() => {
-      const handleOpenMagicImage = () => useStore.getState().setActiveTab(NavTab.MAGIC_IMAGE);
       const handleOpenTextAgent = () => useStore.getState().setActiveTab(NavTab.TEXT_AGENT);
-      const handleOpenVideoAgent = () => useStore.getState().setActiveTab(NavTab.VIDEO_AGENT);
-
-      document.addEventListener('open-magic-image', handleOpenMagicImage);
       document.addEventListener('open-text-agent', handleOpenTextAgent);
-      document.addEventListener('open-video-agent', handleOpenVideoAgent);
-
       return () => {
-        document.removeEventListener('open-magic-image', handleOpenMagicImage);
         document.removeEventListener('open-text-agent', handleOpenTextAgent);
-        document.removeEventListener('open-video-agent', handleOpenVideoAgent);
       };
     }, []);
 
@@ -236,7 +214,6 @@ export const SidePanel = React.memo(
               )}
 
               {activeTab === NavTab.BRAND && <BrandPanel />}
-              {activeTab === NavTab.PROTOTYPE && <PrototypingPanel />}
               {activeTab === NavTab.COMPONENTS && <ComponentsPanel />}
 
               {activeTab === NavTab.DRAW && (
@@ -268,21 +245,6 @@ export const SidePanel = React.memo(
               {activeTab === NavTab.MOTION && <MotionPanel onPreviewMotion={onPreviewMotion} />}
 
               {activeTab === NavTab.ACCESSIBILITY && <AccessibilityPanel />}
-
-              {activeTab === NavTab.WEBSITE && <WebsitePanel />}
-
-              {activeTab === NavTab.SLIDES && <SlidesPanel />}
-
-              {activeTab === NavTab.CAROUSEL && <CarouselPanel />}
-
-              {activeTab === NavTab.DOCUMENT && <DocumentPanel />}
-
-              {(activeTab === NavTab.MAGIC_IMAGE || activeTab === NavTab.VECTORIZER) && (
-                <MagicImagePanel selectedLayer={selectedLayer?.type === 'image' ? (selectedLayer as any) : undefined} />
-              )}
-
-              {activeTab === NavTab.VIDEO_AGENT && <VideoAgentPanel />}
-              {activeTab === NavTab.CAMPAIGN && <CampaignPanel />}
 
               {activeTab === NavTab.TEXT_AGENT && (
                 <TextAgentPanel selectedLayer={selectedLayer?.type === 'text' ? (selectedLayer as any) : undefined} />

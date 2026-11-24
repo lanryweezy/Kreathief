@@ -50,11 +50,7 @@ export interface DesignLintReport {
  * Finds the effective background color underneath a specific layer.
  * Looks for overlapping shapes immediately beneath the layer; falls back to canvas background.
  */
-export function getEffectiveBackgroundColor(
-  layer: Layer,
-  allLayers: Layer[],
-  canvasBg: string
-): string {
+export function getEffectiveBackgroundColor(layer: Layer, allLayers: Layer[], canvasBg: string): string {
   const layerIndex = allLayers.findIndex((l) => l.id === layer.id);
   const lx = layer.x;
   const ly = layer.y;
@@ -66,7 +62,9 @@ export function getEffectiveBackgroundColor(
   // Search downwards through layers below this layer
   for (let i = layerIndex - 1; i >= 0; i--) {
     const candidate = allLayers[i];
-    if (!candidate || !candidate.visible || candidate.opacity === 0) continue;
+    if (!candidate || !candidate.visible || candidate.opacity === 0) {
+      continue;
+    }
 
     const cx = candidate.x;
     const cy = candidate.y;
@@ -74,15 +72,16 @@ export function getEffectiveBackgroundColor(
     const ch = (candidate as any).height || 0;
 
     // Check if the center of our layer falls inside the candidate's bounds
-    const containsCenter =
-      centerX >= cx &&
-      centerX <= cx + cw &&
-      centerY >= cy &&
-      centerY <= cy + ch;
+    const containsCenter = centerX >= cx && centerX <= cx + cw && centerY >= cy && centerY <= cy + ch;
 
     if (containsCenter) {
-      if (candidate.type === 'rectangle' || candidate.type === 'circle') {
-        const color = (candidate as ShapeLayer).color;
+      if (
+        candidate.type !== 'text' &&
+        candidate.type !== 'image' &&
+        candidate.type !== 'group' &&
+        candidate.type !== 'adjustment'
+      ) {
+        const color = (candidate as any).fill || (candidate as ShapeLayer).color;
         if (color && typeof color === 'string' && color.startsWith('#')) {
           return color;
         }
@@ -96,10 +95,7 @@ export function getEffectiveBackgroundColor(
 /**
  * Executes a full deterministic lint audit on an Artboard.
  */
-export function lintArtboardDesign(
-  artboard: Artboard,
-  canvasBg: string = '#090a15'
-): DesignLintReport {
+export function lintArtboardDesign(artboard: Artboard, canvasBg: string = '#090a15'): DesignLintReport {
   const issues: DesignLintIssue[] = [];
   const layers = artboard.layers || [];
   const W = artboard.width || 1080;
@@ -121,7 +117,9 @@ export function lintArtboardDesign(
   }
 
   for (const layer of layers) {
-    if (layer.visible === false) continue;
+    if (layer.visible === false) {
+      continue;
+    }
 
     const lw = (layer as any).width || 0;
     const lh = (layer as any).height || 0;
@@ -284,9 +282,13 @@ export function lintArtboardDesign(
   // Calculate Health Score (100 base, deducted by severity)
   let penalty = 0;
   for (const iss of issues) {
-    if (iss.severity === 'error') penalty += 15;
-    else if (iss.severity === 'warning') penalty += 5;
-    else penalty += 2;
+    if (iss.severity === 'error') {
+      penalty += 15;
+    } else if (iss.severity === 'warning') {
+      penalty += 5;
+    } else {
+      penalty += 2;
+    }
   }
   const score = Math.max(0, Math.min(100, 100 - penalty));
 
@@ -308,12 +310,14 @@ export function lintArtboardDesign(
  * Applies a single surgical 1-click fix to an Artboard.
  */
 export function applyLintAutoFix(artboard: Artboard, issue: DesignLintIssue): Artboard {
-  if (!issue.autoFix) return artboard;
+  if (!issue.autoFix) {
+    return artboard;
+  }
   const patch = issue.autoFix.patch;
 
   return {
     ...artboard,
-    layers: artboard.layers.map((l) => (l.id === issue.layerId ? { ...l, ...patch } as unknown as Layer : l)),
+    layers: artboard.layers.map((l) => (l.id === issue.layerId ? ({ ...l, ...patch } as unknown as Layer) : l)),
   };
 }
 
@@ -334,10 +338,259 @@ export function applyAllLintAutoFixes(artboard: Artboard, issues: DesignLintIssu
     ...artboard,
     layers: artboard.layers.map((l) => {
       const patch = patchesByLayerId.get(l.id);
-      return patch ? { ...l, ...patch } as unknown as Layer : l;
+      return patch ? ({ ...l, ...patch } as unknown as Layer) : l;
     }),
   };
 }
 
 /** Alias for lintArtboardDesign */
 export const lintCanvasDesign = lintArtboardDesign;
+
+export type CanvasQAIssueType = 'bounds_clipping' | 'wcag_contrast' | 'text_overlap' | 'degenerate_size';
+
+export interface CanvasQAIssue {
+  id: string;
+  layerId: string;
+  layerName: string;
+  type: CanvasQAIssueType;
+  severity: 'error' | 'warning';
+  message: string;
+  autoFix?: {
+    layerId: string;
+    patch: Record<string, any>;
+    reason: string;
+  };
+}
+
+export interface CanvasQAReport {
+  score: number;
+  passed: boolean;
+  issues: CanvasQAIssue[];
+  autoFixes: Array<{
+    layerId: string;
+    patch: Record<string, any>;
+    reason: string;
+  }>;
+  checkedLayerCount: number;
+  latencyMs: number;
+}
+
+function parseHexTriplet(hex?: string | null): [number, number, number] | null {
+  if (!hex || typeof hex !== 'string') {
+    return null;
+  }
+  const clean = hex.trim().replace(/^#/, '');
+  if (/^[0-9a-f]{3}$/i.test(clean)) {
+    return [parseInt(clean[0] + clean[0], 16), parseInt(clean[1] + clean[1], 16), parseInt(clean[2] + clean[2], 16)];
+  }
+  if (/^[0-9a-f]{6}$/i.test(clean)) {
+    return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
+  }
+  return null;
+}
+
+function luminanceFromRgb([r, g, b]: [number, number, number]): number {
+  const [rs, gs, bs] = [r, g, b].map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
+}
+
+/**
+ * Computes WCAG 2.1 contrast ratio between two hex colors (1.0 to 21.0).
+ */
+export function computeWcagContrastRatio(fgHex: string, bgHex: string): number | null {
+  const fg = parseHexTriplet(fgHex);
+  const bg = parseHexTriplet(bgHex);
+  if (!fg || !bg) {
+    return null;
+  }
+  const l1 = luminanceFromRgb(fg);
+  const l2 = luminanceFromRgb(bg);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return Number(((lighter + 0.05) / (darker + 0.05)).toFixed(2));
+}
+
+function chooseAccessibleTextColor(bgHex: string): string {
+  const whiteRatio = computeWcagContrastRatio('#ffffff', bgHex) ?? 1;
+  const darkRatio = computeWcagContrastRatio('#0f172a', bgHex) ?? 1;
+  return whiteRatio >= darkRatio ? '#ffffff' : '#0f172a';
+}
+
+function computeLayerOverlapFraction(a: Layer, b: Layer): number {
+  const ax1 = a.x || 0;
+  const ay1 = a.y || 0;
+  const ax2 = ax1 + Math.max(1, a.width || 1);
+  const ay2 = ay1 + Math.max(1, a.height || 1);
+
+  const bx1 = b.x || 0;
+  const by1 = b.y || 0;
+  const bx2 = bx1 + Math.max(1, b.width || 1);
+  const by2 = by1 + Math.max(1, b.height || 1);
+
+  const ix = Math.max(0, Math.min(ax2, bx2) - Math.max(ax1, bx1));
+  const iy = Math.max(0, Math.min(ay2, by2) - Math.max(ay1, by1));
+  const interArea = ix * iy;
+  if (interArea <= 0) {
+    return 0;
+  }
+
+  const minArea = Math.min((ax2 - ax1) * (ay2 - ay1), (bx2 - bx1) * (by2 - by1));
+  return interArea / Math.max(1, minArea);
+}
+
+/**
+ * Deterministic sub-5ms Closed-Loop QA Linter for post-mutation validation in agenticCopilot.
+ * Checks bounds clipping, degenerate dimensions, WCAG text contrast, and text-on-text overlap.
+ */
+export function lintCanvasMutations(artboard: Artboard, mutatedLayerIds?: string[]): CanvasQAReport {
+  const start = performance.now();
+  const issues: CanvasQAIssue[] = [];
+  const autoFixes: Array<{ layerId: string; patch: Record<string, any>; reason: string }> = [];
+
+  const targetSet = mutatedLayerIds && mutatedLayerIds.length > 0 ? new Set(mutatedLayerIds) : null;
+  const visibleLayers = (artboard.layers || []).filter((l) => l.visible !== false);
+  const layersToCheck = targetSet ? visibleLayers.filter((l) => targetSet.has(l.id)) : visibleLayers;
+
+  const cw = artboard.width || 1080;
+  const ch = artboard.height || 1080;
+  const SAFE_MARGIN = 16;
+
+  for (const layer of layersToCheck) {
+    const isFullBleedBg = (layer.width || 0) >= cw * 0.9 && (layer.height || 0) >= ch * 0.9 && layer.type !== 'text';
+
+    // 1. Degenerate dimensions check
+    if ((layer.width || 0) < 4 || (layer.height || 0) < 4) {
+      const patch = {
+        width: Math.max(40, layer.width || 40),
+        height: Math.max(40, layer.height || 40),
+      };
+      const fix = { layerId: layer.id, patch, reason: 'Restored non-degenerate layer dimensions' };
+      issues.push({
+        id: `qa-size-${layer.id}`,
+        layerId: layer.id,
+        layerName: layer.name || layer.id,
+        type: 'degenerate_size',
+        severity: 'error',
+        message: `Layer "${layer.name || layer.id}" has degenerate dimensions (${layer.width}x${layer.height}).`,
+        autoFix: fix,
+      });
+      autoFixes.push(fix);
+    }
+
+    // 2. Bounds clipping check (non-background layers)
+    if (!isFullBleedBg) {
+      const lx = layer.x ?? 0;
+      const ly = layer.y ?? 0;
+      const lw = Math.min(layer.width || 100, cw - SAFE_MARGIN * 2);
+      const lh = Math.min(layer.height || 40, ch - SAFE_MARGIN * 2);
+
+      if (lx < 0 || ly < 0 || lx + (layer.width || 0) > cw || ly + (layer.height || 0) > ch) {
+        const clampedX = Math.max(SAFE_MARGIN, Math.min(lx, Math.max(SAFE_MARGIN, cw - lw - SAFE_MARGIN)));
+        const clampedY = Math.max(SAFE_MARGIN, Math.min(ly, Math.max(SAFE_MARGIN, ch - lh - SAFE_MARGIN)));
+        const patch: Record<string, any> = { x: Math.round(clampedX), y: Math.round(clampedY) };
+        if ((layer.width || 0) > cw - SAFE_MARGIN * 2) {
+          patch.width = Math.round(lw);
+        }
+        const fix = {
+          layerId: layer.id,
+          patch,
+          reason: 'Clamped layer back inside safe artboard bounds',
+        };
+        issues.push({
+          id: `qa-bounds-${layer.id}`,
+          layerId: layer.id,
+          layerName: layer.name || layer.id,
+          type: 'bounds_clipping',
+          severity: 'error',
+          message: `Layer "${layer.name || layer.id}" overflows artboard boundaries (${cw}x${ch}).`,
+          autoFix: fix,
+        });
+        autoFixes.push(fix);
+      }
+    }
+
+    // 3. WCAG contrast check for text layers
+    if (layer.type === 'text') {
+      const textLayer = layer as TextLayer;
+      const fgHex = textLayer.color || '#000000';
+      const bgHex = getEffectiveBackgroundColor(
+        textLayer,
+        artboard.layers || [],
+        artboard.backgroundColor || '#ffffff'
+      );
+      const ratio = computeWcagContrastRatio(fgHex, bgHex);
+      const minRequired = (textLayer.fontSize || 16) >= 24 ? 3.0 : 4.5;
+
+      if (ratio !== null && ratio < minRequired) {
+        const recommendedColor = chooseAccessibleTextColor(bgHex);
+        const fix = {
+          layerId: textLayer.id,
+          patch: { color: recommendedColor },
+          reason: `Improved text contrast from ${ratio}:1 to WCAG AA on ${bgHex}`,
+        };
+        issues.push({
+          id: `qa-wcag-${textLayer.id}`,
+          layerId: textLayer.id,
+          layerName: textLayer.name || textLayer.id,
+          type: 'wcag_contrast',
+          severity: 'error',
+          message: `Text "${textLayer.name || textLayer.id}" has low WCAG contrast (${ratio}:1 < ${minRequired}:1) against ${bgHex}.`,
+          autoFix: fix,
+        });
+        autoFixes.push(fix);
+      }
+    }
+  }
+
+  // 4. Text-on-text overlap check
+  const textLayers = visibleLayers.filter((l) => l.type === 'text');
+  for (let i = 0; i < textLayers.length; i++) {
+    for (let j = i + 1; j < textLayers.length; j++) {
+      const a = textLayers[i];
+      const b = textLayers[j];
+      if (targetSet && !targetSet.has(a.id) && !targetSet.has(b.id)) {
+        continue;
+      }
+      const overlap = computeLayerOverlapFraction(a, b);
+      if (overlap > 0.35) {
+        const mover = targetSet && targetSet.has(a.id) && !targetSet.has(b.id) ? a : b;
+        const anchor = mover.id === a.id ? b : a;
+        const proposedY = Math.min(
+          Math.max(SAFE_MARGIN, Math.round((anchor.y || 0) + (anchor.height || 40) + 16)),
+          Math.max(SAFE_MARGIN, ch - (mover.height || 40) - SAFE_MARGIN)
+        );
+        const fix = {
+          layerId: mover.id,
+          patch: { y: proposedY },
+          reason: `Resolved ${Math.round(overlap * 100)}% text overlap with "${anchor.name || anchor.id}"`,
+        };
+        issues.push({
+          id: `qa-overlap-${a.id}-${b.id}`,
+          layerId: mover.id,
+          layerName: mover.name || mover.id,
+          type: 'text_overlap',
+          severity: 'warning',
+          message: `Text layers "${a.name || a.id}" and "${b.name || b.id}" overlap by ${Math.round(overlap * 100)}%.`,
+          autoFix: fix,
+        });
+        autoFixes.push(fix);
+      }
+    }
+  }
+
+  const errorCount = issues.filter((i) => i.severity === 'error').length;
+  const warningCount = issues.filter((i) => i.severity === 'warning').length;
+  const score = Math.max(0, 100 - errorCount * 20 - warningCount * 10);
+
+  return {
+    score,
+    passed: errorCount === 0,
+    issues,
+    autoFixes,
+    checkedLayerCount: layersToCheck.length,
+    latencyMs: Math.round(performance.now() - start),
+  };
+}

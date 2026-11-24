@@ -203,18 +203,23 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
       set({ user, credits: user.credits });
     } else if (user && !user.isGuest && user.id !== 'guest') {
       set({ user });
-      import('../../lib/supabase/client').then(({ db }) => {
-        (db as any).from('user_subscriptions')
-          .select('ai_credits_balance')
-          .eq('user_id', user.id)
-          .maybeSingle()
-          .then(({ data }: any) => {
-            if (data && data.ai_credits_balance !== undefined) {
-              set({ credits: data.ai_credits_balance });
-              try { localStorage.setItem('kreathief_credits', String(data.ai_credits_balance)); } catch {}
-            }
-          });
-      }).catch(() => {});
+      import('../../lib/supabase/client')
+        .then(({ db }) => {
+          (db as any)
+            .from('user_subscriptions')
+            .select('ai_credits_balance')
+            .eq('user_id', user.id)
+            .maybeSingle()
+            .then(({ data }: any) => {
+              if (data && data.ai_credits_balance !== undefined) {
+                set({ credits: data.ai_credits_balance });
+                try {
+                  localStorage.setItem('kreathief_credits', String(data.ai_credits_balance));
+                } catch {}
+              }
+            });
+        })
+        .catch(() => {});
     } else {
       set({ user });
     }
@@ -296,7 +301,9 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
   setShowProfileModal: (show) => set({ showProfileModal: show }),
   setShowPricingModal: (showPricingModal) => set({ showPricingModal }),
   setCredits: (credits) => {
-    try { localStorage.setItem('kreathief_credits', String(credits)); } catch {}
+    try {
+      localStorage.setItem('kreathief_credits', String(credits));
+    } catch {}
     set({ credits });
   },
   deductCredit: (amount = 1) => {
@@ -307,18 +314,12 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
       return false;
     }
     const nextCredits = current - amount;
-    try { localStorage.setItem('kreathief_credits', String(nextCredits)); } catch {}
+    try {
+      localStorage.setItem('kreathief_credits', String(nextCredits));
+    } catch {}
     set({ credits: nextCredits });
 
-    const user = get().user;
-    if (user && !user.isGuest && user.id !== 'guest') {
-      import('../../lib/supabase/client').then(({ db }) => {
-        (db as any).from('user_subscriptions')
-          .update({ ai_credits_balance: nextCredits })
-          .eq('user_id', user.id)
-          .then();
-      }).catch(() => {});
-    }
+    // Authoritative credit balance mutations happen server-side via api/_credits.ts
     return true;
   },
   setShowPresentation: (show) => set({ showPresentation: show }),

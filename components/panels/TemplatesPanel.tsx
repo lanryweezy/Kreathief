@@ -12,10 +12,7 @@ import { TemplatePreview } from '../TemplatePreview';
 import { SmartTemplatesPanel } from './SmartTemplatesPanel';
 import { smartTemplateService } from '../../services/smartTemplateService';
 import { createProjectFromTemplate } from '../../data/templates';
-import {
-  generateStyleTemplates,
-  type StyleTemplate,
-} from '../../services/styleTemplateGenerator';
+import { generateStyleTemplates, type StyleTemplate } from '../../services/styleTemplateGenerator';
 import {
   STYLE_CATEGORIES,
   getAllStyles,
@@ -417,8 +414,22 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                             containerHeight={180}
                             className="w-full h-full"
                           />
-                          <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors" />
-                          <div className="absolute bottom-0 left-0 right-0 p-3 bg-black/60 backdrop-blur-sm flex items-center justify-between">
+                          <div className="absolute inset-0 bg-black/15 group-hover:bg-transparent transition-colors" />
+                          <div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none">
+                            {tmpl.id.startsWith('flagship_') ? (
+                              <span className="px-1.5 py-0.5 rounded bg-brand-600/90 text-[8px] font-black uppercase tracking-wider text-white shadow">
+                                STUDIO
+                              </span>
+                            ) : (
+                              <span />
+                            )}
+                            {(tmpl.state?.artboards?.length || 1) > 1 && (
+                              <span className="px-1.5 py-0.5 rounded bg-black/80 border border-white/20 text-[8px] font-black uppercase tracking-wider text-amber-300 shadow">
+                                {tmpl.state.artboards?.length} SLIDES
+                              </span>
+                            )}
+                          </div>
+                          <div className="absolute bottom-0 left-0 right-0 p-3 bg-black/65 backdrop-blur-sm flex items-center justify-between">
                             <span className="font-semibold text-xs text-white truncate">{tmpl.name}</span>
                             <span className="text-[9px] text-gray-400">
                               {tmpl.size.width}×{tmpl.size.height}
@@ -445,7 +456,11 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Canvas Format</span>
                   <span className="text-[9px] text-brand-400 font-mono">
-                    {styleFormat === 'instagram' ? '1080×1080 (Square)' : styleFormat === 'story' ? '1080×1920 (Story/Reel)' : '1920×1080 (Slide)'}
+                    {styleFormat === 'instagram'
+                      ? '1080×1080 (Square)'
+                      : styleFormat === 'story'
+                        ? '1080×1920 (Story/Reel)'
+                        : '1920×1080 (Slide)'}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-1 p-0.5 bg-black/30 rounded-xl border border-white/5 text-[10px] font-bold">
@@ -471,7 +486,9 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
 
               {/* Movement / Category Filter Chips */}
               <div>
-                <span className="text-[10px] font-black text-gray-400 uppercase tracking-wider block mb-1.5">Movement Category</span>
+                <span className="text-[10px] font-black text-gray-400 uppercase tracking-wider block mb-1.5">
+                  Movement Category
+                </span>
                 <div className="flex gap-1.5 overflow-x-auto custom-scrollbar pb-1 text-[10px] font-bold">
                   <button
                     onClick={() => setStyleCategory('all')}
@@ -589,7 +606,10 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                                         />
                                         <div
                                           className="w-2/5 h-1/2 rounded absolute top-2 right-1"
-                                          style={{ backgroundColor: style.palette.surface, border: `1px solid ${style.palette.accent}` }}
+                                          style={{
+                                            backgroundColor: style.palette.surface,
+                                            border: `1px solid ${style.palette.accent}`,
+                                          }}
                                         />
                                         <div
                                           className="w-1/3 h-1 rounded absolute bottom-2 right-1.5"
@@ -667,8 +687,15 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                           y: 0,
                           width: tmpl.size.width,
                           height: tmpl.size.height,
-                          backgroundColor: (stateWithVars as any).canvasBackgroundColor || tmpl.state?.canvasBackgroundColor || '#ffffff',
-                          layers: (stateWithVars as any).layers || (baseProject as any).artboards?.[0]?.layers || (baseProject as any).layers || [],
+                          backgroundColor:
+                            (stateWithVars as any).canvasBackgroundColor ||
+                            tmpl.state?.canvasBackgroundColor ||
+                            '#ffffff',
+                          layers:
+                            (stateWithVars as any).layers ||
+                            (baseProject as any).artboards?.[0]?.layers ||
+                            (baseProject as any).layers ||
+                            [],
                           isLocked: false,
                           isVisible: true,
                           opacity: 1,

@@ -10,22 +10,20 @@
  * Generation is conditioned on a GenerationContext (prompt + brand kit + style reference +
  * campaign goal + canvas size), never a bare prompt, so new inputs don't touch call sites.
  */
-import { IMAGE_GEN_MODELS, getImageModel, supportsReferenceImage, buildSizePayload, getVectorTraceFallbackModel } from '../config/imageModels';
+import {
+  IMAGE_GEN_MODELS,
+  getImageModel,
+  supportsReferenceImage,
+  buildSizePayload,
+  getVectorTraceFallbackModel,
+} from '../config/imageModels';
 import { aiModelsService } from './aiModelsService';
-import { vectorizerService } from './vectorizerService';
 import { analyticsService } from './analyticsService';
 import * as geminiService from './geminiService';
-import {
-  AspectRatio,
-  GenerationQuality,
-  GenerationContext,
-  ReferenceAppliedMode,
-  StyleReference,
-} from '../types';
+import { AspectRatio, GenerationQuality, GenerationContext, ReferenceAppliedMode, StyleReference } from '../types';
 import { log } from '../utils/log';
 
-const svgToDataUrl = (svg: string): string =>
-  `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+const svgToDataUrl = (svg: string): string => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
 
 // Turns a brand kit into a prompt suffix so generations stay on-brand (opt-in).
 // Internal: callers compose through composeGenerationPrompt so no site can forget a context field.
@@ -123,6 +121,22 @@ export const buildStyleReferenceSuffix = (styleReference?: StyleReference | null
     }
   }
 
+  if (s.subjectBox?.description) {
+    clauses.push(
+      `focal subject box (x:${s.subjectBox.x.toFixed(2)}, y:${s.subjectBox.y.toFixed(2)}, w:${s.subjectBox.width.toFixed(2)}, h:${s.subjectBox.height.toFixed(2)}): ${s.subjectBox.description}`
+    );
+  }
+  if (Array.isArray(s.textBlocks) && s.textBlocks.length > 0) {
+    const blocksSummary = s.textBlocks
+      .slice(0, 6)
+      .map(
+        (b) =>
+          `"${b.text}" at (x:${b.x.toFixed(2)}, y:${b.y.toFixed(2)}, w:${b.width.toFixed(2)}, h:${b.height.toFixed(2)}, color:${b.color || 'auto'})`
+      )
+      .join(' | ');
+    clauses.push(`OCR layout anchors: ${blocksSummary}`);
+  }
+
   if (clauses.length === 0) {
     return '';
   }
@@ -177,10 +191,7 @@ export interface GenerateImageOptions {
   onReferenceApplied?: (mode: ReferenceAppliedMode) => void;
 }
 
-export function generateProceduralArtwork(
-  prompt: string,
-  options: GenerateImageOptions = {}
-): string {
+export function generateProceduralArtwork(prompt: string, options: GenerateImageOptions = {}): string {
   const { aspectRatio = AspectRatio.SQUARE, styleReference } = options;
   const lower = prompt.toLowerCase();
 
@@ -231,7 +242,12 @@ export function generateProceduralArtwork(
     c3 = '#fbbf24';
     c4 = '#451a03';
     glow = '#fde047';
-  } else if (lower.includes('minimal') || lower.includes('dark') || lower.includes('space') || lower.includes('galaxy')) {
+  } else if (
+    lower.includes('minimal') ||
+    lower.includes('dark') ||
+    lower.includes('space') ||
+    lower.includes('galaxy')
+  ) {
     c1 = '#6366f1';
     c2 = '#a855f7';
     c3 = '#3b82f6';
@@ -239,7 +255,10 @@ export function generateProceduralArtwork(
     glow = '#818cf8';
   }
 
-  const titleSnippet = prompt.trim().slice(0, 40).replace(/["<>&]/g, '');
+  const titleSnippet = prompt
+    .trim()
+    .slice(0, 40)
+    .replace(/["<>&]/g, '');
 
   const svg = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
@@ -348,7 +367,13 @@ export async function generateImageWithModel(prompt: string, options: GenerateIm
           buildSizePayload(traceModel, aspectRatio, 'generate')
         );
         if (rasterUrl) {
-          const traced = await vectorizerService.traceImage(rasterUrl, { numberofcolors: 8, ltres: 0.5, qtres: 0.5, pathomit: 4 });
+          const { vectorizerService } = await import('./vectorizerService');
+          const traced = await vectorizerService.traceImage(rasterUrl, {
+            numberofcolors: 8,
+            ltres: 0.5,
+            qtres: 0.5,
+            pathomit: 4,
+          });
           if (traced && traced.includes('<svg')) {
             log.info('[imageGenService] Delivered vector via raster->trace fallback', { via: traceModel.id });
             return svgToDataUrl(traced);
@@ -393,15 +418,11 @@ export async function generateImageWithModel(prompt: string, options: GenerateIm
 
   if (model?.falEndpoint) {
     try {
-      const imageUrl = await aiModelsService.generateImageFromEndpoint(
-        model.falEndpoint,
-        prompt,
-        {
-          ...buildSizePayload(model, aspectRatio, 'generate'),
-          // Models with a native alpha channel only emit RGBA when asked for PNG.
-          ...(model.capabilities.nativeTransparency ? { output_format: 'png' } : {}),
-        }
-      );
+      const imageUrl = await aiModelsService.generateImageFromEndpoint(model.falEndpoint, prompt, {
+        ...buildSizePayload(model, aspectRatio, 'generate'),
+        // Models with a native alpha channel only emit RGBA when asked for PNG.
+        ...(model.capabilities.nativeTransparency ? { output_format: 'png' } : {}),
+      });
       if (imageUrl) {
         return imageUrl;
       }

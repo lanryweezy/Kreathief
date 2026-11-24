@@ -1,0 +1,792 @@
+/**
+ * Physical Typography Measurement & Visual-First Composition Engine
+ * (Sprint 1, Sprint 2 & Sprint 3 — K04 Visual-First Composition & K05 Professional Typography)
+ *
+ * 1. Measures text physically using HTML5 Canvas 2D `measureText` (with a calibrated
+ *    per-glyph advance-width engine for headless/jsdom environments where canvas
+ *    returns 0).
+ * 2. Iteratively fits `fontSize` and container `width`/`height` to eliminate:
+ *    - Horizontal word overflow / broken words
+ *    - Vertical container clipping
+ *    - Single-word orphan lines on multi-word headlines and subcopy
+ * 3. Recomposes foreground typography around inspected visual assets (`VisualAssetInspection`)
+ *    so headlines occupy real negative space instead of obscuring the primary subject,
+ *    and guarantees pixel-level WCAG contrast over photographic regions.
+ */
+
+import { Layer, TextLayer } from '../types';
+import { VisualAssetInspection, Rect, rectOverlapRatio, evaluateTextRegionOnAsset } from './visualAssetInspector';
+
+export interface MeasuredTextLayout {
+  lines: string[];
+  fontSize: number;
+  lineHeight: number;
+  letterSpacing: number;
+  width: number;
+  height: number;
+  maxLineWidth: number;
+  overflowResolved: boolean;
+  orphanResolved: boolean;
+  fontLoaded: boolean;
+}
+
+export interface FitTextOptions {
+  text: string;
+  fontFamily: string;
+  fontSize: number;
+  fontWeight?: string | number;
+  letterSpacing?: number;
+  lineHeight?: number;
+  textTransform?: 'none' | 'uppercase' | 'lowercase';
+  containerWidth: number;
+  maxAvailableWidth?: number;
+  maxAvailableHeight?: number;
+  minFontSize?: number;
+  role?: 'headline' | 'subheadline' | 'eyebrow' | 'body' | 'cta';
+}
+
+const CONDENSED_FONTS = new Set([
+  'bebas neue',
+  'anton',
+  'oswald',
+  'barlow condensed',
+  'fjalla one',
+  'teko',
+  'six caps',
+]);
+
+const WIDE_DISPLAY_FONTS = new Set([
+  'syne',
+  'monument extended',
+  'unbounded',
+  'archivo black',
+  'dela gothic one',
+  'orbitron',
+  'michroma',
+  'kreathief005',
+  'kreathief006',
+  'kreathief007',
+  'kreathief008',
+  'kreathief009',
+  'kreathief010',
+  'kreathief011',
+  'kreathief012',
+  'kreathief013',
+  'kreathief014',
+  'kreathief015',
+  'kreathief016',
+  'kreathief017',
+  'kreathief018',
+  'kreathief019',
+  'kreathief020',
+  'kreathief021',
+  'kreathief022',
+  'kreathief023',
+]);
+
+const MONO_FONTS = new Set(['jetbrains mono', 'space mono', 'fira code', 'ibm plex mono', 'courier prime']);
+
+let sharedMeasureCtx: CanvasRenderingContext2D | null = null;
+
+function getMeasureContext(): CanvasRenderingContext2D | null {
+  if (sharedMeasureCtx) {
+    return sharedMeasureCtx;
+  }
+  if (typeof document === 'undefined') {
+    return null;
+  }
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 128;
+    sharedMeasureCtx = canvas.getContext('2d');
+    return sharedMeasureCtx;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifies whether the requested font family is currently loaded in the browser's FontFaceSet.
+ */
+export function isFontFamilyLoaded(
+  fontFamily: string,
+  fontSize: number = 24,
+  fontWeight: string | number = '700'
+): boolean {
+  if (typeof document === 'undefined' || !('fonts' in document) || !document.fonts?.check) {
+    return true;
+  }
+  try {
+    const cleanFamily = fontFamily.split(',')[0].replace(/['"]/g, '').trim();
+    return document.fonts.check(`${fontWeight} ${fontSize}px "${cleanFamily}"`);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Calibrated glyph advance factor (in em units) used when running in headless Node/jsdom
+ * or as a lower-bound sanity check against unloaded web fonts.
+ */
+function estimateGlyphWidthEm(ch: string, fontFamily: string, weightNum: number): number {
+  const familyLower = fontFamily.split(',')[0].replace(/['"]/g, '').trim().toLowerCase();
+  const familyScale = CONDENSED_FONTS.has(familyLower)
+    ? 0.46
+    : WIDE_DISPLAY_FONTS.has(familyLower)
+      ? 0.68
+      : MONO_FONTS.has(familyLower)
+        ? 0.6
+        : 0.56;
+
+  const weightScale = weightNum >= 800 ? 1.08 : weightNum >= 600 ? 1.03 : 1.0;
+
+  if (ch === ' ') {
+    return 0.28 * familyScale * 1.6;
+  }
+  if ('iIl1|!.,:;'.includes(ch)) {
+    return 0.26 * familyScale * 1.6 * weightScale;
+  }
+  if ('mMwW@%'.includes(ch)) {
+    return 0.84 * familyScale * 1.6 * weightScale;
+  }
+  if (ch >= 'A' && ch <= 'Z') {
+    return 0.74 * familyScale * 1.6 * weightScale;
+  }
+  return 0.54 * familyScale * 1.6 * weightScale;
+}
+
+/**
+ * Measures the physical pixel width of a single string without wrapping.
+ */
+export function measureStringWidthPx(
+  text: string,
+  fontFamily: string,
+  fontSize: number,
+  fontWeight: string | number = '700',
+  letterSpacing: number = 0
+): number {
+  if (!text) {
+    return 0;
+  }
+  const weightNum = typeof fontWeight === 'number' ? fontWeight : parseInt(String(fontWeight), 10) || 600;
+  const trackingTotal = Math.max(0, text.length - 1) * letterSpacing;
+
+  // Calibrated metric calculation
+  let calibratedWidth = 0;
+  for (let i = 0; i < text.length; i++) {
+    calibratedWidth += estimateGlyphWidthEm(text[i], fontFamily, weightNum) * fontSize;
+  }
+  calibratedWidth += trackingTotal;
+
+  const ctx = getMeasureContext();
+  if (ctx) {
+    try {
+      const cleanFamily = fontFamily.split(',')[0].replace(/['"]/g, '').trim();
+      ctx.font = `${weightNum} ${fontSize}px "${cleanFamily}", sans-serif`;
+      const m = ctx.measureText(text);
+      // jsdom returns 0 for measureText; real browsers return positive width.
+      if (m && typeof m.width === 'number' && m.width > 1) {
+        // Take the max of browser measurement and 85% of calibrated width to guard against
+        // fallback-font under-measurement when a wide custom display font hasn't finished decoding.
+        return Math.max(m.width + trackingTotal, calibratedWidth * 0.88);
+      }
+    } catch {
+      // Fall through to calibrated width
+    }
+  }
+
+  return calibratedWidth;
+}
+
+/**
+ * Wraps words into lines within `maxWidth` using physical string measurement.
+ */
+export function wrapTextIntoLines(
+  transformedText: string,
+  fontFamily: string,
+  fontSize: number,
+  fontWeight: string | number,
+  letterSpacing: number,
+  maxWidth: number
+): { lines: string[]; maxLineWidth: number; hasOverflowingWord: boolean } {
+  const paragraphs = transformedText.split(/\r?\n/);
+  const lines: string[] = [];
+  let maxLineWidth = 0;
+  let hasOverflowingWord = false;
+
+  for (const para of paragraphs) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+      continue;
+    }
+
+    let currentLine = words[0];
+    let currentWidth = measureStringWidthPx(currentLine, fontFamily, fontSize, fontWeight, letterSpacing);
+    if (currentWidth > maxWidth) {
+      hasOverflowingWord = true;
+    }
+
+    for (let i = 1; i < words.length; i++) {
+      const word = words[i];
+      const wordWidth = measureStringWidthPx(word, fontFamily, fontSize, fontWeight, letterSpacing);
+      if (wordWidth > maxWidth) {
+        hasOverflowingWord = true;
+      }
+      const candidate = `${currentLine} ${word}`;
+      const candidateWidth = measureStringWidthPx(candidate, fontFamily, fontSize, fontWeight, letterSpacing);
+      if (candidateWidth <= maxWidth) {
+        currentLine = candidate;
+        currentWidth = candidateWidth;
+      } else {
+        lines.push(currentLine);
+        if (currentWidth > maxLineWidth) {
+          maxLineWidth = currentWidth;
+        }
+        currentLine = word;
+        currentWidth = wordWidth;
+      }
+    }
+
+    lines.push(currentLine);
+    if (currentWidth > maxLineWidth) {
+      maxLineWidth = currentWidth;
+    }
+  }
+
+  return {
+    lines: lines.length > 0 ? lines : [''],
+    maxLineWidth,
+    hasOverflowingWord,
+  };
+}
+
+function hasSingleWordOrphan(
+  lines: string[],
+  fontFamily: string,
+  fontSize: number,
+  fontWeight: string | number,
+  letterSpacing: number,
+  containerWidth: number
+): boolean {
+  if (lines.length < 2) {
+    return false;
+  }
+  const totalWords = lines.reduce((acc, l) => acc + l.trim().split(/\s+/).filter(Boolean).length, 0);
+  if (totalWords < 4) {
+    return false;
+  }
+
+  const lastLine = lines[lines.length - 1].trim();
+  const lastLineWords = lastLine.split(/\s+/).filter(Boolean);
+  if (lastLineWords.length !== 1) {
+    return false;
+  }
+
+  const lastWidth = measureStringWidthPx(lastLine, fontFamily, fontSize, fontWeight, letterSpacing);
+  return lastWidth < containerWidth * 0.32;
+}
+
+/**
+ * Measures and iteratively fits a text block so there is:
+ *  - Zero horizontal word overflow (no broken words)
+ *  - Zero vertical container overflow
+ *  - Zero unintended single-word orphan lines
+ */
+export function measureAndFitTextBlock(opts: FitTextOptions): MeasuredTextLayout {
+  const rawText = (opts.text || '').trim();
+  const transform = opts.textTransform || 'none';
+  const transformedText =
+    transform === 'uppercase' ? rawText.toUpperCase() : transform === 'lowercase' ? rawText.toLowerCase() : rawText;
+
+  const fontFamily = opts.fontFamily || 'Inter';
+  const fontWeight = opts.fontWeight || '700';
+  const lineHeight = opts.lineHeight && opts.lineHeight >= 0.9 ? opts.lineHeight : 1.15;
+  const letterSpacing = opts.letterSpacing ?? 0;
+  const minFontSize = opts.minFontSize ?? (opts.role === 'headline' ? 18 : 11);
+
+  let width = Math.max(60, Math.round(opts.containerWidth));
+  const maxAvailW = Math.max(width, Math.round(opts.maxAvailableWidth ?? width));
+  const maxAvailH = opts.maxAvailableHeight ? Math.max(24, Math.round(opts.maxAvailableHeight)) : undefined;
+
+  let fontSize = Math.max(minFontSize, Math.round(opts.fontSize || 24));
+  const fontLoaded = isFontFamilyLoaded(fontFamily, fontSize, fontWeight);
+
+  let overflowResolved = false;
+  let orphanResolved = false;
+
+  // Iterative fitting loop (up to 24 steps)
+  for (let step = 0; step < 24; step++) {
+    const wrapped = wrapTextIntoLines(transformedText, fontFamily, fontSize, fontWeight, letterSpacing, width);
+    const estHeight = Math.ceil(wrapped.lines.length * fontSize * lineHeight + fontSize * 0.22);
+    const verticalOverflow = maxAvailH !== undefined && estHeight > maxAvailH;
+    const orphan = hasSingleWordOrphan(wrapped.lines, fontFamily, fontSize, fontWeight, letterSpacing, width);
+
+    if (!wrapped.hasOverflowingWord && !verticalOverflow && !orphan) {
+      return {
+        lines: wrapped.lines,
+        fontSize,
+        lineHeight,
+        letterSpacing,
+        width: Math.max(width, Math.ceil(wrapped.maxLineWidth + 4)),
+        height: estHeight,
+        maxLineWidth: Math.ceil(wrapped.maxLineWidth),
+        overflowResolved,
+        orphanResolved,
+        fontLoaded,
+      };
+    }
+
+    // First try widening the container up to maxAvailableWidth if a word overflows or orphans
+    if ((wrapped.hasOverflowingWord || orphan) && width < maxAvailW) {
+      width = Math.min(maxAvailW, Math.round(width * 1.12) + 8);
+      if (wrapped.hasOverflowingWord) {
+        overflowResolved = true;
+      }
+      if (orphan) {
+        orphanResolved = true;
+      }
+      continue;
+    }
+
+    // Otherwise step fontSize down cleanly
+    if (fontSize > minFontSize) {
+      const nextSize = Math.max(minFontSize, fontSize - Math.max(1, Math.round(fontSize * 0.06)));
+      if (nextSize === fontSize) {
+        break;
+      }
+      fontSize = nextSize;
+      if (wrapped.hasOverflowingWord || verticalOverflow) {
+        overflowResolved = true;
+      }
+      if (orphan) {
+        orphanResolved = true;
+      }
+      continue;
+    }
+
+    break;
+  }
+
+  const finalWrap = wrapTextIntoLines(transformedText, fontFamily, fontSize, fontWeight, letterSpacing, width);
+  // If single word still exceeds width at minFontSize, expand width to fit the longest word
+  const finalWidth = Math.max(width, Math.min(maxAvailW, Math.ceil(finalWrap.maxLineWidth + 6)));
+  const finalHeight = Math.ceil(finalWrap.lines.length * fontSize * lineHeight + fontSize * 0.22);
+
+  return {
+    lines: finalWrap.lines,
+    fontSize,
+    lineHeight,
+    letterSpacing,
+    width: finalWidth,
+    height: finalHeight,
+    maxLineWidth: Math.ceil(finalWrap.maxLineWidth),
+    overflowResolved,
+    orphanResolved,
+    fontLoaded,
+  };
+}
+
+/**
+ * Applies physical typography measurement and iterative fitting to all text layers
+ * on a canvas, resolving vertical text-on-text collisions and ensuring zero clipping.
+ */
+export function fitAndMeasureTypographyLayers(
+  inputLayers: Layer[],
+  canvasSize: { width: number; height: number }
+): { layers: Layer[]; adjustments: string[] } {
+  const adjustments: string[] = [];
+  const W = canvasSize.width;
+  const H = canvasSize.height;
+  const padX = Math.max(16, Math.round(W * 0.05));
+
+  const layers = inputLayers.map((l) => ({ ...l }) as Layer);
+
+  // Identify CTA button shapes so their paired CTA text stays centered inside the button
+  const ctaShapes = layers.filter(
+    (l) => (l.type === 'rectangle' || l.type === 'group') && /\b(cta|button|btn)\b/i.test(l.name || '')
+  );
+
+  for (const layer of layers) {
+    if (layer.type !== 'text') {
+      continue;
+    }
+    const tl = layer as TextLayer;
+    const nameLower = (tl.name || '').toLowerCase();
+
+    const isCtaText = /\b(cta|button text|action)\b/i.test(nameLower);
+    const isBadgeText = /\b(badge|pill text|eyebrow|tag|category)\b/i.test(nameLower);
+    const isHeadline =
+      !isCtaText && !isBadgeText && (/\b(headline|title|masthead|hero)\b/i.test(nameLower) || (tl.fontSize || 0) >= 36);
+
+    const role: FitTextOptions['role'] = isCtaText ? 'cta' : isBadgeText ? 'eyebrow' : isHeadline ? 'headline' : 'body';
+
+    const maxAvailW = isCtaText
+      ? Math.max(tl.width || 160, Math.round(W * 0.45))
+      : Math.max(tl.width || 200, W - Math.max(padX, tl.x) - padX);
+
+    const maxAvailH = isHeadline ? Math.round(H * 0.42) : Math.round(H * 0.28);
+
+    const measured = measureAndFitTextBlock({
+      text: tl.text || '',
+      fontFamily: tl.fontFamily || 'Inter',
+      fontSize: tl.fontSize || 24,
+      fontWeight: tl.fontWeight || '600',
+      letterSpacing: tl.letterSpacing || 0,
+      lineHeight: tl.lineHeight || (isHeadline ? 1.08 : 1.35),
+      textTransform: tl.textTransform || 'none',
+      containerWidth: tl.width || Math.round(W * 0.7),
+      maxAvailableWidth: maxAvailW,
+      maxAvailableHeight: maxAvailH,
+      role,
+    });
+
+    if (measured.fontSize !== tl.fontSize) {
+      adjustments.push(
+        `Typography fit: "${tl.name || 'Text'}" scaled ${tl.fontSize}px -> ${measured.fontSize}px (${measured.lines.length} line(s))`
+      );
+    }
+
+    tl.fontSize = measured.fontSize;
+    tl.width = Math.min(W - padX, measured.width);
+    tl.height = measured.height;
+    tl.x = Math.max(padX, Math.min(tl.x, W - tl.width - padX));
+    tl.y = Math.max(padX, Math.min(tl.y, H - tl.height - padX));
+
+    // Keep CTA text vertically and horizontally aligned with its parent button shape if present
+    if (isCtaText && ctaShapes.length > 0) {
+      const btn = ctaShapes[0];
+      btn.width = Math.max(btn.width || 180, measured.maxLineWidth + 48);
+      btn.x = Math.max(padX, Math.min(btn.x, W - btn.width - padX));
+      tl.x = btn.x;
+      tl.width = btn.width;
+      tl.y = Math.round(btn.y + ((btn.height || 48) - measured.height) / 2);
+      tl.textAlign = 'center';
+    }
+
+    // Enforce WCAG 2.1 contrast against the underlying surface (button, frosted card, scrim, or canvas background)
+    const surfaceHex = resolveUnderlyingSurfaceHex(tl, layers, canvasSize);
+    const currentTextHex = normalizeColorToHex(tl.color || '#ffffff') || '#ffffff';
+    if (computeContrastRatioHex(currentTextHex, surfaceHex) < 4.2) {
+      const fixedColor = computeRelativeLumHex(surfaceHex) > 0.34 ? '#090a0f' : '#f8fafc';
+      tl.color = fixedColor;
+      adjustments.push(
+        `Contrast guard: recolored "${tl.name}" from ${currentTextHex} to ${fixedColor} over ${surfaceHex}`
+      );
+    }
+  }
+
+  return { layers, adjustments };
+}
+
+export function normalizeColorToHex(color: unknown): string | null {
+  if (typeof color !== 'string') {
+    return null;
+  }
+  const trimmed = color.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return trimmed.toLowerCase();
+  }
+  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+    const r = trimmed[1];
+    const g = trimmed[2];
+    const b = trimmed[3];
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  const rgbaMatch = trimmed.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([0-9.]+))?\s*\)$/i);
+  if (rgbaMatch) {
+    const alpha = rgbaMatch[4] !== undefined ? parseFloat(rgbaMatch[4]) : 1;
+    if (alpha < 0.35) {
+      return null;
+    }
+    const toHex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+    return `#${toHex(parseInt(rgbaMatch[1], 10))}${toHex(parseInt(rgbaMatch[2], 10))}${toHex(parseInt(rgbaMatch[3], 10))}`;
+  }
+  return null;
+}
+
+export function computeRelativeLumHex(hex: string): number {
+  const clean = hex.replace(/^#/, '');
+  if (clean.length !== 6) {
+    return 0.05;
+  }
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const toLinear = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+export function computeContrastRatioHex(hexA: string, hexB: string): number {
+  const l1 = computeRelativeLumHex(hexA);
+  const l2 = computeRelativeLumHex(hexB);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+export function resolveUnderlyingSurfaceHex(
+  tl: TextLayer,
+  layers: Layer[],
+  canvasSize: { width: number; height: number }
+): string {
+  // Check overlapping non-text shapes/groups from smallest area (buttons/pills) to largest (cards/scrims/backgrounds)
+  const candidates: Array<{ hex: string; area: number }> = [];
+  const tlCenterX = tl.x + (tl.width || 100) / 2;
+  const tlCenterY = tl.y + (tl.height || 24) / 2;
+
+  for (const l of layers) {
+    if (l.id === tl.id || l.type === 'text' || l.type === 'image' || l.visible === false) {
+      continue;
+    }
+    const anyL = l as any;
+    if (typeof anyL.opacity === 'number' && anyL.opacity < 0.55) {
+      continue;
+    }
+    if (anyL.blendMode && anyL.blendMode !== 'normal') {
+      continue;
+    }
+    if (/glow|border|frame|orb|decor/i.test(String(l.name || ''))) {
+      continue;
+    }
+
+    const containsCenter =
+      tlCenterX >= l.x - 16 &&
+      tlCenterX <= l.x + l.width + 16 &&
+      tlCenterY >= l.y - 16 &&
+      tlCenterY <= l.y + l.height + 16;
+    if (!containsCenter) {
+      continue;
+    }
+
+    let resolvedHex = normalizeColorToHex(anyL.color || anyL.fill);
+    if (!resolvedHex && anyL.gradient && Array.isArray(anyL.gradient.colors) && anyL.gradient.colors.length > 0) {
+      const lastStop = anyL.gradient.colors[anyL.gradient.colors.length - 1];
+      resolvedHex = normalizeColorToHex(lastStop?.color);
+    }
+    if (resolvedHex) {
+      candidates.push({ hex: resolvedHex, area: Math.max(1, l.width * l.height) });
+    }
+  }
+
+  if (candidates.length > 0) {
+    candidates.sort((a, b) => a.area - b.area);
+    return candidates[0].hex;
+  }
+
+  return '#0f172a';
+}
+
+/**
+ * Visual-First Recomposition (Sprint 1 & Sprint 3 — K04 & K06):
+ * Inspects the actual rendered image asset (`VisualAssetInspection`), checks whether
+ * foreground typography unintentionally obscures the primary focal subject, and if so,
+ * relocates the foreground typography lockup into the optimal negative-space region
+ * while enforcing pixel-level WCAG contrast against the image.
+ */
+export function recomposeLayersAroundAsset(
+  inputLayers: Layer[],
+  canvasSize: { width: number; height: number },
+  inspection: VisualAssetInspection
+): { layers: Layer[]; adjustments: string[] } {
+  const adjustments: string[] = [];
+  const W = canvasSize.width;
+  const H = canvasSize.height;
+
+  // First physically measure and fit all typography layers
+  const fitted = fitAndMeasureTypographyLayers(inputLayers, canvasSize);
+  const layers = fitted.layers.map((l) => ({ ...l }) as Layer);
+  adjustments.push(...fitted.adjustments);
+
+  // Determine hero-cutout zIndex if a cutout layer is present (so intentional behind-subject
+  // masthead typography at zIndex < cutoutZIndex is preserved and never moved)
+  const cutoutLayer = layers.find((l) => l.type === 'image' && l.aiProvenance?.role === 'hero-cutout');
+  const cutoutZ = cutoutLayer ? ((cutoutLayer as any).zIndex ?? 6) : 999;
+
+  // Foreground text layers that should NOT obscure the primary focal subject
+  const foregroundTextLayers = layers.filter((l) => {
+    if (l.type !== 'text') {
+      return false;
+    }
+    const z = (l as any).zIndex ?? 10;
+    const isBehindCutoutMasthead = cutoutLayer && z < cutoutZ && ((l as TextLayer).fontSize || 0) >= 72;
+    return !isBehindCutoutMasthead;
+  }) as TextLayer[];
+
+  if (foregroundTextLayers.length === 0) {
+    return { layers, adjustments };
+  }
+
+  // Primary headline is the largest foreground text layer
+  const primaryHeadline = [...foregroundTextLayers].sort((a, b) => (b.fontSize || 0) - (a.fontSize || 0))[0];
+
+  const headlineRect: Rect = {
+    x: primaryHeadline.x,
+    y: primaryHeadline.y,
+    width: primaryHeadline.width || 200,
+    height: primaryHeadline.height || 60,
+  };
+
+  const subjectOverlap = rectOverlapRatio(headlineRect, inspection.subjectBounds);
+  const bestRegion = inspection.negativeSpaceRegions[0];
+
+  // Relocate the foreground typography stack if the primary headline significantly
+  // obscures the primary subject (> 18% overlap) and a cleaner negative-space region exists
+  if (bestRegion && subjectOverlap > 0.18 && bestRegion.subjectOverlapRatio < subjectOverlap - 0.1) {
+    const regionRect = bestRegion.rect;
+    adjustments.push(
+      `Visual-first composition: relocated typography from subject zone (${Math.round(subjectOverlap * 100)}% overlap) to "${bestRegion.id}" negative space (${Math.round(bestRegion.subjectOverlapRatio * 100)}% overlap)`
+    );
+
+    // Order foreground stack: eyebrow/tag -> primary headline -> subtitle/body -> CTA
+    const eyebrows = foregroundTextLayers.filter((l) => /\b(eyebrow|tag|category|pill text)\b/i.test(l.name || ''));
+    const ctas = foregroundTextLayers.filter((l) => /\b(cta|button text|action)\b/i.test(l.name || ''));
+    const bodies = foregroundTextLayers.filter(
+      (l) => l !== primaryHeadline && !eyebrows.includes(l) && !ctas.includes(l)
+    );
+
+    let cursorY = regionRect.y;
+    const targetX = regionRect.x;
+    const targetW = regionRect.width;
+
+    // 1. Eyebrow
+    for (const eb of eyebrows) {
+      const m = measureAndFitTextBlock({
+        text: eb.text || '',
+        fontFamily: eb.fontFamily || 'Inter',
+        fontSize: eb.fontSize || 14,
+        fontWeight: eb.fontWeight || '700',
+        letterSpacing: eb.letterSpacing || 2,
+        lineHeight: eb.lineHeight || 1.2,
+        textTransform: eb.textTransform || 'uppercase',
+        containerWidth: targetW,
+        maxAvailableWidth: targetW,
+        role: 'eyebrow',
+      });
+      eb.x = targetX;
+      eb.y = cursorY;
+      eb.width = Math.min(targetW, m.width);
+      eb.height = m.height;
+      eb.textAlign = bestRegion.recommendedTextAlign;
+      cursorY += m.height + 12;
+    }
+
+    // 2. Primary Headline
+    const hlMeasured = measureAndFitTextBlock({
+      text: primaryHeadline.text || '',
+      fontFamily: primaryHeadline.fontFamily || 'Kreathief023',
+      fontSize: primaryHeadline.fontSize || 48,
+      fontWeight: primaryHeadline.fontWeight || '900',
+      letterSpacing: primaryHeadline.letterSpacing ?? -1,
+      lineHeight: primaryHeadline.lineHeight || 1.08,
+      textTransform: primaryHeadline.textTransform || 'uppercase',
+      containerWidth: targetW,
+      maxAvailableWidth: targetW,
+      maxAvailableHeight: Math.round(regionRect.height * 0.5),
+      role: 'headline',
+    });
+    primaryHeadline.x = targetX;
+    primaryHeadline.y = cursorY;
+    primaryHeadline.fontSize = hlMeasured.fontSize;
+    primaryHeadline.width = Math.min(targetW, hlMeasured.width);
+    primaryHeadline.height = hlMeasured.height;
+    primaryHeadline.textAlign = bestRegion.recommendedTextAlign;
+    cursorY += hlMeasured.height + 14;
+
+    // 3. Supporting body / subheadline
+    for (const body of bodies) {
+      const bm = measureAndFitTextBlock({
+        text: body.text || '',
+        fontFamily: body.fontFamily || 'Inter',
+        fontSize: body.fontSize || 18,
+        fontWeight: body.fontWeight || '500',
+        letterSpacing: body.letterSpacing || 0,
+        lineHeight: body.lineHeight || 1.35,
+        textTransform: body.textTransform || 'none',
+        containerWidth: targetW,
+        maxAvailableWidth: targetW,
+        maxAvailableHeight: Math.round(regionRect.height * 0.28),
+        role: 'body',
+      });
+      body.x = targetX;
+      body.y = Math.min(H - bm.height - 20, cursorY);
+      body.fontSize = bm.fontSize;
+      body.width = Math.min(targetW, bm.width);
+      body.height = bm.height;
+      body.textAlign = bestRegion.recommendedTextAlign;
+      cursorY = body.y + bm.height + 18;
+    }
+
+    // 4. CTA button + text
+    const ctaBtn = layers.find(
+      (l) => (l.type === 'rectangle' || l.type === 'group') && /\b(cta|button|btn)\b/i.test(l.name || '')
+    );
+    for (const ctaTxt of ctas) {
+      const btnH = ctaBtn?.height || 48;
+      const btnY = Math.min(H - btnH - 20, cursorY);
+      if (ctaBtn) {
+        ctaBtn.x = targetX;
+        ctaBtn.y = btnY;
+      }
+      ctaTxt.x = targetX;
+      ctaTxt.y = Math.round(btnY + (btnH - (ctaTxt.height || 20)) / 2);
+      if (ctaBtn) {
+        ctaTxt.width = ctaBtn.width;
+        ctaTxt.textAlign = 'center';
+      }
+      cursorY = btnY + btnH + 12;
+    }
+  }
+
+  // Pixel-level contrast evaluation over the inspected asset for every foreground text layer
+  // (excluding CTA text which sits inside a solid button shape)
+  const ctaShapes = layers.filter(
+    (l) => (l.type === 'rectangle' || l.type === 'group') && /\b(cta|button|btn|badge|pill)\b/i.test(l.name || '')
+  );
+
+  for (const tl of foregroundTextLayers) {
+    const insideSolidBadgeOrButton = ctaShapes.some(
+      (s) =>
+        tl.x >= s.x - 4 &&
+        tl.y >= s.y - 4 &&
+        tl.x + (tl.width || 0) <= s.x + (s.width || 0) + 8 &&
+        tl.y + (tl.height || 0) <= s.y + (s.height || 0) + 8
+    );
+    if (insideSolidBadgeOrButton) {
+      continue;
+    }
+
+    const evalResult = evaluateTextRegionOnAsset(inspection, {
+      x: tl.x,
+      y: tl.y,
+      width: tl.width || 200,
+      height: tl.height || 40,
+    });
+
+    // Ensure high contrast against actual image pixels
+    const currentIsLight = /^#(f|e|d)/i.test(tl.color || '#ffffff');
+    const currentRatio = currentIsLight ? evalResult.contrastRatioWithWhite : evalResult.contrastRatioWithDark;
+
+    if (currentRatio < 4.5) {
+      tl.color = evalResult.recommendedTextColor;
+      adjustments.push(
+        `Image-aware contrast: "${tl.name || 'Text'}" recolored to ${tl.color} against image luminance ${evalResult.meanLuminance.toFixed(2)}`
+      );
+    }
+
+    if (evalResult.needsScrim && !(tl as any).textShadow) {
+      (tl as any).textShadow = {
+        color: tl.color === '#090a0f' ? 'rgba(255, 255, 255, 0.75)' : 'rgba(5, 5, 12, 0.82)',
+        blur: 18,
+        offsetX: 0,
+        offsetY: 4,
+      };
+      adjustments.push(
+        `Image-aware contrast: applied protective optical shadow to "${tl.name || 'Text'}" over high-variance image region`
+      );
+    }
+  }
+
+  return { layers, adjustments };
+}

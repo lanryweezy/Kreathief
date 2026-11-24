@@ -5,7 +5,7 @@ import { Icons } from '../constants';
 import { useStore } from '../store/useStore';
 import { log } from '../utils/log';
 import { exportToReactCode } from '../utils/codeExport';
-import { cleanSvgMarkup } from '../services/exportService';
+import { cleanSvgMarkup } from '../utils/svgSanitize';
 import { lintCanvasDesign } from '../services/canvasDesignLinter';
 import { VectorUtils } from '../utils/vectorUtils';
 
@@ -40,6 +40,23 @@ aiActionRegistry.set('remove-bg', {
       store.addToast?.('Removing background...', 'info');
     } else {
       store.addToast?.('Select an image layer to remove its background', 'error');
+    }
+  },
+});
+
+aiActionRegistry.set('object-cutout', {
+  id: 'object-cutout',
+  label: 'Match & Cut Out Object',
+  hint: 'Describe an object to extract',
+  icon: 'Target',
+  type: 'image',
+  execute(layerId, layer, store) {
+    if (layer?.type === 'image') {
+      const target = window.prompt('Which object do you want to match and cut out? (e.g. "sunglasses", "red sneaker")');
+      if (target && target.trim()) {
+        store.cutoutObject(layerId, target.trim());
+        store.addToast?.(`Matching & cutting out "${target.trim()}"...`, 'info');
+      }
     }
   },
 });
@@ -82,6 +99,20 @@ aiActionRegistry.set('upscale', {
     if (layer?.type === 'image') {
       store.onUpscale(layerId);
       store.addToast?.('AI Upscaling started...', 'info');
+    }
+  },
+});
+
+aiActionRegistry.set('magic-expand', {
+  id: 'magic-expand',
+  label: 'AI Expand (Outpaint)',
+  hint: 'Extend image borders seamlessly',
+  icon: 'Maximize',
+  type: 'image',
+  execute(layerId, layer, store) {
+    if (layer?.type === 'image') {
+      store.onMagicExpand(layerId);
+      store.addToast?.('AI Outpainting started...', 'info');
     }
   },
 });

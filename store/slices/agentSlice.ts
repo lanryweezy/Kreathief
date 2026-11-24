@@ -29,7 +29,11 @@ import { v4 as uuidv4 } from 'uuid';
 import { placeDesignNonDestructively } from '../../utils/canvasPlacement';
 import { composeGenerationPrompt } from '../../services/imageGenService';
 import { analyticsService } from '../../services/analyticsService';
-import { classifyUserIntentFast, routeGenerativePathwayFast, selectOptimalFalModel } from '../../services/systemOneDecisionEngine';
+import {
+  classifyUserIntentFast,
+  routeGenerativePathwayFast,
+  selectOptimalFalModel,
+} from '../../services/systemOneDecisionEngine';
 
 export type AgentStatus =
   | 'idle'
@@ -70,6 +74,7 @@ export interface AgentSlice {
   proceedWithAssumptions: () => Promise<void>;
   dismissClarification: () => void;
   applyAgentVariant: (variantId: string) => void;
+  branchAgentVariantDirection: (variantId: string) => Promise<void>;
   resetAgentState: () => void;
   addThinkingEvent: (agent: string, message: string) => void;
 }
@@ -87,7 +92,10 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
   addThinkingEvent: (agent, message) => {
     set((state: any) => ({
       // Cap the trace: an endless log is noise, not information.
-      thinkingLog: [...state.thinkingLog.slice(-40), { id: uuidv4().substring(0, 8), agent, message, timestamp: Date.now() }],
+      thinkingLog: [
+        ...state.thinkingLog.slice(-40),
+        { id: uuidv4().substring(0, 8), agent, message, timestamp: Date.now() },
+      ],
     }));
   },
 
@@ -97,6 +105,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
     const state = get() as any;
     const board = state.artboards.find((a: any) => a.id === state.activeArtboardId);
     const hasExistingDesign = Boolean(board && board.layers.length >= 3);
+    const activeKit = state.brandKits?.find((b: any) => b.id === state.activeBrandKitId);
     let designWeaknesses: string[] | undefined;
     if (hasExistingDesign) {
       try {
@@ -110,8 +119,13 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       hasExistingDesign,
       canvasSize: state.canvasSize,
       hasBrandKit: Boolean(state.useBrandInPrompts && state.activeBrandKitId),
+      brandName: activeKit?.name,
+      brandPalette: activeKit?.colors,
+      hasStyleReference: Boolean(state.styleReference),
+      styleReferenceName: state.styleReference?.name,
       designWeaknesses,
       sessionAnswers: state.agentAnswers,
+      projectId: board?.id || 'project_active',
     };
   },
 
@@ -123,8 +137,15 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       if (!intent.startsWith('Design brief') && intent !== get().agentIntent) {
         set({ agentAnswers: {} });
       }
-      set({ agentStatus: 'creative', agentIntent: intent, agentError: null, agentVariants: [], thinkingLog: [], agentClarification: null });
-      
+      set({
+        agentStatus: 'creative',
+        agentIntent: intent,
+        agentError: null,
+        agentVariants: [],
+        thinkingLog: [],
+        agentClarification: null,
+      });
+
       const canvasSize = get().canvasSize || { width: 1080, height: 1080 };
       const userPlan = get().user?.plan || 'free';
       const existingBoard = get().artboards.find((a: any) => a.id === get().activeArtboardId);
@@ -137,40 +158,30 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         activeLayerCount,
         canvasSize,
       });
-        if (s1Decision.decision === 'video_generation') {
-          get().addThinkingEvent('System 1 Decision Engine', `Intent: ${s1Decision.decision} - Routing to Video Agent...`);
-          set({ agentStatus: 'done' });
-          (get() as any).setActiveTab(NavTab.VIDEO_AGENT);
-          (get() as any).setShowAIOverlay(false);
-          return;
-        }
+      if (s1Decision.decision === 'text_effects_agent') {
+        get().addThinkingEvent(
+          'System 1 Decision Engine',
+          `Intent: ${s1Decision.decision} - Routing to Text Effects Studio...`
+        );
+        set({ agentStatus: 'done' });
+        (get() as any).setActiveTab(NavTab.TEXT_AGENT);
+        (get() as any).setShowAIOverlay(false);
+        return;
+      }
 
-        if (s1Decision.decision === 'omnichannel_campaign') {
-          get().addThinkingEvent('System 1 Decision Engine', `Intent: ${s1Decision.decision} - Routing to Omnichannel Agent...`);
-          set({ agentStatus: 'done' });
-          (get() as any).setActiveTab(NavTab.CAMPAIGN);
-          (get() as any).setShowAIOverlay(false);
-          return;
-        }
+      if (s1Decision.decision === 'product_mockup') {
+        get().addThinkingEvent(
+          'System 1 Decision Engine',
+          `Intent: ${s1Decision.decision} - Routing to Mockup Studio...`
+        );
+        set({ agentStatus: 'done' });
+        (get() as any).setActiveTab(NavTab.MOCKUP);
+        (get() as any).setShowAIOverlay(false);
+        return;
+      }
+      // ---------------------------------------------------------
 
-        if (s1Decision.decision === 'text_effects_agent') {
-          get().addThinkingEvent('System 1 Decision Engine', `Intent: ${s1Decision.decision} - Routing to Text Effects Studio...`);
-          set({ agentStatus: 'done' });
-          (get() as any).setActiveTab(NavTab.TEXT_AGENT);
-          (get() as any).setShowAIOverlay(false);
-          return;
-        }
-
-        if (s1Decision.decision === 'product_mockup') {
-          get().addThinkingEvent('System 1 Decision Engine', `Intent: ${s1Decision.decision} - Routing to Mockup Studio...`);
-          set({ agentStatus: 'done' });
-          (get() as any).setActiveTab(NavTab.MOCKUP);
-          (get() as any).setShowAIOverlay(false);
-          return;
-        }
-        // ---------------------------------------------------------
-
-        const pathway = routeGenerativePathwayFast(s1Decision.decision, userPlan);
+      const pathway = routeGenerativePathwayFast(s1Decision.decision, userPlan);
       const falModel = selectOptimalFalModel(intent);
 
       get().addThinkingEvent(
@@ -236,7 +247,10 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
             }
           } catch (editErr) {
             log.warn('[Agent] In-place edit failed, falling back to generation', editErr);
-            get().addThinkingEvent('Design Intelligence', 'In-place edit not possible — generating fresh directions instead.');
+            get().addThinkingEvent(
+              'Design Intelligence',
+              'In-place edit not possible — generating fresh directions instead.'
+            );
           }
         }
       }
@@ -245,15 +259,17 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       // gets questions, not guesses (research §1-§9). Context was already
       // inspected (canvas, geometry, brand kit, session answers) — only
       // unresolvable gaps reach the user, max 3 at a time.
-      const alreadyClarified =
-        intent.startsWith('Design brief') || Object.keys(get().agentAnswers).length > 0;
+      const alreadyClarified = intent.startsWith('Design brief') || Object.keys(get().agentAnswers).length > 0;
       if (!alreadyClarified) {
         const assessment = assessDesignRequest(intent, (get() as any).buildClarificationContext());
         if (assessment.status === 'needs_questions') {
           set({ agentStatus: 'clarifying', agentClarification: assessment, agentBrief: assessment.brief });
           get().addThinkingEvent(
             'Clarification',
-            `The brief is missing ${assessment.missingRequirements.slice(0, 2).map((m) => m.key.toLowerCase()).join(' and ')} — asking before guessing.`
+            `The brief is missing ${assessment.missingRequirements
+              .slice(0, 2)
+              .map((m) => m.key.toLowerCase())
+              .join(' and ')} — asking before guessing.`
           );
           return;
         }
@@ -297,7 +313,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         canvasSize,
         // Agent designs are layered compositions — any raster feeding them must
         // stay typography-free so editable text layers never compete with baked-in text.
-        assetMode: true,
+        assetMode: false,
       });
 
       // Phase 0: Research & Strategy (always runs — provides the creative brief for Phase 1)
@@ -322,7 +338,16 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
           'Strategy Agent',
           `Brief locked: "${strategy.coreMetaphor}" — ${strategy.spacingSystem} spacing — fonts: ${strategy.typographyPairing.heading} / ${strategy.typographyPairing.body}`
         );
-        get().addThinkingEvent('Strategy Agent', `Banned clichés: ${strategy.antiCliches.slice(0, 3).join(', ')}...`);
+        if ((strategy as any).userVisionHypothesis) {
+          get().addThinkingEvent('Strategy Agent', `Vision hypothesis: ${(strategy as any).userVisionHypothesis}`);
+        }
+        if (Array.isArray((strategy as any).creativeDirections) && (strategy as any).creativeDirections.length > 0) {
+          const dirNames = (strategy as any).creativeDirections
+            .map((d: any, idx: number) => (typeof d === 'string' ? `Direction ${idx + 1}` : d.name))
+            .join(' | ');
+          get().addThinkingEvent('Strategy Agent', `Decided 3 bespoke directions: ${dirNames}`);
+        }
+        get().addThinkingEvent('Strategy Agent', `Banned cliches: ${strategy.antiCliches.slice(0, 3).join(', ')}...`);
       } catch (strategyErr) {
         // Strategy agent failed (timeout / parse error) — fall back to default so Phase 1 still runs
         get().addThinkingEvent('Strategy Agent', 'Strategy brief synthesized from design principles (fast-path).');
@@ -336,7 +361,16 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
 
       const draftedVariants = await draftAgentVariants(composedIntent, canvasSize, strategy, {
         plan: userPlan,
+        strategy,
         variationSeed: createVariationSeed(),
+        onStreamingVariant: (streamed) => {
+          set((s: any) => {
+            const existing = (s.agentVariants || []) as AgentVariant[];
+            const idx = existing.findIndex((v) => v.id === streamed.id);
+            const next = idx >= 0 ? existing.map((v, i) => (i === idx ? streamed : v)) : [...existing, streamed];
+            return { agentVariants: next };
+          });
+        },
         onProgress: (stage, message) => {
           if (stage === 'assets') {
             set({ agentStatus: 'rendering' });
@@ -502,18 +536,33 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
     const state = get() as any;
     const current: ClarificationResult | null = state.agentClarification;
     const trimmed = answer.trim();
-    if (!current || !trimmed) return;
+    if (!current || !trimmed) {
+      return;
+    }
 
     const answers: Partial<Record<ClarificationKey, string>> = { ...state.agentAnswers };
     const key: ClarificationKey =
       requirementKey ||
       current.questions.find((question) => !answers[question.requirementKey])?.requirementKey ||
       'subject';
+    if (!trimmed) {
+      delete answers[key];
+      set({ agentAnswers: answers });
+      return;
+    }
+    if (key === 'destructiveApproval' && /^cancel\b/i.test(trimmed)) {
+      set({ agentStatus: 'idle', agentClarification: null });
+      get().addThinkingEvent('Clarification', 'Operation cancelled — preserved your current design.');
+      return;
+    }
     answers[key] = trimmed;
     if (/\b(blend|all of them|worst first|yourself|propose|you decide)\b/i.test(trimmed)) {
       answers.judgment = 'true';
     }
-    const ctx: ClarificationContext = { ...(state.buildClarificationContext() as ClarificationContext), sessionAnswers: answers as Record<string, string> };
+    const ctx: ClarificationContext = {
+      ...(state.buildClarificationContext() as ClarificationContext),
+      sessionAnswers: answers as Record<string, string>,
+    };
     const next = assessDesignRequest(state.agentIntent, ctx);
     set({ agentAnswers: answers });
 
@@ -531,7 +580,10 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
   proceedWithAssumptions: async () => {
     const state = get() as any;
     const answers: Partial<Record<ClarificationKey, string>> = { ...state.agentAnswers, judgment: 'true' };
-    const ctx: ClarificationContext = { ...(state.buildClarificationContext() as ClarificationContext), sessionAnswers: answers as Record<string, string> };
+    const ctx: ClarificationContext = {
+      ...(state.buildClarificationContext() as ClarificationContext),
+      sessionAnswers: answers as Record<string, string>,
+    };
     const next = assessDesignRequest(state.agentIntent, ctx);
     const approved: DesignBrief = {
       ...next.brief,
@@ -607,10 +659,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
           artboards,
           activeId,
           {
-            name:
-              artboardsToApply.length > 1
-                ? source.name || `${baseName} ${idx + 1}`
-                : baseName || source.name,
+            name: artboardsToApply.length > 1 ? source.name || `${baseName} ${idx + 1}` : baseName || source.name,
             layers: source.layers || [],
             width: source.width || variantSize.width,
             height: source.height || variantSize.height,
@@ -634,6 +683,39 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
           : 'Design variant applied to canvas!',
       'success'
     );
+  },
+
+  branchAgentVariantDirection: async (variantId: string) => {
+    const state = get();
+    const variant = state.agentVariants.find((v: AgentVariant) => v.id === variantId);
+    if (!variant) {
+      return;
+    }
+    const directionTitle = (variant.themeIdea || 'Selected Direction').split(' — ')[0].trim();
+    const fonts = Array.from(
+      new Set(
+        (variant.layers || [])
+          .filter((l: any) => l.type === 'text' && l.fontFamily)
+          .map((l: any) => String(l.fontFamily))
+      )
+    ).slice(0, 2);
+    const colors = Array.from(
+      new Set(
+        (variant.layers || []).map((l: any) => l.color).filter((c: any) => typeof c === 'string' && c.startsWith('#'))
+      )
+    ).slice(0, 5);
+
+    const baseIntent = state.agentIntent
+      .replace(/^Design brief[^:]*:\s*/i, '')
+      .split(/\.\s*Explore 3 distinct compositional variations/i)[0]
+      .trim();
+
+    const fontHint = fonts.length > 0 ? `, using typography pairing ${fonts.join(' + ')}` : '';
+    const colorHint = colors.length > 0 ? `, anchored to color palette ${colors.join(', ')}` : '';
+    const branchedPrompt = `Design brief: ${baseIntent}. Explore 3 distinct compositional variations strictly in the "${directionTitle}" creative direction${fontHint}${colorHint}.`;
+
+    state.addThinkingEvent('Creative Agent', `Branching 3 deeper variations of direction "${directionTitle}"...`);
+    await state.runAgenticWorkflow(branchedPrompt);
   },
 
   resetAgentState: () => {

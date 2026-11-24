@@ -23,11 +23,25 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
 
-  // Focus Trapping & ESC key
+  // Focus Trapping, initial focus, focus restoration & ESC key
   useEffect(() => {
     if (!isOpen) {
       return;
     }
+
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const focusableSelector =
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    // Move focus into dialog on open
+    const focusTimer = requestAnimationFrame(() => {
+      const focusable = modalRef.current?.querySelectorAll(focusableSelector);
+      if (focusable && focusable.length > 0) {
+        (focusable[0] as HTMLElement).focus();
+      } else {
+        modalRef.current?.focus();
+      }
+    });
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -35,9 +49,7 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
       }
 
       if (e.key === 'Tab') {
-        const focusable = modalRef.current?.querySelectorAll(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
+        const focusable = modalRef.current?.querySelectorAll(focusableSelector);
         if (!focusable || focusable.length === 0) {
           return;
         }
@@ -60,18 +72,21 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
     };
 
     window.addEventListener('keydown', handleKeyDown);
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     return () => {
+      cancelAnimationFrame(focusTimer);
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'auto';
+      document.body.style.overflow = prevOverflow;
+      previousFocus?.focus?.();
     };
   }, [isOpen, onClose]);
 
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-modal flex items-center justify-center p-4">
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -84,6 +99,7 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
           {/* Modal Container */}
           <motion.div
             ref={modalRef}
+            tabIndex={-1}
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
@@ -97,7 +113,7 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
             {showCloseButton && (
               <button
                 onClick={onClose}
-                className="absolute top-6 right-6 p-2 rounded-full bg-white/5 text-gray-500 hover:text-white hover:bg-white/10 transition-all z-20 group"
+                className="absolute top-6 right-6 p-2 rounded-full bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 transition-colors z-20 group"
                 aria-label="Close Modal"
               >
                 <Icons.X className="w-5 h-5 group-hover:rotate-90 transition-transform duration-300" />

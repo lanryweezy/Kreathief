@@ -11,7 +11,9 @@ export const AudienceView: React.FC = () => {
   // Set up message listener from parent window (the presenter)
   useEffect(() => {
     const handleMessage = (e: MessageEvent) => {
-      // In production, verify e.origin
+      if (e.origin !== window.location.origin) {
+        return;
+      }
       if (e.data?.type === 'SYNC_PRESENTATION') {
         setArtboards(e.data.artboards || []);
         setPrevIdx(currentIdx);
@@ -22,7 +24,7 @@ export const AudienceView: React.FC = () => {
     window.addEventListener('message', handleMessage);
     // Tell parent we are ready
     if (window.opener) {
-      window.opener.postMessage({ type: 'AUDIENCE_READY' }, '*');
+      window.opener.postMessage({ type: 'AUDIENCE_READY' }, window.location.origin);
     }
 
     return () => window.removeEventListener('message', handleMessage);
@@ -30,10 +32,14 @@ export const AudienceView: React.FC = () => {
 
   // Canvas rendering engine with basic transitions
   useEffect(() => {
-    if (!canvasRef.current || artboards.length === 0) return;
+    if (!canvasRef.current || artboards.length === 0) {
+      return;
+    }
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) {
+      return;
+    }
 
     const W = canvas.width;
     const H = canvas.height;
@@ -49,7 +55,9 @@ export const AudienceView: React.FC = () => {
     const transition = meta.transition || 'none';
 
     const parseHex = (hex: string) => {
-      if (!hex) return [255, 255, 255];
+      if (!hex) {
+        return [255, 255, 255];
+      }
       const c = hex.replace('#', '');
       if (c.length === 3) {
         return [parseInt(c[0] + c[0], 16), parseInt(c[1] + c[1], 16), parseInt(c[2] + c[2], 16)];
@@ -61,8 +69,12 @@ export const AudienceView: React.FC = () => {
     };
 
     const interpolateColor = (c1: string, c2: string, p: number) => {
-      if (!c1 || !c2) return c2 || '#ffffff';
-      if (!c1.startsWith('#') || !c2.startsWith('#')) return c2;
+      if (!c1 || !c2) {
+        return c2 || '#ffffff';
+      }
+      if (!c1.startsWith('#') || !c2.startsWith('#')) {
+        return c2;
+      }
       const rgb1 = parseHex(c1);
       const rgb2 = parseHex(c2);
       const r = Math.round(rgb1[0] + (rgb2[0] - rgb1[0]) * p);
@@ -72,7 +84,9 @@ export const AudienceView: React.FC = () => {
     };
 
     const renderLayer = (layer: any, ctx: CanvasRenderingContext2D, alpha: number, scaleX: number, scaleY: number) => {
-      if (layer.visible === false) return;
+      if (layer.visible === false) {
+        return;
+      }
       ctx.save();
       ctx.globalAlpha = alpha * (layer.opacity ?? 1);
 
@@ -139,7 +153,9 @@ export const AudienceView: React.FC = () => {
     };
 
     const animate = (timestamp: number) => {
-      if (!startTime) startTime = timestamp;
+      if (!startTime) {
+        startTime = timestamp;
+      }
       const elapsed = timestamp - startTime;
       let progress = Math.min(elapsed / duration, 1);
 
@@ -186,7 +202,9 @@ export const AudienceView: React.FC = () => {
         const matches: { prev: any; curr: any }[] = [];
 
         currSlide.layers.forEach((currLayer: any) => {
-          if (!currLayer.name) return;
+          if (!currLayer.name) {
+            return;
+          }
           const prevLayer = prevSlide.layers.find(
             (pl: any) => pl.name === currLayer.name && pl.type === currLayer.type
           );
@@ -199,13 +217,17 @@ export const AudienceView: React.FC = () => {
 
         // 1. Unmatched previous layers fade out
         prevSlide.layers.forEach((layer: any) => {
-          if (matchedPrevIds.has(layer.id)) return;
+          if (matchedPrevIds.has(layer.id)) {
+            return;
+          }
           renderLayer(layer, ctx, 1 - progress, scaleX, scaleY);
         });
 
         // 2. Unmatched current layers fade in
         currSlide.layers.forEach((layer: any) => {
-          if (matchedCurrIds.has(layer.id)) return;
+          if (matchedCurrIds.has(layer.id)) {
+            return;
+          }
           renderLayer(layer, ctx, progress, scaleX, scaleY);
         });
 

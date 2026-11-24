@@ -51,9 +51,10 @@ export default async function handler(req: Request) {
     });
   }
 
-  // API key validation for client-side error reporting
+  // API key validation for client-side error reporting (fail closed in production if ERROR_LOG_KEY is missing)
   const apiKey = req.headers.get('X-API-Key');
-  if (ERROR_LOG_KEY && apiKey !== ERROR_LOG_KEY) {
+  const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production';
+  if ((isProd && !ERROR_LOG_KEY) || (ERROR_LOG_KEY && apiKey !== ERROR_LOG_KEY)) {
     return new Response(JSON.stringify({ error: 'Unauthorized' }), {
       status: 401,
       headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin },

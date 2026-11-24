@@ -1,4 +1,6 @@
 import { log } from '../utils/log';
+import { requireAuth } from './_auth';
+import { checkRateLimit } from './_rateLimit';
 
 export const config = {
   runtime: 'edge',
@@ -15,7 +17,7 @@ export default async function handler(req: Request) {
       headers: {
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Methods': 'GET, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Kreathief-Guest',
       },
     });
   }
@@ -24,6 +26,28 @@ export default async function handler(req: Request) {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
       headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  let authUser: { id: string };
+  try {
+    authUser = await requireAuth(req);
+  } catch (err) {
+    if (err instanceof Response) {
+      return err;
+    }
+    return new Response(JSON.stringify({ error: 'Authentication required' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin },
+    });
+  }
+
+  const clientIp =
+    req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  if (!checkRateLimit(`logo-search:${authUser.id}:${clientIp}`, 30, 60000)) {
+    return new Response(JSON.stringify({ error: 'Too many requests' }), {
+      status: 429,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin },
     });
   }
 

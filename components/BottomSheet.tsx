@@ -67,13 +67,26 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title
     onClose();
   };
 
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!mounted && !isOpen) {
     return null;
   }
 
   return (
     <div
-      className={`fixed inset-0 z-[100] transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      className={`fixed inset-0 z-modal transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
     >
       {/* Backdrop with blur */}
       <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={handleClose} />
@@ -81,9 +94,12 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title
       {/* Sheet */}
       <div
         ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === 'string' ? title : 'Panel'}
         className={`absolute bottom-0 left-0 right-0 bg-gradient-to-b from-[#1a1d21] to-[#0e1318] border-t border-white/10 rounded-t-[2rem] shadow-2xl transition-all duration-300 ease-out flex flex-col max-h-[85vh] ${isOpen ? 'translate-y-0' : 'translate-y-full'}`}
         style={{
-          transform: `translateY(${isOpen ? dragY : '100%'}px)`,
+          transform: isOpen ? `translateY(${dragY}px)` : 'translateY(100%)',
           opacity: isDragging ? Math.max(0.3, 1 - dragY / 400) : 1,
           transition: isDragging ? 'none' : 'transform 300ms ease-out',
         }}

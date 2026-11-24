@@ -90,20 +90,29 @@ export const VersionDiffModal: React.FC = () => {
     return null;
   }
 
+  const leftScale = leftAb ? Math.min(1, Math.min(window.innerWidth / 2 - 96, 640) / Math.max(1, leftAb.width)) : 1;
+  const rightScale = rightAb ? Math.min(1, Math.min(window.innerWidth / 2 - 96, 640) / Math.max(1, rightAb.width)) : 1;
+
   return (
-    <div className="fixed inset-0 z-[2100] bg-black/90 text-white" onClick={() => setShow(false)}>
-      <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Version Comparison"
+      className="fixed inset-0 z-modal bg-black/90 text-white flex flex-col overflow-y-auto"
+      onClick={() => setShow(false)}
+    >
+      <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 shrink-0">
         <div className="font-bold">Version Comparison</div>
-        <button className="text-gray-400 hover:text-white" aria-label="Close" onClick={() => setShow(false)}>
+        <button className="text-gray-400 hover:text-white p-2" aria-label="Close" onClick={() => setShow(false)}>
           ×
         </button>
       </div>
-      <div className="flex gap-6 p-6" onClick={(e) => e.stopPropagation()}>
-        <div className="flex-1 bg-[#0f1216] rounded-xl p-4 border border-white/10">
+      <div className="flex flex-col lg:flex-row gap-6 p-6" onClick={(e) => e.stopPropagation()}>
+        <div className="flex-1 bg-surface-dark-1 rounded-xl p-4 border border-white/10 overflow-hidden">
           <div className="flex items-center justify-between mb-2">
             <div className="text-sm opacity-70">Left</div>
             <select
-              className="bg-[#14181d] border border-white/10 rounded px-2 py-1 text-sm"
+              className="bg-surface-dark-2 border border-white/10 rounded px-2 py-1 text-sm"
               value={leftId}
               onChange={(e) => setLeftId(e.target.value as any)}
             >
@@ -116,23 +125,26 @@ export const VersionDiffModal: React.FC = () => {
             </select>
           </div>
           {leftAb ? (
-            <div style={{ width: leftAb.width, height: leftAb.height }} className="overflow-hidden">
+            <div
+              style={{ width: Math.round(leftAb.width * leftScale), height: Math.round(leftAb.height * leftScale) }}
+              className="overflow-hidden max-w-full"
+            >
               <StaticLayerRenderer
                 layers={leftAb.layers}
-                scale={Math.min(1, Math.min(window.innerWidth / 2 - 96, 640) / Math.max(1, leftAb.width))}
+                scale={leftScale}
                 width={leftAb.width}
                 height={leftAb.height}
               />
             </div>
           ) : (
-            <div className="text-gray-500">No artboard</div>
+            <div className="text-gray-400">No artboard</div>
           )}
         </div>
-        <div className="flex-1 bg-[#0f1216] rounded-xl p-4 border border-white/10">
+        <div className="flex-1 bg-surface-dark-1 rounded-xl p-4 border border-white/10 overflow-hidden">
           <div className="flex items-center justify-between mb-2">
             <div className="text-sm opacity-70">Snapshot</div>
             <select
-              className="bg-[#14181d] border border-white/10 rounded px-2 py-1 text-sm"
+              className="bg-surface-dark-2 border border-white/10 rounded px-2 py-1 text-sm"
               value={rightId || rightSnapshot?.id || ''}
               onChange={(e) => setRightId(e.target.value)}
             >
@@ -144,10 +156,13 @@ export const VersionDiffModal: React.FC = () => {
             </select>
           </div>
           {rightAb ? (
-            <div style={{ width: rightAb.width, height: rightAb.height }} className="overflow-hidden">
+            <div
+              style={{ width: Math.round(rightAb.width * rightScale), height: Math.round(rightAb.height * rightScale) }}
+              className="overflow-hidden max-w-full"
+            >
               <StaticLayerRenderer
                 layers={rightAb.layers}
-                scale={Math.min(1, Math.min(window.innerWidth / 2 - 96, 640) / Math.max(1, rightAb.width))}
+                scale={rightScale}
                 width={rightAb.width}
                 height={rightAb.height}
               />

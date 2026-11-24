@@ -91,7 +91,6 @@ const TEXT_ONLY: ModelCapabilities = {
   nativeTransparency: false,
 };
 
-
 /** Text-to-image models that also accept a reference image and support editing. */
 const REFERENCE_CAPABLE: ModelCapabilities = {
   ...TEXT_ONLY,
@@ -135,6 +134,21 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     capabilities: REFERENCE_CAPABLE,
   },
   {
+    id: 'nano-banana-2-1',
+    name: 'Nano Banana 2.1',
+    provider: 'Google',
+    category: 'google',
+    falEndpoint: 'https://fal.run/fal-ai/nano-banana-2-1',
+    editEndpoint: 'https://fal.run/fal-ai/nano-banana-2-1/edit',
+    imageInputField: 'image_urls',
+    sizeField: 'aspect_ratio',
+    description: 'Conversational editing, character consistency, text rendering up to 4K',
+    supportsAspectRatio: true,
+    outputType: 'image',
+    icon: CompanyLogos.GoogleLogo,
+    capabilities: REFERENCE_CAPABLE,
+  },
+  {
     id: 'nano-banana-pro',
     name: 'Nano Banana Pro',
     provider: 'Google',
@@ -151,6 +165,32 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
   },
 
   // ─── Chinese Models ─────────────────────────────────────────────────────────
+  {
+    id: 'seedream-5-5',
+    name: 'Seedream 5.5',
+    provider: 'ByteDance',
+    category: 'chinese',
+    falEndpoint: 'https://fal.run/fal-ai/bytedance/seedream/v5.5/text-to-image',
+    editEndpoint: 'https://fal.run/fal-ai/bytedance/seedream/v5.5/edit',
+    imageInputField: 'image_urls',
+    description: 'Image generation and multi-reference editing',
+    supportsAspectRatio: true,
+    outputType: 'image',
+    icon: CompanyLogos.ByteDanceLogo,
+    capabilities: { ...REFERENCE_CAPABLE, rasterToVector: true },
+  },
+  {
+    id: 'seedream-5-flash',
+    name: 'Seedream 5.0 Flash',
+    provider: 'ByteDance',
+    category: 'chinese',
+    falEndpoint: 'https://fal.run/fal-ai/bytedance/seedream/v5/flash/text-to-image',
+    description: 'Fast, economical generation and iterative editing',
+    supportsAspectRatio: true,
+    outputType: 'image',
+    icon: CompanyLogos.ByteDanceLogo,
+    capabilities: TEXT_ONLY,
+  },
   {
     id: 'seedream-5-lite',
     name: 'Seedream 5.0 Lite',
@@ -208,6 +248,21 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     capabilities: { ...REFERENCE_CAPABLE, nativeTransparency: true },
   },
   {
+    id: 'qwen-image-layered',
+    name: 'Qwen-Image Layered',
+    provider: 'Alibaba',
+    category: 'chinese',
+    falEndpoint: 'https://fal.run/fal-ai/qwen-image-layered',
+    editEndpoint: 'https://fal.run/fal-ai/qwen-image-layered',
+    imageInputField: 'image_url',
+    sizeField: 'none',
+    description: 'Decomposes any flat image into 3-8 standalone RGBA transparent layers with inpainted backgrounds',
+    supportsAspectRatio: false,
+    outputType: 'image',
+    icon: CompanyLogos.AlibabaLogo,
+    capabilities: { ...REFERENCE_CAPABLE, nativeTransparency: true },
+  },
+  {
     id: 'ideogram-v3',
     name: 'Ideogram V3',
     provider: 'Ideogram',
@@ -245,7 +300,33 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     icon: CompanyLogos.FluxLogo,
     capabilities: TEXT_ONLY,
   },
-  
+
+  {
+    id: 'gpt-image-2-6-sunburst',
+    name: 'GPT-Image-2.6 Sunburst',
+    provider: 'OpenAI',
+    category: 'quality',
+    falEndpoint: 'https://fal.run/fal-ai/gpt-image-2-6-sunburst',
+    editEndpoint: 'https://fal.run/fal-ai/gpt-image-2-6-sunburst/edit',
+    imageInputField: 'image_url',
+    description: 'Detailed generation, precision editing, complex compositions',
+    supportsAspectRatio: true,
+    outputType: 'image',
+    icon: CompanyLogos.OpenAILogo,
+    capabilities: REFERENCE_CAPABLE,
+  },
+  {
+    id: 'gpt-image-2-6-flare',
+    name: 'GPT-Image-2.6 Flare',
+    provider: 'OpenAI',
+    category: 'fast',
+    falEndpoint: 'https://fal.run/fal-ai/gpt-image-2-6-flare',
+    description: 'Faster image generation and editing',
+    supportsAspectRatio: true,
+    outputType: 'image',
+    icon: CompanyLogos.OpenAILogo,
+    capabilities: TEXT_ONLY,
+  },
   {
     id: 'gpt-image-2-5',
     name: 'GPT Image 2.5',
@@ -257,7 +338,8 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     outputType: 'image',
     icon: CompanyLogos.OpenAILogo,
     capabilities: TEXT_ONLY,
-  },{
+  },
+  {
     id: 'gpt-image-2',
     name: 'GPT Image 2',
     provider: 'OpenAI',
@@ -288,7 +370,7 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     icon: CompanyLogos.FluxLogo,
     capabilities: REFERENCE_CAPABLE,
   },
-  
+
   {
     id: 'flux-1-1-pro-ultra',
     name: 'FLUX.1.1 Pro Ultra',
@@ -350,6 +432,32 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     capabilities: TEXT_ONLY,
   },
   {
+    id: 'flux-3-image',
+    name: 'FLUX 3 Image',
+    provider: 'Black Forest Labs',
+    category: 'quality',
+    falEndpoint: 'https://fal.run/fal-ai/flux-3-image',
+    editEndpoint: 'https://fal.run/fal-ai/flux-3-image/edit',
+    imageInputField: 'image_url',
+    description: 'Precise object-level image editing preserving untouched areas',
+    supportsAspectRatio: true,
+    outputType: 'image',
+    icon: CompanyLogos.FluxLogo,
+    capabilities: REFERENCE_CAPABLE,
+  },
+  {
+    id: 'flux-3-image-klein',
+    name: 'FLUX 3 Image Klein',
+    provider: 'Black Forest Labs',
+    category: 'fast',
+    falEndpoint: 'https://fal.run/fal-ai/flux-3-image-klein',
+    description: 'Fast generation and editing',
+    supportsAspectRatio: true,
+    outputType: 'image',
+    icon: CompanyLogos.FluxLogo,
+    capabilities: TEXT_ONLY,
+  },
+  {
     id: 'flux-2-pro',
     name: 'FLUX.2 Pro',
     provider: 'Black Forest Labs',
@@ -374,12 +482,36 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     capabilities: { ...TEXT_ONLY, inpainting: true },
   },
   {
+    id: 'recraft-v4-1-pro',
+    name: 'Recraft V4.1 Pro',
+    provider: 'Recraft',
+    category: 'quality',
+    falEndpoint: 'https://fal.run/fal-ai/recraft/v4.1/pro/text-to-image',
+    description: 'High-quality professional visual generation',
+    supportsAspectRatio: true,
+    outputType: 'image',
+    icon: CompanyLogos.RecraftLogo,
+    capabilities: { ...TEXT_ONLY, rasterToVector: true },
+  },
+  {
+    id: 'recraft-v4-1-vector',
+    name: 'Recraft V4.1 Vector',
+    provider: 'Recraft',
+    category: 'vector',
+    falEndpoint: 'https://fal.run/fal-ai/recraft/v4.1/vector',
+    description: 'Vector graphics and editable SVG design assets',
+    supportsAspectRatio: true,
+    outputType: 'svg',
+    icon: CompanyLogos.RecraftLogo,
+    capabilities: VECTOR_ONLY,
+  },
+  {
     id: 'recraft-v4',
     name: 'Recraft V4 Pro',
     provider: 'Recraft',
     category: 'quality',
     falEndpoint: 'https://fal.run/fal-ai/recraft/v4/pro/text-to-image',
-    description: "Design-grade output — brand systems, production workflows",
+    description: 'Design-grade output — brand systems, production workflows',
     supportsAspectRatio: true,
     outputType: 'image',
     icon: CompanyLogos.RecraftLogo,
@@ -406,8 +538,6 @@ export const DEFAULT_IMAGE_MODEL = 'flux-1-1-pro-ultra';
 /** Default backend for prompt-driven edits when the caller has no model preference. */
 export const DEFAULT_EDIT_MODEL = 'nano-banana-2';
 
-
-
 /**
 
  * Design Agent specialist routing constants — change here to swap models per layer role.
@@ -425,8 +555,6 @@ export const DEFAULT_VECTOR_ACCENT_MODEL = 'recraft-v3-svg';
 /** Background layers → photorealistic/atmospheric raster stage (must contain no text). */
 
 export const DEFAULT_BACKGROUND_MODEL = 'flux-1-1-pro-ultra';
-
-
 
 export const getImageModel = (modelId?: string): ImageGenModel | undefined =>
   IMAGE_GEN_MODELS.find((m) => m.id === modelId);
@@ -459,7 +587,9 @@ export const getVectorTraceFallbackModel = (excludeIds: string[] = []): ImageGen
   const skip = new Set(excludeIds);
   for (const id of VECTOR_TRACE_ORDER) {
     const m = getImageModel(id);
-    if (m && m.capabilities.rasterToVector && !skip.has(id)) return m;
+    if (m && m.capabilities.rasterToVector && !skip.has(id)) {
+      return m;
+    }
   }
   return IMAGE_GEN_MODELS.find((m) => m.capabilities.rasterToVector && !skip.has(m.id));
 };
@@ -489,9 +619,7 @@ export const buildSizePayload = (
   target: 'generate' | 'edit' = 'generate'
 ): Record<string, string> => {
   const field: ImageSizeField =
-    target === 'edit'
-      ? model?.editSizeField ?? model?.sizeField ?? 'image_size'
-      : model?.sizeField ?? 'image_size';
+    target === 'edit' ? (model?.editSizeField ?? model?.sizeField ?? 'image_size') : (model?.sizeField ?? 'image_size');
 
   if (field === 'none') {
     return {};

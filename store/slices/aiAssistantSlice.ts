@@ -1,6 +1,12 @@
-import { agenticCopilot } from '../../services/agenticCopilot';
 import { StateCreator } from 'zustand';
-import { AIAssistantState, DesignCritique, DesignSuggestion, ChatMessage, DesignContext, SpatialPin } from '../../types';
+import {
+  AIAssistantState,
+  DesignCritique,
+  DesignSuggestion,
+  ChatMessage,
+  DesignContext,
+  SpatialPin,
+} from '../../types';
 import * as aiService from '../../services/aiService';
 import { critiqueDesign, DesignCritiqueResult } from '../../services/designCritiqueEngine';
 import { analyticsService } from '../../services/analyticsService';
@@ -233,7 +239,8 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
     };
 
     set((state: any) => ({
-      conversation: [...state.conversation, userMessage],
+      conversation: [...(state.conversation || []), userMessage],
+      conversationHistory: [...(state.conversationHistory || []), userMessage],
       isAnalyzing: true,
       lastAnalysisTimestamp: Date.now(),
     }));
@@ -242,28 +249,52 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
       // 🚀 AGENTIC ROUTING 🚀
       // Route the natural language through the Agentic Copilot to execute state mutations
       // 🛡️ User Protection: Group all AI actions into a single Undo block
-      if (typeof state.beginBatch === 'function') state.beginBatch();
-      if (typeof state.saveToHistory === 'function') state.saveToHistory();
+      if (typeof state.beginBatch === 'function') {
+        state.beginBatch();
+      }
+      if (typeof state.saveToHistory === 'function') {
+        state.saveToHistory();
+      }
 
       const targetPin = overridePin !== undefined ? overridePin : state.spatialPin;
-      const aiResponse = await agenticCopilot.processCommand(message, targetPin);
+      const { agenticCopilot } = await import('../../services/agenticCopilot');
+      const aiResult = await agenticCopilot.processCommandDetailed(message, targetPin);
 
-      if (typeof state.endBatch === 'function') state.endBatch();
+      if (typeof state.endBatch === 'function') {
+        state.endBatch();
+      }
 
       const aiMessage: ChatMessage = {
         id: uuidv4(),
         role: 'assistant',
-        content: aiResponse,
+        content: aiResult.response,
         timestamp: Date.now(),
+        didMutate: aiResult.didMutate,
+        needsClarification: aiResult.needsClarification,
+        selectionMode: aiResult.selectionMode,
+        quickReplies: aiResult.quickReplies,
       };
 
       set((state: any) => ({
-        conversation: [...state.conversation, aiMessage],
+        conversation: [...(state.conversation || []), aiMessage],
+        conversationHistory: [...(state.conversationHistory || []), aiMessage],
         isAnalyzing: false,
       }));
     } catch (error) {
       log.error('[aiAssistantSlice] Error in Agentic Copilot:', error);
-      set({ isAnalyzing: false });
+      const errMessage: ChatMessage = {
+        id: uuidv4(),
+        role: 'assistant',
+        content: 'I could not complete that request. Try clarifying which layer or change you want.',
+        timestamp: Date.now(),
+        didMutate: false,
+        needsClarification: true,
+      };
+      set((state: any) => ({
+        conversation: [...(state.conversation || []), errMessage],
+        conversationHistory: [...(state.conversationHistory || []), errMessage],
+        isAnalyzing: false,
+      }));
     }
   },
 
@@ -277,7 +308,9 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
   // Suggestion management
   dismissSuggestion: (suggestionId: string) => {
     const critique = get().currentCritique;
-    if (!critique) return;
+    if (!critique) {
+      return;
+    }
 
     const updatedSuggestions = critique.suggestions.filter((s: any) => s.id !== suggestionId);
 
@@ -291,10 +324,14 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
 
   applySuggestion: async (suggestionId: string) => {
     const critique = get().currentCritique;
-    if (!critique) return;
+    if (!critique) {
+      return;
+    }
 
     const suggestion = critique.suggestions.find((s: any) => s.id === suggestionId);
-    if (!suggestion?.autoFix) return;
+    if (!suggestion?.autoFix) {
+      return;
+    }
 
     try {
       suggestion.autoFix();
@@ -308,13 +345,19 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
   triggerRealtimeAnalysis: async (changeType?: string, layerId?: string) => {
     const state = get();
 
-    if (!state.autoSuggest || !state.isActive) return;
+    if (!state.autoSuggest || !state.isActive) {
+      return;
+    }
 
     // Throttle analysis - don't analyze more than once every 2 seconds
-    if (Date.now() - state.lastAnalysis < 2000) return;
+    if (Date.now() - state.lastAnalysis < 2000) {
+      return;
+    }
 
     const activeArtboard = state.artboards?.find((a: any) => a.id === state.activeArtboardId);
-    if (!activeArtboard) return;
+    if (!activeArtboard) {
+      return;
+    }
 
     try {
       const context: DesignContext = {

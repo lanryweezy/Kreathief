@@ -88,6 +88,12 @@ body {
   overflow-x: clip;
 }
 
+/* Global keyboard focus-visible indicator (WCAG 2.4.7) */
+:focus-visible {
+  outline: 2px solid var(--ultra-indigo);
+  outline-offset: 2px;
+}
+
 h1,
 h2,
 h3,
@@ -526,6 +532,12 @@ h4,
     opacity: 1;
   }
 
+  .animate-neon-flicker,
+  .animate-marquee-row,
+  .animate-marquee-reverse-row {
+    animation: none;
+  }
+
   /* Preserve essential state transitions but shorten dramatically */
   *,
   *::before,
@@ -572,9 +584,8 @@ h4,
 
 /* Mobile touch improvements */
 @media (max-width: 768px) {
-  /* Larger touch targets */
+  /* Larger touch targets for buttons (do not inflate inline body links) */
   button,
-  a,
   [role='button'] {
     min-height: 44px;
     min-width: 44px;

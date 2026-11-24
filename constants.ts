@@ -56,6 +56,13 @@ export const FONT_CATEGORIES: Record<string, string[]> = {
     'Kreathief017',
     'Kreathief018',
     'Kreathief019',
+    'Kreathief020',
+    'Kreathief021',
+    'Kreathief022',
+    'Kreathief023',
+    'Kreathief024',
+    'Kreathief025',
+    'Kreathief026',
   ],
   'Sans Serif': [
     'Inter',

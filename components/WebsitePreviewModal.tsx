@@ -86,10 +86,13 @@ export const WebsitePreviewModal: React.FC<WebsitePreviewModalProps> = ({ onClos
   return (
     <AnimatePresence>
       <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Website Preview"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex flex-col"
+        className="fixed inset-0 z-overlay bg-black/80 backdrop-blur-sm flex flex-col"
         onClick={onClose}
       >
         <motion.div

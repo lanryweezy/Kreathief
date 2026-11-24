@@ -129,7 +129,7 @@ export default async function handler(req: Request) {
       if (cached) {
         return jsonRes(cached, origin);
       }
-      const targetUrl = `${BASE}/search?q=${encodeURIComponent(q)}&key=${apiKey}&client_key=kreathief&searchfilter=sticker&media_filter=png,webp,gif,tinywebp,tinygif&limit=24${pos ? `&pos=${pos}` : ''}`;
+      const targetUrl = `${BASE}/search?q=${encodeURIComponent(q)}&key=${apiKey}&client_key=kreathief&searchfilter=sticker&media_filter=png,webp,gif,tinywebp,tinygif&limit=24${pos ? `&pos=${encodeURIComponent(pos)}` : ''}`;
       const r = await fetchWithTimeout(targetUrl);
       if (!r.ok) {
         throw new Error(`Tenor search failed with status ${r.status}`);
@@ -146,7 +146,7 @@ export default async function handler(req: Request) {
       if (cached) {
         return jsonRes(cached, origin);
       }
-      const targetUrl = `${BASE}/featured?key=${apiKey}&client_key=kreathief&searchfilter=sticker&media_filter=png,webp,gif,tinywebp,tinygif&limit=24${pos ? `&pos=${pos}` : ''}`;
+      const targetUrl = `${BASE}/featured?key=${apiKey}&client_key=kreathief&searchfilter=sticker&media_filter=png,webp,gif,tinywebp,tinygif&limit=24${pos ? `&pos=${encodeURIComponent(pos)}` : ''}`;
       const r = await fetchWithTimeout(targetUrl);
       if (!r.ok) {
         throw new Error(`Tenor trending failed with status ${r.status}`);
@@ -159,6 +159,6 @@ export default async function handler(req: Request) {
     return errRes('Invalid action parameter', origin, 400);
   } catch (error: any) {
     log.error('[Tenor API] Handler error:', error);
-    return errRes(error?.message || 'Failed to fetch stickers', origin, 500);
+    return errRes('Failed to fetch stickers', origin, 500);
   }
 }

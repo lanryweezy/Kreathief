@@ -114,7 +114,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
                 ))}
               </div>
 
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                 <a
                   href="/auth"
                   className="hidden sm:block text-sm font-bold text-gray-400 hover:text-white transition-colors"
@@ -123,7 +123,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
                 </a>
                 <button
                   onClick={onTryGuest || onGetStarted}
-                  className="bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black px-6 py-2.5 rounded-full text-sm font-black tracking-wide shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_4px_12px_rgba(255,255,255,0.1)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_6px_20px_rgba(255,255,255,0.2)] transition-all transform hover:scale-105 active:scale-95"
+                  className="bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black px-3.5 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-black tracking-wide whitespace-nowrap shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_4px_12px_rgba(255,255,255,0.1)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_6px_20px_rgba(255,255,255,0.2)] transition-all transform hover:scale-105 active:scale-95"
                 >
                   Get Started
                 </button>

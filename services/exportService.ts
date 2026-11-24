@@ -368,6 +368,7 @@ export function layerToDesignNode(layer: any): DesignNode {
     pathEffects: layer.pathEffects,
     inpaintNodes: layer.inpaintNodes,
     stickerEffect: layer.stickerEffect,
+    surfaceEffect: layer.surfaceEffect,
     colorTint: layer.colorTint,
     children: layer.children || layer.layerIds,
     zIndex: layer.zIndex ?? 0,
@@ -432,7 +433,13 @@ function renderGradientDef(id: string, fill: GradientFill, node: DesignNode, off
 
 // ── SVG filter defs ─────────────────────────────────────────────────
 
-function renderEffectDefs(nodeId: string, effects: Effect[] = [], neonGlow?: any, stickerEffect?: any): string {
+function renderEffectDefs(
+  nodeId: string,
+  effects: Effect[] = [],
+  neonGlow?: any,
+  stickerEffect?: any,
+  surfaceEffect?: any
+): string {
   let filterPrimitives = '';
   let hasFilter = false;
 
@@ -442,6 +449,59 @@ function renderEffectDefs(nodeId: string, effects: Effect[] = [], neonGlow?: any
     const sBlur = stickerEffect.shadowBlur || 4;
     const sShadowColor = stickerEffect.shadowColor || '#000000';
     filterPrimitives += `<feMorphology in="SourceAlpha" operator="dilate" radius="${sWidth}" result="dilated" /><feFlood flood-color="${sColor}" result="flood" /><feComposite in="flood" in2="dilated" operator="in" result="outline" /><feDropShadow dx="0" dy="0" stdDeviation="${sBlur}" flood-color="${sShadowColor}" result="shadow" /><feMerge><feMergeNode in="shadow" /><feMergeNode in="outline" /><feMergeNode in="SourceGraphic" /></feMerge>`;
+    hasFilter = true;
+  }
+
+  if (surfaceEffect?.enabled && surfaceEffect.preset && surfaceEffect.preset !== 'none') {
+    const intensity = Math.max(0.4, Math.min(1.6, surfaceEffect.intensity ?? 1));
+    const gradientMaps: Record<string, { r: string; g: string; b: string }> = {
+      'thermal-heatmap': {
+        r: '0.05 0.08 0.12 0.98 1.00 1.00',
+        g: '0.02 0.14 0.78 0.90 0.42 0.22',
+        b: '0.32 0.78 0.85 0.12 0.06 0.12',
+      },
+      'infrared-cyber': {
+        r: '0.05 0.36 0.88 1.00 1.00',
+        g: '0.02 0.06 0.14 0.38 0.42',
+        b: '0.14 0.62 0.66 0.82 0.88',
+      },
+      'acid-duotone': {
+        r: '0.04 0.18 0.56 0.77',
+        g: '0.05 0.30 0.78 0.95',
+        b: '0.04 0.07 0.14 0.21',
+      },
+      'cobalt-chrome': {
+        r: '0.03 0.10 0.18 0.22',
+        g: '0.06 0.32 0.62 0.78',
+        b: '0.24 0.86 0.96 1.00',
+      },
+      'sunset-vapor': {
+        r: '0.12 0.72 0.98 1.00',
+        g: '0.04 0.14 0.48 0.84',
+        b: '0.26 0.44 0.20 0.28',
+      },
+      'xerox-noir': {
+        r: '0.04 0.04 0.96 0.98',
+        g: '0.04 0.04 0.95 0.97',
+        b: '0.04 0.04 0.92 0.95',
+      },
+    };
+    if (gradientMaps[surfaceEffect.preset]) {
+      const gm = gradientMaps[surfaceEffect.preset];
+      filterPrimitives += `<feColorMatrix in="SourceGraphic" type="saturate" values="0" result="gmMono" /><feComponentTransfer in="gmMono" result="gmMapped"><feFuncR type="table" tableValues="${gm.r}" /><feFuncG type="table" tableValues="${gm.g}" /><feFuncB type="table" tableValues="${gm.b}" /></feComponentTransfer><feComposite in="gmMapped" in2="SourceAlpha" operator="in" />`;
+    } else if (surfaceEffect.preset === 'bubble-gloss') {
+      filterPrimitives += `<feGaussianBlur in="SourceAlpha" stdDeviation="${4.5 * intensity}" result="sBlur" /><feSpecularLighting in="sBlur" surfaceScale="${7 * intensity}" specularConstant="${1.35 * intensity}" specularExponent="22" lighting-color="#ffffff" result="sSpec"><fePointLight x="-120" y="-160" z="240" /></feSpecularLighting><feComposite in="sSpec" in2="SourceAlpha" operator="in" result="sSpecMask" /><feComposite in="SourceGraphic" in2="sSpecMask" operator="arithmetic" k1="0" k2="1" k3="0.92" k4="0" result="sInflated" /><feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#09090b" flood-opacity="0.35" />`;
+    } else {
+      const isGold = surfaceEffect.preset === 'gold-chrome';
+      const isRose = surfaceEffect.preset === 'rose-chrome';
+      const lightColor = isGold ? '#fef08a' : isRose ? '#fbcfe8' : '#f8fafc';
+      const tintMatrix = isGold
+        ? '1.15 0 0 0 0.08  0.88 0 0 0 0.02  0.22 0 0 0 0  0 0 0 1 0'
+        : isRose
+          ? '1.12 0 0 0 0.08  0.66 0 0 0 0.02  0.86 0 0 0 0.06  0 0 0 1 0'
+          : '0.96 0 0 0 0.02  1.00 0 0 0 0.03  1.08 0 0 0 0.06  0 0 0 1 0';
+      filterPrimitives += `<feColorMatrix in="SourceGraphic" type="saturate" values="0" result="sMono" /><feGaussianBlur in="SourceAlpha" stdDeviation="${3.2 * intensity}" result="sBevel" /><feSpecularLighting in="sBevel" surfaceScale="${6.5 * intensity}" specularConstant="${1.65 * intensity}" specularExponent="26" lighting-color="${lightColor}" result="sSpec"><fePointLight x="-110" y="-150" z="220" /></feSpecularLighting><feComposite in="sSpec" in2="SourceAlpha" operator="in" result="sSpecMask" /><feComponentTransfer in="sMono" result="sCurve"><feFuncR type="table" tableValues="0.92 0.14 0.96 0.24 1.0" /><feFuncG type="table" tableValues="0.94 0.16 0.97 0.26 1.0" /><feFuncB type="table" tableValues="0.98 0.22 1.00 0.32 1.0" /></feComponentTransfer><feComposite in="sCurve" in2="sSpecMask" operator="arithmetic" k1="0" k2="0.82" k3="0.95" k4="0" result="sMetal" /><feColorMatrix in="sMetal" type="matrix" values="${tintMatrix}" result="sTinted" /><feComposite in="sTinted" in2="SourceAlpha" operator="in" result="sClipped" /><feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#020617" flood-opacity="0.48" />`;
+    }
     hasFilter = true;
   }
 
@@ -539,7 +599,10 @@ function renderNodeToSvg(
 
   const blendMode = node.blendMode && node.blendMode !== 'normal' ? ` style="mix-blend-mode:${node.blendMode}"` : '';
   const hasFilterDefs =
-    node.effects?.some((e) => e.enabled) || node.neonGlow?.enabled || (node as any).stickerEffect?.enabled;
+    node.effects?.some((e) => e.enabled) ||
+    node.neonGlow?.enabled ||
+    (node as any).stickerEffect?.enabled ||
+    ((node as any).surfaceEffect?.enabled && (node as any).surfaceEffect?.preset !== 'none');
   const filterAttr = hasFilterDefs ? ` filter="url(#filter-${node.id})"` : '';
 
   let fillAttr: string;
@@ -816,30 +879,8 @@ function renderNodeToSvg(
 
 // ── Main SVG export ─────────────────────────────────────────────────
 
-export function cleanSvgMarkup(svg: string): string {
-  if (!svg || typeof svg !== 'string') {
-    return svg;
-  }
-  let cleaned = svg;
-
-  cleaned = cleaned.replace(/\s+data-[a-zA-Z0-9_-]+="[^"]*"/g, '');
-
-  let prev = '';
-  while (prev !== cleaned) {
-    prev = cleaned;
-    cleaned = cleaned.replace(/<g[^>]*>\s*<\/g>/gi, '');
-  }
-
-  cleaned = cleaned.replace(/<defs[^>]*>\s*<\/defs>/gi, '');
-
-  cleaned = cleaned
-    .split('\n')
-    .map((line) => line.trimRight())
-    .filter((line, idx, arr) => line !== '' || (idx > 0 && arr[idx - 1] !== ''))
-    .join('\n');
-
-  return cleaned.trim();
-}
+import { cleanSvgMarkup } from '../utils/svgSanitize';
+export { cleanSvgMarkup };
 
 export function exportToSvg(
   nodesInput: (DesignNode | any)[],
@@ -887,8 +928,19 @@ export function exportToSvg(
         `<pattern id="pattern-${node.id}" width="100%" height="100%" patternContentUnits="objectBoundingBox"><image href="${escapeXml((node as any).textTextureUrl)}" width="1" height="1" preserveAspectRatio="none" /></pattern>`
       );
     }
-    if (node.effects?.length || node.neonGlow?.enabled || (node as any).stickerEffect?.enabled) {
-      const filterDef = renderEffectDefs(node.id, node.effects, node.neonGlow, (node as any).stickerEffect);
+    if (
+      node.effects?.length ||
+      node.neonGlow?.enabled ||
+      (node as any).stickerEffect?.enabled ||
+      ((node as any).surfaceEffect?.enabled && (node as any).surfaceEffect?.preset !== 'none')
+    ) {
+      const filterDef = renderEffectDefs(
+        node.id,
+        node.effects,
+        node.neonGlow,
+        (node as any).stickerEffect,
+        (node as any).surfaceEffect
+      );
       if (filterDef) {
         defs.push(filterDef);
       }
@@ -1814,6 +1866,50 @@ export async function exportDesignToImage(
         clone.style.left = '0';
         clone.style.top = '0';
         clone.style.boxShadow = 'none';
+        clone.scrollTop = 0;
+        clone.scrollLeft = 0;
+
+        // Fix html2canvas incompatibilities so export matches the live canvas:
+        // 1) Replace object-fit: cover/contain <img> with background-size divs (html2canvas stretches <img>)
+        clone.querySelectorAll('img').forEach((img) => {
+          const fit =
+            img.style.objectFit ||
+            (img.className.includes('object-cover')
+              ? 'cover'
+              : img.className.includes('object-contain')
+                ? 'contain'
+                : '');
+          if ((fit === 'cover' || fit === 'contain') && img.src) {
+            const replacement = document.createElement('div');
+            replacement.className = img.className;
+            replacement.style.cssText = img.style.cssText;
+            replacement.style.width = img.style.width || '100%';
+            replacement.style.height = img.style.height || '100%';
+            replacement.style.backgroundImage = `url("${img.src}")`;
+            replacement.style.backgroundSize = fit;
+            replacement.style.backgroundPosition = img.style.objectPosition || 'center';
+            replacement.style.backgroundRepeat = 'no-repeat';
+            img.replaceWith(replacement);
+          }
+        });
+
+        // 2) Prevent background-clip: text from rendering as an opaque rectangle in html2canvas
+        clone.querySelectorAll<HTMLElement>('*').forEach((el) => {
+          const s = el.style;
+          if (
+            s.webkitBackgroundClip === 'text' ||
+            s.backgroundClip === 'text' ||
+            s.webkitTextFillColor === 'transparent'
+          ) {
+            const bg = s.backgroundImage || '';
+            const colorMatch = bg.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)/);
+            s.backgroundImage = 'none';
+            s.webkitBackgroundClip = 'border-box';
+            s.backgroundClip = 'border-box';
+            s.webkitTextFillColor = colorMatch ? colorMatch[0] : '#ffffff';
+            s.color = colorMatch ? colorMatch[0] : '#ffffff';
+          }
+        });
 
         const wrapper = document.createElement('div');
         wrapper.style.position = 'fixed';
@@ -1836,6 +1932,10 @@ export async function exportDesignToImage(
             width: baseWidth,
             height: baseHeight,
             scale: scale > 0 ? scale : 1,
+            scrollX: 0,
+            scrollY: 0,
+            windowWidth: baseWidth,
+            windowHeight: baseHeight,
             useCORS: true,
             allowTaint: true,
             backgroundColor: options.background === false ? null : options.backgroundColor || '#ffffff',

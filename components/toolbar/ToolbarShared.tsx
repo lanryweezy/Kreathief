@@ -1,16 +1,96 @@
 import React from 'react';
 import { Icons } from '../../constants';
 import { log } from '../../utils/log';
-import { evaluate } from 'mathjs';
 
-const safeEvaluate = (expr: string): number => {
+// Lightweight recursive-descent arithmetic parser (+, -, *, /, unary +/-, parentheses)
+// Replaces mathjs (~665 kB) for toolbar numeric expression inputs.
+const parseArithmeticExpression = (input: string): number => {
+  let pos = 0;
+  const len = input.length;
+
+  const skipSpaces = () => {
+    while (pos < len && input[pos] === ' ') {
+      pos++;
+    }
+  };
+
+  const parseExpression = (): number => {
+    let left = parseTerm();
+    while (pos < len) {
+      skipSpaces();
+      if (pos < len && (input[pos] === '+' || input[pos] === '-')) {
+        const op = input[pos++];
+        const right = parseTerm();
+        left = op === '+' ? left + right : left - right;
+      } else {
+        break;
+      }
+    }
+    return left;
+  };
+
+  const parseTerm = (): number => {
+    let left = parseFactor();
+    while (pos < len) {
+      skipSpaces();
+      if (pos < len && (input[pos] === '*' || input[pos] === '/')) {
+        const op = input[pos++];
+        const right = parseFactor();
+        left = op === '*' ? left * right : left / right;
+      } else {
+        break;
+      }
+    }
+    return left;
+  };
+
+  const parseFactor = (): number => {
+    skipSpaces();
+    if (pos < len && (input[pos] === '+' || input[pos] === '-')) {
+      const op = input[pos++];
+      const val = parseFactor();
+      return op === '-' ? -val : val;
+    }
+    if (pos < len && input[pos] === '(') {
+      pos++;
+      const val = parseExpression();
+      skipSpaces();
+      if (pos >= len || input[pos] !== ')') {
+        throw new Error('Unclosed parenthesis');
+      }
+      pos++;
+      return val;
+    }
+    const start = pos;
+    let hasDot = false;
+    while (pos < len && ((input[pos] >= '0' && input[pos] <= '9') || (input[pos] === '.' && !hasDot))) {
+      if (input[pos] === '.') {
+        hasDot = true;
+      }
+      pos++;
+    }
+    if (start === pos) {
+      throw new Error('Unexpected token');
+    }
+    return parseFloat(input.slice(start, pos));
+  };
+
+  const result = parseExpression();
+  skipSpaces();
+  if (pos !== len || !Number.isFinite(result)) {
+    return NaN;
+  }
+  return result;
+};
+
+export const safeEvaluate = (expr: string): number => {
   const sanitized = expr.replace(/[^-()\d/*+.]/g, '');
   if (!sanitized || !/^[\d\s+\-*/.()]+$/.test(sanitized)) {
     return NaN;
   }
   try {
-    const result = evaluate(sanitized);
-    return typeof result === 'number' && !isNaN(result) ? result : NaN;
+    const result = parseArithmeticExpression(sanitized);
+    return typeof result === 'number' && Number.isFinite(result) ? result : NaN;
   } catch (error) {
     log.error('[ToolbarShared] safeEvaluate failed', error, { expr, sanitized });
     return NaN;
@@ -24,12 +104,30 @@ export const Divider = React.memo(() => (
 /**
  * Shared hook to handle math evaluation and nudging logic for input fields
  */
-function useMathInputHandlers({ value, onChange, step = 1, min, max }: { value: any; onChange: any; step?: number; min?: number; max?: number }) {
+function useMathInputHandlers({
+  value,
+  onChange,
+  step = 1,
+  min,
+  max,
+}: {
+  value: any;
+  onChange: any;
+  step?: number;
+  min?: number;
+  max?: number;
+}) {
   const sanitize = (val: number): number => {
-    if (isNaN(val)) return 16;
+    if (isNaN(val)) {
+      return 16;
+    }
     let v = val;
-    if (typeof min === 'number') v = Math.max(min, v);
-    if (typeof max === 'number') v = Math.min(max, v);
+    if (typeof min === 'number') {
+      v = Math.max(min, v);
+    }
+    if (typeof max === 'number') {
+      v = Math.min(max, v);
+    }
     return v;
   };
 
@@ -37,12 +135,7 @@ function useMathInputHandlers({ value, onChange, step = 1, min, max }: { value: 
     (val: number) => {
       const sanitized = sanitize(val);
       if (typeof onChange === 'function') {
-        try {
-          onChange(sanitized);
-        } catch {}
-        try {
-          onChange({ target: { value: sanitized } } as any);
-        } catch {}
+        onChange({ target: { value: sanitized } } as any);
       }
     },
     [onChange, min, max]
@@ -99,7 +192,15 @@ export const IconButton = React.memo(
       ref: React.ForwardedRef<HTMLButtonElement>
     ) => {
       const [showTooltip, setShowTooltip] = React.useState(false);
-      const timeoutRef = React.useRef<any>(null);
+      const timeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+      React.useEffect(() => {
+        return () => {
+          if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+          }
+        };
+      }, []);
 
       const handleMouseEnter = () => {
         timeoutRef.current = setTimeout(() => setShowTooltip(true), 300);
@@ -130,7 +231,9 @@ export const IconButton = React.memo(
           aria-pressed={active}
           aria-busy={loading}
           className={`p-2 min-w-[44px] min-h-[44px] rounded-lg transition-all flex items-center justify-center relative group/btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-1 focus-visible:ring-offset-[#12121c] ${
-            active ? 'bg-brand-600 text-white shadow-glow-brand scale-[0.98]' : 'text-gray-400 hover:bg-white/15 hover:text-white hover:shadow-md'
+            active
+              ? 'bg-brand-600 text-white shadow-glow-brand scale-[0.98]'
+              : 'text-gray-400 hover:bg-white/15 hover:text-white hover:shadow-md'
           } ${disabled || loading ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer active:scale-[0.96]'} ${className}`}
         >
           {loading ? <Icons.RotateCw className="w-3.5 h-3.5 animate-spin text-purple-400" /> : children}
@@ -251,7 +354,7 @@ export const CompactInput = React.memo(
   ({ value, onChange, min, max, label, width = 'w-12', step = 1, onFocus }: any) => {
     const id = React.useMemo(() => `compact-input-${crypto.randomUUID().substring(0, 9)}`, []);
 
-    const { onKeyDown, onBlur } = useMathInputHandlers({ value, onChange, step });
+    const { onKeyDown, onBlur } = useMathInputHandlers({ value, onChange, step, min, max });
 
     return (
       <div className="flex items-center gap-1.5 bg-black/20 border border-white/10 rounded-lg px-2 py-1 hover:border-brand-500/50 hover:bg-black/30 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500/50 focus-within:bg-black/40 transition-all group">

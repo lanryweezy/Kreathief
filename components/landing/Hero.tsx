@@ -104,12 +104,12 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
 
   const bgY = useTransform(scrollY, [0, 800], [0, 80]);
   const previewRotateX = useTransform(scrollY, [0, 600], [4, 0]);
-  const previewScale = useTransform(scrollY, [0, 600], [0.98, 1]);
+  const previewScale = useTransform(scrollY, [0, 600], [0.97, 1.07]);
 
   const currentSlide = HERO_SLIDES[activeSlide];
 
   return (
-    <section className="relative pt-44 pb-24 md:pt-56 md:pb-32 overflow-hidden min-h-[115vh] flex flex-col items-center justify-start bg-[#08080d]">
+    <section className="relative pt-64 pb-28 md:pt-80 md:pb-36 overflow-hidden min-h-[120vh] flex flex-col items-center justify-start bg-[#08080d]">
       {/* Background Rotating Cinematic Imagery */}
       <div className="absolute top-0 inset-x-0 h-[85vh] pointer-events-none overflow-hidden select-none">
         <AnimatePresence mode="wait">
@@ -139,7 +139,7 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
         <div className="absolute inset-0 bg-dot-pattern opacity-[0.03] mix-blend-overlay" />
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-6 relative z-10 w-full flex flex-col items-center">
+      <div className="max-w-[1400px] mx-auto px-6 mt-10 md:mt-16 relative z-10 w-full flex flex-col items-center">
         {/* Main Headline */}
         <div className="text-center w-full max-w-6xl mb-8 relative flex flex-col items-center">
           <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-[80px] font-black tracking-tighter leading-[0.95] text-white select-none text-balance">
@@ -177,7 +177,7 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
           ref={frameRef}
           onMouseMove={handleFrameMouseMove}
           onMouseLeave={handleFrameMouseLeave}
-          className="relative w-full max-w-[1240px] perspective-[2000px] mt-2"
+          className="relative w-full max-w-[1320px] perspective-[2000px] mt-8"
         >
           {/* Ambient Subtle Glow based on active mode */}
           <div
@@ -200,6 +200,7 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
               rotateX: previewRotateX,
               scale: previewScale,
               rotateY: springX,
+              transformOrigin: 'top center',
             }}
             initial={{ opacity: 0, y: 80 }}
             animate={{ opacity: 1, y: 0 }}
@@ -216,64 +217,6 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
                 decoding="async"
                 className="w-full h-auto block select-none pointer-events-none"
               />
-            </div>
-          </motion.div>
-
-          {/* Floating Artwork Card Left (Avant-Garde Chrome) */}
-          <motion.div
-            initial={{ opacity: 0, x: -60, y: 30 }}
-            animate={{ opacity: 1, x: 0, y: 0 }}
-            transition={{ duration: 1.2, delay: 0.8 }}
-            className="hidden xl:block absolute -left-12 top-1/4 w-52 rounded-2xl overflow-hidden border border-white/15 bg-black/80 backdrop-blur-xl shadow-2xl z-30 group perspective-1000"
-          >
-            <div className="aspect-[3/4] overflow-hidden relative transform-style-3d transition-transform duration-700 group-hover:rotate-x-12 group-hover:rotate-y-12">
-              <div className="absolute inset-0 transition-transform duration-700 group-hover:translate-z-[-20px] opacity-30 bg-purple-900/50" />
-              <img
-                src="/images/downloads/art_chrome_baddie.jpg"
-                alt="Chrome Avant-Garde Vector Artwork"
-                width="208"
-                height="277"
-                loading="lazy"
-                decoding="async"
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:translate-z-10"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent flex items-end p-3.5 transition-transform duration-700 group-hover:translate-z-20">
-                <div>
-                  <span className="text-[10px] font-mono font-bold text-purple-300 uppercase tracking-widest block">
-                    3D Chrome
-                  </span>
-                  <span className="text-xs font-black text-white">Avant-Garde Poster</span>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Floating Artwork Card Right (Kinetic Campaign) */}
-          <motion.div
-            initial={{ opacity: 0, x: 60, y: 40 }}
-            animate={{ opacity: 1, x: 0, y: 0 }}
-            transition={{ duration: 1.2, delay: 1.0 }}
-            className="hidden xl:block absolute -right-12 top-1/3 w-52 rounded-2xl overflow-hidden border border-white/15 bg-black/80 backdrop-blur-xl shadow-2xl z-30 group perspective-1000"
-          >
-            <div className="aspect-[3/4] overflow-hidden relative transform-style-3d transition-transform duration-700 group-hover:rotate-x-12 group-hover:-rotate-y-12">
-              <div className="absolute inset-0 transition-transform duration-700 group-hover:translate-z-[-20px] opacity-30 bg-emerald-900/50" />
-              <img
-                src="/images/downloads/art_nike_editorial.jpg"
-                alt="Commercial Kinetic Athletic Campaign"
-                width="208"
-                height="277"
-                loading="lazy"
-                decoding="async"
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:translate-z-10"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent flex items-end p-3.5 transition-transform duration-700 group-hover:translate-z-20">
-                <div>
-                  <span className="text-[10px] font-mono font-bold text-emerald-300 uppercase tracking-widest block">
-                    Commercial Campaign
-                  </span>
-                  <span className="text-xs font-black text-white">Kinetic Layout</span>
-                </div>
-              </div>
             </div>
           </motion.div>
 

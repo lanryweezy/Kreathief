@@ -532,6 +532,202 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   const drawingCanvasRef = useRef<HTMLCanvasElement>(null);
   const refineCanvasRef = useRef<HTMLCanvasElement>(null);
 
+  const refineBrushMode = useStore((state) => state.refineBrushMode);
+  const refineBrushSize = useStore((state) => state.refineBrushSize);
+  const selectedSingleLayer = useMemo(
+    () => (selectedLayerIds.length === 1 ? allLayers.find((l) => l.id === selectedLayerIds[0]) : undefined),
+    [selectedLayerIds, allLayers]
+  );
+  const isRefining = refineBrushMode !== 'none' && selectedSingleLayer?.type === 'image';
+
+  const refineStateRef = useRef<{
+    active: boolean;
+    layerId: string;
+    workCanvas: HTMLCanvasElement;
+    origImg: HTMLImageElement;
+    originalSrc: string;
+    lastX: number;
+    lastY: number;
+  } | null>(null);
+
+  const getRefineLayerCoords = useCallback(
+    (e: React.PointerEvent | React.MouseEvent, layer: any) => {
+      const canvasEl = refineCanvasRef.current;
+      if (!canvasEl) {
+        return null;
+      }
+      const rect = canvasEl.getBoundingClientRect();
+      const artboardX = ((e.clientX - rect.left) / rect.width) * (activeArtboard?.width || canvasSize.width);
+      const artboardY = ((e.clientY - rect.top) / rect.height) * (activeArtboard?.height || canvasSize.height);
+      const cx = layer.x + (layer.width || 1) / 2;
+      const cy = layer.y + (layer.height || 1) / 2;
+      const rad = -((layer.rotation || 0) * Math.PI) / 180;
+      const dx = artboardX - cx;
+      const dy = artboardY - cy;
+      let lx = dx * Math.cos(rad) - dy * Math.sin(rad) + (layer.width || 1) / 2;
+      let ly = dx * Math.sin(rad) + dy * Math.cos(rad) + (layer.height || 1) / 2;
+      if (layer.flipX) {
+        lx = (layer.width || 1) - lx;
+      }
+      if (layer.flipY) {
+        ly = (layer.height || 1) - ly;
+      }
+      return { artboardX, artboardY, lx, ly };
+    },
+    [activeArtboard, canvasSize]
+  );
+
+  const stampRefineBrush = useCallback(
+    (lx: number, ly: number, fromX: number, fromY: number, layer: any) => {
+      const st = refineStateRef.current;
+      if (!st) {
+        return;
+      }
+      const ctx = st.workCanvas.getContext('2d');
+      if (!ctx) {
+        return;
+      }
+      const scaleX = st.workCanvas.width / Math.max(1, layer.width || 1);
+      const scaleY = st.workCanvas.height / Math.max(1, layer.height || 1);
+      const radius = Math.max(2, (refineBrushSize / 2) * ((scaleX + scaleY) / 2));
+
+      const steps = Math.max(1, Math.ceil(Math.hypot(lx - fromX, ly - fromY) / 2));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const px = (fromX + (lx - fromX) * t) * scaleX;
+        const py = (fromY + (ly - fromY) * t) * scaleY;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        if (refineBrushMode === 'erase') {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.fillStyle = 'rgba(0,0,0,1)';
+          ctx.fill();
+        } else {
+          ctx.clip();
+          ctx.drawImage(st.origImg, 0, 0, st.workCanvas.width, st.workCanvas.height);
+        }
+        ctx.restore();
+      }
+    },
+    [refineBrushMode, refineBrushSize]
+  );
+
+  const handleRefineMouseDown = useCallback(
+    (e: React.PointerEvent | React.MouseEvent) => {
+      if (!isRefining || !selectedSingleLayer || selectedSingleLayer.type !== 'image') {
+        return;
+      }
+      e.stopPropagation();
+      const imgLayer = selectedSingleLayer as any;
+      const coords = getRefineLayerCoords(e, imgLayer);
+      if (!coords) {
+        return;
+      }
+
+      const currentSrc = imgLayer.src as string;
+      const originalSrc = imgLayer.originalSrc || currentSrc;
+
+      const curImg = new Image();
+      curImg.crossOrigin = 'anonymous';
+      curImg.onload = () => {
+        const workCanvas = document.createElement('canvas');
+        workCanvas.width = curImg.naturalWidth || imgLayer.width || 512;
+        workCanvas.height = curImg.naturalHeight || imgLayer.height || 512;
+        const wctx = workCanvas.getContext('2d');
+        if (!wctx) {
+          return;
+        }
+        wctx.drawImage(curImg, 0, 0, workCanvas.width, workCanvas.height);
+
+        const origImg = new Image();
+        origImg.crossOrigin = 'anonymous';
+        origImg.onload = () => {
+          refineStateRef.current = {
+            active: true,
+            layerId: imgLayer.id,
+            workCanvas,
+            origImg,
+            originalSrc,
+            lastX: coords.lx,
+            lastY: coords.ly,
+          };
+          stampRefineBrush(coords.lx, coords.ly, coords.lx, coords.ly, imgLayer);
+          const previewCtx = refineCanvasRef.current?.getContext('2d');
+          if (previewCtx && refineCanvasRef.current) {
+            previewCtx.clearRect(0, 0, refineCanvasRef.current.width, refineCanvasRef.current.height);
+            previewCtx.beginPath();
+            previewCtx.arc(coords.artboardX, coords.artboardY, refineBrushSize / 2, 0, Math.PI * 2);
+            previewCtx.strokeStyle = refineBrushMode === 'erase' ? '#f43f5e' : '#10b981';
+            previewCtx.lineWidth = 2;
+            previewCtx.stroke();
+          }
+        };
+        origImg.src = originalSrc;
+      };
+      curImg.src = currentSrc;
+    },
+    [isRefining, selectedSingleLayer, getRefineLayerCoords, stampRefineBrush, refineBrushSize, refineBrushMode]
+  );
+
+  const handleRefineMouseMove = useCallback(
+    (e: React.PointerEvent | React.MouseEvent) => {
+      if (!isRefining || !selectedSingleLayer || selectedSingleLayer.type !== 'image') {
+        return;
+      }
+      const imgLayer = selectedSingleLayer as any;
+      const coords = getRefineLayerCoords(e, imgLayer);
+      if (!coords) {
+        return;
+      }
+
+      const previewCtx = refineCanvasRef.current?.getContext('2d');
+      if (previewCtx && refineCanvasRef.current) {
+        previewCtx.clearRect(0, 0, refineCanvasRef.current.width, refineCanvasRef.current.height);
+        previewCtx.beginPath();
+        previewCtx.arc(coords.artboardX, coords.artboardY, refineBrushSize / 2, 0, Math.PI * 2);
+        previewCtx.strokeStyle = refineBrushMode === 'erase' ? '#f43f5e' : '#10b981';
+        previewCtx.lineWidth = 2;
+        previewCtx.stroke();
+      }
+
+      const st = refineStateRef.current;
+      if (st?.active && st.layerId === imgLayer.id) {
+        stampRefineBrush(coords.lx, coords.ly, st.lastX, st.lastY, imgLayer);
+        st.lastX = coords.lx;
+        st.lastY = coords.ly;
+        // Live update preview on the layer
+        onUpdateLayers?.({
+          [imgLayer.id]: { src: st.workCanvas.toDataURL('image/png'), originalSrc: st.originalSrc } as any,
+        });
+      }
+    },
+    [
+      isRefining,
+      selectedSingleLayer,
+      getRefineLayerCoords,
+      stampRefineBrush,
+      refineBrushSize,
+      refineBrushMode,
+      onUpdateLayers,
+    ]
+  );
+
+  const handleRefineMouseUp = useCallback(() => {
+    const st = refineStateRef.current;
+    if (st?.active) {
+      st.active = false;
+      useStore.getState().saveToHistory();
+      onUpdateLayers?.({
+        [st.layerId]: {
+          src: st.workCanvas.toDataURL('image/png'),
+          originalSrc: st.originalSrc,
+        } as any,
+      });
+    }
+    refineStateRef.current = null;
+  }, [onUpdateLayers]);
+
   // ⚡ Bolt Optimization: Memoized the layer ref callback instead of re-creating it
   // inline inside the JSX on every render, significantly reducing child re-renders.
   const handleLayerRef = useCallback(
@@ -732,6 +928,12 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
 
         <div
           ref={viewportRef}
+          onScroll={(e) => {
+            if (e.currentTarget.scrollTop !== 0 || e.currentTarget.scrollLeft !== 0) {
+              e.currentTarget.scrollTop = 0;
+              e.currentTarget.scrollLeft = 0;
+            }
+          }}
           className="flex-1 overflow-hidden relative bg-surface-dark-0 touch-none select-none canvas-container"
           style={{
             cursor: isSpatialPinMode
@@ -805,12 +1007,15 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
                 gridStyle={gridStyle}
                 isDrawing={isDrawing}
                 isVectorPenMode={isDrawing && brushType === 'vector_pencil'}
-                isRefining={false}
+                isRefining={isRefining}
                 drawingCanvasRef={drawingCanvasRef}
                 refineCanvasRef={refineCanvasRef}
                 handleDrawingMouseDown={handleDrawingMouseDown}
                 handleDrawingMouseMove={handleDrawingMouseMove}
                 handleDrawingMouseUp={handleDrawingMouseUp}
+                handleRefineMouseDown={handleRefineMouseDown}
+                handleRefineMouseMove={handleRefineMouseMove}
+                handleRefineMouseUp={handleRefineMouseUp}
                 isLassoMode={false}
                 localLassoPoints={emptyLassoPoints}
                 booleanPreview={booleanPreview}

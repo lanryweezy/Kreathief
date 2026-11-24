@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Icons } from '../constants';
 
 interface ShortcutOverlayProps {
@@ -7,6 +7,19 @@ interface ShortcutOverlayProps {
 }
 
 export const ShortcutOverlay: React.FC<ShortcutOverlayProps> = ({ isOpen, onClose }) => {
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) {
     return null;
   }
@@ -74,10 +87,16 @@ export const ShortcutOverlay: React.FC<ShortcutOverlayProps> = ({ isOpen, onClos
   ];
 
   return (
-    <div className="fixed inset-0 z-[400] flex items-center justify-center bg-black/60 backdrop-blur-md animate-fade-in">
+    <div
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/60 backdrop-blur-md animate-fade-in p-4"
+      onClick={onClose}
+    >
       <div
-        className="bg-[#18181b]/95 border border-white/10 rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden"
-        style={{ backdropFilter: 'blur(20px)' }}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Keyboard Shortcuts"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface-dark-2/95 border border-white/10 rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 bg-gradient-to-r from-surface-dark-3 to-transparent">
@@ -87,14 +106,14 @@ export const ShortcutOverlay: React.FC<ShortcutOverlayProps> = ({ isOpen, onClos
             </div>
             <div>
               <h2 className="text-sm font-black text-white uppercase tracking-widest">Keyboard Shortcuts</h2>
-              <p className="text-[10px] text-gray-500">
-                Press <kbd className="px-1 py-0.5 bg-white/10 rounded text-[9px]">?</kbd> anytime to toggle
+              <p className="text-[11px] text-gray-400">
+                Press <kbd className="px-1 py-0.5 bg-white/10 rounded text-[10px]">?</kbd> anytime to toggle
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-white/10 rounded-xl text-gray-400 hover:text-white transition-all"
+            className="p-2 hover:bg-white/10 rounded-xl text-gray-400 hover:text-white transition-colors"
             aria-label="Close shortcuts"
           >
             <Icons.X className="w-4 h-4" />
@@ -137,14 +156,14 @@ export const ShortcutOverlay: React.FC<ShortcutOverlayProps> = ({ isOpen, onClos
 
         {/* Footer */}
         <div className="px-6 py-3 bg-surface-dark-2 border-t border-white/5 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-[10px] text-gray-600">
+          <div className="flex items-center gap-2 text-[11px] text-gray-400">
             <span>Hold</span>
-            <kbd className="px-2 py-0.5 bg-surface-dark-4 border border-gray-700 rounded text-[10px] text-gray-400 font-mono">
+            <kbd className="px-2 py-0.5 bg-surface-dark-4 border border-gray-700 rounded text-[10px] text-gray-300 font-mono">
               Space
             </kbd>
             <span>to pan the canvas at any time</span>
           </div>
-          <span className="text-[10px] text-gray-600">
+          <span className="text-[11px] text-gray-400">
             {shortcutGroups.reduce((acc, g) => acc + g.shortcuts.length, 0)} shortcuts
           </span>
         </div>

@@ -22,13 +22,7 @@ import { Layer, SemanticLayerRole, TextLayer, ShapeLayer, Artboard } from '../ty
 import { smartResizeArtboard } from './smartResizeEngine';
 import { buildDesignIntentGraph, findNodesByPhrase, DesignIntentGraph } from './designIntentGraph';
 
-export type SemanticTransformation =
-  | 'premium'
-  | 'youthful'
-  | 'minimal'
-  | 'bold'
-  | 'professional'
-  | 'warm';
+export type SemanticTransformation = 'premium' | 'youthful' | 'minimal' | 'bold' | 'professional' | 'warm';
 
 export interface DesignCommandPlan {
   /** Mood shift the user asked for, or null if this isn't an edit command. */
@@ -51,8 +45,10 @@ export interface DesignCommandResult {
 
 // ─── Command parsing ─────────────────────────────────────────────────────────
 
+const CREATION_BRIEF = /\b(create|design|build|generate|make)\s+(?:a|an|me\s+a|some|new)\b/i;
+
 const EDIT_VERB =
-  /\b(make|make\s+it|move|more|less|keep|preserve|retain|don'?t\s+\w+|clean\s*up|strip|dial|feel|style\s*it|turn\s*this|rework|adjust|tighten|give\s+it|change\w*|resiz\w*|reformat|adapt|convert|export|fit)\b/i;
+  /\b(make\s+(?:it|this|the)|move|more|less|keep|preserve|retain|don'?t\s+\w+|clean\s*up|strip|dial|feel|style\s*it|turn\s*this|rework|adjust|tighten|give\s+it|change\w*|resiz\w*|reformat|adapt|convert|export|fit)\b/i;
 
 const TRANSFORMATION_TRIGGERS: Array<[SemanticTransformation, RegExp]> = [
   ['premium', /\b(premium|luxur|sophisticat|elegant|high[- ]?end|expensive[- ]?looking|classy)\b/i],
@@ -81,10 +77,7 @@ const PRESERVE_CLAUSE =
  * for a brand-new design). Requires an editing verb — "premium coffee shop
  * poster" is a generation brief, "make it feel premium" is a transformation.
  */
-export function planDesignCommand(
-  intent: string,
-  canvasSize: { width: number; height: number }
-): DesignCommandPlan {
+export function planDesignCommand(intent: string, canvasSize: { width: number; height: number }): DesignCommandPlan {
   const text = (intent || '').trim();
   const plan: DesignCommandPlan = {
     transformation: null,
@@ -92,7 +85,7 @@ export function planDesignCommand(
     protectedRoles: [],
     localTargetRoles: null,
   };
-  if (!text || !EDIT_VERB.test(text)) {
+  if (!text || CREATION_BRIEF.test(text) || !EDIT_VERB.test(text)) {
     return plan;
   }
 
@@ -111,7 +104,9 @@ export function planDesignCommand(
     if (w >= 100 && h >= 100 && w <= 8000 && h <= 8000) {
       plan.relayoutTo = { width: w, height: h };
     }
-  } else if (/\b(fit|resize|adapt|convert|export|version|dimension|format|cross[- ]?post|reformat|work\s+at)\b/i.test(text)) {
+  } else if (
+    /\b(fit|resize|adapt|convert|export|version|dimension|format|cross[- ]?post|reformat|work\s+at)\b/i.test(text)
+  ) {
     // Format keywords only count when the command is actually about sizing —
     // "make it tell a story" must NOT trigger a 9:16 recomposition.
     for (const [re, size] of FORMAT_TARGETS) {
@@ -126,8 +121,9 @@ export function planDesignCommand(
   }
 
   // "change only the headline" / "just the CTA" → local edit scoping.
-  const only = text.match(/\b(?:only|just)\s+(?:change|edit|adjust|touch|redo)\s+(?:the\s+|my\s+)?([a-z ]{3,30})/i)
-    || text.match(/\b(?:change|edit|adjust|touch)\s+(?:only|just)\s+([a-z ]{3,30})/i);
+  const only =
+    text.match(/\b(?:only|just)\s+(?:change|edit|adjust|touch|redo)\s+(?:the\s+|my\s+)?([a-z ]{3,30})/i) ||
+    text.match(/\b(?:change|edit|adjust|touch)\s+(?:only|just)\s+([a-z ]{3,30})/i);
   if (only) {
     const roles = new Set<SemanticLayerRole>();
     // Build a throwaway graph later; phrase matching needs roles only.
@@ -145,19 +141,20 @@ export function planDesignCommand(
       [/decorat|shape|accent/, ['decorative']],
     ];
     for (const [re, mapped] of aliasPairs) {
-      if (re.test(phrase)) mapped.forEach((r) => roles.add(r));
+      if (re.test(phrase)) {
+        mapped.forEach((r) => roles.add(r));
+      }
     }
-    if (roles.size > 0) plan.localTargetRoles = [...roles];
+    if (roles.size > 0) {
+      plan.localTargetRoles = [...roles];
+    }
   }
 
   return plan;
 }
 
 /** Extract "keep/preserve X" clauses against the built intent graph. */
-export function extractProtectedRoles(
-  intent: string,
-  graph: DesignIntentGraph
-): SemanticLayerRole[] {
+export function extractProtectedRoles(intent: string, graph: DesignIntentGraph): SemanticLayerRole[] {
   const roles = new Set<SemanticLayerRole>();
   for (const clause of intent.match(PRESERVE_CLAUSE) || []) {
     findNodesByPhrase(graph, clause).forEach((n) => roles.add(n.role));
@@ -169,10 +166,20 @@ export function extractProtectedRoles(
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-function adjustFilters(layer: Layer, patch: Partial<{ saturation: number; brightness: number; contrast: number; sepia: number }>): void {
+function adjustFilters(
+  layer: Layer,
+  patch: Partial<{ saturation: number; brightness: number; contrast: number; sepia: number }>
+): void {
   const base = {
-    brightness: 100, contrast: 100, saturation: 100, grayscale: 0,
-    blur: 0, sepia: 0, hueRotate: 0, vignette: 0, opacity: 1,
+    brightness: 100,
+    contrast: 100,
+    saturation: 100,
+    grayscale: 0,
+    blur: 0,
+    sepia: 0,
+    hueRotate: 0,
+    vignette: 0,
+    opacity: 1,
     ...(layer.filters || {}),
   };
   layer.filters = {
@@ -185,13 +192,23 @@ function adjustFilters(layer: Layer, patch: Partial<{ saturation: number; bright
 }
 
 /** Pull content away from edges (bigger margins) or push slightly outward. */
-function breathe(layers: Layer[], canvas: { width: number; height: number }, factor: number, skipRoles: Set<SemanticLayerRole>, graph: DesignIntentGraph): void {
+function breathe(
+  layers: Layer[],
+  canvas: { width: number; height: number },
+  factor: number,
+  skipRoles: Set<SemanticLayerRole>,
+  graph: DesignIntentGraph
+): void {
   const roleById = new Map(graph.nodes.map((n) => [n.layerId, n.role]));
   const cx = canvas.width / 2;
   const cy = canvas.height / 2;
   for (const l of layers) {
-    if (l.locked || skipRoles.has(roleById.get(l.id) as SemanticLayerRole)) continue;
-    if (l.width >= canvas.width * 0.95 && l.height >= canvas.height * 0.95) continue; // full bleed
+    if (l.locked || skipRoles.has(roleById.get(l.id) as SemanticLayerRole)) {
+      continue;
+    }
+    if (l.width >= canvas.width * 0.95 && l.height >= canvas.height * 0.95) {
+      continue;
+    } // full bleed
     const nx = cx + (l.x + l.width / 2 - cx) * factor;
     const ny = cy + (l.y + l.height / 2 - cy) * factor;
     l.x = Math.round(nx - l.width / 2);
@@ -253,7 +270,9 @@ export function applyDesignCommand(
     const protectedRoles = new Set<SemanticLayerRole>([...(plan.protectedRoles || [])]);
     const allRoles = new Set(graph.nodes.map((n) => n.role));
     for (const r of allRoles) {
-      if (!allowed.has(r)) protectedRoles.add(r);
+      if (!allowed.has(r)) {
+        protectedRoles.add(r);
+      }
     }
     plan.protectedRoles = [...protectedRoles];
     graph = graphFor(layers, size); // rebuild with new protection set
@@ -294,21 +313,33 @@ export function applyDesignCommand(
       for (const d of decorations) {
         d.opacity = Math.round(clamp((d.opacity ?? 1) * 0.55, 0.05, 1) * 100) / 100;
       }
-      for (const m of media) adjustFilters(m, { saturation: -8, contrast: 4 });
-      changes.push('Premium pass: +breathing space, wider tracking, tighter leading scale-up, decorative noise dimmed, imagery desaturated slightly.');
+      for (const m of media) {
+        adjustFilters(m, { saturation: -8, contrast: 4 });
+      }
+      changes.push(
+        'Premium pass: +breathing space, wider tracking, tighter leading scale-up, decorative noise dimmed, imagery desaturated slightly.'
+      );
       break;
     }
     case 'youthful': {
-      for (const m of [...media, ...decorations]) adjustFilters(m, { saturation: 18, brightness: 4 });
+      for (const m of [...media, ...decorations]) {
+        adjustFilters(m, { saturation: 18, brightness: 4 });
+      }
       for (const d of decorations) {
-        if (Math.abs(d.rotation || 0) < 1) d.rotation = d.y > size.height / 2 ? 3 : -3;
+        if (Math.abs(d.rotation || 0) < 1) {
+          d.rotation = d.y > size.height / 2 ? 3 : -3;
+        }
       }
       for (const t of headlines) {
         const textT = t as TextLayer;
         textT.fontSize = Math.round(clamp(textT.fontSize * 1.05, 8, 400));
       }
-      for (const b of badges) b.opacity = 1;
-      changes.push('Youthful pass: color lifted, headline scaled +5%, decorative elements given slight tilt for energy.');
+      for (const b of badges) {
+        b.opacity = 1;
+      }
+      changes.push(
+        'Youthful pass: color lifted, headline scaled +5%, decorative elements given slight tilt for energy.'
+      );
       break;
     }
     case 'minimal': {
@@ -335,7 +366,9 @@ export function applyDesignCommand(
         }
         c.opacity = 1;
       }
-      for (const m of media) adjustFilters(m, { contrast: 12, saturation: 6 });
+      for (const m of media) {
+        adjustFilters(m, { contrast: 12, saturation: 6 });
+      }
       changes.push('Bold pass: headline dominant scale + weight 900, CTA reinforced, imagery contrast pushed.');
       break;
     }
@@ -347,7 +380,9 @@ export function applyDesignCommand(
           textT.lineHeight = clamp(textT.lineHeight, 1.1, 1.6);
         }
       }
-      for (const m of [...media, ...decorations]) adjustFilters(m, { saturation: -10 });
+      for (const m of [...media, ...decorations]) {
+        adjustFilters(m, { saturation: -10 });
+      }
       for (const d of decorations) {
         d.opacity = Math.round(clamp((d.opacity ?? 1) * 0.7, 0.05, 1) * 100) / 100;
       }
@@ -355,7 +390,9 @@ export function applyDesignCommand(
       break;
     }
     case 'warm': {
-      for (const m of media) adjustFilters(m, { sepia: 8, brightness: 5, saturation: 6 });
+      for (const m of media) {
+        adjustFilters(m, { sepia: 8, brightness: 5, saturation: 6 });
+      }
       breathe(layers, size, 0.96, skip, graph);
       for (const d of decorations) {
         if ('cornerRadius' in d) {

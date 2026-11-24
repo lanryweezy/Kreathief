@@ -123,6 +123,8 @@ describe('Kreathief System 1 Fast Decision Engine (Jev-Inspired Routing)', () =>
     });
 
     it('routes background removal tasks to Bria RemBG in sub-5ms', () => {
+      // Warm up V8 JIT once so parallel test-runner CPU contention does not skew micro-latency measurement
+      selectOptimalFalModel('Remove background');
       const result = selectOptimalFalModel('Remove background and isolate the model cleanly');
       expect(result.decision.id).toBe('bria-rembg');
       expect(result.confidence).toBeGreaterThanOrEqual(0.95);
@@ -231,6 +233,26 @@ describe('Kreathief System 1 Fast Decision Engine (Jev-Inspired Routing)', () =>
       expect(constrained.decision.id).toBe('ltx-video');
       expect(constrained.decision.typicalLatencySeconds).toBeLessThanOrEqual(5.0);
     });
+
+    it('routes November 2026 specialized portfolio intents (Qwen Layered, Qwen 2.1 RGBA, FLUX 3, GPT-Image-2.6, Nano Banana 2.1, Recraft V4.1 Vector, Seedream 5.5)', () => {
+      expect(selectOptimalFalModel('Decompose this poster into layers').decision.id).toBe('qwen-image-layered');
+      expect(selectOptimalFalModel('Generate a native rgba transparent png cutout sneaker').decision.id).toBe(
+        'qwen-image-2-1'
+      );
+      expect(selectOptimalFalModel('Perform object-level edit and preserve untouched areas').decision.id).toBe(
+        'flux-3-image'
+      );
+      expect(selectOptimalFalModel('Use gpt-image-2.6 sunburst markup-guided editing').decision.id).toBe(
+        'gpt-image-2-6-sunburst'
+      );
+      expect(
+        selectOptimalFalModel('Use nano banana 2.1 conversational edit for 4k character consistency').decision.id
+      ).toBe('nano-banana-2-1');
+      expect(selectOptimalFalModel('Generate an editable svg brand asset with recraft v4.1').decision.id).toBe(
+        'recraft-v4-1-vector'
+      );
+      expect(selectOptimalFalModel('Use seedream 5.5 for multi-reference edit').decision.id).toBe('seedream-5-5');
+    });
   });
 
   describe('getModelFallbackChain', () => {
@@ -240,6 +262,13 @@ describe('Kreathief System 1 Fast Decision Engine (Jev-Inspired Routing)', () =>
       const ids = fallbacks.map((f) => f.id);
       expect(ids).toContain('flux-dev');
       expect(ids).toContain('flux-schnell');
+    });
+
+    it('provides resilient fallback chains for November 2026 models (Qwen-Image-Layered & Recraft V4.1 Vector)', () => {
+      const layeredFallbacks = getModelFallbackChain('qwen-image-layered').map((f) => f.id);
+      expect(layeredFallbacks).toContain('bria-rembg');
+      const recraftFallbacks = getModelFallbackChain('recraft-v4-1-vector').map((f) => f.id);
+      expect(recraftFallbacks).toContain('recraft-20b');
     });
 
     it('sorts fallbacks fastest-first in fast_draft budget mode', () => {
@@ -283,4 +312,3 @@ describe('Kreathief System 1 Fast Decision Engine (Jev-Inspired Routing)', () =>
     });
   });
 });
-

@@ -20,19 +20,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       authUser = await requireAuth(req);
     } catch (error) {
       if (error instanceof Response) {
-        return res.status(error.status).json({ error: await error.clone().json().catch(() => 'Authentication required') });
+        return res.status(error.status).json({
+          error: await error
+            .clone()
+            .json()
+            .catch(() => 'Authentication required'),
+        });
       }
       return res.status(500).json({ error: 'Internal server error' });
     }
 
-    const { userId: requestedUserId, email, amount } = req.body; // Amount should be passed in smallest currency unit (e.g., Kobo for NGN. So 1000 NGN = 100000)
+    const { userId: requestedUserId, email } = req.body;
     const userId = authUser.id;
     if (requestedUserId && requestedUserId !== userId) {
       return res.status(403).json({ error: 'Cannot create checkout for another user' });
     }
-    if (!email || !amount) {
-      return res.status(400).json({ error: 'Missing email or amount' });
+    if (!email) {
+      return res.status(400).json({ error: 'Missing email' });
     }
+
+    if (!process.env.PAYSTACK_SECRET_KEY) {
+      console.error('PAYSTACK_SECRET_KEY is not configured');
+      return res.status(503).json({ error: 'Payment provider not configured' });
+    }
+
+    // Authoritative server-side price (in kobo) to prevent client-side amount tampering
+    const serverAmount = Number(process.env.PAYSTACK_CREDIT_PACK_AMOUNT || 1500000);
+    const frontendUrl = (process.env.VITE_FRONTEND_URL || 'https://kreathief.com').replace(/\/$/, '');
 
     // Initialize Paystack Transaction
     const response = await fetch('https://api.paystack.co/transaction/initialize', {
@@ -43,8 +57,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
       body: JSON.stringify({
         email,
-        amount,
-        callback_url: `${req.headers.origin}/success`,
+        amount: serverAmount,
+        callback_url: `${frontendUrl}/success`,
         metadata: {
           userId: userId,
           type: 'credit_pack', // identifier for the webhook
@@ -53,22 +67,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               display_name: 'User ID',
               variable_name: 'user_id',
               value: userId,
-            }
-          ]
-        }
+            },
+          ],
+        },
       }),
     });
 
     const data = await response.json();
 
     if (!data.status) {
-      throw new Error(data.message);
+      throw new Error(data.message || 'Paystack initialization failed');
     }
 
     // Return the checkout URL to the frontend
     return res.status(200).json({ url: data.data.authorization_url });
   } catch (error: any) {
     console.error('Paystack Checkout Error:', error);
-    return res.status(500).json({ error: error.message });
+    return res.status(500).json({ error: 'Failed to initialize checkout' });
   }
 }

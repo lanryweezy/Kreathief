@@ -8,15 +8,17 @@ import { safeParseJSON } from '../utils/errorHandling';
 import { v4 as uuidv4 } from 'uuid';
 import { agentRegistry } from './agentRegistry';
 import { polishDesignOutput } from '../utils/designPolish';
-import { buildCompositionForArchetype } from './designCompositionEngine';
+import { buildCompositionForArchetype, getHexContrastRatio, pickHighContrastText } from './designCompositionEngine';
 import { classifyDesignMovement, buildCompositionByStyleId, GraphicDesignStyleId } from './graphicDesignStyles';
 import { classifyStyleFromPrompt, getStyleById, DesignStyleEntry } from './designStyleDatabase';
 import { generateImageWithModel } from './imageGenService';
 import { DEFAULT_CUTOUT_MODEL, DEFAULT_VECTOR_ACCENT_MODEL, DEFAULT_BACKGROUND_MODEL } from '../config/imageModels';
 import { vectorTracer } from './vectorTracer';
 import { removeBackground as freepikRemoveBackground } from './freepikService';
+import { aiModelsService } from './aiModelsService';
 import { resolveHeroPhoto } from './visualAssetDirector';
-
+import { inspectVisualAsset } from './visualAssetInspector';
+import { fitAndMeasureTypographyLayers, recomposeLayersAroundAsset } from './typographyFittingEngine';
 
 const ARTBOARD_SCHEMA = {
   type: SchemaType.OBJECT,
@@ -44,15 +46,20 @@ const ARTBOARD_SCHEMA = {
       items: {
         type: SchemaType.OBJECT,
         properties: {
-          type: { type: SchemaType.STRING }, name: { type: SchemaType.STRING },
-          x: { type: SchemaType.NUMBER }, y: { type: SchemaType.NUMBER },
-          width: { type: SchemaType.NUMBER }, height: { type: SchemaType.NUMBER },
-          rotation: { type: SchemaType.NUMBER }, opacity: { type: SchemaType.NUMBER },
+          type: { type: SchemaType.STRING },
+          name: { type: SchemaType.STRING },
+          x: { type: SchemaType.NUMBER },
+          y: { type: SchemaType.NUMBER },
+          width: { type: SchemaType.NUMBER },
+          height: { type: SchemaType.NUMBER },
+          rotation: { type: SchemaType.NUMBER },
+          opacity: { type: SchemaType.NUMBER },
           color: { type: SchemaType.STRING },
           gradient: {
             type: SchemaType.OBJECT,
             properties: {
-              type: { type: SchemaType.STRING }, angle: { type: SchemaType.NUMBER },
+              type: { type: SchemaType.STRING },
+              angle: { type: SchemaType.NUMBER },
               colors: {
                 type: SchemaType.ARRAY,
                 items: {
@@ -63,14 +70,46 @@ const ARTBOARD_SCHEMA = {
               },
             },
           },
-          cornerRadius: { type: SchemaType.OBJECT, properties: { tl: { type: SchemaType.NUMBER }, tr: { type: SchemaType.NUMBER }, br: { type: SchemaType.NUMBER }, bl: { type: SchemaType.NUMBER } } },
-          stroke: { type: SchemaType.OBJECT, properties: { color: { type: SchemaType.STRING }, width: { type: SchemaType.NUMBER } } },
-          shadow: { type: SchemaType.OBJECT, properties: { color: { type: SchemaType.STRING }, blur: { type: SchemaType.NUMBER }, offsetX: { type: SchemaType.NUMBER }, offsetY: { type: SchemaType.NUMBER } } },
-          blendMode: { type: SchemaType.STRING }, text: { type: SchemaType.STRING },
-          fontSize: { type: SchemaType.NUMBER }, fontWeight: { type: SchemaType.STRING },
-          fontFamily: { type: SchemaType.STRING }, textAlign: { type: SchemaType.STRING },
-          letterSpacing: { type: SchemaType.NUMBER }, lineHeight: { type: SchemaType.NUMBER },
-          textTransform: { type: SchemaType.STRING }, textShadow: { type: SchemaType.OBJECT, properties: { color: { type: SchemaType.STRING }, blur: { type: SchemaType.NUMBER }, offsetX: { type: SchemaType.NUMBER }, offsetY: { type: SchemaType.NUMBER } } },
+          cornerRadius: {
+            type: SchemaType.OBJECT,
+            properties: {
+              tl: { type: SchemaType.NUMBER },
+              tr: { type: SchemaType.NUMBER },
+              br: { type: SchemaType.NUMBER },
+              bl: { type: SchemaType.NUMBER },
+            },
+          },
+          stroke: {
+            type: SchemaType.OBJECT,
+            properties: { color: { type: SchemaType.STRING }, width: { type: SchemaType.NUMBER } },
+          },
+          shadow: {
+            type: SchemaType.OBJECT,
+            properties: {
+              color: { type: SchemaType.STRING },
+              blur: { type: SchemaType.NUMBER },
+              offsetX: { type: SchemaType.NUMBER },
+              offsetY: { type: SchemaType.NUMBER },
+            },
+          },
+          blendMode: { type: SchemaType.STRING },
+          text: { type: SchemaType.STRING },
+          fontSize: { type: SchemaType.NUMBER },
+          fontWeight: { type: SchemaType.STRING },
+          fontFamily: { type: SchemaType.STRING },
+          textAlign: { type: SchemaType.STRING },
+          letterSpacing: { type: SchemaType.NUMBER },
+          lineHeight: { type: SchemaType.NUMBER },
+          textTransform: { type: SchemaType.STRING },
+          textShadow: {
+            type: SchemaType.OBJECT,
+            properties: {
+              color: { type: SchemaType.STRING },
+              blur: { type: SchemaType.NUMBER },
+              offsetX: { type: SchemaType.NUMBER },
+              offsetY: { type: SchemaType.NUMBER },
+            },
+          },
         },
         required: ['type', 'name', 'x', 'y', 'width', 'height'],
       },
@@ -122,6 +161,12 @@ export interface DesignBlueprintLayer {
     letterSpacing?: number;
     lineHeight?: number;
     textTransform?: 'none' | 'uppercase' | 'lowercase';
+    fontStyle?: 'normal' | 'italic';
+    styleType?: 'normal' | 'hollow' | 'lift' | 'echo' | 'emboss' | 'deboss';
+    depth?: number;
+    depthColor?: string;
+    warpStyle?: 'none' | 'arc' | 'flag' | 'rise' | 'wave' | 'fish' | 'bulge' | 'squeeze' | 'perspective';
+    curve?: number;
     // Position & size
     x?: number;
     y?: number;
@@ -2956,24 +3001,27 @@ A real designer builds designs as a depth sandwich of independent specialist lay
     Routed to: Recraft V3 (native SVG, zero background removal needed).
 
   Layer 2 — HERO CUTOUT (role: "hero-cutout")
-    The main subject: a person, product, sneaker, can, face, character.
+    The main subject: a person, product, sneaker, can, face, character, OR sculptural 3D chrome/glass/liquid lettering centerpiece.
     This MUST be an isolated subject on an empty transparent background.
     DO NOT say "remove background" — say it in the prompt: "isolated on transparent background, pure alpha channel, no background".
+    For Avant-Garde Chrome, Inflatable Glass, Bubblegum Liquid, or 3D Spatial Type requests, make the hero-cutout a hyper-detailed 3D liquid chrome / inflatable glass sculptural render with studio rim highlights, paired with crisp live corner micro-typography.
     Use type "generated-image" with role "hero-cutout".
     Routed to: Qwen-Image-2.1 (native 64-channel RGBA autoencoder, A=0 for empty areas).
 
   Layer 3 — LIVE TYPOGRAPHY (role: "typography")
     ALL text is editable and rendered by the Kreathief canvas engine — NEVER bake text into images.
     Font pairing guide:
+      - Kreathief Custom Display (bespoke brand headlines): "Kreathief026", "Kreathief025", "Kreathief024", "Kreathief023", "Kreathief022", "Kreathief021", "Kreathief020", "Kreathief019", "Kreathief018", "Kreathief017", "Kreathief016", "Kreathief015", "Kreathief014", "Kreathief013", "Kreathief012", "Kreathief011", "Kreathief010", "Kreathief009", "Kreathief008", "Kreathief007", "Kreathief006", "Kreathief005"
       - Bold headlines: "Bebas Neue", "Space Grotesk", "Syne" (weight 800-900)
       - Modern body: "Inter", "DM Sans", "Outfit" (weight 400-500)
       - Elegant serif: "Playfair Display", "Cormorant Garamond"
       - Futuristic: "Orbitron", "Rajdhani"
-    Font size guide:
-      - Hero headline: 80–140px, letterSpacing: -2 to -4
-      - Sub-headline: 32–60px, letterSpacing: -1
-      - Eyebrow / label: 12–18px, letterSpacing: 3–6, textTransform: "uppercase"
-      - Body copy: 14–24px, letterSpacing: 0
+    Font size guide (for 1080px+ canvas — create DRAMATIC scale contrast):
+      - Masthead / Poster Title (1-2 short words): 150–280px, letterSpacing: -4 to -10, lineHeight: 0.9
+      - Hero headline (3-5 words): 90–150px, letterSpacing: -2 to -5, lineHeight: 0.95
+      - Sub-headline / Editorial pull-quote: 28–48px, letterSpacing: -0.5, lineHeight: 1.15
+      - Corner micro-anchors (date, city, edition, tagline): 13–18px, letterSpacing: 2–5, textTransform: "uppercase"
+      - Body copy: 16–24px, letterSpacing: 0
 
   Layer 4 — CTA & UI ELEMENTS (role: "cta")
     Buttons, price badges, countdown chips, call-to-action shapes + text.
@@ -3010,6 +3058,11 @@ OUTPUT FORMAT — Return ONLY valid JSON:
         "letterSpacing": number,
         "lineHeight": number,
         "textTransform": "none"|"uppercase"|"lowercase",
+        "fontStyle": "normal"|"italic",
+        "styleType": "normal"|"hollow"|"lift"|"echo"|"emboss"|"deboss", // use "echo" + depth 10-16 for 3D extruded promo headlines, "hollow" for wireframe overlays
+        "depth": number, // 0-20, 3D extrusion depth when styleType is "echo"|"emboss"
+        "depthColor": string, // hex shadow/extrusion color
+        "warpStyle": "none"|"arc"|"flag"|"rise"|"wave", // optional typographic curve/wave
         // For "shape" (role: "cta"):
         "fill": string (hex),
         "gradient": object,
@@ -3044,10 +3097,10 @@ HARD RULES:
 4. Background layers MUST be role "background" and contain absolutely no readable content.
 5. Every design MUST have at least: 1 background, 1 typography layer, and 1 content layer.
 6. Vector accent prompts MUST describe flat, single-color, geometric or abstract vector shapes.
-7. Hero cutout prompts MUST end with: "isolated subject on transparent alpha background, no background, clean edges, no shadows on floor".
-8. Typography hierarchy MUST be visually distinct — vary font size, weight, color, and tracking.
-9. zIndex ordering: background(1) → vector-accents(2-4) → hero-cutout(5-7) → typography(8-12) → cta(13+)
-10. Output cleanly distinct non-overlapping conceptual layers that map to a React AST node graph.
+7. Hero cutout prompts MUST specify editorial camera angle, lens, dramatic studio/rim lighting, and wardrobe/surface detail, ending with: "isolated subject on transparent alpha background, no background, clean edges, no shadows on floor".
+8. Typography hierarchy MUST have extreme scale contrast (8x–14x ratio between masthead and corner micro-anchors) — vary font size, weight (pair 800-900 with 300-400 or italic), color, and tracking.
+9. zIndex ordering & Editorial Depth Sandwich: background(1) -> subtle texture/motif/watermark overlay(2, opacity 0.12-0.25) -> background vector/3D accents(3) -> oversized display masthead behind subject(4, 150-280px) -> transparent hero-cutout(6) -> foreground overlapping title/micro-copy with hairline 1px rules(8-10) -> foreground accents/stickers/badges(11) -> cta(13+).
+10. Intentional editorial overlap + asymmetric breathing room: tuck mastheads behind the hero subject's crown/hair, overlap titles cleanly across dark garment silhouettes, anchor micro-copy to corners with 1px horizontal rules, and NEVER clutter the center with generic rounded-rect cards unless UI/SaaS is requested.
 
 CANVAS SIZE REFERENCE:
 - Social post (square): 1080x1080
@@ -3061,30 +3114,47 @@ export const generateDesignBlueprint = async (
   prompt: string,
   width: number = 1080,
   height: number = 1080,
-  strategyContext?: string
+  strategyContext?: string,
+  creativeDirection?: string
 ): Promise<DesignBlueprint> => {
   log.info('[DesignPlanner] Generating blueprint for prompt:', prompt);
 
   const systemInstruction = DESIGN_PLANNER_SYSTEM_INSTRUCTION;
 
-  const userMessage = `Create a design blueprint for this brief:
+  const userMessage = `Create a bespoke, studio-grade editable design blueprint that STRICTLY fulfills the user's exact request below:
 
+USER REQUEST (NON-NEGOTIABLE — every visual, headline, and subject must directly match what the user asked for):
 "${prompt}"
 
 Canvas size: ${width}x${height}px
 ${
   strategyContext
-    ? `\nART DIRECTION BRIEF — the Strategy Agent researched this. You MUST honor it:\n${strategyContext}\n`
+    ? `\nART DIRECTION BRIEF (supporting guidance — never override the user's requested subject or copy):\n${strategyContext}\n`
     : ''
-}
-Generate a complete, production-ready design with:
-- Background (color or gradient)
-- At least one generated-image layer for any photos/people/products
-- Text layers for headlines, dates, locations, contact info
-- Shape layers for decorations, frames, badges
-- Proper layer ordering (zIndex)
+}${
+    creativeDirection
+      ? `\nCREATIVE DIRECTION FOR THIS VARIANT (apply this visual layout/mood to the user's exact subject):\n${creativeDirection}\n`
+      : ''
+  }
+FIRST-PRINCIPLES ART DIRECTION (STUDIO-GRADE EDITORIAL STANDARD):
+1. UNDERSTAND THE REAL-WORLD OUTCOME: Infer what this design must accomplish for its creator (emotion, desire, cultural authority, or action) and let that drive every layout, palette, camera angle, and typography decision.
+2. ORIGINAL, CONTEXT-SPECIFIC COPY: Write sharp, editorial copy rooted in the subject (short 1-2 word masthead + evocative pull-quote + crisp corner micro-anchors like date/location/edition). Never echo the user's raw prompt instructions or use generic filler.
+3. STUDIO VISUAL BENCHMARK: Match the craft of magazine-grade graphic design:
+   - Editorial Depth: Layer a gigantic 150–260px masthead at zIndex 4 behind a transparent hero-cutout at zIndex 6, OR overlap bold display type across dark foreground garments at zIndex 8.
+   - Tactile Atmosphere: Add a subtle background motif/halftone/watermark at zIndex 2 (opacity 0.12–0.22) and optional foreground 3D/vector accents (chrome spheres, cultural marks, stamps, or stickers) at zIndex 11.
+   - Asymmetric Micro-Typography: Anchor supporting copy in corners with thin 1px horizontal divider lines (role: "cta" or thin rect height: 2) and contrast heavy display weights (800–900) against light/italic accents.
+4. BESPOKE PHOTOGRAPHIC & VECTOR PROMPTS: Specify exact studio lighting (warm rim light, high-contrast monochrome, wide-angle POV, or halftone zine), lens, and texture in every generated-image prompt.
+5. COMMERCIAL & CULTURAL ARCHETYPE PATTERNS (apply when relevant):
+   - Fintech / SaaS / Product Promo: Split two-tone headline (primary ink + vivid accent color on key phrase), 3/4 angled device mockup or floating 3D object hero-cutout, pill CTA button, top-left/top-right brand & URL lockup, and clean compliance/app-store footer.
+   - 3D Gaming / Offer Burst: Radial burst backdrop, floating 3D product/currency hero-cutout, tiered rotated badge stack (eyebrow pill -> styleType "echo" depth 12 extruded offer numeral -> ribbon banner), and 18+ / T&Cs footer.
+   - Nightlife / Concert / Cultural Event: Textured/halftone/motif backdrop (zIndex 2), massive masthead or hollow wireframe overlay, direct-flash subject cutout, optional vertical margin rails (rotation: -90 or 90) or hanging corner date tag, tilted color-coded promo stickers (rotation -6 to +6), 3-column event credit grid separated by 1px vertical rules, color-blocked ticket pricing strip (e.g. 5k / 7k / 10k / VIP), and solid venue/contact footer bar.
+   - 3D Card-Break & Quote Cards: Rounded white/tinted content card (zIndex 3) with a hero-cutout breaking past the card edge for 3D depth; OR blurred photo background (zIndex 1) + translucent color overlay (opacity 0.82, zIndex 2) + oversized quote mark ("“", 180px) + product/portrait cutout + corner brand/contact metadata.
+   - Commercial Product / Beverage Splash: Rich tonal or vignetted studio backdrop, massive tonal/repeating wordmark behind the subject (zIndex 4, opacity 0.15–0.35 or repeated vertically), dynamic condensation-beaded product hero-cutout (zIndex 6) with floating ingredients/ice/splashes, and clean circular price/spec badge.
+   - Editorial Double-Portrait & Zine Collage: Optional secondary scaled/faded echo portrait (zIndex 3, opacity 0.4–0.6) behind the primary hero-cutout (zIndex 6), vertical or oversized masthead, and torn-paper / halftone / comic starburst accents.
+   - Corporate Hiring, Real Estate & SaaS Checklist: Clean off-white/brand-tinted card with a pill eyebrow ("WE'RE HIRING" / "OPEN POSITIONS" / "READINESS CHECK"), structured 2-column bulleted role/feature lists with checkmark icons or pill-header pricing/installment tables (BUY / PROFIT / DURATION or 300 SQM / 600 SQM), strikethrough vs promo price badges, optional QR/email pill footer, and modern desk/architectural cutout.
+   - Podcast Cover & Conference Speaker Grid: For 1:1 podcast covers, pair an arched (warpStyle: "arc") or vertically stacked masthead with a host credit line ("WITH ..."), single or dual studio portrait cutouts, and playful paper-cut doodles or subtle repeating wordmark. For conferences, pair an extruded title with a featured keynote + row of circular speaker frames and a date/venue/QR footer.
 
-Make it creative, professional, and visually striking!`;
+Every client must receive a unique, agency-grade composition reasoned specifically for their brief.`;
 
   try {
     const response = await callBackendGeminiAPI({
@@ -3150,6 +3220,12 @@ Make it creative, professional, and visually striking!`;
                       letterSpacing: { type: SchemaType.NUMBER },
                       lineHeight: { type: SchemaType.NUMBER },
                       textTransform: { type: SchemaType.STRING },
+                      fontStyle: { type: SchemaType.STRING },
+                      styleType: { type: SchemaType.STRING },
+                      depth: { type: SchemaType.NUMBER },
+                      depthColor: { type: SchemaType.STRING },
+                      warpStyle: { type: SchemaType.STRING },
+                      curve: { type: SchemaType.NUMBER },
                       fill: { type: SchemaType.STRING },
                       // Simplified gradient/cornerRadius/stroke/shadow to avoid excessively deep schema tree
                       // Gemini will still generate it correctly based on the system prompt
@@ -3237,6 +3313,34 @@ Make it creative, professional, and visually striking!`;
  * Default       → Default image model + optional Freepik bg removal
  * ══════════════════════════════════════════════════════════════════
  */
+/**
+ * Telemetry & Smart Fallback Cache per specialist asset role (Item #13):
+ * Tracks success/failure counts and remembers recently resolved asset URLs by role+prompt
+ * so duplicate or retried layer generations resolve without broken placeholders.
+ */
+export interface AssetRoleTelemetry {
+  attempts: number;
+  successes: number;
+  fallbacks: number;
+  failures: number;
+}
+
+const ASSET_ROLE_TELEMETRY: Record<string, AssetRoleTelemetry> = {
+  'hero-cutout': { attempts: 0, successes: 0, fallbacks: 0, failures: 0 },
+  'vector-accent': { attempts: 0, successes: 0, fallbacks: 0, failures: 0 },
+  background: { attempts: 0, successes: 0, fallbacks: 0, failures: 0 },
+  default: { attempts: 0, successes: 0, fallbacks: 0, failures: 0 },
+};
+
+const ASSET_PROMPT_CACHE = new Map<string, string>();
+
+export const getAssetRouterTelemetry = (): Record<string, AssetRoleTelemetry> => ({
+  'hero-cutout': { ...ASSET_ROLE_TELEMETRY['hero-cutout'] },
+  'vector-accent': { ...ASSET_ROLE_TELEMETRY['vector-accent'] },
+  background: { ...ASSET_ROLE_TELEMETRY.background },
+  default: { ...ASSET_ROLE_TELEMETRY.default },
+});
+
 const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> => {
   const props = layer.properties;
   const prompt = props.prompt || '';
@@ -3244,34 +3348,63 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
   const height = props.height || 512;
   const aspectRatio =
     width >= height * 1.15 ? AspectRatio.LANDSCAPE : height >= width * 1.15 ? AspectRatio.PORTRAIT : AspectRatio.SQUARE;
+  const roleKey =
+    layer.role === 'hero-cutout' || layer.role === 'vector-accent' || layer.role === 'background'
+      ? layer.role
+      : 'default';
+  const cacheKey = `${roleKey}:${aspectRatio}:${prompt.trim().toLowerCase()}`;
+  const cached = ASSET_PROMPT_CACHE.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+  ASSET_ROLE_TELEMETRY[roleKey].attempts++;
 
   try {
     // ── Hero Cutout: Qwen-Image-2.1 native RGBA transparent PNG ──────────
     if (layer.role === 'hero-cutout') {
       log.info(`[AssetRouter] hero-cutout → Qwen-Image-2.1 (native RGBA)`, { name: layer.name });
-      const cutoutPrompt = `${prompt} — isolated subject on transparent alpha background, no background, clean subject edges, no shadows cast on floor. This is ONE layer of an editable composition; contain absolutely NO text, letters, or watermarks.`;
+      const isSculpturalType =
+        /\b(lettering|typography|3d\s+text|chrome\s+type|chrome\s+letters|wordmark|bubble\s+letters|inflatable\s+letters|metallic\s+letters|3d\s+font)\b/i.test(
+          prompt
+        );
+      const cutoutPrompt = isSculpturalType
+        ? `${prompt} — sculptural 3D studio render, crisp specular highlights, rim lighting, isolated subject on transparent alpha background, no background, clean edges, no floor shadow.`
+        : `${prompt} — isolated subject on transparent alpha background, no background, clean subject edges, no shadows cast on floor. This is ONE layer of an editable composition; contain absolutely NO text, letters, or watermarks.`;
       try {
         const imageUrl = await generateImageWithModel(cutoutPrompt, {
           modelId: DEFAULT_CUTOUT_MODEL,
           aspectRatio,
         });
         if (imageUrl) {
+          ASSET_ROLE_TELEMETRY['hero-cutout'].successes++;
+          ASSET_PROMPT_CACHE.set(cacheKey, imageUrl);
           return imageUrl;
         }
       } catch (e) {
-        log.warn('[AssetRouter] Qwen-Image-2.1 cutout failed, trying Freepik bg removal fallback', e);
+        log.warn('[AssetRouter] Qwen-Image-2.1 cutout failed, trying Bria RMBG 2.0 / Freepik fallback', e);
+        ASSET_ROLE_TELEMETRY['hero-cutout'].fallbacks++;
         // Safety-net fallback: generate with default model then remove background
         const fallbackUrl = await generateImageWithModel(cutoutPrompt, { aspectRatio });
         if (fallbackUrl) {
           try {
+            const briaCutout = await aiModelsService.removeBackgroundBria(fallbackUrl);
+            if (briaCutout) {
+              ASSET_PROMPT_CACHE.set(cacheKey, briaCutout);
+              return briaCutout;
+            }
+          } catch {}
+          try {
             const transparent = await freepikRemoveBackground(fallbackUrl);
             if (transparent) {
+              ASSET_PROMPT_CACHE.set(cacheKey, transparent);
               return transparent;
             }
           } catch {}
+          ASSET_PROMPT_CACHE.set(cacheKey, fallbackUrl);
           return fallbackUrl;
         }
       }
+      ASSET_ROLE_TELEMETRY['hero-cutout'].failures++;
       return '';
     }
 
@@ -3285,11 +3418,27 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
           aspectRatio,
         });
         if (svgUrl) {
+          ASSET_ROLE_TELEMETRY['vector-accent'].successes++;
+          ASSET_PROMPT_CACHE.set(cacheKey, svgUrl);
           return svgUrl;
         }
       } catch (e) {
-        log.warn('[AssetRouter] Recraft SVG failed, falling back to rasterToVector trace', e);
+        log.warn('[AssetRouter] Recraft SVG failed, falling back to simplified icon prompt', e);
+        ASSET_ROLE_TELEMETRY['vector-accent'].fallbacks++;
+        try {
+          const cleanIconUrl = await generateImageWithModel(
+            `${prompt.slice(0, 100)} — flat vector icon, isolated on white`,
+            {
+              aspectRatio,
+            }
+          );
+          if (cleanIconUrl) {
+            ASSET_PROMPT_CACHE.set(cacheKey, cleanIconUrl);
+            return cleanIconUrl;
+          }
+        } catch {}
       }
+      ASSET_ROLE_TELEMETRY['vector-accent'].failures++;
       return '';
     }
 
@@ -3303,11 +3452,23 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
           aspectRatio,
         });
         if (imageUrl) {
+          ASSET_ROLE_TELEMETRY.background.successes++;
+          ASSET_PROMPT_CACHE.set(cacheKey, imageUrl);
           return imageUrl;
         }
       } catch (e) {
-        log.warn('[AssetRouter] FLUX background failed', e);
+        log.warn('[AssetRouter] FLUX background failed, retrying with simplified fallback prompt', e);
+        ASSET_ROLE_TELEMETRY.background.fallbacks++;
+        try {
+          const cleanFallback = `${prompt.slice(0, 140)} — clean minimalist atmospheric background, no text.`;
+          const fallbackBg = await generateImageWithModel(cleanFallback, { aspectRatio });
+          if (fallbackBg) {
+            ASSET_PROMPT_CACHE.set(cacheKey, fallbackBg);
+            return fallbackBg;
+          }
+        } catch {}
       }
+      ASSET_ROLE_TELEMETRY.background.failures++;
       return '';
     }
 
@@ -3338,15 +3499,60 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
   }
 };
 
+const REROLL_ANGLES = [
+  'Fresh studio lighting variation, high detail, crisp focal composition',
+  'Dynamic editorial perspective variation, refined depth and texture',
+  'Atmospheric lighting and sculptural contrast variation, high fidelity',
+];
+
+/**
+ * Re-rolls a single canvas image layer using its stored `aiProvenance` (prompt + specialist role)
+ * so the user can swap just that image, cutout, or vector accent without rebuilding the layout.
+ */
+export const regenerateSingleLayerAsset = async (layer: Layer, customPrompt?: string): Promise<string | null> => {
+  const basePrompt =
+    customPrompt?.trim() ||
+    layer.aiProvenance?.prompt?.trim() ||
+    (layer.name || 'Studio visual subject').replace(/\s*—\s*.*$/, '').trim();
+  const angle = REROLL_ANGLES[Math.floor(Math.random() * REROLL_ANGLES.length)];
+  const rawRole = layer.aiProvenance?.role || '';
+  const knownRoles = ['background', 'vector-accent', 'hero-cutout', 'typography', 'cta'] as const;
+  const routedRole = (knownRoles as readonly string[]).includes(rawRole)
+    ? (rawRole as DesignBlueprintLayer['role'])
+    : undefined;
+
+  const url = await generateLayerAsset({
+    id: layer.id,
+    type: 'generated-image',
+    name: layer.name || 'Layer Asset',
+    zIndex: (layer as any).zIndex ?? 1,
+    role: routedRole,
+    properties: {
+      prompt: `${basePrompt}. ${angle}`,
+      removeBackground: routedRole === 'hero-cutout',
+      width: layer.width || 512,
+      height: layer.height || 512,
+    },
+  });
+
+  if (!url) {
+    return null;
+  }
+  if (url.trim().startsWith('<svg')) {
+    return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(url)))}`;
+  }
+  return url;
+};
+
 /**
  * Convert a DesignBlueprintLayer to a Layer for the canvas
  */
-const convertBlueprintLayerToCanvasLayer = (blueprintLayer: DesignBlueprintLayer, imageUrl?: string): Layer => {
+export const convertBlueprintLayerToCanvasLayer = (blueprintLayer: DesignBlueprintLayer, imageUrl?: string): Layer => {
   const props = blueprintLayer.properties;
   const layerId = blueprintLayer.id || `layer_${uuidv4().slice(0, 8)}`;
 
-  // Base layer properties
-  const baseLayer: LayerBase = {
+  // Base layer properties (preserve zIndex & specialist role so Magazine-Cover Depth and Per-Layer Re-Roll stay intact)
+  const baseLayer: LayerBase & { zIndex?: number } = {
     id: layerId,
     name: blueprintLayer.name,
     x: props.x || 0,
@@ -3358,10 +3564,27 @@ const convertBlueprintLayerToCanvasLayer = (blueprintLayer: DesignBlueprintLayer
     blendMode: props.blendMode,
     locked: false,
     visible: true,
+    zIndex: blueprintLayer.zIndex,
+    aiProvenance: {
+      source: imageUrl ? 'generated' : blueprintLayer.type === 'generated-image' ? 'stock' : 'blueprint',
+      prompt: props.prompt || undefined,
+      role: blueprintLayer.role || blueprintLayer.name,
+    },
   };
 
   switch (blueprintLayer.type) {
     case 'background':
+      if (imageUrl) {
+        return {
+          ...baseLayer,
+          type: 'image',
+          src: imageUrl,
+          flipX: false,
+          flipY: false,
+          naturalWidth: props.width || 1080,
+          naturalHeight: props.height || 1080,
+        };
+      }
       return {
         ...baseLayer,
         type: 'rectangle',
@@ -3372,16 +3595,24 @@ const convertBlueprintLayerToCanvasLayer = (blueprintLayer: DesignBlueprintLayer
 
     case 'shape': {
       const cr = props.cornerRadius;
+      const shapeHint = ((props as any).shapeType || blueprintLayer.name || '').toLowerCase();
+      const minDim = Math.min(baseLayer.width || 200, baseLayer.height || 200);
+      const isCircle =
+        shapeHint.includes('circle') ||
+        (typeof cr === 'number' &&
+          cr >= minDim / 2 &&
+          Math.abs((baseLayer.width || 200) - (baseLayer.height || 200)) <= 4);
+      const isStar = shapeHint.includes('star');
       return {
         ...baseLayer,
-        type: 'rectangle',
+        type: isStar ? 'star' : isCircle ? 'circle' : 'rectangle',
         color: props.fill || '#3b82f6',
         gradient: props.gradient,
         cornerRadius: typeof cr === 'number' ? cr : 0,
         cornerRadiusPerCorner: typeof cr === 'object' && cr ? cr : undefined,
         stroke: props.stroke,
         shadow: props.shadow,
-      };
+      } as Layer;
     }
 
     case 'text':
@@ -3392,13 +3623,19 @@ const convertBlueprintLayerToCanvasLayer = (blueprintLayer: DesignBlueprintLayer
         fontFamily: props.fontFamily || 'Inter',
         fontSize: props.fontSize || 24,
         fontWeight: props.fontWeight || '600',
-        fontStyle: 'normal',
+        fontStyle: props.fontStyle || 'normal',
         textDecoration: 'none',
         color: props.color || '#000000',
         textAlign: props.align || 'center',
         letterSpacing: props.letterSpacing || 0,
         lineHeight: props.lineHeight || 1.2,
         textTransform: props.textTransform || 'none',
+        styleType: props.styleType,
+        depth: props.depth,
+        depthColor: props.depthColor,
+        warpStyle: props.warpStyle,
+        curve: props.curve,
+        gradient: props.gradient as any,
       };
 
     case 'generated-image': {
@@ -3458,6 +3695,90 @@ export interface ProcessBlueprintOptions {
   onProgress?: (current: number, total: number, layerName: string) => void;
 }
 
+/**
+ * Stage 4 Post-Flight Harness Guard:
+ * Clamps text layers into safe margins (>= 16px), enforces minimum readable fontSize (>= 12px),
+ * checks local backing-shape or canvas WCAG 4.5:1 contrast, and inserts a dark scrim pill
+ * behind unprotected headlines over full-bleed photos.
+ */
+export const healGeneratedLayers = (
+  inputLayers: Layer[],
+  cw: number,
+  ch: number,
+  canvasBackground?: string,
+  hasBackgroundGradient = false
+): Layer[] => {
+  const solidBg = /^#[0-9a-f]{6}$/i.test(canvasBackground || '') && !hasBackgroundGradient;
+  const hasFullBleedImage = inputLayers.some(
+    (l) => l.type === 'image' && (l.width || 0) >= cw * 0.9 && (l.height || 0) >= ch * 0.9
+  );
+  const scrimLayersToInsert: Layer[] = [];
+  const healedLayers = inputLayers.map((layer) => {
+    const isBg =
+      layer.aiProvenance?.role === 'background' || ((layer.width || 0) >= cw * 0.9 && (layer.height || 0) >= ch * 0.9);
+    if (isBg) {
+      return layer;
+    }
+    if (layer.type === 'text') {
+      const clampedW = Math.min(layer.width || cw - 80, cw - 32);
+      const clampedX = Math.max(16, Math.min(layer.x ?? 16, Math.max(16, cw - clampedW - 16)));
+      const clampedY = Math.max(16, Math.min(layer.y ?? 16, Math.max(16, ch - (layer.height || 40) - 16)));
+      const safeFontSize = Math.max(12, (layer as any).fontSize || 16);
+      let color = (layer as any).color;
+      const backingShape = inputLayers.find(
+        (o) =>
+          o !== layer &&
+          (o.type === 'rectangle' || o.type === 'circle' || (o as any).type === 'shape') &&
+          (o.x ?? 0) <= (layer.x ?? 0) + 12 &&
+          (o.y ?? 0) <= (layer.y ?? 0) + 12 &&
+          (o.x ?? 0) + (o.width || 0) >= (layer.x ?? 0) + (layer.width || 0) - 12 &&
+          (o.y ?? 0) + (o.height || 0) >= (layer.y ?? 0) + (layer.height || 0) - 12
+      ) as any;
+      if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) {
+        const backingHex = backingShape && (backingShape.fill || backingShape.color);
+        if (backingHex && /^#[0-9a-f]{6}$/i.test(backingHex)) {
+          if (getHexContrastRatio(color, backingHex) < 4.5) {
+            color = pickHighContrastText(backingHex);
+          }
+        } else if (solidBg && !hasFullBleedImage && canvasBackground) {
+          if (getHexContrastRatio(color, canvasBackground) < 4.5) {
+            color = pickHighContrastText(canvasBackground);
+          }
+        } else if (hasFullBleedImage && !backingShape && safeFontSize >= 36) {
+          color = '#ffffff';
+          scrimLayersToInsert.push({
+            id: `scrim_${layer.id}`,
+            type: 'rectangle',
+            name: `${layer.name || 'Text'} Scrim`,
+            x: Math.max(8, clampedX - 16),
+            y: Math.max(8, clampedY - 12),
+            width: Math.min(cw - 16, clampedW + 32),
+            height: (layer.height || Math.round(safeFontSize * 1.3)) + 24,
+            color: '#090a0f',
+            cornerRadius: 16,
+            opacity: 0.58,
+            rotation: 0,
+            locked: false,
+            visible: true,
+          } as any);
+        }
+      }
+      return { ...layer, x: clampedX, y: clampedY, width: clampedW, fontSize: safeFontSize, color };
+    }
+    return layer;
+  });
+
+  if (scrimLayersToInsert.length > 0) {
+    const firstTextIdx = Math.max(
+      1,
+      healedLayers.findIndex((l) => l.type === 'text')
+    );
+    healedLayers.splice(firstTextIdx, 0, ...scrimLayersToInsert);
+  }
+
+  return healedLayers;
+};
+
 export const processDesignBlueprint = async (
   blueprint: DesignBlueprint,
   options: ProcessBlueprintOptions = {}
@@ -3466,8 +3787,10 @@ export const processDesignBlueprint = async (
 
   const generatedAssets = new Map<string, string>();
 
-  // Find all layers that need image generation
-  const imageLayers = blueprint.layers.filter((layer) => layer.type === 'generated-image' && layer.properties.prompt);
+  // Find all layers that need image generation (including atmospheric backgrounds with prompts)
+  const imageLayers = blueprint.layers.filter(
+    (layer) => (layer.type === 'generated-image' || layer.type === 'background') && Boolean(layer.properties.prompt)
+  );
 
   log.info(`[AssetGenerator] Found ${imageLayers.length} layers requiring image generation`);
 
@@ -3509,12 +3832,57 @@ export const processDesignBlueprint = async (
   await Promise.allSettled(assetJobs);
 
   // Convert blueprint layers to canvas layers
-  const canvasLayers: Layer[] = blueprint.layers
+  let canvasLayers: Layer[] = blueprint.layers
     .sort((a, b) => a.zIndex - b.zIndex) // Ensure proper z-order
     .map((blueprintLayer) => {
       const imageUrl = generatedAssets.get(blueprintLayer.id);
       return convertBlueprintLayerToCanvasLayer(blueprintLayer, imageUrl);
     });
+
+  // Stage 3: Visual Understanding & Physical Typography Composition
+  // Inspect all generated hero cutout assets (preferring 'hero-cutout' over background images)
+  // so typography avoids obscuring multiple focal subjects (e.g. dual podcast hosts or hero + product)
+  // and fits physical font metrics without overflow.
+  const heroCutoutLayers = canvasLayers.filter(
+    (l) => l.type === 'image' && l.aiProvenance?.role === 'hero-cutout' && (l as any).src
+  ) as Array<Layer & { src?: string }>;
+  const inspectTargets =
+    heroCutoutLayers.length > 0
+      ? heroCutoutLayers
+      : (canvasLayers.filter((l) => l.type === 'image' && (l as any).src).slice(0, 1) as Array<
+          Layer & { src?: string }
+        >);
+
+  if (inspectTargets.length > 0) {
+    try {
+      for (const targetLayer of inspectTargets) {
+        if (!targetLayer.src) {
+          continue;
+        }
+        const inspection = await inspectVisualAsset(targetLayer.src, blueprint.canvas.width, blueprint.canvas.height, {
+          hintPrompt: targetLayer.aiProvenance?.prompt || targetLayer.name,
+          isCutout: targetLayer.aiProvenance?.role === 'hero-cutout',
+        });
+        const recomposed = recomposeLayersAroundAsset(
+          canvasLayers,
+          { width: blueprint.canvas.width, height: blueprint.canvas.height },
+          inspection
+        );
+        canvasLayers = recomposed.layers;
+      }
+    } catch (inspectErr) {
+      log.warn('[AssetGenerator] Visual asset inspection skipped', inspectErr);
+      canvasLayers = fitAndMeasureTypographyLayers(canvasLayers, {
+        width: blueprint.canvas.width,
+        height: blueprint.canvas.height,
+      }).layers;
+    }
+  } else {
+    canvasLayers = fitAndMeasureTypographyLayers(canvasLayers, {
+      width: blueprint.canvas.width,
+      height: blueprint.canvas.height,
+    }).layers;
+  }
 
   // Apply polish to the output
   const polishedResult = polishDesignOutput({
@@ -3527,11 +3895,83 @@ export const processDesignBlueprint = async (
     layers: canvasLayers,
   });
 
+  // Stage 4: Deterministic Post-Flight Harness Guard (clamp stray text/CTAs into safe bounds & enforce local contrast)
+  const cw = blueprint.canvas.width;
+  const ch = blueprint.canvas.height;
+  const solidBg = /^#[0-9a-f]{6}$/i.test(blueprint.canvas.background || '') && !blueprint.canvas.backgroundGradient;
+  const hasFullBleedImage = polishedResult.layers.some(
+    (l) => l.type === 'image' && l.width >= cw * 0.9 && l.height >= ch * 0.9
+  );
+  const scrimLayersToInsert: Layer[] = [];
+  const healedLayers = polishedResult.layers.map((layer) => {
+    const isBg = layer.aiProvenance?.role === 'background' || (layer.width >= cw * 0.9 && layer.height >= ch * 0.9);
+    if (isBg) {
+      return layer;
+    }
+    if (layer.type === 'text') {
+      const clampedW = Math.min(layer.width || cw - 80, cw - 32);
+      const clampedX = Math.max(16, Math.min(layer.x ?? 16, Math.max(16, cw - clampedW - 16)));
+      const clampedY = Math.max(16, Math.min(layer.y ?? 16, Math.max(16, ch - (layer.height || 40) - 16)));
+      const safeFontSize = Math.max(12, (layer as any).fontSize || 16);
+      let color = (layer as any).color;
+      const backingShape = polishedResult.layers.find(
+        (o) =>
+          o !== layer &&
+          (o.type === 'rectangle' || o.type === 'circle' || (o as any).type === 'shape') &&
+          (o.x ?? 0) <= (layer.x ?? 0) + 12 &&
+          (o.y ?? 0) <= (layer.y ?? 0) + 12 &&
+          (o.x ?? 0) + (o.width || 0) >= (layer.x ?? 0) + (layer.width || 0) - 12 &&
+          (o.y ?? 0) + (o.height || 0) >= (layer.y ?? 0) + (layer.height || 0) - 12
+      ) as any;
+      if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) {
+        const backingHex = backingShape && (backingShape.fill || backingShape.color);
+        if (backingHex && /^#[0-9a-f]{6}$/i.test(backingHex)) {
+          if (getHexContrastRatio(color, backingHex) < 4.5) {
+            color = pickHighContrastText(backingHex);
+          }
+        } else if (solidBg && !hasFullBleedImage) {
+          if (getHexContrastRatio(color, blueprint.canvas.background) < 4.5) {
+            color = pickHighContrastText(blueprint.canvas.background);
+          }
+        } else if (hasFullBleedImage && !backingShape && safeFontSize >= 36) {
+          // Insert a subtle dark scrim pill behind unprotected headline text over busy full-bleed photos
+          color = '#ffffff';
+          scrimLayersToInsert.push({
+            id: `scrim_${layer.id}`,
+            type: 'rectangle',
+            name: `${layer.name || 'Text'} Scrim`,
+            x: Math.max(8, clampedX - 16),
+            y: Math.max(8, clampedY - 12),
+            width: Math.min(cw - 16, clampedW + 32),
+            height: (layer.height || Math.round(safeFontSize * 1.3)) + 24,
+            color: '#090a0f',
+            cornerRadius: 16,
+            opacity: 0.58,
+            rotation: 0,
+            locked: false,
+            visible: true,
+          } as any);
+        }
+      }
+      return { ...layer, x: clampedX, y: clampedY, width: clampedW, fontSize: safeFontSize, color };
+    }
+    return layer;
+  });
+
+  if (scrimLayersToInsert.length > 0) {
+    // Place scrims right after the background layer so they sit behind foreground text
+    const firstNonBgIdx = Math.max(
+      1,
+      healedLayers.findIndex((l) => l.type === 'text')
+    );
+    healedLayers.splice(firstNonBgIdx, 0, ...scrimLayersToInsert);
+  }
+
   log.info('[AssetGenerator] Blueprint processing complete');
 
   return {
     blueprint,
-    layers: polishedResult.layers,
+    layers: healedLayers,
     generatedAssets,
   };
 };
@@ -3560,47 +4000,43 @@ export const generateDesignFromBrief = async (
   log.info(`[AssetGenerator] Found ${imageLayers.length} layers requiring image generation`);
 
   let processedCount = 0;
-  for (const layer of imageLayers) {
-    const role = layer.aiProvenance?.role || 'hero-cutout';
-    const assetPrompt = layer.aiProvenance?.prompt || prompt;
+  await Promise.allSettled(
+    imageLayers.map(async (layer) => {
+      const role = layer.aiProvenance?.role || 'hero-cutout';
+      const assetPrompt = layer.aiProvenance?.prompt || prompt;
+      const removeBackground = role !== 'background';
 
-    // Backgrounds don't need background removal
-    const removeBackground = role !== 'background';
+      try {
+        const knownRoles = ['background', 'vector-accent', 'hero-cutout', 'typography', 'cta'] as const;
+        const routedRole = (knownRoles as readonly string[]).includes(role)
+          ? (role as DesignBlueprintLayer['role'])
+          : undefined;
+        const imageUrl = await generateLayerAsset({
+          id: layer.id,
+          type: 'generated-image',
+          name: layer.name || 'Asset',
+          zIndex: 1,
+          role: routedRole,
+          properties: { prompt: assetPrompt, removeBackground, width: layer.width, height: layer.height },
+        });
 
-    options.onProgress?.(processedCount + 1, imageLayers.length, layer.name || 'Asset');
+        if (imageUrl) {
+          generatedAssets.set(layer.id, imageUrl);
+          options.onAssetGenerated?.(layer.id, imageUrl);
+          log.info('[AssetGenerator] Generated asset for layer:', layer.name);
 
-    try {
-      // Route through the specialist router so the planner's role actually selects the model.
-      const knownRoles = ['background', 'vector-accent', 'hero-cutout', 'typography', 'cta'] as const;
-      const routedRole = (knownRoles as readonly string[]).includes(role)
-        ? (role as DesignBlueprintLayer['role'])
-        : undefined;
-      const imageUrl = await generateLayerAsset({
-        id: layer.id,
-        type: 'generated-image',
-        name: layer.name || 'Asset',
-        zIndex: 1,
-        role: routedRole,
-        properties: { prompt: assetPrompt, removeBackground, width: layer.width, height: layer.height },
-      });
-
-      if (imageUrl) {
-        generatedAssets.set(layer.id, imageUrl);
-        options.onAssetGenerated?.(layer.id, imageUrl);
-        log.info('[AssetGenerator] Generated asset for layer:', layer.name);
-
-        // Convert to actual image layer
-        layer.type = 'image';
-        (layer as any).src = imageUrl;
-        // Clean up placeholder props
-        delete (layer as any).color;
+          layer.type = 'image';
+          (layer as any).src = imageUrl;
+          delete (layer as any).color;
+        }
+      } catch (err) {
+        log.warn(`[AssetGenerator] Failed to generate asset for layer: ${layer.name}`, { error: String(err) });
+      } finally {
+        processedCount++;
+        options.onProgress?.(processedCount, imageLayers.length, layer.name || 'Asset');
       }
-    } catch (err) {
-      log.warn(`[AssetGenerator] Failed to generate asset for layer: ${layer.name}`, { error: String(err) });
-    }
-
-    processedCount++;
-  }
+    })
+  );
 
   // Apply polish to the output
   const polishedResult = polishDesignOutput({

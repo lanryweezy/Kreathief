@@ -1,8 +1,8 @@
-// Multi-Angle Social Pack Generator
-// Generates 3 composited slides for a social media carousel:
-// 1. Front Hero (default placement, full lighting)
-// 2. Close-Up Detail (zoomed, angled, boosted contrast)
-// 3. Lifestyle Scene (contextual background swap)
+// Multi-Angle Lookbook & Social Pack Generator
+// Generates 3 persistent high-resolution slides from the physically warped Tier 1/Tier 3 composite:
+// 1. Studio Hero (Full physically warped product composite)
+// 2. Macro Texture Detail (1.8x macro zoom centered on the physically warped artwork/fabric weave)
+// 3. Editorial Campaign Grade (Golden-hour lookbook sunbeam gobo & editorial film grade)
 
 import { MockupPlacement, getMockupById } from './enhancedMockupsLibrary';
 
@@ -14,169 +14,162 @@ export interface ScenePackResult {
 export interface SceneSlide {
   label: string;
   blobUrl: string;
+  width: number;
+  height: number;
   description: string;
 }
 
-// Lifestyle scene backgrounds by category
-const LIFESTYLE_BACKGROUNDS: Record<string, string> = {
-  Apparel: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=800&q=80',
-  Streetwear: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=800&q=80',
-  Digital: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=800&q=80',
-  '3D Clay Devices': 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=800&q=80',
-  Packaging: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=800&q=80',
-  'Sustainable Packaging': 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
-  Print: 'https://images.unsplash.com/photo-1586953208448-b95a79798f07?auto=format&fit=crop&w=800&q=80',
-  default: 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=800&q=80',
-};
-
-/**
- * Load an image from a URL into an ImageBitmap
- */
-async function loadBitmap(url: string): Promise<ImageBitmap> {
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  await new Promise<void>((resolve, reject) => {
-    img.onload = () => resolve();
-    img.onerror = () => reject(new Error(`Failed to load: ${url}`));
-    img.src = url;
+async function loadImg(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Failed to load: ${src}`));
+    img.src = src;
   });
-  return createImageBitmap(img);
 }
 
 /**
- * Composite a design onto a background with given settings
- */
-function compositeSlide(
-  bgBitmap: ImageBitmap,
-  designBitmap: ImageBitmap,
-  placement: MockupPlacement,
-  brightnessFilter: number,
-  contrastFilter: number
-): OffscreenCanvas {
-  const canvas = new OffscreenCanvas(bgBitmap.width, bgBitmap.height);
-  const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
-
-  ctx.drawImage(bgBitmap, 0, 0);
-
-  const w = bgBitmap.width;
-  const h = bgBitmap.height;
-  const dw = (placement.width / 100) * w;
-  const dh = dw / (designBitmap.width / designBitmap.height);
-  const dx = (placement.left / 100) * w;
-  const dy = (placement.top / 100) * h;
-
-  ctx.save();
-  ctx.globalAlpha = placement.opacity || 0.9;
-  ctx.globalCompositeOperation = (placement.blendMode || 'multiply') as GlobalCompositeOperation;
-  ctx.filter = `brightness(${brightnessFilter}%) contrast(${contrastFilter}%)`;
-  ctx.drawImage(designBitmap, dx, dy, dw, dh);
-  ctx.restore();
-
-  return canvas;
-}
-
-/**
- * Generate a 3-slide multi-angle social pack for a given mockup and design.
- *
- * Slide 1: Front Hero - default placement, standard lighting
- * Slide 2: Close-Up Detail - zoomed 60% into the design area, boosted contrast
- * Slide 3: Lifestyle Scene - background swapped to contextual environment image
- *
- * @param designUrl The data URL or object URL of the rendered design
- * @param mockupId The ID from ENHANCED_MOCKUPS
- * @returns Array of blob URLs for each slide, or empty array on failure
+ * Generates a 3-slide multi-angle lookbook pack for a given mockup.
+ * Uses the physically warped Tier 1 / Tier 3 composite (`compositeSrc`) when provided,
+ * and returns persistent data URLs so canvas layers never break when preview blobs are revoked.
  */
 export async function generateScenePack(
   designUrl: string,
-  mockupId: string
+  mockupId: string,
+  compositeSrc?: string | null,
+  activePlacement?: MockupPlacement
 ): Promise<ScenePackResult | null> {
   const mockup = getMockupById(mockupId);
-  if (!mockup) return null;
+  const mockupName = mockup?.name || 'Studio Mockup';
+  const dp = activePlacement ||
+    mockup?.defaultPlacement || {
+      top: 30,
+      left: 30,
+      width: 36,
+      rotate: 0,
+      skewX: 0,
+      skewY: 0,
+      opacity: 0.92,
+      blendMode: 'multiply',
+    };
 
   try {
-    const [bgBitmap, designBitmap] = await Promise.all([
-      loadBitmap(mockup.bg),
-      loadBitmap(designUrl),
-    ]);
+    let baseCompositeImg: HTMLImageElement;
 
+    if (compositeSrc) {
+      baseCompositeImg = await loadImg(compositeSrc);
+    } else if (mockup) {
+      // Fallback if compositeSrc not yet ready
+      const [bgImg, designImg] = await Promise.all([loadImg(mockup.bg), loadImg(designUrl)]);
+      const tmp = document.createElement('canvas');
+      tmp.width = bgImg.naturalWidth || 1200;
+      tmp.height = bgImg.naturalHeight || 1200;
+      const tctx = tmp.getContext('2d');
+      if (!tctx) {
+        return null;
+      }
+      tctx.drawImage(bgImg, 0, 0, tmp.width, tmp.height);
+      const dw = (dp.width / 100) * tmp.width;
+      const dh = dw / Math.max(0.1, designImg.naturalWidth / Math.max(1, designImg.naturalHeight));
+      const dx = (dp.left / 100) * tmp.width;
+      const dy = (dp.top / 100) * tmp.height;
+      tctx.save();
+      tctx.globalAlpha = dp.opacity ?? 0.92;
+      tctx.globalCompositeOperation =
+        mockup.surfaceTone === 'dark' ? 'source-over' : ((dp.blendMode || 'multiply') as GlobalCompositeOperation);
+      tctx.drawImage(designImg, dx, dy, dw, dh);
+      tctx.restore();
+      baseCompositeImg = await loadImg(tmp.toDataURL('image/jpeg', 0.94));
+    } else {
+      return null;
+    }
+
+    const W = baseCompositeImg.naturalWidth || 1200;
+    const H = baseCompositeImg.naturalHeight || 1200;
     const slides: SceneSlide[] = [];
 
-    // --- Slide 1: Front Hero ---
-    const heroCanvas = compositeSlide(
-      bgBitmap,
-      designBitmap,
-      mockup.defaultPlacement,
-      100,
-      105
-    );
-    const heroBlob = await heroCanvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
-    slides.push({
-      label: '1 - Front Hero',
-      blobUrl: URL.createObjectURL(heroBlob),
-      description: 'Primary hero view with centered placement',
-    });
-
-    // --- Slide 2: Close-Up Detail ---
-    // Zoom into the design placement area by scaling coordinates
-    const zoomFactor = 1.7;
-    const dp = mockup.defaultPlacement;
-    const zoomedPlacement: MockupPlacement = {
-      ...dp,
-      top: dp.top * 0.5,
-      left: dp.left * 0.5,
-      width: dp.width * zoomFactor,
-    };
-    const closeCanvas = compositeSlide(
-      bgBitmap,
-      designBitmap,
-      zoomedPlacement,
-      108,
-      115
-    );
-    const closeBlob = await closeCanvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
-    slides.push({
-      label: '2 - Close-Up Detail',
-      blobUrl: URL.createObjectURL(closeBlob),
-      description: 'Zoomed detail view with boosted contrast',
-    });
-
-    // --- Slide 3: Lifestyle Scene ---
-    const lifestyleBgUrl =
-      LIFESTYLE_BACKGROUNDS[mockup.category] ?? LIFESTYLE_BACKGROUNDS['default'];
-    try {
-      const lifestyleBg = await loadBitmap(lifestyleBgUrl);
-      const lifestyleCanvas = compositeSlide(
-        lifestyleBg,
-        designBitmap,
-        {
-          ...dp,
-          opacity: 0.85,
-          blendMode: 'source-over',
-        },
-        95,
-        100
-      );
-      const lifestyleBlob = await lifestyleCanvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+    // --- Slide 1: Studio Hero ---
+    const heroCanvas = document.createElement('canvas');
+    heroCanvas.width = W;
+    heroCanvas.height = H;
+    const hctx = heroCanvas.getContext('2d');
+    if (hctx) {
+      hctx.drawImage(baseCompositeImg, 0, 0, W, H);
       slides.push({
-        label: '3 - Lifestyle Scene',
-        blobUrl: URL.createObjectURL(lifestyleBlob),
-        description: 'Contextual lifestyle environment placement',
-      });
-    } catch {
-      // If lifestyle bg fails to load, duplicate slide 1 with slight adjustments
-      const fallbackCanvas = compositeSlide(bgBitmap, designBitmap, dp, 92, 98);
-      const fallbackBlob = await fallbackCanvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
-      slides.push({
-        label: '3 - Scene View',
-        blobUrl: URL.createObjectURL(fallbackBlob),
-        description: 'Alternate scene view',
+        label: `${mockupName} — 1. Studio Hero`,
+        blobUrl: heroCanvas.toDataURL('image/jpeg', 0.94),
+        width: W,
+        height: H,
+        description: 'Primary studio hero shot with full physical composite',
       });
     }
 
-    bgBitmap.close();
-    designBitmap.close();
+    // --- Slide 2: Macro Texture & Print Detail (1.8x Zoom centered on artwork region) ---
+    const macroCanvas = document.createElement('canvas');
+    macroCanvas.width = W;
+    macroCanvas.height = H;
+    const mctx = macroCanvas.getContext('2d');
+    if (mctx) {
+      const zoom = 1.85;
+      const cropW = W / zoom;
+      const cropH = H / zoom;
+      const artCenterX = ((dp.left + dp.width * 0.5) / 100) * W;
+      const artCenterY = ((dp.top + dp.width * 0.45) / 100) * H;
+      const sx = Math.max(0, Math.min(W - cropW, artCenterX - cropW / 2));
+      const sy = Math.max(0, Math.min(H - cropH, artCenterY - cropH / 2));
 
-    return { slides, mockupName: mockup.name };
+      mctx.filter = 'contrast(104%)';
+      mctx.drawImage(baseCompositeImg, sx, sy, cropW, cropH, 0, 0, W, H);
+      mctx.filter = 'none';
+
+      slides.push({
+        label: `${mockupName} — 2. Macro Print Detail`,
+        blobUrl: macroCanvas.toDataURL('image/jpeg', 0.94),
+        width: W,
+        height: H,
+        description: '1.85x macro close-up highlighting fabric weave and print finish',
+      });
+    }
+
+    // --- Slide 3: Editorial Campaign Grade (Golden-Hour Sunbeam Gobo & Lookbook Frame) ---
+    const lookbookCanvas = document.createElement('canvas');
+    lookbookCanvas.width = W;
+    lookbookCanvas.height = H;
+    const lctx = lookbookCanvas.getContext('2d');
+    if (lctx) {
+      lctx.filter = 'brightness(102%) contrast(108%) saturate(106%)';
+      lctx.drawImage(baseCompositeImg, 0, 0, W, H);
+      lctx.filter = 'none';
+
+      // Warm golden-hour directional studio wash
+      lctx.save();
+      const grad = lctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, 'rgba(255, 184, 96, 0.18)');
+      grad.addColorStop(0.55, 'rgba(255, 148, 68, 0.05)');
+      grad.addColorStop(1, 'rgba(20, 14, 10, 0.22)');
+      lctx.globalCompositeOperation = 'soft-light';
+      lctx.fillStyle = grad;
+      lctx.fillRect(0, 0, W, H);
+
+      // Subtle editorial gallery border
+      const pad = Math.round(Math.min(W, H) * 0.035);
+      lctx.globalCompositeOperation = 'source-over';
+      lctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      lctx.lineWidth = Math.max(2, Math.round(W * 0.002));
+      lctx.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
+      lctx.restore();
+
+      slides.push({
+        label: `${mockupName} — 3. Editorial Campaign`,
+        blobUrl: lookbookCanvas.toDataURL('image/jpeg', 0.94),
+        width: W,
+        height: H,
+        description: 'Warm golden-hour editorial lookbook campaign grade',
+      });
+    }
+
+    return { slides, mockupName };
   } catch {
     return null;
   }

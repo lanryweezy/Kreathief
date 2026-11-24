@@ -65,19 +65,27 @@ export const TemplatePreview: React.FC<TemplatePreviewProps> = ({
         className="relative shadow-2xl overflow-hidden shrink-0 border border-white/10"
       >
         <StaticLayerRenderer layers={rawLayers} scale={1} width={canvasWidth} height={canvasHeight} />
-        {textureOverlay && (
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              backgroundImage: `url("${textureOverlay.svgDataUri}")`,
-              backgroundRepeat: 'repeat',
-              backgroundSize: `${240 * (textureOverlay.scale || 1)}px ${240 * (textureOverlay.scale || 1)}px`,
-              opacity: textureOverlay.opacity,
-              mixBlendMode: textureOverlay.blendMode as any,
-              filter: textureOverlay.invert ? 'invert(1)' : undefined,
-            }}
-          />
-        )}
+        {textureOverlay &&
+          (() => {
+            const cat = textureOverlay.category;
+            const isFullBleed =
+              cat === 'light-leak' || cat === 'gradient' || cat === 'liquid' || cat === 'holographic' || cat === 'foil';
+            return (
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  backgroundImage: `url("${textureOverlay.svgDataUri}")`,
+                  backgroundRepeat: isFullBleed ? 'no-repeat' : 'repeat',
+                  backgroundSize: isFullBleed
+                    ? '100% 100%'
+                    : `${240 * (textureOverlay.scale || 1)}px ${240 * (textureOverlay.scale || 1)}px`,
+                  opacity: textureOverlay.opacity,
+                  mixBlendMode: textureOverlay.blendMode as any,
+                  filter: textureOverlay.invert ? 'invert(1)' : undefined,
+                }}
+              />
+            );
+          })()}
       </div>
     </div>
   );

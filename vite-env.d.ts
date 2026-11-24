@@ -4,6 +4,12 @@ declare module 'mathjs' {
   export function evaluate(expr: string, scope?: Record<string, unknown>): unknown;
 }
 
+declare module 'opentype.js/dist/opentype.module.js' {
+  export * from 'opentype.js';
+  import * as opentype from 'opentype.js';
+  export default opentype;
+}
+
 interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_ANON_KEY?: string;

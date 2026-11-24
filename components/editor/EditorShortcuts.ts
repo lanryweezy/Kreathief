@@ -7,9 +7,32 @@ interface ShortcutDef {
   ctrl?: boolean;
   shift?: boolean;
   alt?: boolean;
+  allowRepeat?: boolean;
   action: () => void;
   description: string;
 }
+
+const nudgeSelectedLayers = (dx: number, dy: number) => {
+  const state = useStore.getState();
+  const ids = state.selectedLayerIds;
+  if (!ids || ids.length === 0) {
+    return;
+  }
+  const artboard = state.artboards?.find((a: any) => a.id === state.activeArtboardId);
+  if (!artboard) {
+    return;
+  }
+  const selectedSet = new Set(ids);
+  const updates: Record<string, Partial<Layer>> = {};
+  for (const layer of artboard.layers) {
+    if (selectedSet.has(layer.id) && !layer.locked) {
+      updates[layer.id] = { x: Math.round(layer.x + dx), y: Math.round(layer.y + dy) };
+    }
+  }
+  if (Object.keys(updates).length > 0) {
+    state.updateLayers(updates);
+  }
+};
 
 /**
  * Builds the deduplicated keyboard shortcut list for the editor.
@@ -22,7 +45,6 @@ export function buildEditorShortcuts(
   setShowExport: (v: boolean) => void
 ): ShortcutDef[] {
   return [
-
     {
       key: ']',
       ctrl: true,
@@ -69,7 +91,7 @@ export function buildEditorShortcuts(
       },
       description: 'Send Backward',
     },
-{
+    {
       key: 'l',
       ctrl: true,
       shift: true,
@@ -93,24 +115,33 @@ export function buildEditorShortcuts(
       },
       description: 'Hide/Show Layers',
     },
-// History
+    // History
     {
       key: 'z',
       ctrl: true,
-      action: () => { useStore.getState().undo(); haptics.light(); },
+      action: () => {
+        useStore.getState().undo();
+        haptics.light();
+      },
       description: 'Undo',
     },
     {
       key: 'y',
       ctrl: true,
-      action: () => { useStore.getState().redo(); haptics.light(); },
+      action: () => {
+        useStore.getState().redo();
+        haptics.light();
+      },
       description: 'Redo',
     },
     {
       key: 'z',
       ctrl: true,
       shift: true,
-      action: () => { useStore.getState().redo(); haptics.light(); },
+      action: () => {
+        useStore.getState().redo();
+        haptics.light();
+      },
       description: 'Redo (Alt)',
     },
 
@@ -129,7 +160,10 @@ export function buildEditorShortcuts(
     {
       key: 'v',
       ctrl: true,
-      action: () => { useStore.getState().pasteLayer(); haptics.medium(); },
+      action: () => {
+        useStore.getState().pasteLayer();
+        haptics.medium();
+      },
       description: 'Paste Layer',
     },
     {
@@ -170,13 +204,19 @@ export function buildEditorShortcuts(
     {
       key: 's',
       ctrl: true,
-      action: () => { useStore.getState().saveProject(); haptics.light(); },
+      action: () => {
+        useStore.getState().saveProject();
+        haptics.light();
+      },
       description: 'Save Project',
     },
     {
       key: 'e',
       ctrl: true,
-      action: () => { setShowExport(true); haptics.light(); },
+      action: () => {
+        setShowExport(true);
+        haptics.light();
+      },
       description: 'Export Design',
     },
 
@@ -218,22 +258,34 @@ export function buildEditorShortcuts(
     },
     {
       key: 't',
-      action: () => { useStore.getState().addTextLayer(); haptics.light(); },
+      action: () => {
+        useStore.getState().addTextLayer();
+        haptics.light();
+      },
       description: 'Add Text',
     },
     {
       key: 'r',
-      action: () => { useStore.getState().addShapeLayer('rectangle'); haptics.light(); },
+      action: () => {
+        useStore.getState().addShapeLayer('rectangle');
+        haptics.light();
+      },
       description: 'Add Rectangle',
     },
     {
       key: 'o',
-      action: () => { useStore.getState().addShapeLayer('circle'); haptics.light(); },
+      action: () => {
+        useStore.getState().addShapeLayer('circle');
+        haptics.light();
+      },
       description: 'Add Circle',
     },
     {
       key: 'l',
-      action: () => { useStore.getState().addShapeLayer('arrow'); haptics.light(); },
+      action: () => {
+        useStore.getState().addShapeLayer('arrow');
+        haptics.light();
+      },
       description: 'Add Arrow',
     },
     {
@@ -318,7 +370,10 @@ export function buildEditorShortcuts(
     {
       key: 'k',
       ctrl: true,
-      action: () => { useStore.getState().setCommandPaletteOpen(true); haptics.light(); },
+      action: () => {
+        useStore.getState().setCommandPaletteOpen(true);
+        haptics.light();
+      },
       description: 'Command Palette',
     },
     {
@@ -332,38 +387,102 @@ export function buildEditorShortcuts(
     {
       key: '1',
       alt: true,
-      action: () => { if (selectedLayerIds.length >= 2) { useStore.getState().alignLayers('left'); haptics.light(); } },
+      action: () => {
+        if (selectedLayerIds.length >= 2) {
+          useStore.getState().alignLayers('left');
+          haptics.light();
+        }
+      },
       description: 'Align Left',
     },
     {
       key: '2',
       alt: true,
-      action: () => { if (selectedLayerIds.length >= 2) { useStore.getState().alignLayers('center'); haptics.light(); } },
+      action: () => {
+        if (selectedLayerIds.length >= 2) {
+          useStore.getState().alignLayers('center');
+          haptics.light();
+        }
+      },
       description: 'Align Center H',
     },
     {
       key: '3',
       alt: true,
-      action: () => { if (selectedLayerIds.length >= 2) { useStore.getState().alignLayers('right'); haptics.light(); } },
+      action: () => {
+        if (selectedLayerIds.length >= 2) {
+          useStore.getState().alignLayers('right');
+          haptics.light();
+        }
+      },
       description: 'Align Right',
     },
     {
       key: '4',
       alt: true,
-      action: () => { if (selectedLayerIds.length >= 2) { useStore.getState().alignLayers('top'); haptics.light(); } },
+      action: () => {
+        if (selectedLayerIds.length >= 2) {
+          useStore.getState().alignLayers('top');
+          haptics.light();
+        }
+      },
       description: 'Align Top',
     },
     {
       key: '5',
       alt: true,
-      action: () => { if (selectedLayerIds.length >= 2) { useStore.getState().alignLayers('middle'); haptics.light(); } },
+      action: () => {
+        if (selectedLayerIds.length >= 2) {
+          useStore.getState().alignLayers('middle');
+          haptics.light();
+        }
+      },
       description: 'Align Middle V',
     },
     {
       key: '6',
       alt: true,
-      action: () => { if (selectedLayerIds.length >= 2) { useStore.getState().alignLayers('bottom'); haptics.light(); } },
+      action: () => {
+        if (selectedLayerIds.length >= 2) {
+          useStore.getState().alignLayers('bottom');
+          haptics.light();
+        }
+      },
       description: 'Align Bottom',
+    },
+
+    // Arrow key nudging for selected layer(s)
+    { key: 'ArrowUp', allowRepeat: true, action: () => nudgeSelectedLayers(0, -1), description: 'Nudge Up 1px' },
+    { key: 'ArrowDown', allowRepeat: true, action: () => nudgeSelectedLayers(0, 1), description: 'Nudge Down 1px' },
+    { key: 'ArrowLeft', allowRepeat: true, action: () => nudgeSelectedLayers(-1, 0), description: 'Nudge Left 1px' },
+    { key: 'ArrowRight', allowRepeat: true, action: () => nudgeSelectedLayers(1, 0), description: 'Nudge Right 1px' },
+    {
+      key: 'ArrowUp',
+      shift: true,
+      allowRepeat: true,
+      action: () => nudgeSelectedLayers(0, -10),
+      description: 'Nudge Up 10px',
+    },
+    {
+      key: 'ArrowDown',
+      shift: true,
+      allowRepeat: true,
+      action: () => nudgeSelectedLayers(0, 10),
+      description: 'Nudge Down 10px',
+    },
+    {
+      key: 'ArrowLeft',
+      shift: true,
+      allowRepeat: true,
+      action: () => nudgeSelectedLayers(-10, 0),
+      description: 'Nudge Left 10px',
+    },
+    {
+      key: 'ArrowRight',
+      shift: true,
+      allowRepeat: true,
+      action: () => nudgeSelectedLayers(10, 0),
+      description: 'Nudge Right 10px',
     },
   ];
 }

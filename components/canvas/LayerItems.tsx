@@ -21,6 +21,18 @@ import { hexToRgba } from '../../lib/utils';
 import { SelectionHandles } from './SelectionHandles';
 
 import { BrushStrokeRenderer } from '../../services/brushEngine';
+import { loadFont } from '../../services/FontLoader';
+
+function formatFontFamilyCss(family: unknown): string {
+  const raw = safeStr(family, 'sans-serif');
+  if (!raw || raw === 'sans-serif' || raw === 'serif' || raw === 'monospace') {
+    return raw || 'sans-serif';
+  }
+  if (raw.includes(',') || raw.startsWith('"') || raw.startsWith("'")) {
+    return raw;
+  }
+  return `"${raw}", sans-serif`;
+}
 
 export const StickerFilter = ({ layerId, effect }: { layerId: string; effect: any }) => {
   if (!effect || !effect.enabled) {
@@ -46,6 +58,187 @@ export const StickerFilter = ({ layerId, effect }: { layerId: string; effect: an
     </svg>
   );
 };
+
+export const SurfaceEffectFilter = ({
+  layerId,
+  effect,
+  scopeId,
+}: {
+  layerId: string;
+  effect?: any;
+  scopeId?: string;
+}) => {
+  if (!effect || !effect.enabled || !effect.preset || effect.preset === 'none') {
+    return null;
+  }
+
+  const intensity = Math.max(0.4, Math.min(1.6, effect.intensity ?? 1));
+  const filterId = scopeId ? `surface-${scopeId}-${layerId}` : `surface-${layerId}`;
+
+  const GRADIENT_MAP_TABLES: Record<string, { r: string; g: string; b: string }> = {
+    'thermal-heatmap': {
+      r: '0.05 0.08 0.12 0.98 1.00 1.00',
+      g: '0.02 0.14 0.78 0.90 0.42 0.22',
+      b: '0.32 0.78 0.85 0.12 0.06 0.12',
+    },
+    'infrared-cyber': {
+      r: '0.05 0.36 0.88 1.00 1.00',
+      g: '0.02 0.06 0.14 0.38 0.42',
+      b: '0.14 0.62 0.66 0.82 0.88',
+    },
+    'acid-duotone': {
+      r: '0.04 0.18 0.56 0.77',
+      g: '0.05 0.30 0.78 0.95',
+      b: '0.04 0.07 0.14 0.21',
+    },
+    'cobalt-chrome': {
+      r: '0.03 0.10 0.18 0.22',
+      g: '0.06 0.32 0.62 0.78',
+      b: '0.24 0.86 0.96 1.00',
+    },
+    'sunset-vapor': {
+      r: '0.12 0.72 0.98 1.00',
+      g: '0.04 0.14 0.48 0.84',
+      b: '0.26 0.44 0.20 0.28',
+    },
+    'xerox-noir': {
+      r: '0.04 0.04 0.96 0.98',
+      g: '0.04 0.04 0.95 0.97',
+      b: '0.04 0.04 0.92 0.95',
+    },
+  };
+
+  if (GRADIENT_MAP_TABLES[effect.preset]) {
+    const map = GRADIENT_MAP_TABLES[effect.preset];
+    return (
+      <svg
+        width="0"
+        height="0"
+        className="absolute pointer-events-none"
+        style={{ position: 'absolute', width: 0, height: 0 }}
+      >
+        <filter id={filterId} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+          <feColorMatrix in="SourceGraphic" type="saturate" values="0" result="gmMono" />
+          <feComponentTransfer in="gmMono" result="gmMapped">
+            <feFuncR type="table" tableValues={map.r} />
+            <feFuncG type="table" tableValues={map.g} />
+            <feFuncB type="table" tableValues={map.b} />
+          </feComponentTransfer>
+          <feComposite in="gmMapped" in2="SourceAlpha" operator="in" />
+        </filter>
+      </svg>
+    );
+  }
+
+  if (effect.preset === 'bubble-gloss') {
+    return (
+      <svg
+        width="0"
+        height="0"
+        className="absolute pointer-events-none"
+        style={{ position: 'absolute', width: 0, height: 0 }}
+      >
+        <filter id={filterId} x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
+          <feGaussianBlur in="SourceAlpha" stdDeviation={4.5 * intensity} result="blur" />
+          <feSpecularLighting
+            in="blur"
+            surfaceScale={7 * intensity}
+            specularConstant={1.35 * intensity}
+            specularExponent={22}
+            lightingColor="#ffffff"
+            result="specOut"
+          >
+            <fePointLight x="-120" y="-160" z="240" />
+          </feSpecularLighting>
+          <feComposite in="specOut" in2="SourceAlpha" operator="in" result="specClipped" />
+          <feComposite
+            in="SourceGraphic"
+            in2="specClipped"
+            operator="arithmetic"
+            k1="0"
+            k2="1"
+            k3="0.92"
+            k4="0"
+            result="inflated"
+          />
+          <feDropShadow dx="0" dy="6" stdDeviation="4" floodColor="#09090b" floodOpacity="0.35" />
+        </filter>
+      </svg>
+    );
+  }
+
+  const isGold = effect.preset === 'gold-chrome';
+  const isRose = effect.preset === 'rose-chrome';
+  const lightColor = isGold ? '#fef08a' : isRose ? '#fbcfe8' : '#f8fafc';
+  const tintMatrix = isGold
+    ? '1.15 0 0 0 0.08  0.88 0 0 0 0.02  0.22 0 0 0 0  0 0 0 1 0'
+    : isRose
+      ? '1.12 0 0 0 0.08  0.66 0 0 0 0.02  0.86 0 0 0 0.06  0 0 0 1 0'
+      : '0.96 0 0 0 0.02  1.00 0 0 0 0.03  1.08 0 0 0 0.06  0 0 0 1 0';
+
+  return (
+    <svg
+      width="0"
+      height="0"
+      className="absolute pointer-events-none"
+      style={{ position: 'absolute', width: 0, height: 0 }}
+    >
+      <filter id={filterId} x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
+        <feColorMatrix in="SourceGraphic" type="saturate" values="0" result="mono" />
+        <feGaussianBlur in="SourceAlpha" stdDeviation={3.2 * intensity} result="bevelBlur" />
+        <feSpecularLighting
+          in="bevelBlur"
+          surfaceScale={6.5 * intensity}
+          specularConstant={1.65 * intensity}
+          specularExponent={26}
+          lightingColor={lightColor}
+          result="chromeSpec"
+        >
+          <fePointLight x="-110" y="-150" z="220" />
+        </feSpecularLighting>
+        <feComposite in="chromeSpec" in2="SourceAlpha" operator="in" result="specMask" />
+        <feComponentTransfer in="mono" result="chromeCurve">
+          <feFuncR type="table" tableValues="0.92 0.14 0.96 0.24 1.0" />
+          <feFuncG type="table" tableValues="0.94 0.16 0.97 0.26 1.0" />
+          <feFuncB type="table" tableValues="0.98 0.22 1.00 0.32 1.0" />
+        </feComponentTransfer>
+        <feComposite
+          in="chromeCurve"
+          in2="specMask"
+          operator="arithmetic"
+          k1="0"
+          k2="0.82"
+          k3="0.95"
+          k4="0"
+          result="metallic"
+        />
+        <feColorMatrix in="metallic" type="matrix" values={tintMatrix} result="tintedChrome" />
+        <feComposite in="tintedChrome" in2="SourceAlpha" operator="in" result="clippedChrome" />
+        <feDropShadow dx="0" dy="5" stdDeviation="4.5" floodColor="#020617" floodOpacity="0.48" />
+      </filter>
+    </svg>
+  );
+};
+
+function buildLayerFxFilter(
+  layerId: string,
+  stickerEnabled?: boolean,
+  surfaceEffect?: any,
+  baseFilter?: string,
+  scopeId?: string
+): string {
+  const parts: string[] = [];
+  if (baseFilter && baseFilter !== 'none') {
+    parts.push(baseFilter);
+  }
+  if (stickerEnabled) {
+    parts.push(`url(#sticker-${layerId})`);
+  }
+  if (surfaceEffect?.enabled && surfaceEffect.preset && surfaceEffect.preset !== 'none') {
+    parts.push(scopeId ? `url(#surface-${scopeId}-${layerId})` : `url(#surface-${layerId})`);
+  }
+  return parts.length > 0 ? parts.join(' ') : 'none';
+}
 
 const safeStr = (v: any, fallback = ''): string => {
   if (v === null || v === undefined) {
@@ -208,7 +401,7 @@ export const GroupLayerItem = React.memo(
         maskPath,
         zoom,
         isInteracting,
-        children
+        children,
       },
       ref
     ) => {
@@ -233,15 +426,9 @@ export const GroupLayerItem = React.memo(
           data-type="group"
         >
           {/* Render nested children */}
-          <div className="relative w-full h-full pointer-events-none">
-            {children}
-          </div>
+          <div className="relative w-full h-full pointer-events-none">{children}</div>
 
-          <SelectionHandles
-            layer={layer}
-            onResize={onResize}
-            onRotate={onRotate}
-          />
+          <SelectionHandles layer={layer} onResize={onResize} onRotate={onRotate} />
         </div>
       );
     }
@@ -272,6 +459,7 @@ export const ImageLayerItem = React.memo(
       ref
     ) => {
       const imgLayer = layer as ImageLayer;
+      const fxScope = React.useId().replace(/:/g, '');
       const scaleX = imgLayer.flipX ? -1 : 1;
       const scaleY = imgLayer.flipY ? -1 : 1;
       const animStyle = getAnimationStyle(isSelected && previewAnimation ? previewAnimation : imgLayer.animation);
@@ -424,12 +612,19 @@ export const ImageLayerItem = React.memo(
             <div className="absolute -inset-0.5 border border-cyan-400/50 rounded-sm pointer-events-none z-40"></div>
           )}
           <StickerFilter layerId={imgLayer.id} effect={(imgLayer as any).stickerEffect} />
+          <SurfaceEffectFilter layerId={imgLayer.id} effect={imgLayer.surfaceEffect} scopeId={fxScope} />
 
           <div
             className="w-full h-full overflow-hidden relative"
             style={{
               ...maskWrapperStyle,
-              filter: (imgLayer as any).stickerEffect?.enabled ? `url(#sticker-${imgLayer.id})` : 'none',
+              filter: buildLayerFxFilter(
+                imgLayer.id,
+                (imgLayer as any).stickerEffect?.enabled,
+                imgLayer.surfaceEffect,
+                undefined,
+                fxScope
+              ),
             }}
             onPointerDown={repositioning ? handleImageRepositionStart : undefined}
             onPointerMove={repositioning ? handleImageRepositionMove : undefined}
@@ -562,6 +757,7 @@ export const ShapeLayerItem = React.memo(
       ref
     ) => {
       const shapeLayer = layer as ShapeLayer;
+      const fxScope = React.useId().replace(/:/g, '');
       const activeGrad =
         shapeLayer.gradient && shapeLayer.gradient.enabled ? shapeLayer.gradient : parseCssGradient(shapeLayer.color);
       const clipPath = getLayerClipPath(shapeLayer);
@@ -604,6 +800,19 @@ export const ShapeLayerItem = React.memo(
           return `${inset}${s.offsetX}px ${s.offsetY}px ${s.blur}px ${color}`;
         };
 
+        const buildCssGradient = () => {
+          if (!activeGrad || !activeGrad.enabled || !activeGrad.colors?.length) {
+            return 'none';
+          }
+          const stops = activeGrad.colors
+            .map((c: any) => `${c.color} ${Math.round((c.position ?? 0) * 100)}%`)
+            .join(', ');
+          if (activeGrad.type === 'radial') {
+            return `radial-gradient(circle, ${stops})`;
+          }
+          return `linear-gradient(${activeGrad.angle ?? 180}deg, ${stops})`;
+        };
+
         return {
           ...animStyle,
           backgroundColor: shapeLayer.type === 'path' ? 'transparent' : safeStr(shapeLayer.color, '#7d2ae8'),
@@ -614,7 +823,7 @@ export const ShapeLayerItem = React.memo(
                 ? `url(${shapeLayer.imageFill.src})`
                 : shapeLayer.backgroundImage
                   ? `url(${shapeLayer.backgroundImage})`
-                  : 'none',
+                  : buildCssGradient(),
           backgroundSize: shapeLayer.imageFill?.fit === 'contain' ? 'contain' : 'cover',
           borderRadius: getRadius(),
           clipPath: shapeLayer.type === 'path' ? undefined : clipPath,
@@ -627,7 +836,7 @@ export const ShapeLayerItem = React.memo(
           boxShadow: buildShadow(),
           ...(maskPath ? { clipPath: maskPath, WebkitClipPath: maskPath } : {}),
         };
-      }, [animStyle, shapeLayer, clipPath, maskPath]);
+      }, [animStyle, shapeLayer, activeGrad, clipPath, maskPath]);
 
       const hasStickerEffect = (shapeLayer as any).stickerEffect?.enabled;
 
@@ -654,12 +863,22 @@ export const ShapeLayerItem = React.memo(
           style={containerStyle}
         >
           <StickerFilter layerId={shapeLayer.id} effect={(shapeLayer as any).stickerEffect} />
+          <SurfaceEffectFilter layerId={shapeLayer.id} effect={shapeLayer.surfaceEffect} scopeId={fxScope} />
           {isHovered && !isSelected && !shapeLayer.locked && (
             <div className="absolute -inset-0.5 border border-cyan-400/50 rounded-sm pointer-events-none z-40"></div>
           )}
           <div
             className="w-full h-full relative"
-            style={{ ...innerStyle, filter: hasStickerEffect ? `url(#sticker-${shapeLayer.id})` : innerStyle.filter }}
+            style={{
+              ...innerStyle,
+              filter: buildLayerFxFilter(
+                shapeLayer.id,
+                hasStickerEffect,
+                shapeLayer.surfaceEffect,
+                innerStyle.filter as string | undefined,
+                fxScope
+              ),
+            }}
           >
             {shapeLayer.pathData &&
               (() => {
@@ -763,6 +982,22 @@ export const ShapeLayerItem = React.memo(
                           </mask>
                         </>
                       )}
+                      {(shapeLayer.imageFill?.src ||
+                        shapeLayer.backgroundImage ||
+                        shapeLayer.color === 'frame-placeholder') && (
+                        <clipPath id={`path-clip-${shapeLayer.id}`}>
+                          <path d={shapeLayer.pathData} />
+                        </clipPath>
+                      )}
+                      {shapeLayer.color === 'frame-placeholder' &&
+                        !shapeLayer.imageFill?.src &&
+                        !shapeLayer.backgroundImage && (
+                          <linearGradient id={`frame-sky-${shapeLayer.id}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stopColor="#bfe6ff" />
+                            <stop offset="65%" stopColor="#e8f6ff" />
+                            <stop offset="100%" stopColor="#ffffff" />
+                          </linearGradient>
+                        )}
                     </defs>
                     {(shapeLayer.pathEffects?.offset?.distance ?? 0) > 0 && (
                       <path
@@ -776,11 +1011,15 @@ export const ShapeLayerItem = React.memo(
                     <path
                       d={shapeLayer.pathData}
                       fill={
-                        activeGrad && activeGrad.enabled
-                          ? `url(#gradient-${shapeLayer.id})`
-                          : shapeLayer.color === 'transparent' || shapeLayer.color === 'none'
-                            ? 'none'
-                            : shapeLayer.color || '#7d2ae8'
+                        shapeLayer.imageFill?.src || shapeLayer.backgroundImage
+                          ? 'transparent'
+                          : shapeLayer.color === 'frame-placeholder'
+                            ? `url(#frame-sky-${shapeLayer.id})`
+                            : activeGrad && activeGrad.enabled
+                              ? `url(#gradient-${shapeLayer.id})`
+                              : shapeLayer.color === 'transparent' || shapeLayer.color === 'none'
+                                ? 'none'
+                                : shapeLayer.color || '#7d2ae8'
                       }
                       filter={
                         (shapeLayer.pathEffects?.zigzag?.amplitude ?? 0) > 0
@@ -790,6 +1029,39 @@ export const ShapeLayerItem = React.memo(
                             : undefined
                       }
                     />
+                    {shapeLayer.color === 'frame-placeholder' &&
+                      !shapeLayer.imageFill?.src &&
+                      !shapeLayer.backgroundImage && (
+                        <g clipPath={`url(#path-clip-${shapeLayer.id})`} pointerEvents="none">
+                          <circle cx="52%" cy="28%" r="16%" fill="#ffffff" fillOpacity="0.92" />
+                          <circle cx="38%" cy="32%" r="12%" fill="#ffffff" fillOpacity="0.92" />
+                          <circle cx="66%" cy="33%" r="11%" fill="#ffffff" fillOpacity="0.92" />
+                          <path d="M -10,82 Q 25,62 58,76 T 115,72 L 115,110 L -10,110 Z" fill="#84b819" />
+                          <path d="M -10,92 Q 40,74 82,86 T 115,84 L 115,110 L -10,110 Z" fill="#63960d" />
+                        </g>
+                      )}
+                    {(shapeLayer.imageFill?.src || shapeLayer.backgroundImage) && (
+                      <g clipPath={`url(#path-clip-${shapeLayer.id})`}>
+                        <image
+                          href={shapeLayer.imageFill?.src || shapeLayer.backgroundImage}
+                          x={shapeLayer.imageFill?.offsetX || 0}
+                          y={shapeLayer.imageFill?.offsetY || 0}
+                          width="100%"
+                          height="100%"
+                          preserveAspectRatio={
+                            shapeLayer.imageFill?.fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice'
+                          }
+                          style={
+                            shapeLayer.imageFill?.scale && shapeLayer.imageFill.scale !== 1
+                              ? {
+                                  transform: `scale(${shapeLayer.imageFill.scale})`,
+                                  transformOrigin: 'center center',
+                                }
+                              : undefined
+                          }
+                        />
+                      </g>
+                    )}
                     {(() => {
                       const stroke = shapeLayer.stroke;
                       let w = stroke?.width || 0;
@@ -899,6 +1171,12 @@ export const TextLayerItem = React.memo(
       ref
     ) => {
       const textLayer = layer as TextLayer;
+      const fxScope = React.useId().replace(/:/g, '');
+      React.useEffect(() => {
+        if (textLayer.fontFamily) {
+          loadFont(textLayer.fontFamily);
+        }
+      }, [textLayer.fontFamily]);
       const animStyle = getAnimationStyle(isSelected && previewAnimation ? previewAnimation : textLayer.animation);
       const grad: any = textLayer.gradient;
       const isGradientColor =
@@ -937,6 +1215,7 @@ export const TextLayerItem = React.memo(
           className={`absolute group text-layer-item text-layer ${isEditing ? 'cursor-text select-text z-50' : 'cursor-move'}`}
           style={{
             ...getLayerStyle(textLayer),
+            minHeight: textLayer.height ? `${textLayer.height}px` : undefined,
             height: 'auto', // Override getLayerStyle height for TextLayers which auto-flow
             ...animStyle,
           }}
@@ -945,6 +1224,7 @@ export const TextLayerItem = React.memo(
             <div className="absolute -inset-0.5 border border-cyan-400/50 rounded-sm pointer-events-none z-40"></div>
           )}
           <StickerFilter layerId={textLayer.id} effect={(textLayer as any).stickerEffect} />
+          <SurfaceEffectFilter layerId={textLayer.id} effect={textLayer.surfaceEffect} scopeId={fxScope} />
           <div
             ref={isEditing ? textEditRef : undefined}
             contentEditable={isEditing}
@@ -958,7 +1238,7 @@ export const TextLayerItem = React.memo(
             }}
             className={`${isEditing ? 'min-w-[30px] select-text outline-dashed outline-2 outline-brand-500/60 outline-offset-4 bg-brand-500/[0.02] caret-brand-500' : 'outline-none'} ${textLayer.neonGlow?.enabled && textLayer.neonGlow?.flicker ? 'animate-neon-flicker' : ''}`.trim()}
             style={{
-              fontFamily: safeStr(textLayer.fontFamily, 'sans-serif'),
+              fontFamily: formatFontFamilyCss(textLayer.fontFamily),
               fontSize: `${typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 16}px`,
               fontWeight: textLayer.fontWeight,
               fontStyle: textLayer.fontStyle,
@@ -1024,7 +1304,13 @@ export const TextLayerItem = React.memo(
                         : {}
                 : {}),
               ...(maskPath ? { clipPath: maskPath } : {}),
-              filter: (textLayer as any).stickerEffect?.enabled ? `url(#sticker-${textLayer.id})` : 'none',
+              filter: buildLayerFxFilter(
+                textLayer.id,
+                (textLayer as any).stickerEffect?.enabled,
+                textLayer.surfaceEffect,
+                undefined,
+                fxScope
+              ),
             }}
           >
             {!isEditing && (textLayer.warpStyle === 'arc' || textLayer.warpStyle === 'wave') ? (
@@ -1048,7 +1334,7 @@ export const TextLayerItem = React.memo(
                 <text
                   fill={safeStr(textLayer.color, '#000000')}
                   fontSize={typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 40}
-                  fontFamily={safeStr(textLayer.fontFamily, 'sans-serif')}
+                  fontFamily={formatFontFamilyCss(textLayer.fontFamily)}
                   fontWeight={textLayer.fontWeight}
                   fontStyle={textLayer.fontStyle}
                   textAnchor="middle"

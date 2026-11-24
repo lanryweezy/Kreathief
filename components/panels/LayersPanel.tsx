@@ -65,8 +65,7 @@ const LayerItem = React.memo(
   }: LayerItemProps) => {
     const itemRef = useRef<HTMLDivElement>(null);
     const setHoveredLayerId = useStore((s) => s.setHoveredLayerId);
-    const globalHoveredId = useStore((s) => s.hoveredLayerId);
-    const isHovered = globalHoveredId === layer.id;
+    const isHovered = useStore((s) => s.hoveredLayerId === layer.id);
     const [dragOver, setDragOver] = useState<'top' | 'bottom' | null>(null);
     const [isRenaming, setIsRenaming] = useState(false);
     const [renameText, setRenameText] = useState(layer.name || '');

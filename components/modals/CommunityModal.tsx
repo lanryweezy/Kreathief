@@ -100,7 +100,7 @@ export const CommunityModal: React.FC<CommunityModalProps> = ({ onClose }) => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-12 overflow-hidden outline-none"
+      className="fixed inset-0 z-modal flex items-center justify-center p-4 md:p-12 overflow-hidden outline-none"
     >
       <div className="absolute inset-0 bg-black/60 backdrop-blur-xl" onClick={onClose} />
 

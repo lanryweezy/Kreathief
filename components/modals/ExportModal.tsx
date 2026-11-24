@@ -717,7 +717,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     <div
       ref={modalRef}
       tabIndex={-1}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto outline-none"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto outline-none"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -757,12 +757,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
           {activeArtboard && activeArtboard.layers?.length > 0 && (
             <div className="relative z-10 mb-6">
               <h4 className="text-[10px] font-bold text-brand-400 uppercase tracking-wider mb-2">Preview</h4>
-              <div className="rounded-xl border border-white/10 bg-black/30 p-2 checkerboard-bg flex items-center justify-center">
+              <div className="rounded-xl border border-white/10 bg-black/30 p-2 checkerboard-bg relative h-[176px] w-full overflow-hidden">
                 <div
                   style={{
                     width: `${activeArtboard.width || currentSize.width || 1080}px`,
                     height: `${activeArtboard.height || currentSize.height || 1080}px`,
-                    transform: `scale(${Math.min(200 / (activeArtboard.width || currentSize.width || 1080), 160 / (activeArtboard.height || currentSize.height || 1080))})`,
+                    transform: `translate(-50%, -50%) scale(${Math.min(200 / (activeArtboard.width || currentSize.width || 1080), 156 / (activeArtboard.height || currentSize.height || 1080))})`,
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
                     transformOrigin: 'center',
                     backgroundColor: activeArtboard.backgroundColor || '#ffffff',
                   }}
@@ -789,576 +792,580 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         </div>
 
         {/* Controls Side */}
-        <div
-          data-testid="export-modal"
-          className="flex-1 p-10 overflow-y-auto max-h-[80vh] custom-scrollbar bg-surface-dark-3"
-        >
-          <div className="space-y-10">
-            {/* Format Selection */}
-            <div>
-              <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">Format</label>
-              <div className="grid grid-cols-4 gap-2">
-                {(['png', 'jpeg', 'webp', 'svg', 'pdf', 'psd', 'mp4', 'webm'] as const).map((f) => (
-                  <button
-                    key={f}
-                    data-testid={`export-${f}-btn`}
-                    onClick={() => setFormat(f)}
-                    className={`py-2 rounded-xl text-xs font-bold transition-all border ${
-                      format === f
-                        ? 'bg-brand-600 border-brand-600 text-white shadow-md shadow-brand-500/20'
-                        : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500'
-                    }`}
-                  >
-                    {f.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Video Animation Controls (MP4 / WEBM) */}
-            {(format === 'mp4' || format === 'webm') && (
-              <div className="p-4 bg-surface-dark-2 border border-brand-500/40 rounded-xl space-y-4 animate-fadeIn">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Icons.Play className="w-4 h-4 text-brand-400" />
-                    <h4 className="text-xs font-bold text-white uppercase tracking-wider">Video Animation Settings</h4>
-                  </div>
-                  <span className="text-[10px] font-mono text-brand-400 bg-brand-500/10 px-2 py-0.5 rounded-full">
-                    {format.toUpperCase()}
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-gray-400">Duration</span>
-                    <span className="text-white font-mono">{videoDuration} seconds</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="1"
-                    max="15"
-                    step="1"
-                    value={videoDuration}
-                    onChange={(e) => setVideoDuration(parseInt(e.target.value, 10))}
-                    className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-brand-600"
-                    aria-label="Video Duration"
-                  />
-                  <div className="flex justify-between text-[9px] text-gray-500 font-mono">
-                    <span>1s (Short Loop)</span>
-                    <span>5s (Social Reel)</span>
-                    <span>15s (Story)</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-[10px] text-gray-400 block">Frame Rate</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {([30, 60] as const).map((fpsVal) => (
-                      <button
-                        key={fpsVal}
-                        type="button"
-                        onClick={() => setVideoFps(fpsVal)}
-                        className={`py-1.5 rounded-lg text-xs font-bold transition-all border ${
-                          videoFps === fpsVal
-                            ? 'bg-brand-600 border-brand-600 text-white'
-                            : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500'
-                        }`}
-                      >
-                        {fpsVal} FPS {fpsVal === 60 ? '(Smooth)' : '(Standard)'}
-                      </button>
-                    ))}
-                  </div>
+        <div data-testid="export-modal" className="flex-1 flex flex-col max-h-[85vh] overflow-hidden bg-surface-dark-3">
+          <div className="flex-1 overflow-y-auto p-8 sm:p-10 custom-scrollbar">
+            <div className="space-y-8">
+              {/* Format Selection */}
+              <div>
+                <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">Format</label>
+                <div className="grid grid-cols-4 gap-2">
+                  {(['png', 'jpeg', 'webp', 'svg', 'pdf', 'psd', 'mp4', 'webm'] as const).map((f) => (
+                    <button
+                      key={f}
+                      data-testid={`export-${f}-btn`}
+                      onClick={() => setFormat(f)}
+                      className={`py-2 rounded-xl text-xs font-bold transition-all border ${
+                        format === f
+                          ? 'bg-brand-600 border-brand-600 text-white shadow-md shadow-brand-500/20'
+                          : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500'
+                      }`}
+                    >
+                      {f.toUpperCase()}
+                    </button>
+                  ))}
                 </div>
               </div>
-            )}
 
-            {/* Batch Export Mode (only when 2+ artboards) */}
-            {artboards && artboards.length >= 2 && (
-              <div className="p-4 bg-surface-dark-2 border border-gray-700 rounded-xl">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <Icons.Layers className="w-4 h-4 text-brand-600" />
-                    <h4 className="text-xs font-bold text-white">Batch Export</h4>
-                  </div>
-                  <Toggle
-                    checked={batchMode}
-                    onChange={(checked) => {
-                      setBatchMode(checked);
-                      if (!checked) {
-                        setSelectedArtboardIds([]);
-                      }
-                    }}
-                    ariaLabel="Toggle Batch Export Mode"
-                  />
-                </div>
-
-                {batchMode && (
-                  <div className="animate-fade-in">
-                    <div className="flex items-center justify-between mb-2">
-                      <p className="text-[10px] text-muted-light">
-                        {selectedArtboardIds.length} of {artboards.length} selected
-                      </p>
-                      <button
-                        onClick={toggleSelectAll}
-                        className="text-[10px] text-brand-600 hover:text-brand-400 font-bold uppercase tracking-wider"
-                      >
-                        {selectedArtboardIds.length === artboards.length ? 'Deselect All' : 'Select All'}
-                      </button>
+              {/* Video Animation Controls (MP4 / WEBM) */}
+              {(format === 'mp4' || format === 'webm') && (
+                <div className="p-4 bg-surface-dark-2 border border-brand-500/40 rounded-xl space-y-4 animate-fadeIn">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Icons.Play className="w-4 h-4 text-brand-400" />
+                      <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                        Video Animation Settings
+                      </h4>
                     </div>
-                    <div className="max-h-32 overflow-y-auto custom-scrollbar space-y-1">
-                      {artboards.map((ab) => (
-                        <label
-                          key={ab.id}
-                          className={`flex items-center gap-2 p-2 rounded-lg cursor-pointer transition-all ${
-                            selectedArtboardIds.includes(ab.id)
-                              ? 'bg-brand-600/10 border border-brand-600'
-                              : 'bg-surface-dark-4 border border-gray-700 hover:border-gray-600'
+                    <span className="text-[10px] font-mono text-brand-400 bg-brand-500/10 px-2 py-0.5 rounded-full">
+                      {format.toUpperCase()}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-gray-400">Duration</span>
+                      <span className="text-white font-mono">{videoDuration} seconds</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="1"
+                      max="15"
+                      step="1"
+                      value={videoDuration}
+                      onChange={(e) => setVideoDuration(parseInt(e.target.value, 10))}
+                      className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-brand-600"
+                      aria-label="Video Duration"
+                    />
+                    <div className="flex justify-between text-[9px] text-gray-500 font-mono">
+                      <span>1s (Short Loop)</span>
+                      <span>5s (Social Reel)</span>
+                      <span>15s (Story)</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] text-gray-400 block">Frame Rate</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {([30, 60] as const).map((fpsVal) => (
+                        <button
+                          key={fpsVal}
+                          type="button"
+                          onClick={() => setVideoFps(fpsVal)}
+                          className={`py-1.5 rounded-lg text-xs font-bold transition-all border ${
+                            videoFps === fpsVal
+                              ? 'bg-brand-600 border-brand-600 text-white'
+                              : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500'
                           }`}
                         >
-                          <input
-                            type="checkbox"
-                            checked={selectedArtboardIds.includes(ab.id)}
-                            onChange={() => toggleArtboardSelection(ab.id)}
-                            className="w-3.5 h-3.5 accent-brand-600 rounded"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <span className="text-xs text-white truncate block">
-                              {ab.name || `Artboard ${ab.id.slice(0, 6)}`}
-                            </span>
-                            <span className="text-[9px] text-muted-light">
-                              {ab.width} x {ab.height}
-                            </span>
-                          </div>
-                        </label>
+                          {fpsVal} FPS {fpsVal === 60 ? '(Smooth)' : '(Standard)'}
+                        </button>
                       ))}
                     </div>
                   </div>
-                )}
-              </div>
-            )}
-
-            {/* Print Mode Toggle (PDF only) */}
-            {format === 'pdf' && (
-              <div className="flex items-center justify-between p-4 bg-surface-dark-2 border border-gray-700 rounded-xl">
-                <div>
-                  <h4 className="text-xs font-bold text-white mb-0.5 flex items-center gap-2">
-                    <Icons.Printer className="w-4 h-4 text-brand-600" />
-                    Professional Print (CMYK)
-                    {(!user || user.plan === 'free') && (
-                      <span className="bg-yellow-500/20 text-yellow-500 text-[9px] px-1.5 py-0.5 rounded font-black tracking-widest uppercase">
-                        PRO
-                      </span>
-                    )}
-                  </h4>
-                  <p className="text-[10px] text-muted-light italic">
-                    True ICC CMYK conversion with bleed & crop marks
-                  </p>
                 </div>
-                <Toggle
-                  checked={isPrintMode}
-                  onChange={(checked) => {
-                    if (!user || user.plan === 'free') {
-                      addToast('True CMYK Export is a Pro Feature.', 'warning');
-                      return;
-                    }
-                    setIsPrintMode(checked);
-                  }}
-                  ariaLabel="Toggle Professional Print Mode (CMYK)"
-                />
-              </div>
-            )}
+              )}
 
-            {/* Print Mode Options */}
-            {format === 'pdf' && isPrintMode && (
-              <div className="space-y-4 p-4 bg-surface-dark-2 border border-brand-600/30 rounded-xl animate-fade-in">
-                {/* Prepress Validation Report */}
-                <div className="bg-surface-dark-3 border border-brand-600/20 rounded-lg p-3 flex flex-col gap-2">
-                  <h4 className="text-[10px] font-bold text-gray-300 uppercase tracking-widest mb-1 flex items-center gap-2">
-                    <Icons.CheckCircle className="w-3.5 h-3.5 text-brand-500" />
-                    Prepress Report
-                  </h4>
-
-                  <div className="flex items-start gap-2">
-                    <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                    <p className="text-[9px] text-gray-400">
-                      <strong className="text-white">Vector Colors:</strong> Converted to true CMYK.
-                    </p>
+              {/* Batch Export Mode (only when 2+ artboards) */}
+              {artboards && artboards.length >= 2 && (
+                <div className="p-4 bg-surface-dark-2 border border-gray-700 rounded-xl">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <Icons.Layers className="w-4 h-4 text-brand-600" />
+                      <h4 className="text-xs font-bold text-white">Batch Export</h4>
+                    </div>
+                    <Toggle
+                      checked={batchMode}
+                      onChange={(checked) => {
+                        setBatchMode(checked);
+                        if (!checked) {
+                          setSelectedArtboardIds([]);
+                        }
+                      }}
+                      ariaLabel="Toggle Batch Export Mode"
+                    />
                   </div>
 
-                  {lowResImages.length > 0 ? (
-                    <div className="flex items-start gap-2">
-                      {autoUpscale ? (
-                        <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                      ) : (
-                        <Icons.AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />
-                      )}
-                      <div>
-                        <p className={`text-[9px] ${autoUpscale ? 'text-emerald-300' : 'text-red-300'}`}>
-                          <strong className={autoUpscale ? 'text-emerald-400' : 'text-red-400'}>
-                            {autoUpscale ? 'Auto-Upscale Active:' : 'Low-Res Warning:'}
-                          </strong>{' '}
-                          {lowResImages.length} image{lowResImages.length > 1 ? 's' : ''}{' '}
-                          {autoUpscale
-                            ? 'will be silently enhanced to 300 DPI before export.'
-                            : 'below 300 effective DPI — may be pixelated in print.'}
+                  {batchMode && (
+                    <div className="animate-fade-in">
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="text-[10px] text-muted-light">
+                          {selectedArtboardIds.length} of {artboards.length} selected
                         </p>
+                        <button
+                          onClick={toggleSelectAll}
+                          className="text-[10px] text-brand-600 hover:text-brand-400 font-bold uppercase tracking-wider"
+                        >
+                          {selectedArtboardIds.length === artboards.length ? 'Deselect All' : 'Select All'}
+                        </button>
+                      </div>
+                      <div className="max-h-32 overflow-y-auto custom-scrollbar space-y-1">
+                        {artboards.map((ab) => (
+                          <label
+                            key={ab.id}
+                            className={`flex items-center gap-2 p-2 rounded-lg cursor-pointer transition-all ${
+                              selectedArtboardIds.includes(ab.id)
+                                ? 'bg-brand-600/10 border border-brand-600'
+                                : 'bg-surface-dark-4 border border-gray-700 hover:border-gray-600'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedArtboardIds.includes(ab.id)}
+                              onChange={() => toggleArtboardSelection(ab.id)}
+                              className="w-3.5 h-3.5 accent-brand-600 rounded"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <span className="text-xs text-white truncate block">
+                                {ab.name || `Artboard ${ab.id.slice(0, 6)}`}
+                              </span>
+                              <span className="text-[9px] text-muted-light">
+                                {ab.width} x {ab.height}
+                              </span>
+                            </div>
+                          </label>
+                        ))}
                       </div>
                     </div>
-                  ) : (
+                  )}
+                </div>
+              )}
+
+              {/* Print Mode Toggle (PDF only) */}
+              {format === 'pdf' && (
+                <div className="flex items-center justify-between p-4 bg-surface-dark-2 border border-gray-700 rounded-xl">
+                  <div>
+                    <h4 className="text-xs font-bold text-white mb-0.5 flex items-center gap-2">
+                      <Icons.Printer className="w-4 h-4 text-brand-600" />
+                      Professional Print (CMYK)
+                      {(!user || user.plan === 'free') && (
+                        <span className="bg-yellow-500/20 text-yellow-500 text-[9px] px-1.5 py-0.5 rounded font-black tracking-widest uppercase">
+                          PRO
+                        </span>
+                      )}
+                    </h4>
+                    <p className="text-[10px] text-muted-light italic">
+                      True ICC CMYK conversion with bleed & crop marks
+                    </p>
+                  </div>
+                  <Toggle
+                    checked={isPrintMode}
+                    onChange={(checked) => {
+                      if (!user || user.plan === 'free') {
+                        addToast('True CMYK Export is a Pro Feature.', 'warning');
+                        return;
+                      }
+                      setIsPrintMode(checked);
+                    }}
+                    ariaLabel="Toggle Professional Print Mode (CMYK)"
+                  />
+                </div>
+              )}
+
+              {/* Print Mode Options */}
+              {format === 'pdf' && isPrintMode && (
+                <div className="space-y-4 p-4 bg-surface-dark-2 border border-brand-600/30 rounded-xl animate-fade-in">
+                  {/* Prepress Validation Report */}
+                  <div className="bg-surface-dark-3 border border-brand-600/20 rounded-lg p-3 flex flex-col gap-2">
+                    <h4 className="text-[10px] font-bold text-gray-300 uppercase tracking-widest mb-1 flex items-center gap-2">
+                      <Icons.CheckCircle className="w-3.5 h-3.5 text-brand-500" />
+                      Prepress Report
+                    </h4>
+
                     <div className="flex items-start gap-2">
                       <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                       <p className="text-[9px] text-gray-400">
-                        <strong className="text-white">Image Resolution:</strong> All images pass 300 DPI check.
+                        <strong className="text-white">Vector Colors:</strong> Converted to true CMYK.
                       </p>
                     </div>
-                  )}
-                </div>
 
-                {/* Gamut Guard Alert */}
-                {outOfGamutCount > 0 && (
-                  <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 flex flex-col gap-2">
-                    <div className="flex items-start gap-2">
-                      <Icons.AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                      <div className="flex-1">
-                        <p className="text-[10px] text-amber-200 font-bold uppercase tracking-tight">Gamut Warning</p>
-                        <p className="text-[9px] text-amber-500/70 leading-relaxed font-medium">
-                          {outOfGamutCount} layer{outOfGamutCount > 1 ? 's' : ''} contain RGB colors that fall outside
-                          the printable CMYK spectrum.
+                    {lowResImages.length > 0 ? (
+                      <div className="flex items-start gap-2">
+                        {autoUpscale ? (
+                          <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                        ) : (
+                          <Icons.AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />
+                        )}
+                        <div>
+                          <p className={`text-[9px] ${autoUpscale ? 'text-emerald-300' : 'text-red-300'}`}>
+                            <strong className={autoUpscale ? 'text-emerald-400' : 'text-red-400'}>
+                              {autoUpscale ? 'Auto-Upscale Active:' : 'Low-Res Warning:'}
+                            </strong>{' '}
+                            {lowResImages.length} image{lowResImages.length > 1 ? 's' : ''}{' '}
+                            {autoUpscale
+                              ? 'will be silently enhanced to 300 DPI before export.'
+                              : 'below 300 effective DPI — may be pixelated in print.'}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-2">
+                        <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                        <p className="text-[9px] text-gray-400">
+                          <strong className="text-white">Image Resolution:</strong> All images pass 300 DPI check.
                         </p>
                       </div>
-                    </div>
-                    <button
-                      onClick={handleSnapAllToSafe}
-                      className="w-full py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 rounded-md text-[9px] font-black uppercase tracking-widest transition-all"
-                    >
-                      Auto-Convert to CMYK Safe
-                    </button>
+                    )}
                   </div>
-                )}
 
-                {/* Color Profile */}
-                <div>
-                  <label
-                    htmlFor="color-profile-select"
-                    className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2 block"
-                  >
-                    Color Profile
-                  </label>
-                  <select
-                    id="color-profile-select"
-                    value={colorProfile}
-                    onChange={(e) => setColorProfile(e.target.value as ColorProfile)}
-                    className="w-full bg-surface-dark-4 border border-gray-600 rounded-xl px-3 py-2 text-xs text-white focus:border-brand-600 outline-none"
-                  >
-                    <option value="FOGRA39">FOGRA39 (Offset Printing - EU)</option>
-                    <option value="GRACoL">GRACoL (Offset Printing - US)</option>
-                    <option value="SWOP">SWOP (Web Offset - US)</option>
-                    <option value="CMYK">Generic CMYK</option>
-                    <option value="sRGB">sRGB (Digital Only)</option>
-                  </select>
-                </div>
+                  {/* Gamut Guard Alert */}
+                  {outOfGamutCount > 0 && (
+                    <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 flex flex-col gap-2">
+                      <div className="flex items-start gap-2">
+                        <Icons.AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                        <div className="flex-1">
+                          <p className="text-[10px] text-amber-200 font-bold uppercase tracking-tight">Gamut Warning</p>
+                          <p className="text-[9px] text-amber-500/70 leading-relaxed font-medium">
+                            {outOfGamutCount} layer{outOfGamutCount > 1 ? 's' : ''} contain RGB colors that fall outside
+                            the printable CMYK spectrum.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={handleSnapAllToSafe}
+                        className="w-full py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 rounded-md text-[9px] font-black uppercase tracking-widest transition-all"
+                      >
+                        Auto-Convert to CMYK Safe
+                      </button>
+                    </div>
+                  )}
 
-                {/* Bleed */}
-                <div>
-                  <div className="flex justify-between items-center mb-2">
+                  {/* Color Profile */}
+                  <div>
                     <label
-                      htmlFor="export-bleed"
-                      className="text-[10px] font-bold text-gray-400 uppercase tracking-wider"
+                      htmlFor="color-profile-select"
+                      className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2 block"
                     >
-                      Bleed
+                      Color Profile
                     </label>
-                    <span className="text-xs text-brand-600 font-mono">
-                      {bleed}pt ({(bleed / 72).toFixed(2)}&quot;)
-                    </span>
+                    <select
+                      id="color-profile-select"
+                      value={colorProfile}
+                      onChange={(e) => setColorProfile(e.target.value as ColorProfile)}
+                      className="w-full bg-surface-dark-4 border border-gray-600 rounded-xl px-3 py-2 text-xs text-white focus:border-brand-600 outline-none"
+                    >
+                      <option value="FOGRA39">FOGRA39 (Offset Printing - EU)</option>
+                      <option value="GRACoL">GRACoL (Offset Printing - US)</option>
+                      <option value="SWOP">SWOP (Web Offset - US)</option>
+                      <option value="CMYK">Generic CMYK</option>
+                      <option value="sRGB">sRGB (Digital Only)</option>
+                    </select>
+                  </div>
+
+                  {/* Bleed */}
+                  <div>
+                    <div className="flex justify-between items-center mb-2">
+                      <label
+                        htmlFor="export-bleed"
+                        className="text-[10px] font-bold text-gray-400 uppercase tracking-wider"
+                      >
+                        Bleed
+                      </label>
+                      <span className="text-xs text-brand-600 font-mono">
+                        {bleed}pt ({(bleed / 72).toFixed(2)}&quot;)
+                      </span>
+                    </div>
+                    <input
+                      id="export-bleed"
+                      type="range"
+                      min="0"
+                      max="36"
+                      step="3"
+                      value={bleed}
+                      onChange={(e) => setBleed(parseInt(e.target.value))}
+                      className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brand-600"
+                    />
+                    <div className="flex justify-between text-[9px] text-muted-light mt-1">
+                      <span>No Bleed</span>
+                      <span>1/2&quot;</span>
+                    </div>
+                  </div>
+
+                  {/* Crop Marks */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-bold text-white mb-0.5">Crop Marks</h4>
+                      <p className="text-[10px] text-muted-light">Add trim guides for printer</p>
+                    </div>
+                    <Toggle
+                      checked={cropMarks}
+                      onChange={(checked) => setCropMarks(checked)}
+                      ariaLabel="Toggle Crop Marks"
+                    />
+                  </div>
+
+                  {/* Pro: Auto-Upscale low-res images */}
+                  <div className="flex items-center justify-between p-3 bg-brand-600/5 border border-brand-600/20 rounded-xl">
+                    <div>
+                      <h4 className="text-xs font-bold text-white mb-0.5 flex items-center gap-1.5">
+                        AI Auto-Upscale
+                        <span className="text-[9px] font-black bg-brand-600 text-white px-1.5 py-0.5 rounded-full uppercase tracking-widest">
+                          Pro
+                        </span>
+                      </h4>
+                      <p className="text-[10px] text-muted-light">
+                        Silently enhances low-DPI images to 300+ DPI before export
+                      </p>
+                    </div>
+                    <Toggle
+                      checked={autoUpscale}
+                      onChange={(checked) => {
+                        if (!user || user.plan === 'free') {
+                          addToast('AI Auto-Upscale is a Pro feature.', 'warning');
+                          return;
+                        }
+                        setAutoUpscale(checked);
+                      }}
+                      ariaLabel="Toggle AI Auto-Upscale for Print"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Quality Slider (JPEG/WebP only) */}
+              {['jpeg', 'webp'].includes(format) ? (
+                <div className="animate-fade-in">
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="text-xs font-bold text-muted-light uppercase tracking-wider">Quality</label>
+                    <span className="text-xs font-medium text-brand-600">{Math.round(quality * 100)}%</span>
                   </div>
                   <input
-                    id="export-bleed"
+                    id="export-quality"
+                    data-testid="export-quality-slider"
                     type="range"
-                    min="0"
-                    max="36"
-                    step="3"
-                    value={bleed}
-                    onChange={(e) => setBleed(parseInt(e.target.value))}
+                    min="1"
+                    max="100"
+                    step="1"
+                    value={Math.round(quality * 100)}
+                    onChange={(e) => setQuality(parseFloat(e.target.value) / 100)}
                     className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brand-600"
-                  />
-                  <div className="flex justify-between text-[9px] text-muted-light mt-1">
-                    <span>No Bleed</span>
-                    <span>1/2&quot;</span>
-                  </div>
-                </div>
-
-                {/* Crop Marks */}
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="text-xs font-bold text-white mb-0.5">Crop Marks</h4>
-                    <p className="text-[10px] text-muted-light">Add trim guides for printer</p>
-                  </div>
-                  <Toggle
-                    checked={cropMarks}
-                    onChange={(checked) => setCropMarks(checked)}
-                    ariaLabel="Toggle Crop Marks"
+                    aria-label="Quality"
                   />
                 </div>
+              ) : (
+                <div className="p-3 bg-gray-800/50 rounded-xl border border-gray-700/50 animate-fade-in">
+                  <p className="text-[10px] text-muted-light flex items-center gap-1.5">
+                    <Icons.Info className="w-3.5 h-3.5 text-blue-400" />
+                    {format.toUpperCase()} exports at maximum lossless quality.
+                  </p>
+                </div>
+              )}
 
-                {/* Pro: Auto-Upscale low-res images */}
-                <div className="flex items-center justify-between p-3 bg-brand-600/5 border border-brand-600/20 rounded-xl">
+              {/* Transparent Background (PNG only) */}
+              {format === 'png' && (
+                <div className="flex items-center justify-between p-4 bg-surface-dark-2 border border-gray-700 rounded-xl">
                   <div>
-                    <h4 className="text-xs font-bold text-white mb-0.5 flex items-center gap-1.5">
-                      AI Auto-Upscale
-                      <span className="text-[9px] font-black bg-brand-600 text-white px-1.5 py-0.5 rounded-full uppercase tracking-widest">
-                        Pro
-                      </span>
-                    </h4>
-                    <p className="text-[10px] text-muted-light">
-                      Silently enhances low-DPI images to 300+ DPI before export
-                    </p>
+                    <h4 className="text-xs font-bold text-white mb-0.5">Transparent Background</h4>
+                    <p className="text-[10px] text-muted-light italic">Export with alpha channel</p>
                   </div>
                   <Toggle
-                    checked={autoUpscale}
-                    onChange={(checked) => {
-                      if (!user || user.plan === 'free') {
-                        addToast('AI Auto-Upscale is a Pro feature.', 'warning');
-                        return;
+                    checked={transparentBg}
+                    onChange={(checked) => setTransparentBg(checked)}
+                    ariaLabel="Toggle Transparent Background"
+                  />
+                </div>
+              )}
+
+              {/* Custom Filename */}
+              <div>
+                <label
+                  htmlFor="export-filename"
+                  className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block"
+                >
+                  Filename
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="export-filename"
+                    type="text"
+                    value={filename}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const sanitized = raw.replace(/[^a-zA-Z0-9_\-\s+#&]/g, '');
+                      if (raw !== sanitized) {
+                        setFilenameFeedback('Some characters were removed');
+                        setTimeout(() => setFilenameFeedback(''), 2000);
                       }
-                      setAutoUpscale(checked);
+                      setFilename(sanitized);
                     }}
-                    ariaLabel="Toggle AI Auto-Upscale for Print"
+                    className="flex-1 bg-surface-dark-0/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:border-brand-600 outline-none transition-colors"
+                    placeholder="design-name"
+                    autoFocus
                   />
+                  <span className="text-muted-light text-sm font-mono">.{format}</span>
                 </div>
+                {filenameFeedback && (
+                  <p className="text-[10px] text-amber-400 mt-1 font-medium animate-pulse">{filenameFeedback}</p>
+                )}
               </div>
-            )}
 
-            {/* Quality Slider (JPEG/WebP only) */}
-            {['jpeg', 'webp'].includes(format) ? (
-              <div className="animate-fade-in">
-                <div className="flex justify-between items-center mb-2">
-                  <label className="text-xs font-bold text-muted-light uppercase tracking-wider">Quality</label>
-                  <span className="text-xs font-medium text-brand-600">{Math.round(quality * 100)}%</span>
+              {/* Scale Multiplier */}
+              <div>
+                <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">
+                  Export Scale
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {[1, 2, 3, 4].map((scale) => (
+                    <button
+                      key={scale}
+                      onClick={() => setExportScale(scale)}
+                      className={`py-2 rounded-xl text-xs font-bold transition-all border ${exportScale === scale ? 'bg-brand-600 border-brand-600 text-white' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white'}`}
+                    >
+                      {scale}x
+                    </button>
+                  ))}
                 </div>
-                <input
-                  id="export-quality"
-                  data-testid="export-quality-slider"
-                  type="range"
-                  min="1"
-                  max="100"
-                  step="1"
-                  value={Math.round(quality * 100)}
-                  onChange={(e) => setQuality(parseFloat(e.target.value) / 100)}
-                  className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brand-600"
-                  aria-label="Quality"
-                />
               </div>
-            ) : (
-              <div className="p-3 bg-gray-800/50 rounded-xl border border-gray-700/50 animate-fade-in">
-                <p className="text-[10px] text-muted-light flex items-center gap-1.5">
-                  <Icons.Info className="w-3.5 h-3.5 text-blue-400" />
-                  {format.toUpperCase()} exports at maximum lossless quality.
+
+              {/* DPI Selector */}
+              <div>
+                <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">
+                  DPI (Print Resolution)
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {[72, 150, 300, 600].map((d) => (
+                    <button
+                      key={d}
+                      onClick={() => setDpi(d)}
+                      className={`py-2 rounded-xl text-xs font-bold transition-all border ${dpi === d ? 'bg-brand-600 border-brand-600 text-white' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white'}`}
+                    >
+                      {d}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-muted-light mt-2">
+                  {dpi <= 72
+                    ? 'Screen quality'
+                    : dpi <= 150
+                      ? 'Web standard'
+                      : dpi <= 300
+                        ? 'Print quality'
+                        : 'High-res print'}
+                  {format === 'pdf' ? ' — 300 DPI recommended for print' : ''}
                 </p>
               </div>
-            )}
 
-            {/* Transparent Background (PNG only) */}
-            {format === 'png' && (
-              <div className="flex items-center justify-between p-4 bg-surface-dark-2 border border-gray-700 rounded-xl">
-                <div>
-                  <h4 className="text-xs font-bold text-white mb-0.5">Transparent Background</h4>
-                  <p className="text-[10px] text-muted-light italic">Export with alpha channel</p>
+              {/* Presets */}
+              <div>
+                <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">
+                  Size Presets
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto custom-scrollbar pr-2">
+                  {presets.map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => setActivePreset(p.id)}
+                      className={`flex flex-col items-start p-3 rounded-xl border transition-all ${activePreset === p.id ? 'bg-brand-600/10 border-brand-600 ring-1 ring-brand-600' : 'bg-surface-dark-2 border-gray-700 hover:border-gray-600'}`}
+                    >
+                      <span className={`text-xs font-bold ${activePreset === p.id ? 'text-white' : 'text-gray-300'}`}>
+                        {p.name}
+                      </span>
+                      <span className="text-[10px] text-muted-light">
+                        {p.width} x {p.height} px
+                      </span>
+                    </button>
+                  ))}
                 </div>
-                <Toggle
-                  checked={transparentBg}
-                  onChange={(checked) => setTransparentBg(checked)}
-                  ariaLabel="Toggle Transparent Background"
-                />
               </div>
-            )}
 
-            {/* Custom Filename */}
-            <div>
-              <label
-                htmlFor="export-filename"
-                className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block"
-              >
-                Filename
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  id="export-filename"
-                  type="text"
-                  value={filename}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    const sanitized = raw.replace(/[^a-zA-Z0-9_\-\s+#&]/g, '');
-                    if (raw !== sanitized) {
-                      setFilenameFeedback('Some characters were removed');
-                      setTimeout(() => setFilenameFeedback(''), 2000);
-                    }
-                    setFilename(sanitized);
-                  }}
-                  className="flex-1 bg-surface-dark-0/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:border-brand-600 outline-none transition-colors"
-                  placeholder="design-name"
-                  autoFocus
-                />
-                <span className="text-muted-light text-sm font-mono">.{format}</span>
+              {/* Extra export options */}
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  onClick={handleExportAll}
+                  disabled={isExporting || !artboards || artboards.length <= 1}
+                  className={`py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed ${
+                    format === 'pdf' && isPrintMode
+                      ? 'bg-brand-600/20 border-brand-600 text-white'
+                      : 'bg-surface-dark-4 border-gray-700 text-gray-300 hover:bg-surface-dark-5 hover:border-gray-500'
+                  }`}
+                  title={`Export all ${artboards?.length || 0} artboards as ${format.toUpperCase()}${format === 'pdf' && isPrintMode ? ' (Print-ready)' : ''}`}
+                >
+                  <Icons.Download className="w-3.5 h-3.5" />
+                  <div className="flex flex-col items-start leading-tight">
+                    <span>All Artboards ({artboards?.length || 0})</span>
+                    {format === 'pdf' && isPrintMode && (
+                      <span className="text-[9px] text-brand-600">Print-ready CMYK</span>
+                    )}
+                  </div>
+                </button>
+                <button
+                  onClick={handleExportSelection}
+                  disabled={isExporting || !selectedLayerIds || selectedLayerIds.length === 0}
+                  className="py-2.5 rounded-xl border border-gray-700 bg-surface-dark-4 text-xs font-bold text-gray-300 hover:bg-surface-dark-5 hover:border-gray-500 transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                  title={
+                    selectedLayerIds?.length
+                      ? `Export ${selectedLayerIds.length} selected layer(s)`
+                      : 'Select layers on canvas first'
+                  }
+                >
+                  <Icons.Scissors className="w-3.5 h-3.5" />
+                  <div className="flex flex-col items-start leading-tight">
+                    <span>Selection</span>
+                    {selectedLayerIds?.length ? (
+                      <span className="text-[9px] text-gray-400">({selectedLayerIds.length} layers)</span>
+                    ) : null}
+                  </div>
+                </button>
+                <button
+                  onClick={handleExportLayer}
+                  disabled={isExporting || !selectedLayerIds || selectedLayerIds.length !== 1}
+                  className="py-2.5 rounded-xl border border-gray-700 bg-surface-dark-4 text-xs font-bold text-gray-300 hover:bg-surface-dark-5 hover:border-gray-500 transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                  title={selectedLayerIds?.length === 1 ? 'Export selected layer only' : 'Select exactly one layer'}
+                >
+                  <Icons.Layers className="w-3.5 h-3.5" />
+                  <div className="flex flex-col items-start leading-tight">
+                    <span>Export Layer</span>
+                    {selectedLayerIds?.length === 1 && <span className="text-[9px] text-gray-400">(single layer)</span>}
+                  </div>
+                </button>
               </div>
-              {filenameFeedback && (
-                <p className="text-[10px] text-amber-400 mt-1 font-medium animate-pulse">{filenameFeedback}</p>
-              )}
-            </div>
 
-            {/* Scale Multiplier */}
-            <div>
-              <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">
-                Export Scale
-              </label>
-              <div className="grid grid-cols-4 gap-2">
-                {[1, 2, 3, 4].map((scale) => (
-                  <button
-                    key={scale}
-                    onClick={() => setExportScale(scale)}
-                    className={`py-2 rounded-xl text-xs font-bold transition-all border ${exportScale === scale ? 'bg-brand-600 border-brand-600 text-white' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white'}`}
-                  >
-                    {scale}x
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* DPI Selector */}
-            <div>
-              <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">
-                DPI (Print Resolution)
-              </label>
-              <div className="grid grid-cols-4 gap-2">
-                {[72, 150, 300, 600].map((d) => (
-                  <button
-                    key={d}
-                    onClick={() => setDpi(d)}
-                    className={`py-2 rounded-xl text-xs font-bold transition-all border ${dpi === d ? 'bg-brand-600 border-brand-600 text-white' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white'}`}
-                  >
-                    {d}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[10px] text-muted-light mt-2">
-                {dpi <= 72
-                  ? 'Screen quality'
-                  : dpi <= 150
-                    ? 'Web standard'
-                    : dpi <= 300
-                      ? 'Print quality'
-                      : 'High-res print'}
-                {format === 'pdf' ? ' — 300 DPI recommended for print' : ''}
-              </p>
-            </div>
-
-            {/* Presets */}
-            <div>
-              <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">
-                Size Presets
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto custom-scrollbar pr-2">
-                {presets.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => setActivePreset(p.id)}
-                    className={`flex flex-col items-start p-3 rounded-xl border transition-all ${activePreset === p.id ? 'bg-brand-600/10 border-brand-600 ring-1 ring-brand-600' : 'bg-surface-dark-2 border-gray-700 hover:border-gray-600'}`}
-                  >
-                    <span className={`text-xs font-bold ${activePreset === p.id ? 'text-white' : 'text-gray-300'}`}>
-                      {p.name}
-                    </span>
-                    <span className="text-[10px] text-muted-light">
-                      {p.width} x {p.height} px
-                    </span>
-                  </button>
-                ))}
+              {/* SVG Quick Actions */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={handleExportSelectedAsSvg}
+                  disabled={isExporting || !selectedLayerIds || selectedLayerIds.length !== 1}
+                  className="py-2.5 rounded-xl border border-gray-700 bg-surface-dark-4 text-xs font-bold text-gray-300 hover:bg-surface-dark-5 hover:border-gray-500 transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                  title="Export selected shape as SVG file"
+                >
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                    <polyline points="14,2 14,8 20,8" />
+                  </svg>
+                  <div className="flex flex-col items-start leading-tight">
+                    <span>Export as SVG</span>
+                    <span className="text-[9px] text-gray-400">(selected shape)</span>
+                  </div>
+                </button>
+                <button
+                  onClick={handleCopySvgToClipboard}
+                  disabled={isExporting || !selectedLayerIds || selectedLayerIds.length !== 1}
+                  className="py-2.5 rounded-xl border border-gray-700 bg-surface-dark-4 text-xs font-bold text-gray-300 hover:bg-surface-dark-5 hover:border-gray-500 transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                  title="Copy selected shape as SVG to clipboard"
+                >
+                  <Icons.Copy className="w-3.5 h-3.5" />
+                  <div className="flex flex-col items-start leading-tight">
+                    <span>Copy SVG</span>
+                    <span className="text-[9px] text-gray-400">(to clipboard)</span>
+                  </div>
+                </button>
               </div>
             </div>
+          </div>
 
-            {/* Extra export options */}
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                onClick={handleExportAll}
-                disabled={isExporting || !artboards || artboards.length <= 1}
-                className={`py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed ${
-                  format === 'pdf' && isPrintMode
-                    ? 'bg-brand-600/20 border-brand-600 text-white'
-                    : 'bg-surface-dark-4 border-gray-700 text-gray-300 hover:bg-surface-dark-5 hover:border-gray-500'
-                }`}
-                title={`Export all ${artboards?.length || 0} artboards as ${format.toUpperCase()}${format === 'pdf' && isPrintMode ? ' (Print-ready)' : ''}`}
-              >
-                <Icons.Download className="w-3.5 h-3.5" />
-                <div className="flex flex-col items-start leading-tight">
-                  <span>All Artboards ({artboards?.length || 0})</span>
-                  {format === 'pdf' && isPrintMode && (
-                    <span className="text-[9px] text-brand-600">Print-ready CMYK</span>
-                  )}
-                </div>
-              </button>
-              <button
-                onClick={handleExportSelection}
-                disabled={isExporting || !selectedLayerIds || selectedLayerIds.length === 0}
-                className="py-2.5 rounded-xl border border-gray-700 bg-surface-dark-4 text-xs font-bold text-gray-300 hover:bg-surface-dark-5 hover:border-gray-500 transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-                title={
-                  selectedLayerIds?.length
-                    ? `Export ${selectedLayerIds.length} selected layer(s)`
-                    : 'Select layers on canvas first'
-                }
-              >
-                <Icons.Scissors className="w-3.5 h-3.5" />
-                <div className="flex flex-col items-start leading-tight">
-                  <span>Selection</span>
-                  {selectedLayerIds?.length ? (
-                    <span className="text-[9px] text-gray-400">({selectedLayerIds.length} layers)</span>
-                  ) : null}
-                </div>
-              </button>
-              <button
-                onClick={handleExportLayer}
-                disabled={isExporting || !selectedLayerIds || selectedLayerIds.length !== 1}
-                className="py-2.5 rounded-xl border border-gray-700 bg-surface-dark-4 text-xs font-bold text-gray-300 hover:bg-surface-dark-5 hover:border-gray-500 transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-                title={selectedLayerIds?.length === 1 ? 'Export selected layer only' : 'Select exactly one layer'}
-              >
-                <Icons.Layers className="w-3.5 h-3.5" />
-                <div className="flex flex-col items-start leading-tight">
-                  <span>Export Layer</span>
-                  {selectedLayerIds?.length === 1 && <span className="text-[9px] text-gray-400">(single layer)</span>}
-                </div>
-              </button>
-            </div>
-
-            {/* SVG Quick Actions */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={handleExportSelectedAsSvg}
-                disabled={isExporting || !selectedLayerIds || selectedLayerIds.length !== 1}
-                className="py-2.5 rounded-xl border border-gray-700 bg-surface-dark-4 text-xs font-bold text-gray-300 hover:bg-surface-dark-5 hover:border-gray-500 transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-                title="Export selected shape as SVG file"
-              >
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
-                  <polyline points="14,2 14,8 20,8" />
-                </svg>
-                <div className="flex flex-col items-start leading-tight">
-                  <span>Export as SVG</span>
-                  <span className="text-[9px] text-gray-400">(selected shape)</span>
-                </div>
-              </button>
-              <button
-                onClick={handleCopySvgToClipboard}
-                disabled={isExporting || !selectedLayerIds || selectedLayerIds.length !== 1}
-                className="py-2.5 rounded-xl border border-gray-700 bg-surface-dark-4 text-xs font-bold text-gray-300 hover:bg-surface-dark-5 hover:border-gray-500 transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-                title="Copy selected shape as SVG to clipboard"
-              >
-                <Icons.Copy className="w-3.5 h-3.5" />
-                <div className="flex flex-col items-start leading-tight">
-                  <span>Copy SVG</span>
-                  <span className="text-[9px] text-gray-400">(to clipboard)</span>
-                </div>
-              </button>
-            </div>
-
+          {/* Pinned Action Footer (always visible without scrolling) */}
+          <div className="px-8 py-4 border-t border-white/10 bg-surface-dark-2/95 backdrop-blur-xl shrink-0">
             {/* Dynamic File Size Estimator Badge */}
-            <div className="flex items-center justify-between px-3.5 py-2.5 bg-surface-dark-4/70 border border-gray-700/60 rounded-xl mt-4 text-xs shadow-inner">
+            <div className="flex items-center justify-between px-3.5 py-2 bg-surface-dark-4/70 border border-gray-700/60 rounded-xl text-xs shadow-inner">
               <span className="text-gray-300 font-semibold flex items-center gap-2">
                 <Icons.Layers className="w-4 h-4 text-brand-400 animate-pulse" />
                 Est. File Size:

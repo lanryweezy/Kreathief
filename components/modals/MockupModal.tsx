@@ -47,94 +47,98 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
   const mockups = {
     tshirt: {
       id: 'tshirt',
-      name: 'Premium T-Shirt',
-      category: 'APPAREL',
+      name: '300GSM Boxy Streetwear Tee',
+      category: 'STREETWEAR',
       icon: Icons.Layout,
-      bg: `https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=95`,
-      exportBg: `https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=4000&q=100`,
+      bg: `https://images.unsplash.com/photo-1581655353564-df123a1eb820?auto=format&fit=crop&w=1600&q=92`,
+      exportBg: `https://images.unsplash.com/photo-1581655353564-df123a1eb820?auto=format&fit=crop&w=3200&q=96`,
       aspectRatio: 'aspect-[3/4]',
       overlayStyle: {
-        top: '30%',
-        left: '28%',
-        width: '45%',
+        top: '39%',
+        left: '36%',
+        width: '28%',
         mixBlendMode: 'multiply',
-        opacity: 0.9,
+        opacity: 0.92,
         transform: undefined,
       },
     },
     hoodie: {
       id: 'hoodie',
-      name: 'Heavyweight Hoodie',
-      category: 'APPAREL',
+      name: '500GSM Studio White Hoodie',
+      category: 'STREETWEAR',
       icon: Icons.Layout,
-      bg: 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=85',
-      exportBg:
-        'https://images.unsplash.com/photo-1556821840-3a63f95609a7?ixlib=rb-4.0.3&auto=format&fit=crop&w=4000&q=100',
+      bg: 'https://images.unsplash.com/photo-1688111421205-a0a85415b224?auto=format&fit=crop&w=1600&q=90',
+      exportBg: 'https://images.unsplash.com/photo-1688111421205-a0a85415b224?auto=format&fit=crop&w=3200&q=96',
       aspectRatio: 'aspect-[3/4]',
       overlayStyle: {
-        top: '35%',
+        top: '42%',
         left: '32%',
-        width: '36%',
+        width: '34%',
         mixBlendMode: 'multiply',
-        opacity: 0.85,
+        opacity: 0.9,
         transform: undefined,
       },
     },
     iphone: {
       id: 'iphone',
-      name: 'iPhone 16 Pro',
+      name: 'iPhone 16 Pro Studio',
       category: 'TECH',
       icon: Icons.Monitor,
-      bg: 'https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=85',
-      exportBg:
-        'https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?ixlib=rb-4.0.3&auto=format&fit=crop&w=4000&q=100',
+      bg: 'https://images.unsplash.com/photo-1695973056909-67189edc1c9e?auto=format&fit=crop&w=1600&q=90',
+      exportBg: 'https://images.unsplash.com/photo-1695973056909-67189edc1c9e?auto=format&fit=crop&w=3200&q=96',
       aspectRatio: 'aspect-[9/16]',
-      overlayStyle: { top: '12%', left: '15%', width: '70%', mixBlendMode: 'normal', opacity: 1, borderRadius: '40px' },
+      overlayStyle: {
+        top: '16%',
+        left: '36%',
+        width: '28%',
+        mixBlendMode: 'multiply',
+        opacity: 0.98,
+        borderRadius: '24px',
+      },
       hasReflections: true,
     },
     macbook: {
       id: 'macbook',
-      name: 'MacBook Air M3',
+      name: 'MacBook Pro 16" Studio',
       category: 'TECH',
       icon: Icons.Monitor,
-      bg: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=85',
-      exportBg:
-        'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?ixlib=rb-4.0.3&auto=format&fit=crop&w=4000&q=100',
+      bg: 'https://images.unsplash.com/photo-1526925712774-2833a7ecd0d4?auto=format&fit=crop&w=1600&q=90',
+      exportBg: 'https://images.unsplash.com/photo-1526925712774-2833a7ecd0d4?auto=format&fit=crop&w=3200&q=96',
       aspectRatio: 'aspect-[16/10]',
-      overlayStyle: { top: '14%', left: '18%', width: '64%', mixBlendMode: 'normal', opacity: 1 },
+      overlayStyle: { top: '26%', left: '22%', width: '56%', mixBlendMode: 'normal', opacity: 0.98 },
       hasReflections: true,
     },
     poster: {
       id: 'poster',
-      name: 'A4 Matte Poster',
+      name: 'A2 Museum Gallery Frame',
       category: 'PRINT',
       icon: Icons.Image,
-      bg: `https://images.unsplash.com/photo-1579762715118-a6f1d4b934f1?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=85`,
-      exportBg: `https://images.unsplash.com/photo-1579762715118-a6f1d4b934f1?ixlib=rb-4.0.3&auto=format&fit=crop&w=4000&q=100`,
+      bg: `https://images.unsplash.com/photo-1551373884-8a0750074df7?auto=format&fit=crop&w=1600&q=90`,
+      exportBg: `https://images.unsplash.com/photo-1551373884-8a0750074df7?auto=format&fit=crop&w=3200&q=96`,
       aspectRatio: 'aspect-[2/3]',
       overlayStyle: {
-        top: '15%',
-        left: '27%',
-        width: '46%',
-        transform: 'rotate(-2deg)',
+        top: '24%',
+        left: '36%',
+        width: '34%',
+        transform: undefined,
         mixBlendMode: 'multiply',
-        opacity: 1,
+        opacity: 0.96,
       },
     },
     tote: {
       id: 'tote',
-      name: 'Canvas Tote Bag',
+      name: '16oz Bull Canvas Tote',
       category: 'ACCESSORIES',
       icon: Icons.Box,
-      bg: `https://images.unsplash.com/photo-1597484662317-c9253e609141?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=85`,
-      exportBg: `https://images.unsplash.com/photo-1597484662317-c9253e609141?ixlib=rb-4.0.3&auto=format&fit=crop&w=4000&q=100`,
+      bg: `https://images.unsplash.com/photo-1574365569389-a10d488ca3fb?auto=format&fit=crop&w=1600&q=90`,
+      exportBg: `https://images.unsplash.com/photo-1574365569389-a10d488ca3fb?auto=format&fit=crop&w=3200&q=96`,
       aspectRatio: 'aspect-square',
       overlayStyle: {
-        top: '45%',
-        left: '35%',
-        width: '30%',
+        top: '44%',
+        left: '34%',
+        width: '32%',
         mixBlendMode: 'multiply',
-        opacity: 0.85,
+        opacity: 0.9,
         transform: undefined,
       },
     },
@@ -157,6 +161,13 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
     if (containerRef.current) {
       containerRef.current.focus();
     }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const handleClose = () => {
@@ -182,7 +193,7 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
 
       const bgImg = new Image();
       bgImg.crossOrigin = 'anonymous';
-      bgImg.src = (current as any).exportBg || current.bg;
+      bgImg.src = customBg || (current as any).exportBg || current.bg;
       await new Promise((resolve, reject) => {
         bgImg.onload = resolve;
         bgImg.onerror = () => reject(new Error('Image failed to load'));
@@ -210,13 +221,9 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
 
         const width = baseWidth * overlayScale;
         const height = width * (designImg.naturalHeight / designImg.naturalWidth);
-        // Use same offset calculation as preview: overlayPos is pixel offset from drag
-        // Convert to canvas coordinates using the same ratio as the preview container
-        const previewContainer = document.getElementById('mockup-preview');
-        const containerWidth = previewContainer?.clientWidth || canvas.width;
-        const containerHeight = previewContainer?.clientHeight || canvas.height;
-        const left = baseLeft + (overlayPos.x / containerWidth) * canvas.width;
-        const top = baseTop + (overlayPos.y / containerHeight) * canvas.height;
+        // overlayPos is stored in percentage points (0-100), matching calc(top + overlayPos.y%)
+        const left = baseLeft + (overlayPos.x / 100) * canvas.width;
+        const top = baseTop + (overlayPos.y / 100) * canvas.height;
 
         ctx.save();
         ctx.globalCompositeOperation = current.overlayStyle.mixBlendMode === 'multiply' ? 'multiply' : 'source-over';
@@ -290,7 +297,7 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
 
   return (
     <div
-      className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/80 transition-all duration-300 ${isMounted ? 'backdrop-blur-sm opacity-100' : 'backdrop-blur-none opacity-0'}`}
+      className={`fixed inset-0 z-modal flex items-center justify-center bg-black/80 transition-all duration-300 ${isMounted ? 'backdrop-blur-sm opacity-100' : 'backdrop-blur-none opacity-0'}`}
       onMouseDown={handleClose}
     >
       <div
@@ -594,7 +601,7 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
                       }}
                     >
                       {/* Displacement Map Simulation */}
-                      {useDisplacement && current.category === 'APPAREL' && (
+                      {useDisplacement && (current.category === 'APPAREL' || current.category === 'STREETWEAR') && (
                         <div
                           className="absolute inset-0 opacity-15 pointer-events-none mix-blend-overlay"
                           style={{

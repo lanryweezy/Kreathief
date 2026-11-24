@@ -26,7 +26,6 @@ export default async function handler(req: any, res: any) {
     process.env.VITE_FRONTEND_URL ||
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : req.headers['origin'] || '*');
 
-
   const now = Date.now();
 
   // Periodic cleanup of expired rate limit entries to prevent memory leaks
@@ -115,22 +114,22 @@ export default async function handler(req: any, res: any) {
           ip.startsWith('192.168.') ||
           ip.startsWith('127.') ||
           ip.startsWith('169.254.') ||
-          ip === '0.0.0.0'
+          ip.match(/^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./) ||
+          ip.startsWith('0.')
         ) {
           return true;
         }
 
         const ipv6Lower = ip.toLowerCase();
-        // Handle various IPv6 loopback/unspecified representations
+        // Handle various IPv6 loopback/unspecified/ULA/link-local representations
         if (
           ipv6Lower === '::1' ||
           ipv6Lower === '::' ||
           /^0*:0*:0*:0*:0*:0*:0*:1$/.test(ipv6Lower) ||
           /^0*:0*:0*:0*:0*:0*:0*:0$/.test(ipv6Lower) ||
           /^::0*:1$/.test(ipv6Lower) ||
-          ipv6Lower.startsWith('fc00:') ||
-          ipv6Lower.startsWith('fd00:') ||
-          ipv6Lower.startsWith('fe80:')
+          /^f[cd][0-9a-f]{2}:/.test(ipv6Lower) ||
+          /^fe[89ab][0-9a-f]:/.test(ipv6Lower)
         ) {
           return true;
         }
@@ -175,12 +174,23 @@ export default async function handler(req: any, res: any) {
     if (!imageResponse.ok) {
       throw new Error(`Failed to fetch image: ${imageResponse.statusText}`);
     }
+    const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+    const contentLength = Number(imageResponse.headers.get('content-length') || '0');
+    if (contentLength > MAX_IMAGE_BYTES) {
+      return res.status(413).json({ error: 'Image exceeds 20 MB limit' });
+    }
     const arrayBuffer = await imageResponse.arrayBuffer();
+    if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
+      return res.status(413).json({ error: 'Image exceeds 20 MB limit' });
+    }
     const imageBuffer = Buffer.from(arrayBuffer);
 
-    // 2. Convert to CMYK using Sharp
+    // 2. Convert to CMYK using Sharp (limitInputPixels guards against decompression bombs)
     // We convert it to a CMYK JPEG, which is natively supported by pdf-lib
-    const cmykJpegBuffer = await sharp(imageBuffer).toColorspace('cmyk').jpeg({ quality: 100 }).toBuffer();
+    const cmykJpegBuffer = await sharp(imageBuffer, { limitInputPixels: 40_000_000 })
+      .toColorspace('cmyk')
+      .jpeg({ quality: 100 })
+      .toBuffer();
 
     // Get dimensions of the processed image
     const metadata = await sharp(cmykJpegBuffer).metadata();

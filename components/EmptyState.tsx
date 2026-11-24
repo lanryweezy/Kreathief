@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 
 export interface EmptyStateProps {
-  icon: React.ComponentType<{ className?: string }>;
+  icon?: React.ComponentType<{ className?: string }>;
   title: string;
   description: string;
   action?: {
@@ -40,17 +40,19 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       </div>
 
       {/* Floating Icon Stage */}
-      <motion.div
-        initial={{ y: 20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ type: 'spring', damping: 20, stiffness: 100 }}
-        className="relative mb-10"
-      >
-        <div className="absolute inset-0 bg-brand-600/20 blur-[40px] rounded-full" />
-        <div className="relative w-24 h-24 rounded-[32px] bg-gradient-to-br from-surface-dark-3 to-[#0a0a0c] border border-white/10 flex items-center justify-center shadow-2xl transform rotate-6 hover:rotate-0 transition-transform duration-700 cursor-help group">
-          <Icon className="w-10 h-10 text-brand-600 group-hover:scale-110 group-hover:text-white transition-all duration-500" />
-        </div>
-      </motion.div>
+      {Icon && (
+        <motion.div
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ type: 'spring', damping: 20, stiffness: 100 }}
+          className="relative mb-10"
+        >
+          <div className="absolute inset-0 bg-brand-600/20 blur-[40px] rounded-full" />
+          <div className="relative w-24 h-24 rounded-[32px] bg-gradient-to-br from-surface-dark-3 to-[#0a0a0c] border border-white/10 flex items-center justify-center shadow-2xl transform rotate-6 hover:rotate-0 transition-transform duration-700 cursor-help group">
+            <Icon className="w-10 h-10 text-brand-600 group-hover:scale-110 group-hover:text-white transition-all duration-500" />
+          </div>
+        </motion.div>
+      )}
 
       <motion.div initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }}>
         <h3 className="text-3xl font-black text-white mb-3 tracking-tighter uppercase italic">{title}</h3>

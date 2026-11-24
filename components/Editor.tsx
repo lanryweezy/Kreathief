@@ -21,8 +21,10 @@ import { generateShareLink } from '../utils/shareUtils';
 import { storageService } from '../services/storageService';
 const ExportModal = React.lazy(() => import('./modals/ExportModal').then((m) => ({ default: m.ExportModal })));
 const ShareModal = React.lazy(() => import('./modals/ShareModal').then((m) => ({ default: m.ShareModal })));
-import { MockupPanel } from './panels/MockupPanel';
-import { ComponentPropertiesPanel } from './panels/ComponentPropertiesPanel';
+const MockupPanel = React.lazy(() => import('./panels/MockupPanel').then((m) => ({ default: m.MockupPanel })));
+const ComponentPropertiesPanel = React.lazy(() =>
+  import('./panels/ComponentPropertiesPanel').then((m) => ({ default: m.ComponentPropertiesPanel }))
+);
 
 const MagicPanel = React.lazy(() => import('./panels/MagicPanel'));
 const AssistantPanel = React.lazy(() => import('./panels/AssistantPanel'));
@@ -37,10 +39,6 @@ import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { haptics } from '../utils/haptics';
 import { buildEditorShortcuts } from './editor/EditorShortcuts';
 import { computeAutoLayout } from '../utils/autoLayout';
-const FeedbackModal = React.lazy(() => import('./modals/FeedbackModal').then((m) => ({ default: m.FeedbackModal })));
-const PresentationModal = React.lazy(() =>
-  import('./modals/PresentationModal').then((m) => ({ default: m.PresentationModal }))
-);
 import { MobileQuickActions } from './MobileQuickActions';
 import { useShakeToUndo } from '../hooks/useShakeToUndo';
 import { MobileToolbar } from './MobileToolbar';
@@ -50,7 +48,6 @@ import { MobileTransformController } from './MobileTransformController';
 import { useCollaboration } from '../hooks/useCollaboration';
 import { CursorOverlay } from './collaboration/CursorOverlay';
 import { PresenceBar } from './collaboration/PresenceBar';
-import { CanvasHealthPill } from './canvas/CanvasHealthPill';
 
 interface EditorProps {
   initialProject?: Project;
@@ -71,7 +68,6 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     projectId,
     projectTitle,
     showShareModal,
-    showFeedbackModal,
     rawArtboards,
     showAIOverlay,
     aiTab,
@@ -90,7 +86,6 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
       projectId: state.projectId,
       projectTitle: state.projectTitle,
       showShareModal: state.showShareModal,
-      showFeedbackModal: state.showFeedbackModal,
       rawArtboards: state.artboards,
       showAIOverlay: state.showAIOverlay,
       aiTab: state.aiOverlayTab,
@@ -148,7 +143,10 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
 
   React.useEffect(() => {
     import('../services/FontLoader').then((m) => m.initFontLoader?.());
+    const handleOpenExport = () => setShowExport(true);
+    window.addEventListener('open-export-modal', handleOpenExport);
     return () => {
+      window.removeEventListener('open-export-modal', handleOpenExport);
       if (previewTimeoutRef.current) {
         clearTimeout(previewTimeoutRef.current);
       }
@@ -259,24 +257,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         animate: NavTab.MOTION,
         accessibility: NavTab.ACCESSIBILITY,
         linter: NavTab.ACCESSIBILITY,
-        slides: NavTab.SLIDES,
-        presentation: NavTab.SLIDES,
-        carousel: NavTab.CAROUSEL,
-        document: NavTab.DOCUMENT,
-        docs: NavTab.DOCUMENT,
-        website: NavTab.WEBSITE,
-        web: NavTab.WEBSITE,
-        campaign: NavTab.CAMPAIGN,
-        prototype: NavTab.PROTOTYPE,
-        prototyping: NavTab.PROTOTYPE,
         components: NavTab.COMPONENTS,
-        'magic-eraser': NavTab.MAGIC_IMAGE,
-        'bg-remover': NavTab.MAGIC_IMAGE,
-        upscaler: NavTab.MAGIC_IMAGE,
-        'magic-image': NavTab.MAGIC_IMAGE,
-        vectorizer: NavTab.MAGIC_IMAGE,
-        video: NavTab.VIDEO_AGENT,
-        'video-agent': NavTab.VIDEO_AGENT,
         'text-agent': NavTab.TEXT_AGENT,
       };
 
@@ -445,20 +426,21 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               />
             </ErrorBoundary>
             <CursorOverlay />
-            <CanvasHealthPill />
 
-            <div className="absolute bottom-4 right-4 z-[90] flex items-center bg-surface-dark-3/90 backdrop-blur-md rounded-xl p-1 border border-white/10 shadow-2xl">
+            <div className="hidden md:flex absolute bottom-4 right-4 z-[90] items-center bg-surface-dark-3/90 backdrop-blur-md rounded-xl p-1 border border-white/10 shadow-2xl">
               <div className="flex items-center px-1 gap-0.5">
                 <button
-                  onClick={() => useStore.getState().setZoom(Math.max(0.1, zoom - 0.1))}
+                  onClick={() => useStore.getState().setZoom(Math.max(0.1, Number((zoom / 1.25).toFixed(2))))}
                   className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white transition-colors flex items-center justify-center"
                   title="Zoom Out"
+                  aria-label="Zoom Out"
                 >
                   <Icons.Minus className="w-3.5 h-3.5" />
                 </button>
                 <input
                   key={zoom}
                   type="text"
+                  aria-label="Zoom Level"
                   defaultValue={Math.round(zoom * 100) + '%'}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
@@ -475,13 +457,14 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                       useStore.getState().setZoom(Math.max(0.1, Math.min(10, val / 100)));
                     }
                   }}
-                  className="px-1 py-1 w-[46px] text-center text-[11px] font-bold text-gray-300 font-mono bg-transparent border border-transparent rounded outline-none focus:border-brand-500 focus-bg-white/5 focus-visible:ring-2 focus-visible:ring-brand-500 hover:bg-white/5 transition-colors"
+                  className="px-1 py-1 w-[46px] text-center text-[11px] font-bold text-gray-300 font-mono bg-transparent border border-transparent rounded outline-none focus:border-brand-500 focus:bg-white/5 focus-visible:ring-2 focus-visible:ring-brand-500 hover:bg-white/5 transition-colors"
                   title="Zoom Level"
                 />
                 <button
-                  onClick={() => useStore.getState().setZoom(Math.min(10, zoom + 0.1))}
+                  onClick={() => useStore.getState().setZoom(Math.min(10, Number((zoom * 1.25).toFixed(2))))}
                   className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white transition-colors flex items-center justify-center"
                   title="Zoom In"
+                  aria-label="Zoom In"
                 >
                   <Icons.Plus className="w-3.5 h-3.5" />
                 </button>
@@ -593,14 +576,57 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               </div>
             </div>
 
+            {!isMobile && !showAIOverlay && activeTab !== NavTab.MOCKUP && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget;
+                  const inputEl = form.elements.namedItem('floatingAgentPrompt') as HTMLInputElement | null;
+                  const prompt = inputEl?.value.trim() || '';
+                  setShowAIOverlay(true, 'assistant');
+                  if (prompt) {
+                    useStore.getState().runAgenticWorkflow(prompt);
+                    if (inputEl) {
+                      inputEl.value = '';
+                    }
+                  }
+                }}
+                className="hidden md:flex absolute bottom-4 left-4 z-[45] items-center gap-2 px-3 py-1.5 bg-[#12121b]/90 backdrop-blur-2xl border border-white/15 hover:border-brand-500/40 focus-within:border-brand-500 rounded-2xl shadow-[0_16px_44px_rgba(0,0,0,0.65)] w-[min(400px,calc(100%-340px))] min-w-[200px] transition-all"
+              >
+                <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-brand-500/25 to-purple-500/25 border border-brand-500/30 flex items-center justify-center shrink-0">
+                  <Icons.Sparkles className="w-3.5 h-3.5 text-brand-400" />
+                </div>
+                <input
+                  name="floatingAgentPrompt"
+                  type="text"
+                  placeholder="Ask Kreathief Agent to design anything..."
+                  className="flex-1 bg-transparent text-xs text-white placeholder-gray-400 focus:outline-none min-w-0"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-bold transition-colors shrink-0 shadow-[0_0_12px_rgba(125,42,232,0.35)]"
+                >
+                  Ask AI
+                </button>
+              </form>
+            )}
+
             {activeTab === NavTab.MOCKUP && !isMobile && (
               <div className="absolute inset-0 z-[100] bg-surface-dark-2 flex animate-in fade-in slide-in-from-right duration-300">
                 <div className="flex-1 relative overflow-hidden flex flex-row">
-                  <MockupPanel
-                    onExportForMockup={handleExportDataUrl}
-                    variant="full"
-                    onClose={() => useStore.getState().setActiveTab(NavTab.TEMPLATES)}
-                  />
+                  <React.Suspense
+                    fallback={
+                      <div className="flex-1 flex items-center justify-center text-gray-400 text-xs">
+                        Loading mockup studio...
+                      </div>
+                    }
+                  >
+                    <MockupPanel
+                      onExportForMockup={() => handleExportDataUrl({ transparentForMockup: true })}
+                      variant="full"
+                      onClose={() => useStore.getState().setActiveTab(NavTab.TEMPLATES)}
+                    />
+                  </React.Suspense>
                 </div>
               </div>
             )}
@@ -608,15 +634,19 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         </div>
 
         {/* Floating Panels */}
-        {!isMobile && <ComponentPropertiesPanel />}
+        {!isMobile && (
+          <React.Suspense fallback={null}>
+            <ComponentPropertiesPanel />
+          </React.Suspense>
+        )}
 
         {/* Right Panel (AI Overlay / Agent) */}
         {showAIOverlay && (
           <div
             className={
               isMobile
-                ? 'fixed inset-0 z-[150] bg-surface-dark-2 flex flex-col'
-                : 'flex flex-col w-[320px] bg-surface-dark-2 border-l border-surface-dark-3 shrink-0 z-30'
+                ? 'fixed inset-0 z-[150] bg-[#0d0d14] flex flex-col'
+                : 'flex flex-col w-[380px] bg-[#0d0d14]/95 backdrop-blur-2xl border-l border-white/10 shrink-0 z-30 shadow-[-20px_0_50px_rgba(0,0,0,0.45)]'
             }
           >
             {/* Panel content (Unified Agent Interface) */}
@@ -785,9 +815,9 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
       </ErrorBoundary>
 
       <React.Suspense fallback={null}>
-        <ShortcutOverlay isOpen={showShortcuts} onClose={() => useStore.getState().setShowShortcuts(false)} />
-        {showFeedbackModal && <FeedbackModal />}
-        <PresentationModal />
+        {showShortcuts && (
+          <ShortcutOverlay isOpen={showShortcuts} onClose={() => useStore.getState().setShowShortcuts(false)} />
+        )}
       </React.Suspense>
 
       <React.Suspense fallback={null}>

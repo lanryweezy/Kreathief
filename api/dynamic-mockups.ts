@@ -1,6 +1,7 @@
 import { log } from '../utils/log';
 import { cacheHeaders, noStoreHeaders } from '../utils/cacheHeaders';
 import { requireAuth } from './_auth';
+import { checkAndDeductCredits } from './_credits';
 
 export const config = {
   runtime: 'edge',
@@ -42,10 +43,14 @@ export default async function handler(req: Request) {
     });
   }
 
+  let userId: string | undefined;
   try {
-    await requireAuth(req);
+    const auth = await requireAuth(req);
+    userId = auth.id;
   } catch (error) {
-    if (error instanceof Response) return error;
+    if (error instanceof Response) {
+      return error;
+    }
     return new Response(JSON.stringify({ error: 'Internal server error' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
@@ -133,6 +138,23 @@ export default async function handler(req: Request) {
         if (safePayload.designUrl && !safePayload.image_url) {
           safePayload.image_url = safePayload.designUrl;
         }
+        if (safePayload.width) {
+          safePayload.width = Math.min(4096, Math.max(64, Number(safePayload.width) || 1200));
+        }
+        if (safePayload.height) {
+          safePayload.height = Math.min(4096, Math.max(64, Number(safePayload.height) || 1200));
+        }
+      }
+
+      const creditCheck = await checkAndDeductCredits(userId, 1);
+      if (!creditCheck.allowed) {
+        return new Response(JSON.stringify({ error: 'Insufficient AI credits', remaining: creditCheck.remaining }), {
+          status: 402,
+          headers: {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': origin,
+          },
+        });
       }
 
       const response = await fetch(`${BASE_URL}/generate`, {

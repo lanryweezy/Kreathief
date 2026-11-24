@@ -6,6 +6,7 @@ import { VariantCard } from '../agent/VariantCard';
 import { ClarificationCard } from '../agent/ClarificationCard';
 
 import { Icons as AgentIcons } from '../../constants';
+import { NavTab, ChatQuickReply } from '../../types';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import {
   GRAPHIC_DESIGN_STYLE_LIST,
@@ -13,6 +14,122 @@ import {
   GraphicDesignStyleCategory,
   GRAPHIC_DESIGN_STYLES,
 } from '../../services/graphicDesignStyles';
+import { classifyUserIntentFast } from '../../services/systemOneDecisionEngine';
+import { resolveUnifiedExecutionRoute } from '../../store/slices/unifiedAiSlice';
+
+const ClarificationPicker: React.FC<{
+  quickReplies?: ChatQuickReply[];
+  selectionMode?: 'single' | 'multi';
+  needsClarification?: boolean;
+  onSubmit: (prompt: string) => void;
+}> = ({ quickReplies = [], selectionMode = 'single', needsClarification, onSubmit }) => {
+  const [selectedPrompts, setSelectedPrompts] = useState<string[]>([]);
+  const [customText, setCustomText] = useState('');
+  const isMulti = selectionMode === 'multi';
+
+  const toggleMulti = (prompt: string) => {
+    setSelectedPrompts((prev) => (prev.includes(prompt) ? prev.filter((p) => p !== prompt) : [...prev, prompt]));
+  };
+
+  if (!needsClarification && quickReplies.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="mt-2.5 space-y-2.5">
+      {quickReplies.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {quickReplies.map((reply, rIdx) => {
+            const isSelected = selectedPrompts.includes(reply.prompt);
+            return (
+              <button
+                key={rIdx}
+                type="button"
+                role={isMulti ? 'checkbox' : 'radio'}
+                aria-checked={isSelected}
+                onClick={() => {
+                  if (isMulti) {
+                    toggleMulti(reply.prompt);
+                  } else {
+                    setSelectedPrompts([reply.prompt]);
+                    onSubmit(reply.prompt);
+                  }
+                }}
+                className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[10px] font-semibold transition-all ${
+                  isSelected
+                    ? 'bg-brand-500/30 border-brand-400 text-white'
+                    : 'bg-brand-500/10 hover:bg-brand-500/25 border-brand-500/30 hover:border-brand-400 text-brand-200 hover:text-white'
+                }`}
+              >
+                {needsClarification && (
+                  <span
+                    className={`w-3.5 h-3.5 flex items-center justify-center shrink-0 border ${
+                      isMulti ? 'rounded' : 'rounded-full'
+                    } ${isSelected ? 'bg-brand-500 border-brand-400' : 'border-white/35 bg-black/20'}`}
+                  >
+                    {isSelected &&
+                      (isMulti ? (
+                        <AgentIcons.Check className="w-2.5 h-2.5 text-white" />
+                      ) : (
+                        <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                      ))}
+                  </span>
+                )}
+                <span>{reply.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {isMulti && selectedPrompts.length > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            onSubmit(selectedPrompts.join(' and '));
+            setSelectedPrompts([]);
+          }}
+          className="px-3 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-400 text-[10px] font-bold text-white uppercase tracking-wider transition-colors"
+        >
+          Apply Selected ({selectedPrompts.length})
+        </button>
+      )}
+
+      {needsClarification && (
+        <div className="flex gap-1.5 pt-1">
+          <input
+            type="text"
+            value={customText}
+            onChange={(e) => setCustomText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && customText.trim()) {
+                e.preventDefault();
+                onSubmit(customText.trim());
+                setCustomText('');
+              }
+            }}
+            placeholder="Or type your direction here..."
+            aria-label="Reply to agent question"
+            className="flex-1 min-w-0 bg-black/35 border border-white/15 focus:border-brand-400 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-gray-500 focus:outline-none"
+          />
+          <button
+            type="button"
+            disabled={!customText.trim()}
+            onClick={() => {
+              if (customText.trim()) {
+                onSubmit(customText.trim());
+                setCustomText('');
+              }
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-30 text-[10px] font-bold text-white transition-colors"
+          >
+            Reply
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 interface AssistantPanelProps {
   getCanvasSnapshot?: () => Promise<string>;
@@ -30,6 +147,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     runAgenticWorkflow,
     runAgenticRefine,
     applyAgentVariant,
+    branchAgentVariantDirection,
     resetAgentState,
     selectedLayerIds,
     styleReference,
@@ -49,8 +167,11 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     dismissSuggestion,
     artboards,
     activeArtboardId,
+    spatialPin,
+    clearSpatialPin,
     runMotionDirector,
-    answerClarification,
+    submitUnifiedPrompt,
+    canvasSize,
   } = useStore(
     useShallow((state) => ({
       agentStatus: state.agentStatus,
@@ -62,12 +183,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       runAgenticRefine: state.runAgenticRefine,
       runMotionDirector: state.runMotionDirector,
       applyAgentVariant: state.applyAgentVariant,
+      branchAgentVariantDirection: state.branchAgentVariantDirection,
       resetAgentState: state.resetAgentState,
       selectedLayerIds: state.selectedLayerIds,
       styleReference: state.styleReference,
       setStyleReference: state.setStyleReference,
       clearStyleReference: state.clearStyleReference,
-      answerClarification: state.answerClarification,
+      submitUnifiedPrompt: state.submitUnifiedPrompt,
+      canvasSize: state.canvasSize,
 
       conversationHistory: state.conversationHistory,
       isAnalyzing: state.isAnalyzing,
@@ -81,18 +204,38 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       dismissSuggestion: state.dismissSuggestion,
       artboards: state.artboards,
       activeArtboardId: state.activeArtboardId,
+      spatialPin: state.spatialPin,
+      clearSpatialPin: state.clearSpatialPin,
     }))
   );
 
   const activeArtboard = artboards.find((a: any) => a.id === activeArtboardId);
-  const hasLayers = activeArtboard && activeArtboard.layers.length > 0;
-  const isRefining = selectedLayerIds && selectedLayerIds.length > 0;
+  const hasLayers = Boolean(activeArtboard && activeArtboard.layers.length > 0);
+  const selectedLayers = activeArtboard
+    ? activeArtboard.layers.filter((l: any) => (selectedLayerIds || []).includes(l.id))
+    : [];
+  const isRefining = selectedLayers.length > 0;
+
+  const isCanvasEditPreview = (raw: string): boolean => {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return false;
+    }
+    const intent = classifyUserIntentFast({
+      prompt: trimmed,
+      hasStyleReference: Boolean(styleReference),
+      activeLayerCount: activeArtboard ? activeArtboard.layers.length : 0,
+      canvasSize: canvasSize || { width: 1080, height: 1080 },
+    });
+    return resolveUnifiedExecutionRoute(intent.decision) === 'copilot_mutation';
+  };
 
   const [input, setInput] = useState(agentIntent || '');
   const [selectedStyleId, setSelectedStyleId] = useState<GraphicDesignStyleId | null>(null);
   const [activeCategory, setActiveCategory] = useState<GraphicDesignStyleCategory | 'all'>('trends2026');
   const scrollRef = useRef<HTMLDivElement>(null);
   const logEndRef = useRef<HTMLDivElement>(null);
+  const chatEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleReferenceUpload = async (file: File) => {
@@ -119,24 +262,18 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     }
   }, [thinkingLog]);
 
-  const handleStartWorkflow = () => {
-    if (!input.trim()) {
-      return;
+  useEffect(() => {
+    if (chatEndRef.current) {
+      chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-    // While clarifying, the composer answers the agent naturally instead of
-    // starting a new run — natural-language answers beat forced forms.
-    if (agentStatus === 'clarifying') {
-      answerClarification(null, input.trim());
-      setInput('');
-      return;
-    }
+  }, [conversationHistory.length, isAnalyzing]);
 
-    const finalPrompt = selectedStyleId ? `${input} style: ${selectedStyleId} movement` : input;
-    if (isRefining) {
-      runAgenticRefine(finalPrompt, selectedLayerIds);
-    } else {
-      runAgenticWorkflow(finalPrompt);
+  const handleStartWorkflow = () => {
+    const trimmed = input.trim();
+    if (!trimmed) {
+      return;
     }
+    void submitUnifiedPrompt(trimmed, { selectedStyleId });
     setInput('');
   };
 
@@ -240,15 +377,35 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-surface-dark-3 border-l border-white/5 shadow-[-20px_0_40px_rgba(0,0,0,0.4)] z-[110]">
+    <div className="flex flex-col h-full bg-[#0d0d14] z-[110]">
       {/* Header */}
-      <div className="px-6 py-4 border-b border-white/5 bg-surface-dark-3 flex items-center justify-between">
-        <h3 className="font-medium text-white flex items-center gap-2 text-sm tracking-wide">Agent</h3>
-        <div className="flex items-center gap-4">
+      <div className="px-5 py-3.5 border-b border-white/10 bg-[#11111a]/90 backdrop-blur-xl flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-brand-500/25 to-purple-500/25 border border-brand-500/35 flex items-center justify-center">
+            <AgentIcons.Sparkles className="w-3.5 h-3.5 text-brand-400" />
+          </div>
+          <div>
+            <h3 className="font-bold text-white text-xs tracking-wide leading-none">Kreathief Agent</h3>
+            <span className="text-[10px] text-emerald-400/90 font-mono flex items-center gap-1 mt-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              {agentStatus === 'idle' ? 'Ready' : agentStatus}
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {conversationHistory.length > 0 && (
+            <button
+              onClick={clearConversation}
+              className="text-[10px] font-bold text-gray-400 hover:text-white transition-colors uppercase tracking-widest px-2 py-1 rounded-lg hover:bg-white/5"
+              aria-label="Clear Chat"
+            >
+              Clear
+            </button>
+          )}
           {agentStatus !== 'idle' && (
             <button
               onClick={resetAgentState}
-              className="text-[10px] font-bold text-gray-500 hover:text-white transition-colors uppercase tracking-widest"
+              className="text-[10px] font-bold text-gray-400 hover:text-white transition-colors uppercase tracking-widest px-2 py-1 rounded-lg hover:bg-white/5"
             >
               Reset
             </button>
@@ -256,7 +413,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           {onClose && (
             <button
               onClick={onClose}
-              className="text-gray-500 hover:text-white transition-colors"
+              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
               aria-label="Close Agent Panel"
             >
               <AgentIcons.X className="w-4 h-4" />
@@ -266,65 +423,50 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
-        {/* Splash screen if nothing is active */}
+      <div className="flex-1 overflow-y-auto p-5 space-y-6 custom-scrollbar">
+        {/* Prompt-first Splash Screen when idle */}
         {agentStatus === 'idle' && conversationHistory.length === 0 && !isAnalyzing && (
-          <div className="space-y-6 pt-6 text-center">
-            {/* Magic Tools Hub (Unified UI) */}
-            <div className="pt-2 text-left space-y-3">
-              <span className="text-[10px] font-medium text-gray-500 uppercase tracking-widest block px-1">
-                Magic Tools
-              </span>
-              <div className="grid grid-cols-3 gap-3">
-                <button
-                  onClick={() => document.dispatchEvent(new CustomEvent('open-magic-image'))}
-                  className="group relative bg-white/[0.02] hover:bg-white/[0.04] border border-white/[0.05] hover:border-purple-500/30 p-3 rounded-2xl flex flex-col items-center gap-2 transition-all duration-300 overflow-hidden backdrop-blur-md"
-                >
-                  <div className="absolute inset-0 bg-gradient-to-b from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  <AgentIcons.Image className="w-5 h-5 text-blue-400 group-hover:scale-110 transition-transform duration-300" />
-                  <div className="flex flex-col items-center z-10">
-                    <span className="text-[10px] font-medium text-gray-200 mt-1">Image</span>
-                    <span className="text-[8px] text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                      Generate & Edit
-                    </span>
-                  </div>
-                </button>
-                <button
-                  onClick={() => document.dispatchEvent(new CustomEvent('open-text-agent'))}
-                  className="group relative bg-white/[0.02] hover:bg-white/[0.04] border border-white/[0.05] hover:border-purple-500/30 p-3 rounded-2xl flex flex-col items-center gap-2 transition-all duration-300 overflow-hidden backdrop-blur-md"
-                >
-                  <div className="absolute inset-0 bg-gradient-to-b from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  <AgentIcons.Wand className="w-5 h-5 text-orange-400 group-hover:scale-110 transition-transform duration-300" />
-                  <div className="flex flex-col items-center z-10">
-                    <span className="text-[10px] font-medium text-gray-200 mt-1">Writer</span>
-                    <span className="text-[8px] text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                      Brand Copy
-                    </span>
-                  </div>
-                </button>
-                <button
-                  onClick={() => document.dispatchEvent(new CustomEvent('open-video-agent'))}
-                  className="group relative bg-white/[0.02] hover:bg-white/[0.04] border border-white/[0.05] hover:border-purple-500/30 p-3 rounded-2xl flex flex-col items-center gap-2 transition-all duration-300 overflow-hidden backdrop-blur-md"
-                >
-                  <div className="absolute inset-0 bg-gradient-to-b from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  <AgentIcons.Play className="w-5 h-5 text-purple-400 group-hover:scale-110 transition-transform duration-300" />
-                  <div className="flex flex-col items-center z-10">
-                    <span className="text-[10px] font-medium text-gray-200 mt-1">Video</span>
-                    <span className="text-[8px] text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                      Animate
-                    </span>
-                  </div>
-                </button>
-              </div>
+          <div className="space-y-5 pt-2">
+            {/* Hero Intro */}
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-brand-600/15 via-purple-600/10 to-transparent border border-brand-500/20">
+              <h4 className="text-sm font-bold text-white tracking-tight">Design anything with AI</h4>
+              <p className="text-[11px] text-gray-400 mt-1 leading-relaxed">
+                Describe a design, upload a reference to match or clone, or tell me how to edit your canvas.
+              </p>
             </div>
 
             {/* Quick Inspiration Pills */}
-            <div className="pt-2 text-left space-y-2">
-              <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest block px-1 mt-4">
-                Campaign Generators
+            <div className="space-y-2">
+              <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest block px-1">
+                Try a Prompt
               </span>
               <div className="grid grid-cols-1 gap-1.5">
                 {[
+                  {
+                    label: 'Avant-Garde Chrome Poster',
+                    prompt:
+                      'Avant-garde liquid chrome 3D sculptural lettering poster on obsidian black, metallic reflections, brutalist corner micro-typography with hairline rules',
+                  },
+                  {
+                    label: 'Acid Pixel Rave Flyer',
+                    prompt:
+                      'Cyber rave acid pixel graphics poster, electric lime and hyper-magenta over pitch black, Y2K holographic pill badges and bold kinetic display title',
+                  },
+                  {
+                    label: 'Commercial Beverage Splash',
+                    prompt:
+                      'High-impact commercial citrus soda ad on warm ivory backdrop, giant vivid forest green block lettering behind an angled condensation-beaded green can with flying lemon slices, lime wedges, mint leaves, and a navy circular price badge',
+                  },
+                  {
+                    label: 'Fintech App & 3D Promo',
+                    prompt:
+                      'Modern fintech square ad on deep forest green, bold lime-green and white split headline, 3/4 angled smartphone mockup hero-cutout with floating 3D coins, neon pill CTA button and app store badges',
+                  },
+                  {
+                    label: 'Podcast Cover Art',
+                    prompt:
+                      'Playful 1:1 editorial podcast cover on textured periwinkle blue, arched retro serif title with soft white drop shadow, tracked host sub-line, dual smiling host portrait cutouts and floating paper-cut doodles',
+                  },
                   {
                     label: 'Tech Summit Launch Poster',
                     prompt:
@@ -334,16 +476,6 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     label: 'Afrobeats Concert Story',
                     prompt:
                       'High-energy Afrobeats live concert Instagram story, bold typography, warm neon orange highlights, ticket CTA',
-                  },
-                  {
-                    label: 'Luxury Real Estate Listing',
-                    prompt:
-                      'Minimalist editorial real estate flyer for luxury duplex in Abuja, price badge, clean feature list, schedule viewing CTA',
-                  },
-                  {
-                    label: 'SaaS Product Feature Banner',
-                    prompt:
-                      'Clean modern Stripe-style feature announcement banner, 60/40 layout, dark mode, high-contrast register button',
                   },
                 ].map((preset, idx) => (
                   <button
@@ -392,6 +524,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     <button
                       key={idx}
                       onClick={() => {
+                        if (!activeArtboard) {
+                          return;
+                        }
                         runAgenticRefine(
                           style.prompt,
                           activeArtboard.layers.map((l: any) => l.id)
@@ -443,24 +578,27 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
         {/* Quick Surgical Refinement Chips */}
         {isRefining && (
           <div className="bg-gradient-to-br from-brand-900/20 to-transparent border border-brand-500/20 rounded-2xl p-4 shadow-xl backdrop-blur-md">
-            <div className="flex items-center gap-2 mb-3">
-              <AgentIcons.Wand className="w-4 h-4 text-brand-400" />
-              <span className="text-[10px] font-medium text-brand-300 uppercase tracking-widest">
-                Quick Adjustments
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <AgentIcons.Wand className="w-4 h-4 text-brand-400" />
+                <span className="text-[10px] font-medium text-brand-300 uppercase tracking-widest">Quick Actions</span>
+              </div>
+              <span className="text-[10px] text-gray-400 truncate max-w-[140px]">
+                {selectedLayers.length === 1
+                  ? `${selectedLayers[0].name || selectedLayers[0].type}`
+                  : `${selectedLayers.length} layers`}
               </span>
             </div>
             <div className="flex flex-wrap gap-2">
-              {[
-                'Make headline 20% larger',
-                'Increase contrast & add scrim',
-                'Make colors more vibrant',
-                'Switch to clean dark mode',
-                'Add frosted glass container',
-                'Make it look like a die-cut sticker',
-              ].map((chip, idx) => (
+              {(selectedLayers[0]?.type === 'text'
+                ? ['Make text bigger', 'Make it bold', 'Center on canvas', 'Change color to gold', 'Make text smaller']
+                : selectedLayers[0]?.type === 'image'
+                  ? ['Remove background', 'Upscale image', 'Vectorize this', 'Center on canvas', '50% opacity']
+                  : ['Make bigger', 'Center on canvas', '50% opacity', 'Change color to gold', 'Delete selected']
+              ).map((chip, idx) => (
                 <button
                   key={idx}
-                  onClick={() => runAgenticRefine(chip, selectedLayerIds)}
+                  onClick={() => sendMessage(chip)}
                   className="px-3 py-1.5 bg-white/5 hover:bg-brand-500/20 border border-white/5 hover:border-brand-500/40 rounded-full text-[10px] font-medium text-gray-300 hover:text-white transition-all transform hover:-translate-y-0.5"
                 >
                   {chip}
@@ -473,7 +611,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
         {/* Chat History - Premium Feed Format */}
         {conversationHistory.length > 0 && (
           <div className="space-y-6 pt-2">
-            {conversationHistory.map((msg) => (
+            {conversationHistory.map((msg, idx) => (
               <div
                 key={msg.id}
                 className="flex gap-4 items-start animate-in fade-in slide-in-from-bottom-2 duration-500"
@@ -509,10 +647,37 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
 
                 {/* Message Content */}
                 <div className="flex-1 min-w-0 mt-0.5">
-                  <div className="text-[10px] font-bold text-gray-400 mb-1 flex items-center gap-2 uppercase tracking-widest">
-                    {msg.role === 'user' ? 'You' : 'Agent'}
+                  <div className="text-[10px] font-bold text-gray-400 mb-1 flex items-center justify-between gap-2 uppercase tracking-widest">
+                    <span className="flex items-center gap-2">
+                      <span>{msg.role === 'user' ? 'You' : 'Agent'}</span>
+                      {msg.needsClarification && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[9px] font-semibold text-amber-300 normal-case tracking-normal">
+                          Needs Input
+                        </span>
+                      )}
+                    </span>
+                    {msg.role === 'assistant' &&
+                      idx === conversationHistory.length - 1 &&
+                      hasLayers &&
+                      msg.didMutate !== false && (
+                        <button
+                          type="button"
+                          onClick={() => useStore.getState().undo()}
+                          className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[9px] font-semibold text-gray-300 hover:text-white normal-case tracking-normal transition-colors"
+                        >
+                          Undo
+                        </button>
+                      )}
                   </div>
                   <div className="text-[12px] text-gray-200 leading-relaxed whitespace-pre-wrap">{msg.content}</div>
+                  {msg.role === 'assistant' && idx === conversationHistory.length - 1 && (
+                    <ClarificationPicker
+                      quickReplies={msg.quickReplies}
+                      selectionMode={msg.selectionMode}
+                      needsClarification={msg.needsClarification}
+                      onSubmit={sendMessage}
+                    />
+                  )}
                 </div>
               </div>
             ))}
@@ -532,6 +697,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 </div>
               </div>
             )}
+            <div ref={chatEndRef} />
           </div>
         )}
 
@@ -666,17 +832,24 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
         )}
 
-        {agentStatus === 'done' && (
+        {(agentStatus === 'done' || agentVariants.length > 0) && (
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom duration-500">
             <div className="flex items-center justify-between">
-              <h3 className="text-[10px] font-black text-white uppercase tracking-[0.2em]">Curation Complete</h3>
+              <h3 className="text-[10px] font-black text-white uppercase tracking-[0.2em]">
+                {agentStatus === 'done' ? 'Curation Complete' : 'Streaming Live Drafts...'}
+              </h3>
               <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-500 text-[9px] font-black rounded border border-emerald-500/20">
                 {agentVariants.length} {agentVariants.length === 1 ? 'DIRECTION' : 'DIRECTIONS'}
               </span>
             </div>
             <div className="grid grid-cols-1 gap-6 pb-8" ref={scrollRef}>
               {agentVariants.map((v) => (
-                <VariantCard key={v.id} variant={v} onApply={applyAgentVariant} />
+                <VariantCard
+                  key={v.id}
+                  variant={v}
+                  onApply={applyAgentVariant}
+                  onBranchDirection={branchAgentVariantDirection}
+                />
               ))}
             </div>
           </div>
@@ -696,118 +869,20 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       </div>
 
       {/* Input Tray */}
-      <div className="p-4 border-t border-white/5 bg-surface-dark-3/80 backdrop-blur-xl space-y-3">
-        {/* Pre-populated Prompt Chips */}
-        {agentStatus === 'idle' && !input && (
-          <div className="flex gap-2 mb-1 overflow-x-auto no-scrollbar pb-1">
-            <button
-              onClick={() => setInput('A 5-slide pitch deck for Nova Africa AI')}
-              className="shrink-0 px-3 py-1.5 bg-white/5 hover:bg-purple-500/20 border border-white/10 rounded-full text-[10px] text-gray-300 hover:text-purple-300 transition-colors"
-            >
-              5-Slide Pitch Deck
-            </button>
-            <button
-              onClick={() => setInput('A minimalist Instagram Ad Campaign for a sneaker drop')}
-              className="shrink-0 px-3 py-1.5 bg-white/5 hover:bg-purple-500/20 border border-white/10 rounded-full text-[10px] text-gray-300 hover:text-purple-300 transition-colors"
-            >
-              Instagram Ad Campaign
-            </button>
-            <button
-              onClick={() => setInput('A cinematic event flyer for a Tech Summit')}
-              className="shrink-0 px-3 py-1.5 bg-white/5 hover:bg-purple-500/20 border border-white/10 rounded-full text-[10px] text-gray-300 hover:text-purple-300 transition-colors"
-            >
-              Tech Summit Flyer
-            </button>
-          </div>
-        )}
-
-        {/* Style Selector Section */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1.5">
-              Graphic Styles & 2026 Trends
-            </span>
-            {selectedStyleId && (
-              <button
-                onClick={() => setSelectedStyleId(null)}
-                className="text-[9px] font-bold text-gray-400 hover:text-red-400 transition-colors uppercase tracking-wider flex items-center gap-1"
-              >
-                <AgentIcons.Close className="w-2.5 h-2.5" /> Clear Style
-              </button>
-            )}
-          </div>
-
-          {/* Category Tabs */}
-          <div className="flex gap-1 overflow-x-auto custom-scrollbar pb-1 text-[10px] font-bold">
-            {[
-              { id: 'trends2026', label: '2026 Trends' },
-              { id: 'movements', label: 'Movements' },
-              { id: 'retroSubculture', label: 'Retro' },
-              { id: 'minimalDigital', label: 'Minimal' },
-              { id: 'all', label: 'All (25)' },
-            ].map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => setActiveCategory(cat.id as any)}
-                className={`px-2.5 py-1 rounded-lg shrink-0 transition-all ${
-                  activeCategory === cat.id
-                    ? 'bg-brand-600 text-white shadow-sm'
-                    : 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-gray-200'
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Horizontal Chips Bar */}
-          <div className="flex gap-1.5 overflow-x-auto custom-scrollbar pb-1.5 pt-0.5">
-            {GRAPHIC_DESIGN_STYLE_LIST.filter((s) => activeCategory === 'all' || s.category === activeCategory).map(
-              (style) => {
-                const isSelected = selectedStyleId === style.id;
-                return (
-                  <button
-                    key={style.id}
-                    onClick={() => setSelectedStyleId(isSelected ? null : style.id)}
-                    title={`${style.name} (${style.era}): ${style.tagline}`}
-                    className={`px-2.5 py-1.5 rounded-xl shrink-0 flex items-center gap-2 border text-[10px] font-bold transition-all ${
-                      isSelected
-                        ? 'bg-brand-600/30 border-brand-400 text-white shadow-md shadow-brand-500/20 scale-[1.02]'
-                        : 'bg-white/5 border-white/5 text-gray-300 hover:bg-white/10 hover:border-white/10'
-                    }`}
-                  >
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0 shadow-xs"
-                      style={{ backgroundColor: style.palette.primary }}
-                    />
-                    <span>{style.name}</span>
-                  </button>
-                );
-              }
-            )}
-          </div>
-
-          {/* Selected Style Indicator Pill */}
-          {selectedStyleId &&
-            (() => {
-              const activeMeta = GRAPHIC_DESIGN_STYLES[selectedStyleId];
-              if (!activeMeta) {
-                return null;
-              }
-              return (
-                <div className="flex items-center justify-between px-3 py-1.5 bg-brand-500/10 border border-brand-500/20 rounded-lg text-[10px]">
-                  <span className="text-brand-300 font-bold truncate">
-                    Locked: <span className="text-white">{activeMeta.name}</span> —{' '}
-                    <span className="text-gray-400 font-normal">{activeMeta.badge}</span>
-                  </span>
-                  <span className="text-[9px] font-mono text-brand-400 uppercase tracking-widest pl-2 shrink-0">
-                    {activeMeta.era}
-                  </span>
-                </div>
-              );
-            })()}
-        </div>
-        <div className="relative group p-1 bg-surface-dark-2 rounded-xl border border-white/10 shadow-2xl overflow-hidden focus-within:border-brand-500 transition-colors">
+      <div className="p-4 border-t border-white/10 bg-[#11111a]/95 backdrop-blur-xl space-y-2 shrink-0">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const file = e.dataTransfer.files?.[0];
+            if (file) {
+              handleReferenceUpload(file);
+            }
+          }}
+          className="relative group p-1 bg-surface-dark-2 rounded-xl border border-white/10 shadow-2xl overflow-hidden focus-within:border-brand-500 transition-colors"
+        >
           <input
             ref={fileInputRef}
             type="file"
@@ -832,14 +907,65 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 <div className="text-[10px] font-medium text-white truncate">
                   {styleReference.name || 'Visual Reference'}
                 </div>
-                <div className="text-[9px] text-brand-400">Remix Mode Active</div>
+                <div className="text-[9px] text-brand-400">
+                  {styleReference.analysisStatus === 'analyzing'
+                    ? 'Reverse-engineering layout...'
+                    : 'Remix Mode Active'}
+                </div>
               </div>
+              <button
+                type="button"
+                disabled={styleReference.analysisStatus === 'analyzing'}
+                onClick={() => {
+                  const hasExtracted =
+                    Boolean(styleReference.extracted?.textBlocks?.length) ||
+                    Boolean(styleReference.extracted?.subjectBox);
+                  if (hasExtracted) {
+                    sendMessage('clone reference to canvas');
+                  } else {
+                    runAgenticWorkflow(
+                      'Reconstruct this uploaded reference design into an editable multi-layer Kreathief canvas matching its layout zones, z-index occlusion, typography hierarchy, palette, and hero cutout.'
+                    );
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg bg-brand-500/20 hover:bg-brand-500/35 border border-brand-500/40 text-[9px] font-bold text-brand-200 hover:text-white transition-colors disabled:opacity-40 shrink-0"
+              >
+                Clone to Canvas
+              </button>
               <button
                 onClick={clearStyleReference}
                 className="p-1 text-gray-500 hover:text-white rounded-full hover:bg-white/10"
               >
                 <AgentIcons.Close className="w-3 h-3" />
               </button>
+            </div>
+          )}
+
+          {(isRefining || spatialPin) && (
+            <div className="px-3 pt-2 flex items-center gap-1.5 flex-wrap text-[10px]">
+              {isRefining && (
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-brand-500/15 border border-brand-500/30 text-brand-300 font-medium">
+                  <span className="w-1.5 h-1.5 rounded-full bg-brand-400" />
+                  Targeting:{' '}
+                  {selectedLayers.length === 1
+                    ? `${selectedLayers[0].name || selectedLayers[0].type} (${selectedLayers[0].type})`
+                    : `${selectedLayers.length} layers`}
+                </span>
+              )}
+              {spatialPin && (
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-medium">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  Pinned: ({Math.round(spatialPin.x)}, {Math.round(spatialPin.y)})
+                  <button
+                    type="button"
+                    onClick={clearSpatialPin}
+                    aria-label="Clear spatial pin"
+                    className="ml-0.5 text-emerald-300/70 hover:text-white"
+                  >
+                    x
+                  </button>
+                </span>
+              )}
             </div>
           )}
 
@@ -877,7 +1003,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               placeholder={
                 agentStatus === 'clarifying'
                   ? 'Type your answer, or tap an option above…'
-                  : "Describe what you want to create (e.g. 'A 5-slide pitch deck for Nova Africa AI')..."
+                  : 'Ask AI to design something, drop a reference flyer, or edit the canvas...'
               }
               className="w-full h-24 bg-transparent resize-none py-3 pr-3 text-sm text-white placeholder-gray-500 focus:outline-none custom-scrollbar"
               disabled={
@@ -888,42 +1014,59 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               }
             />
           </div>
-          <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5 px-1 pb-1">
-            <div className="flex gap-2">
-              <button
-                onClick={() => analyzeDesignEnhanced()}
-                disabled={isAnalyzing}
-                className="px-4 py-1.5 flex items-center gap-1.5 bg-white/5 hover:bg-white/10 rounded-full border border-white/10 text-[10px] font-medium text-gray-300 hover:text-white transition-colors disabled:opacity-40"
-              >
-                <AgentIcons.Check className="w-3 h-3" />
-                Critique
-              </button>
+          {input.trim().length > 0 && !isCanvasEditPreview(input) && agentStatus !== 'clarifying' && (
+            <div className="flex items-center gap-1.5 px-2 pb-1.5 overflow-x-auto no-scrollbar">
+              {[
+                {
+                  label: '+ 9:16 Story',
+                  snippet: '9:16 vertical WhatsApp Status format',
+                  test: /9:16|story|whatsapp/i,
+                },
+                { label: '+ 3D Type', snippet: 'bold 3D extruded display typography', test: /3d|extrud/i },
+                { label: '+ Split Layout', snippet: 'split-screen layout with structured info card', test: /split/i },
+                {
+                  label: '+ Offer/Salary Badge',
+                  snippet: 'prominent price/salary pill badge and contact footer',
+                  test: /badge|salary|price|offer/i,
+                },
+                { label: '+ Cutout Hero', snippet: 'isolated studio-lit hero subject cutout', test: /cutout|subject/i },
+              ]
+                .filter((chip) => !chip.test.test(input))
+                .map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={() => setInput((prev) => `${prev.trim().replace(/[,.]+$/, '')}, ${chip.snippet}`)}
+                    className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-brand-500/20 border border-white/10 hover:border-brand-400/50 text-[9px] font-semibold text-gray-300 hover:text-white whitespace-nowrap transition-colors shrink-0"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleSendChat}
-                disabled={!input.trim() || isAnalyzing}
-                aria-label="Send Chat Message"
-                className="px-4 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full text-[10px] font-medium text-gray-300 hover:text-white transition-colors disabled:opacity-30 disabled:grayscale flex items-center gap-1.5"
-              >
-                Chat
-              </button>
-              <button
-                onClick={handleStartWorkflow}
-                disabled={
-                  !input.trim() ||
-                  (agentStatus !== 'idle' &&
-                    agentStatus !== 'done' &&
-                    agentStatus !== 'error' &&
-                    agentStatus !== 'clarifying')
-                }
-                aria-label={agentStatus === 'clarifying' ? 'Answer the agent' : 'Start AI Design Workflow'}
-                className="px-4 py-1.5 bg-brand-500 hover:bg-brand-400 rounded-full flex items-center justify-center text-white shadow-[0_0_15px_rgba(168,85,247,0.4)] hover:shadow-[0_0_20px_rgba(168,85,247,0.6)] font-bold text-[10px] gap-1.5 transition-all disabled:opacity-30 disabled:grayscale"
-              >
-                Generate
-                <AgentIcons.Sparkles className="w-3 h-3" />
-              </button>
-            </div>
+          )}
+          <div className="flex items-center justify-between mt-1 pt-2 border-t border-white/5 px-2 pb-1">
+            <span className="text-[10px] text-gray-500">Press Enter to send</span>
+            <button
+              onClick={handleStartWorkflow}
+              disabled={
+                !input.trim() ||
+                (agentStatus !== 'idle' &&
+                  agentStatus !== 'done' &&
+                  agentStatus !== 'error' &&
+                  agentStatus !== 'clarifying')
+              }
+              aria-label={
+                agentStatus === 'clarifying'
+                  ? 'Answer the agent'
+                  : isCanvasEditPreview(input)
+                    ? 'Apply AI Canvas Edit'
+                    : 'Start AI Design Workflow'
+              }
+              className="px-4 py-1.5 bg-brand-500 hover:bg-brand-400 rounded-full flex items-center justify-center text-white shadow-[0_0_15px_rgba(168,85,247,0.4)] hover:shadow-[0_0_20px_rgba(168,85,247,0.6)] font-bold text-[10px] gap-1.5 transition-all disabled:opacity-30 disabled:grayscale"
+            >
+              {agentStatus === 'clarifying' ? 'Reply' : isCanvasEditPreview(input) ? 'Apply' : 'Send'}
+              <AgentIcons.Sparkles className="w-3 h-3" />
+            </button>
           </div>
         </div>
       </div>

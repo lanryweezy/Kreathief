@@ -118,7 +118,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 outline-none"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 outline-none"
       onClick={onClose}
     >
       <div

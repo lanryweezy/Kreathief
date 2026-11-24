@@ -1,6 +1,6 @@
 /**
  * System Clipboard & Cross-App Interoperability Bridge
- * 
+ *
  * Enables seamless copy & paste:
  * 1. Writes pure SVG markup to OS clipboard for instant pasting into Figma, Adobe Illustrator, and Sketch.
  * 2. Serializes exact Layer JSON state to localStorage for cross-tab pasting in Kreathief.
@@ -8,7 +8,7 @@
  */
 
 import { Layer, ShapeLayer, TextLayer, ImageLayer } from '../../types';
-import { cleanSvgMarkup } from '../../services/exportService';
+import { cleanSvgMarkup } from '../svgSanitize';
 import { log } from '../log';
 
 const CLIPBOARD_STORAGE_KEY = 'kreathief_system_clipboard_layer';
@@ -27,17 +27,13 @@ export function layerToSvgMarkup(layer: Layer): string {
     const shp = layer as ShapeLayer;
     const rx = shp.cornerRadius || 0;
     const fill = shp.color || '#3b82f6';
-    const strokeAttr = shp.stroke
-      ? `stroke="${shp.stroke.color}" stroke-width="${shp.stroke.width}"`
-      : '';
+    const strokeAttr = shp.stroke ? `stroke="${shp.stroke.color}" stroke-width="${shp.stroke.width}"` : '';
     innerContent = `<rect width="${w}" height="${h}" rx="${rx}" fill="${fill}" ${strokeAttr} />`;
   } else if (layer.type === 'circle') {
     const shp = layer as ShapeLayer;
     const r = Math.min(w, h) / 2;
     const fill = shp.color || '#3b82f6';
-    const strokeAttr = shp.stroke
-      ? `stroke="${shp.stroke.color}" stroke-width="${shp.stroke.width}"`
-      : '';
+    const strokeAttr = shp.stroke ? `stroke="${shp.stroke.color}" stroke-width="${shp.stroke.width}"` : '';
     innerContent = `<circle cx="${w / 2}" cy="${h / 2}" r="${r}" fill="${fill}" ${strokeAttr} />`;
   } else if (layer.type === 'text') {
     const txt = layer as TextLayer;
@@ -73,7 +69,7 @@ function escapeXml(unsafe: string): string {
         return '&gt;';
       case '&':
         return '&amp;';
-      case '\'':
+      case "'":
         return '&apos;';
       case '"':
         return '&quot;';

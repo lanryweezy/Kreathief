@@ -65,19 +65,23 @@ export const SelectionHandles = React.memo(({ layer, multi, onResize, onRotate, 
           {h('ne', '-top-1 -right-1 cursor-ne-resize')}
           {h('sw', '-bottom-1 -left-1 cursor-sw-resize')}
           {h('se', '-bottom-1 -right-1 cursor-se-resize')}
-          {layer.width > 24 && (
+          {layer.width > 12 && (
             <>
-              {h('n', '-top-1 left-1/2 -translate-x-1/2 cursor-ns-resize w-5 h-1.5 rounded-full')}
-              {h('s', '-bottom-1 left-1/2 -translate-x-1/2 cursor-ns-resize w-5 h-1.5 rounded-full')}
-              {h('w', 'top-1/2 -translate-y-1/2 -left-1 cursor-ew-resize w-1.5 h-5 rounded-full')}
-              {h('e', 'top-1/2 -translate-y-1/2 -right-1 cursor-ew-resize w-1.5 h-5 rounded-full')}
+              {h('n', '-top-1 left-1/2 -translate-x-1/2 cursor-ns-resize w-6 h-2 rounded-full z-20')}
+              {h('s', '-bottom-1 left-1/2 -translate-x-1/2 cursor-ns-resize w-6 h-2 rounded-full z-20')}
+            </>
+          )}
+          {(layer.height || 0) > 12 && (
+            <>
+              {h('w', 'top-1/2 -translate-y-1/2 -left-1 cursor-ew-resize w-2 h-6 rounded-full z-20')}
+              {h('e', 'top-1/2 -translate-y-1/2 -right-1 cursor-ew-resize w-2 h-6 rounded-full z-20')}
             </>
           )}
           <div
-            className="absolute -bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-auto z-50"
+            className="absolute -bottom-11 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-10"
             style={r}
           >
-            <div className="w-px h-4 bg-brand-600" />
+            <div className="w-px h-4 bg-brand-600 pointer-events-none" />
             <div
               onPointerDown={(e) => {
                 e.stopPropagation();
@@ -88,7 +92,7 @@ export const SelectionHandles = React.memo(({ layer, multi, onResize, onRotate, 
                 e.stopPropagation();
                 updateLayer(layer.id, { rotation: 0 });
               }}
-              className="w-5 h-5 bg-white border-[1.5px] border-brand-600 rounded-full cursor-grab hover:scale-110 transition-transform active:cursor-grabbing flex items-center justify-center"
+              className="w-5 h-5 bg-white border-[1.5px] border-brand-600 rounded-full cursor-grab hover:scale-110 transition-transform active:cursor-grabbing flex items-center justify-center pointer-events-auto"
               title="Rotate (double-click to reset)"
             >
               <svg width="10" height="10" viewBox="0 0 10 10" fill="none">

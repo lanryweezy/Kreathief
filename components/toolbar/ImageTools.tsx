@@ -7,6 +7,9 @@ import { Dropdown } from '../Dropdown';
 import { useStore } from '../../store/useStore';
 import { NavTab } from '../../types';
 import { useMagicActions } from '../../hooks/useMagicActions';
+import { regenerateSingleLayerAsset } from '../../services/aiDesignDirector';
+import { aiModelsService } from '../../services/aiModelsService';
+import { v4 as uuidv4 } from 'uuid';
 
 interface ImageToolsProps {
   layer: ImageLayer;
@@ -76,10 +79,118 @@ export const ImageTools = React.memo(
     const resizeButtonRef = useRef<HTMLButtonElement>(null);
     const mockupButtonRef = useRef<HTMLButtonElement>(null);
     const [showMockupQuickSelect, setShowMockupQuickSelect] = React.useState(false);
+    const [showMagicMenu, setShowMagicMenu] = React.useState(false);
+    const [magicFillPrompt, setMagicFillPrompt] = React.useState('');
+    const [isMagicFilling, setIsMagicFilling] = React.useState(false);
+    const magicButtonRef = useRef<HTMLButtonElement>(null);
+    const [showCutoutMenu, setShowCutoutMenu] = React.useState(false);
+    const [cutoutPrompt, setCutoutPrompt] = React.useState('');
+    const [isCuttingOut, setIsCuttingOut] = React.useState(false);
+    const cutoutButtonRef = useRef<HTMLButtonElement>(null);
     const [showPatchNodes, setShowPatchNodes] = React.useState(false);
+    const [isRerolling, setIsRerolling] = React.useState(false);
+    const [isDecomposing, setIsDecomposing] = React.useState(false);
     const patchNodesButtonRef = useRef<HTMLButtonElement>(null);
     const setActiveTab = useStore((state) => state.setActiveTab);
+    const addToast = useStore((state) => state.addToast);
     const { isProcessing, handleEraseObject, handleMagicExtract } = useMagicActions();
+
+    const handleDecomposeLayers = async () => {
+      if (isDecomposing || !layer.src) {
+        return;
+      }
+      setIsDecomposing(true);
+      try {
+        const layerUrls = await aiModelsService.decomposeImageIntoLayers(layer.src, 4);
+        if (layerUrls && layerUrls.length >= 2) {
+          const store = useStore.getState();
+          if (store.beginBatch) {
+            store.beginBatch();
+          }
+
+          const baseName = (layer.name || 'Image').replace(/\s*—\s*.*$/, '').trim();
+          const roleLabels = ['Inpainted Background', 'Midground Element', 'Hero Subject (RGBA)', 'Foreground Detail'];
+
+          handleUpdateLayer({
+            name: `${baseName} — ${roleLabels[0]}`,
+            src: layerUrls[0],
+            aiProvenance: {
+              ...layer.aiProvenance,
+              source: 'generated',
+              role: 'background',
+            },
+          });
+
+          const extraLayers: ImageLayer[] = layerUrls.slice(1).map((url, idx) => ({
+            ...layer,
+            id: `qwen_layer_${uuidv4().slice(0, 8)}`,
+            name: `${baseName} — ${roleLabels[idx + 1] || `RGBA Layer ${idx + 2}`}`,
+            src: url,
+            locked: false,
+            visible: true,
+            aiProvenance: {
+              source: 'generated',
+              prompt: layer.aiProvenance?.prompt || baseName,
+              role: idx === layerUrls.length - 2 ? 'hero-cutout' : 'vector-accent',
+            },
+          }));
+
+          const activeBoardId = store.activeArtboardId;
+          const updatedArtboards = store.artboards.map((board: any) => {
+            if (board.id !== activeBoardId) {
+              return board;
+            }
+            const origIdx = board.layers.findIndex((l: any) => l.id === layer.id);
+            if (origIdx === -1) {
+              return { ...board, layers: [...board.layers, ...extraLayers] };
+            }
+            const nextLayers = [...board.layers];
+            nextLayers.splice(origIdx + 1, 0, ...extraLayers);
+            return { ...board, layers: nextLayers };
+          });
+
+          useStore.setState({ artboards: updatedArtboards } as any);
+          if (store.endBatch) {
+            store.endBatch();
+          }
+
+          addToast?.(`Decomposed into ${layerUrls.length} independent RGBA layers via Qwen-Image-Layered!`, 'success');
+        } else {
+          addToast?.('Qwen-Image-Layered could not separate multiple layers for this image.', 'error');
+        }
+      } catch {
+        addToast?.('Failed to decompose image into layers.', 'error');
+      } finally {
+        setIsDecomposing(false);
+      }
+    };
+
+    const handleRerollAsset = async () => {
+      if (isRerolling) {
+        return;
+      }
+      setIsRerolling(true);
+      try {
+        const newUrl = await regenerateSingleLayerAsset(layer);
+        if (newUrl) {
+          handleUpdateLayer({
+            src: newUrl,
+            aiProvenance: {
+              ...layer.aiProvenance,
+              source: 'generated',
+              prompt: layer.aiProvenance?.prompt || layer.name,
+            },
+          });
+          addToast?.('AI layer asset re-rolled with a fresh variation!', 'success');
+        } else {
+          addToast?.('Could not generate a new variation right now.', 'error');
+        }
+      } catch {
+        addToast?.('Failed to re-roll AI asset.', 'error');
+      } finally {
+        setIsRerolling(false);
+      }
+    };
 
     const handleApplyMockup = () => {
       // Select the current image layer before opening mockup panel
@@ -113,15 +224,182 @@ export const ImageTools = React.memo(
             {!isPro && <Icons.Lock className="w-2.5 h-2.5 text-amber-400 ml-0.5" />}
           </button>
 
+          <div className="relative">
+            <button
+              ref={cutoutButtonRef}
+              type="button"
+              onClick={() => setShowCutoutMenu(!showCutoutMenu)}
+              aria-expanded={showCutoutMenu}
+              title="Match an object by description and cut it out as a transparent layer"
+              className={`${pillBase} ${showCutoutMenu ? pillActive : pillIdle}`}
+            >
+              <Icons.Target className={`w-3.5 h-3.5 ${showCutoutMenu ? 'text-white' : 'text-emerald-400'}`} />
+              <span>Object Cutout</span>
+              <Icons.ChevronDown className="w-3 h-3 opacity-60" />
+            </button>
+            <Dropdown
+              anchorRef={cutoutButtonRef}
+              isOpen={showCutoutMenu}
+              onClose={() => setShowCutoutMenu(false)}
+              align="left"
+            >
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!cutoutPrompt.trim() || isCuttingOut) {
+                    return;
+                  }
+                  setIsCuttingOut(true);
+                  try {
+                    await useStore.getState().cutoutObject(layer.id, cutoutPrompt.trim());
+                    setCutoutPrompt('');
+                    setShowCutoutMenu(false);
+                  } finally {
+                    setIsCuttingOut(false);
+                  }
+                }}
+                className="w-64 p-3 bg-surface-dark-3 border border-white/10 rounded-xl shadow-2xl space-y-2"
+              >
+                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block">
+                  Match & Cut Out Object
+                </span>
+                <p className="text-[10px] text-gray-400 leading-relaxed">
+                  Describe the object to extract (e.g. "red sneaker", "sunglasses", "person on the left").
+                </p>
+                <input
+                  type="text"
+                  value={cutoutPrompt}
+                  onChange={(e) => setCutoutPrompt(e.target.value)}
+                  placeholder="Object to match & cut out..."
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-black/30 border border-white/10 focus:border-emerald-500 text-xs text-white placeholder-gray-500 outline-none"
+                  autoFocus
+                />
+                <button
+                  type="submit"
+                  disabled={!cutoutPrompt.trim() || isCuttingOut}
+                  className="w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold disabled:opacity-40 transition-colors"
+                >
+                  {isCuttingOut ? 'Cutting out...' : 'Match & Cut Out'}
+                </button>
+              </form>
+            </Dropdown>
+          </div>
+
           <button
             type="button"
-            onClick={() => setActiveTab(NavTab.MAGIC_IMAGE)}
-            title="Magic Image AI (Generative Fill, Upscale)"
-            className={`${pillBase} ${pillIdle}`}
+            onClick={handleRerollAsset}
+            disabled={isRerolling}
+            title={
+              layer.aiProvenance?.prompt
+                ? `Re-Roll AI Layer (${layer.aiProvenance.role || 'asset'}): "${layer.aiProvenance.prompt.slice(0, 60)}"`
+                : 'Re-Roll AI Layer Variation'
+            }
+            className={`${pillBase} ${pillIdle} disabled:opacity-50`}
           >
-            <Icons.Sparkles className="w-3.5 h-3.5 text-purple-400" />
-            <span>Magic AI</span>
+            <Icons.RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${isRerolling ? 'animate-spin' : ''}`} />
+            <span>{isRerolling ? 'Re-Rolling...' : 'Re-Roll AI'}</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleDecomposeLayers}
+            disabled={isDecomposing}
+            title="Qwen-Image-Layered: Decompose this image into 4 standalone RGBA transparent layers (Inpainted Background + Midground + Hero Cutout + Foreground)"
+            className={`${pillBase} ${pillIdle} disabled:opacity-50`}
+          >
+            {isDecomposing ? (
+              <Icons.RefreshCw className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
+            ) : (
+              <Icons.Layers className="w-3.5 h-3.5 text-cyan-400" />
+            )}
+            <span>{isDecomposing ? 'Layering...' : 'Layer Image'}</span>
+          </button>
+
+          <div className="relative">
+            <button
+              ref={magicButtonRef}
+              type="button"
+              onClick={() => setShowMagicMenu(!showMagicMenu)}
+              aria-expanded={showMagicMenu}
+              title="Image AI Tools (Upscale, Expand, Generative Fill)"
+              className={`${pillBase} ${showMagicMenu ? pillActive : pillIdle}`}
+            >
+              <Icons.Sparkles className={`w-3.5 h-3.5 ${showMagicMenu ? 'text-white' : 'text-purple-400'}`} />
+              <span>Magic AI</span>
+              <Icons.ChevronDown className="w-3 h-3 opacity-60" />
+            </button>
+            <Dropdown
+              anchorRef={magicButtonRef}
+              isOpen={showMagicMenu}
+              onClose={() => setShowMagicMenu(false)}
+              align="left"
+            >
+              <div className="w-64 p-3 bg-surface-dark-3 border border-white/10 rounded-xl shadow-2xl space-y-2.5">
+                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block">
+                  Image AI Actions
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      useStore.getState().onUpscale(layer.id);
+                      setShowMagicMenu(false);
+                    }}
+                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-brand-600/20 border border-white/10 hover:border-brand-500/40 text-left transition-all"
+                  >
+                    <span className="text-[11px] font-bold text-white block">Upscale 4x</span>
+                    <span className="text-[9px] text-gray-400">Crisp high-res</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      useStore.getState().onMagicExpand(layer.id);
+                      setShowMagicMenu(false);
+                    }}
+                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-brand-600/20 border border-white/10 hover:border-brand-500/40 text-left transition-all"
+                  >
+                    <span className="text-[11px] font-bold text-white block">AI Expand</span>
+                    <span className="text-[9px] text-gray-400">Outpaint edges</span>
+                  </button>
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!magicFillPrompt.trim() || isMagicFilling) {
+                      return;
+                    }
+                    setIsMagicFilling(true);
+                    try {
+                      await useStore.getState().onRemix(layer.id, magicFillPrompt.trim());
+                      addToast?.('Generative Fill applied', 'success');
+                      setMagicFillPrompt('');
+                      setShowMagicMenu(false);
+                    } catch (err: any) {
+                      addToast?.(err?.message || 'Generative Fill failed', 'error');
+                    } finally {
+                      setIsMagicFilling(false);
+                    }
+                  }}
+                  className="pt-2 border-t border-white/10 space-y-1.5"
+                >
+                  <input
+                    type="text"
+                    value={magicFillPrompt}
+                    onChange={(e) => setMagicFillPrompt(e.target.value)}
+                    placeholder="Generative fill / remix prompt..."
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-black/30 border border-white/10 focus:border-brand-500 text-xs text-white placeholder-gray-500 outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!magicFillPrompt.trim() || isMagicFilling}
+                    className="w-full py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-bold disabled:opacity-40 transition-colors"
+                  >
+                    {isMagicFilling ? 'Applying...' : 'Apply Generative Fill'}
+                  </button>
+                </form>
+              </div>
+            </Dropdown>
+          </div>
 
           <button
             type="button"
@@ -143,6 +421,17 @@ export const ImageTools = React.memo(
           >
             <Icons.Brush className={`w-3.5 h-3.5 ${isLassoMode ? 'text-white' : 'text-gray-400'}`} />
             <span>Lasso</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRefineBrushMode(refineBrushMode === 'none' ? 'erase' : 'none')}
+            aria-pressed={refineBrushMode !== 'none'}
+            title="Manual Cleanup Brush (Erase / Restore parts of image)"
+            className={`${pillBase} ${refineBrushMode !== 'none' ? pillActive : pillIdle}`}
+          >
+            <Icons.Eraser className={`w-3.5 h-3.5 ${refineBrushMode !== 'none' ? 'text-white' : 'text-rose-400'}`} />
+            <span>Clean Up</span>
           </button>
 
           <button
@@ -249,7 +538,7 @@ export const ImageTools = React.memo(
           </>
         )}
 
-        {isLassoMode && (
+        {(isLassoMode || refineBrushMode !== 'none') && (
           <>
             <Divider />
             <div className="flex bg-surface-dark-4 rounded-lg border-2 border-indigo-500/50 p-0.5 gap-0.5 shadow-lg shadow-indigo-900/20 animate-slideIn">
@@ -295,6 +584,15 @@ export const ImageTools = React.memo(
                 className="w-20 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-indigo-500"
               />
               <span className="text-[9px] text-indigo-400 font-mono w-6">{refineBrushSize}</span>
+              {refineBrushMode !== 'none' && (
+                <button
+                  type="button"
+                  onClick={() => setRefineBrushMode('none')}
+                  className="ml-1 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition-colors"
+                >
+                  Done
+                </button>
+              )}
             </div>
 
             <Divider />

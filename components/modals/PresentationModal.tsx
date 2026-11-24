@@ -110,7 +110,13 @@ export const PresentationModal: React.FC = () => {
   }
 
   return (
-    <div className="fixed inset-0 z-[2000] bg-black/95 text-white flex flex-col select-none" onClick={onClose}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Presentation Mode"
+      className="fixed inset-0 z-overlay bg-black/95 text-white flex flex-col select-none"
+      onClick={onClose}
+    >
       {/* Top Bar */}
       <div className="flex items-center justify-between px-6 py-3.5 border-b border-white/10 bg-surface-dark-2/80 backdrop-blur-md">
         <div className="flex items-center gap-3">

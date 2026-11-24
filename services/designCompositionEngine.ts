@@ -9,6 +9,8 @@ import { Layer, Gradient } from '../types';
 import { ArtboardDesignResult } from './aiDesignDirector';
 import { resolveHeroPhoto } from './visualAssetDirector';
 import { estimateTextDimensions } from '../utils/designPolish';
+import { rankStylesForPrompt } from './designStyleDatabase';
+import { measureAndFitTextBlock } from './typographyFittingEngine';
 import { v4 as uuidv4 } from 'uuid';
 
 export interface CompositionOptions {
@@ -21,18 +23,18 @@ export interface CompositionOptions {
 
 // Context-aware specs for card templates (replaces generic hardcoded text)
 export const ARCHETYPE_SPECS: Record<string, string> = {
-  food: '★ 4.9 Rating · Authentic Naija Recipe · Fresh & Hot Daily',
-  event: '★ Live Performance · VIP Passes Available · Doors Open 6PM',
-  fitness: '★ High-Intensity Training · Certified Elite Coaches · 24/7 Access',
-  saas: '★ 99.99% Uptime SLA · Enterprise Security · Real-time Analytics',
-  fashion: '★ Limited Edition Drop · Premium Quality Fabric · Global Delivery',
-  cyberpunk: '★ Tokyo Neo-Noir Streetwear · Limited Edition · 100% Cotton',
-  luxury: '★ Handcrafted Masterpiece · Rare Ingredients · Artisanal Edition',
-  africanMarket: '★ 100% Authentic Lagos Flavors · Premium Recipe · Served Fresh',
-  education: '★ Industry-Accredited Curriculum · Hands-On Projects · Mentorship',
-  realEstate: '★ Prime Metropolitan Location · Architectural Excellence · Private Tour',
-  ecommerce: '★ Verified Customer Favorite · Fast Global Shipping · 30-Day Guarantee',
-  editorial: '★ Curated Exhibition · Limited Edition Catalogue · Exclusive Access',
+  food: '4.9 RATING // AUTHENTIC HERITAGE RECIPE // SERVED FRESH DAILY',
+  event: 'LIVE PRODUCTION // VIP ACCESS AVAILABLE // DOORS OPEN 6PM',
+  fitness: 'ELITE CONDITIONING // CERTIFIED PERFORMANCE COACHES // 24/7 ACCESS',
+  saas: '99.99% UPTIME SLA // ENTERPRISE SECURITY // SUB-SECOND ANALYTICS',
+  fashion: 'LIMITED ARCHIVE DROP // HEAVYWEIGHT ATELIER FABRIC // GLOBAL DISPATCH',
+  cyberpunk: 'TOKYO NEO-NOIR EDITION // NUMBERED ARCHIVE // HEAVYWEIGHT COTTON',
+  luxury: 'HANDCRAFTED MASTERPIECE // RARE PROVENANCE // ARTISANAL EDITION',
+  africanMarket: 'AUTHENTIC LAGOS HERITAGE // SIGNATURE CRAFT // SERVED FRESH',
+  education: 'ACCREDITED FELLOWSHIP // HANDS-ON STUDIO LABS // 1-ON-1 MENTORSHIP',
+  realEstate: 'ARCHITECTURAL SANCTUARY // PANORAMIC VISTAS // PRIVATE VIEWING',
+  ecommerce: 'VERIFIED TOP RATED // EXPRESS GLOBAL DISPATCH // 30-DAY GUARANTEE',
+  editorial: 'CURATED MONOGRAPH // LIMITED ARCHIVE // EXCLUSIVE EXHIBITION',
 };
 
 // Context-aware subheads
@@ -52,7 +54,10 @@ export const ARCHETYPE_SUBHEADS: Record<string, string> = {
 };
 
 // Color palettes for composition styling
-const ARCHETYPE_PALETTES: Record<string, { primary: string; accent: string; bgDark: string; bgLight: string; textMuted: string }> = {
+const ARCHETYPE_PALETTES: Record<
+  string,
+  { primary: string; accent: string; bgDark: string; bgLight: string; textMuted: string }
+> = {
   fitness: { primary: '#ff3344', accent: '#a3ff12', bgDark: '#0b0b14', bgLight: '#181829', textMuted: '#94a3b8' },
   realEstate: { primary: '#c8a87c', accent: '#3b82f6', bgDark: '#1a3c34', bgLight: '#f5f0eb', textMuted: '#a3b899' },
   fashion: { primary: '#ffffff', accent: '#ff2d55', bgDark: '#09090b', bgLight: '#18181b', textMuted: '#71717a' },
@@ -67,44 +72,353 @@ const ARCHETYPE_PALETTES: Record<string, { primary: string; accent: string; bgDa
   editorial: { primary: '#ffffff', accent: '#000000', bgDark: '#111111', bgLight: '#f4f4f5', textMuted: '#71717a' },
 };
 
-/** Derives dynamic, prompt-tailored harmonious palettes to avoid repetitive archetype colors. */
+function parseHexRgb(hex: string): { r: number; g: number; b: number } | null {
+  const clean = String(hex || '')
+    .trim()
+    .replace(/^#/, '');
+  if (clean.length === 3) {
+    return {
+      r: parseInt(clean[0] + clean[0], 16),
+      g: parseInt(clean[1] + clean[1], 16),
+      b: parseInt(clean[2] + clean[2], 16),
+    };
+  }
+  if (clean.length === 6) {
+    return {
+      r: parseInt(clean.slice(0, 2), 16),
+      g: parseInt(clean.slice(2, 4), 16),
+      b: parseInt(clean.slice(4, 6), 16),
+    };
+  }
+  return null;
+}
+
+export function getHexRelativeLuminance(hex: string): number {
+  const rgb = parseHexRgb(hex);
+  if (!rgb || Number.isNaN(rgb.r)) {
+    return 0.05;
+  }
+  const toLinear = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
+}
+
+export function getHexContrastRatio(hexA: string, hexB: string): number {
+  const lumA = getHexRelativeLuminance(hexA);
+  const lumB = getHexRelativeLuminance(hexB);
+  const brightest = Math.max(lumA, lumB);
+  const darkest = Math.min(lumA, lumB);
+  return (brightest + 0.05) / (darkest + 0.05);
+}
+
+export function pickHighContrastText(bgHex: string): string {
+  return getHexRelativeLuminance(bgHex) > 0.34 ? '#090a0f' : '#ffffff';
+}
+
+export function ensureReadableColorOnBg(
+  candidateHex: string,
+  bgHex: string,
+  fallbackOnDark = '#e2e8f0',
+  fallbackOnLight = '#1e293b',
+  minRatio = 4.5
+): string {
+  if (getHexContrastRatio(candidateHex, bgHex) >= minRatio) {
+    return candidateHex;
+  }
+  return getHexRelativeLuminance(bgHex) > 0.34 ? fallbackOnLight : fallbackOnDark;
+}
+
+export interface ContextualPalette {
+  primary: string;
+  accent: string;
+  bgDark: string;
+  bgLight: string;
+  textPrimary: string;
+  textMuted: string;
+  eyebrowColor: string;
+  ctaBg: string;
+  ctaText: string;
+}
+
+/** Derives dynamic, prompt-tailored harmonious palettes with guaranteed WCAG contrast. */
 function deriveContextualPalette(
   prompt: string,
   archetype: string,
   brandKit?: import('../types').BrandKit | null
-): { primary: string; accent: string; bgDark: string; bgLight: string; textMuted: string } {
-  if (brandKit) {
-    const pal = ARCHETYPE_PALETTES[archetype] || ARCHETYPE_PALETTES.editorial;
-    return {
-      primary: brandKit.colors[2] || brandKit.colors[0] || pal.primary,
-      accent: brandKit.colors[1] || pal.accent,
-      bgDark: brandKit.colors[0] || pal.bgDark,
-      bgLight: brandKit.colors[3] || pal.bgLight,
-      textMuted: brandKit.colors[1] || pal.textMuted,
-    };
+): ContextualPalette {
+  const pal = ARCHETYPE_PALETTES[archetype] || ARCHETYPE_PALETTES.editorial;
+  let rawPrimary = pal.primary;
+  let rawAccent = pal.accent;
+  let rawBg = pal.bgDark;
+  let rawBgLight = pal.bgLight;
+  let rawMuted = pal.textMuted;
+
+  if (brandKit && brandKit.colors?.length) {
+    rawPrimary = brandKit.colors[2] || brandKit.colors[0] || pal.primary;
+    rawAccent = brandKit.colors[1] || pal.accent;
+    rawBg = brandKit.colors[0] || pal.bgDark;
+    rawBgLight = brandKit.colors[3] || pal.bgLight;
+    rawMuted = brandKit.colors[1] || pal.textMuted;
+  } else {
+    const topStyle = rankStylesForPrompt(prompt, 1)[0];
+    if (topStyle) {
+      rawPrimary = topStyle.palette.primary;
+      rawAccent = topStyle.palette.accent;
+      rawBg = topStyle.palette.background;
+      rawBgLight = topStyle.palette.surface;
+      rawMuted = topStyle.palette.secondary || pal.textMuted;
+    }
   }
 
-  const pLower = (prompt || '').toLowerCase();
-  if (pLower.includes('watch') || pLower.includes('horology') || pLower.includes('tourbillon') || pLower.includes('luxury') || pLower.includes('gold') || pLower.includes('fragrance') || pLower.includes('perfume')) {
-    return { primary: '#d4af37', accent: '#f5ecd7', bgDark: '#0a0805', bgLight: '#18140c', textMuted: '#a89878' };
+  const textPrimary = pickHighContrastText(rawBg);
+  const textMuted = ensureReadableColorOnBg(rawMuted, rawBg, '#cbd5e1', '#334155', 4.8);
+  const eyebrowColor = ensureReadableColorOnBg(rawAccent, rawBg, '#38bdf8', '#0f172a', 4.5);
+
+  // Ensure CTA button background stands out against the canvas background
+  let ctaBg = rawPrimary;
+  if (getHexContrastRatio(ctaBg, rawBg) < 2.6) {
+    ctaBg = getHexContrastRatio(rawAccent, rawBg) >= 2.6 ? rawAccent : textPrimary;
   }
-  if (pLower.includes('afrobeats') || pLower.includes('lagos') || pLower.includes('african') || pLower.includes('festival') || pLower.includes('concert')) {
-    return { primary: '#f59e0b', accent: '#10b981', bgDark: '#0c0714', bgLight: '#1b1228', textMuted: '#fbbf24' };
-  }
-  if (pLower.includes('coffee') || pLower.includes('cafe') || pLower.includes('bakery') || pLower.includes('roast') || pLower.includes('jollof') || pLower.includes('suya') || pLower.includes('grill')) {
-    return { primary: '#ea580c', accent: '#f59e0b', bgDark: '#140803', bgLight: '#261208', textMuted: '#d4956a' };
-  }
-  if (pLower.includes('crypto') || pLower.includes('fintech') || pLower.includes('bank') || pLower.includes('invest') || pLower.includes('analytics')) {
-    return { primary: '#38bdf8', accent: '#10b981', bgDark: '#070d18', bgLight: '#0f1c30', textMuted: '#94a3b8' };
-  }
-  if (pLower.includes('matcha') || pLower.includes('green') || pLower.includes('eco') || pLower.includes('nature') || pLower.includes('organic')) {
-    return { primary: '#10b981', accent: '#84cc16', bgDark: '#051b11', bgLight: '#0c2e1f', textMuted: '#6ee7b7' };
-  }
-  if (pLower.includes('cyber') || pLower.includes('neon') || pLower.includes('synthwave')) {
-    return { primary: '#00f0ff', accent: '#ff007f', bgDark: '#080811', bgLight: '#141424', textMuted: '#94a3b8' };
+  const ctaText = pickHighContrastText(ctaBg);
+
+  return {
+    primary: rawPrimary,
+    accent: rawAccent,
+    bgDark: rawBg,
+    bgLight: rawBgLight,
+    textPrimary,
+    textMuted,
+    eyebrowColor,
+    ctaBg,
+    ctaText,
+  };
+}
+
+/**
+ * Synthesizes a sharp, context-specific eyebrow tag from the brief (location, time,
+ * edition, or craft domain) so generic labels like "// SAAS ARCHIVE" or "REALESTATE" never appear.
+ */
+export function synthesizeContextualEyebrow(prompt: string, archetype: string): string {
+  const raw = String(prompt || '').trim();
+  const segments: string[] = [];
+
+  const limitedMatch = raw.match(/\b(\d+\s+(?:numbered\s+)?(?:pieces|jars|units|bottles|editions|seats|tickets))\b/i);
+  if (limitedMatch) {
+    segments.push(limitedMatch[1].toUpperCase());
   }
 
-  return ARCHETYPE_PALETTES[archetype] || ARCHETYPE_PALETTES.editorial;
+  const timeMatch = raw.match(
+    /\b(doors\s+\d{1,2}:\d{2}|(?:this\s+)?(?:friday|saturday|sunday|monday|october|november|december)(?:\s+at\s+\d{1,2}\s*(?:am|pm))?)\b/i
+  );
+  if (timeMatch) {
+    segments.push(timeMatch[1].toUpperCase());
+  }
+
+  const locationMatch = raw.match(/\b(?:in|at)\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){0,2})\b/);
+  if (locationMatch) {
+    segments.push(locationMatch[1].toUpperCase());
+  }
+
+  if (segments.length >= 2) {
+    return `// ${segments.slice(0, 2).join(' · ')}`;
+  }
+  if (segments.length === 1) {
+    const topStyle = rankStylesForPrompt(prompt, 1)[0];
+    const moodTag = topStyle?.mood?.[0]?.toUpperCase() || 'CURATED EDITION';
+    return `// ${segments[0]} · ${moodTag}`;
+  }
+
+  const topStyle = rankStylesForPrompt(prompt, 1)[0];
+  if (topStyle) {
+    return `// ${topStyle.name.toUpperCase()} · ${topStyle.era.toUpperCase()}`;
+  }
+  return `// ${archetype.toUpperCase()} EDITION`;
+}
+
+/**
+ * Synthesizes a brief-specific call-to-action button label.
+ */
+export function synthesizeContextualCta(prompt: string, archetype: string): string {
+  const lower = String(prompt || '').toLowerCase();
+  if (/\b(engineer|hiring|recruitment|role|apply|career|architect|fellowship)\b/.test(lower)) {
+    return 'APPLY FOR ROLE →';
+  }
+  if (/\b(doors|tickets|night|concert|festival|club|techno|live|show|premiere|symphony)\b/.test(lower)) {
+    return 'SECURE TICKETS →';
+  }
+  if (/\b(jars|drop|batch|hoodie|capsule|pre-order|group buy|bottles)\b/.test(lower)) {
+    return 'CLAIM ALLOCATION →';
+  }
+  if (/\b(watch|chronometer|numbered|pieces|luxury|atelier|parfum|extrait|bespoke)\b/.test(lower)) {
+    return 'RESERVE PIECE →';
+  }
+  if (archetype === 'event') {
+    return 'SECURE ACCESS →';
+  }
+  if (archetype === 'food') {
+    return 'ORDER BATCH →';
+  }
+  return 'EXPLORE EDITION →';
+}
+
+/**
+ * Synthesizes a context-specific supporting subheadline directly from the user's brief
+ * rather than defaulting to a static archetype sentence whenever the prompt contains
+ * real context, objectives, or audience details.
+ */
+export function synthesizeContextualSubhead(prompt: string, headline: string, archetype: string): string {
+  const raw = (prompt || '')
+    .replace(/^Design brief[^:]*:\s*/i, '')
+    .split(/\.\s*(?:Composed for|Explore 3)/i)[0]
+    .trim();
+
+  const words = raw.split(/\s+/).filter(Boolean);
+  if (words.length >= 6) {
+    // Strip deliverable framing ("Launch poster for", "Recruitment poster for", etc.) and quoted title
+    let cleaned = raw
+      .replace(/^(?:please\s+)?(?:create|make|design|generate|build|draft)\s+(?:a|an|the)?\s*/i, '')
+      .replace(
+        /^[a-z0-9\s&-]{0,42}?\b(?:poster|flyer|banner|post|ad|campaign|cover|card|graphic)\s+(?:for|about|of|featuring)\s+/i,
+        ''
+      )
+      .replace(/["'][^"']{2,50}["']\s*/g, '')
+      .replace(/^[—–\-:,.\s]+/, '')
+      .trim();
+
+    if (cleaned.length < 18) {
+      cleaned = raw
+        .replace(/["'][^"']{2,50}["']\s*/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    if (cleaned.length >= 18 && cleaned.toUpperCase() !== headline.toUpperCase()) {
+      const sentence = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+      return sentence.length <= 125
+        ? sentence.endsWith('.')
+          ? sentence
+          : `${sentence}.`
+        : `${sentence.slice(0, 122).trim()}...`;
+    }
+  }
+
+  return ARCHETYPE_SUBHEADS[archetype] || ARCHETYPE_SUBHEADS.editorial;
+}
+
+/**
+ * Synthesizes a contextual specification / metadata strip rooted in the prompt's own
+ * salient terms rather than a static canned string.
+ */
+export function synthesizeContextualSpecStrip(prompt: string, archetype: string): string {
+  const stopWords = new Set([
+    'design',
+    'brief',
+    'from',
+    'user',
+    'request',
+    'create',
+    'make',
+    'generate',
+    'poster',
+    'flyer',
+    'banner',
+    'post',
+    'with',
+    'that',
+    'this',
+    'have',
+    'will',
+    'your',
+    'their',
+    'wants',
+    'need',
+    'needs',
+    'should',
+    'into',
+    'about',
+    'for',
+    'and',
+    'the',
+  ]);
+  const tokens = (prompt || '')
+    .replace(/[^a-zA-Z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !stopWords.has(w.toLowerCase()));
+
+  const unique = Array.from(new Set(tokens.map((t) => t.toUpperCase()))).slice(0, 3);
+  if (unique.length >= 2) {
+    return `${unique.join(' // ')} // VERIFIED EDITION`;
+  }
+  return ARCHETYPE_SPECS[archetype] || ARCHETYPE_SPECS.editorial;
+}
+
+const ARCHETYPE_DEFAULT_HEADLINES: Record<string, string> = {
+  food: 'SIGNATURE HERITAGE KITCHEN',
+  event: 'LIVE SOUND EXPERIENCE',
+  fitness: 'BUILT WITHOUT COMPROMISE',
+  saas: 'INTELLIGENCE AT SCALE',
+  fashion: 'NEW SEASON ARCHIVE',
+  cyberpunk: 'NEO-NOIR PROTOCOL',
+  luxury: 'OBSESSION IN EVERY DETAIL',
+  africanMarket: 'LAGOS CREATIVE VANGUARD',
+  education: 'MASTER THE FUTURE CRAFT',
+  realEstate: 'ARCHITECTURAL SANCTUARY',
+  ecommerce: 'ENGINEERED FOR THE ELITE',
+  editorial: 'THE NEW VISUAL STANDARD',
+};
+
+/**
+ * Distills a user prompt into a clean, agency-grade 2-5 word headline so raw prompt
+ * meta-instructions ("Design brief...", "Create a poster for...") never appear on canvas.
+ */
+export function synthesizeEditorialHeadline(prompt: string, archetype: string): string {
+  const raw = (prompt || '').trim();
+  if (!raw) {
+    return ARCHETYPE_DEFAULT_HEADLINES[archetype] || 'THE NEW VISUAL STANDARD';
+  }
+
+  // 1. Honor explicit quoted copy if present
+  const quoted = raw.match(/["']([^"']{3,48})["']/);
+  if (quoted && quoted[1]) {
+    return quoted[1].trim().toUpperCase();
+  }
+
+  // 2. Honor explicit "Headline: ..." from structured brief
+  const hlMatch = raw.match(/Headline:\s*([^.\n]{3,48})/i);
+  if (hlMatch && hlMatch[1] && !/write a creative headline|minimal text/i.test(hlMatch[1])) {
+    return hlMatch[1].trim().toUpperCase();
+  }
+
+  // 3. Strip prompt engineering boilerplate & meta verbs
+  const cleaned = raw
+    .replace(/^Design brief[^:]*:\s*/i, '')
+    .split(/\.\s*(?:Deliverable|Visual Direction|Headline|Target Audience|Tone|CTA|Composed for|Explore 3)/i)[0]
+    .replace(/\bstyle:\s*[a-z0-9_-]+\s*(?:movement)?/gi, '')
+    .replace(
+      /^(?:please\s+)?(?:create|make|design|generate|build|draft|give me)\s+(?:a|an|the)?\s*(?:minimalist|cinematic|modern|bold|luxury|vibrant|clean|professional|high-end|editorial|stunning)?\s*(?:instagram|social media|facebook|linkedin|tiktok|youtube|event|promotional|marketing|advertising|brand|job|hiring|recruitment)?\s*(?:ad|advertisement|campaign|poster|flyer|banner|post|cover|card|thumbnail|story|header|graphic|design|template|slide|pitch deck)?\s*(?:for|about|of|featuring|promoting|to promote)?\s*(?:a|an|the|my|our)?\s*/i,
+      ''
+    )
+    .replace(
+      /^(?:a|an|the)\s+(?:minimalist|cinematic|modern|bold|luxury|vibrant|clean)?\s*(?:instagram|social media|event|promotional|marketing)?\s*(?:ad|campaign|poster|flyer|banner|post|pitch deck)\s+(?:for|about|of)\s+(?:a|an|the|my|our)?\s*/i,
+      ''
+    )
+    .trim();
+
+  const words = cleaned
+    .replace(/[^a-zA-Z0-9\s&-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 1);
+
+  if (words.length >= 1 && words.length <= 5) {
+    return words.join(' ').toUpperCase();
+  }
+  if (words.length > 5) {
+    return words.slice(0, 4).join(' ').toUpperCase();
+  }
+
+  return ARCHETYPE_DEFAULT_HEADLINES[archetype] || 'THE NEW VISUAL STANDARD';
 }
 
 /**
@@ -114,14 +428,18 @@ function deriveContextualPalette(
  */
 export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDesignResult {
   const { width, height, prompt, archetype, brandKit } = opts;
-  
-  let pal = deriveContextualPalette(prompt, archetype, brandKit);
-  let fontHeading = 'Outfit';
+
+  const pal = deriveContextualPalette(prompt, archetype, brandKit);
+  let fontHeading = 'Kreathief023';
   let fontBody = 'Inter';
 
   if (brandKit) {
-    if (brandKit.fonts.length > 0) fontHeading = brandKit.fonts[0];
-    if (brandKit.fonts.length > 1) fontBody = brandKit.fonts[1];
+    if (brandKit.fonts.length > 0) {
+      fontHeading = brandKit.fonts[0];
+    }
+    if (brandKit.fonts.length > 1) {
+      fontBody = brandKit.fonts[1];
+    }
   }
 
   const photo = resolveHeroPhoto(archetype, prompt);
@@ -204,22 +522,82 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
 
     // 5. Hero Content Stack (Auto Layout Group with explicit baseline coordinates)
     ...(() => {
-      const hlText = prompt.toUpperCase().slice(0, 32) || 'ELEVATE YOUR STANDARD';
-      const hlFontSize = Math.max(28, Math.round(width * 0.062));
-      const hlWidth = isLandscape ? width * 0.4 : width * 0.84;
-      
-      const subText = ARCHETYPE_SUBHEADS[archetype] || ARCHETYPE_SUBHEADS.editorial;
-      const subFontSize = Math.max(13, Math.round(width * 0.024));
-      
+      const hlText = synthesizeEditorialHeadline(prompt, archetype);
+      const hlWidth = isLandscape ? width * 0.4 : width * 0.8;
+      const hlMeasured = measureAndFitTextBlock({
+        text: hlText,
+        fontFamily: fontHeading,
+        fontSize: Math.max(28, Math.round(width * 0.062)),
+        fontWeight: '900',
+        letterSpacing: -1,
+        lineHeight: 1.1,
+        textTransform: 'uppercase',
+        containerWidth: hlWidth,
+        maxAvailableWidth: hlWidth,
+        maxAvailableHeight: Math.round(height * 0.24),
+        role: 'headline',
+      });
+      const hlFontSize = hlMeasured.fontSize;
+      const hlHeight = hlMeasured.height;
+
+      const subText = synthesizeContextualSubhead(prompt, hlText, archetype);
+      const subMeasured = measureAndFitTextBlock({
+        text: subText,
+        fontFamily: fontBody,
+        fontSize: Math.max(13, Math.round(width * 0.024)),
+        fontWeight: '400',
+        lineHeight: 1.4,
+        containerWidth: hlWidth,
+        maxAvailableWidth: hlWidth,
+        maxAvailableHeight: Math.round(height * 0.16),
+        role: 'subheadline',
+      });
+      const subFontSize = subMeasured.fontSize;
+      const subHeight = subMeasured.height;
+
+      const eyebrowText = synthesizeContextualEyebrow(prompt, archetype);
+      const eyebrowFontSize = Math.max(11, Math.round(width * 0.017));
+      const eyebrowMeasured = measureAndFitTextBlock({
+        text: eyebrowText,
+        fontFamily: fontBody,
+        fontSize: eyebrowFontSize,
+        fontWeight: '800',
+        letterSpacing: 2,
+        textTransform: 'uppercase',
+        containerWidth: hlWidth,
+        maxAvailableWidth: hlWidth,
+        maxAvailableHeight: 36,
+        role: 'eyebrow',
+      });
+      const pillWidth = Math.max(240, Math.min(Math.round(hlWidth), Math.round(eyebrowMeasured.maxLineWidth + 68)));
+      const pillHeight = 34;
+
+      const ctaLabel = synthesizeContextualCta(prompt, archetype);
+      const ctaFontSize = Math.max(13, Math.round(width * 0.02));
+      const ctaMeasured = measureAndFitTextBlock({
+        text: ctaLabel,
+        fontFamily: fontHeading,
+        fontSize: ctaFontSize,
+        fontWeight: '800',
+        letterSpacing: 1.5,
+        textTransform: 'uppercase',
+        containerWidth: Math.max(240, Math.round(hlWidth * 0.65)),
+        maxAvailableWidth: Math.round(hlWidth),
+        maxAvailableHeight: 48,
+        role: 'cta',
+      });
+      const btnWidth = Math.max(230, Math.round(ctaMeasured.maxLineWidth + 56));
+      const btnHeight = 52;
+
       const stackGroupId = `group_stack_${uuidv4().slice(0, 8)}`;
       const btnGroupId = `group_btn_${uuidv4().slice(0, 8)}`;
       const pillGroupId = `pill_${uuidv4().slice(0, 8)}`;
 
-      const pillY = isLandscape ? height * 0.14 : height * 0.52;
-      const hlY = pillY + 44;
-      const subY = hlY + 74;
-      const btnY = subY + 54;
-      
+      const pillY = isLandscape ? height * 0.14 : height * 0.54;
+      const hlY = pillY + pillHeight + 18;
+      const subY = hlY + hlHeight + 16;
+      const btnY = subY + subHeight + 24;
+
       return [
         {
           id: stackGroupId,
@@ -228,7 +606,7 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
           x: width * 0.08,
           y: pillY,
           width: hlWidth,
-          height: btnY + 50 - pillY, 
+          height: btnY + btnHeight - pillY,
           rotation: 0,
           opacity: 1,
           color: 'transparent',
@@ -240,8 +618,8 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
             padding: 0,
             spacing: 16,
             alignment: 'start',
-            sizing: { width: 'fixed', height: 'hug' }
-          }
+            sizing: { width: 'fixed', height: 'hug' },
+          },
         } as any,
         {
           id: pillGroupId,
@@ -250,13 +628,13 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
           groupId: stackGroupId,
           x: width * 0.08,
           y: pillY,
-          width: 150,
-          height: 32,
+          width: pillWidth,
+          height: pillHeight,
           rotation: 0,
           opacity: 1,
           color: 'rgba(255, 255, 255, 0.08)',
           fill: 'rgba(255, 255, 255, 0.08)',
-          stroke: { color: pal.accent, width: 1 },
+          stroke: { color: pal.eyebrowColor, width: 1 },
           cornerRadius: 999,
           locked: false,
           visible: true,
@@ -265,23 +643,23 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
             padding: { top: 6, right: 16, bottom: 6, left: 16 },
             spacing: 0,
             alignment: 'center',
-            sizing: { width: 'hug', height: 'hug' }
-          }
+            sizing: { width: 'hug', height: 'hug' },
+          },
         } as any,
         {
           id: `pill_text_${uuidv4().slice(0, 8)}`,
           type: 'text',
           name: 'Category Pill Text',
           groupId: pillGroupId,
-          text: `★ ${archetype.toUpperCase()} SPOTLIGHT`,
+          text: eyebrowText,
           x: width * 0.08,
-          y: pillY + 6,
-          width: 150,
-          height: 20,
-          fontSize: Math.max(11, Math.round(width * 0.02)),
+          y: pillY + Math.round((pillHeight - eyebrowMeasured.fontSize * 1.15) / 2),
+          width: pillWidth,
+          height: Math.round(eyebrowMeasured.fontSize * 1.25),
+          fontSize: eyebrowMeasured.fontSize,
           fontWeight: '800',
           fontFamily: fontBody,
-          color: pal.accent,
+          color: pal.eyebrowColor,
           letterSpacing: 2,
           textAlign: 'center',
           textTransform: 'uppercase',
@@ -299,11 +677,11 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
           x: width * 0.08,
           y: hlY,
           width: hlWidth,
-          height: 60,
+          height: hlHeight,
           fontSize: hlFontSize,
           fontWeight: '900',
           fontFamily: fontHeading,
-          color: '#ffffff',
+          color: pal.textPrimary,
           letterSpacing: -1,
           lineHeight: 1.1,
           textAlign: 'left',
@@ -313,8 +691,8 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
           locked: false,
           visible: true,
           autoLayout: {
-            sizing: { width: 'fill', height: 'hug' }
-          }
+            sizing: { width: 'fill', height: 'hug' },
+          },
         } as any,
         {
           id: `sub_${uuidv4().slice(0, 8)}`,
@@ -325,7 +703,7 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
           x: width * 0.08,
           y: subY,
           width: hlWidth,
-          height: 40,
+          height: subHeight,
           fontSize: subFontSize,
           fontWeight: '400',
           fontFamily: fontBody,
@@ -333,12 +711,12 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
           lineHeight: 1.4,
           textAlign: 'left',
           rotation: 0,
-          opacity: 0.9,
+          opacity: 0.95,
           locked: false,
           visible: true,
           autoLayout: {
-            sizing: { width: 'fill', height: 'hug' }
-          }
+            sizing: { width: 'fill', height: 'hug' },
+          },
         } as any,
         {
           id: btnGroupId,
@@ -347,12 +725,12 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
           groupId: stackGroupId,
           x: width * 0.08,
           y: btnY,
-          width: 200,
-          height: 50,
+          width: btnWidth,
+          height: btnHeight,
           rotation: 0,
           opacity: 1,
-          color: pal.primary,
-          fill: pal.primary,
+          color: pal.ctaBg,
+          fill: pal.ctaBg,
           cornerRadius: 12,
           shadow: { color: 'rgba(0, 0, 0, 0.35)', blur: 16, offsetX: 0, offsetY: 6 },
           locked: false,
@@ -362,23 +740,23 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
             padding: { top: 14, right: 32, bottom: 14, left: 32 },
             spacing: 0,
             alignment: 'center',
-            sizing: { width: 'hug', height: 'hug' }
-          }
+            sizing: { width: 'hug', height: 'hug' },
+          },
         } as any,
         {
           id: `cta_text_${uuidv4().slice(0, 8)}`,
           type: 'text',
           name: 'CTA Text',
           groupId: btnGroupId,
-          text: 'DISCOVER MORE →',
+          text: ctaLabel,
           x: width * 0.08,
-          y: btnY + 15,
-          width: 200,
-          height: 20,
-          fontSize: Math.max(13, Math.round(width * 0.024)),
+          y: btnY + Math.round((btnHeight - ctaMeasured.fontSize * 1.15) / 2),
+          width: btnWidth,
+          height: Math.round(ctaMeasured.fontSize * 1.25),
+          fontSize: ctaMeasured.fontSize,
           fontWeight: '800',
           fontFamily: fontHeading,
-          color: '#ffffff',
+          color: pal.ctaText,
           letterSpacing: 1.5,
           textAlign: 'center',
           textTransform: 'uppercase',
@@ -392,10 +770,10 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
   ];
 
   // Fix pill text reference
-  const pillIdx = layers.findIndex(l => l.name === 'Category Pill');
+  const pillIdx = layers.findIndex((l) => l.name === 'Category Pill');
   if (pillIdx > -1) {
     const pillId = layers[pillIdx].id;
-    const pillTextIdx = layers.findIndex(l => l.name === 'Category Pill Text');
+    const pillTextIdx = layers.findIndex((l) => l.name === 'Category Pill Text');
     if (pillTextIdx > -1) {
       layers[pillTextIdx].groupId = pillId;
     }
@@ -426,14 +804,18 @@ export function buildHeroSplitComposition(opts: CompositionOptions): ArtboardDes
  */
 export function buildFullBleedAtmosphericComposition(opts: CompositionOptions): ArtboardDesignResult {
   const { width, height, prompt, archetype, brandKit } = opts;
-  
-  let pal = deriveContextualPalette(prompt, archetype, brandKit);
-  let fontHeading = 'Space Grotesk';
+
+  const pal = deriveContextualPalette(prompt, archetype, brandKit);
+  let fontHeading = 'Kreathief021';
   let fontBody = 'Inter';
 
   if (brandKit) {
-    if (brandKit.fonts.length > 0) fontHeading = brandKit.fonts[0];
-    if (brandKit.fonts.length > 1) fontBody = brandKit.fonts[1];
+    if (brandKit.fonts.length > 0) {
+      fontHeading = brandKit.fonts[0];
+    }
+    if (brandKit.fonts.length > 1) {
+      fontBody = brandKit.fonts[1];
+    }
   }
 
   const photo = resolveHeroPhoto(archetype, prompt);
@@ -489,14 +871,14 @@ export function buildFullBleedAtmosphericComposition(opts: CompositionOptions): 
       id: `badge_bg_${uuidv4().slice(0, 8)}`,
       type: 'rectangle',
       name: 'Floating Status Badge',
-      x: width * 0.72,
-      y: height * 0.1,
-      width: width * 0.22,
+      x: width * 0.7,
+      y: height * 0.08,
+      width: width * 0.24,
       height: 44,
-      rotation: -5,
+      rotation: -3,
       opacity: 1,
-      color: pal.accent,
-      fill: pal.accent,
+      color: pal.ctaBg,
+      fill: pal.ctaBg,
       cornerRadius: 10,
       shadow: { color: 'rgba(0, 0, 0, 0.5)', blur: 20, offsetX: 0, offsetY: 6 },
       locked: false,
@@ -507,18 +889,18 @@ export function buildFullBleedAtmosphericComposition(opts: CompositionOptions): 
       type: 'text',
       name: 'Badge Text',
       text: 'LIMITED DROP',
-      x: width * 0.72,
-      y: height * 0.116,
-      width: width * 0.22,
+      x: width * 0.7,
+      y: Math.round(height * 0.08 + 11),
+      width: width * 0.24,
       height: 22,
-      fontSize: Math.max(11, Math.round(width * 0.022)),
+      fontSize: Math.max(11, Math.round(width * 0.019)),
       fontWeight: '900',
-      fontFamily: typeof fontHeading !== "undefined" ? fontHeading : "Outfit",
-      color: '#090812',
+      fontFamily: typeof fontHeading !== 'undefined' ? fontHeading : 'Outfit',
+      color: pal.ctaText,
       letterSpacing: 2,
       textAlign: 'center',
       textTransform: 'uppercase',
-      rotation: -5,
+      rotation: -3,
       opacity: 1,
       locked: false,
       visible: true,
@@ -529,16 +911,16 @@ export function buildFullBleedAtmosphericComposition(opts: CompositionOptions): 
       id: `cat_tag_${uuidv4().slice(0, 8)}`,
       type: 'text',
       name: 'Eyebrow Tag',
-      text: `/// ${archetype.toUpperCase()} EDITION ///`,
+      text: synthesizeContextualEyebrow(prompt, archetype),
       x: width * 0.08,
       y: height * 0.46,
       width: width * 0.84,
       height: 24,
-      fontSize: Math.max(12, Math.round(width * 0.024)),
+      fontSize: Math.max(12, Math.round(width * 0.02)),
       fontWeight: '800',
-      fontFamily: typeof fontBody !== "undefined" ? fontBody : "Inter",
-      color: pal.primary,
-      letterSpacing: 4,
+      fontFamily: typeof fontBody !== 'undefined' ? fontBody : 'Inter',
+      color: ensureReadableColorOnBg(pal.accent, '#05050c', '#38bdf8', '#0f172a', 4.8),
+      letterSpacing: 3,
       textAlign: 'left',
       textTransform: 'uppercase',
       rotation: 0,
@@ -549,23 +931,60 @@ export function buildFullBleedAtmosphericComposition(opts: CompositionOptions): 
 
     // 5. Dynamic Hero Headline
     ...(() => {
-      const hlText = prompt.toUpperCase().slice(0, 32) || 'UNFORGETTABLE MOMENTS';
-      const hlFontSize = Math.max(30, Math.round(width * 0.072));
+      const hlText = synthesizeEditorialHeadline(prompt, archetype);
       const hlWidth = isLandscape ? width * 0.44 : width * 0.84;
-      const hlEst = estimateTextDimensions(hlText, hlFontSize, hlWidth, 1.08);
+      const hlMeasured = measureAndFitTextBlock({
+        text: hlText,
+        fontFamily: fontHeading,
+        fontSize: Math.max(30, Math.round(width * 0.072)),
+        fontWeight: '900',
+        lineHeight: 1.08,
+        textTransform: 'uppercase',
+        containerWidth: hlWidth,
+        maxAvailableWidth: hlWidth,
+        maxAvailableHeight: Math.round(height * 0.24),
+        role: 'headline',
+      });
+      const hlFontSize = hlMeasured.fontSize;
       const hlY = isLandscape ? height * 0.22 : height * 0.51;
-      const hlHeight = hlEst.height;
+      const hlHeight = hlMeasured.height;
 
-      const subText = ARCHETYPE_SUBHEADS[archetype] || 'Experience visionary production, immersive audio, and unforgettable creative atmosphere.';
-      const subFontSize = Math.max(13, Math.round(width * 0.025));
-      const subWidth = isLandscape ? width * 0.40 : width * 0.70;
-      const subEst = estimateTextDimensions(subText, subFontSize, subWidth, 1.35);
+      const subText = synthesizeContextualSubhead(prompt, hlText, archetype);
+      const subWidth = isLandscape ? width * 0.4 : width * 0.7;
+      const subMeasured = measureAndFitTextBlock({
+        text: subText,
+        fontFamily: fontBody,
+        fontSize: Math.max(13, Math.round(width * 0.025)),
+        fontWeight: '400',
+        lineHeight: 1.35,
+        containerWidth: subWidth,
+        maxAvailableWidth: subWidth,
+        maxAvailableHeight: Math.round(height * 0.16),
+        role: 'subheadline',
+      });
+      const subFontSize = subMeasured.fontSize;
+      const subEst = { height: subMeasured.height };
       const subY = hlY + hlHeight + 14;
       const subHeight = subEst.height;
 
-      const btnY = subY + subHeight + 18;
-      const btnH = 50;
-      const btnTextY = btnY + Math.round((btnH - 18) / 2);
+      const ctaLabel = synthesizeContextualCta(prompt, archetype);
+      const ctaFontSize = Math.max(12, Math.round(width * 0.02));
+      const ctaMeasured = measureAndFitTextBlock({
+        text: ctaLabel,
+        fontFamily: typeof fontHeading !== 'undefined' ? fontHeading : 'Outfit',
+        fontSize: ctaFontSize,
+        fontWeight: '800',
+        letterSpacing: 1.5,
+        textTransform: 'uppercase',
+        containerWidth: Math.round(width * 0.44),
+        maxAvailableWidth: Math.round(width * 0.6),
+        maxAvailableHeight: 48,
+        role: 'cta',
+      });
+      const btnW = Math.max(240, Math.round(ctaMeasured.maxLineWidth + 56));
+      const btnY = subY + subHeight + 22;
+      const btnH = 52;
+      const btnTextY = btnY + Math.round((btnH - ctaMeasured.fontSize * 1.15) / 2);
 
       return [
         {
@@ -579,7 +998,7 @@ export function buildFullBleedAtmosphericComposition(opts: CompositionOptions): 
           height: hlHeight,
           fontSize: hlFontSize,
           fontWeight: '900',
-          fontFamily: typeof fontHeading !== "undefined" ? fontHeading : "Outfit",
+          fontFamily: typeof fontHeading !== 'undefined' ? fontHeading : 'Outfit',
           color: '#ffffff',
           letterSpacing: -1,
           lineHeight: 1.05,
@@ -602,7 +1021,7 @@ export function buildFullBleedAtmosphericComposition(opts: CompositionOptions): 
           height: subHeight,
           fontSize: subFontSize,
           fontWeight: '500',
-          fontFamily: typeof fontBody !== "undefined" ? fontBody : "Inter",
+          fontFamily: typeof fontBody !== 'undefined' ? fontBody : 'Inter',
           color: '#e2e8f0',
           lineHeight: 1.35,
           textAlign: 'left',
@@ -617,12 +1036,12 @@ export function buildFullBleedAtmosphericComposition(opts: CompositionOptions): 
           name: 'CTA Button',
           x: width * 0.08,
           y: btnY,
-          width: isLandscape ? width * 0.28 : width * 0.44,
+          width: btnW,
           height: btnH,
           rotation: 0,
           opacity: 1,
-          color: pal.primary,
-          fill: pal.primary,
+          color: ensureReadableColorOnBg(pal.ctaBg, '#05050c', '#38bdf8', '#0f172a', 3.0),
+          fill: ensureReadableColorOnBg(pal.ctaBg, '#05050c', '#38bdf8', '#0f172a', 3.0),
           cornerRadius: 10,
           shadow: { color: 'rgba(0, 0, 0, 0.4)', blur: 20, offsetX: 0, offsetY: 6 },
           locked: false,
@@ -632,15 +1051,15 @@ export function buildFullBleedAtmosphericComposition(opts: CompositionOptions): 
           id: `cta_text_${uuidv4().slice(0, 8)}`,
           type: 'text',
           name: 'CTA Text',
-          text: 'GET ACCESS NOW →',
+          text: ctaLabel,
           x: width * 0.08,
           y: btnTextY,
-          width: isLandscape ? width * 0.28 : width * 0.44,
-          height: 20,
-          fontSize: Math.max(12, Math.round(width * 0.024)),
+          width: btnW,
+          height: Math.round(ctaMeasured.fontSize * 1.25),
+          fontSize: ctaMeasured.fontSize,
           fontWeight: '800',
-          fontFamily: typeof fontHeading !== "undefined" ? fontHeading : "Outfit",
-          color: '#ffffff',
+          fontFamily: typeof fontHeading !== 'undefined' ? fontHeading : 'Outfit',
+          color: pickHighContrastText(ensureReadableColorOnBg(pal.ctaBg, '#05050c', '#38bdf8', '#0f172a', 3.0)),
           letterSpacing: 1.5,
           textAlign: 'center',
           textTransform: 'uppercase',
@@ -669,14 +1088,18 @@ export function buildFullBleedAtmosphericComposition(opts: CompositionOptions): 
  */
 export function buildGlassCardComposition(opts: CompositionOptions): ArtboardDesignResult {
   const { width, height, prompt, archetype, brandKit } = opts;
-  
-  let pal = deriveContextualPalette(prompt, archetype, brandKit);
+
+  const pal = deriveContextualPalette(prompt, archetype, brandKit);
   let fontHeading = 'Outfit';
   let fontBody = 'Inter';
 
   if (brandKit) {
-    if (brandKit.fonts.length > 0) fontHeading = brandKit.fonts[0];
-    if (brandKit.fonts.length > 1) fontBody = brandKit.fonts[1];
+    if (brandKit.fonts.length > 0) {
+      fontHeading = brandKit.fonts[0];
+    }
+    if (brandKit.fonts.length > 1) {
+      fontBody = brandKit.fonts[1];
+    }
   }
 
   const photo = resolveHeroPhoto(archetype, prompt);
@@ -766,15 +1189,15 @@ export function buildGlassCardComposition(opts: CompositionOptions): ArtboardDes
       id: `tag_${uuidv4().slice(0, 8)}`,
       type: 'text',
       name: 'Brand Eyebrow',
-      text: `EXCLUSIVELY CURATED · ${archetype.toUpperCase()}`,
+      text: synthesizeContextualEyebrow(prompt, archetype),
       x: cardX + cardW * 0.06,
-      y: cardY + cardH * 0.56,
+      y: cardY + cardH * 0.55,
       width: cardW * 0.88,
       height: 22,
-      fontSize: Math.max(11, Math.round(width * 0.022)),
+      fontSize: Math.max(11, Math.round(width * 0.019)),
       fontWeight: '700',
-      fontFamily: typeof fontBody !== "undefined" ? fontBody : "Inter",
-      color: pal.primary,
+      fontFamily: typeof fontBody !== 'undefined' ? fontBody : 'Inter',
+      color: ensureReadableColorOnBg(pal.accent, '#121020', '#38bdf8', '#0f172a', 4.8),
       letterSpacing: 3,
       textAlign: 'left',
       textTransform: 'uppercase',
@@ -786,22 +1209,59 @@ export function buildGlassCardComposition(opts: CompositionOptions): ArtboardDes
 
     // 6. Dynamically stacked headline, specs, and CTA
     ...(() => {
-      const titleText = prompt.slice(0, 36) || 'Modern Architectural Showcase';
-      const titleFontSize = Math.max(26, Math.round(width * 0.056));
+      const titleText = synthesizeEditorialHeadline(prompt, archetype);
       const titleWidth = cardW * 0.88;
-      const titleEst = estimateTextDimensions(titleText, titleFontSize, titleWidth, 1.15);
+      const titleMeasured = measureAndFitTextBlock({
+        text: titleText,
+        fontFamily: fontHeading,
+        fontSize: Math.max(26, Math.round(width * 0.056)),
+        fontWeight: '900',
+        lineHeight: 1.15,
+        textTransform: 'uppercase',
+        containerWidth: titleWidth,
+        maxAvailableWidth: titleWidth,
+        maxAvailableHeight: Math.round(cardH * 0.2),
+        role: 'headline',
+      });
+      const titleFontSize = titleMeasured.fontSize;
       const titleY = cardY + cardH * 0.58;
-      const titleHeight = titleEst.height;
+      const titleHeight = titleMeasured.height;
 
-      const specsText = ARCHETYPE_SPECS[archetype] || ARCHETYPE_SPECS.editorial;
-      const specsFontSize = Math.max(11, Math.round(width * 0.022));
-      const specsEst = estimateTextDimensions(specsText, specsFontSize, cardW * 0.88, 1.3);
+      const specsText = synthesizeContextualSpecStrip(prompt, archetype);
+      const specsMeasured = measureAndFitTextBlock({
+        text: specsText,
+        fontFamily: fontBody,
+        fontSize: Math.max(11, Math.round(width * 0.022)),
+        fontWeight: '700',
+        lineHeight: 1.3,
+        containerWidth: cardW * 0.88,
+        maxAvailableWidth: cardW * 0.88,
+        maxAvailableHeight: Math.round(cardH * 0.1),
+        role: 'eyebrow',
+      });
+      const specsFontSize = specsMeasured.fontSize;
       const specsY = titleY + titleHeight + 14;
-      const specsHeight = specsEst.height;
+      const specsHeight = specsMeasured.height;
 
-      const btnY = specsY + specsHeight + 16;
-      const btnH = 46;
-      const btnTextY = btnY + Math.round((btnH - 18) / 2);
+      const ctaLabel = synthesizeContextualCta(prompt, archetype);
+      const ctaFontSize = Math.max(11, Math.round(width * 0.019));
+      const ctaMeasured = measureAndFitTextBlock({
+        text: ctaLabel,
+        fontFamily: typeof fontHeading !== 'undefined' ? fontHeading : 'Outfit',
+        fontSize: ctaFontSize,
+        fontWeight: '800',
+        letterSpacing: 1.5,
+        textTransform: 'uppercase',
+        containerWidth: Math.round(cardW * 0.55),
+        maxAvailableWidth: Math.round(cardW * 0.85),
+        maxAvailableHeight: 46,
+        role: 'cta',
+      });
+      const btnW = Math.max(Math.round(cardW * 0.48), Math.round(ctaMeasured.maxLineWidth + 52));
+      const btnY = specsY + specsHeight + 18;
+      const btnH = 48;
+      const btnTextY = btnY + Math.round((btnH - ctaMeasured.fontSize * 1.15) / 2);
+      const resolvedCtaBg = ensureReadableColorOnBg(pal.ctaBg, '#121020', '#38bdf8', '#0f172a', 3.0);
 
       return [
         {
@@ -815,7 +1275,7 @@ export function buildGlassCardComposition(opts: CompositionOptions): ArtboardDes
           height: titleHeight,
           fontSize: titleFontSize,
           fontWeight: '700',
-          fontFamily: 'Playfair Display',
+          fontFamily: fontHeading !== 'Outfit' ? fontHeading : 'Kreathief018',
           color: '#ffffff',
           letterSpacing: -0.5,
           lineHeight: 1.15,
@@ -836,11 +1296,11 @@ export function buildGlassCardComposition(opts: CompositionOptions): ArtboardDes
           height: specsHeight,
           fontSize: specsFontSize,
           fontWeight: '500',
-          fontFamily: typeof fontBody !== "undefined" ? fontBody : "Inter",
-          color: pal.textMuted,
+          fontFamily: typeof fontBody !== 'undefined' ? fontBody : 'Inter',
+          color: ensureReadableColorOnBg(pal.textMuted, '#121020', '#cbd5e1', '#334155', 4.8),
           textAlign: 'left',
           rotation: 0,
-          opacity: 0.9,
+          opacity: 0.95,
           locked: false,
           visible: true,
         } as any,
@@ -850,12 +1310,12 @@ export function buildGlassCardComposition(opts: CompositionOptions): ArtboardDes
           name: 'Action Button',
           x: cardX + cardW * 0.06,
           y: btnY,
-          width: cardW * 0.45,
+          width: btnW,
           height: btnH,
           rotation: 0,
           opacity: 1,
-          color: pal.primary,
-          fill: pal.primary,
+          color: resolvedCtaBg,
+          fill: resolvedCtaBg,
           cornerRadius: 10,
           shadow: { color: 'rgba(0, 0, 0, 0.4)', blur: 16, offsetX: 0, offsetY: 6 },
           locked: false,
@@ -865,15 +1325,15 @@ export function buildGlassCardComposition(opts: CompositionOptions): ArtboardDes
           id: `cta_text_${uuidv4().slice(0, 8)}`,
           type: 'text',
           name: 'Action Button Text',
-          text: 'RESERVE EXPERIENCE →',
+          text: ctaLabel,
           x: cardX + cardW * 0.06,
           y: btnTextY,
-          width: cardW * 0.45,
-          height: 18,
-          fontSize: Math.max(11, Math.round(width * 0.022)),
+          width: btnW,
+          height: Math.round(ctaMeasured.fontSize * 1.25),
+          fontSize: ctaMeasured.fontSize,
           fontWeight: '800',
-          fontFamily: typeof fontHeading !== "undefined" ? fontHeading : "Outfit",
-          color: '#090812',
+          fontFamily: typeof fontHeading !== 'undefined' ? fontHeading : 'Outfit',
+          color: pickHighContrastText(resolvedCtaBg),
           letterSpacing: 1.5,
           textAlign: 'center',
           textTransform: 'uppercase',
@@ -929,4 +1389,3 @@ export function buildCompositionForArchetype(
   }
   return buildHeroSplitComposition({ archetype, width, height, prompt });
 }
-

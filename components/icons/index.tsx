@@ -1818,7 +1818,9 @@ export const Wand2 = (props: React.SVGProps<SVGSVGElement>) =>
   React.createElement(
     'svg',
     { ...svgProps, ...props },
-    React.createElement('path', { d: 'm21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z' }),
+    React.createElement('path', {
+      d: 'm21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z',
+    }),
     React.createElement('path', { d: 'm14 7 3 3' }),
     React.createElement('path', { d: 'M5 6v4' }),
     React.createElement('path', { d: 'M19 14v4' }),
@@ -1877,3 +1879,10 @@ export const GitBranch = (props: React.SVGProps<SVGSVGElement>) =>
     React.createElement('path', { d: 'M18 9a9 9 0 0 1-9 9' })
   );
 
+export const Award = (props: React.SVGProps<SVGSVGElement>) =>
+  React.createElement(
+    'svg',
+    { ...svgProps, ...props },
+    React.createElement('circle', { cx: '12', cy: '8', r: '6' }),
+    React.createElement('path', { d: 'M15.477 12.89 17 22l-5-3-5 3 1.523-9.11' })
+  );

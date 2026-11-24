@@ -7,16 +7,26 @@ import { Icons as AgentIcons } from '../../constants';
 interface VariantCardProps {
   variant: AgentVariant;
   onApply: (id: string) => void;
+  onBranchDirection?: (id: string) => void;
 }
 
-export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply }) => {
+export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBranchDirection }) => {
   const [showLogic, setShowLogic] = React.useState(false);
 
   return (
     <div className="flex flex-col bg-surface-dark-3 border border-white/10 rounded-2xl overflow-hidden shadow-2xl transition-all hover:border-purple-500/50 group">
       {/* Mini Preview Container */}
       <div
-        className="relative bg-white w-full overflow-hidden cursor-zoom-in group/preview"
+        onClick={() => onApply(variant.id)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onApply(variant.id);
+          }
+        }}
+        className="relative bg-white w-full overflow-hidden cursor-pointer group/preview"
         style={{ aspectRatio: variant.width && variant.height ? `${variant.width}/${variant.height}` : '1 / 1' }}
       >
         <div className="absolute inset-0 flex items-center justify-center p-2">
@@ -45,37 +55,20 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply }) =>
           <Button
             variant="secondary"
             size="sm"
-            className="bg-white/10 border-white/20 text-white font-black uppercase text-[8px] tracking-widest"
+            onClick={(e) => {
+              e.stopPropagation();
+              onApply(variant.id);
+            }}
+            className="bg-white/15 hover:bg-white/25 border-white/25 text-white font-black uppercase text-[8px] tracking-widest"
           >
-            Preview Design
+            Apply to Canvas
           </Button>
         </div>
 
-        {/* Performance & KDAB Badges */}
-        {variant.kdabScore !== undefined && (
-          <div className="absolute top-3 left-3 px-2.5 py-1 bg-black/80 backdrop-blur-md rounded-full border border-purple-400/30 flex items-center gap-1.5">
-            <span className="text-[9px] font-black text-purple-300 uppercase tracking-wider">
-              KDAB {variant.kdabScore}/200
-            </span>
-            {variant.kdabShip && (
-              <span
-                className={`text-[8px] font-black px-1.5 py-0.5 rounded-full ${
-                  variant.kdabShip === 'YES'
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : variant.kdabShip === 'MAYBE'
-                      ? 'bg-amber-500/20 text-amber-300'
-                      : 'bg-red-500/20 text-red-300'
-                }`}
-              >
-                SHIP: {variant.kdabShip}
-              </span>
-            )}
-          </div>
-        )}
         {variant.performanceScore !== undefined && (
           <div className="absolute top-3 right-3 px-3 py-1 bg-black/80 backdrop-blur-md rounded-full border border-white/10 flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
-            <span className="text-[10px] font-black text-white">{variant.performanceScore}% EFFECTIVE</span>
+            <span className="text-[10px] font-black text-white">{variant.performanceScore}% MATCH</span>
           </div>
         )}
       </div>
@@ -139,15 +132,27 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply }) =>
           </div>
         )}
 
-        <Button
-          variant="primary"
-          className="w-full bg-brand-600 hover:bg-[#6b23c5] text-[10px] font-black uppercase py-2.5 shadow-lg shadow-purple-500/20 active:scale-95 transition-transform"
-          onClick={() => onApply(variant.id)}
-        >
-          {variant.artboards && variant.artboards.length > 1
-            ? `+ Add Campaign (${variant.artboards.length} Boards)`
-            : '+ Add to Canvas'}
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="primary"
+            className="flex-1 bg-brand-600 hover:bg-[#6b23c5] text-[10px] font-black uppercase py-2.5 shadow-lg shadow-purple-500/20 active:scale-95 transition-transform"
+            onClick={() => onApply(variant.id)}
+          >
+            {variant.artboards && variant.artboards.length > 1
+              ? `+ Add Campaign (${variant.artboards.length} Boards)`
+              : '+ Add to Canvas'}
+          </Button>
+          {onBranchDirection && (
+            <button
+              type="button"
+              onClick={() => onBranchDirection(variant.id)}
+              className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-purple-500/20 border border-white/10 hover:border-purple-500/40 text-[9px] font-black uppercase tracking-wider text-gray-300 hover:text-purple-200 transition-all shrink-0"
+              title="Generate 3 more variations in this exact aesthetic direction"
+            >
+              More Like This
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

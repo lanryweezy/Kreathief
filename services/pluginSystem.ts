@@ -71,11 +71,23 @@ export function registerPlugin(manifest: PluginManifest): boolean {
     return false;
   }
 
-  // Create sandboxed iframe
+  // Only allow HTTPS plugin entry URLs (blocks javascript:, data:, file:, etc.)
+  let entryUrl: URL;
+  try {
+    entryUrl = new URL(manifest.entry, window.location.origin);
+    if (entryUrl.protocol !== 'https:' && !(import.meta.env.DEV && entryUrl.protocol === 'http:')) {
+      log.warn(`[PluginSystem] Rejected unsafe plugin entry protocol: ${entryUrl.protocol}`);
+      return false;
+    }
+  } catch {
+    log.warn(`[PluginSystem] Rejected invalid plugin entry URL: ${manifest.entry}`);
+    return false;
+  }
+
+  // Create strictly sandboxed iframe (never combine allow-scripts with allow-same-origin)
   const iframe = document.createElement('iframe');
-  iframe.src = manifest.entry;
+  iframe.src = entryUrl.href;
   iframe.sandbox.add('allow-scripts');
-  iframe.sandbox.add('allow-same-origin');
   iframe.style.display = 'none';
   document.body.appendChild(iframe);
 
@@ -121,10 +133,18 @@ export function sendToPlugin(pluginId: string, message: PluginMessage): void {
  */
 export function onPluginMessage(callback: (pluginId: string, message: PluginMessage) => void): () => void {
   const handler = (event: MessageEvent) => {
-    const { pluginId, type, payload } = event.data;
-    if (pluginId && plugins.has(pluginId)) {
-      callback(pluginId, { type, payload, pluginId });
+    if (!event.data || typeof event.data !== 'object') {
+      return;
     }
+    const { pluginId, type, payload } = event.data;
+    if (!pluginId) {
+      return;
+    }
+    const plugin = plugins.get(pluginId);
+    if (!plugin || event.source !== plugin.iframe.contentWindow) {
+      return;
+    }
+    callback(pluginId, { type, payload, pluginId });
   };
   window.addEventListener('message', handler);
   return () => window.removeEventListener('message', handler);
@@ -202,7 +222,7 @@ function buildPluginAPI(manifest: PluginManifest): PluginAPI {
 /**
  * Expose plugin API to window for E2E testing.
  */
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && import.meta.env.DEV) {
   (window as any).__pluginSystem__ = {
     registerPlugin,
     unregisterPlugin,

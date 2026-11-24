@@ -21,7 +21,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const sig = req.headers['stripe-signature'] as string;
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || '';
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!webhookSecret) {
+    console.error('STRIPE_WEBHOOK_SECRET is not configured');
+    return res.status(500).json({ error: 'Webhook not configured' });
+  }
 
   let event: Stripe.Event;
 
@@ -31,7 +35,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     event = stripe.webhooks.constructEvent(rawBody, sig, webhookSecret);
   } catch (err: any) {
     console.error('Webhook signature verification failed.', err.message);
-    return res.status(400).send(`Webhook Error: ${err.message}`);
+    return res.status(400).json({ error: 'Invalid webhook signature' });
   }
 
   // Handle the event
@@ -39,25 +43,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
-        
+
         // Retrieve the userId we passed in the metadata during checkout
         const userId = session.metadata?.userId;
-        
+
         if (userId && session.payment_status === 'paid') {
-          // If they bought the Credit Pack, add 1000 credits
+          // If they bought the Credit Pack, verify non-zero paid amount before adding 1000 credits
           if (session.metadata?.type === 'credit_pack') {
+            const minStripeAmount = Number(process.env.STRIPE_MIN_CREDIT_PACK_AMOUNT || 100);
+            const amountTotal = typeof session.amount_total === 'number' ? session.amount_total : 0;
+            if (amountTotal < minStripeAmount) {
+              console.error('Stripe credit pack amount below expected threshold', {
+                amountTotal,
+                minStripeAmount,
+                sessionId: session.id,
+                userId,
+              });
+              return res.status(400).json({ error: 'Invalid payment amount' });
+            }
             // Idempotency guard: claim this event id and credit atomically in one RPC.
             // Stripe retries deliveries, so the same event.id can arrive more than once;
             // a duplicate claim returns 'duplicate' and credits nothing.
-            const { data: result, error } = await supabase
-              .rpc('apply_paid_event_credits', {
-                p_idempotency_key: `stripe:${event.id}`,
-                p_provider: 'stripe',
-                p_event_type: event.type,
-                p_reference_id: session.id,
-                p_user_id: userId,
-                p_credits: 1000,
-              });
+            const { data: result, error } = await supabase.rpc('apply_paid_event_credits', {
+              p_idempotency_key: `stripe:${event.id}`,
+              p_provider: 'stripe',
+              p_event_type: event.type,
+              p_reference_id: session.id,
+              p_user_id: userId,
+              p_credits: 1000,
+            });
 
             if (error) {
               // The claim/credit transaction failed → nothing was credited. Surface a 500 so
@@ -75,7 +89,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         break;
       }
-      // Add other events here like 'customer.subscription.deleted' 
+      // Add other events here like 'customer.subscription.deleted'
       default:
         console.log(`Unhandled event type ${event.type}`);
     }

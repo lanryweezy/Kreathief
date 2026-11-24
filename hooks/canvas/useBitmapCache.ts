@@ -3,8 +3,17 @@ import { Layer, ShapeLayer } from '../../types';
 
 export const useBitmapCache = (layers: Layer[], selectedLayerIds: string[], zoom: number, isInteracting?: boolean) => {
   const [cachedUrl, setCachedUrl] = useState<string | null>(null);
+  const cachedUrlRef = useRef<string | null>(null);
   const [cachedLayerIds, setCachedLayerIds] = useState<Set<string>>(new Set());
   const cacheTimeoutRef = useRef<number | null>(null);
+
+  const updateCachedUrl = (nextUrl: string | null) => {
+    if (cachedUrlRef.current && cachedUrlRef.current !== nextUrl) {
+      URL.revokeObjectURL(cachedUrlRef.current);
+    }
+    cachedUrlRef.current = nextUrl;
+    setCachedUrl(nextUrl);
+  };
 
   useEffect(() => {
     // Debounce cache generation
@@ -19,10 +28,18 @@ export const useBitmapCache = (layers: Layer[], selectedLayerIds: string[], zoom
     cacheTimeoutRef.current = window.setTimeout(() => {
       // Find all static drawing paths
       const cacheableLayers = layers.filter((l) => {
-        if (l.type !== 'path' || !(l as ShapeLayer).brushType) return false;
-        if (selectedLayerIds.includes(l.id)) return false;
-        if (l.visible === false) return false;
-        if (l.animation && (l.animation as any).type !== 'none' && (l.animation as any).enabled !== false) return false;
+        if (l.type !== 'path' || !(l as ShapeLayer).brushType) {
+          return false;
+        }
+        if (selectedLayerIds.includes(l.id)) {
+          return false;
+        }
+        if (l.visible === false) {
+          return false;
+        }
+        if (l.animation && (l.animation as any).type !== 'none' && (l.animation as any).enabled !== false) {
+          return false;
+        }
         return true;
       });
 
@@ -52,12 +69,16 @@ export const useBitmapCache = (layers: Layer[], selectedLayerIds: string[], zoom
           maxY = Math.max(maxY, l.y + l.height);
         });
 
-        if (minX === Infinity) return;
+        if (minX === Infinity) {
+          return;
+        }
 
         const width = maxX - minX;
         const height = maxY - minY;
 
-        if (width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0) {
+          return;
+        }
 
         // Create an SVG string of all strokes
         const svgContent = cacheableLayers
@@ -80,19 +101,15 @@ export const useBitmapCache = (layers: Layer[], selectedLayerIds: string[], zoom
             if (ctx) {
               ctx.drawImage(img, 0, 0);
               canvas.convertToBlob({ type: 'image/webp', quality: 1 }).then((webpBlob) => {
-                if (cachedUrl) {
-                  URL.revokeObjectURL(cachedUrl);
-                }
                 const newCachedUrl = URL.createObjectURL(webpBlob);
-                setCachedUrl(newCachedUrl);
+                updateCachedUrl(newCachedUrl);
                 setCachedLayerIds(newCacheIds);
                 URL.revokeObjectURL(url);
               });
             }
           } catch (e) {
             // Fallback for browsers without OffscreenCanvas support
-            if (cachedUrl) URL.revokeObjectURL(cachedUrl);
-            setCachedUrl(url);
+            updateCachedUrl(url);
             setCachedLayerIds(newCacheIds);
           }
         };
@@ -112,11 +129,12 @@ export const useBitmapCache = (layers: Layer[], selectedLayerIds: string[], zoom
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (cachedUrl) {
-        URL.revokeObjectURL(cachedUrl);
+      if (cachedUrlRef.current) {
+        URL.revokeObjectURL(cachedUrlRef.current);
+        cachedUrlRef.current = null;
       }
     };
-  }, []); // Intentionally empty to only run on unmount
+  }, []);
 
   return { cachedUrl, cachedLayerIds };
 };

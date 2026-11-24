@@ -34,6 +34,13 @@ const LOCAL_FONTS = [
   'Kreathief017',
   'Kreathief018',
   'Kreathief019',
+  'Kreathief020',
+  'Kreathief021',
+  'Kreathief022',
+  'Kreathief023',
+  'Kreathief024',
+  'Kreathief025',
+  'Kreathief026',
 ];
 
 // Optional UI notifier so font failures surface to the user (registered in App init)
@@ -48,7 +55,7 @@ export function setFontToastCallback(callback: FontToastCallback): void {
 const variableFontAxes = new Map<string, string[]>();
 
 // Preloaded common fonts (loaded when editor starts)
-const PRELOAD_FONTS = ['Inter', 'Outfit'];
+const PRELOAD_FONTS = ['Inter', 'Outfit', 'Fredoka'];
 
 // Single source of truth: derived from constants.FONT_FAMILIES
 export const AVAILABLE_FONTS = FONT_FAMILIES;
@@ -261,7 +268,7 @@ export function getFontAxes(fontFamily: string): string[] {
  */
 export function preloadEssentialFonts(): void {
   logger.info('Preloading essential fonts');
-  
+
   // Pre-warm Google Fonts connections to minimize FOIT/FOUT latency
   if (!document.querySelector('link[href="https://fonts.googleapis.com"]')) {
     const preconnect1 = document.createElement('link');

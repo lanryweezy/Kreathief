@@ -39,6 +39,22 @@ export const geminiSchemaToJsonSchema = (schema: any): any => {
   return out;
 };
 
+export type ReasoningModelRole = 'planning' | 'creative_chat' | 'fast_routing' | 'vision_critic';
+
+export const REASONING_MODEL_PORTFOLIO: Record<ReasoningModelRole, string> = {
+  planning: 'google/gemini-2.5-pro',
+  creative_chat: 'google/gemini-2.5-flash',
+  fast_routing: 'deepseek/deepseek-v4.1-flash',
+  vision_critic: 'google/gemini-2.5-flash',
+};
+
+export const selectReasoningModelForRole = (role: ReasoningModelRole, preferredModel?: string): string => {
+  if (preferredModel && preferredModel.trim().length > 0) {
+    return preferredModel.trim();
+  }
+  return REASONING_MODEL_PORTFOLIO[role] || 'google/gemini-2.5-flash';
+};
+
 // Helper to call backend serverless endpoint — routed through OpenRouter
 export const callBackendGeminiAPI = async (payload: any) => {
   const endpoint = process.env.NODE_ENV === 'test' ? 'http://localhost:3000/api/openrouter' : '/api/openrouter';
@@ -98,8 +114,15 @@ export const callBackendGeminiAPI = async (payload: any) => {
     'gemini-2.5-pro-preview': 'google/gemini-2.5-pro-preview',
     'claude-sonnet-4': 'anthropic/claude-sonnet-4',
     'claude-opus-4': 'anthropic/claude-opus-4',
+    'claude-sonnet-5.5': 'anthropic/claude-sonnet-5.5',
+    'claude-opus-5.5': 'anthropic/claude-opus-5.5',
+    'claude-haiku-5.5': 'anthropic/claude-haiku-5.5',
     'gpt-4o': 'openai/gpt-4o',
     'gpt-4o-mini': 'openai/gpt-4o-mini',
+    'gpt-6-sol': 'openai/gpt-6-sol',
+    'gpt-6.2-astra': 'openai/gpt-6.2-astra',
+    'deepseek-v4.1-flash': 'deepseek/deepseek-v4.1-flash',
+    'qwen-4-max': 'qwen/qwen-4-max',
     o3: 'openai/o3',
     'llama-4-scout': 'meta-llama/llama-4-scout',
   };
@@ -142,68 +165,81 @@ export const callBackendGeminiAPI = async (payload: any) => {
   const retries = isTest ? 1 : 3;
   const backoffMs = isTest ? 10 : 1000;
 
-  return retryWithBackoff(
-    async () => {
-      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timeoutId = setTimeout(() => controller?.abort(), timeoutMs);
+  const executeRequest = async (targetModel: string) =>
+    retryWithBackoff(
+      async () => {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timeoutId = setTimeout(() => controller?.abort(), timeoutMs);
 
-      try {
-        const reqBody: any = { model, messages, max_tokens };
-        if (temperature !== undefined) {
-          reqBody.temperature = temperature;
-        }
-        if (isJSON) {
-          reqBody.response_format = { type: 'json_object' };
-        }
-
-        const response = await authFetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(reqBody),
-          ...(controller?.signal ? { signal: controller.signal } : {}),
-        });
-
-        clearTimeout(timeoutId);
-
-        if (response.ok) {
-          const data = await response.json();
-          // Normalize OpenRouter response to match the shape callers expect
-          let text = data.choices?.[0]?.message?.content ?? data.text ?? '';
-
-          // Strip markdown codeblocks if the caller expects pure JSON
-          if (isJSON && text.startsWith('```')) {
-            text = text.replace(/^```[a-z]*\n/i, '').replace(/\n```$/i, '');
+        try {
+          const reqBody: any = { model: targetModel, messages, max_tokens };
+          if (temperature !== undefined) {
+            reqBody.temperature = temperature;
+          }
+          if (isJSON) {
+            reqBody.response_format = { type: 'json_object' };
           }
 
-          return { text, candidates: [{ content: { parts: [{ text }] } }] };
-        }
+          const response = await authFetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(reqBody),
+            ...(controller?.signal ? { signal: controller.signal } : {}),
+          });
 
-        const error = new Error(`OpenRouter API returned an error: ${response.status} ${response.statusText}`);
-        if (response.status === 429 || response.status >= 500) {
-          error.name = 'NetworkError';
-        } else if (response.status === 400) {
-          const errText = await response.text();
-          log.error('[OpenRouter 400]', new Error(errText));
-          error.message = `OpenRouter API returned an error: 400 Bad Request - ${errText}`;
-        }
-        throw error;
-      } catch (e: any) {
-        clearTimeout(timeoutId);
+          clearTimeout(timeoutId);
 
-        if (e.name === 'AbortError') {
-          const timeoutError = new Error('AI API request timed out');
-          timeoutError.name = 'TimeoutError';
-          log.error('[GeminiService] API call timed out', timeoutError, { endpoint });
-          throw timeoutError;
-        }
+          if (response.ok) {
+            const data = await response.json();
+            // Normalize OpenRouter response to match the shape callers expect
+            let text = data.choices?.[0]?.message?.content ?? data.text ?? '';
 
-        log.error('[GeminiService] Backend API call failed', e, { endpoint });
-        throw e;
-      }
-    },
-    retries,
-    backoffMs
-  );
+            // Strip markdown codeblocks if the caller expects pure JSON
+            if (isJSON && text.startsWith('```')) {
+              text = text.replace(/^```[a-z]*\n/i, '').replace(/\n```$/i, '');
+            }
+
+            return { text, candidates: [{ content: { parts: [{ text }] } }] };
+          }
+
+          const error: any = new Error(`OpenRouter API returned an error: ${response.status} ${response.statusText}`);
+          error.status = response.status;
+          if (response.status === 429 || response.status >= 500) {
+            error.name = 'NetworkError';
+          } else if (response.status === 400) {
+            const errText = await response.text();
+            log.error('[OpenRouter 400]', new Error(errText));
+            error.message = `OpenRouter API returned an error: 400 Bad Request - ${errText}`;
+          }
+          throw error;
+        } catch (e: any) {
+          clearTimeout(timeoutId);
+
+          if (e.name === 'AbortError') {
+            const timeoutError = new Error('AI API request timed out');
+            timeoutError.name = 'TimeoutError';
+            log.error('[GeminiService] API call timed out', timeoutError, { endpoint });
+            throw timeoutError;
+          }
+
+          log.error('[GeminiService] Backend API call failed', e, { endpoint });
+          throw e;
+        }
+      },
+      retries,
+      backoffMs
+    );
+
+  try {
+    return await executeRequest(model);
+  } catch (err: any) {
+    const status = err?.status;
+    if (model !== 'google/gemini-2.5-flash' && (status === 400 || status === 403 || status === 404)) {
+      log.warn(`[GeminiService] Model "${model}" unavailable (${status}), falling back to google/gemini-2.5-flash`);
+      return await executeRequest('google/gemini-2.5-flash');
+    }
+    throw err;
+  }
 };
 
 /**
@@ -327,7 +363,9 @@ export const removeBackground = async (base64Image: string): Promise<string> => 
 
 export const rewriteTextTone = async (text: string, instruction: string): Promise<string> => {
   try {
-    if (!text || !text.trim()) return text;
+    if (!text || !text.trim()) {
+      return text;
+    }
 
     const systemInstruction = `You are a world-class Brand Voice Copywriter for a design tool.
 Your job is to rewrite the user's text based on their instruction.
@@ -366,7 +404,9 @@ Return ONLY the rewritten text, with no markdown formatting or quotes. Keep it c
 
 export const suggestTypographyForText = async (text: string): Promise<string> => {
   try {
-    if (!text || !text.trim()) return 'Inter';
+    if (!text || !text.trim()) {
+      return 'Inter';
+    }
 
     const systemInstruction = `You are an expert Typography Director. Analyze the following text and suggest a single Google Font that perfectly matches its emotional intent, industry, and hierarchy.
 
@@ -403,7 +443,9 @@ export const generateText = async (
   instruction: string = 'Rewrite this to be more creative and catchy.'
 ): Promise<string> => {
   try {
-    if (!currentText || !currentText.trim()) return currentText;
+    if (!currentText || !currentText.trim()) {
+      return currentText;
+    }
 
     const systemInstruction = `You are a creative copywriter. ${instruction}\nMaintain the original language. Keep it concise. Return ONLY the rewritten text.`;
 
@@ -1317,20 +1359,24 @@ export const extractStyleFromImage = async (base64Image: string): Promise<Design
 export const analyzeReferenceImage = async (base64Image: string): Promise<ExtractedReferenceStyle> => {
   try {
     const { data: b64Data, mimeType } = cleanBase64(base64Image);
-    const prompt = `Analyze this reference image as a design director would, so its qualities can be reproduced in a NEW image.
+    const prompt = `Reverse-engineer this reference graphic design as a Senior Art Director & Design Systems Architect so Kreathief can reconstruct its visual grammar as an editable multi-layer canvas.
 Respond with ONLY a JSON object (no markdown fence, no commentary) with exactly these keys:
 {
-  "summary": "one sentence capturing the overall visual identity",
+  "summary": "one dense sentence capturing the layout archetype, visual hook, and brand/marketing intent",
   "palette": ["#hex", "#hex", "#hex", "#hex"],
-  "composition": "framing, balance, focal point, negative space, grid",
-  "typography": "letterforms, weight, case, spacing — or 'none' if no text is present",
-  "textures": "surface qualities, grain, noise, material feel",
-  "mood": "emotional tone and energy",
-  "lighting": "light direction, quality, contrast, shadow behavior",
-  "illustrationStyle": "photographic, 3D render, flat vector, painterly, collage, etc.",
-  "cameraAngle": "eye level, top down, low angle, macro, wide — or 'n/a' for non-photographic"
+  "composition": "normalized spatial zones (top/mid/bottom/split), z-index occlusion (what sits behind/in front of what), grid columns, badge/CTA placement, and safe margins",
+  "typography": "font classification (condensed grotesque, Didone serif, script, bubble), scale ratio, weight contrast, and effects (3D extrusion, outline, wireframe hollow, gradient, arched/wavy) — or 'none' if no text",
+  "textures": "surface & print treatment: halftone dots, crumpled/torn paper, vinyl grooves, frosted glass, liquid chrome, or clean matte",
+  "mood": "emotional tone, cultural/commercial energy, and target audience signal",
+  "lighting": "key/rim light direction, flash vs studio softbox, contact shadows, specular highlights, and color grading",
+  "illustrationStyle": "direct-flash photo cutout, 3D PBR render, flat corporate vector, duotone collage, halftone zine, etc.",
+  "cameraAngle": "eye level, low-angle hero, 3/4 isometric device, extreme wide fisheye, macro — or 'n/a'",
+  "subjectBox": { "x": 0.0, "y": 0.0, "width": 0.0, "height": 0.0, "description": "main isolated subject or 3D prop for cutout segmentation" },
+  "textBlocks": [
+    { "text": "exact visible text", "x": 0.0, "y": 0.0, "width": 0.0, "height": 0.0, "fontSizeRatio": 0.1, "color": "#hex", "fontWeight": "700", "align": "center" }
+  ]
 }
-Use concrete visual language, not vague adjectives. Palette must be real hex codes sampled from the image.`;
+Use normalized 0.0-1.0 coordinates for subjectBox and textBlocks (relative to canvas width/height). Palette must be real hex codes sampled by region.`;
 
     const data = await callBackendGeminiAPI({
       modelName: MODEL_FAST,
@@ -1350,6 +1396,33 @@ Use concrete visual language, not vague adjectives. Palette must be real hex cod
             lighting: { type: SchemaType.STRING },
             illustrationStyle: { type: SchemaType.STRING },
             cameraAngle: { type: SchemaType.STRING },
+            subjectBox: {
+              type: SchemaType.OBJECT,
+              properties: {
+                x: { type: SchemaType.NUMBER },
+                y: { type: SchemaType.NUMBER },
+                width: { type: SchemaType.NUMBER },
+                height: { type: SchemaType.NUMBER },
+                description: { type: SchemaType.STRING },
+              },
+            },
+            textBlocks: {
+              type: SchemaType.ARRAY,
+              items: {
+                type: SchemaType.OBJECT,
+                properties: {
+                  text: { type: SchemaType.STRING },
+                  x: { type: SchemaType.NUMBER },
+                  y: { type: SchemaType.NUMBER },
+                  width: { type: SchemaType.NUMBER },
+                  height: { type: SchemaType.NUMBER },
+                  fontSizeRatio: { type: SchemaType.NUMBER },
+                  color: { type: SchemaType.STRING },
+                  fontWeight: { type: SchemaType.STRING },
+                  align: { type: SchemaType.STRING },
+                },
+              },
+            },
           },
           required: [
             'summary',
@@ -1384,6 +1457,8 @@ Use concrete visual language, not vague adjectives. Palette must be real hex cod
       lighting: text(parsed.lighting),
       illustrationStyle: text(parsed.illustrationStyle),
       cameraAngle: text(parsed.cameraAngle),
+      subjectBox: parsed.subjectBox && typeof parsed.subjectBox === 'object' ? parsed.subjectBox : undefined,
+      textBlocks: Array.isArray(parsed.textBlocks) ? parsed.textBlocks : undefined,
     };
   } catch (error) {
     log.error('Reference image analysis failed', error);

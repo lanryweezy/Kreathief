@@ -127,10 +127,14 @@ export const TextPanel: React.FC = () => {
   // ⚡ Bolt Optimization: Use an imperative loop within useMemo instead of `artboards.flatMap(a => a.layers).find(...)`
   // This avoids allocating a massive intermediate array on every update to `artboards` while still caching the result.
   const selectedLayer = useMemo(() => {
-    if (!selectedLayerId) return null;
+    if (!selectedLayerId) {
+      return null;
+    }
     for (let i = 0; i < artboards.length; i++) {
       const artboardLayers = artboards[i].layers;
-      if (!artboardLayers) continue;
+      if (!artboardLayers) {
+        continue;
+      }
       for (let j = 0; j < artboardLayers.length; j++) {
         if (artboardLayers[j].id === selectedLayerId) {
           return artboardLayers[j];
@@ -345,21 +349,23 @@ export const TextPanel: React.FC = () => {
           className="flex flex-nowrap overflow-x-auto no-scrollbar gap-1 mb-5 bg-surface-dark-2 p-1.5 rounded-xl border border-white/5"
           role="tablist"
         >
-          {(['add', 'pairings', 'badges', 'styles', 'gradient', 'effects', 'path', 'find', 'spacing'] as const).map((tab) => (
-            <button
-              key={tab}
-              role="tab"
-              aria-selected={activeTextTab === tab}
-              onClick={() => setActiveTextTab(tab)}
-              className={`flex-1 min-w-[70px] px-2.5 py-1.5 rounded-lg text-[11px] font-bold capitalize transition-all duration-150 ${
-                activeTextTab === tab
-                  ? 'bg-brand-600 text-white shadow-[0_2px_10px_rgba(139,92,246,0.3)] border border-brand-500/30'
-                  : 'text-gray-400 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
+          {(['add', 'pairings', 'badges', 'styles', 'gradient', 'effects', 'path', 'find', 'spacing'] as const).map(
+            (tab) => (
+              <button
+                key={tab}
+                role="tab"
+                aria-selected={activeTextTab === tab}
+                onClick={() => setActiveTextTab(tab)}
+                className={`flex-1 min-w-[70px] px-2.5 py-1.5 rounded-lg text-[11px] font-bold capitalize transition-all duration-150 ${
+                  activeTextTab === tab
+                    ? 'bg-brand-600 text-white shadow-[0_2px_10px_rgba(139,92,246,0.3)] border border-brand-500/30'
+                    : 'text-gray-400 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                {tab}
+              </button>
+            )
+          )}
         </div>
 
         {/* Add Text Tab */}
@@ -368,7 +374,7 @@ export const TextPanel: React.FC = () => {
             <div className="flex flex-col gap-2 mb-4">
               <button
                 data-testid="add-heading-btn"
-                onClick={() => handleAddText({ text: 'Heading', fontSize: 62, fontWeight: '800' })}
+                onClick={() => handleAddText({ text: 'Heading', fontSize: 62, fontWeight: '800', width: 420 })}
                 className="w-full py-4 bg-surface-dark-4 hover:bg-surface-dark-5 border border-gray-700 hover:border-gray-500 rounded-xl text-left px-4 transition-colors"
               >
                 <span className="text-3xl font-extrabold text-white leading-none">Add a heading</span>
@@ -392,7 +398,7 @@ export const TextPanel: React.FC = () => {
             {/* Featured Badges Callout */}
             <div className="mb-6 p-3 bg-gradient-to-r from-purple-500/10 via-brand-500/10 to-transparent border border-purple-500/20 rounded-xl flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <span className="text-xl">🏵️</span>
+                <Icons.Sparkles className="w-5 h-5 text-purple-400 shrink-0" />
                 <div>
                   <div className="text-xs font-bold text-white flex items-center gap-1.5">
                     <span>Curved Badges & Stamps</span>
@@ -729,13 +735,12 @@ export const TextPanel: React.FC = () => {
                   Badge & Stamp Generator
                 </label>
               </div>
-              <span className="text-[9px] font-bold text-purple-400 font-mono">
-                4 Archetypes
-              </span>
+              <span className="text-[9px] font-bold text-purple-400 font-mono">4 Archetypes</span>
             </div>
 
             <p className="text-[10px] text-gray-400 leading-relaxed">
-              1-click multi-layer circular stamp and emblem generator with coordinated curved arc typography and concentric borders.
+              1-click multi-layer circular stamp and emblem generator with coordinated curved arc typography and
+              concentric borders.
             </p>
 
             <div className="grid grid-cols-1 gap-3">
@@ -749,9 +754,7 @@ export const TextPanel: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <span className="text-base">{badge.icon}</span>
                       <div>
-                        <h4 className="text-xs font-bold text-white group-hover:text-purple-300">
-                          {badge.name}
-                        </h4>
+                        <h4 className="text-xs font-bold text-white group-hover:text-purple-300">{badge.name}</h4>
                         <span className="text-[8px] font-bold text-gray-500 uppercase tracking-wider">
                           {badge.category} • {badge.fontFamily}
                         </span>
@@ -795,9 +798,7 @@ export const TextPanel: React.FC = () => {
                     </span>
                   </div>
 
-                  <p className="text-[9px] text-gray-400">
-                    {badge.description}
-                  </p>
+                  <p className="text-[9px] text-gray-400">{badge.description}</p>
                 </div>
               ))}
             </div>
@@ -889,11 +890,7 @@ export const TextPanel: React.FC = () => {
         {activeTextTab === 'find' && <FindReplaceText />}
 
         {/* Spacing Tab */}
-        {activeTextTab === 'spacing' && (
-          <TextSpacingControls
-            selectedLayer={selectedTextLayer || undefined}
-          />
-        )}
+        {activeTextTab === 'spacing' && <TextSpacingControls selectedLayer={selectedTextLayer || undefined} />}
       </div>
     </div>
   );

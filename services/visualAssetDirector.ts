@@ -305,13 +305,75 @@ export function generateBespokeHeroAsset(
   const posHash = Math.abs(hash);
 
   // Classify thematic domain
-  const isHorology = pLower.includes('watch') || pLower.includes('timepiece') || pLower.includes('horology') || pLower.includes('chrono') || pLower.includes('luxury') || pLower.includes('jewel') || pLower.includes('perfume') || pLower.includes('fragrance');
-  const isMusicFestival = pLower.includes('afrobeats') || pLower.includes('music') || pLower.includes('festival') || pLower.includes('concert') || pLower.includes('dj') || pLower.includes('dance') || pLower.includes('rave') || pLower.includes('sound') || pLower.includes('beats') || pLower.includes('lagos');
-  const isTechSaas = pLower.includes('tech') || pLower.includes('software') || pLower.includes('saas') || pLower.includes('ai') || pLower.includes('cloud') || pLower.includes('data') || pLower.includes('analytics') || pLower.includes('cyber') || pLower.includes('code') || pLower.includes('neural');
-  const isFashion = pLower.includes('fashion') || pLower.includes('streetwear') || pLower.includes('hoodie') || pLower.includes('model') || pLower.includes('runway') || pLower.includes('couture') || pLower.includes('apparel');
-  const isFood = pLower.includes('food') || pLower.includes('culinary') || pLower.includes('restaurant') || pLower.includes('coffee') || pLower.includes('dining') || pLower.includes('chef') || pLower.includes('gourmet') || pLower.includes('dish') || pLower.includes('grill') || pLower.includes('jollof') || pLower.includes('bakery');
-  const isRealEstate = pLower.includes('real estate') || pLower.includes('architecture') || pLower.includes('villa') || pLower.includes('mansion') || pLower.includes('interior') || pLower.includes('penthouse') || pLower.includes('sanctuary') || pLower.includes('property');
-  const isFitness = pLower.includes('fitness') || pLower.includes('gym') || pLower.includes('workout') || pLower.includes('training') || pLower.includes('sport') || pLower.includes('athlete') || pLower.includes('crossfit') || pLower.includes('power');
+  const isHorology =
+    pLower.includes('watch') ||
+    pLower.includes('timepiece') ||
+    pLower.includes('horology') ||
+    pLower.includes('chrono') ||
+    pLower.includes('luxury') ||
+    pLower.includes('jewel') ||
+    pLower.includes('perfume') ||
+    pLower.includes('fragrance');
+  const isMusicFestival =
+    pLower.includes('afrobeats') ||
+    pLower.includes('music') ||
+    pLower.includes('festival') ||
+    pLower.includes('concert') ||
+    pLower.includes('dj') ||
+    pLower.includes('dance') ||
+    pLower.includes('rave') ||
+    pLower.includes('sound') ||
+    pLower.includes('beats') ||
+    pLower.includes('lagos');
+  const isTechSaas =
+    pLower.includes('tech') ||
+    pLower.includes('software') ||
+    pLower.includes('saas') ||
+    pLower.includes('ai') ||
+    pLower.includes('cloud') ||
+    pLower.includes('data') ||
+    pLower.includes('analytics') ||
+    pLower.includes('cyber') ||
+    pLower.includes('code') ||
+    pLower.includes('neural');
+  const isFashion =
+    pLower.includes('fashion') ||
+    pLower.includes('streetwear') ||
+    pLower.includes('hoodie') ||
+    pLower.includes('model') ||
+    pLower.includes('runway') ||
+    pLower.includes('couture') ||
+    pLower.includes('apparel');
+  const isFood =
+    pLower.includes('food') ||
+    pLower.includes('culinary') ||
+    pLower.includes('restaurant') ||
+    pLower.includes('coffee') ||
+    pLower.includes('dining') ||
+    pLower.includes('chef') ||
+    pLower.includes('gourmet') ||
+    pLower.includes('dish') ||
+    pLower.includes('grill') ||
+    pLower.includes('jollof') ||
+    pLower.includes('bakery');
+  const isRealEstate =
+    pLower.includes('real estate') ||
+    pLower.includes('architecture') ||
+    pLower.includes('villa') ||
+    pLower.includes('mansion') ||
+    pLower.includes('interior') ||
+    pLower.includes('penthouse') ||
+    pLower.includes('sanctuary') ||
+    pLower.includes('property');
+  const isFitness =
+    pLower.includes('fitness') ||
+    pLower.includes('gym') ||
+    pLower.includes('workout') ||
+    pLower.includes('training') ||
+    pLower.includes('sport') ||
+    pLower.includes('athlete') ||
+    pLower.includes('crossfit') ||
+    pLower.includes('power');
 
   // Palette configuration based on domain
   let bgDark = '#090a0f';
@@ -385,14 +447,16 @@ export function generateBespokeHeroAsset(
       <circle cx="${cx}" cy="${cy}" r="${height * 0.31}" fill="${bgDark}" stroke="${primary}" stroke-width="1.5" stroke-dasharray="2 6"/>
       <circle cx="${cx}" cy="${cy}" r="${height * 0.28}" fill="none" stroke="${secondary}" stroke-width="1" opacity="0.4"/>
       <!-- Hour markers -->
-      ${Array.from({ length: 12 }).map((_, i) => {
-        const rad = (i * 30 * Math.PI) / 180;
-        const x1 = cx + Math.sin(rad) * (height * 0.28);
-        const y1 = cy - Math.cos(rad) * (height * 0.28);
-        const x2 = cx + Math.sin(rad) * (height * 0.24);
-        const y2 = cy - Math.cos(rad) * (height * 0.24);
-        return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${primary}" stroke-width="${i % 3 === 0 ? 3 : 1.5}" stroke-linecap="round"/>`;
-      }).join('\n')}
+      ${Array.from({ length: 12 })
+        .map((_, i) => {
+          const rad = (i * 30 * Math.PI) / 180;
+          const x1 = cx + Math.sin(rad) * (height * 0.28);
+          const y1 = cy - Math.cos(rad) * (height * 0.28);
+          const x2 = cx + Math.sin(rad) * (height * 0.24);
+          const y2 = cy - Math.cos(rad) * (height * 0.24);
+          return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${primary}" stroke-width="${i % 3 === 0 ? 3 : 1.5}" stroke-linecap="round"/>`;
+        })
+        .join('\n')}
       <!-- Sub-dials -->
       <circle cx="${cx - height * 0.1}" cy="${cy}" r="${height * 0.08}" fill="none" stroke="${primary}" stroke-width="1" opacity="0.6"/>
       <circle cx="${cx + height * 0.1}" cy="${cy}" r="${height * 0.08}" fill="none" stroke="${primary}" stroke-width="1" opacity="0.6"/>
@@ -412,11 +476,13 @@ export function generateBespokeHeroAsset(
       <circle cx="${cx}" cy="${cy}" r="${height * 0.24}" fill="none" stroke="${secondary}" stroke-width="1.5" stroke-dasharray="6 4" opacity="0.7"/>
       <circle cx="${cx}" cy="${cy}" r="${height * 0.16}" fill="none" stroke="${accent}" stroke-width="2" opacity="0.8"/>
       <!-- Audio bars -->
-      ${Array.from({ length: 24 }).map((_, i) => {
-        const barH = 20 + ((posHash + i * 17) % 110);
-        const bx = cx - 240 + i * 20;
-        return `<rect x="${bx}" y="${cy + 60 - barH / 2}" width="10" height="${barH}" rx="5" fill="${i % 2 === 0 ? primary : secondary}" opacity="0.85"/>`;
-      }).join('\n')}
+      ${Array.from({ length: 24 })
+        .map((_, i) => {
+          const barH = 20 + ((posHash + i * 17) % 110);
+          const bx = cx - 240 + i * 20;
+          return `<rect x="${bx}" y="${cy + 60 - barH / 2}" width="10" height="${barH}" rx="5" fill="${i % 2 === 0 ? primary : secondary}" opacity="0.85"/>`;
+        })
+        .join('\n')}
       <circle cx="${cx}" cy="${cy}" r="${height * 0.08}" fill="${primary}" opacity="0.2"/>
     `;
   } else if (isTechSaas) {
@@ -581,7 +647,22 @@ export function resolveHeroPhoto(archetype: string, promptText?: string): Visual
     let score = 0;
     for (const tag of photo.tags) {
       if (pLower.includes(tag.toLowerCase())) {
-        if (['jollof', 'suya', 'grill', 'bbq', 'rice', 'fragrance', 'perfume', 'hoodie', 'streetwear', 'dashboard', 'analytics', 'afrobeats'].includes(tag.toLowerCase())) {
+        if (
+          [
+            'jollof',
+            'suya',
+            'grill',
+            'bbq',
+            'rice',
+            'fragrance',
+            'perfume',
+            'hoodie',
+            'streetwear',
+            'dashboard',
+            'analytics',
+            'afrobeats',
+          ].includes(tag.toLowerCase())
+        ) {
           score += 4;
         } else {
           score += 1;
@@ -594,7 +675,7 @@ export function resolveHeroPhoto(archetype: string, promptText?: string): Visual
     }
   }
 
-  if (bestKeywordPhoto && bestMatchScore >= 3) {
+  if (bestKeywordPhoto && bestMatchScore >= 1) {
     return {
       id: bestKeywordPhoto.id,
       url: bestKeywordPhoto.url,
@@ -647,17 +728,6 @@ export function resolveHeroPhoto(archetype: string, promptText?: string): Visual
  */
 export function listHeroPhotoCandidates(archetype: string, promptText?: string): VisualHeroAsset[] {
   const pTrim = (promptText || '').trim();
-
-  // If a descriptive prompt is supplied, synthesize distinct bespoke variations
-  // so layout variation rotation never swaps out on-brief imagery for stock photos.
-  if (pTrim.length >= 3) {
-    return [
-      generateBespokeHeroAsset(pTrim, archetype),
-      generateBespokeHeroAsset(`${pTrim} — architectural perspective`, archetype),
-      generateBespokeHeroAsset(`${pTrim} — minimalist macro detail`, archetype),
-    ];
-  }
-
   const pLower = pTrim.toLowerCase();
   const normalizedArch = ARCHETYPE_ALIASES[archetype] || archetype;
   const scored = Object.values(ARCHETYPE_HERO_PHOTOS)

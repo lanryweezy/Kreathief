@@ -162,29 +162,157 @@ export const aiModelsService = {
   },
 
   /**
-   * Stable Diffusion XL - Inpainting / Generative Fill
+   * FLUX.1 [pro] Fill - High-precision masked Inpainting / Generative Fill
+   * Falls back to fast-sdxl/inpainting if needed.
    */
   async generativeFillSDXL(baseImage: string, maskImage: string, prompt: string) {
+    try {
+      const data: FalResponse = await callFalAPI(
+        'https://fal.run/fal-ai/flux-pro/v1/fill',
+        {
+          image_url: baseImage,
+          mask_url: maskImage,
+          prompt,
+        },
+        'FLUX.1 Pro Fill failed'
+      );
+      const url = data.images?.[0]?.url || data.image?.url;
+      if (url) {
+        return url;
+      }
+    } catch {
+      // Fallback to fast-sdxl/inpainting
+    }
     const data: FalResponse = await callFalAPI(
       'https://fal.run/fal-ai/fast-sdxl/inpainting',
       {
         image_url: baseImage,
         mask_url: maskImage,
-        prompt: prompt,
+        prompt,
       },
-      'SDXL Inpainting failed'
+      'Inpainting failed'
     );
     return data.images?.[0]?.url || data.image?.url;
   },
 
   /**
-   * Recraft V3 - Vector (SVG) generation
+   * FLUX.2 [pro] Edit with multi-tier fallback:
+   * 1) fal-ai/flux-2-pro/edit
+   * 2) fal-ai/nano-banana-2/edit
+   * 3) fal-ai/qwen-image-edit
+   */
+  async editImageFlux2(imageUrl: string, prompt: string) {
+    const attempts: Array<{ endpoint: string; body: Record<string, any>; label: string }> = [
+      {
+        endpoint: 'https://fal.run/fal-ai/flux-2-pro/edit',
+        body: { image_urls: [imageUrl], prompt },
+        label: 'FLUX.2 Pro Edit',
+      },
+      {
+        endpoint: 'https://fal.run/fal-ai/nano-banana-2/edit',
+        body: { image_urls: [imageUrl], prompt },
+        label: 'Nano Banana 2 Edit',
+      },
+      {
+        endpoint: 'https://fal.run/fal-ai/qwen-image-edit',
+        body: { image_url: imageUrl, prompt },
+        label: 'Qwen Image Edit',
+      },
+    ];
+    let lastError: unknown;
+    for (const attempt of attempts) {
+      try {
+        const data: FalResponse = await callFalAPI(attempt.endpoint, attempt.body, `${attempt.label} failed`);
+        const url = data.images?.[0]?.url || data.image?.url;
+        if (url) {
+          return url;
+        }
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError || new Error('All image edit models failed');
+  },
+
+  /**
+   * Text-Prompted Object Match & Cutout:
+   * 1) fal-ai/sam-3/image (open-vocabulary text segmentation)
+   * 2) fal-ai/evf-sam (text-prompted SAM cutout)
+   * Returns { imageUrl?: string; maskUrl?: string }.
+   */
+  async cutoutObjectByPrompt(imageUrl: string, objectPrompt: string): Promise<{ imageUrl?: string; maskUrl?: string }> {
+    const attempts: Array<{ endpoint: string; body: Record<string, any>; label: string }> = [
+      {
+        endpoint: 'https://fal.run/fal-ai/sam-3/image',
+        body: { image_url: imageUrl, prompt: objectPrompt, apply_mask: true },
+        label: 'SAM 3 Object Cutout',
+      },
+      {
+        endpoint: 'https://fal.run/fal-ai/evf-sam',
+        body: { image_url: imageUrl, prompt: objectPrompt },
+        label: 'EVF-SAM Object Cutout',
+      },
+    ];
+    let lastError: unknown;
+    for (const attempt of attempts) {
+      try {
+        const data: any = await callFalAPI(attempt.endpoint, attempt.body, `${attempt.label} failed`);
+        const cutoutUrl = data?.image?.url || data?.images?.[0]?.url || data?.output?.url;
+        const maskUrl = data?.mask?.url || data?.masks?.[0]?.url;
+        if (cutoutUrl || maskUrl) {
+          return { imageUrl: cutoutUrl, maskUrl };
+        }
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError || new Error('Object cutout failed');
+  },
+
+  /**
+   * Recraft Vectorize - Raster image to clean scalable SVG
+   */
+  async vectorizeImageRecraft(imageUrl: string): Promise<string | undefined> {
+    const data: any = await callFalAPI(
+      'https://fal.run/fal-ai/recraft/vectorize',
+      {
+        image_url: imageUrl,
+      },
+      'Recraft Vectorize failed'
+    );
+    return data.vector_svg || data.image?.url || data.images?.[0]?.url || data.url;
+  },
+
+  /**
+   * Multi-tier Background Removal:
+   * 1) fal-ai/bria/background/remove (Bria RMBG 2.0)
+   * 2) fal-ai/birefnet/v2 (BiRefNet v2)
+   */
+  async removeBackgroundBria(imageUrl: string): Promise<string | undefined> {
+    const attempts = [
+      { endpoint: 'https://fal.run/fal-ai/bria/background/remove', label: 'Bria RMBG 2.0' },
+      { endpoint: 'https://fal.run/fal-ai/birefnet/v2', label: 'BiRefNet v2' },
+    ];
+    let lastError: unknown;
+    for (const attempt of attempts) {
+      try {
+        const data: any = await callFalAPI(attempt.endpoint, { image_url: imageUrl }, `${attempt.label} failed`);
+        const url = data.image?.url || data.images?.[0]?.url || data.url;
+        if (url) {
+          return url;
+        }
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError || new Error('Cloud background removal failed');
+  },
+
+  /**
+   * Recraft V3 - Text-to-Vector (SVG) generation
    */
   async generateVectorRecraft(prompt: string) {
-    // Endpoint comes from the model config (single source of truth); the request still flows
-    // through the /api/fal proxy, so Recraft is always reached via Fal, never standalone.
-    const endpoint = getImageModel('recraft-vector')?.falEndpoint
-      ?? 'https://fal.run/fal-ai/recraft-v3/vector';
+    const endpoint = getImageModel('recraft-vector')?.falEndpoint ?? 'https://fal.run/fal-ai/recraft-v3/vector';
     const data: FalResponse = await callFalAPI(
       endpoint,
       {
@@ -197,17 +325,34 @@ export const aiModelsService = {
   },
 
   /**
-   * AuraSR - Super Resolution Upscaler (up to 4K)
+   * Multi-tier AI Upscaler:
+   * 1) fal-ai/clarity-upscaler
+   * 2) fal-ai/aura-sr
+   * 3) fal-ai/esrgan
    */
   async upscaleImage(imageUrl: string) {
-    const data: any = await callFalAPI(
-      'https://fal.run/fal-ai/aura-sr',
+    const attempts: Array<{ endpoint: string; body: Record<string, any>; label: string }> = [
       {
-        image_url: imageUrl,
+        endpoint: 'https://fal.run/fal-ai/clarity-upscaler',
+        body: { image_url: imageUrl, scale_factor: 2 },
+        label: 'Clarity Upscaler',
       },
-      'Upscaling failed'
-    );
-    return data.image?.url || data.images?.[0]?.url || data.url || data.output?.url || data.output_url;
+      { endpoint: 'https://fal.run/fal-ai/aura-sr', body: { image_url: imageUrl }, label: 'AuraSR' },
+      { endpoint: 'https://fal.run/fal-ai/esrgan', body: { image_url: imageUrl }, label: 'ESRGAN' },
+    ];
+    let lastError: unknown;
+    for (const attempt of attempts) {
+      try {
+        const data: any = await callFalAPI(attempt.endpoint, attempt.body, `${attempt.label} failed`);
+        const url = data.image?.url || data.images?.[0]?.url || data.url || data.output?.url || data.output_url;
+        if (url) {
+          return url;
+        }
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError || new Error('All cloud upscalers failed');
   },
 
   /**
@@ -277,10 +422,7 @@ export const aiModelsService = {
         }
         const resultData: any = await resultRes.json();
         const videoUrl =
-          resultData?.video?.url ||
-          resultData?.output?.url ||
-          resultData?.videos?.[0]?.url ||
-          resultData?.url;
+          resultData?.video?.url || resultData?.output?.url || resultData?.videos?.[0]?.url || resultData?.url;
         if (!videoUrl) {
           throw new Error('Completed job did not include a video URL');
         }
@@ -291,5 +433,34 @@ export const aiModelsService = {
     }
 
     throw new Error('Video generation timed out while waiting for queue completion');
+  },
+
+  /**
+   * Qwen-Image-Layered (`https://fal.run/fal-ai/qwen-image-layered`):
+   * Decomposes a flat raster image into `numLayers` (3-8) standalone RGBA transparent layers
+   * with occluded backgrounds automatically inpainted.
+   */
+  async decomposeImageIntoLayers(imageUrl: string, numLayers: number = 4): Promise<string[]> {
+    const clampedLayers = Math.max(2, Math.min(8, Math.round(numLayers)));
+    const data: any = await callFalAPI(
+      'https://fal.run/fal-ai/qwen-image-layered',
+      {
+        image_url: imageUrl,
+        num_layers: clampedLayers,
+      },
+      'Qwen-Image-Layered decomposition failed'
+    );
+
+    const rawList: any[] = Array.isArray(data?.images)
+      ? data.images
+      : Array.isArray(data?.layers)
+        ? data.layers
+        : data?.image?.url
+          ? [data.image]
+          : [];
+
+    return rawList
+      .map((item) => (typeof item === 'string' ? item : item?.url || item?.image?.url || ''))
+      .filter((u): u is string => typeof u === 'string' && u.length > 0);
   },
 };

@@ -31,12 +31,18 @@ function matchShortcut(event: KeyboardEvent, shortcut: KeyboardShortcut): boolea
   const shiftMatches = shortcut.shift ? event.shiftKey : !event.shiftKey;
   const altMatches = shortcut.alt ? event.altKey : !event.altKey;
 
-  if (!keyMatches || !ctrlMatches || !shiftMatches || !altMatches) return false;
+  if (!keyMatches || !ctrlMatches || !shiftMatches || !altMatches) {
+    return false;
+  }
 
   // Platform-specific: on Mac, require meta for Ctrl shortcuts; on others require ctrl
   if (shortcut.ctrl) {
-    if (isMac() && !event.metaKey) return false;
-    if (!isMac() && !event.ctrlKey) return false;
+    if (isMac() && !event.metaKey) {
+      return false;
+    }
+    if (!isMac() && !event.ctrlKey) {
+      return false;
+    }
   }
 
   return true;
@@ -47,7 +53,9 @@ export const useKeyboardShortcuts = ({ shortcuts, enabled = true, context }: Use
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !enabled) return;
+      if (event.defaultPrevented || !enabled) {
+        return;
+      }
 
       // Don't trigger shortcuts when typing in input fields
       const target = event.target as HTMLElement;
@@ -55,16 +63,23 @@ export const useKeyboardShortcuts = ({ shortcuts, enabled = true, context }: Use
         return;
       }
 
-      // Avoid repeated firings from key repeat
+      // Avoid repeated firings from key repeat unless allowRepeat is enabled (e.g. arrow nudging)
       const keyId = `${event.key}:${event.ctrlKey}:${event.shiftKey}:${event.altKey}:${event.metaKey}`;
-      if (activeKeysRef.current.has(keyId)) return;
+      const isRepeat = activeKeysRef.current.has(keyId);
       activeKeysRef.current.add(keyId);
 
       for (const shortcut of shortcuts) {
-        if (shortcut.context && shortcut.context !== context) continue;
-        if (shortcut.onKeyUp) continue; // Skip keyup-only shortcuts
+        if (shortcut.context && shortcut.context !== context) {
+          continue;
+        }
+        if (shortcut.onKeyUp) {
+          continue;
+        } // Skip keyup-only shortcuts
 
         if (matchShortcut(event, shortcut)) {
+          if (isRepeat && !(shortcut as any).allowRepeat) {
+            break;
+          }
           if (shortcut.preventDefault !== false) {
             event.preventDefault();
           }
@@ -79,15 +94,21 @@ export const useKeyboardShortcuts = ({ shortcuts, enabled = true, context }: Use
 
   const handleKeyUp = useCallback(
     (event: KeyboardEvent) => {
-      if (!enabled) return;
+      if (!enabled) {
+        return;
+      }
 
       const keyId = `${event.key}:${event.ctrlKey}:${event.shiftKey}:${event.altKey}:${event.metaKey}`;
       activeKeysRef.current.delete(keyId);
 
       // Fire keyup-only shortcuts
       for (const shortcut of shortcuts) {
-        if (shortcut.context && shortcut.context !== context) continue;
-        if (!shortcut.onKeyUp) continue;
+        if (shortcut.context && shortcut.context !== context) {
+          continue;
+        }
+        if (!shortcut.onKeyUp) {
+          continue;
+        }
 
         if (matchShortcut(event, shortcut)) {
           event.preventDefault();
