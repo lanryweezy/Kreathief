@@ -8,6 +8,7 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+node_modules_stale
 dist
 dist-ssr
 *.local
@@ -32,7 +33,10 @@ test_output.txt
 
 # Environment
 .env
-.env*.local
+.env*
+!.env.example
+temp_fonts/
+audit_screenshots/.local
 .env.production
 
 # Production
@@ -55,6 +59,9 @@ package-lock.json
 rust-engine/pkg/
 rust-engine/target/
 .env*
+!.env.example
+temp_fonts/
+audit_screenshots/
 page_dump.html
 targets.txt
 patch.diff
@@ -64,4 +71,6 @@ after_wait.png
 header_verified.png
 screenshots/
 .agents/
+.qoder/
+node_modules_stale/
 

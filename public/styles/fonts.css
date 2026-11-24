@@ -1,90 +1,175 @@
 @font-face {
-    font-family: 'Kreathief001';
-    src: url('../fonts/Kreathief001.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief001';
+  src: url('../fonts/Kreathief001.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief002';
-    src: url('../fonts/Kreathief002.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief002';
+  src: url('../fonts/Kreathief002.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief003';
-    src: url('../fonts/Kreathief003.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief003';
+  src: url('../fonts/Kreathief003.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief004';
-    src: url('../fonts/Kreathief004.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief004';
+  src: url('../fonts/Kreathief004.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief005';
-    src: url('../fonts/Kreathief005.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief005';
+  src: url('../fonts/Kreathief005.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief006';
-    src: url('../fonts/Kreathief006.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief006';
+  src: url('../fonts/Kreathief006.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief007';
-    src: url('../fonts/Kreathief007.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief007';
+  src: url('../fonts/Kreathief007.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief009';
-    src: url('../fonts/Kreathief009.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief009';
+  src: url('../fonts/Kreathief009.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief010';
-    src: url('../fonts/Kreathief010.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief010';
+  src: url('../fonts/Kreathief010.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief014';
-    src: url('../fonts/Kreathief014.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief014';
+  src: url('../fonts/Kreathief014.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief015';
-    src: url('../fonts/Kreathief015.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief015';
+  src: url('../fonts/Kreathief015.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief016';
-    src: url('../fonts/Kreathief016.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief016';
+  src: url('../fonts/Kreathief016.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief017';
-    src: url('../fonts/Kreathief017.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief017';
+  src: url('../fonts/Kreathief017.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief018';
-    src: url('../fonts/Kreathief018.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief018';
+  src: url('../fonts/Kreathief018.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }
+
 @font-face {
-    font-family: 'Kreathief019';
-    src: url('../fonts/Kreathief019.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
+  font-family: 'Kreathief019';
+  src: url('../fonts/Kreathief019.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Kreathief020';
+  src: url('../fonts/Kreathief020.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Kreathief021';
+  src: url('../fonts/Kreathief021.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Kreathief022';
+  src: url('../fonts/Kreathief022.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Kreathief023';
+  src: url('../fonts/Kreathief023.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Kreathief024';
+  src: url('../fonts/Kreathief024.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Kreathief025';
+  src: url('../fonts/Kreathief025.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Kreathief026';
+  src: url('../fonts/Kreathief026.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
 }

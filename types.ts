@@ -5,7 +5,9 @@ export enum AppMode {
   MULTI_LAYER = 'MULTI_LAYER',
 }
 
-export enum NavTab { CAMPAIGN = 'CAMPAIGN',  ORCHESTRATOR = 'ORCHESTRATOR', 
+export enum NavTab {
+  CAMPAIGN = 'CAMPAIGN',
+  ORCHESTRATOR = 'ORCHESTRATOR',
   PROTOTYPE = 'PROTOTYPE',
   MAGIC = 'MAGIC',
   TEMPLATES = 'TEMPLATES',
@@ -270,8 +272,28 @@ export interface LayerBase {
     shadowBlur: number;
     shadowColor: string;
   };
+  surfaceEffect?: SurfaceEffectConfig;
   // Interactive Micro-Interactions (Figma-style)
   interactions?: LayerInteraction[];
+}
+
+export type SurfaceEffectPreset =
+  | 'none'
+  | 'liquid-chrome'
+  | 'gold-chrome'
+  | 'rose-chrome'
+  | 'bubble-gloss'
+  | 'thermal-heatmap'
+  | 'infrared-cyber'
+  | 'acid-duotone'
+  | 'cobalt-chrome'
+  | 'sunset-vapor'
+  | 'xerox-noir';
+
+export interface SurfaceEffectConfig {
+  enabled: boolean;
+  preset: SurfaceEffectPreset;
+  intensity?: number;
 }
 
 export interface LayerInteraction {
@@ -363,11 +385,7 @@ export type CampaignArchetype =
   | 'modern_editorial'
   | 'corporate_tech';
 
-export type CampaignFormatId =
-  | 'feed_1_1'
-  | 'story_9_16'
-  | 'banner_16_9'
-  | 'poster_4_5';
+export type CampaignFormatId = 'feed_1_1' | 'story_9_16' | 'banner_16_9' | 'poster_4_5';
 
 export interface CampaignFormatConfig {
   id: CampaignFormatId;
@@ -556,7 +574,22 @@ export type Layer = TextLayer | ImageLayer | ShapeLayer | AdjustmentLayer | Grou
 export interface TextureOverlayConfig {
   id: string;
   name: string;
-  category: 'paper' | 'halftone' | 'grunge' | 'film' | 'holographic' | 'fabric' | 'microgrid' | 'foil';
+  category:
+    | 'paper'
+    | 'backgrounds'
+    | 'gradient'
+    | 'abstract'
+    | 'grain'
+    | 'light-leak'
+    | 'halftone'
+    | 'smudge'
+    | 'liquid'
+    | 'grunge'
+    | 'film'
+    | 'holographic'
+    | 'fabric'
+    | 'microgrid'
+    | 'foil';
   svgDataUri: string;
   opacity: number; // 0-1
   blendMode: 'overlay' | 'multiply' | 'screen' | 'soft-light' | 'hard-light' | 'normal';
@@ -727,6 +760,26 @@ export const REFERENCE_ASPECT_LABELS: Record<ReferenceAspect, string> = {
 };
 
 /** Vision-extracted description of a reference image, cached so it is analyzed once. */
+export interface ReferenceTextBlock {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontSizeRatio?: number;
+  color?: string;
+  fontWeight?: string;
+  align?: 'left' | 'center' | 'right';
+}
+
+export interface ReferenceSubjectBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  description: string;
+}
+
 export interface ExtractedReferenceStyle {
   summary: string;
   aestheticSummary?: string;
@@ -738,6 +791,8 @@ export interface ExtractedReferenceStyle {
   lighting: string;
   illustrationStyle: string;
   cameraAngle: string;
+  textBlocks?: ReferenceTextBlock[];
+  subjectBox?: ReferenceSubjectBox;
 }
 
 /**
@@ -798,11 +853,21 @@ export interface GenerationContext {
   assetMode?: boolean;
 }
 
+export interface ChatQuickReply {
+  label: string;
+  prompt: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: number;
+  didMutate?: boolean;
+  needsClarification?: boolean;
+  selectionMode?: 'single' | 'multi';
+  allowCustomInput?: boolean;
+  quickReplies?: ChatQuickReply[];
 }
 
 // SaaS Types

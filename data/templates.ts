@@ -1,4 +1,5 @@
 import { CanvasSize, Artboard, Layer, Project } from '../types';
+import { FLAGSHIP_STUDIO_TEMPLATES } from './flagshipTemplates';
 
 export interface TemplateState {
   artboards?: (Artboard | any)[];
@@ -56,6 +57,7 @@ const baseState = (size: CanvasSize): TemplateState => ({
 });
 
 export const STARTER_TEMPLATES: StarterTemplate[] = [
+  ...FLAGSHIP_STUDIO_TEMPLATES,
   {
     id: 'yt_thumbnail_premium',
     name: 'YouTube Thumbnail (Tech)',

@@ -1,0 +1,737 @@
+import { Gradient } from '../types';
+
+export type Typography3DMaterial =
+  | 'foil-gold'
+  | 'foil-ruby'
+  | 'gummy-blue'
+  | 'gummy-pink'
+  | 'concrete'
+  | 'faceted-mint'
+  | 'cartoon-clay';
+
+export interface Studio3DProp {
+  id: string;
+  name: string;
+  subcategory: 'downloaded' | 'lifestyle' | 'stickers' | 'decorative';
+  src?: string;
+  svgData?: string;
+  keywords: string[];
+}
+
+export interface StudioVectorPack {
+  id: string;
+  title: string;
+  accentColor: string;
+  items: Array<{
+    id: string;
+    name: string;
+    svgData: string;
+    keywords: string[];
+  }>;
+}
+
+export interface AtmosphericGradientPreset {
+  id: string;
+  name: string;
+  description: string;
+  previewCss: string;
+  gradient: Gradient;
+  defaultOpacity: number;
+  keywords: string[];
+}
+
+/**
+ * Generates a scalable, transparent SVG 3D character in one of 7 physical material finishes.
+ */
+export function build3DTypographySvg(char: string, material: Typography3DMaterial): string {
+  const safeChar = (char || 'A')
+    .slice(0, 2)
+    .toUpperCase()
+    .replace(/[<>&"']/g, '');
+  const uid = `t3d_${material.replace(/[^a-z0-9]/g, '')}_${safeChar.charCodeAt(0)}`;
+
+  switch (material) {
+    case 'foil-gold':
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <defs>
+          <linearGradient id="${uid}_g" x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stop-color="#fff7c2"/>
+            <stop offset="28%" stop-color="#f5b800"/>
+            <stop offset="55%" stop-color="#b45309"/>
+            <stop offset="78%" stop-color="#fde047"/>
+            <stop offset="100%" stop-color="#78350f"/>
+          </linearGradient>
+          <filter id="${uid}_s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#000000" flood-opacity="0.38"/>
+          </filter>
+        </defs>
+        <text x="60" y="92" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="94" fill="url(#${uid}_g)" stroke="#fef08a" stroke-width="2.5" stroke-linejoin="round" filter="url(#${uid}_s)">${safeChar}</text>
+        <text x="58" y="88" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="94" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-opacity="0.55">${safeChar}</text>
+      </svg>`;
+
+    case 'foil-ruby':
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <defs>
+          <linearGradient id="${uid}_g" x1="10%" y1="5%" x2="90%" y2="95%">
+            <stop offset="0%" stop-color="#fda4af"/>
+            <stop offset="30%" stop-color="#e11d48"/>
+            <stop offset="60%" stop-color="#881337"/>
+            <stop offset="82%" stop-color="#fb7185"/>
+            <stop offset="100%" stop-color="#4c0519"/>
+          </linearGradient>
+          <filter id="${uid}_s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#000000" flood-opacity="0.38"/>
+          </filter>
+        </defs>
+        <text x="60" y="92" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="94" fill="url(#${uid}_g)" stroke="#fecdd3" stroke-width="2" stroke-linejoin="round" filter="url(#${uid}_s)">${safeChar}</text>
+        <text x="57" y="88" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="94" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.5">${safeChar}</text>
+      </svg>`;
+
+    case 'gummy-blue':
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <defs>
+          <radialGradient id="${uid}_g" cx="35%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#93c5fd"/>
+            <stop offset="35%" stop-color="#2563eb"/>
+            <stop offset="78%" stop-color="#1d4ed8"/>
+            <stop offset="100%" stop-color="#1e3a8a"/>
+          </radialGradient>
+          <filter id="${uid}_s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.35"/>
+          </filter>
+        </defs>
+        <text x="60" y="92" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial Black, sans-serif" font-weight="900" font-size="94" fill="url(#${uid}_g)" stroke="#1e40af" stroke-width="4" stroke-linejoin="round" filter="url(#${uid}_s)">${safeChar}</text>
+        <text x="57" y="88" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial Black, sans-serif" font-weight="900" font-size="94" fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity="0.45">${safeChar}</text>
+      </svg>`;
+
+    case 'gummy-pink':
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <defs>
+          <radialGradient id="${uid}_g" cx="35%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#fdf2f8"/>
+            <stop offset="32%" stop-color="#f472b6"/>
+            <stop offset="75%" stop-color="#db2777"/>
+            <stop offset="100%" stop-color="#831843"/>
+          </radialGradient>
+          <filter id="${uid}_s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#500724" flood-opacity="0.35"/>
+          </filter>
+        </defs>
+        <text x="60" y="92" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial Black, sans-serif" font-weight="900" font-size="94" fill="url(#${uid}_g)" stroke="#ec4899" stroke-width="3.5" stroke-linejoin="round" filter="url(#${uid}_s)">${safeChar}</text>
+        <text x="57" y="88" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial Black, sans-serif" font-weight="900" font-size="94" fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity="0.55">${safeChar}</text>
+      </svg>`;
+
+    case 'concrete':
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <defs>
+          <linearGradient id="${uid}_g" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#d6d3d1"/>
+            <stop offset="50%" stop-color="#a8a29e"/>
+            <stop offset="100%" stop-color="#78716c"/>
+          </linearGradient>
+        </defs>
+        <text x="65" y="96" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="92" fill="#44403c">${safeChar}</text>
+        <text x="60" y="91" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="92" fill="url(#${uid}_g)" stroke="#e7e5e4" stroke-width="1.5">${safeChar}</text>
+      </svg>`;
+
+    case 'faceted-mint':
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <defs>
+          <linearGradient id="${uid}_g" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ccfbf1"/>
+            <stop offset="50%" stop-color="#5eead4"/>
+            <stop offset="100%" stop-color="#0d9488"/>
+          </linearGradient>
+        </defs>
+        <text x="65" y="95" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="92" fill="#115e59">${safeChar}</text>
+        <text x="60" y="90" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="92" fill="url(#${uid}_g)" stroke="#99f6e4" stroke-width="1.8">${safeChar}</text>
+      </svg>`;
+
+    case 'cartoon-clay':
+    default:
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <text x="63" y="95" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="90" fill="#7e22ce" stroke="#7e22ce" stroke-width="14" stroke-linejoin="round">${safeChar}</text>
+        <text x="60" y="91" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="90" fill="#facc15" stroke="#a855f7" stroke-width="7" stroke-linejoin="round">${safeChar}</text>
+        <text x="60" y="91" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="90" fill="#fde047">${safeChar}</text>
+      </svg>`;
+  }
+}
+
+export const STUDIO_3D_TYPOGRAPHY_PRESETS: Array<{
+  id: string;
+  char: string;
+  material: Typography3DMaterial;
+  name: string;
+  keywords: string[];
+}> = [
+  {
+    id: 't3d-gold-N',
+    char: 'N',
+    material: 'foil-gold',
+    name: 'Gold Foil N',
+    keywords: ['3d', 'letter', 'foil', 'balloon', 'gold', 'n'],
+  },
+  {
+    id: 't3d-ruby-A',
+    char: 'A',
+    material: 'foil-ruby',
+    name: 'Ruby Foil A',
+    keywords: ['3d', 'letter', 'foil', 'balloon', 'red', 'a'],
+  },
+  {
+    id: 't3d-ruby-T',
+    char: 'T',
+    material: 'foil-ruby',
+    name: 'Ruby Foil T',
+    keywords: ['3d', 'letter', 'foil', 'balloon', 'red', 't'],
+  },
+  {
+    id: 't3d-concrete-B',
+    char: 'B',
+    material: 'concrete',
+    name: 'Concrete B',
+    keywords: ['3d', 'letter', 'concrete', 'stone', 'brutalist', 'b'],
+  },
+  {
+    id: 't3d-concrete-3',
+    char: '3',
+    material: 'concrete',
+    name: 'Concrete 3',
+    keywords: ['3d', 'number', 'concrete', 'stone', '3'],
+  },
+  {
+    id: 't3d-mint-2',
+    char: '2',
+    material: 'faceted-mint',
+    name: 'Faceted Mint 2',
+    keywords: ['3d', 'number', 'faceted', 'mint', '2'],
+  },
+  {
+    id: 't3d-mint-4',
+    char: '4',
+    material: 'faceted-mint',
+    name: 'Faceted Mint 4',
+    keywords: ['3d', 'number', 'faceted', 'mint', '4'],
+  },
+  {
+    id: 't3d-clay-A',
+    char: 'A',
+    material: 'cartoon-clay',
+    name: 'Cartoon Clay A',
+    keywords: ['3d', 'letter', 'cartoon', 'clay', 'yellow', 'a'],
+  },
+  {
+    id: 't3d-clay-X',
+    char: 'X',
+    material: 'cartoon-clay',
+    name: 'Cartoon Clay X',
+    keywords: ['3d', 'letter', 'cartoon', 'clay', 'yellow', 'x'],
+  },
+  {
+    id: 't3d-gummy-0',
+    char: '0',
+    material: 'gummy-blue',
+    name: 'Glossy Blue 0',
+    keywords: ['3d', 'number', 'gummy', 'bubble', 'blue', '0'],
+  },
+  {
+    id: 't3d-gummy-6',
+    char: '6',
+    material: 'gummy-blue',
+    name: 'Glossy Blue 6',
+    keywords: ['3d', 'number', 'gummy', 'bubble', 'blue', '6'],
+  },
+  {
+    id: 't3d-pink-O',
+    char: 'O',
+    material: 'gummy-pink',
+    name: 'Gummy Pink O',
+    keywords: ['3d', 'letter', 'gummy', 'bubble', 'pink', 'o'],
+  },
+  {
+    id: 't3d-pink-X',
+    char: 'X',
+    material: 'gummy-pink',
+    name: 'Gummy Pink X',
+    keywords: ['3d', 'letter', 'gummy', 'bubble', 'pink', 'x'],
+  },
+  {
+    id: 't3d-gold-1',
+    char: '1',
+    material: 'foil-gold',
+    name: 'Gold Foil 1',
+    keywords: ['3d', 'number', 'foil', 'gold', '1'],
+  },
+];
+
+export const STUDIO_3D_PROPS: Studio3DProp[] = [
+  // Real downloaded 3D studio assets
+  {
+    id: 'prop-club-chrome',
+    name: '3D Chrome Club',
+    subcategory: 'downloaded',
+    src: '/images/downloads/club.png',
+    keywords: ['3d', 'club', 'chrome', 'icon', 'glossy'],
+  },
+  {
+    id: 'prop-club-cyan',
+    name: '3D Cyan Club',
+    subcategory: 'downloaded',
+    src: '/images/downloads/club_1.png',
+    keywords: ['3d', 'club', 'cyan', 'neon', 'icon'],
+  },
+  {
+    id: 'prop-club-gold',
+    name: '3D Molten Club',
+    subcategory: 'downloaded',
+    src: '/images/downloads/club_2.png',
+    keywords: ['3d', 'club', 'gold', 'molten', 'icon'],
+  },
+  {
+    id: 'prop-spray-paint',
+    name: '3D Spray Paint Can',
+    subcategory: 'downloaded',
+    src: '/images/downloads/spray_paint_bottles.webp',
+    keywords: ['3d', 'spray', 'paint', 'streetwear', 'graffiti', 'prop'],
+  },
+  {
+    id: 'prop-barrel-industrial',
+    name: '3D Industrial Barrel',
+    subcategory: 'downloaded',
+    src: '/images/downloads/barrel_01.webp',
+    keywords: ['3d', 'barrel', 'industrial', 'metal', 'prop'],
+  },
+  {
+    id: 'prop-hatchet-steel',
+    name: '3D Steel Hatchet',
+    subcategory: 'downloaded',
+    src: '/images/downloads/hatchet.webp',
+    keywords: ['3d', 'hatchet', 'axe', 'tool', 'prop'],
+  },
+  {
+    id: 'prop-rubber-duck',
+    name: '3D Rubber Duck',
+    subcategory: 'downloaded',
+    src: '/images/downloads/rubber_duck_toy.webp',
+    keywords: ['3d', 'duck', 'toy', 'yellow', 'cute', 'prop'],
+  },
+
+  // Procedural 3D Lifestyle, Stickers & Decorative Objects
+  {
+    id: 'prop-3d-puffy-star',
+    name: '3D Puffy Star',
+    subcategory: 'stickers',
+    keywords: ['3d', 'star', 'puffy', 'sticker', 'gold', 'badge'],
+    svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="p3d_star" cx="38%" cy="32%" r="65%">
+          <stop offset="0%" stop-color="#fef08a"/>
+          <stop offset="45%" stop-color="#fbbf24"/>
+          <stop offset="85%" stop-color="#ea580c"/>
+          <stop offset="100%" stop-color="#9a3412"/>
+        </radialGradient>
+      </defs>
+      <path d="M50 8 C54 8 61 28 64 31 C67 34 89 35 91 39 C93 43 76 57 75 61 C74 65 80 86 76 89 C72 92 54 79 50 79 C46 79 28 92 24 89 C20 86 26 65 25 61 C24 57 7 43 9 39 C11 35 33 34 36 31 C39 28 46 8 50 8 Z" fill="url(#p3d_star)"/>
+      <ellipse cx="42" cy="36" rx="10" ry="5" fill="#ffffff" fill-opacity="0.55" transform="rotate(-20 42 36)"/>
+    </svg>`,
+  },
+  {
+    id: 'prop-3d-curved-arrow',
+    name: '3D Curved Arrow',
+    subcategory: 'stickers',
+    keywords: ['3d', 'arrow', 'curved', 'pointer', 'sticker'],
+    svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <linearGradient id="p3d_arr" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fef9c3"/>
+          <stop offset="55%" stop-color="#eab308"/>
+          <stop offset="100%" stop-color="#a16207"/>
+        </linearGradient>
+      </defs>
+      <path d="M78 22 C44 18 24 38 26 70 L14 64 L32 88 L50 64 L38 69 C38 46 52 34 78 36 Z" fill="url(#p3d_arr)"/>
+    </svg>`,
+  },
+  {
+    id: 'prop-3d-chrome-sphere',
+    name: '3D Chrome Sphere',
+    subcategory: 'decorative',
+    keywords: ['3d', 'ball', 'sphere', 'chrome', 'metallic', 'orb'],
+    svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="p3d_chr" cx="34%" cy="28%" r="68%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="28%" stop-color="#e2e8f0"/>
+          <stop offset="60%" stop-color="#64748b"/>
+          <stop offset="88%" stop-color="#1e293b"/>
+          <stop offset="100%" stop-color="#020617"/>
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="42" fill="url(#p3d_chr)"/>
+      <ellipse cx="36" cy="32" rx="14" ry="8" fill="#ffffff" fill-opacity="0.8" transform="rotate(-25 36 32)"/>
+    </svg>`,
+  },
+  {
+    id: 'prop-3d-spiral-coil',
+    name: '3D Ribbon Coil',
+    subcategory: 'decorative',
+    keywords: ['3d', 'spiral', 'coil', 'ribbon', 'pink', 'decorative'],
+    svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <linearGradient id="p3d_coil" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fbcfe8"/>
+          <stop offset="50%" stop-color="#ec4899"/>
+          <stop offset="100%" stop-color="#831843"/>
+        </linearGradient>
+      </defs>
+      <path d="M22 76 C12 58 34 34 52 46 C64 54 56 72 44 64 C32 56 48 22 70 30 C86 36 86 58 70 72" fill="none" stroke="url(#p3d_coil)" stroke-width="14" stroke-linecap="round"/>
+      <path d="M22 76 C12 58 34 34 52 46 C64 54 56 72 44 64 C32 56 48 22 70 30 C86 36 86 58 70 72" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="4" stroke-linecap="round"/>
+    </svg>`,
+  },
+  {
+    id: 'prop-3d-rocket',
+    name: '3D Launch Rocket',
+    subcategory: 'lifestyle',
+    keywords: ['3d', 'rocket', 'launch', 'startup', 'space', 'work'],
+    svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <linearGradient id="p3d_rb" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="65%" stop-color="#cbd5e1"/>
+          <stop offset="100%" stop-color="#64748b"/>
+        </linearGradient>
+        <linearGradient id="p3d_rf" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fb923c"/>
+          <stop offset="100%" stop-color="#dc2626"/>
+        </linearGradient>
+      </defs>
+      <path d="M50 8 C66 22 70 46 66 68 L34 68 C30 46 34 22 50 8 Z" fill="url(#p3d_rb)"/>
+      <path d="M50 8 C57 14 62 22 64 28 L36 28 C38 22 43 14 50 8 Z" fill="url(#p3d_rf)"/>
+      <path d="M34 54 L18 72 L34 68 Z" fill="url(#p3d_rf)"/>
+      <path d="M66 54 L82 72 L66 68 Z" fill="url(#p3d_rf)"/>
+      <circle cx="50" cy="44" r="9" fill="#0f172a" stroke="#94a3b8" stroke-width="3"/>
+      <path d="M40 70 Q50 94 60 70 Z" fill="#f59e0b"/>
+    </svg>`,
+  },
+  {
+    id: 'prop-3d-iridescent-orb',
+    name: '3D Iridescent Orb',
+    subcategory: 'decorative',
+    keywords: ['3d', 'orb', 'ball', 'iridescent', 'pearl', 'holographic'],
+    svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="p3d_iri" cx="35%" cy="28%" r="70%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="28%" stop-color="#fed7aa"/>
+          <stop offset="56%" stop-color="#f472b6"/>
+          <stop offset="80%" stop-color="#38bdf8"/>
+          <stop offset="100%" stop-color="#312e81"/>
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="42" fill="url(#p3d_iri)"/>
+      <ellipse cx="36" cy="31" rx="13" ry="7" fill="#ffffff" fill-opacity="0.85" transform="rotate(-28 36 31)"/>
+    </svg>`,
+  },
+];
+
+export const CURATED_VECTOR_PACKS: StudioVectorPack[] = [
+  {
+    id: 'bold-foliage',
+    title: 'Bold Foliage',
+    accentColor: '#ec4899',
+    items: [
+      {
+        id: 'vec-anthurium',
+        name: 'Heart Anthurium Leaf',
+        keywords: ['foliage', 'leaf', 'pink', 'botanical', 'tropical'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <path d="M50 92 C24 72 10 48 16 26 C22 10 40 12 50 26 C60 12 78 10 84 26 C90 48 76 72 50 92 Z" fill="#f43f5e"/>
+          <path d="M50 26 V88 M50 42 L26 32 M50 56 L22 50 M50 70 L32 68 M50 42 L74 32 M50 56 L78 50 M50 70 L68 68" stroke="#fda4af" stroke-width="2" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'vec-monstera',
+        name: 'Violet Monstera',
+        keywords: ['foliage', 'monstera', 'leaf', 'purple', 'tropical'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <path d="M50 86 C26 84 14 66 18 44 L34 46 L20 34 C26 20 38 14 50 12 C62 14 74 20 80 34 L66 46 L82 44 C86 66 74 84 50 86 Z" fill="#a855f7" stroke="#312e81" stroke-width="2.5"/>
+          <path d="M50 18 V94" stroke="#312e81" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'vec-botanical-cluster',
+        name: 'Indigo Leaf Cluster',
+        keywords: ['foliage', 'botanical', 'cluster', 'indigo', 'nature'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <ellipse cx="32" cy="48" rx="10" ry="28" fill="#1e3a8a" transform="rotate(-35 32 48)"/>
+          <ellipse cx="68" cy="48" rx="10" ry="28" fill="#312e81" transform="rotate(35 68 48)"/>
+          <ellipse cx="50" cy="42" rx="11" ry="30" fill="#2563eb"/>
+          <ellipse cx="50" cy="62" rx="9" ry="20" fill="#34d399" transform="rotate(15 50 62)"/>
+        </svg>`,
+      },
+      {
+        id: 'vec-bright-leaf',
+        name: 'Pastel Drawn Leaf',
+        keywords: ['foliage', 'leaf', 'pastel', 'drawn', 'botanical'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <path d="M22 80 C24 44 46 18 82 18 C80 54 58 78 22 80 Z" fill="#f5d0fe" stroke="#312e81" stroke-width="2.5"/>
+          <path d="M14 88 L74 26 M38 62 L36 44 M52 48 L50 32 M44 56 L62 54" stroke="#312e81" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>`,
+      },
+    ],
+  },
+  {
+    id: 'organic-summer',
+    title: 'Organic Summer & Florals',
+    accentColor: '#fb7185',
+    items: [
+      {
+        id: 'vec-folk-flower',
+        name: 'Coral Folk Flower',
+        keywords: ['flower', 'summer', 'organic', 'coral', 'floral'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <circle cx="50" cy="26" r="18" fill="#fda4af"/>
+          <circle cx="74" cy="44" r="18" fill="#fda4af"/>
+          <circle cx="64" cy="72" r="18" fill="#fda4af"/>
+          <circle cx="36" cy="72" r="18" fill="#fda4af"/>
+          <circle cx="26" cy="44" r="18" fill="#fda4af"/>
+          <circle cx="50" cy="52" r="16" fill="#1e3a8a"/>
+          <circle cx="46" cy="48" r="2.2" fill="#ffffff"/>
+          <circle cx="55" cy="50" r="2.2" fill="#ffffff"/>
+          <circle cx="50" cy="57" r="2.2" fill="#ffffff"/>
+        </svg>`,
+      },
+      {
+        id: 'vec-boho-rainbow',
+        name: 'Earthy Boho Rainbow',
+        keywords: ['rainbow', 'boho', 'organic', 'summer', 'pastel'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <path d="M14 78 A36 36 0 0 1 86 78" fill="none" stroke="#f59e0b" stroke-width="10" stroke-linecap="round"/>
+          <path d="M26 78 A24 24 0 0 1 74 78" fill="none" stroke="#99c1b9" stroke-width="10" stroke-linecap="round"/>
+          <path d="M38 78 A12 12 0 0 1 62 78" fill="none" stroke="#fbcfe8" stroke-width="10" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'vec-sketch-tulip',
+        name: 'Sketchy Orange Tulip',
+        keywords: ['flower', 'tulip', 'sketch', 'orange', 'floral'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <path d="M50 54 V92 M50 78 C36 74 30 64 28 56 M50 82 C64 78 72 68 74 58" fill="none" stroke="#84cc16" stroke-width="5" stroke-linecap="round"/>
+          <path d="M32 32 C32 54 42 60 50 60 C58 60 68 54 68 32 L58 40 L50 22 L42 40 Z" fill="#f97316" stroke="#fde047" stroke-width="2"/>
+        </svg>`,
+      },
+      {
+        id: 'vec-rustic-moon',
+        name: 'Rustic Crescent Moon',
+        keywords: ['moon', 'camping', 'rustic', 'night', 'stars'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <path d="M62 16 A34 34 0 1 0 78 78 A26 26 0 1 1 62 16 Z" fill="#d97706" stroke="#fef3c7" stroke-width="2"/>
+          <path d="M74 26 L77 32 L83 35 L77 38 L74 44 L71 38 L65 35 L71 32 Z" fill="#facc15"/>
+          <path d="M84 48 L86 52 L90 54 L86 56 L84 60 L82 56 L78 54 L82 52 Z" fill="#fde047"/>
+        </svg>`,
+      },
+    ],
+  },
+  {
+    id: 'y2k-chrome',
+    title: 'Y2K & Acid Motifs',
+    accentColor: '#38bdf8',
+    items: [
+      {
+        id: 'vec-y2k-star',
+        name: 'Chrome Flare Star',
+        keywords: ['y2k', 'star', 'chrome', 'flare', 'sparkle'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <defs>
+            <linearGradient id="vy2k_s" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="45%" stop-color="#c084fc"/>
+              <stop offset="75%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#0f172a"/>
+            </linearGradient>
+          </defs>
+          <path d="M50 6 C50 34 55 45 94 50 C55 55 50 66 50 94 C50 66 45 55 6 50 C45 45 50 34 50 6 Z" fill="url(#vy2k_s)" stroke="#ffffff" stroke-width="1.5"/>
+        </svg>`,
+      },
+      {
+        id: 'vec-y2k-orbit',
+        name: 'Twin Ring Orbit',
+        keywords: ['y2k', 'orbit', 'ring', 'cyber', 'futuristic'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <ellipse cx="50" cy="50" rx="42" ry="14" fill="none" stroke="#22d3ee" stroke-width="3" transform="rotate(30 50 50)"/>
+          <ellipse cx="50" cy="50" rx="42" ry="14" fill="none" stroke="#f472b6" stroke-width="3" transform="rotate(-30 50 50)"/>
+          <circle cx="50" cy="50" r="10" fill="#ffffff"/>
+        </svg>`,
+      },
+      {
+        id: 'vec-y2k-cross',
+        name: 'Acid Cyber Cross',
+        keywords: ['y2k', 'acid', 'cross', 'badge', 'streetwear'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <path d="M40 10 H60 V40 H90 V60 H60 V90 H40 V60 H10 V40 H40 Z" fill="#181824" stroke="#a855f7" stroke-width="4"/>
+          <path d="M45 18 H55 V45 H82 V55 H55 V82 H45 V55 H18 V45 H45 Z" fill="#e6ff00"/>
+        </svg>`,
+      },
+      {
+        id: 'vec-y2k-barcode',
+        name: 'Streetwear Barcode',
+        keywords: ['y2k', 'barcode', 'tag', 'streetwear', 'poster'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <rect x="12" y="24" width="6" height="52" fill="#ffffff"/>
+          <rect x="22" y="24" width="3" height="52" fill="#ffffff"/>
+          <rect x="30" y="24" width="9" height="52" fill="#ffffff"/>
+          <rect x="44" y="24" width="4" height="52" fill="#ffffff"/>
+          <rect x="53" y="24" width="11" height="52" fill="#ffffff"/>
+          <rect x="69" y="24" width="3" height="52" fill="#ffffff"/>
+          <rect x="77" y="24" width="10" height="52" fill="#ffffff"/>
+        </svg>`,
+      },
+    ],
+  },
+  {
+    id: 'hand-drawn-icons',
+    title: 'Hand-Drawn Sketch Icons',
+    accentColor: '#e2e8f0',
+    items: [
+      {
+        id: 'vec-sketch-clock',
+        name: 'Sketch Clock',
+        keywords: ['sketch', 'icon', 'clock', 'time', 'handdrawn'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="40" fill="none" stroke="#ffffff" stroke-width="4" stroke-dasharray="14 3 28 2"/>
+          <path d="M50 24 V50 L68 62" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M50 14 V20 M50 80 V86 M14 50 H20 M80 50 H86" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'vec-sketch-download',
+        name: 'Sketch Download',
+        keywords: ['sketch', 'icon', 'download', 'arrow', 'handdrawn'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <path d="M50 14 V66 M30 48 L50 68 L70 48" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M16 68 V84 H84 V68" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+      },
+      {
+        id: 'vec-sketch-bolt',
+        name: 'Sketch Lightning',
+        keywords: ['sketch', 'icon', 'bolt', 'energy', 'handdrawn'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <path d="M56 10 L24 54 H48 L42 90 L76 44 H52 Z" fill="none" stroke="#facc15" stroke-width="4.5" stroke-linejoin="round"/>
+        </svg>`,
+      },
+      {
+        id: 'vec-sketch-crown',
+        name: 'Sketch Crown',
+        keywords: ['sketch', 'icon', 'crown', 'vip', 'handdrawn'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <path d="M16 74 L22 34 L40 50 L50 24 L60 50 L78 34 L84 74 Z" fill="none" stroke="#fbbf24" stroke-width="4.5" stroke-linejoin="round"/>
+        </svg>`,
+      },
+    ],
+  },
+];
+
+export const ATMOSPHERIC_GRADIENTS: AtmosphericGradientPreset[] = [
+  {
+    id: 'grad-bottom-shadow',
+    name: 'Bottom Text Shadow Fade',
+    description: 'Dark bottom vignette for crisp headline contrast over photos',
+    previewCss: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.85) 100%)',
+    gradient: {
+      enabled: true,
+      type: 'linear',
+      angle: 180,
+      colors: [
+        { color: 'rgba(0,0,0,0)', position: 0 },
+        { color: 'rgba(0,0,0,0.9)', position: 1 },
+      ],
+    },
+    defaultOpacity: 0.9,
+    keywords: ['gradient', 'shadow', 'fade', 'dark', 'overlay', 'vignette'],
+  },
+  {
+    id: 'grad-top-vignette',
+    name: 'Top Cinema Vignette',
+    description: 'Soft dark fade from top edge for editorial headers',
+    previewCss: 'linear-gradient(180deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 100%)',
+    gradient: {
+      enabled: true,
+      type: 'linear',
+      angle: 180,
+      colors: [
+        { color: 'rgba(0,0,0,0.9)', position: 0 },
+        { color: 'rgba(0,0,0,0)', position: 1 },
+      ],
+    },
+    defaultOpacity: 0.85,
+    keywords: ['gradient', 'top', 'cinema', 'vignette', 'overlay'],
+  },
+  {
+    id: 'grad-purple-aura',
+    name: 'Violet Ambient Wash',
+    description: 'Editorial neon purple directional light leak',
+    previewCss: 'linear-gradient(90deg, rgba(147,51,234,0.85) 0%, rgba(147,51,234,0) 100%)',
+    gradient: {
+      enabled: true,
+      type: 'linear',
+      angle: 90,
+      colors: [
+        { color: 'rgba(147,51,234,0.9)', position: 0 },
+        { color: 'rgba(147,51,234,0)', position: 1 },
+      ],
+    },
+    defaultOpacity: 0.8,
+    keywords: ['gradient', 'purple', 'violet', 'neon', 'wash', 'overlay'],
+  },
+  {
+    id: 'grad-cyber-duotone',
+    name: 'Cyber Cyan-Magenta',
+    description: 'Atmospheric dual-color glow for posters and covers',
+    previewCss: 'linear-gradient(135deg, rgba(6,182,212,0.75) 0%, rgba(236,72,153,0.75) 100%)',
+    gradient: {
+      enabled: true,
+      type: 'linear',
+      angle: 135,
+      colors: [
+        { color: 'rgba(6,182,212,0.8)', position: 0 },
+        { color: 'rgba(236,72,153,0.8)', position: 1 },
+      ],
+    },
+    defaultOpacity: 0.65,
+    keywords: ['gradient', 'cyber', 'duotone', 'cyan', 'magenta', 'overlay'],
+  },
+  {
+    id: 'grad-radial-spotlight',
+    name: 'Radial Spotlight Glow',
+    description: 'Warm central glow fading to transparent edges',
+    previewCss: 'radial-gradient(circle, rgba(251,191,36,0.7) 0%, rgba(251,191,36,0) 70%)',
+    gradient: {
+      enabled: true,
+      type: 'radial',
+      angle: 0,
+      colors: [
+        { color: 'rgba(251,191,36,0.75)', position: 0 },
+        { color: 'rgba(251,191,36,0)', position: 1 },
+      ],
+    },
+    defaultOpacity: 0.75,
+    keywords: ['gradient', 'radial', 'spotlight', 'glow', 'warm', 'overlay'],
+  },
+  {
+    id: 'grad-frost-veil',
+    name: 'Soft White Mist',
+    description: 'Airy light-mode gradient fade for minimal editorial layouts',
+    previewCss: 'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.85) 100%)',
+    gradient: {
+      enabled: true,
+      type: 'linear',
+      angle: 180,
+      colors: [
+        { color: 'rgba(255,255,255,0)', position: 0 },
+        { color: 'rgba(255,255,255,0.9)', position: 1 },
+      ],
+    },
+    defaultOpacity: 0.8,
+    keywords: ['gradient', 'white', 'mist', 'light', 'fade', 'overlay'],
+  },
+];
