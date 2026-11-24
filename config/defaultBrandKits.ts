@@ -5,7 +5,7 @@ interface SeedBrandEntry {
   id: string;
   name: string;
   domain: string;
-  category: 'Fortune 50' | 'Top Startups';
+  category: 'Fortune 50' | 'Top Startups' | 'Streetwear & Luxury';
   colors: string[];
   fonts: [string, string];
 }
@@ -333,6 +333,88 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#005288', '#000000', '#A7A9AC', '#FFFFFF', '#141414'],
     fonts: ['Space Grotesk', 'Montserrat'],
+  },
+
+  // ── Streetwear & Luxury (Hypebeast Top 10) ─────────────────────────────────
+  {
+    id: 'brand-default-supreme',
+    name: 'Supreme',
+    domain: 'supremenewyork.com',
+    category: 'Streetwear & Luxury',
+    colors: ['#DA2727', '#FFFFFF', '#000000', '#F4F4F4', '#1F1F1F'],
+    fonts: ['Montserrat', 'Inter'],
+  },
+  {
+    id: 'brand-default-adidas',
+    name: 'adidas',
+    domain: 'adidas.com',
+    category: 'Streetwear & Luxury',
+    colors: ['#000000', '#FFFFFF', '#0051BA', '#767677', '#ECEFF1'],
+    fonts: ['Space Grotesk', 'Inter'],
+  },
+  {
+    id: 'brand-default-newbalance',
+    name: 'New Balance',
+    domain: 'newbalance.com',
+    category: 'Streetwear & Luxury',
+    colors: ['#CF0A2C', '#8C8E90', '#D8D6D0', '#1A1A1A', '#FFFFFF'],
+    fonts: ['Oswald', 'Inter'],
+  },
+  {
+    id: 'brand-default-louisvuitton',
+    name: 'Louis Vuitton',
+    domain: 'louisvuitton.com',
+    category: 'Streetwear & Luxury',
+    colors: ['#45322E', '#C49A6C', '#1A1412', '#F5EFE6', '#FFFFFF'],
+    fonts: ['Playfair Display', 'Montserrat'],
+  },
+  {
+    id: 'brand-default-balenciaga',
+    name: 'Balenciaga',
+    domain: 'balenciaga.com',
+    category: 'Streetwear & Luxury',
+    colors: ['#000000', '#FFFFFF', '#8E8E93', '#D1D1D6', '#FF3B30'],
+    fonts: ['Oswald', 'Space Grotesk'],
+  },
+  {
+    id: 'brand-default-fearofgod',
+    name: 'Fear of God',
+    domain: 'fearofgod.com',
+    category: 'Streetwear & Luxury',
+    colors: ['#181818', '#D6CFC7', '#A89F91', '#F2EFE9', '#4A4640'],
+    fonts: ['Playfair Display', 'DM Sans'],
+  },
+  {
+    id: 'brand-default-gucci',
+    name: 'Gucci',
+    domain: 'gucci.com',
+    category: 'Streetwear & Luxury',
+    colors: ['#006B3C', '#B31942', '#C5A059', '#111111', '#F8F5EE'],
+    fonts: ['Playfair Display', 'Lora'],
+  },
+  {
+    id: 'brand-default-palace',
+    name: 'Palace',
+    domain: 'palaceskateboards.com',
+    category: 'Streetwear & Luxury',
+    colors: ['#000000', '#FFFFFF', '#0047FF', '#C4F135', '#FF2E63'],
+    fonts: ['Space Grotesk', 'Oswald'],
+  },
+  {
+    id: 'brand-default-rolex',
+    name: 'Rolex',
+    domain: 'rolex.com',
+    category: 'Streetwear & Luxury',
+    colors: ['#006039', '#A37E2C', '#111111', '#E5E7EB', '#FFFFFF'],
+    fonts: ['Playfair Display', 'Montserrat'],
+  },
+  {
+    id: 'brand-default-offwhite',
+    name: 'Off-White',
+    domain: 'off---white.com',
+    category: 'Streetwear & Luxury',
+    colors: ['#000000', '#FFFFFF', '#FFE600', '#FF3B00', '#D4D4D8'],
+    fonts: ['Space Grotesk', 'Inter'],
   },
 ];
 

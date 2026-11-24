@@ -91,7 +91,9 @@ export const BrandPanel = () => {
   const [newLogos, setNewLogos] = useState<string[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [confirmDeleteKitId, setConfirmDeleteKitId] = useState<string | null>(null);
-  const [kitFilter, setKitFilter] = useState<'all' | 'custom' | 'Fortune 50' | 'Top Startups'>('all');
+  const [kitFilter, setKitFilter] = useState<'all' | 'custom' | 'Streetwear & Luxury' | 'Fortune 50' | 'Top Startups'>(
+    'all'
+  );
   const [kitSearch, setKitSearch] = useState('');
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -221,7 +223,9 @@ export const BrandPanel = () => {
   };
 
   const handleFetchLogoByDomain = () => {
-    if (!formDomainLogo.trim()) return;
+    if (!formDomainLogo.trim()) {
+      return;
+    }
     const url = getLogoUrl(formDomainLogo.trim(), { size: 512, format: 'png' });
     if (newLogos.length < 10) {
       setNewLogos((prev) => [...prev, url]);
@@ -374,7 +378,9 @@ export const BrandPanel = () => {
                 value={domainInput}
                 onChange={(e) => setDomainInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleFetchFromDomain();
+                  if (e.key === 'Enter') {
+                    handleFetchFromDomain();
+                  }
                 }}
                 className="text-xs flex-1"
                 autoFocus
@@ -606,7 +612,7 @@ export const BrandPanel = () => {
           <div className="mb-3 space-y-2 shrink-0">
             <input
               type="text"
-              placeholder="Search Fortune 50, startups, or my kits..."
+              placeholder="Search Streetwear, Luxury, Fortune 50, or my kits..."
               value={kitSearch}
               onChange={(e) => setKitSearch(e.target.value)}
               className="w-full bg-surface-dark-3 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-brand-600"
@@ -616,6 +622,7 @@ export const BrandPanel = () => {
                 [
                   { id: 'all', label: 'All' },
                   { id: 'custom', label: 'My Kits' },
+                  { id: 'Streetwear & Luxury', label: 'Streetwear & Luxury' },
                   { id: 'Fortune 50', label: 'Fortune 50' },
                   { id: 'Top Startups', label: 'Top Startups' },
                 ] as const
@@ -659,9 +666,13 @@ export const BrandPanel = () => {
             brandKits
               .filter((kit) => {
                 if (kitFilter === 'custom') {
-                  if (kit.isDefault) return false;
+                  if (kit.isDefault) {
+                    return false;
+                  }
                 } else if (kitFilter !== 'all') {
-                  if (kit.category !== kitFilter) return false;
+                  if (kit.category !== kitFilter) {
+                    return false;
+                  }
                 }
                 if (kitSearch.trim()) {
                   const q = kitSearch.toLowerCase();
@@ -674,157 +685,161 @@ export const BrandPanel = () => {
                 return true;
               })
               .map((kit) => (
-              <div
-                key={kit.id}
-                data-testid={`brand-kit-item-${kit.name.toLowerCase().replace(/\s+/g, '-')}`}
-                className="bg-surface-dark-3 border border-gray-700 rounded-xl p-3 group relative hover:border-gray-600 transition-colors"
-              >
-                <div className="flex justify-between items-start mb-3 gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <h4 className="font-bold text-sm text-white truncate">{kit.name}</h4>
-                    {kit.category && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/5 text-gray-400 border border-white/10 shrink-0">
-                        {kit.category}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex gap-1 shrink-0">
-                    <button
-                      onClick={() => handleDuplicateKit(kit)}
-                      className="text-gray-500 hover:text-brand-400 p-1"
-                      title="Duplicate as Custom Kit"
-                      aria-label="Duplicate Brand Kit"
-                    >
-                      <Icons.Copy className="w-3 h-3" />
-                    </button>
-                    <button
-                      data-testid="export-brand-kit-btn"
-                      onClick={() => handleExportKit(kit)}
-                      className="text-gray-500 hover:text-white p-1"
-                      title="Export Kit"
-                      aria-label="Export Brand Kit"
-                    >
-                      <Icons.Download className="w-3 h-3" />
-                    </button>
-                    <button
-                      data-testid="export-brand-kit-css-btn"
-                      onClick={() => handleExportKitCss(kit)}
-                      className="text-gray-500 hover:text-white p-1"
-                      title="Export CSS Tokens"
-                      aria-label="Export Brand Kit as CSS Tokens"
-                    >
-                      <Icons.Code className="w-3 h-3" />
-                    </button>
-                    <button
-                      data-testid="delete-brand-kit-btn"
-                      onClick={() => setConfirmDeleteKitId(kit.id)}
-                      className="text-gray-500 hover:text-red-400 p-1"
-                      title="Delete Kit"
-                      aria-label="Delete Brand Kit"
-                    >
-                      <Icons.Trash className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Colors */}
-                <div data-testid="brand-colors-display" className="flex items-center gap-1.5 mb-3 flex-wrap">
-                  {kit.colors.map((c, i) => (
-                    <button
-                      key={i}
-                      onClick={() => {
-                        if (selectedLayerIds.length > 0) {
-                          selectedLayerIds.forEach((id) => updateLayer(id, { color: c } as any));
-                          addToast(`Applied color ${c} to selected layer(s)`, 'success');
-                        } else {
-                          navigator.clipboard.writeText(c);
-                          addToast(`Copied ${c} to clipboard`, 'info');
-                        }
-                      }}
-                      className="w-5 h-5 rounded-full border border-white/10 shadow-sm cursor-pointer hover:scale-125 transition-transform"
-                      style={{ backgroundColor: c }}
-                      title={`Click to apply ${c} (or copy hex)`}
-                    />
-                  ))}
-                  <button
-                    data-testid="apply-brand-colors-btn"
-                    onClick={() => {
-                      onApplyBrandColors(kit.colors, kit.id);
-                      setActiveBrandKit(kit.id);
-                    }}
-                    className={`ml-auto text-[10px] px-2 py-0.5 rounded border transition-colors font-bold ${activeBrandKitId === kit.id ? 'bg-emerald-500/20 text-emerald-500 border-emerald-500/20' : 'bg-brand-600/10 hover:bg-brand-600/20 text-brand-600 border-brand-600/20'}`}
-                  >
-                    {activeBrandKitId === kit.id ? 'Live' : 'Apply'}
-                  </button>
-                </div>
-
-                {/* Typography */}
                 <div
-                  data-testid="brand-fonts-display"
-                  className="bg-surface-dark-4 rounded-xl p-2 mb-3 border border-gray-800"
+                  key={kit.id}
+                  data-testid={`brand-kit-item-${kit.name.toLowerCase().replace(/\s+/g, '-')}`}
+                  className="bg-surface-dark-3 border border-gray-700 rounded-xl p-3 group relative hover:border-gray-600 transition-colors"
                 >
-                  <div className="flex justify-between items-center border-b border-gray-700 pb-1 mb-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold text-gray-500 uppercase">Typography</span>
-                      {activeBrandKitId === kit.id && (
-                        <div className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse" />
+                  <div className="flex justify-between items-start mb-3 gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h4 className="font-bold text-sm text-white truncate">{kit.name}</h4>
+                      {kit.category && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/5 text-gray-400 border border-white/10 shrink-0">
+                          {kit.category}
+                        </span>
                       )}
                     </div>
+                    <div className="flex gap-1 shrink-0">
+                      <button
+                        onClick={() => handleDuplicateKit(kit)}
+                        className="text-gray-500 hover:text-brand-400 p-1"
+                        title="Duplicate as Custom Kit"
+                        aria-label="Duplicate Brand Kit"
+                      >
+                        <Icons.Copy className="w-3 h-3" />
+                      </button>
+                      <button
+                        data-testid="export-brand-kit-btn"
+                        onClick={() => handleExportKit(kit)}
+                        className="text-gray-500 hover:text-white p-1"
+                        title="Export Kit"
+                        aria-label="Export Brand Kit"
+                      >
+                        <Icons.Download className="w-3 h-3" />
+                      </button>
+                      <button
+                        data-testid="export-brand-kit-css-btn"
+                        onClick={() => handleExportKitCss(kit)}
+                        className="text-gray-500 hover:text-white p-1"
+                        title="Export CSS Tokens"
+                        aria-label="Export Brand Kit as CSS Tokens"
+                      >
+                        <Icons.Code className="w-3 h-3" />
+                      </button>
+                      <button
+                        data-testid="delete-brand-kit-btn"
+                        onClick={() => setConfirmDeleteKitId(kit.id)}
+                        className="text-gray-500 hover:text-red-400 p-1"
+                        title="Delete Kit"
+                        aria-label="Delete Brand Kit"
+                      >
+                        <Icons.Trash className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Colors */}
+                  <div data-testid="brand-colors-display" className="flex items-center gap-1.5 mb-3 flex-wrap">
+                    {kit.colors.map((c, i) => (
+                      <button
+                        key={i}
+                        onClick={() => {
+                          if (selectedLayerIds.length > 0) {
+                            selectedLayerIds.forEach((id) => updateLayer(id, { color: c } as any));
+                            addToast(`Applied color ${c} to selected layer(s)`, 'success');
+                          } else {
+                            navigator.clipboard.writeText(c);
+                            addToast(`Copied ${c} to clipboard`, 'info');
+                          }
+                        }}
+                        className="w-5 h-5 rounded-full border border-white/10 shadow-sm cursor-pointer hover:scale-125 transition-transform"
+                        style={{ backgroundColor: c }}
+                        title={`Click to apply ${c} (or copy hex)`}
+                      />
+                    ))}
                     <button
-                      data-testid="apply-brand-fonts-btn"
-                      onClick={() => onApplyBrandFonts(kit.fonts[0], kit.fonts[1], kit.id)}
-                      className="text-[10px] text-brand-600 hover:text-white transition-colors"
+                      data-testid="apply-brand-colors-btn"
+                      onClick={() => {
+                        onApplyBrandColors(kit.colors, kit.id);
+                        setActiveBrandKit(kit.id);
+                      }}
+                      className={`ml-auto text-[10px] px-2 py-0.5 rounded border transition-colors font-bold ${activeBrandKitId === kit.id ? 'bg-emerald-500/20 text-emerald-500 border-emerald-500/20' : 'bg-brand-600/10 hover:bg-brand-600/20 text-brand-600 border-brand-600/20'}`}
                     >
-                      Apply
+                      {activeBrandKitId === kit.id ? 'Live' : 'Apply'}
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <span className="text-[9px] text-gray-500 block">Aa</span>
-                      <span
-                        className="text-[10px] font-medium text-white truncate block"
-                        style={{ fontFamily: kit.fonts[0] }}
-                      >
-                        {kit.fonts[0]}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[9px] text-gray-500 block">Aa</span>
-                      <span
-                        className="text-[10px] font-medium text-white truncate block"
-                        style={{ fontFamily: kit.fonts[1] }}
-                      >
-                        {kit.fonts[1]}
-                      </span>
-                    </div>
-                  </div>
-                </div>
 
-                {/* Logos */}
-                {kit.logos && kit.logos.length > 0 && (
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-gray-500 uppercase">Assets</label>
-                    <div className="grid grid-cols-4 gap-2">
-                      {kit.logos.slice(0, 4).map((logo, i) => (
-                        <button
-                          key={i}
-                          onClick={() => onAddLogoToCanvas(logo)}
-                          className="aspect-square rounded border border-gray-700 bg-black/20 p-1 flex items-center justify-center hover:border-brand-600 transition-colors"
-                          aria-label="Add logo to canvas"
+                  {/* Typography */}
+                  <div
+                    data-testid="brand-fonts-display"
+                    className="bg-surface-dark-4 rounded-xl p-2 mb-3 border border-gray-800"
+                  >
+                    <div className="flex justify-between items-center border-b border-gray-700 pb-1 mb-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold text-gray-500 uppercase">Typography</span>
+                        {activeBrandKitId === kit.id && (
+                          <div className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse" />
+                        )}
+                      </div>
+                      <button
+                        data-testid="apply-brand-fonts-btn"
+                        onClick={() => onApplyBrandFonts(kit.fonts[0], kit.fonts[1], kit.id)}
+                        className="text-[10px] text-brand-600 hover:text-white transition-colors"
+                      >
+                        Apply
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <span className="text-[9px] text-gray-500 block">Aa</span>
+                        <span
+                          className="text-[10px] font-medium text-white truncate block"
+                          style={{ fontFamily: kit.fonts[0] }}
                         >
-                          <img src={logo} alt="Brand logo" className="max-w-full max-h-full object-contain pointer-events-none" />
-                        </button>
-                      ))}
-                      {kit.logos.length > 4 && (
-                        <div className="aspect-square rounded border border-gray-700 bg-surface-dark-4 flex items-center justify-center text-[10px] text-gray-500">
-                          +{kit.logos.length - 4}
-                        </div>
-                      )}
+                          {kit.fonts[0]}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[9px] text-gray-500 block">Aa</span>
+                        <span
+                          className="text-[10px] font-medium text-white truncate block"
+                          style={{ fontFamily: kit.fonts[1] }}
+                        >
+                          {kit.fonts[1]}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                )}
-              </div>
-            ))
+
+                  {/* Logos */}
+                  {kit.logos && kit.logos.length > 0 && (
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-bold text-gray-500 uppercase">Assets</label>
+                      <div className="grid grid-cols-4 gap-2">
+                        {kit.logos.slice(0, 4).map((logo, i) => (
+                          <button
+                            key={i}
+                            onClick={() => onAddLogoToCanvas(logo)}
+                            className="aspect-square rounded border border-gray-700 bg-black/20 p-1 flex items-center justify-center hover:border-brand-600 transition-colors"
+                            aria-label="Add logo to canvas"
+                          >
+                            <img
+                              src={logo}
+                              alt="Brand logo"
+                              className="max-w-full max-h-full object-contain pointer-events-none"
+                            />
+                          </button>
+                        ))}
+                        {kit.logos.length > 4 && (
+                          <div className="aspect-square rounded border border-gray-700 bg-surface-dark-4 flex items-center justify-center text-[10px] text-gray-500">
+                            +{kit.logos.length - 4}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))
           )}
         </div>
       </div>

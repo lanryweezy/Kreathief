@@ -719,7 +719,7 @@ export interface BrandKit {
   logos?: string[];
   primaryLogo?: string;
   secondaryLogo?: string;
-  category?: 'Fortune 50' | 'Top Startups' | 'Custom' | string;
+  category?: 'Fortune 50' | 'Top Startups' | 'Streetwear & Luxury' | 'Custom' | string;
   domain?: string;
   isDefault?: boolean;
 }
