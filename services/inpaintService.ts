@@ -134,3 +134,163 @@ export async function aiRemoveObjectWithCanvas(
     img.src = imageSrc;
   });
 }
+
+let sharedLamaWorker: Worker | null = null;
+let lamaPrewarmScheduled = false;
+
+/**
+ * Lazily pre-warms the local LaMa ONNX Web Worker during browser idle time when an
+ * image layer is selected, eliminating multi-second cold-start latency on first click.
+ */
+export function prewarmLamaWorker(): void {
+  const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+  if (lamaPrewarmScheduled || sharedLamaWorker || typeof Worker === 'undefined' || isJsdom) {
+    return;
+  }
+  lamaPrewarmScheduled = true;
+
+  const initWorker = () => {
+    try {
+      if (!sharedLamaWorker) {
+        sharedLamaWorker = new Worker(new URL('../workers/lamaWorker.ts', import.meta.url), {
+          type: 'module',
+        });
+        sharedLamaWorker.postMessage({ type: 'INIT' });
+      }
+    } catch {
+      // Non-fatal: will fall back to cloud inpainting
+    }
+  };
+
+  if (typeof window !== 'undefined' && typeof (window as any).requestIdleCallback === 'function') {
+    (window as any).requestIdleCallback(initWorker, { timeout: 2500 });
+  } else {
+    setTimeout(initWorker, 600);
+  }
+}
+
+function loadImageElement(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = setTimeout(() => resolve(null), 4000);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = src;
+  });
+}
+
+/**
+ * Zero-COGS local LaMa ONNX inpainting in a Web Worker for small text-erasure masks.
+ * Runs completely on-device without calling paid cloud APIs; returns null if unavailable.
+ */
+export async function inpaintSmallMaskLocally(imageDataUrl: string, maskDataUrl: string): Promise<string | null> {
+  const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+  if (typeof Worker === 'undefined' || typeof document === 'undefined' || isJsdom) {
+    return null;
+  }
+
+  try {
+    const [img, maskImg] = await Promise.all([loadImageElement(imageDataUrl), loadImageElement(maskDataUrl)]);
+    if (!img || !maskImg) {
+      return null;
+    }
+
+    const size = 512;
+    const imgCanvas = document.createElement('canvas');
+    imgCanvas.width = size;
+    imgCanvas.height = size;
+    const imgCtx = imgCanvas.getContext('2d');
+
+    const maskCanvas = document.createElement('canvas');
+    maskCanvas.width = size;
+    maskCanvas.height = size;
+    const maskCtx = maskCanvas.getContext('2d');
+
+    if (!imgCtx || !maskCtx) {
+      return null;
+    }
+
+    imgCtx.drawImage(img, 0, 0, size, size);
+    maskCtx.drawImage(maskImg, 0, 0, size, size);
+
+    const imageData = imgCtx.getImageData(0, 0, size, size);
+    const maskData = maskCtx.getImageData(0, 0, size, size);
+
+    if (!sharedLamaWorker) {
+      sharedLamaWorker = new Worker(new URL('../workers/lamaWorker.ts', import.meta.url), {
+        type: 'module',
+      });
+      sharedLamaWorker.postMessage({ type: 'INIT' });
+    }
+
+    const worker = sharedLamaWorker;
+    return await new Promise<string | null>((resolve) => {
+      let settled = false;
+      const done = (val: string | null) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        worker.removeEventListener('message', onMessage);
+        resolve(val);
+      };
+
+      const timer = setTimeout(() => done(null), 6000);
+      const onMessage = (e: MessageEvent) => {
+        const { type, data } = e.data || {};
+        if (type === 'ERROR') {
+          done(null);
+        } else if (type === 'INPAINT_RESULT' && data) {
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = size;
+          outCanvas.height = size;
+          const outCtx = outCanvas.getContext('2d');
+          if (outCtx) {
+            outCtx.putImageData(data as ImageData, 0, 0);
+            done(outCanvas.toDataURL('image/png'));
+          } else {
+            done(null);
+          }
+        }
+      };
+
+      worker.addEventListener('message', onMessage);
+      worker.postMessage({ type: 'INPAINT', imageData, maskData });
+    });
+  } catch (err) {
+    log.warn('[InpaintService] Local LaMa inpaint unavailable, will fall back to cloud', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return null;
+  }
+}
+
+/**
+ * Cost-aware text erasure router:
+ * - For small text masks (<= 18% of canvas area), runs zero-cost local LaMa ONNX first.
+ * - Falls back to cloud fal.ai inpainting for large/complex masks or if local WASM fails.
+ */
+export async function smartTextEraseInpaint(
+  imageDataUrl: string,
+  maskDataUrl: string,
+  prompt: string,
+  maskAreaRatio: number = 0.1,
+  localInpaintFn: (img: string, mask: string) => Promise<string | null> = inpaintSmallMaskLocally,
+  cloudInpaintFn: (img: string, mask: string, p: string) => Promise<string | null> = aiInpaintBase64
+): Promise<string | null> {
+  if (maskAreaRatio <= 0.18) {
+    const localResult = await localInpaintFn(imageDataUrl, maskDataUrl);
+    if (localResult) {
+      return localResult;
+    }
+  }
+  return cloudInpaintFn(imageDataUrl, maskDataUrl, prompt);
+}

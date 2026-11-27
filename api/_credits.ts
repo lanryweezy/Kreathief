@@ -14,6 +14,63 @@ export interface CreditCheckResult {
 }
 
 const CREDIT_TIMEOUT_MS = 2500;
+const DEFAULT_FREE_CREDITS = 50;
+
+/**
+ * Tiered AI credit cost by endpoint so heavy multi-layer / video models are metered
+ * accurately while fast utilities remain affordable.
+ */
+export function getEndpointCreditCost(endpoint?: string): number {
+  if (!endpoint) {
+    return 1;
+  }
+  const lower = endpoint.toLowerCase();
+  if (/kling|luma\/dream|minimax|wan|video/i.test(lower)) {
+    return 5;
+  }
+  if (/qwen-image-layered|flux-pro|gpt-image-2|recraft\/v4|seedream\/v5/i.test(lower)) {
+    return 3;
+  }
+  return 1;
+}
+
+async function provisionFreeSubscriptionRow(
+  supabaseUrl: string,
+  serviceKey: string,
+  userId: string,
+  cost: number,
+  signal: AbortSignal
+): Promise<CreditCheckResult> {
+  const initialRemaining = Math.max(0, DEFAULT_FREE_CREDITS - cost);
+  try {
+    const insertRes = await fetch(`${supabaseUrl}/rest/v1/user_subscriptions`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=ignore-duplicates,return=representation',
+      },
+      body: JSON.stringify({
+        user_id: userId,
+        plan_id: 'free',
+        status: 'active',
+        ai_credits_balance: initialRemaining,
+      }),
+      signal,
+    });
+    if (insertRes.ok) {
+      const inserted = await insertRes.json();
+      const first = Array.isArray(inserted) ? inserted[0] : inserted;
+      const remaining =
+        first && typeof first.ai_credits_balance === 'number' ? first.ai_credits_balance : initialRemaining;
+      return { allowed: true, remaining, plan: first?.plan_id || 'free' };
+    }
+  } catch {
+    // Non-fatal: fall through to return initialRemaining
+  }
+  return { allowed: true, remaining: initialRemaining, plan: 'free' };
+}
 
 export async function checkAndDeductCredits(userId: string | undefined, cost: number = 1): Promise<CreditCheckResult> {
   const isProd = process.env.VERCEL_ENV === 'production';
@@ -57,9 +114,20 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
 
     if (rpcRes.ok) {
       const rpcRows = await rpcRes.json();
-      clearTimeout(timer);
       const first = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
       if (first && typeof first.allowed === 'boolean') {
+        if (first.allowed && typeof first.remaining !== 'number') {
+          const provisioned = await provisionFreeSubscriptionRow(
+            supabaseUrl,
+            serviceKey,
+            userId,
+            cost,
+            controller.signal
+          );
+          clearTimeout(timer);
+          return provisioned;
+        }
+        clearTimeout(timer);
         return {
           allowed: first.allowed,
           remaining: typeof first.remaining === 'number' ? first.remaining : null,
@@ -96,8 +164,9 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
 
     const rows = await getRes.json();
     if (!Array.isArray(rows) || rows.length === 0) {
+      const provisioned = await provisionFreeSubscriptionRow(supabaseUrl, serviceKey, userId, cost, controller.signal);
       clearTimeout(timer);
-      return { allowed: true, remaining: null };
+      return provisioned;
     }
 
     const row = rows[0];

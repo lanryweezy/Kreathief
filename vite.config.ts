@@ -257,15 +257,20 @@ export default defineConfig(({ mode }) => {
             ) {
               return 'chunk-studio-assets';
             }
+            if (
+              id.includes('/services/graphicDesignStyles') ||
+              id.includes('/services/designStyleDatabase') ||
+              id.includes('/services/stickerService')
+            ) {
+              return 'chunk-style-catalog';
+            }
             if (id.includes('/services/agenticCopilot')) {
               return 'chunk-ai-copilot';
             }
-            if (
-              id.includes('/services/designAgentOrchestrator') ||
-              id.includes('/services/designCompositionEngine') ||
-              id.includes('/services/aiDesignDirector') ||
-              id.includes('/services/geminiService')
-            ) {
+            if (id.includes('/services/designAgentOrchestrator') || id.includes('/services/designCompositionEngine')) {
+              return 'chunk-ai-composition';
+            }
+            if (id.includes('/services/aiDesignDirector') || id.includes('/services/geminiService')) {
               return 'chunk-ai-director';
             }
             return undefined;

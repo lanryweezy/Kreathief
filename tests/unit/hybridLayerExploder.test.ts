@@ -6,6 +6,10 @@ import {
   buildTextErasureMaskDataUrl,
 } from '../../services/hybridLayerExploder';
 import { useStore } from '../../store/useStore';
+import { getEndpointCreditCost } from '../../api/_credits';
+import { isTemporaryMediaUrl, persistTemporaryMediaUrl } from '../../services/assetPersistenceService';
+import { smartTextEraseInpaint } from '../../services/inpaintService';
+import { syncCreditsFromResponseHeaders } from '../../utils/creditSync';
 import type { ImageLayer } from '../../types';
 
 const SAMPLE_IMAGE_LAYER: ImageLayer = {
@@ -460,5 +464,146 @@ describe('Hybrid Picture-to-Editable-Layers Engine (Qwen-Image-Layered + Vision 
     // Button restyled to dark brand accent (#111827) -> CTA text automatically flipped to high-contrast light ink
     expect(res.shapeLayers[0].color).toBe('#111827');
     expect(cta.color).not.toBe('#18181B');
+  });
+
+  it('localizes all extracted TextLayers to targetLanguage and persists temporary fal.media URLs', async () => {
+    const res = await explodeImageToEditableLayers(SAMPLE_IMAGE_LAYER, {
+      mode: 'full',
+      numLayers: 4,
+      targetLanguage: 'Spanish',
+      decomposeFn: async () => ['https://v3b.fal.media/files/bg.png', 'https://v3b.fal.media/files/shoe.png'],
+      decompileVisionFn: async () => ({
+        elements: [
+          {
+            type: 'text',
+            name: 'Headline',
+            text: 'NEW ARRIVAL',
+            fontSize: 80,
+            fontFamily: 'Syne',
+            color: '#FFFFFF',
+            boundsNormalized: { x: 0.1, y: 0.1, w: 0.8, h: 0.12 },
+            zIndex: 3,
+          },
+        ],
+      }),
+      trimRgbaFn: async (src, parent) => ({
+        src,
+        x: parent.x + 200,
+        y: parent.y + 300,
+        width: 400,
+        height: 400,
+        trimmed: true,
+        nonTransparentRatio: 0.3,
+      }),
+      inpaintFn: async () => 'https://v3b.fal.media/files/clean_bg.png',
+      translateFn: async (texts, lang) => {
+        expect(lang).toBe('Spanish');
+        return texts.map(() => 'NUEVO LANZAMIENTO');
+      },
+      persistFn: async (url) => url.replace('https://v3b.fal.media/files/', 'https://cdn.kreathief.com/assets/'),
+    });
+
+    expect(res.stats.localizedLanguage).toBe('Spanish');
+    expect(res.textLayers[0].text).toBe('NUEVO LANZAMIENTO');
+    expect(res.stats.persistedAssetCount).toBe(2);
+    expect(res.backgroundLayer.src).toBe('https://cdn.kreathief.com/assets/clean_bg.png');
+    expect(res.objectLayers[0].src).toBe('https://cdn.kreathief.com/assets/shoe.png');
+  });
+
+  it('detects temporary AI media URLs and uploads them via persistTemporaryMediaUrl', async () => {
+    expect(isTemporaryMediaUrl('https://v3b.fal.media/files/abc/layer.png')).toBe(true);
+    expect(isTemporaryMediaUrl('https://replicate.delivery/pbxt/xyz.png')).toBe(true);
+    expect(isTemporaryMediaUrl('https://cdn.kreathief.com/permanent.png')).toBe(false);
+
+    const fakeBlob = new Blob(['png-bytes'], { type: 'image/png' });
+    const persisted = await persistTemporaryMediaUrl('https://v3b.fal.media/files/abc/layer.png', {
+      folder: 'exploded',
+      fetchFn: (async () => ({
+        ok: true,
+        blob: async () => fakeBlob,
+      })) as any,
+      uploadToStorageFn: async () => 'https://supabase.co/storage/v1/object/public/assets/permanent.png',
+    });
+
+    expect(persisted).toBe('https://supabase.co/storage/v1/object/public/assets/permanent.png');
+  });
+
+  it('computes tiered credit costs accurately for heavy vs utility AI endpoints', () => {
+    expect(getEndpointCreditCost('https://fal.run/fal-ai/qwen-image-layered')).toBe(3);
+    expect(getEndpointCreditCost('https://fal.run/fal-ai/flux-pro/v1/fill')).toBe(3);
+    expect(getEndpointCreditCost('https://fal.run/fal-ai/kling-video/v2')).toBe(5);
+    expect(getEndpointCreditCost('https://fal.run/fal-ai/birefnet/v2')).toBe(1);
+  });
+
+  it('routes small text erasure masks to zero-COGS local LaMa first and falls back to cloud for large masks', async () => {
+    let cloudCalledForSmall = false;
+    const smallResult = await smartTextEraseInpaint(
+      'data:image/png;base64,IMG',
+      'data:image/png;base64,MASK',
+      'clean',
+      0.08,
+      async () => 'data:image/png;base64,LOCAL_LAMA_CLEAN',
+      async () => {
+        cloudCalledForSmall = true;
+        return 'https://fal.media/cloud.png';
+      }
+    );
+    expect(smallResult).toBe('data:image/png;base64,LOCAL_LAMA_CLEAN');
+    expect(cloudCalledForSmall).toBe(false);
+
+    let localCalledForLarge = false;
+    const largeResult = await smartTextEraseInpaint(
+      'data:image/png;base64,IMG',
+      'data:image/png;base64,MASK',
+      'clean',
+      0.35,
+      async () => {
+        localCalledForLarge = true;
+        return 'data:image/png;base64,LOCAL_LAMA_CLEAN';
+      },
+      async () => 'https://fal.media/cloud_large.png'
+    );
+    expect(localCalledForLarge).toBe(false);
+    expect(largeResult).toBe('https://fal.media/cloud_large.png');
+  });
+
+  it('syncs X-Credits-Remaining header from Edge API responses into store in real time', async () => {
+    useStore.setState({ credits: 50 } as any);
+    const fakeResponse = {
+      headers: new Headers({ 'X-Credits-Remaining': '47' }),
+    };
+    const remaining = syncCreditsFromResponseHeaders(fakeResponse);
+    expect(remaining).toBe(47);
+    await new Promise((r) => setTimeout(r, 20));
+    expect((useStore.getState() as any).credits).toBe(47);
+  });
+
+  it('resolves review comments directly with AI via resolveCommentWithAI', async () => {
+    useStore.setState({
+      artboards: [
+        {
+          id: 'ab_comment_ai',
+          name: 'Review Board',
+          x: 0,
+          y: 0,
+          width: 1080,
+          height: 1350,
+          backgroundColor: '#FFFFFF',
+          layers: [SAMPLE_IMAGE_LAYER],
+        },
+      ],
+      activeArtboardId: 'ab_comment_ai',
+      agentStatus: 'idle',
+    } as any);
+
+    const decision = await useStore
+      .getState()
+      .resolveCommentWithAI('cmt_review_1', 'Change the background palette to deep obsidian black', {
+        x: 540,
+        y: 200,
+      });
+
+    expect(decision).not.toBeNull();
+    expect(decision!.route).toBe('copilot_mutation');
   });
 });

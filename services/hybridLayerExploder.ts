@@ -19,7 +19,10 @@ import {
   type BrandRemixTokenKit,
 } from './designReverseEngine';
 import { ensureReadableColorOnBg } from './designCompositionEngine';
-import { aiInpaintBase64 } from './inpaintService';
+import { smartTextEraseInpaint } from './inpaintService';
+import { callBackendGeminiAPI } from './geminiService';
+import { MODEL_FAST } from '../constants';
+import { persistTemporaryMediaUrl } from './assetPersistenceService';
 import { log } from '../utils/log';
 
 export type LayerExplodeMode = 'full' | 'rgba_only' | 'text_only';
@@ -33,11 +36,16 @@ export interface HybridExplodeOptions {
   extractVectorShapes?: boolean; // default true: convert detected buttons/badges into live ShapeLayers
   autoAnimate?: boolean; // default false: apply staggered kinetic entrance choreography across exploded layers
   applyBrandKit?: BrandRemixTokenKit | null; // optional: restyle extracted shapes & live text with active Brand Kit
+  targetLanguage?: string; // optional: translate all extracted live TextLayers (e.g. "Spanish", "French", "Yoruba")
+  persistAssets?: boolean; // default true in browser: migrate temporary fal.media URLs to permanent storage
+  onAssetPersisted?: (layerId: string, permanentUrl: string) => void;
   /** Optional dependency injection for unit testing */
   decomposeFn?: (imageUrl: string, numLayers: number) => Promise<string[]>;
   decompileVisionFn?: (imageSrc: string) => Promise<{ elements: DecompiledElement[] }>;
   trimRgbaFn?: (src: string, parent: RectBox) => Promise<TrimmedRgbaResult>;
-  inpaintFn?: (imageUrl: string, maskDataUrl: string, prompt: string) => Promise<string | null>;
+  inpaintFn?: (imageUrl: string, maskDataUrl: string, prompt: string, maskAreaRatio?: number) => Promise<string | null>;
+  translateFn?: (texts: string[], targetLanguage: string) => Promise<string[]>;
+  persistFn?: (url: string) => Promise<string>;
 }
 
 export interface RectBox {
@@ -66,6 +74,8 @@ export interface HybridExplodeStats {
   backgroundTextCleaned: boolean;
   animated: boolean;
   brandRestyled: boolean;
+  localizedLanguage?: string;
+  persistedAssetCount: number;
   usedQwen: boolean;
   usedVisionOCR: boolean;
   usedOfflineFallback: boolean;
@@ -589,6 +599,61 @@ export function applyBrandKitToExplodedLayers(
   return true;
 }
 
+async function defaultTranslateTexts(texts: string[], targetLanguage: string): Promise<string[]> {
+  const prompt = `Translate each graphic design text item below into natural, punchy ${targetLanguage} suitable for an advertisement or poster.
+Preserve brand names, prices, and uppercase/title styling where appropriate.
+Return ONLY a JSON array of translated strings in the exact same order (no markdown, no commentary).
+
+Input:
+${JSON.stringify(texts)}`;
+
+  const res: any = await callBackendGeminiAPI({
+    modelName: MODEL_FAST,
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: { responseMimeType: 'application/json' },
+  });
+
+  const rawText = res?.text || res?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const parsed = JSON.parse(rawText);
+  if (Array.isArray(parsed) && parsed.length === texts.length) {
+    return parsed.map((item, idx) => (typeof item === 'string' && item.trim() ? item.trim() : texts[idx]));
+  }
+  return texts;
+}
+
+/**
+ * Translates all extracted live TextLayers into `targetLanguage` and re-runs typography
+ * calibration so translated headlines and CTA labels fit cleanly inside their boxes.
+ */
+export async function localizeExtractedTextLayers(
+  textLayers: TextLayer[],
+  shapeLayers: ShapeLayer[],
+  targetLanguage: string,
+  translateFn?: (texts: string[], targetLanguage: string) => Promise<string[]>
+): Promise<TextLayer[]> {
+  if (!targetLanguage.trim() || textLayers.length === 0) {
+    return textLayers;
+  }
+  try {
+    const translator = translateFn || defaultTranslateTexts;
+    const translated = await translator(
+      textLayers.map((t) => t.text),
+      targetLanguage.trim()
+    );
+    const updated = textLayers.map((tl, idx) => ({
+      ...tl,
+      text: translated[idx] || tl.text,
+    }));
+    return calibrateExtractedTextLayers(updated, shapeLayers);
+  } catch (err) {
+    log.warn('[HybridLayerExploder] Text localization failed, keeping original copy', {
+      targetLanguage,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return textLayers;
+  }
+}
+
 /**
  * Main Entry Point: Explodes a flat ImageLayer into occlusion-completed movable RGBA objects,
  * live vector ShapeLayers (buttons/badges), AND live editable TextLayers with tight alpha
@@ -610,7 +675,10 @@ export async function explodeImageToEditableLayers(
     options.decomposeFn || ((url: string, count: number) => aiModelsService.decomposeImageIntoLayers(url, count));
   const decompileVisionFn = options.decompileVisionFn || ((src: string) => decompileFlatImageWithLLM(src));
   const trimRgbaFn = options.trimRgbaFn || trimRgbaLayerToTightBounds;
-  const inpaintFn = options.inpaintFn || aiInpaintBase64;
+  const inpaintFn =
+    options.inpaintFn ||
+    ((imgUrl: string, maskUrl: string, prompt: string, ratio?: number) =>
+      smartTextEraseInpaint(imgUrl, maskUrl, prompt, ratio ?? 0.1));
 
   const baseName = (layer.name || 'Image').replace(/\s*[-—]\s*.*$/, '').trim() || 'Image';
   const parentBox: RectBox = {
@@ -779,10 +847,12 @@ export async function explodeImageToEditableLayers(
     const maskDataUrl = buildTextErasureMaskDataUrl(parentBox, textBoxes);
     if (maskDataUrl) {
       try {
+        const maskAreaRatio = computeTextCoverageRatio(parentBox, textBoxes);
         const cleanedUrl = await inpaintFn(
           backgroundLayer.src,
           maskDataUrl,
-          'Clean seamless background texture with all text and lettering completely removed, matching surrounding lighting, color, and grain.'
+          'Clean seamless background texture with all text and lettering completely removed, matching surrounding lighting, color, and grain.',
+          maskAreaRatio
         );
         if (cleanedUrl) {
           backgroundLayer.src = cleanedUrl;
@@ -817,6 +887,17 @@ export async function explodeImageToEditableLayers(
     textLayers = extractedTexts;
   }
 
+  let localizedLanguage: string | undefined;
+  if (options.targetLanguage && textLayers.length > 0) {
+    textLayers = await localizeExtractedTextLayers(
+      textLayers,
+      shapeLayers,
+      options.targetLanguage,
+      options.translateFn
+    );
+    localizedLanguage = options.targetLanguage.trim();
+  }
+
   const brandRestyled = options.applyBrandKit
     ? applyBrandKitToExplodedLayers(shapeLayers, textLayers, options.applyBrandKit)
     : false;
@@ -824,6 +905,35 @@ export async function explodeImageToEditableLayers(
   const animated = Boolean(options.autoAnimate);
   if (animated) {
     applyKineticPosterChoreography(backgroundLayer, objectLayers, shapeLayers, textLayers);
+  }
+
+  // Stage 6: Persist temporary provider URLs (fal.media, etc.) so saved projects never break.
+  // In live browser mode without an explicit synchronous `persistFn`, run non-blockingly in the
+  // background so exploded layers hit the canvas 1.5s-3s faster.
+  let persistedAssetCount = 0;
+  const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+  const shouldPersist = options.persistFn ? true : options.persistAssets !== false && !isJsdom;
+  if (shouldPersist) {
+    const persister = options.persistFn || ((url: string) => persistTemporaryMediaUrl(url, { folder: 'exploded' }));
+    const imageTargets = [backgroundLayer, ...objectLayers];
+    const runPersist = async () => {
+      await Promise.all(
+        imageTargets.map(async (imgLayer) => {
+          const before = imgLayer.src;
+          const after = await persister(before);
+          if (after && after !== before) {
+            imgLayer.src = after;
+            persistedAssetCount++;
+            options.onAssetPersisted?.(imgLayer.id, after);
+          }
+        })
+      );
+    };
+    if (options.persistFn) {
+      await runPersist();
+    } else {
+      void runPersist();
+    }
   }
 
   const allLayers: Layer[] = [backgroundLayer, ...objectLayers, ...shapeLayers, ...textLayers];
@@ -844,6 +954,8 @@ export async function explodeImageToEditableLayers(
       backgroundTextCleaned,
       animated,
       brandRestyled,
+      localizedLanguage,
+      persistedAssetCount,
       usedQwen,
       usedVisionOCR,
       usedOfflineFallback,

@@ -1,7 +1,7 @@
 import { log } from '../utils/log';
 import { cacheHeaders, noStoreHeaders } from '../utils/cacheHeaders';
 import { requireAuth } from './_auth';
-import { checkAndDeductCredits } from './_credits';
+import { checkAndDeductCredits, getEndpointCreditCost } from './_credits';
 
 export const config = {
   runtime: 'edge',
@@ -286,7 +286,7 @@ export default async function handler(req: Request) {
     });
   }
 
-  const creditCheck = await checkAndDeductCredits(authUser?.id, 1);
+  const creditCheck = await checkAndDeductCredits(authUser?.id, getEndpointCreditCost(endpoint));
   if (!creditCheck.allowed) {
     return new Response(
       JSON.stringify({
@@ -407,6 +407,7 @@ export default async function handler(req: Request) {
       headers: {
         'Content-Type': 'application/json',
         'Access-Control-Allow-Origin': origin,
+        'Access-Control-Expose-Headers': 'X-Credits-Remaining',
         ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
         ...noStoreHeaders(),
       },

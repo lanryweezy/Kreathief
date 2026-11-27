@@ -79,7 +79,8 @@ class FontManagerService {
 
       if (fontFamilies.length > 0) {
         const url = `https://fonts.googleapis.com/css2?family=${fontFamilies}&display=swap`;
-        const effectiveTimeout = Math.min(timeoutMs, 1200);
+        // Cap blocking wait at 200ms so canvas placement stays sub-second; display=swap repaints seamlessly
+        const effectiveTimeout = Math.min(timeoutMs, 200);
 
         await new Promise<void>((resolve) => {
           const timer = setTimeout(() => {

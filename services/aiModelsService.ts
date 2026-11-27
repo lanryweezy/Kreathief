@@ -7,6 +7,7 @@ import { retryWithBackoff } from '../utils/errorHandling';
 import { log } from '../utils/log';
 import { getImageModel } from '../config/imageModels';
 import { authFetch } from '../utils/authFetch';
+import { syncCreditsFromResponseHeaders } from '../utils/creditSync';
 
 interface FalResponse {
   images?: { url: string }[];
@@ -62,6 +63,7 @@ const callFalAPI = async (endpoint: string, body: any, errorMessage: string) => 
         });
 
         clearTimeout(timeoutId);
+        syncCreditsFromResponseHeaders(response);
 
         if (response.ok) {
           return await response.json();

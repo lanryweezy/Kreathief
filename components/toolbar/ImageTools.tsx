@@ -10,6 +10,9 @@ import { useMagicActions } from '../../hooks/useMagicActions';
 import { regenerateSingleLayerAsset } from '../../services/aiDesignDirector';
 import { aiModelsService } from '../../services/aiModelsService';
 import { explodeImageToEditableLayers, type LayerExplodeMode } from '../../services/hybridLayerExploder';
+import { exportLayersToPsd } from '../../services/psdService';
+import { exportArtboardToVideo, getSupportedVideoMimeType } from '../../services/videoExportService';
+import { prewarmLamaWorker } from '../../services/inpaintService';
 import { v4 as uuidv4 } from 'uuid';
 
 interface ImageToolsProps {
@@ -99,11 +102,19 @@ export const ImageTools = React.memo(
     const addToast = useStore((state) => state.addToast);
     const { isProcessing, handleEraseObject, handleMagicExtract } = useMagicActions();
 
+    // Idle pre-warm local LaMa ONNX worker as soon as any image layer is selected (0ms cold start)
+    React.useEffect(() => {
+      prewarmLamaWorker();
+    }, []);
+
     const handleDecomposeLayers = async (
       mode: LayerExplodeMode = 'full',
       count: number = explodeLayerCount,
       autoAnimate: boolean = false,
-      applyActiveBrandKit: boolean = false
+      applyActiveBrandKit: boolean = false,
+      exportPsd: boolean = false,
+      exportVideo: boolean = false,
+      multiplyCampaign: boolean = false
     ) => {
       if (isDecomposing || !layer.src) {
         return;
@@ -188,6 +199,57 @@ export const ImageTools = React.memo(
           }
           const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
           addToast?.(`Exploded image into ${summary}${suffix}.`, 'success');
+
+          if (exportPsd) {
+            try {
+              const activeBoard = store.artboards.find((b: any) => b.id === store.activeArtboardId);
+              const psdW = activeBoard?.width || Math.round(layer.width) || 1080;
+              const psdH = activeBoard?.height || Math.round(layer.height) || 1080;
+              const psdBlob = await exportLayersToPsd(psdW, psdH, result.allLayers);
+              const dlUrl = URL.createObjectURL(psdBlob);
+              const a = document.createElement('a');
+              a.href = dlUrl;
+              a.download = `${(layer.name || 'kreathief-layers').replace(/[^a-z0-9-_]/gi, '_')}.psd`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
+              addToast?.('Exported multi-layer .PSD file.', 'success');
+            } catch {
+              addToast?.('Layers exploded on canvas, but .PSD download failed.', 'warning');
+            }
+          }
+
+          if (exportVideo) {
+            try {
+              const latestStore = useStore.getState();
+              const activeBoard = latestStore.artboards.find((b: any) => b.id === latestStore.activeArtboardId);
+              if (activeBoard) {
+                addToast?.('Rendering kinetic 4s video from exploded layers...', 'info');
+                const videoBlob = await exportArtboardToVideo(activeBoard, {
+                  fps: 30,
+                  durationSeconds: 4,
+                  scale: 1,
+                });
+                const ext = getSupportedVideoMimeType().includes('mp4') ? 'mp4' : 'webm';
+                const dlUrl = URL.createObjectURL(videoBlob);
+                const a = document.createElement('a');
+                a.href = dlUrl;
+                a.download = `${(layer.name || 'kreathief-kinetic').replace(/[^a-z0-9-_]/gi, '_')}.${ext}`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
+                addToast?.(`Exported animated kinetic video (.${ext}).`, 'success');
+              }
+            } catch {
+              addToast?.('Layers exploded & animated on canvas, but video recording failed.', 'warning');
+            }
+          }
+
+          if (multiplyCampaign) {
+            useStore.getState().multiplyActiveArtboardCampaign?.();
+          }
         } else {
           addToast?.('Could not extract separate layers from this image.', 'error');
         }
@@ -418,6 +480,41 @@ export const ImageTools = React.memo(
                   <div className="text-[11px] font-semibold text-purple-100">Explode + Animate (Kinetic Poster)</div>
                   <div className="text-[10px] text-gray-400 mt-0.5">
                     Full explode + staggered motion choreography ready for Reel/Video export
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDecomposeLayers('full', explodeLayerCount, true, false, false, true)}
+                  className="w-full text-left p-2 rounded-lg bg-pink-500/15 hover:bg-pink-500/25 border border-pink-400/30 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-pink-100">Explode + Export Video (MP4/WebM)</div>
+                  <div className="text-[10px] text-gray-400 mt-0.5">
+                    Split, choreograph kinetic motion, and render a 4s video reel in 1 click
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDecomposeLayers('full', explodeLayerCount, false, false, false, false, true)}
+                  className="w-full text-left p-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-indigo-100">
+                    Explode + Multiply Campaign (6 Formats)
+                  </div>
+                  <div className="text-[10px] text-gray-400 mt-0.5">
+                    Turn 1 flat image into IG Carousel, 9:16 Animated Reel, YouTube Thumb & A4 Flyer
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDecomposeLayers('full', explodeLayerCount, false, false, true)}
+                  className="w-full text-left p-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-emerald-100">Explode + Download .PSD</div>
+                  <div className="text-[10px] text-gray-400 mt-0.5">
+                    Split into editable canvas layers and export a multi-layer Photoshop .PSD
                   </div>
                 </button>
 

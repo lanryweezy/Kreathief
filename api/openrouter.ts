@@ -180,6 +180,7 @@ export default async function handler(req: Request) {
       headers: {
         'Content-Type': 'application/json',
         'Access-Control-Allow-Origin': origin,
+        'Access-Control-Expose-Headers': 'X-Credits-Remaining',
         ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
         ...noStoreHeaders(),
       },

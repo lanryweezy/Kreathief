@@ -2220,10 +2220,18 @@ export async function exportToPrintPDF(
   } catch (workerErr) {
     // Fallback to jsPDF export using DOM-based PNG capture first, then SVG Blob fallback
     const { default: jsPDF } = await import('jspdf');
+    const hasBleed = Boolean((options as any)?.bleed);
+    const hasCropMarks = Boolean((options as any)?.cropMarks);
+    const bleedPt = hasBleed ? 8.5 : 0; // 3mm standard print bleed (~8.5pt)
+    const cropMarginPt = hasCropMarks ? 18 : 0;
+    const offsetPt = bleedPt + cropMarginPt;
+    const pageW = width + offsetPt * 2;
+    const pageH = height + offsetPt * 2;
+
     const pdf = new jsPDF({
-      orientation: width > height ? 'landscape' : 'portrait',
+      orientation: pageW > pageH ? 'landscape' : 'portrait',
       unit: 'pt',
-      format: [width, height],
+      format: [pageW, pageH],
     });
     const bgHex = (options as any)?.backgroundColor || '#ffffff';
     let rasterAdded = false;
@@ -2246,7 +2254,14 @@ export async function exportToPrintPDF(
           reader.onerror = () => rej(new Error('Failed to read PNG blob for PDF'));
           reader.readAsDataURL(domBlob);
         });
-        pdf.addImage(pngDataUrl, 'PNG', 0, 0, width, height);
+        pdf.addImage(
+          pngDataUrl,
+          'PNG',
+          offsetPt - bleedPt,
+          offsetPt - bleedPt,
+          width + bleedPt * 2,
+          height + bleedPt * 2
+        );
         rasterAdded = true;
       }
     } catch {
@@ -2278,9 +2293,42 @@ export async function exportToPrintPDF(
           URL.revokeObjectURL(svgUrl);
         }
         const pngData = canvas.toDataURL('image/png');
-        pdf.addImage(pngData, 'PNG', 0, 0, width, height);
+        pdf.addImage(pngData, 'PNG', offsetPt - bleedPt, offsetPt - bleedPt, width + bleedPt * 2, height + bleedPt * 2);
       }
     }
+
+    if (hasCropMarks) {
+      const markLen = 12;
+      const gap = 3;
+      const left = offsetPt;
+      const top = offsetPt;
+      const right = offsetPt + width;
+      const bottom = offsetPt + height;
+
+      pdf.setDrawColor(0, 0, 0);
+      pdf.setLineWidth(0.5);
+      // Top-left
+      pdf.line(left - gap - markLen, top, left - gap, top);
+      pdf.line(left, top - gap - markLen, left, top - gap);
+      // Top-right
+      pdf.line(right + gap, top, right + gap + markLen, top);
+      pdf.line(right, top - gap - markLen, right, top - gap);
+      // Bottom-left
+      pdf.line(left - gap - markLen, bottom, left - gap, bottom);
+      pdf.line(left, bottom + gap, left, bottom + gap + markLen);
+      // Bottom-right
+      pdf.line(right + gap, bottom, right + gap + markLen, bottom);
+      pdf.line(right, bottom + gap, right, bottom + gap + markLen);
+
+      pdf.setFontSize(6);
+      pdf.setTextColor(80, 80, 80);
+      pdf.text(
+        `${safeFilename} | ${width}x${height}pt${hasBleed ? ' | 3mm Bleed' : ''} | Kreathief Print`,
+        left,
+        pageH - 5
+      );
+    }
+
     const blob = pdf.output('blob');
     downloadBlob(blob, `${safeFilename}.pdf`);
   }
@@ -2314,10 +2362,13 @@ export async function batchExportArtboardsZip(
       });
       if (blob) {
         const filename = `${ab.name ? ab.name.replace(/[^a-zA-Z0-9_-]/g, '-') : `artboard-${i + 1}`}.${format}`;
-        zip.file(filename, blob);
+        zip.file(filename, blob, { compression: format === 'svg' ? 'DEFLATE' : 'STORE' });
       }
     })
   );
 
-  return zip.generateAsync({ type: 'blob' });
+  return zip.generateAsync({
+    type: 'blob',
+    compression: format === 'svg' ? 'DEFLATE' : 'STORE',
+  });
 }

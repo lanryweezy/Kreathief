@@ -105,8 +105,14 @@ export interface UnifiedAISlice extends AgentSlice, AIAssistantSlice {
     mode?: LayerExplodeMode,
     numLayers?: number,
     autoAnimate?: boolean,
-    useBrandKit?: boolean
+    useBrandKit?: boolean,
+    targetLanguage?: string
   ) => Promise<HybridExplodeResult | null>;
+  resolveCommentWithAI: (
+    commentId: string,
+    commentText: string,
+    position?: { x: number; y: number; layerId?: string }
+  ) => Promise<LastRoutingDecision | null>;
   reverseEngineerActiveArtboard: () => {
     ast: KreathiefSceneGraphAST;
     promptSpec: ReverseEngineeringPromptSpec;
@@ -333,7 +339,8 @@ export function createUnifiedAISlice(
       mode: LayerExplodeMode = 'full',
       numLayers: number = 4,
       autoAnimate: boolean = false,
-      useBrandKit: boolean = false
+      useBrandKit: boolean = false,
+      targetLanguage?: string
     ) => {
       const state = get();
       const activeArtboard =
@@ -371,6 +378,7 @@ export function createUnifiedAISlice(
         extractVectorShapes: true,
         autoAnimate,
         applyBrandKit: activeBrandKit,
+        targetLanguage,
       });
 
       const addedLayers = [...result.objectLayers, ...result.shapeLayers, ...result.textLayers];
@@ -420,6 +428,48 @@ export function createUnifiedAISlice(
       }
 
       return result;
+    },
+
+    resolveCommentWithAI: async (
+      commentId: string,
+      commentText: string,
+      position?: { x: number; y: number; layerId?: string }
+    ) => {
+      const trimmed = (commentText || '').trim();
+      if (!trimmed) {
+        return null;
+      }
+
+      const state = get();
+      const activeBoardId = state.activeArtboardId || state.artboards?.[0]?.id || 'active-artboard';
+      const overridePin: SpatialPin | null = position
+        ? {
+            id: `pin_cmt_${commentId}`,
+            artboardId: activeBoardId,
+            x: position.x,
+            y: position.y,
+            nearbyLayerIds: position.layerId ? [position.layerId] : [],
+            zoneSummary: `Comment pin at (${Math.round(position.x)}, ${Math.round(position.y)})`,
+            createdAt: Date.now(),
+          }
+        : null;
+
+      get().addThinkingEvent('Comment AI Resolver', `Applying review comment "${trimmed.slice(0, 72)}" to canvas...`);
+
+      const decision = await get().submitUnifiedPrompt(trimmed, { overridePin });
+
+      try {
+        const { commentService } = await import('../../services/commentService');
+        await Promise.race([
+          commentService.resolveCanvasComment(commentId),
+          new Promise<void>((r) => setTimeout(r, 1500)),
+        ]);
+      } catch {
+        // Non-fatal if offline or comment is local-only
+      }
+
+      get().addToast?.('Applied review comment with AI and marked resolved.', 'success');
+      return decision;
     },
 
     reverseEngineerActiveArtboard: () => {
@@ -658,6 +708,10 @@ export function createUnifiedAISlice(
         const numLayers = countMatch ? Number(countMatch[1]) : 4;
         const autoAnimate = /\b(animate|animated|kinetic|motion|reel)\b/i.test(trimmed);
         const useBrandKit = /\b(brand\s*kit|my\s+brand|brand\s+colors?|brand\s+fonts?|rebrand)\b/i.test(trimmed);
+        const langMatch = trimmed.match(
+          /\b(?:translate|localize|convert)\b(?:\s+\w+){0,3}\s+(?:to|into)\s+([a-zA-Z]{3,20})\b/i
+        );
+        const targetLanguage = langMatch ? langMatch[1] : undefined;
 
         const decision: LastRoutingDecision = {
           prompt: trimmed,
@@ -665,7 +719,7 @@ export function createUnifiedAISlice(
             decision: 'in_place_transform',
             confidence: 0.96,
             latencyMs: 1,
-            reasoningBrief: `Hybrid Layer Exploder (${mode}, ${numLayers}L${autoAnimate ? ', kinetic' : ''}${useBrandKit ? ', brand-kit' : ''}) triggered on active image layer`,
+            reasoningBrief: `Hybrid Layer Exploder (${mode}, ${numLayers}L${autoAnimate ? ', kinetic' : ''}${useBrandKit ? ', brand-kit' : ''}${targetLanguage ? `, lang:${targetLanguage}` : ''}) triggered on active image layer`,
             source: 'local_fast_kernel',
           },
           route: 'copilot_mutation',
@@ -678,7 +732,7 @@ export function createUnifiedAISlice(
           timestamp: now,
           decision,
         });
-        await get().explodeImageLayer(selectedLayerIds[0], mode, numLayers, autoAnimate, useBrandKit);
+        await get().explodeImageLayer(selectedLayerIds[0], mode, numLayers, autoAnimate, useBrandKit, targetLanguage);
         return decision;
       }
 

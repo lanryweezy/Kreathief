@@ -12,6 +12,7 @@ import { DEFAULT_EDIT_MODEL, getImageModel } from '../config/imageModels';
 import { log } from '../utils/log';
 import { safeParseJSON, retryWithBackoff } from '../utils/errorHandling';
 import { authFetch } from '../utils/authFetch';
+import { syncCreditsFromResponseHeaders } from '../utils/creditSync';
 
 /**
  * Converts a Gemini-style responseSchema (SchemaType enum values such as 'OBJECT') into standard
@@ -189,6 +190,7 @@ export const callBackendGeminiAPI = async (payload: any) => {
           });
 
           clearTimeout(timeoutId);
+          syncCreditsFromResponseHeaders(response);
           const callLatencyMs = Date.now() - callStartedAt;
 
           if (response.ok) {

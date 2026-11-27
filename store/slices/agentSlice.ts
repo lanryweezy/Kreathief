@@ -456,41 +456,57 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         return;
       }
 
-      // Stage 2: Critic Review
+      // Publish drafted variants immediately so the user can inspect/apply in <1s;
+      // run Critic Review + Performance Scoring non-blockingly in the background.
       if (abortController.signal.aborted) {
         return;
       }
-      set({ agentStatus: 'critic' });
-      get().addThinkingEvent('Critic Agent', 'Auditing alignment and visual balance...');
-      let critiquedVariants = draftedVariants;
-      try {
-        critiquedVariants = await criticAgentReview(draftedVariants);
-        get().addThinkingEvent('Critic Agent', 'Refined layer coordinates for optimal spacing.');
-      } catch (cErr) {
-        log.warn('[Agent] Critic review fallback to drafts', cErr);
-        get().addThinkingEvent('Critic Agent', 'Pre-validated spatial constraints applied.');
-      }
-      if (abortController.signal.aborted) {
-        return;
-      }
-      set({ agentVariants: critiquedVariants });
+      set({ agentVariants: draftedVariants, agentStatus: 'done', activeAbortController: null });
 
-      // Stage 3: Performance Scoring
-      set({ agentStatus: 'performance' });
-      get().addThinkingEvent('Growth Agent', 'Calculating conversion probability and focal points...');
-      let scoredVariants = critiquedVariants;
-      try {
-        scoredVariants = await performanceAgentScore(critiquedVariants);
-        get().addThinkingEvent('Growth Agent', 'Ranking variants by emotional impact and readability.');
-      } catch (pErr) {
-        log.warn('[Agent] Performance score fallback', pErr);
-        get().addThinkingEvent('Growth Agent', 'Variants ranked by conversion hierarchy.');
-      }
-      if (abortController.signal.aborted) {
-        return;
-      }
+      const draftIdSignature = draftedVariants.map((v) => v.id).join(',');
+      void (async () => {
+        try {
+          get().addThinkingEvent('Critic Agent', 'Auditing alignment and visual balance in background...');
+          let critiquedVariants = draftedVariants;
+          try {
+            critiquedVariants = await criticAgentReview(draftedVariants);
+          } catch (cErr) {
+            log.warn('[Agent] Critic review fallback to drafts', cErr);
+          }
+          if (abortController.signal.aborted) {
+            return;
+          }
+          if (
+            get()
+              .agentVariants.map((v) => v.id)
+              .join(',') !== draftIdSignature
+          ) {
+            return;
+          }
+          set({ agentVariants: critiquedVariants });
 
-      set({ agentVariants: scoredVariants, agentStatus: 'done', activeAbortController: null });
+          let scoredVariants = critiquedVariants;
+          try {
+            scoredVariants = await performanceAgentScore(critiquedVariants);
+          } catch (pErr) {
+            log.warn('[Agent] Performance score fallback', pErr);
+          }
+          if (abortController.signal.aborted) {
+            return;
+          }
+          if (
+            get()
+              .agentVariants.map((v) => v.id)
+              .join(',') !== draftIdSignature
+          ) {
+            return;
+          }
+          set({ agentVariants: scoredVariants });
+          get().addThinkingEvent('Growth Agent', 'Updated live conversion & hierarchy scores.');
+        } catch {
+          // Non-fatal background scoring error
+        }
+      })();
     } catch (err: any) {
       if (abortController.signal.aborted) {
         return;
@@ -538,20 +554,36 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         return;
       }
 
-      // Stage 2: Critic Review
-      set({ agentStatus: 'critic' });
-      get().addThinkingEvent('Critic Agent', 'Checking contrast and accessibility standards...');
-      const critiquedVariants = await criticAgentReview(draftedVariants);
-      get().addThinkingEvent('Critic Agent', 'Corrected color values for accessibility compliance.');
-      set({ agentVariants: critiquedVariants });
+      // Publish refined drafts immediately for sub-second interaction; score in background
+      set({ agentVariants: draftedVariants, agentStatus: 'done' });
 
-      // Stage 3: Performance Scoring
-      set({ agentStatus: 'performance' });
-      get().addThinkingEvent('Growth Agent', 'Testing visual hierarchy against heat-map data...');
-      const scoredVariants = await performanceAgentScore(critiquedVariants);
-      get().addThinkingEvent('Growth Agent', 'Finalized performance scoring.');
+      const refineSignature = draftedVariants.map((v) => v.id).join(',');
+      void (async () => {
+        try {
+          const critiquedVariants = await criticAgentReview(draftedVariants);
+          if (
+            get()
+              .agentVariants.map((v) => v.id)
+              .join(',') !== refineSignature
+          ) {
+            return;
+          }
+          set({ agentVariants: critiquedVariants });
 
-      set({ agentVariants: scoredVariants, agentStatus: 'done' });
+          const scoredVariants = await performanceAgentScore(critiquedVariants);
+          if (
+            get()
+              .agentVariants.map((v) => v.id)
+              .join(',') !== refineSignature
+          ) {
+            return;
+          }
+          set({ agentVariants: scoredVariants });
+          get().addThinkingEvent('Growth Agent', 'Finalized background refinement scoring.');
+        } catch {
+          // Non-fatal background scoring error
+        }
+      })();
     } catch (err: any) {
       log.error('Agent Refine Failed:', err);
       set({ agentStatus: 'error', agentError: err.message || 'Refinement failed' });
