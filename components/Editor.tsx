@@ -234,6 +234,8 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
       const store = useStore.getState();
       const toolTabMap: Record<string, NavTab> = {
         templates: NavTab.TEMPLATES,
+        styles: NavTab.TEMPLATES,
+        resize: NavTab.TEMPLATES,
         text: NavTab.TEXT,
         'text-effects': NavTab.TEXT,
         'font-pairing': NavTab.TEXT,
@@ -247,6 +249,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         texture: NavTab.TEXTURES,
         draw: NavTab.DRAW,
         vector: NavTab.DRAW,
+        vectorize: NavTab.DRAW,
         pen: NavTab.DRAW,
         brand: NavTab.BRAND,
         'brand-kit': NavTab.BRAND,
@@ -261,7 +264,19 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         'text-agent': NavTab.TEXT_AGENT,
       };
 
-      if (tool === 'ai' || tool === 'generate' || tool === 'image-generator') {
+      const aiGenerateTools = new Set([
+        'ai',
+        'generate',
+        'ai_generate',
+        'image-generator',
+        'magic_eraser',
+        'rmbg',
+        'bg_remover',
+        'upscale',
+        'magic_expand',
+      ]);
+
+      if (aiGenerateTools.has(tool)) {
         store.setShowAIOverlay(true, 'generate');
       } else if (tool === 'assistant' || tool === 'agent') {
         store.setShowAIOverlay(true, 'assistant');
@@ -341,7 +356,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               onAddArtboard={() => useStore.getState().addArtboard()}
               onDeleteArtboard={() => useStore.getState().deleteArtboard(useStore.getState().activeArtboardId)}
               onGenerate={() => useStore.getState().generateImage()}
-              onStartDesign={(prompt) => useStore.getState().runAgenticWorkflow(prompt)}
+              onStartDesign={(prompt) => useStore.getState().submitUnifiedPrompt(prompt)}
             />
           </motion.div>
         )}
@@ -585,7 +600,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                   const prompt = inputEl?.value.trim() || '';
                   setShowAIOverlay(true, 'assistant');
                   if (prompt) {
-                    useStore.getState().runAgenticWorkflow(prompt);
+                    useStore.getState().submitUnifiedPrompt(prompt);
                     if (inputEl) {
                       inputEl.value = '';
                     }

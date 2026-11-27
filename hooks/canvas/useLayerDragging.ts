@@ -37,9 +37,11 @@ export const useLayerDragging = ({
     isDragging: boolean;
     startX: number;
     startY: number;
+    isAltClone?: boolean;
     initialPositions: Record<string, { x: number; y: number }>;
   } | null>(null);
   const [snapLines, setSnapLines] = useState<SnapLine[]>([]);
+  const altDuplicatedRef = useRef(false);
 
   const dragStateRef = useRef(dragState);
   const layersRef = useRef(layers);
@@ -72,7 +74,9 @@ export const useLayerDragging = ({
       const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
       const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
       const isShift = 'shiftKey' in e ? e.shiftKey : false;
+      const isAlt = 'altKey' in e ? e.altKey : false;
       const isRightClick = !('touches' in e) && e.button === 2;
+      altDuplicatedRef.current = false;
 
       if (!('touches' in e)) {
         e.stopPropagation();
@@ -118,7 +122,7 @@ export const useLayerDragging = ({
         return l;
       };
 
-      const isCmdOrCtrl = 'metaKey' in e ? (e.metaKey || e.ctrlKey) : false;
+      const isCmdOrCtrl = 'metaKey' in e ? e.metaKey || e.ctrlKey : false;
 
       if (!isShift && !isCmdOrCtrl) {
         targetToSelect = findTopMostGroup(layer);
@@ -211,8 +215,46 @@ export const useLayerDragging = ({
       const currentDragState = dragStateRef.current;
       const currentActiveArtboard = activeArtboardRef.current;
       if (currentDragState?.isDragging && currentActiveArtboard) {
-        const dx = (e.clientX - currentDragState.startX) / zoomRef.current;
-        const dy = (e.clientY - currentDragState.startY) / zoomRef.current;
+        let dx = (e.clientX - currentDragState.startX) / zoomRef.current;
+        let dy = (e.clientY - currentDragState.startY) / zoomRef.current;
+
+        // Alt + Drag: leave an exact clone behind at the starting coordinates once user drags > 3px
+        if (currentDragState.isAltClone && !altDuplicatedRef.current && Math.hypot(dx, dy) > 3) {
+          altDuplicatedRef.current = true;
+          const st = useStore.getState();
+          const board = st.artboards.find((a) => a.id === st.activeArtboardId);
+          if (board) {
+            const clones: Layer[] = [];
+            Object.entries(currentDragState.initialPositions).forEach(([origId, origPos]) => {
+              const orig = board.layers.find((l) => l.id === origId);
+              if (orig && !orig.groupId) {
+                clones.push({
+                  ...structuredClone(orig),
+                  id: `${orig.id.slice(0, 8)}_clone_${Date.now().toString(36)}`,
+                  name: `${orig.name || 'Layer'} Copy`,
+                  x: origPos.x,
+                  y: origPos.y,
+                });
+              }
+            });
+            if (clones.length > 0) {
+              useStore.setState({
+                artboards: st.artboards.map((a) =>
+                  a.id === board.id ? { ...a, layers: [...a.layers, ...clones] } : a
+                ),
+              });
+            }
+          }
+        }
+
+        // Shift + Drag: lock movement to pure horizontal or pure vertical axis
+        if (e.shiftKey) {
+          if (Math.abs(dx) >= Math.abs(dy)) {
+            dy = 0;
+          } else {
+            dx = 0;
+          }
+        }
 
         const movingLayers = layersRef.current.filter((l) => currentDragState.initialPositions[l.id]);
         const currentMovingLayers = movingLayers.map((l) => ({
@@ -289,9 +331,18 @@ export const useLayerDragging = ({
   );
 
   const finalizeDragging = useCallback(() => {
-    if (Object.keys(bulkDragPreviewRef.current).length > 0) {
+    const movedIds = Object.keys(bulkDragPreviewRef.current);
+    if (movedIds.length > 0) {
       onUpdateLayers(bulkDragPreviewRef.current);
       bulkDragPreviewRef.current = {};
+      import('../../store/useStore')
+        .then(({ useStore }) => {
+          const st: any = useStore.getState();
+          if (st.smartGrammarLock && typeof st.rebalanceLayoutAfterMove === 'function') {
+            st.rebalanceLayoutAfterMove(movedIds[0]);
+          }
+        })
+        .catch(() => {});
     }
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current);

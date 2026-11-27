@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { FLAGSHIP_STUDIO_TEMPLATES } from '../../data/flagshipTemplates';
 import { STARTER_TEMPLATES, createProjectFromTemplate } from '../../data/templates';
 
@@ -44,5 +46,21 @@ describe('Flagship Studio Templates Collection', () => {
     const carousel = FLAGSHIP_STUDIO_TEMPLATES.find((t) => t.id === 'flagship_ecommerce_carousel_3slide');
     expect(carousel).toBeDefined();
     expect(carousel?.state.artboards).toHaveLength(3);
+  });
+
+  it('embeds real local editorial photography inside Smart Photo Clipping Frames and verifies every image exists on disk', () => {
+    let frameCount = 0;
+    for (const tmpl of FLAGSHIP_STUDIO_TEMPLATES) {
+      for (const ab of tmpl.state.artboards || []) {
+        for (const layer of ab.layers) {
+          if (layer.isFrame && layer.imageFill?.src) {
+            frameCount += 1;
+            const localPath = path.join(process.cwd(), 'public', layer.imageFill.src.replace(/^\//, ''));
+            expect(fs.existsSync(localPath), `Missing local photo ${localPath} in ${tmpl.id}`).toBe(true);
+          }
+        }
+      }
+    }
+    expect(frameCount).toBeGreaterThanOrEqual(5);
   });
 });

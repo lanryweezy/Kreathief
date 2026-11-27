@@ -654,6 +654,9 @@ export interface HistoryState {
   gridColor?: string;
   brandKits?: BrandKit[];
   selectedLayerIds?: string[];
+  creativeBriefMemory?: any;
+  unifiedTimeline?: any[];
+  agentBrief?: any;
 }
 
 export interface DesignComment {

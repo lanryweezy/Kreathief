@@ -117,7 +117,7 @@ describe('AuthService', () => {
       const mockUser = { id: 'new-user-id', email: 'newuser@example.com' };
 
       vi.mocked(supabase.auth.signUp).mockResolvedValue({
-        data: { user: mockUser },
+        data: { user: mockUser, session: { access_token: 'mock-session-token' } },
         error: null,
       } as any);
 
@@ -131,6 +131,21 @@ describe('AuthService', () => {
         password: 'SecurePass123',
         options: { data: { name: 'New User' } },
       });
+    });
+
+    it('should require email confirmation when signUp returns no session', async () => {
+      const mockUser = { id: 'pending-user-id', email: 'pending@example.com' };
+
+      vi.mocked(supabase.auth.signUp).mockResolvedValue({
+        data: { user: mockUser, session: null },
+        error: null,
+      } as any);
+
+      const result = await authService.signUp('pending@example.com', 'SecurePass123', 'Pending User');
+
+      expect(result.user).toBeNull();
+      expect(result.error).toBeNull();
+      expect(result.confirmationRequired).toBe(true);
     });
 
     it('should handle signup errors', async () => {

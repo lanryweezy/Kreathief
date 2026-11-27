@@ -95,16 +95,26 @@ export const createHistorySlice: StateCreator<StoreState, [], [], HistorySlice> 
         artboards: cloneArtboards(stateNow.artboards),
         activeArtboardId: stateNow.activeArtboardId,
         canvasBackgroundColor: stateNow.canvasBackgroundColor,
-        canvasFilters: stateNow.canvasFilters
-          ? stateNow.canvasFilters
-            ? { ...stateNow.canvasFilters }
-            : (undefined as any)
-          : (undefined as any),
-        canvasSize: stateNow.canvasSize ? (stateNow.canvasSize ? { ...stateNow.canvasSize } : undefined) : undefined,
+        canvasFilters: stateNow.canvasFilters ? { ...stateNow.canvasFilters } : (undefined as any),
+        canvasSize: stateNow.canvasSize ? { ...stateNow.canvasSize } : undefined,
         selectedLayerIds: [...(stateNow.selectedLayerIds || [])],
-      };
+        creativeBriefMemory: (stateNow as any).creativeBriefMemory || null,
+        unifiedTimeline: Array.isArray((stateNow as any).unifiedTimeline)
+          ? (stateNow as any).unifiedTimeline.slice(-150)
+          : [],
+        agentBrief: (stateNow as any).agentBrief || null,
+      } as any;
 
       set((state: any) => {
+        const lastEntry = state.past[state.past.length - 1];
+        if (
+          lastEntry &&
+          lastEntry.state.activeArtboardId === currentState.activeArtboardId &&
+          lastEntry.state.canvasBackgroundColor === currentState.canvasBackgroundColor &&
+          JSON.stringify(lastEntry.state.artboards) === JSON.stringify(currentState.artboards)
+        ) {
+          return state;
+        }
         const entry: HistoryEntry = { timestamp: now, type: 'snapshot', state: currentState };
         const newPast = state.past.length >= MAX_HISTORY ? [...state.past.slice(1), entry] : [...state.past, entry];
         return { past: newPast, future: [], __lastStateSnapshot: currentState, hasUnsavedChanges: true };
@@ -196,10 +206,11 @@ export const createHistorySlice: StateCreator<StoreState, [], [], HistorySlice> 
     const targetState: HistoryState = structuredClone(
       topMatchesCurrent ? newPast[newPast.length - 1].state : lastEntry.state
     );
+    const remainingPast = topMatchesCurrent ? newPast.slice(0, -1) : newPast;
 
     set({
       ...targetState,
-      past: newPast,
+      past: remainingPast,
       future: [{ timestamp: Date.now(), type: 'snapshot' as const, state: currentFullState }, ...get().future].slice(
         0,
         50

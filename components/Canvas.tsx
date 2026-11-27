@@ -436,10 +436,21 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
 
   const selectedLayerId = selectedLayerIds[selectedLayerIds.length - 1] || null;
 
-  const handleContextMenu = useCallback((e: React.MouseEvent, layerId: string) => {
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent, layerId: string) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (layerId && layerId !== '__canvas__' && !selectedLayerIds.includes(layerId)) {
+        select(layerId);
+      }
+      setContextMenu({ x: e.clientX, y: e.clientY, layerId });
+    },
+    [selectedLayerIds, select]
+  );
+
+  const handleEmptyCanvasContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
-    e.stopPropagation();
-    setContextMenu({ x: e.clientX, y: e.clientY, layerId });
+    setContextMenu({ x: e.clientX, y: e.clientY, layerId: '__canvas__' });
   }, []);
 
   // Close context menu on click outside
@@ -457,13 +468,61 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [contextMenu]);
 
-  const handleTextDoubleClick = useCallback((e: React.MouseEvent, layer: Layer) => {
-    if (layer.type === 'text') {
-      e.stopPropagation();
-      setEditingTextId(layer.id);
-      setTimeout(() => textEditRef.current?.focus(), 0);
-    }
-  }, []);
+  const handleTextDoubleClick = useCallback(
+    (e: React.MouseEvent, layer: Layer) => {
+      if (layer.type === 'text') {
+        e.stopPropagation();
+        setEditingTextId(layer.id);
+        setTimeout(() => textEditRef.current?.focus(), 0);
+        return;
+      }
+      // Double-clicking a Group drills straight into the child layer under the cursor
+      if ((layer.type === 'group' || layer.isGroup) && viewportRef.current) {
+        e.stopPropagation();
+        const rect = viewportRef.current.getBoundingClientRect();
+        const worldX = (e.clientX - rect.left - panOffset.x) / zoom - (activeArtboard?.x || 0);
+        const worldY = (e.clientY - rect.top - panOffset.y) / zoom - (activeArtboard?.y || 0);
+        const child = [...activeArtboardLayers]
+          .reverse()
+          .find(
+            (c) =>
+              c.groupId === layer.id &&
+              c.visible !== false &&
+              worldX >= c.x &&
+              worldX <= c.x + (c.width || 0) &&
+              worldY >= c.y &&
+              worldY <= c.y + (c.height || 0)
+          );
+        if (child) {
+          select(child.id);
+        }
+        return;
+      }
+      // Double-clicking a Smart Photo Clipping Frame opens quick file picker to fill the frame
+      if ((layer as any).isFrame) {
+        e.stopPropagation();
+        const picker = document.createElement('input');
+        picker.type = 'file';
+        picker.accept = 'image/*';
+        picker.onchange = () => {
+          const file = picker.files?.[0];
+          if (!file) {
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string') {
+              useStore.getState().updateLayer(layer.id, { imageUrl: reader.result } as any);
+              useStore.getState().addToast?.('Photo clipped into frame!', 'success');
+            }
+          };
+          reader.readAsDataURL(file);
+        };
+        picker.click();
+      }
+    },
+    [panOffset.x, panOffset.y, zoom, activeArtboard, activeArtboardLayers, select]
+  );
 
   const finishEditingText = useCallback(() => {
     if (editingTextId && textEditRef.current) {
@@ -948,6 +1007,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
                 }),
           }}
           onPointerDown={handleCanvasPointerDown}
+          onContextMenu={handleEmptyCanvasContextMenu}
           onDragOver={handleCanvasDragOver}
           onDrop={handleCanvasDrop}
         >

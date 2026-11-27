@@ -9,6 +9,7 @@ import { NavTab } from '../../types';
 import { useMagicActions } from '../../hooks/useMagicActions';
 import { regenerateSingleLayerAsset } from '../../services/aiDesignDirector';
 import { aiModelsService } from '../../services/aiModelsService';
+import { explodeImageToEditableLayers, type LayerExplodeMode } from '../../services/hybridLayerExploder';
 import { v4 as uuidv4 } from 'uuid';
 
 interface ImageToolsProps {
@@ -90,76 +91,108 @@ export const ImageTools = React.memo(
     const [showPatchNodes, setShowPatchNodes] = React.useState(false);
     const [isRerolling, setIsRerolling] = React.useState(false);
     const [isDecomposing, setIsDecomposing] = React.useState(false);
+    const [showExplodeMenu, setShowExplodeMenu] = React.useState(false);
+    const [explodeLayerCount, setExplodeLayerCount] = React.useState<4 | 6 | 8>(4);
+    const explodeButtonRef = useRef<HTMLButtonElement>(null);
     const patchNodesButtonRef = useRef<HTMLButtonElement>(null);
     const setActiveTab = useStore((state) => state.setActiveTab);
     const addToast = useStore((state) => state.addToast);
     const { isProcessing, handleEraseObject, handleMagicExtract } = useMagicActions();
 
-    const handleDecomposeLayers = async () => {
+    const handleDecomposeLayers = async (
+      mode: LayerExplodeMode = 'full',
+      count: number = explodeLayerCount,
+      autoAnimate: boolean = false,
+      applyActiveBrandKit: boolean = false
+    ) => {
       if (isDecomposing || !layer.src) {
         return;
       }
+      setShowExplodeMenu(false);
       setIsDecomposing(true);
       try {
-        const layerUrls = await aiModelsService.decomposeImageIntoLayers(layer.src, 4);
-        if (layerUrls && layerUrls.length >= 2) {
+        const preStore = useStore.getState();
+        const activeBrandKit = applyActiveBrandKit
+          ? (preStore.brandKits || []).find((b: any) => b.id === preStore.activeBrandKitId) || preStore.brandKits?.[0]
+          : null;
+
+        const result = await explodeImageToEditableLayers(layer, {
+          mode,
+          numLayers: count,
+          trimTransparentBounds: true,
+          deduplicateRasterText: true,
+          autoAnimate,
+          applyBrandKit: activeBrandKit,
+        });
+
+        const addedLayers = [...result.objectLayers, ...result.shapeLayers, ...result.textLayers];
+        if (result.stats.usedQwen || result.stats.backgroundTextCleaned || addedLayers.length > 0) {
           const store = useStore.getState();
           if (store.beginBatch) {
             store.beginBatch();
           }
 
-          const baseName = (layer.name || 'Image').replace(/\s*—\s*.*$/, '').trim();
-          const roleLabels = ['Inpainted Background', 'Midground Element', 'Hero Subject (RGBA)', 'Foreground Detail'];
+          if (result.stats.usedQwen || result.stats.backgroundTextCleaned || result.stats.animated) {
+            handleUpdateLayer({
+              name: result.backgroundLayer.name,
+              src: result.backgroundLayer.src,
+              aiProvenance: result.backgroundLayer.aiProvenance,
+              ...(result.backgroundLayer.animation ? { animation: result.backgroundLayer.animation } : {}),
+            });
+          }
 
-          handleUpdateLayer({
-            name: `${baseName} — ${roleLabels[0]}`,
-            src: layerUrls[0],
-            aiProvenance: {
-              ...layer.aiProvenance,
-              source: 'generated',
-              role: 'background',
-            },
-          });
+          if (addedLayers.length > 0) {
+            const activeBoardId = store.activeArtboardId;
+            const updatedArtboards = store.artboards.map((board: any) => {
+              if (board.id !== activeBoardId) {
+                return board;
+              }
+              const origIdx = board.layers.findIndex((l: any) => l.id === layer.id);
+              if (origIdx === -1) {
+                return { ...board, layers: [...board.layers, ...addedLayers] };
+              }
+              const nextLayers = [...board.layers];
+              nextLayers.splice(origIdx + 1, 0, ...addedLayers);
+              return { ...board, layers: nextLayers };
+            });
 
-          const extraLayers: ImageLayer[] = layerUrls.slice(1).map((url, idx) => ({
-            ...layer,
-            id: `qwen_layer_${uuidv4().slice(0, 8)}`,
-            name: `${baseName} — ${roleLabels[idx + 1] || `RGBA Layer ${idx + 2}`}`,
-            src: url,
-            locked: false,
-            visible: true,
-            aiProvenance: {
-              source: 'generated',
-              prompt: layer.aiProvenance?.prompt || baseName,
-              role: idx === layerUrls.length - 2 ? 'hero-cutout' : 'vector-accent',
-            },
-          }));
+            // Auto-select the first live TextLayer (or first movable RGBA object) for instant typing/dragging
+            const firstInteractiveId = result.textLayers[0]?.id || result.objectLayers[0]?.id;
+            useStore.setState({
+              artboards: updatedArtboards,
+              ...(firstInteractiveId ? { selectedLayerIds: [firstInteractiveId] } : {}),
+            } as any);
+          }
 
-          const activeBoardId = store.activeArtboardId;
-          const updatedArtboards = store.artboards.map((board: any) => {
-            if (board.id !== activeBoardId) {
-              return board;
-            }
-            const origIdx = board.layers.findIndex((l: any) => l.id === layer.id);
-            if (origIdx === -1) {
-              return { ...board, layers: [...board.layers, ...extraLayers] };
-            }
-            const nextLayers = [...board.layers];
-            nextLayers.splice(origIdx + 1, 0, ...extraLayers);
-            return { ...board, layers: nextLayers };
-          });
-
-          useStore.setState({ artboards: updatedArtboards } as any);
           if (store.endBatch) {
             store.endBatch();
           }
 
-          addToast?.(`Decomposed into ${layerUrls.length} independent RGBA layers via Qwen-Image-Layered!`, 'success');
+          const parts: string[] = [];
+          if (result.stats.usedQwen) {
+            parts.push(`${result.stats.rgbaCount} RGBA layers`);
+          }
+          if (result.stats.shapeCount > 0) {
+            parts.push(`${result.stats.shapeCount} vector shapes`);
+          }
+          if (result.stats.textCount > 0) {
+            parts.push(`${result.stats.textCount} live text layers`);
+          }
+          const summary = parts.length > 0 ? parts.join(' + ') : 'editable layers';
+          const extras: string[] = [];
+          if (result.stats.trimmedCount > 0) {
+            extras.push(`${result.stats.trimmedCount} auto-trimmed`);
+          }
+          if (result.stats.backgroundTextCleaned) {
+            extras.push('background text erased');
+          }
+          const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
+          addToast?.(`Exploded image into ${summary}${suffix}.`, 'success');
         } else {
-          addToast?.('Qwen-Image-Layered could not separate multiple layers for this image.', 'error');
+          addToast?.('Could not extract separate layers from this image.', 'error');
         }
       } catch {
-        addToast?.('Failed to decompose image into layers.', 'error');
+        addToast?.('Failed to explode image into editable layers.', 'error');
       } finally {
         setIsDecomposing(false);
       }
@@ -222,6 +255,16 @@ export const ImageTools = React.memo(
             )}
             <span>Remove BG</span>
             {!isPro && <Icons.Lock className="w-2.5 h-2.5 text-amber-400 ml-0.5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void (useStore.getState() as any).stealAndRemixFromImageLayer?.(layer.id)}
+            title="Steal Like an Artist: Extract editable typography & clipping frame into 3 Brand Kit drafts"
+            className={`${pillBase} ${pillIdle}`}
+          >
+            <Icons.Sparkles className="w-3.5 h-3.5 text-brand-400" />
+            <span>Brand Remix (3x)</span>
           </button>
 
           <div className="relative">
@@ -300,20 +343,110 @@ export const ImageTools = React.memo(
             <span>{isRerolling ? 'Re-Rolling...' : 'Re-Roll AI'}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleDecomposeLayers}
-            disabled={isDecomposing}
-            title="Qwen-Image-Layered: Decompose this image into 4 standalone RGBA transparent layers (Inpainted Background + Midground + Hero Cutout + Foreground)"
-            className={`${pillBase} ${pillIdle} disabled:opacity-50`}
-          >
-            {isDecomposing ? (
-              <Icons.RefreshCw className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
-            ) : (
-              <Icons.Layers className="w-3.5 h-3.5 text-cyan-400" />
-            )}
-            <span>{isDecomposing ? 'Layering...' : 'Layer Image'}</span>
-          </button>
+          <div className="relative">
+            <button
+              ref={explodeButtonRef}
+              type="button"
+              onClick={() => setShowExplodeMenu(!showExplodeMenu)}
+              disabled={isDecomposing}
+              aria-expanded={showExplodeMenu}
+              title="Hybrid Layer Exploder: Qwen-Image-Layered RGBA objects + live editable TextLayers with auto-trimmed bounds"
+              className={`${pillBase} ${showExplodeMenu ? pillActive : pillIdle} disabled:opacity-50`}
+            >
+              {isDecomposing ? (
+                <Icons.RefreshCw className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
+              ) : (
+                <Icons.Layers className="w-3.5 h-3.5 text-cyan-400" />
+              )}
+              <span>{isDecomposing ? 'Exploding...' : 'Explode Layers'}</span>
+            </button>
+
+            <Dropdown
+              isOpen={showExplodeMenu}
+              onClose={() => setShowExplodeMenu(false)}
+              anchorRef={explodeButtonRef}
+              className="w-72 p-2.5 space-y-2.5"
+            >
+              <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                <span className="text-[11px] font-semibold text-white">Image to Editable Layers</span>
+                <div className="flex items-center gap-1">
+                  {([4, 6, 8] as const).map((cnt) => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      onClick={() => setExplodeLayerCount(cnt)}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors ${
+                        explodeLayerCount === cnt
+                          ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/40'
+                          : 'bg-white/5 text-gray-400 hover:text-white border border-white/10'
+                      }`}
+                    >
+                      {cnt}L
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleDecomposeLayers('full', explodeLayerCount)}
+                  className="w-full text-left p-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-cyan-100">Full Explode (Objects + Live Text)</div>
+                  <div className="text-[10px] text-gray-400 mt-0.5">
+                    Qwen-Image-Layered ({explodeLayerCount} RGBA) + Vision OCR editable typography + tight auto-trim
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDecomposeLayers('full', explodeLayerCount, false, true)}
+                  className="w-full text-left p-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-amber-100">Explode + Apply Brand Kit</div>
+                  <div className="text-[10px] text-gray-400 mt-0.5">
+                    Restyle extracted fonts & vector buttons into your Brand Kit with WCAG contrast lock
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDecomposeLayers('full', explodeLayerCount, true)}
+                  className="w-full text-left p-2 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/30 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-purple-100">Explode + Animate (Kinetic Poster)</div>
+                  <div className="text-[10px] text-gray-400 mt-0.5">
+                    Full explode + staggered motion choreography ready for Reel/Video export
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDecomposeLayers('rgba_only', explodeLayerCount)}
+                  className="w-full text-left p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-gray-100">
+                    RGBA Objects Only (Qwen {explodeLayerCount}L)
+                  </div>
+                  <div className="text-[10px] text-gray-400 mt-0.5">
+                    Split foreground, midground, and inpainted background. Run again on any layer to split deeper.
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDecomposeLayers('text_only', explodeLayerCount)}
+                  className="w-full text-left p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-gray-100">Grab Editable Text Only</div>
+                  <div className="text-[10px] text-gray-400 mt-0.5">
+                    Extract embedded typography into live editable TextLayers with matched studio fonts
+                  </div>
+                </button>
+              </div>
+            </Dropdown>
+          </div>
 
           <div className="relative">
             <button

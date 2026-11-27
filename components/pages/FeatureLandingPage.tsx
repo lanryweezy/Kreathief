@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { FEATURES_DATA, FeaturePageData } from '../../data/featuresData';
+import { FEATURES_DATA, FeaturePageData, resolveFeaturePage } from '../../data/featuresData';
 import { SEO } from '../SEO';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { Helmet } from 'react-helmet-async';
+import type { User } from '../../types';
 import {
   EraserDemo,
   BgRemoveDemo,
@@ -19,7 +20,7 @@ export const FeatureLandingPage: React.FC = () => {
   const navigate = useNavigate();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  const feature: FeaturePageData | undefined = slug ? FEATURES_DATA[slug] : undefined;
+  const feature: FeaturePageData | undefined = resolveFeaturePage(slug);
 
   if (!feature) {
     return (
@@ -36,14 +37,31 @@ export const FeatureLandingPage: React.FC = () => {
   }
 
   const handleLaunchEditor = (customTool?: string) => {
-    // Open editor with tool pre-selected or guest entry
+    // Ensure cold visitors enter the editor immediately without hitting an auth wall
+    const currentUser = useStore.getState().user;
+    if (!currentUser) {
+      const guestUser: User = {
+        id: `guest_${crypto.randomUUID().slice(0, 7)}`,
+        email: 'guest@kreathief.local',
+        name: 'Guest Creator',
+        avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=guest',
+        plan: 'free',
+        isGuest: true,
+      };
+      useStore.getState().setUser(guestUser);
+      localStorage.setItem('kreathief_guest_session', JSON.stringify(guestUser));
+    }
+
     const toolParam = customTool || feature.editorToolParam;
-    if (toolParam) {
+    if (toolParam && toolParam !== 'editor') {
       navigate(`/editor?tool=${toolParam}`);
     } else {
       navigate('/editor');
     }
   };
+
+  const canonicalPath = feature.segmentAlias ? `/for/${feature.segmentAlias}` : `/tools/${feature.slug}`;
+  const isSegmentPage = feature.category === 'segment';
 
   const faqSchema = {
     '@context': 'https://schema.org',
@@ -64,7 +82,7 @@ export const FeatureLandingPage: React.FC = () => {
       <SEO
         title={feature.metaTitle}
         description={feature.metaDescription}
-        url={`https://www.kreathief.com/tools/${feature.slug}`}
+        url={`https://www.kreathief.com${canonicalPath}`}
         type="article"
       />
       <Helmet>
@@ -79,7 +97,9 @@ export const FeatureLandingPage: React.FC = () => {
           </div>
           <span className="font-extrabold tracking-tight text-lg text-white">Kreathief</span>
           <span className="text-gray-500 text-sm hidden sm:inline">/</span>
-          <span className="text-gray-400 text-xs font-semibold uppercase tracking-wider hidden sm:inline">Tools</span>
+          <span className="text-gray-400 text-xs font-semibold uppercase tracking-wider hidden sm:inline">
+            {isSegmentPage ? 'Solutions' : 'Tools'}
+          </span>
         </Link>
 
         <div className="flex items-center gap-4">

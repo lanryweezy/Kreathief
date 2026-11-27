@@ -74,27 +74,51 @@ export function classifyUserIntentFast(context: IntentClassificationContext): De
     };
   }
 
-  // Rule 1: Visual reference without extensive transform prompt -> Steal & Remix
+  // Rule 1: Visual Reference / Remix Intent (takes priority over generic "campaign" wording)
   if (
-    context.hasStyleReference &&
-    (!rawPrompt ||
-      rawPrompt.startsWith('remix') ||
-      rawPrompt.startsWith('steal') ||
-      rawPrompt.includes('this reference') ||
-      rawPrompt.includes('reverse-engineer'))
+    Boolean((context as any).referenceFacets) ||
+    rawPrompt.includes('this reference') ||
+    rawPrompt.includes('reference campaign') ||
+    rawPrompt.includes('reverse-engineer') ||
+    (context.hasStyleReference &&
+      (!rawPrompt ||
+        rawPrompt.startsWith('remix') ||
+        rawPrompt.startsWith('steal') ||
+        rawPrompt.includes('art direction')))
   ) {
     const elapsed = Math.round(performance.now() - startTime);
     return {
       decision: 'steal_and_remix',
       confidence: 0.98,
       latencyMs: elapsed,
-      reasoningBrief: 'Visual reference attached with remix intent',
+      reasoningBrief:
+        'Visual reference or ReferenceFacets detected — routing to fast Steal & Remix + Speculative Skeleton',
       source: 'local_fast_kernel',
     };
   }
 
-  // Domain Routing: Omnichannel Campaign
-  if (/\b(campaign|multi-channel|launch campaign|across platforms|all sizes)\b/i.test(rawPrompt)) {
+  // Rule 1.5: Deterministic Local Canvas FX Bypass (< 50ms SVG filter instead of 15s Fal.ai pipeline)
+  if (
+    context.activeLayerCount >= 1 &&
+    /\b(liquid chrome|gold chrome|rose chrome|bubble gloss|bubble text|thermal heatmap|infrared|acid duotone|gradient map)\b/i.test(
+      rawPrompt
+    )
+  ) {
+    return {
+      decision: 'in_place_transform',
+      confidence: 0.96,
+      latencyMs: Math.round(performance.now() - startTime),
+      reasoningBrief: 'Deterministic local SVG Surface FX / Gradient Map — bypassing slow image gen',
+      source: 'local_fast_kernel',
+    };
+  }
+
+  // Domain Routing: Omnichannel Campaign (only explicit multi-format / multi-channel requests)
+  if (
+    /\b(multi-channel|omnichannel|across platforms|all sizes|social pack|matching social|matching formats|resize for all)\b/i.test(
+      rawPrompt
+    )
+  ) {
     return {
       decision: 'omnichannel_campaign',
       confidence: 0.95,
@@ -126,9 +150,9 @@ export function classifyUserIntentFast(context: IntentClassificationContext): De
     };
   }
 
-  // Domain Routing: Product Mockups
+  // Domain Routing: Product Mockups (avoid hijacking fresh billboard/poster ad creation)
   if (
-    /\b(mockup|apparel|t-shirt|tshirt|hoodie|billboard|bus stop|iphone mockup|macbook mockup|put it on a)\b/i.test(
+    /\b(mockup|iphone mockup|macbook mockup|put it on a|place on a|stage on a|t-shirt mockup|hoodie mockup|apparel mockup|billboard mockup)\b/i.test(
       rawPrompt
     )
   ) {

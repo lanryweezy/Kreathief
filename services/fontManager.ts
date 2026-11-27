@@ -59,26 +59,34 @@ class FontManagerService {
       );
     }
 
-    if (requiredFonts.size === 0) return;
+    if (requiredFonts.size === 0) {
+      return;
+    }
 
     try {
       const fontsArray = Array.from(requiredFonts);
       const fontFamilies = fontsArray.map((font) => font.replace(/\s+/g, '+')).join('&family=');
 
-      if (typeof document === 'undefined' || !document.head) {
+      if (
+        typeof document === 'undefined' ||
+        !document.head ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+        (typeof import.meta !== 'undefined' && (import.meta as any).env?.MODE === 'test')
+      ) {
         fontsArray.forEach((font) => this.loadedFonts.add(font));
         return;
       }
 
       if (fontFamilies.length > 0) {
         const url = `https://fonts.googleapis.com/css2?family=${fontFamilies}&display=swap`;
+        const effectiveTimeout = Math.min(timeoutMs, 1200);
 
         await new Promise<void>((resolve) => {
           const timer = setTimeout(() => {
-            log.warn(`[FontManager] Font preflight timed out after ${timeoutMs}ms: ${fontsArray.join(', ')}`);
+            log.warn(`[FontManager] Font preflight timed out after ${effectiveTimeout}ms: ${fontsArray.join(', ')}`);
             fontsArray.forEach((font) => this.loadedFonts.add(font));
             resolve();
-          }, timeoutMs);
+          }, effectiveTimeout);
 
           const link = document.createElement('link');
           link.rel = 'stylesheet';

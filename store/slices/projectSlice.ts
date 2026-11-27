@@ -216,12 +216,15 @@ export const createProjectSlice: StateCreator<StoreState, [], [], ProjectSlice> 
       clearInterval(autoSaveTimer);
     }
 
-    autoSaveTimer = setInterval(() => {
-      const state = get();
-      if (state.projectId && state.hasUnsavedChanges && !state.isSaving && state.autoSaveEnabled) {
-        state.saveProject();
-      }
-    }, (get().user?.preferences?.autoSaveInterval || 5) * 60 * 1000); // User preference in minutes or default 5
+    autoSaveTimer = setInterval(
+      () => {
+        const state = get();
+        if (state.projectId && state.hasUnsavedChanges && !state.isSaving && state.autoSaveEnabled) {
+          state.saveProject();
+        }
+      },
+      (get().user?.preferences?.autoSaveInterval || 5) * 60 * 1000
+    ); // User preference in minutes or default 5
   },
 
   stopAutoSave: () => {
@@ -266,6 +269,11 @@ export const createProjectSlice: StateCreator<StoreState, [], [], ProjectSlice> 
           brandKits,
           showGrid,
           showRulers,
+          creativeBriefMemory: (get() as any).creativeBriefMemory || null,
+          unifiedTimeline: Array.isArray((get() as any).unifiedTimeline)
+            ? (get() as any).unifiedTimeline.slice(-150)
+            : [],
+          agentBrief: (get() as any).agentBrief || null,
         },
         comments: existingProject?.comments || [],
       };
@@ -431,6 +439,11 @@ export const createProjectSlice: StateCreator<StoreState, [], [], ProjectSlice> 
       selectedLayerIds: [],
       showGrid: project.state?.showGrid || false,
       showRulers: project.state?.showRulers || false,
+      creativeBriefMemory: (project.state as any).creativeBriefMemory || null,
+      unifiedTimeline: Array.isArray((project.state as any).unifiedTimeline)
+        ? (project.state as any).unifiedTimeline
+        : [],
+      agentBrief: (project.state as any).agentBrief || null,
       lastSaved: new Date(project.updatedAt),
       hasUnsavedChanges: false,
       past: [],

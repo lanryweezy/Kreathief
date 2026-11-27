@@ -70,6 +70,8 @@ export interface CreativeBriefMemory {
   assumptions: Assumption[];
   unresolved_questions: string[];
   user_approved: string[];
+  rejected_decisions?: string[];
+  negative_constraints?: string[];
   revision_history: Array<{ timestamp: number; field: string; value: string }>;
 }
 
@@ -170,10 +172,108 @@ export function briefToPrompt(prompt: string, brief: DesignBrief): string {
   if (brief.tone && brief.tone.length > 0) {
     parts.push(`Tone: ${brief.tone.join(', ')}`);
   }
+  if (brief.memory?.brand?.name) {
+    parts.push(`Brand: ${brief.memory.brand.name}`);
+  }
+  if (brief.memory?.palette?.length) {
+    parts.push(`Palette: ${brief.memory.palette.join(', ')}`);
+  }
+  if (brief.memory?.negative_constraints?.length) {
+    parts.push(`Rejected / Never Use: ${brief.memory.negative_constraints.join(', ')}`);
+  }
   if (brief.callToAction) {
     parts.push(`Call to Action: ${brief.callToAction}`);
   }
   return parts.join('\n');
+}
+
+/**
+ * Extracts structured multi-field facts (brand, palette, dimensions, audience, deliverables)
+ * from a free-text clarification reply so a single rich answer fills every relevant brief slot.
+ */
+export function parseMultiFieldClarificationAnswer(
+  answer: string,
+  existingAnswers: Partial<Record<ClarificationKey, string>> = {},
+  fallbackKey: ClarificationKey = 'subject'
+): {
+  answers: Partial<Record<ClarificationKey, string>>;
+  extractedDimensions?: { width: number; height: number };
+} {
+  const trimmed = (answer || '').trim();
+  const next: Partial<Record<ClarificationKey, string>> = { ...existingAnswers };
+  if (!trimmed) {
+    return { answers: next };
+  }
+
+  // Always preserve the primary slot answer
+  next[fallbackKey] = trimmed;
+
+  // 1. Dimensions: explicit WxH (e.g. 1080x1350, 1080×1920)
+  let extractedDimensions: { width: number; height: number } | undefined;
+  const dimMatch = trimmed.match(/\b(\d{3,4})\s*[x×]\s*(\d{3,4})\b/i);
+  if (dimMatch) {
+    const w = parseInt(dimMatch[1], 10);
+    const h = parseInt(dimMatch[2], 10);
+    if (w >= 200 && w <= 8000 && h >= 200 && h <= 8000) {
+      extractedDimensions = { width: w, height: h };
+      next.format = `${w}x${h}`;
+    }
+  } else if (/\b9:16|story|reel\b/i.test(trimmed)) {
+    extractedDimensions = { width: 1080, height: 1920 };
+    next.format = '1080x1920';
+  } else if (/\b4:5|portrait\b/i.test(trimmed)) {
+    extractedDimensions = { width: 1080, height: 1350 };
+    next.format = '1080x1350';
+  }
+
+  // 2. Brand / Subject extraction (quoted, "brand is X", "called X", or ALL-CAPS multi-word brand like ZARIA OUD)
+  const explicitBrand =
+    trimmed.match(/\bbrand(?:\s+name)?\s*(?:is|:|=)\s*["']?([A-Z0-9][A-Za-z0-9\s&'-]{1,32}?)(?=[.,;\n]|$)/i) ||
+    trimmed.match(/\bcalled\s+["']?([A-Z0-9][A-Za-z0-9\s&'-]{1,32}?)(?=[.,;\n]|$)/i) ||
+    trimmed.match(/\b([A-Z]{2,}(?:\s+[A-Z]{2,}){1,3})\b/);
+  if (explicitBrand && explicitBrand[1]) {
+    const cleanBrand = explicitBrand[1].trim();
+    next.brandName = cleanBrand;
+    next.subject = cleanBrand;
+  } else if (!next.subject && fallbackKey !== 'audience') {
+    next.subject = trimmed.slice(0, 80);
+  }
+
+  // 3. Palette extraction (hex codes + curated color words)
+  const hexes = trimmed.match(/#[0-9a-f]{3,8}\b/gi) || [];
+  const colorKeywords = [
+    'amber',
+    'obsidian',
+    'gold',
+    'champagne',
+    'ivory',
+    'emerald',
+    'onyx',
+    'charcoal',
+    'burgundy',
+    'bronze',
+    'crimson',
+    'navy',
+    'cream',
+    'black',
+    'white',
+    'sand',
+    'terracotta',
+    'silver',
+  ];
+  const matchedColors = colorKeywords.filter((c) => new RegExp(`\\b${c}\\b`, 'i').test(trimmed));
+  const combinedPalette = Array.from(new Set([...hexes, ...matchedColors]));
+  if (combinedPalette.length > 0) {
+    next.palette = combinedPalette.join(', ');
+  }
+
+  // 4. Audience extraction if not already set cleanly
+  const audienceClause = trimmed.match(/\baudience(?:\s+is|:)?\s*([^.;\n]{4,120})/i);
+  if (audienceClause && audienceClause[1]) {
+    next.audience = audienceClause[1].trim();
+  }
+
+  return { answers: next, extractedDimensions };
 }
 
 /**
@@ -815,9 +915,10 @@ export function assessDesignRequest(
     context.hasExistingDesign ||
     Boolean(context.hasBrandKit) ||
     Boolean(brief.headline) ||
-    /\b(young|professional|developer|student|parent|audience|banking|card|consumer|business|client|customer)\b/i.test(
+    /\b(young|professionals?|founders?|creators?|collectors?|shoppers?|executives?|developers?|students?|parents?|audiences?|banking|card|consumers?|businesses?|clients?|customers?|men|women|gen\s*z|millennials?)\b/i.test(
       lower
     ) ||
+    /\b(?:targeting|aimed\s+at|built\s+for|geared\s+toward)\s+[a-z0-9\s]{3,}/i.test(lower) ||
     Boolean(answers['audience']);
 
   if (!hasAudience && questions.length < 3) {

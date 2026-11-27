@@ -56,7 +56,7 @@ const baseState = (size: CanvasSize): TemplateState => ({
   },
 });
 
-export const STARTER_TEMPLATES: StarterTemplate[] = [
+const RAW_STARTER_TEMPLATES: StarterTemplate[] = [
   ...FLAGSHIP_STUDIO_TEMPLATES,
   {
     id: 'yt_thumbnail_premium',
@@ -4868,6 +4868,22 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     },
   },
 ];
+
+const FLAGSHIP_ID_SET = new Set(FLAGSHIP_STUDIO_TEMPLATES.map((t) => t.id));
+
+/**
+ * Curated high-craft Starter Templates:
+ * Retains all 12 Flagship Studio Templates, all African Market templates, and
+ * editorial templates featuring real photography or Smart Photo Clipping Frames,
+ * pruning dated flat-rectangle-only templates that dilute studio quality.
+ */
+export const STARTER_TEMPLATES: StarterTemplate[] = RAW_STARTER_TEMPLATES.filter((t) => {
+  if (FLAGSHIP_ID_SET.has(t.id) || t.category === 'African Market') {
+    return true;
+  }
+  const layers = t.state.artboards?.[0]?.layers || (t.state as any).layers || [];
+  return layers.some((l: any) => l.type === 'image' || Boolean(l.isFrame));
+});
 
 export const createProjectFromTemplate = (template: StarterTemplate): Project => {
   const timestamp = Date.now();

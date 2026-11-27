@@ -89,6 +89,23 @@
     <changefreq>weekly</changefreq>
   </url>
 
+  <!-- Segment & Industry Landing Pages -->
+  <url>
+    <loc>https://kreathief.com/for/streetwear-brands</loc>
+    <priority>0.95</priority>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://kreathief.com/for/creative-studios</loc>
+    <priority>0.95</priority>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://kreathief.com/for/ecommerce-dtc</loc>
+    <priority>0.95</priority>
+    <changefreq>weekly</changefreq>
+  </url>
+
   <!-- Blog & Educational Content -->
   <url>
     <loc>https://kreathief.com/blog</loc>

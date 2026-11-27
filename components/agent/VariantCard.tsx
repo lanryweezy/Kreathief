@@ -3,6 +3,8 @@ import { AgentVariant } from '../../services/aiService';
 import { StaticLayerRenderer } from '../StaticLayerRenderer';
 import { Button } from '../Button';
 import { Icons as AgentIcons } from '../../constants';
+import { lintArtboardDesign } from '../../services/canvasDesignLinter';
+import { auditRenderedPixelBalance } from '../../services/visualCriticService';
 
 interface VariantCardProps {
   variant: AgentVariant;
@@ -12,6 +14,25 @@ interface VariantCardProps {
 
 export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBranchDirection }) => {
   const [showLogic, setShowLogic] = React.useState(false);
+  const [pixelScore, setPixelScore] = React.useState<number | null>(null);
+
+  const previewLayers =
+    variant.artboards && variant.artboards.length > 0 ? variant.artboards[0].layers : variant.layers || [];
+  const quickLint = React.useMemo(
+    () =>
+      lintArtboardDesign({
+        id: variant.id,
+        name: variant.themeIdea || 'Draft',
+        x: 0,
+        y: 0,
+        width: variant.width || 1080,
+        height: variant.height || 1080,
+        backgroundColor: (variant as any).backgroundColor || '#0B0B0D',
+        layers: previewLayers,
+      }),
+    [variant.id, variant.themeIdea, variant.width, variant.height, previewLayers]
+  );
+  const displayScore = pixelScore ?? variant.performanceScore ?? quickLint.score;
 
   return (
     <div className="flex flex-col bg-surface-dark-3 border border-white/10 rounded-2xl overflow-hidden shadow-2xl transition-all hover:border-purple-500/50 group">
@@ -65,12 +86,16 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
           </Button>
         </div>
 
-        {variant.performanceScore !== undefined && (
-          <div className="absolute top-3 right-3 px-3 py-1 bg-black/80 backdrop-blur-md rounded-full border border-white/10 flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
-            <span className="text-[10px] font-black text-white">{variant.performanceScore}% MATCH</span>
-          </div>
-        )}
+        <div className="absolute top-3 right-3 px-3 py-1 bg-black/80 backdrop-blur-md rounded-full border border-white/10 flex items-center gap-2">
+          <div
+            className={`w-2 h-2 rounded-full ${
+              displayScore >= 80
+                ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
+                : 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]'
+            }`}
+          />
+          <span className="text-[10px] font-black text-white">{displayScore}% QA</span>
+        </div>
       </div>
 
       {/* Info Section */}
@@ -120,14 +145,25 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
             <div className="grid grid-cols-2 gap-2">
               <div className="bg-white/5 border border-white/5 rounded-xl p-2 text-center">
                 <span className="block text-[8px] font-black text-gray-500 uppercase mb-0.5">Readability</span>
-                <span className="text-xs font-bold text-white">
-                  {(variant.performanceScore || 0) > 80 ? 'High' : 'Optimal'}
-                </span>
+                <span className="text-xs font-bold text-white">{displayScore > 80 ? 'High' : 'Optimal'}</span>
               </div>
-              <div className="bg-white/5 border border-white/5 rounded-xl p-2 text-center">
-                <span className="block text-[8px] font-black text-gray-500 uppercase mb-0.5">Hierarchy</span>
-                <span className="text-xs font-bold text-white">Balanced</span>
-              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await auditRenderedPixelBalance(
+                    previewLayers,
+                    variant.width || 1080,
+                    variant.height || 1080,
+                    (variant as any).backgroundColor || '#0B0B0D'
+                  );
+                  setPixelScore(res.score);
+                }}
+                className="bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/25 rounded-xl p-2 text-center transition-colors"
+                title="Render 512px offscreen snapshot and run pixel balance & negative-space QA"
+              >
+                <span className="block text-[8px] font-black text-purple-300 uppercase mb-0.5">512px Vision QA</span>
+                <span className="text-xs font-bold text-white">{pixelScore !== null ? `${pixelScore}%` : 'Run'}</span>
+              </button>
             </div>
           </div>
         )}

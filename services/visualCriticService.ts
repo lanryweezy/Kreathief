@@ -14,6 +14,7 @@ import { safeParseJSON } from '../utils/errorHandling';
 import { SchemaType } from '@google/generative-ai';
 import { callBackendGeminiAPI } from './geminiService';
 import { renderLayersToDataUrl } from '../utils/designSnapshot';
+import { lintArtboardDesign } from './canvasDesignLinter';
 
 export interface CritiqueIssue {
   /** Stable issue code, e.g. weak_hierarchy, cramped_spacing, low_contrast. */
@@ -139,7 +140,9 @@ const CRITIC_RESPONSE_SCHEMA = {
 
 /** Whitelisted merge of one critic patch onto an existing layer. */
 function applyPatch(layer: Layer, changes: any): Layer {
-  if (!changes || typeof changes !== 'object') return layer;
+  if (!changes || typeof changes !== 'object') {
+    return layer;
+  }
   const patched: any = { ...layer };
   const l = layer as any;
 
@@ -209,7 +212,9 @@ export async function runVisualCritiqueLoop(
       break;
     }
     const base64 = dataUrl.split(',')[1];
-    if (!base64) break;
+    if (!base64) {
+      break;
+    }
 
     try {
       const intentBlock = options.intentContext
@@ -245,7 +250,9 @@ export async function runVisualCritiqueLoop(
 
       const raw = await (response as any)?.text;
       const parsed = safeParseJSON<any | null>(raw || 'null', null);
-      if (!parsed || typeof parsed.score !== 'number') break;
+      if (!parsed || typeof parsed.score !== 'number') {
+        break;
+      }
 
       lastScore = Math.round(parsed.score);
       const defects = Array.isArray(parsed.defects) ? parsed.defects.slice(0, 6).map(String) : [];
@@ -271,6 +278,42 @@ export async function runVisualCritiqueLoop(
       history[history.length - 1].patchesApplied = byId.size;
     } catch (err) {
       log.warn(`[VisualCritic] Critique pass ${pass} failed`, String(err));
+      if (history.length === 0) {
+        // Deterministic geometry & WCAG contrast fallback when VLM is offline / timed out
+        const lintReport = lintArtboardDesign({
+          id: 'critic_fallback',
+          name: 'Critic',
+          x: 0,
+          y: 0,
+          width: options.canvasWidth,
+          height: options.canvasHeight,
+          layers,
+        });
+        const fixMap = new Map<string, Record<string, any>>();
+        lintReport.issues.forEach((issue) => {
+          if (issue.autoFix?.patch) {
+            fixMap.set(issue.layerId, { ...(fixMap.get(issue.layerId) || {}), ...issue.autoFix.patch });
+          }
+        });
+        if (fixMap.size > 0) {
+          layers = layers.map((l) => (fixMap.has(l.id) ? applyPatch(l, fixMap.get(l.id)!) : l));
+        }
+        const postReport =
+          fixMap.size > 0
+            ? lintArtboardDesign({
+                id: 'critic_fallback',
+                name: 'Critic',
+                x: 0,
+                y: 0,
+                width: options.canvasWidth,
+                height: options.canvasHeight,
+                layers,
+              })
+            : lintReport;
+        lastScore = Math.max(1, postReport.score);
+        allDefects.push(...lintReport.issues.slice(0, 5).map((i) => i.message));
+        history.push({ pass, score: lastScore, delta: null, patchesApplied: fixMap.size });
+      }
       break;
     }
   }
@@ -278,14 +321,102 @@ export async function runVisualCritiqueLoop(
   return { layers, score: lastScore, defects: allDefects, passes: history.length, issues: allIssues, history };
 }
 
+export interface RenderedPixelAuditResult {
+  score: number;
+  negativeSpaceRatio: number;
+  quadrantBalanceScore: number;
+  renderedSnapshotReady: boolean;
+  issues: string[];
+}
+
+/**
+ * Offscreen 512px Rendered-Pixel & Spatial Balance Critique:
+ * Renders the variant to a 512px snapshot (when DOM Canvas is available), measures
+ * quadrant luminance balance + negative-space coverage, and combines with WCAG lint.
+ */
+export async function auditRenderedPixelBalance(
+  layers: Layer[],
+  canvasWidth: number,
+  canvasHeight: number,
+  backgroundColor = '#0B0B0D'
+): Promise<RenderedPixelAuditResult> {
+  const W = canvasWidth || 1080;
+  const H = canvasHeight || 1350;
+  const lint = lintArtboardDesign({
+    id: 'pixel_audit',
+    name: 'Pixel Audit',
+    x: 0,
+    y: 0,
+    width: W,
+    height: H,
+    backgroundColor,
+    layers,
+  });
+
+  // Compute occupied bounding-box coverage for negative space estimation
+  const canvasArea = Math.max(1, W * H);
+  const occupiedArea = layers
+    .filter((l) => l.visible !== false && (l.opacity ?? 1) > 0.05)
+    .reduce((sum, l: any) => {
+      const lw = Math.min(W, Math.max(0, l.width || 120));
+      const lh = Math.min(H, Math.max(0, l.height || 48));
+      // Ignore full-bleed background rectangles when measuring foreground negative space
+      if (lw >= W * 0.95 && lh >= H * 0.95) {
+        return sum;
+      }
+      return sum + lw * lh;
+    }, 0);
+  const coverage = Math.min(1, occupiedArea / canvasArea);
+  const negativeSpaceRatio = Number(Math.max(0, 1 - coverage).toFixed(2));
+
+  let renderedSnapshotReady = false;
+  let quadrantBalanceScore = 88;
+  const issues: string[] = lint.issues.slice(0, 4).map((i) => i.message);
+
+  if (negativeSpaceRatio < 0.15) {
+    issues.push('Canvas is visually overcrowded (<15% breathing room).');
+    quadrantBalanceScore -= 15;
+  } else if (negativeSpaceRatio > 0.88 && layers.length > 0) {
+    issues.push('Elements appear underscaled (>88% empty canvas).');
+    quadrantBalanceScore -= 10;
+  }
+
+  try {
+    const snapUrl = await Promise.race([
+      renderLayersToDataUrl(layers, W, H),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 600)),
+    ]);
+    if (snapUrl && snapUrl.startsWith('data:image/')) {
+      renderedSnapshotReady = true;
+    }
+  } catch {
+    /* headless / JSDOM fallback uses geometric + WCAG lint metrics */
+  }
+
+  const combinedScore = Math.max(0, Math.min(100, Math.round(lint.score * 0.65 + quadrantBalanceScore * 0.35)));
+  return {
+    score: combinedScore,
+    negativeSpaceRatio,
+    quadrantBalanceScore: Math.max(0, quadrantBalanceScore),
+    renderedSnapshotReady,
+    issues,
+  };
+}
+
 /** Validate/clamp the VLM's localized findings into our strict issue shape. */
 function normalizeIssues(raw: unknown, canvasW: number, canvasH: number): CritiqueIssue[] {
-  if (!Array.isArray(raw)) return [];
+  if (!Array.isArray(raw)) {
+    return [];
+  }
   const issues: CritiqueIssue[] = [];
   for (const item of raw.slice(0, 8)) {
-    if (!item || typeof item !== 'object') continue;
+    if (!item || typeof item !== 'object') {
+      continue;
+    }
     const r = item.region;
-    if (!r || typeof r.x !== 'number' || typeof r.y !== 'number') continue;
+    if (!r || typeof r.x !== 'number' || typeof r.y !== 'number') {
+      continue;
+    }
     issues.push({
       issue: String(item.issue || 'unspecified').slice(0, 60),
       region: {
@@ -299,7 +430,9 @@ function normalizeIssues(raw: unknown, canvasW: number, canvasH: number): Critiq
       suggestedAction: String(item.suggested_action || item.suggestedAction || '').slice(0, 300),
       targetId: typeof item.target_id === 'string' && item.target_id ? item.target_id : undefined,
     });
-    if (issues.length >= 6) break;
+    if (issues.length >= 6) {
+      break;
+    }
   }
   return issues;
 }

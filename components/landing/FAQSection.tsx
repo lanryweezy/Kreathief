@@ -6,7 +6,7 @@ const faqs = [
   {
     question: 'Is Kreathief really free to use?',
     answer:
-      'Yes! Our free plan includes 100 AI generations per month, basic vector tools, and standard exports. No credit card required. Upgrade to Pro when you need unlimited AI generations and advanced features.',
+      'Yes! Our free plan includes 50 AI generations per month, basic vector tools, and standard exports. No credit card required. Upgrade to Pro when you need unlimited AI generations and advanced features.',
   },
   {
     question: 'Can I use Kreathief for commercial projects?',

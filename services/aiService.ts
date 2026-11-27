@@ -23,6 +23,7 @@ import {
   buildHeroSplitComposition,
   buildFullBleedAtmosphericComposition,
   buildGlassCardComposition,
+  buildStructuredComparisonGridComposition,
   ARCHETYPE_SPECS,
   ARCHETYPE_SUBHEADS,
 } from './designCompositionEngine';
@@ -766,13 +767,21 @@ export function generateProceduralDrafts(
   const frameworks = [
     {
       build: (arch: string, effectiveKit?: import('../types').BrandKit | null) =>
-        buildHeroSplitComposition({
-          archetype: arch,
-          width: canvasSize.width,
-          height: canvasSize.height,
-          prompt: intent,
-          brandKit: effectiveKit,
-        }),
+        /\b(pricing|tier|tiers|comparison|matrix|schedule|agenda|timetable)\b/i.test(intent)
+          ? buildStructuredComparisonGridComposition({
+              archetype: arch,
+              width: canvasSize.width,
+              height: canvasSize.height,
+              prompt: intent,
+              brandKit: effectiveKit,
+            })
+          : buildHeroSplitComposition({
+              archetype: arch,
+              width: canvasSize.width,
+              height: canvasSize.height,
+              prompt: intent,
+              brandKit: effectiveKit,
+            }),
       styleName: '50/50 Hero Split',
       rationale:
         'Dual-zone balanced editorial layout with high-definition hero photography, category pill, and elevated CTA.',

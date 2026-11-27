@@ -14,6 +14,7 @@ export interface CopilotTurnResult {
   needsClarification?: boolean;
   selectionMode?: 'single' | 'multi';
   quickReplies?: ChatQuickReply[];
+  error?: string;
 }
 
 export interface AgenticAction {
@@ -70,6 +71,29 @@ export class AgenticCopilot {
       }
     });
 
+    const briefMem = (state as any).creativeBriefMemory;
+    if (briefMem) {
+      snapshot += `\nCREATIVE BRIEF MEMORY (AUTO-INJECTED):\n`;
+      if (briefMem.objective) {
+        snapshot += `- Objective: ${briefMem.objective}\n`;
+      }
+      if (briefMem.brand?.name) {
+        snapshot += `- Brand: ${briefMem.brand.name}\n`;
+      }
+      if (briefMem.audience) {
+        snapshot += `- Audience: ${briefMem.audience}\n`;
+      }
+      if (briefMem.creative_direction) {
+        snapshot += `- Approved Direction: ${briefMem.creative_direction}\n`;
+      }
+      if (Array.isArray(briefMem.palette) && briefMem.palette.length > 0) {
+        snapshot += `- Palette: ${briefMem.palette.join(', ')}\n`;
+      }
+      if (Array.isArray(briefMem.negative_constraints) && briefMem.negative_constraints.length > 0) {
+        snapshot += `- NEVER USE / REJECTED: ${briefMem.negative_constraints.join(', ')}\n`;
+      }
+    }
+
     if (spatialPin) {
       snapshot += `\n🎯 ACTIVE SPATIAL PIN CONTEXT:\n`;
       snapshot += `- Pin Coordinates: (x: ${spatialPin.x}px, y: ${spatialPin.y}px)\n`;
@@ -113,10 +137,24 @@ export class AgenticCopilot {
   public async processCommandDetailed(userPrompt: string, spatialPin?: SpatialPin | null): Promise<CopilotTurnResult> {
     const context = this.buildContextSnapshot(spatialPin);
 
+    const briefMem = (useStore.getState() as any).creativeBriefMemory;
+    const briefMemorySection = briefMem
+      ? `
+LIVING PROJECT BRIEF MEMORY (Persistently tracked across turns — ALWAYS respect these constraints):
+- Objective: ${briefMem.objective || 'Not specified'}
+- Target Audience: ${briefMem.audience || 'Not specified'}
+- Approved Creative Direction: ${briefMem.creative_direction || 'None locked yet'}
+- Brand / Project Palette: ${Array.isArray(briefMem.palette) && briefMem.palette.length > 0 ? briefMem.palette.join(', ') : 'None locked'}
+- Approved Decisions: ${Array.isArray(briefMem.user_approved) && briefMem.user_approved.length > 0 ? briefMem.user_approved.join(' | ') : 'None'}
+- Rejected Constraints (DO NOT RE-INTRODUCE): ${Array.isArray(briefMem.user_rejected) && briefMem.user_rejected.length > 0 ? briefMem.user_rejected.join(' | ') : 'None'}
+`
+      : '';
+
     const systemPrompt = `You are the Kreathief Agentic Copilot. You have full control over the user's design canvas.
 You can read the current canvas state below and dispatch JSON function calls to modify it.
 
 ${context}
+${briefMemorySection}
 
 You must respond with a strict JSON object containing an "actions" array, followed by a conversational "response".
 IMPORTANT: If the user's request is ambiguous (e.g. multiple layers could match and none is selected, or a key value like color/text/subject is missing), DO NOT GUESS. Instead, return "actions": [], set "needsClarification": true, ask one short specific question in "response", and provide 2-4 helpful "quickReplies" options ({ "label": string, "prompt": string }) the user can click to answer.
@@ -246,12 +284,14 @@ Format:
         needsClarification: Boolean(parsed.needsClarification) && actions.length === 0,
         quickReplies: Array.isArray(parsed.quickReplies) ? parsed.quickReplies.slice(0, 4) : undefined,
       };
-    } catch (e) {
+    } catch (e: any) {
       log.error('[AgenticCopilot] Failed to process command', e);
+      const errMsg = e?.message || 'Backend AI unavailable';
       return {
-        response: 'I had trouble understanding that instruction. Could you clarify which layer or change you want?',
+        response: `I could not reach the AI backend (${errMsg}). Try a direct command like changing typography, palette, or layer position.`,
         didMutate: false,
         needsClarification: true,
+        error: errMsg,
       };
     }
   }
@@ -621,6 +661,130 @@ Format:
     const selectedLayers = layers.filter((l) => (freshState.selectedLayerIds || []).includes(l.id));
     const pinnedLayer = spatialPin?.targetLayerId ? layers.find((l) => l.id === spatialPin.targetLayerId) : undefined;
     const primaryTarget = pinnedLayer || selectedLayers[0] || (layers.length === 1 ? layers[0] : undefined);
+
+    // 0-reject. Explicit rejection / negative constraint ("I reject the emerald green palette - never use green")
+    if (/\b(?:reject|never\s+use|don'?t\s+use|do\s+not\s+use|avoid|ban|exclude)\b/i.test(lower)) {
+      const constraintColors = [
+        'emerald',
+        'green',
+        'blue',
+        'red',
+        'purple',
+        'pink',
+        'orange',
+        'yellow',
+        'neon',
+        'gold',
+        'amber',
+        'black',
+        'white',
+      ].filter((c) => new RegExp(`\\b${c}\\b`, 'i').test(lower));
+      const constraintText =
+        constraintColors.length > 0
+          ? constraintColors.join(', ')
+          : text.replace(/^(?:i\s+)?reject\s+/i, '').slice(0, 80);
+
+      const mem = (state as any).creativeBriefMemory;
+      const updateMem = (state as any).updateCreativeBriefMemory;
+      if (typeof updateMem === 'function') {
+        const nextRejected = Array.from(new Set([...(mem?.rejected_decisions || []), text.slice(0, 120)]));
+        const nextConstraints = Array.from(
+          new Set([
+            ...(mem?.negative_constraints || []),
+            ...(constraintColors.length ? constraintColors : [constraintText]),
+          ])
+        );
+        const filteredPalette = (mem?.palette || []).filter(
+          (p: string) => !constraintColors.some((c) => p.toLowerCase().includes(c))
+        );
+        updateMem({
+          rejected_decisions: nextRejected,
+          negative_constraints: nextConstraints,
+          palette: filteredPalette,
+          revision_history: [
+            ...(mem?.revision_history || []),
+            { timestamp: Date.now(), field: 'rejected_decision', value: constraintText },
+          ],
+        });
+      }
+
+      // If canvas currently uses the rejected green/emerald color, revert to dark obsidian neutral
+      let didRevertCanvas = false;
+      const greenHexes = new Set(['#064e3b', '#059669', '#10b981', '#047857', '#16a34a']);
+      if (constraintColors.some((c) => c === 'green' || c === 'emerald')) {
+        if (greenHexes.has((artboard.backgroundColor || '').toLowerCase())) {
+          state.updateArtboard(artboard.id, { backgroundColor: '#111317' });
+          didRevertCanvas = true;
+        }
+        layers.forEach((l) => {
+          const fill = String((l as any).fill || (l as any).color || '').toLowerCase();
+          if (greenHexes.has(fill)) {
+            state.updateLayer(
+              l.id,
+              (l.type === 'text' ? { color: '#faf7f0' } : { fill: '#1c1f26', color: '#1c1f26' }) as any
+            );
+            didRevertCanvas = true;
+          }
+        });
+      }
+
+      return {
+        response: `Recorded rejection ("${constraintText}") in your project brief so Kreathief will avoid it going forward.${didRevertCanvas ? ' Reverted the active canvas away from that color.' : ''}`,
+        didMutate: didRevertCanvas,
+        needsClarification: false,
+      };
+    }
+
+    // 0-multiformat. Generate matching social/campaign artboards ("matching Instagram Story 1080x1920 and square post 1080x1080")
+    if (
+      /\b(?:matching|create|generate|adapt|make)\b.*\b(?:story|1080\s*[x×]\s*1920|1080\s*[x×]\s*1080|square\s+post|portrait|social\s+formats?)\b/i.test(
+        lower
+      ) &&
+      (/\b\d{3,4}\s*[x×]\s*\d{3,4}\b/i.test(lower) || /\bstory\b.*\bsquare\b|\bsquare\b.*\bstory\b/i.test(lower))
+    ) {
+      const targetSpecs: Array<{ name: string; width: number; height: number }> = [];
+      if (/\b1080\s*[x×]\s*1920\b|\bstory\b/i.test(lower)) {
+        targetSpecs.push({ name: 'Instagram Story (1080x1920)', width: 1080, height: 1920 });
+      }
+      if (/\b1080\s*[x×]\s*1080\b|\bsquare\b/i.test(lower)) {
+        targetSpecs.push({ name: 'Square Post (1080x1080)', width: 1080, height: 1080 });
+      }
+      if (/\b1080\s*[x×]\s*1350\b|\b4:5\b/i.test(lower)) {
+        targetSpecs.push({ name: 'IG Portrait (1080x1350)', width: 1080, height: 1350 });
+      }
+      if (targetSpecs.length > 0 && typeof (state as any).addArtboard === 'function') {
+        const srcW = Math.max(1, artboard.width || 1080);
+        const srcH = Math.max(1, artboard.height || 1080);
+        targetSpecs.forEach((spec) => {
+          const sx = spec.width / srcW;
+          const sy = spec.height / srcH;
+          const fontScale = Math.min(sx, sy);
+          const clonedLayers = layers.map((l) => ({
+            ...l,
+            id: `${l.id}_${Math.random().toString(36).slice(2, 6)}`,
+            x: Math.round((l.x || 0) * sx),
+            y: Math.round((l.y || 0) * sy),
+            width: Math.round((l.width || 100) * sx),
+            height: Math.round((l.height || 50) * sy),
+            ...(l.type === 'text'
+              ? { fontSize: Math.max(12, Math.round(((l as any).fontSize || 24) * fontScale)) }
+              : {}),
+          }));
+          (state as any).addArtboard(spec.name, spec.width, spec.height);
+          const createdId = useStore.getState().activeArtboardId;
+          if (createdId && typeof state.updateArtboard === 'function') {
+            state.updateArtboard(createdId, {
+              layers: clonedLayers,
+              backgroundColor: artboard.backgroundColor,
+            });
+          }
+        });
+        useStore.setState({ activeArtboardId: artboard.id });
+        return this.ok(
+          `Generated ${targetSpecs.length} matching artboard(s): ${targetSpecs.map((s) => s.name).join(', ')}.`
+        );
+      }
+    }
 
     // 0. Undo last change
     if (/^(?:undo|undo\s+that|revert\s+last)$/i.test(lower)) {
@@ -1378,11 +1542,22 @@ Format:
 
     // 2f. Typography styling (bold / italic / uppercase / font family / tracking / line height / styleType)
     const fontMatch = text.match(
-      /(?:change|set|make|use)\s+(?:the\s+)?font(?:\s+family)?\s+(?:to\s+)?(Inter|Montserrat|Space Grotesk|Playfair Display|Bebas Neue|Oswald|Syne|Anton|Plus Jakarta Sans|Clash Display|Lora|Cinzel|Outfit|Archivo Black|Roboto Mono)\b/i
+      /(?:change|set|make|use)\s+(?:the\s+)?(?:(?:headline|title|subhead(?:line)?|body)\s+)?(?:font|typography)(?:\s+family)?\s+(?:to\s+)?(Inter|Montserrat|Space Grotesk|Playfair Display|Bebas Neue|Oswald|Syne|Anton|Plus Jakarta Sans|Clash Display|Lora|Cinzel|Outfit|Archivo Black|Roboto Mono|Cormorant Garamond)\b/i
     );
     if (fontMatch) {
       const fontName = fontMatch[1];
-      const textTargets = (selectedLayers.length > 0 ? selectedLayers : layers).filter((l) => l.type === 'text');
+      const allTextLayers = layers.filter((l) => l.type === 'text');
+      let textTargets = selectedLayers.filter((l) => l.type === 'text');
+      if (textTargets.length === 0) {
+        if (/\b(?:headline|title)\b/i.test(lower) && allTextLayers.length > 0) {
+          const headlineLayer =
+            allTextLayers.find((l) => /headline|title/i.test(l.name || '')) ||
+            [...allTextLayers].sort((a: any, b: any) => (b.fontSize || 0) - (a.fontSize || 0))[0];
+          textTargets = headlineLayer ? [headlineLayer] : [];
+        } else {
+          textTargets = allTextLayers;
+        }
+      }
       if (textTargets.length > 0) {
         textTargets.forEach((l) => state.updateLayer(l.id, { fontFamily: fontName }));
         return this.ok(`Changed font family to ${fontName} on ${textTargets.length} text layer(s).`);
@@ -1603,14 +1778,48 @@ Format:
       return this.ok(`Duplicated "${source.name || source.type}".`);
     }
 
-    // 2j. Move / nudge layer by direction & optional pixels
-    const moveMatch = lower.match(
-      /\b(?:move|nudge|shift)\s+(?:it\s+|this\s+|the\s+layer\s+)?(up|down|left|right)(?:\s+(?:by\s+)?(\d+)\s*(?:px)?)?\b/i
-    );
+    // 2j. Move / nudge layer by direction & optional pixels (supports named target: "move the perfume bottle slightly to the right")
+    const moveMatch =
+      lower.match(
+        /\b(?:move|nudge|shift)\s+(.+?)\s+(?:slightly\s+)?(?:to\s+the\s+)?(up|down|left|right)(?:\s+(?:by\s+)?(\d+)\s*(?:px)?)?\b/i
+      ) ||
+      lower.match(
+        /\b(?:move|nudge|shift)\s+(?:it\s+|this\s+|the\s+layer\s+)?(?:slightly\s+)?(?:to\s+the\s+)?(up|down|left|right)(?:\s+(?:by\s+)?(\d+)\s*(?:px)?)?\b/i
+      );
     if (moveMatch) {
-      const dir = moveMatch[1].toLowerCase();
-      const px = parseInt(moveMatch[2] || '40', 10);
-      const targets = selectedLayers.length > 0 ? selectedLayers : primaryTarget ? [primaryTarget] : [];
+      const hasSubject =
+        moveMatch.length >= 4 &&
+        /^(?:move|nudge|shift)\s+(?!(?:it|this|the\s+layer|up|down|left|right)\b)/i.test(lower);
+      const subjectQuery = hasSubject ? moveMatch[1].replace(/^(?:the|a|an)\s+/i, '').trim() : '';
+      const dir = (hasSubject ? moveMatch[2] : moveMatch[1]).toLowerCase();
+      const rawPx = hasSubject ? moveMatch[3] : moveMatch[2];
+      const px = parseInt(rawPx || (/\bslightly\b/i.test(lower) ? '24' : '40'), 10);
+
+      let targets = selectedLayers.length > 0 ? selectedLayers : [];
+      if (targets.length === 0 && subjectQuery) {
+        const subjectTokens = subjectQuery.split(/\s+/).filter((t) => t.length > 2);
+        const byName = layers.find(
+          (l) =>
+            !l.locked &&
+            subjectTokens.some(
+              (tok) => (l.name || '').toLowerCase().includes(tok) || l.type.toLowerCase().includes(tok)
+            )
+        );
+        if (byName) {
+          targets = [byName];
+        } else if (/\b(?:bottle|product|photo|image|hero|subject|logo)\b/i.test(subjectQuery)) {
+          const img = layers.find((l) => l.type === 'image' && !l.locked) || layers.find((l) => l.type === 'image');
+          if (img) {
+            if (img.locked) {
+              state.updateLayer(img.id, { locked: false });
+            }
+            targets = [img];
+          }
+        }
+      }
+      if (targets.length === 0 && primaryTarget) {
+        targets = [primaryTarget];
+      }
       if (targets.length === 0) {
         return this.askWhichLayer(`move ${dir}`, text, layers);
       }
@@ -1839,6 +2048,51 @@ Format:
       return this.ok(
         `Made ${targets.length === 1 ? targets[0].name || targets[0].type : `${targets.length} layers`} ${grow ? 'bigger' : 'smaller'}.`
       );
+    }
+
+    // 4a. Multi-color palette retheme ("Change the colour palette to deep emerald green, champagne gold, and warm ivory")
+    if (/\b(?:change|set|update|switch|apply)\b.*\b(?:colou?r\s+palette|palette|theme)\b/i.test(lower)) {
+      const paletteMap: Record<string, string> = {
+        emerald: '#064e3b',
+        green: '#059669',
+        gold: '#d4af37',
+        champagne: '#e6c98a',
+        ivory: '#faf7f0',
+        cream: '#f5f0e6',
+        amber: '#d97706',
+        obsidian: '#111317',
+        black: '#0f172a',
+        white: '#ffffff',
+        navy: '#0f172a',
+        burgundy: '#7f1d1d',
+        bronze: '#b45309',
+        crimson: '#dc2626',
+        sand: '#e7dcc8',
+      };
+      const matchedNames = Object.keys(paletteMap).filter((k) => new RegExp(`\\b${k}\\b`, 'i').test(lower));
+      const matchedHexes = text.match(/#[0-9a-f]{3,8}\b/gi) || [];
+      const resolvedHexes = Array.from(new Set([...matchedHexes, ...matchedNames.map((n) => paletteMap[n])]));
+      if (resolvedHexes.length > 0) {
+        const bgHex = resolvedHexes[0];
+        const accentHex = resolvedHexes[1] || bgHex;
+        const textHex = resolvedHexes[2] || '#faf7f0';
+        state.updateArtboard(artboard.id, { backgroundColor: bgHex });
+        layers.forEach((l) => {
+          if (l.type === 'text') {
+            state.updateLayer(l.id, { color: textHex });
+          } else if (l.type !== 'image') {
+            const isFullBg =
+              (l.width || 0) >= (artboard.width || 1080) * 0.85 && (l.height || 0) >= (artboard.height || 1080) * 0.85;
+            const targetFill = isFullBg ? bgHex : accentHex;
+            state.updateLayer(l.id, { fill: targetFill, color: targetFill } as any);
+          }
+        });
+        const updateMem = (state as any).updateCreativeBriefMemory;
+        if (typeof updateMem === 'function') {
+          updateMem({ palette: resolvedHexes });
+        }
+        return this.ok(`Applied new palette (${resolvedHexes.join(', ')}) across artboard and layers.`);
+      }
     }
 
     // 4. Change color to <named color or #hex>

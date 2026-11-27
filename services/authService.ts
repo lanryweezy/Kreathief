@@ -10,6 +10,7 @@ import { getErrorDetails } from '../utils/errorMessages';
 export interface AuthResult {
   user: User | null;
   error: string | null;
+  confirmationRequired?: boolean;
 }
 
 export class AuthService {
@@ -108,6 +109,24 @@ export class AuthService {
   }
 
   /**
+   * Resend account confirmation email
+   */
+  async resendConfirmation(email: string): Promise<{ error: string | null }> {
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+      });
+      if (error) {
+        return { error: error.message };
+      }
+      return { error: null };
+    } catch (err) {
+      return { error: getErrorDetails(err).message };
+    }
+  }
+
+  /**
    * Sign up with email and password
    */
   async signUp(email: string, password: string, name: string): Promise<AuthResult> {
@@ -155,6 +174,13 @@ export class AuthService {
 
       if (profileError) {
         logger.error('Failed to create profile', { error: profileError.message });
+      }
+
+      // If Supabase did not issue an active session yet, email confirmation is required.
+      // Do NOT log the user into the workspace unconfirmed, or their reload will lose all work.
+      if (!data.session) {
+        analyticsService.track('auth_signup', { success: true, method: 'email', confirmationRequired: true });
+        return { user: null, error: null, confirmationRequired: true };
       }
 
       const user: User = {

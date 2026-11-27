@@ -17,6 +17,8 @@ export interface FeatureBenefit {
 
 export interface FeaturePageData {
   slug: string;
+  segmentAlias?: string;
+  category?: 'tool' | 'segment';
   title: string;
   metaTitle: string;
   metaDescription: string;
@@ -39,10 +41,12 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'magic-eraser',
     title: 'AI Magic Object Eraser',
     metaTitle: 'Free AI Magic Object Eraser Online — Remove People & Blemishes | Kreathief',
-    metaDescription: 'Effortlessly erase unwanted objects, people, watermarks, and photo blemishes in seconds with Kreathief AI Magic Eraser. 100% free, browser-based, and non-destructive.',
+    metaDescription:
+      'Effortlessly erase unwanted objects, people, watermarks, and photo blemishes in seconds with Kreathief AI Magic Eraser. 100% free, browser-based, and non-destructive.',
     badge: 'AI Generative Inpainting',
     headline: 'Erase unwanted objects from photos like magic.',
-    subheadline: 'Brush over people, watermarks, text, or background clutter. Our generative AI reconstructs textures, lighting, and patterns seamlessly.',
+    subheadline:
+      'Brush over people, watermarks, text, or background clutter. Our generative AI reconstructs textures, lighting, and patterns seamlessly.',
     heroCta: 'Start Erasing Free',
     editorToolParam: 'magic_eraser',
     demoType: 'eraser',
@@ -51,17 +55,20 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     benefits: [
       {
         title: 'Pixel-Perfect Texture Fill',
-        description: 'Replaces erased areas with context-aware textures, lighting gradients, and shadows so the photo looks unedited.',
+        description:
+          'Replaces erased areas with context-aware textures, lighting gradients, and shadows so the photo looks unedited.',
         iconName: 'Wand',
       },
       {
         title: 'Non-Destructive Workflow',
-        description: 'Every erase patch is preserved as an editable layer on the canvas. Revert or readjust anytime with Ctrl+Z.',
+        description:
+          'Every erase patch is preserved as an editable layer on the canvas. Revert or readjust anytime with Ctrl+Z.',
         iconName: 'Undo',
       },
       {
         title: 'On-Device Privacy Mode',
-        description: 'Runs via local WebAssembly LaMa models or ultra-fast cloud inpainting without selling or training on your photos.',
+        description:
+          'Runs via local WebAssembly LaMa models or ultra-fast cloud inpainting without selling or training on your photos.',
         iconName: 'Shield',
       },
       {
@@ -84,25 +91,30 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       {
         step: '03',
         title: 'Click Erase and download',
-        description: 'Watch the object disappear in seconds. Export your clean photo or continue designing in Kreathief.',
+        description:
+          'Watch the object disappear in seconds. Export your clean photo or continue designing in Kreathief.',
       },
     ],
     faqs: [
       {
         question: 'Is the Kreathief Magic Eraser free to use?',
-        answer: 'Yes! Kreathief includes free credits to erase objects, remove blemishes, and clean up photos directly in your web browser with no credit card required.',
+        answer:
+          'Yes! Kreathief includes free credits to erase objects, remove blemishes, and clean up photos directly in your web browser with no credit card required.',
       },
       {
         question: 'How does AI object removal work?',
-        answer: 'Our tool uses deep-learning generative fill (LaMa and SDXL inpainting) to analyze surrounding pixels and predict what was behind the removed object, matching lighting and textures seamlessly.',
+        answer:
+          'Our tool uses deep-learning generative fill (LaMa and SDXL inpainting) to analyze surrounding pixels and predict what was behind the removed object, matching lighting and textures seamlessly.',
       },
       {
         question: 'Can I remove text, logos, and watermarks?',
-        answer: 'Yes, simply brush over any text, watermark, timestamp, or sticker. The algorithm fills the background without blurring.',
+        answer:
+          'Yes, simply brush over any text, watermark, timestamp, or sticker. The algorithm fills the background without blurring.',
       },
       {
         question: 'Will my image quality be reduced?',
-        answer: 'No. Kreathief preserves the original dimensions and dpi of your photo, exporting in crystal clear high definition.',
+        answer:
+          'No. Kreathief preserves the original dimensions and dpi of your photo, exporting in crystal clear high definition.',
       },
     ],
     relatedSlugs: ['background-remover', 'vectorizer', 'mockup-generator'],
@@ -112,27 +124,32 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'background-remover',
     title: 'AI Background Remover',
     metaTitle: 'Free AI Background Remover — Instant Transparent PNG Cutouts | Kreathief',
-    metaDescription: 'Remove backgrounds from photos instantly with AI. Create transparent PNG cutouts for eCommerce, portraits, and marketing with sub-pixel hair and edge accuracy.',
+    metaDescription:
+      'Remove backgrounds from photos instantly with AI. Create transparent PNG cutouts for eCommerce, portraits, and marketing with sub-pixel hair and edge accuracy.',
     badge: '1-Click Edge Isolation',
     headline: 'Instant transparent backgrounds with sub-pixel edge precision.',
-    subheadline: 'Cut out subjects, products, portraits, and cars in 1 click. Zero manual lasso work, perfect edge feathering, and instant PNG export.',
+    subheadline:
+      'Cut out subjects, products, portraits, and cars in 1 click. Zero manual lasso work, perfect edge feathering, and instant PNG export.',
     heroCta: 'Remove Background Now',
     editorToolParam: 'rmbg',
     demoType: 'bg_remove',
     benefits: [
       {
         title: 'Sub-Pixel Hair & Fur Detailing',
-        description: 'Detects intricate flyaway hairs, transparent glass, and fine textures without jagged halo artifacts.',
+        description:
+          'Detects intricate flyaway hairs, transparent glass, and fine textures without jagged halo artifacts.',
         iconName: 'Sparkles',
       },
       {
         title: 'eCommerce Ready',
-        description: 'Easily swap transparent backgrounds for Amazon white, studio lighting, or vibrant brand gradients.',
+        description:
+          'Easily swap transparent backgrounds for Amazon white, studio lighting, or vibrant brand gradients.',
         iconName: 'Layers',
       },
       {
         title: 'Batch Background Removal',
-        description: 'Select multiple product shots and isolate their backgrounds simultaneously to build catalog assets faster.',
+        description:
+          'Select multiple product shots and isolate their backgrounds simultaneously to build catalog assets faster.',
         iconName: 'Zap',
       },
       {
@@ -150,7 +167,8 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       {
         step: '02',
         title: 'Click Remove Background',
-        description: 'Our neural network isolates your foreground subject with sub-pixel hair accuracy in under 2 seconds.',
+        description:
+          'Our neural network isolates your foreground subject with sub-pixel hair accuracy in under 2 seconds.',
       },
       {
         step: '03',
@@ -161,11 +179,13 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     faqs: [
       {
         question: 'Does the background remover work on complex hair and fur?',
-        answer: 'Yes, our matting model is trained specifically on complex edge boundaries including human hair, animal fur, transparent jewelry, and fine fabrics.',
+        answer:
+          'Yes, our matting model is trained specifically on complex edge boundaries including human hair, animal fur, transparent jewelry, and fine fabrics.',
       },
       {
         question: 'Can I replace the background with a custom color or gradient?',
-        answer: 'Absolutely. Once isolated, you can choose solid studio white, colorful brand gradients, or place the subject into a scenic 3D backdrop.',
+        answer:
+          'Absolutely. Once isolated, you can choose solid studio white, colorful brand gradients, or place the subject into a scenic 3D backdrop.',
       },
       {
         question: 'What file formats can I download?',
@@ -179,22 +199,26 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'mockup-generator',
     title: '3D Mockup Generator',
     metaTitle: 'Free 3D Mockup Generator — Apparel, T-Shirts & Devices | Kreathief',
-    metaDescription: 'Generate hyper-realistic 3D apparel and product mockups. Displacement mapping and perspective warping wrap your artwork across real fabric wrinkles and curves.',
+    metaDescription:
+      'Generate hyper-realistic 3D apparel and product mockups. Displacement mapping and perspective warping wrap your artwork across real fabric wrinkles and curves.',
     badge: 'Displacement Mapping Engine',
     headline: 'Hyper-realistic 3D product mockups with natural fabric physics.',
-    subheadline: 'Wrap your artwork onto t-shirts, hoodies, mugs, packaging, and digital devices with realistic wrinkles, lighting highlights, and depth maps.',
+    subheadline:
+      'Wrap your artwork onto t-shirts, hoodies, mugs, packaging, and digital devices with realistic wrinkles, lighting highlights, and depth maps.',
     heroCta: 'Create Free Mockup',
     editorToolParam: 'mockup',
     demoType: 'mockup',
     benefits: [
       {
         title: 'Real Fabric Luma Displacement',
-        description: 'Artwork bends realistically along cloth creases, seams, and folds instead of looking like a flat sticker.',
+        description:
+          'Artwork bends realistically along cloth creases, seams, and folds instead of looking like a flat sticker.',
         iconName: 'Cube',
       },
       {
         title: '4-Corner Perspective Warp',
-        description: 'Interactive homography matrix handles angles, tilts, and perspective depth with GPU acceleration.',
+        description:
+          'Interactive homography matrix handles angles, tilts, and perspective depth with GPU acceleration.',
         iconName: 'Maximize',
       },
       {
@@ -217,7 +241,8 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       {
         step: '02',
         title: 'Apply your design',
-        description: 'Upload your vector logo or illustration. The displacement engine automatically maps it across folds and shadows.',
+        description:
+          'Upload your vector logo or illustration. The displacement engine automatically maps it across folds and shadows.',
       },
       {
         step: '03',
@@ -228,28 +253,33 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     faqs: [
       {
         question: 'How is Kreathief different from standard mockup tools?',
-        answer: 'Most online mockup tools paste a flat PNG on top of a photo. Kreathief calculates lighting shadows and displacement maps from the fabric texture, so your artwork wrinkles and bends naturally.',
+        answer:
+          'Most online mockup tools paste a flat PNG on top of a photo. Kreathief calculates lighting shadows and displacement maps from the fabric texture, so your artwork wrinkles and bends naturally.',
       },
       {
         question: 'Can I customize the color of the garment?',
-        answer: 'Yes! You can change t-shirt, hoodie, or background colors using exact HEX codes or palette recommendations.',
+        answer:
+          'Yes! You can change t-shirt, hoodie, or background colors using exact HEX codes or palette recommendations.',
       },
       {
         question: 'Can I use mockups for commercial sales on Shopify and Etsy?',
-        answer: 'Yes, all mockups exported from Kreathief include a full commercial license for personal and business use.',
+        answer:
+          'Yes, all mockups exported from Kreathief include a full commercial license for personal and business use.',
       },
     ],
     relatedSlugs: ['magic-eraser', 'vectorizer', 'smart-resize'],
   },
 
-  'vectorizer': {
+  vectorizer: {
     slug: 'vectorizer',
     title: 'AI Image to Vector & SVG Converter',
     metaTitle: 'Free AI Image to Vector & SVG Converter — Clean Anchor Points | Kreathief',
-    metaDescription: 'Convert raster PNG, JPG, and sketches into infinitely scalable SVG vector graphics. Clean bezier curves, optimized path counts, and full color support.',
+    metaDescription:
+      'Convert raster PNG, JPG, and sketches into infinitely scalable SVG vector graphics. Clean bezier curves, optimized path counts, and full color support.',
     badge: 'Sub-Pixel Bezier Vectorization',
     headline: 'Turn raster images and sketches into crisp, scalable SVGs.',
-    subheadline: 'Convert pixelated logos, illustrations, and line art into clean vector paths. Infinite scalability, editable anchor points, and lightweight SVG exports.',
+    subheadline:
+      'Convert pixelated logos, illustrations, and line art into clean vector paths. Infinite scalability, editable anchor points, and lightweight SVG exports.',
     heroCta: 'Convert to Vector Free',
     editorToolParam: 'vectorize',
     demoType: 'vector',
@@ -261,7 +291,8 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       },
       {
         title: 'Clean Bezier Anchor Points',
-        description: 'Intelligent curve simplification avoids bloated path counts, giving you clean, easily editable vectors in Illustrator or Figma.',
+        description:
+          'Intelligent curve simplification avoids bloated path counts, giving you clean, easily editable vectors in Illustrator or Figma.',
         iconName: 'PenTool',
       },
       {
@@ -284,7 +315,8 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       {
         step: '02',
         title: 'Select vector fidelity',
-        description: 'Choose between High Fidelity (detailed color artwork) or Low Poly / Silhouette (monochrome logos).',
+        description:
+          'Choose between High Fidelity (detailed color artwork) or Low Poly / Silhouette (monochrome logos).',
       },
       {
         step: '03',
@@ -295,15 +327,18 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     faqs: [
       {
         question: 'What is the difference between raster and vector graphics?',
-        answer: 'Raster graphics (JPEG, PNG) are made of fixed pixels that become blurry when enlarged. Vectors (SVG) are mathematical paths that scale infinitely to any size without quality loss.',
+        answer:
+          'Raster graphics (JPEG, PNG) are made of fixed pixels that become blurry when enlarged. Vectors (SVG) are mathematical paths that scale infinitely to any size without quality loss.',
       },
       {
         question: 'Can I edit the vector paths after converting?',
-        answer: 'Yes! Kreathief includes a full vector pen tool and anchor point editor so you can adjust curves, colors, and nodes on the canvas.',
+        answer:
+          'Yes! Kreathief includes a full vector pen tool and anchor point editor so you can adjust curves, colors, and nodes on the canvas.',
       },
       {
         question: 'Is there a limit on how many colors can be vectorized?',
-        answer: 'Our vectorizer supports full 16-color to 64-color palettes as well as high-contrast monochrome tracing.',
+        answer:
+          'Our vectorizer supports full 16-color to 64-color palettes as well as high-contrast monochrome tracing.',
       },
     ],
     relatedSlugs: ['magic-eraser', 'mockup-generator', 'design-styles'],
@@ -313,10 +348,12 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'smart-resize',
     title: 'Smart Canvas Auto-Resize',
     metaTitle: '1-Click Social Media Smart Resize — Multi-Format Campaigns | Kreathief',
-    metaDescription: 'Automatically adapt 1 design into Instagram, TikTok, YouTube, and LinkedIn formats. Intelligent layer constraint preservation prevents warped images or squashed text.',
+    metaDescription:
+      'Automatically adapt 1 design into Instagram, TikTok, YouTube, and LinkedIn formats. Intelligent layer constraint preservation prevents warped images or squashed text.',
     badge: 'Responsive Layout Engine',
     headline: '1 design adapted to every social media format in 1 click.',
-    subheadline: 'Never recreate banner sizes manually again. Our layout engine auto-balances text hierarchy, scales imagery, and rearranges layouts for 16:9, 1:1, and 9:16.',
+    subheadline:
+      'Never recreate banner sizes manually again. Our layout engine auto-balances text hierarchy, scales imagery, and rearranges layouts for 16:9, 1:1, and 9:16.',
     heroCta: 'Try Smart Resize',
     editorToolParam: 'resize',
     demoType: 'resize',
@@ -333,7 +370,8 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       },
       {
         title: 'Preset Platform Sizes',
-        description: 'Instant presets for Instagram Posts/Reels, YouTube Thumbnails, TikTok, Twitter/X banners, and print sizes.',
+        description:
+          'Instant presets for Instagram Posts/Reels, YouTube Thumbnails, TikTok, Twitter/X banners, and print sizes.',
         iconName: 'Sparkles',
       },
       {
@@ -356,13 +394,15 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       {
         step: '03',
         title: 'Watch the matrix auto-balance',
-        description: 'Kreathief instantly generates and refines all target artboards with balanced typography and focal points.',
+        description:
+          'Kreathief instantly generates and refines all target artboards with balanced typography and focal points.',
       },
     ],
     faqs: [
       {
         question: 'Will my text get squashed or stretched during resize?',
-        answer: 'No. Kreathief uses intelligent layer pinning and proportional font scaling rather than naive CSS stretching.',
+        answer:
+          'No. Kreathief uses intelligent layer pinning and proportional font scaling rather than naive CSS stretching.',
       },
       {
         question: 'Can I edit individual resized artboards separately?',
@@ -370,7 +410,8 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       },
       {
         question: 'Which social media presets are included?',
-        answer: 'Instagram Square/Portrait/Stories, YouTube Thumbnails & Banners, TikTok 9:16, Twitter/X Header, Facebook Feed, LinkedIn Post, and A4/Letter print formats.',
+        answer:
+          'Instagram Square/Portrait/Stories, YouTube Thumbnails & Banners, TikTok 9:16, Twitter/X Header, Facebook Feed, LinkedIn Post, and A4/Letter print formats.',
       },
     ],
     relatedSlugs: ['mockup-generator', 'background-remover', 'design-styles'],
@@ -380,10 +421,12 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'design-styles',
     title: 'Aesthetic Design Style Presets',
     metaTitle: '60+ Aesthetic Graphic Design Styles & Presets — Memphis to Bauhaus | Kreathief',
-    metaDescription: 'Explore 60+ curated aesthetic design movements: Memphis, Cyberpunk, Bauhaus, Art Nouveau, Synthwave, Y2K, and Swiss International with 1-click style transfer.',
+    metaDescription:
+      'Explore 60+ curated aesthetic design movements: Memphis, Cyberpunk, Bauhaus, Art Nouveau, Synthwave, Y2K, and Swiss International with 1-click style transfer.',
     badge: 'Art Direction Intelligence',
     headline: 'Explore 60+ iconic graphic design styles and movements.',
-    subheadline: 'Apply curated art direction, typography pairings, color palettes, and texture overlays from historical and modern design eras with 1 click.',
+    subheadline:
+      'Apply curated art direction, typography pairings, color palettes, and texture overlays from historical and modern design eras with 1 click.',
     heroCta: 'Explore Design Styles',
     editorToolParam: 'styles',
     demoType: 'styles',
@@ -395,7 +438,8 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       },
       {
         title: 'Complete Style Kits',
-        description: 'Each preset applies authentic typography hierarchies, color swatches, paper grain textures, and decorative accents.',
+        description:
+          'Each preset applies authentic typography hierarchies, color swatches, paper grain textures, and decorative accents.',
         iconName: 'Palette',
       },
       {
@@ -429,15 +473,18 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     faqs: [
       {
         question: 'What styles are included?',
-        answer: 'Over 60 movements including Bauhaus, Memphis, Cyberpunk, Art Nouveau, Neoclassical, Y2K, Brutalism, Swiss International, Flat Design, Synthwave, and Japanese Minimalist.',
+        answer:
+          'Over 60 movements including Bauhaus, Memphis, Cyberpunk, Art Nouveau, Neoclassical, Y2K, Brutalism, Swiss International, Flat Design, Synthwave, and Japanese Minimalist.',
       },
       {
         question: 'Can I apply a style to an existing project?',
-        answer: 'Yes! The Style Transfer Engine can restyle your existing artboards, adapting colors, typography, and background textures in one click.',
+        answer:
+          'Yes! The Style Transfer Engine can restyle your existing artboards, adapting colors, typography, and background textures in one click.',
       },
       {
         question: 'Are the fonts and graphics safe for commercial use?',
-        answer: 'Yes, all style assets, textures, and fonts bundled in Kreathief are cleared for commercial and personal design projects.',
+        answer:
+          'Yes, all style assets, textures, and fonts bundled in Kreathief are cleared for commercial and personal design projects.',
       },
     ],
     relatedSlugs: ['magic-eraser', 'vectorizer', 'mockup-generator'],
@@ -446,17 +493,20 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'image-upscaler',
     title: 'AI Image Upscaler',
     metaTitle: 'Free AI Image Upscaler — Enhance Resolution to 4K & 8K | Kreathief',
-    metaDescription: 'Upscale and enhance image resolution by 2x, 4x, and 8x without quality loss. Deep-learning super-resolution sharpens details, eliminates compression artifacts, and restores skin textures.',
+    metaDescription:
+      'Upscale and enhance image resolution by 2x, 4x, and 8x without quality loss. Deep-learning super-resolution sharpens details, eliminates compression artifacts, and restores skin textures.',
     badge: 'AI Super-Resolution',
     headline: 'Upscale and enhance image quality up to 8K resolution.',
-    subheadline: 'Transform blurry, low-resolution photos and logos into ultra-crisp, print-ready visual assets using state-of-the-art Real-ESRGAN and neural enhancement.',
+    subheadline:
+      'Transform blurry, low-resolution photos and logos into ultra-crisp, print-ready visual assets using state-of-the-art Real-ESRGAN and neural enhancement.',
     heroCta: 'Upscale Image Free',
     editorToolParam: 'upscale',
     demoType: 'eraser',
     benefits: [
       {
         title: '2x, 4x, and 8x Resolution Boost',
-        description: 'Increase pixel dimensions up to 800% while hallucinating genuine sub-pixel textures and crisp micro-details.',
+        description:
+          'Increase pixel dimensions up to 800% while hallucinating genuine sub-pixel textures and crisp micro-details.',
         iconName: 'Maximize',
       },
       {
@@ -471,19 +521,34 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       },
       {
         title: 'Batch & Vector-Safe',
-        description: 'Combine with Kreathief vectorizer for logos or download pristine 4K PNGs for professional billboards.',
+        description:
+          'Combine with Kreathief vectorizer for logos or download pristine 4K PNGs for professional billboards.',
         iconName: 'Download',
       },
     ],
     steps: [
       { step: '01', title: 'Upload low-res photo', description: 'Drop your pixelated, low-DPI image onto the canvas.' },
       { step: '02', title: 'Choose upscale factor', description: 'Select 2x, 4x, or 8x super-resolution enhancement.' },
-      { step: '03', title: 'Export in ultra HD', description: 'Download pristine high-definition PNGs or continue editing on canvas.' },
+      {
+        step: '03',
+        title: 'Export in ultra HD',
+        description: 'Download pristine high-definition PNGs or continue editing on canvas.',
+      },
     ],
     faqs: [
-      { question: 'Is the image upscaler free?', answer: 'Yes! Kreathief includes free credits to upscale and enhance images with no software installation.' },
-      { question: 'Does upscaling cause blurriness?', answer: 'No. Unlike traditional bicubic interpolation, our deep learning models reconstruct actual textures, sharpness, and clean edges.' },
-      { question: 'What file formats are supported?', answer: 'JPG, PNG, WebP, and TIFF files up to 25MB can be upscaled.' },
+      {
+        question: 'Is the image upscaler free?',
+        answer: 'Yes! Kreathief includes free credits to upscale and enhance images with no software installation.',
+      },
+      {
+        question: 'Does upscaling cause blurriness?',
+        answer:
+          'No. Unlike traditional bicubic interpolation, our deep learning models reconstruct actual textures, sharpness, and clean edges.',
+      },
+      {
+        question: 'What file formats are supported?',
+        answer: 'JPG, PNG, WebP, and TIFF files up to 25MB can be upscaled.',
+      },
     ],
     relatedSlugs: ['background-remover', 'magic-eraser', 'ai-photo-editor'],
   },
@@ -491,22 +556,26 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'ai-image-generator',
     title: 'AI Image Generator',
     metaTitle: 'AI Image Generator — Text to Image & Editable Artboards | Kreathief',
-    metaDescription: 'Generate stunning photorealistic visuals, 3D renders, and fully editable multi-layer graphic designs from natural text descriptions. Powered by Fal Flux, SDXL, and Recraft V3.',
+    metaDescription:
+      'Generate stunning photorealistic visuals, 3D renders, and fully editable multi-layer graphic designs from natural text descriptions. Powered by Fal Flux, SDXL, and Recraft V3.',
     badge: 'Multi-Model Generative AI',
     headline: 'Turn any prompt into breathtaking imagery & editable designs.',
-    subheadline: 'Type your creative vision to generate photorealistic assets, concept art, vector graphics, or complete layered design layouts in seconds.',
+    subheadline:
+      'Type your creative vision to generate photorealistic assets, concept art, vector graphics, or complete layered design layouts in seconds.',
     heroCta: 'Generate Image Free',
     editorToolParam: 'ai_generate',
     demoType: 'styles',
     benefits: [
       {
         title: 'Text to Editable Layers',
-        description: 'Unlike other AI tools that give flat JPEGs, Kreathief can generate editable typography, shapes, and backgrounds.',
+        description:
+          'Unlike other AI tools that give flat JPEGs, Kreathief can generate editable typography, shapes, and backgrounds.',
         iconName: 'Layers',
       },
       {
         title: 'Cinematic, 3D & Vector Archetypes',
-        description: 'Choose from curated styles: cinematic photography, Octane 3D render, minimalist vector, or editorial fashion.',
+        description:
+          'Choose from curated styles: cinematic photography, Octane 3D render, minimalist vector, or editorial fashion.',
         iconName: 'Palette',
       },
       {
@@ -516,19 +585,42 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       },
       {
         title: 'Anti-AI-Slop Curation',
-        description: 'Trained to eliminate tacky AI aesthetics, plastic skin, and generic purple gradients in favor of editorial realism.',
+        description:
+          'Trained to eliminate tacky AI aesthetics, plastic skin, and generic purple gradients in favor of editorial realism.',
         iconName: 'Shield',
       },
     ],
     steps: [
-      { step: '01', title: 'Enter your prompt', description: 'Describe what you want to create or pick an inspirational template.' },
-      { step: '02', title: 'Choose style & aspect ratio', description: 'Select 1:1, 16:9, 9:16, or 4:5 with your preferred artistic archetype.' },
-      { step: '03', title: 'Customize on canvas', description: 'Edit text, rearrange layers, and export for marketing campaigns.' },
+      {
+        step: '01',
+        title: 'Enter your prompt',
+        description: 'Describe what you want to create or pick an inspirational template.',
+      },
+      {
+        step: '02',
+        title: 'Choose style & aspect ratio',
+        description: 'Select 1:1, 16:9, 9:16, or 4:5 with your preferred artistic archetype.',
+      },
+      {
+        step: '03',
+        title: 'Customize on canvas',
+        description: 'Edit text, rearrange layers, and export for marketing campaigns.',
+      },
     ],
     faqs: [
-      { question: 'Which AI models power the generator?', answer: 'Kreathief integrates industry-leading models including Flux Schnell/Dev, Fal AI, Stable Diffusion XL, and Recraft V3.' },
-      { question: 'Can I edit the generated designs?', answer: 'Yes! When using Layer-Aware generation, text and graphic elements remain 100% editable on the canvas.' },
-      { question: 'Can I use generated images commercially?', answer: 'Yes, all images generated with your paid or free credits come with full commercial rights.' },
+      {
+        question: 'Which AI models power the generator?',
+        answer:
+          'Kreathief integrates industry-leading models including Flux Schnell/Dev, Fal AI, Stable Diffusion XL, and Recraft V3.',
+      },
+      {
+        question: 'Can I edit the generated designs?',
+        answer: 'Yes! When using Layer-Aware generation, text and graphic elements remain 100% editable on the canvas.',
+      },
+      {
+        question: 'Can I use generated images commercially?',
+        answer: 'Yes, all images generated with your paid or free credits come with full commercial rights.',
+      },
     ],
     relatedSlugs: ['image-upscaler', 'product-staging', 'change-background'],
   },
@@ -536,22 +628,26 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'ai-expand-image',
     title: 'AI Expand Image (Outpainting)',
     metaTitle: 'AI Image Expander Online — Outpaint & Extend Canvas | Kreathief',
-    metaDescription: 'Extend and uncrop images beyond their original borders using AI outpainting. Expand horizontal photos to vertical 9:16 reels, enlarge backgrounds, and fill canvas margins.',
+    metaDescription:
+      'Extend and uncrop images beyond their original borders using AI outpainting. Expand horizontal photos to vertical 9:16 reels, enlarge backgrounds, and fill canvas margins.',
     badge: 'Generative Canvas Outpainting',
     headline: 'Extend any photo beyond its original borders.',
-    subheadline: 'Uncrop tight headshots, turn landscape photos into vertical reels, or expand backgrounds seamlessly with context-aware generative fill.',
+    subheadline:
+      'Uncrop tight headshots, turn landscape photos into vertical reels, or expand backgrounds seamlessly with context-aware generative fill.',
     heroCta: 'Expand Image Free',
     editorToolParam: 'magic_expand',
     demoType: 'resize',
     benefits: [
       {
         title: 'Aspect Ratio Transformation',
-        description: 'Turn a 16:9 widescreen photo into a 9:16 TikTok video background without cropping out your subject.',
+        description:
+          'Turn a 16:9 widescreen photo into a 9:16 TikTok video background without cropping out your subject.',
         iconName: 'Maximize',
       },
       {
         title: 'Context-Aware Horizon Fill',
-        description: 'Continuously extends skies, beaches, office walls, and landscapes matching focal lighting and perspective.',
+        description:
+          'Continuously extends skies, beaches, office walls, and landscapes matching focal lighting and perspective.',
         iconName: 'Image',
       },
       {
@@ -566,14 +662,36 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       },
     ],
     steps: [
-      { step: '01', title: 'Place photo on canvas', description: 'Add your image and resize the artboard to your target dimensions.' },
-      { step: '02', title: 'Click Magic Expand', description: 'Trigger AI outpainting to analyze the scene and generate extended surroundings.' },
-      { step: '03', title: 'Download expanded visual', description: 'Save your newly uncropped visual asset in full resolution.' },
+      {
+        step: '01',
+        title: 'Place photo on canvas',
+        description: 'Add your image and resize the artboard to your target dimensions.',
+      },
+      {
+        step: '02',
+        title: 'Click Magic Expand',
+        description: 'Trigger AI outpainting to analyze the scene and generate extended surroundings.',
+      },
+      {
+        step: '03',
+        title: 'Download expanded visual',
+        description: 'Save your newly uncropped visual asset in full resolution.',
+      },
     ],
     faqs: [
-      { question: 'What is AI Image Expansion?', answer: 'AI Expansion (also known as outpainting) uses generative diffusion to imagine and draw what exists outside the original crop of a photo.' },
-      { question: 'Can I expand only one side of an image?', answer: 'Yes, you can extend top, bottom, left, or right independently to fit any ad format.' },
-      { question: 'Does it work on phone photos?', answer: 'Yes, works on any smartphone portrait, product shot, or landscape photo.' },
+      {
+        question: 'What is AI Image Expansion?',
+        answer:
+          'AI Expansion (also known as outpainting) uses generative diffusion to imagine and draw what exists outside the original crop of a photo.',
+      },
+      {
+        question: 'Can I expand only one side of an image?',
+        answer: 'Yes, you can extend top, bottom, left, or right independently to fit any ad format.',
+      },
+      {
+        question: 'Does it work on phone photos?',
+        answer: 'Yes, works on any smartphone portrait, product shot, or landscape photo.',
+      },
     ],
     relatedSlugs: ['magic-eraser', 'smart-resize', 'change-background'],
   },
@@ -581,10 +699,12 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'image-to-video',
     title: 'Image to Video Generator',
     metaTitle: 'AI Image to Video Generator — Animate Still Photos & Graphics | Kreathief',
-    metaDescription: 'Convert still designs, photos, and posters into cinematic videos with AI. Add intelligent camera zoom, parallax depth, kinetic text, and export in 60fps MP4.',
+    metaDescription:
+      'Convert still designs, photos, and posters into cinematic videos with AI. Add intelligent camera zoom, parallax depth, kinetic text, and export in 60fps MP4.',
     badge: 'AI Motion Director',
     headline: 'Bring still designs and photos to life with AI video motion.',
-    subheadline: 'Transform static flyers, posters, and product photos into captivating social video ads with 3D parallax, kinetic typography, and smooth camera moves.',
+    subheadline:
+      'Transform static flyers, posters, and product photos into captivating social video ads with 3D parallax, kinetic typography, and smooth camera moves.',
     heroCta: 'Animate Photos Free',
     editorToolParam: 'motion',
     demoType: 'styles',
@@ -611,14 +731,31 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       },
     ],
     steps: [
-      { step: '01', title: 'Open design or photo', description: 'Create an artboard or upload any still image on the canvas.' },
-      { step: '02', title: 'Select motion style', description: 'Choose from cinematic zoom, pulse, parallax drift, or kinetic pop.' },
+      {
+        step: '01',
+        title: 'Open design or photo',
+        description: 'Create an artboard or upload any still image on the canvas.',
+      },
+      {
+        step: '02',
+        title: 'Select motion style',
+        description: 'Choose from cinematic zoom, pulse, parallax drift, or kinetic pop.',
+      },
       { step: '03', title: 'Export video in seconds', description: 'Download your ready-to-post MP4 video.' },
     ],
     faqs: [
-      { question: 'How long does video generation take?', answer: 'Standard animations render in 3–8 seconds directly in your web browser.' },
-      { question: 'What formats can I download?', answer: 'Export in MP4 (H.264) or lightweight WebM format at 30fps or 60fps.' },
-      { question: 'Can I animate text over a video?', answer: 'Yes, all text layers can be animated with stagger, fade, slide, and kinetic typography.' },
+      {
+        question: 'How long does video generation take?',
+        answer: 'Standard animations render in 3–8 seconds directly in your web browser.',
+      },
+      {
+        question: 'What formats can I download?',
+        answer: 'Export in MP4 (H.264) or lightweight WebM format at 30fps or 60fps.',
+      },
+      {
+        question: 'Can I animate text over a video?',
+        answer: 'Yes, all text layers can be animated with stagger, fade, slide, and kinetic typography.',
+      },
     ],
     relatedSlugs: ['ai-image-generator', 'product-staging', 'mockup-generator'],
   },
@@ -626,10 +763,12 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'change-background',
     title: 'AI Background Changer',
     metaTitle: 'Change Image Background Online with AI — Free Background Replacer | Kreathief',
-    metaDescription: 'Replace image backgrounds with AI in one click. Isolate subjects cleanly and generate photorealistic studio backdrops, lifestyle scenes, or transparent PNGs.',
+    metaDescription:
+      'Replace image backgrounds with AI in one click. Isolate subjects cleanly and generate photorealistic studio backdrops, lifestyle scenes, or transparent PNGs.',
     badge: 'Background Synthesis',
     headline: 'Change photo backgrounds into stunning AI scenes.',
-    subheadline: 'Extract your subject and transport them anywhere: a sleek Parisian cafe, high-end studio pedestal, sunset rooftop, or corporate boardroom.',
+    subheadline:
+      'Extract your subject and transport them anywhere: a sleek Parisian cafe, high-end studio pedestal, sunset rooftop, or corporate boardroom.',
     heroCta: 'Change Background Free',
     editorToolParam: 'bg_remover',
     demoType: 'bg_remove',
@@ -657,13 +796,31 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     ],
     steps: [
       { step: '01', title: 'Upload image', description: 'Drop your portrait, product photo, or pet picture.' },
-      { step: '02', title: 'Choose new background', description: 'Describe a scene with AI or pick a studio color preset.' },
-      { step: '03', title: 'Save your photo', description: 'Export the finished composite in crisp full-resolution PNG.' },
+      {
+        step: '02',
+        title: 'Choose new background',
+        description: 'Describe a scene with AI or pick a studio color preset.',
+      },
+      {
+        step: '03',
+        title: 'Save your photo',
+        description: 'Export the finished composite in crisp full-resolution PNG.',
+      },
     ],
     faqs: [
-      { question: 'Does it leave rough halo outlines?', answer: 'No, our dual-pass feathering and alpha-matte smoothing ensures clean edges without green-screen artifacts.' },
-      { question: 'Can I add realistic contact shadows?', answer: 'Yes, Kreathief includes automatic contact shadows and ambient occlusion beneath subjects.' },
-      { question: 'Is background changing free?', answer: 'Yes, background removal and studio backdrop replacements are available with free credits.' },
+      {
+        question: 'Does it leave rough halo outlines?',
+        answer:
+          'No, our dual-pass feathering and alpha-matte smoothing ensures clean edges without green-screen artifacts.',
+      },
+      {
+        question: 'Can I add realistic contact shadows?',
+        answer: 'Yes, Kreathief includes automatic contact shadows and ambient occlusion beneath subjects.',
+      },
+      {
+        question: 'Is background changing free?',
+        answer: 'Yes, background removal and studio backdrop replacements are available with free credits.',
+      },
     ],
     relatedSlugs: ['background-remover', 'product-staging', 'magic-eraser'],
   },
@@ -671,10 +828,12 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'remove-object-from-photo',
     title: 'Remove Objects from Photo',
     metaTitle: 'Remove Objects from Photo Online — Free AI Clean Up Tool | Kreathief',
-    metaDescription: 'Easily remove unwanted objects, power lines, clutter, and text from photos with AI. Non-destructive, instant, and runs directly in your browser.',
+    metaDescription:
+      'Easily remove unwanted objects, power lines, clutter, and text from photos with AI. Non-destructive, instant, and runs directly in your browser.',
     badge: 'AI Photo Cleanup',
     headline: 'Remove objects, clutter, and tourists from photos.',
-    subheadline: 'Brush over unwanted items in your pictures. Deep learning generative inpainting reconstructs what was behind them with pixel perfection.',
+    subheadline:
+      'Brush over unwanted items in your pictures. Deep learning generative inpainting reconstructs what was behind them with pixel perfection.',
     heroCta: 'Remove Objects Free',
     editorToolParam: 'magic_eraser',
     demoType: 'eraser',
@@ -703,12 +862,26 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     steps: [
       { step: '01', title: 'Select photo', description: 'Upload any image you want to clean up.' },
       { step: '02', title: 'Brush over object', description: 'Cover the unwanted item with a single stroke.' },
-      { step: '03', title: 'Click Erase', description: 'Watch the object vanish with seamless texture reconstruction.' },
+      {
+        step: '03',
+        title: 'Click Erase',
+        description: 'Watch the object vanish with seamless texture reconstruction.',
+      },
     ],
     faqs: [
-      { question: 'Can I remove photobombers and tourists?', answer: 'Yes, brush over crowds or passersby to produce a clean, solitary portrait.' },
-      { question: 'How is this different from clone stamp?', answer: 'Clone stamp requires manual copying; our AI generates completely new context-aware pixels automatically.' },
-      { question: 'Does it lower photo quality?', answer: 'No, only the masked area is touched, preserving 100% of the original photo resolution.' },
+      {
+        question: 'Can I remove photobombers and tourists?',
+        answer: 'Yes, brush over crowds or passersby to produce a clean, solitary portrait.',
+      },
+      {
+        question: 'How is this different from clone stamp?',
+        answer:
+          'Clone stamp requires manual copying; our AI generates completely new context-aware pixels automatically.',
+      },
+      {
+        question: 'Does it lower photo quality?',
+        answer: 'No, only the masked area is touched, preserving 100% of the original photo resolution.',
+      },
     ],
     relatedSlugs: ['magic-eraser', 'change-background', 'ai-photo-editor'],
   },
@@ -716,27 +889,32 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'product-staging',
     title: 'AI Product Staging',
     metaTitle: 'AI Product Staging Online — Realistic Lifestyle Scenes | Kreathief',
-    metaDescription: 'Stage your products in photorealistic lifestyle scenes with AI. Eliminate expensive studio photoshoots and produce high-converting e-commerce mockups.',
+    metaDescription:
+      'Stage your products in photorealistic lifestyle scenes with AI. Eliminate expensive studio photoshoots and produce high-converting e-commerce mockups.',
     badge: 'E-Commerce AI Staging',
     headline: 'Stage products in realistic lifestyle scenes without a studio.',
-    subheadline: 'Place your cosmetics, apparel, electronics, or beverages into sun-drenched marble counters, cozy living rooms, or sleek modern pedestals.',
+    subheadline:
+      'Place your cosmetics, apparel, electronics, or beverages into sun-drenched marble counters, cozy living rooms, or sleek modern pedestals.',
     heroCta: 'Stage Products Free',
     editorToolParam: 'mockup',
     demoType: 'mockup',
     benefits: [
       {
         title: 'Eliminate Expensive Photoshoots',
-        description: 'Produce seasonal campaign imagery and product variations for a fraction of traditional production costs.',
+        description:
+          'Produce seasonal campaign imagery and product variations for a fraction of traditional production costs.',
         iconName: 'DollarSign',
       },
       {
         title: 'Lighting & Reflection Matching',
-        description: 'Generates realistic floor reflections, surface shadows, and directional highlights matching your product.',
+        description:
+          'Generates realistic floor reflections, surface shadows, and directional highlights matching your product.',
         iconName: 'Sun',
       },
       {
         title: 'Amazon & Shopify Ready',
-        description: 'Export directly to high-resolution square (2000x2000px) and banner formats approved by e-commerce marketplaces.',
+        description:
+          'Export directly to high-resolution square (2000x2000px) and banner formats approved by e-commerce marketplaces.',
         iconName: 'ShoppingBag',
       },
       {
@@ -746,14 +924,35 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       },
     ],
     steps: [
-      { step: '01', title: 'Upload product packshot', description: 'Drop your product photo or transparent label graphic.' },
-      { step: '02', title: 'Pick lifestyle environment', description: 'Choose a luxury bathroom, kitchen counter, wooden table, or studio pedestal.' },
-      { step: '03', title: 'Generate & export', description: 'Export multiple lighting angles and marketing variations in minutes.' },
+      {
+        step: '01',
+        title: 'Upload product packshot',
+        description: 'Drop your product photo or transparent label graphic.',
+      },
+      {
+        step: '02',
+        title: 'Pick lifestyle environment',
+        description: 'Choose a luxury bathroom, kitchen counter, wooden table, or studio pedestal.',
+      },
+      {
+        step: '03',
+        title: 'Generate & export',
+        description: 'Export multiple lighting angles and marketing variations in minutes.',
+      },
     ],
     faqs: [
-      { question: 'Does this work for packaging labels?', answer: 'Yes! You can project flat label artwork onto 3D packaging with natural lighting curvature.' },
-      { question: 'Will my product geometry be distorted?', answer: 'No, your actual product is preserved faithfully with shadows and reflections rendered around it.' },
-      { question: 'Can I generate seasonal variants?', answer: 'Yes, effortlessly switch between holiday, summer, minimalist, and luxury environments.' },
+      {
+        question: 'Does this work for packaging labels?',
+        answer: 'Yes! You can project flat label artwork onto 3D packaging with natural lighting curvature.',
+      },
+      {
+        question: 'Will my product geometry be distorted?',
+        answer: 'No, your actual product is preserved faithfully with shadows and reflections rendered around it.',
+      },
+      {
+        question: 'Can I generate seasonal variants?',
+        answer: 'Yes, effortlessly switch between holiday, summer, minimalist, and luxury environments.',
+      },
     ],
     relatedSlugs: ['mockup-generator', 'change-background', 'ai-image-generator'],
   },
@@ -761,10 +960,12 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     slug: 'ai-photo-editor',
     title: 'AI Photo Editor',
     metaTitle: 'Free AI Photo Editor Online — Retouch, Filter & Enhance | Kreathief',
-    metaDescription: 'All-in-one AI photo editor for creators and brands. Retouch portraits, adjust colors, apply artistic filters, add typography, and erase blemishes.',
+    metaDescription:
+      'All-in-one AI photo editor for creators and brands. Retouch portraits, adjust colors, apply artistic filters, add typography, and erase blemishes.',
     badge: 'Pro Photo Studio',
     headline: 'All-in-one AI photo editor right in your browser.',
-    subheadline: 'Combine generative AI tools with fine-grained layer editing: color grading, curves, lighting adjustments, and typography on an infinite canvas.',
+    subheadline:
+      'Combine generative AI tools with fine-grained layer editing: color grading, curves, lighting adjustments, and typography on an infinite canvas.',
     heroCta: 'Start Editing Free',
     editorToolParam: 'editor',
     demoType: 'eraser',
@@ -792,14 +993,310 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     ],
     steps: [
       { step: '01', title: 'Open your photo', description: 'Upload any JPEG, PNG, or RAW export into the editor.' },
-      { step: '02', title: 'Enhance with AI tools', description: 'Apply smart retouching, lighting correction, and style filters.' },
-      { step: '03', title: 'Add text & export', description: 'Add branded typography, logos, and export in 4K resolution.' },
+      {
+        step: '02',
+        title: 'Enhance with AI tools',
+        description: 'Apply smart retouching, lighting correction, and style filters.',
+      },
+      {
+        step: '03',
+        title: 'Add text & export',
+        description: 'Add branded typography, logos, and export in 4K resolution.',
+      },
     ],
     faqs: [
-      { question: 'Is the photo editor browser-based?', answer: 'Yes, Kreathief runs 100% in your browser without requiring hefty desktop installs or plugins.' },
-      { question: 'Are my edits saved automatically?', answer: 'Yes, your projects are saved locally and synced to your cloud account in real time.' },
-      { question: 'Can I edit high-resolution 40MP photos?', answer: 'Yes, our WebGL canvas handles large camera files with GPU-accelerated rendering.' },
+      {
+        question: 'Is the photo editor browser-based?',
+        answer: 'Yes, Kreathief runs 100% in your browser without requiring hefty desktop installs or plugins.',
+      },
+      {
+        question: 'Are my edits saved automatically?',
+        answer: 'Yes, your projects are saved locally and synced to your cloud account in real time.',
+      },
+      {
+        question: 'Can I edit high-resolution 40MP photos?',
+        answer: 'Yes, our WebGL canvas handles large camera files with GPU-accelerated rendering.',
+      },
     ],
     relatedSlugs: ['image-upscaler', 'magic-eraser', 'change-background'],
   },
+
+  'streetwear-mockups': {
+    slug: 'streetwear-mockups',
+    segmentAlias: 'streetwear-brands',
+    category: 'segment',
+    title: 'Streetwear & Merch Mockup Studio',
+    metaTitle: '300GSM Streetwear Mockup Generator — 3D Puff Print & Hoodies | Kreathief',
+    metaDescription:
+      'Create drop-ready streetwear mockups on 300GSM boxy tees, 480GSM loopback hoodies, and acid-wash blanks. Simulate raised 3D puff ink, cracked plastisol, garment dye recoloring, and logo-safe AI lookbooks.',
+    badge: 'For Streetwear Brands & Labels',
+    headline: 'Drop-ready 300GSM streetwear mockups with real 3D puff ink.',
+    subheadline:
+      'Wrap graphics onto boxy heavyweight tees, 480GSM loopback hoodies, and acid-wash blanks. Simulate raised 3D puff print, cracked vintage plastisol, garment dye recoloring, and logo-safe AI editorial scenes in seconds.',
+    heroCta: 'Launch Streetwear Studio',
+    editorToolParam: 'mockup',
+    demoType: 'mockup',
+    benefits: [
+      {
+        title: '3D Puff Print & Vintage Cracked Plastisol',
+        description:
+          'Go beyond flat PNG overlays with physical bevel-embossed 3D puff ink, distressed washed plastisol, metallic screen print, and high-thread embroidery finishes.',
+        iconName: 'Cube',
+      },
+      {
+        title: 'Heavyweight Cut-and-Sew Blanks (300-500GSM)',
+        description:
+          'Curated studio blanks built for independent fashion labels: drop-shoulder boxy tees, heavyweight hoodies, unstructured caps, varsity jackets, and woven neck tags.',
+        iconName: 'Layers',
+      },
+      {
+        title: 'Universal Dark & Light Garment Dye Recoloring',
+        description:
+          'Dial in exact Pantone-matched onyx, washed charcoal, forest, or bone colorways while preserving authentic cotton weave, seam stitching, and natural shadows.',
+        iconName: 'Palette',
+      },
+      {
+        title: 'Logo-Safe AI Editorial Lookbooks',
+        description:
+          'Generate concrete studio, golden-hour rooftop, or rain-slicked streetwear editorial scenes around your garment while keeping your typography and artwork 100% pixel-locked.',
+        iconName: 'Shield',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Pick a heavyweight blank or upload your own sample',
+        description:
+          'Choose from 300GSM boxy tees and 480GSM hoodies, or drop a phone photo of your own cut-and-sew sample for 1-click surface detection.',
+      },
+      {
+        step: '02',
+        title: 'Select ink finish & garment colorway',
+        description:
+          'Apply 3D Puff Ink, Vintage Cracked, or Screen Print, knock out white backgrounds automatically, and match your drop colorway.',
+      },
+      {
+        step: '03',
+        title: 'Export 2400px masters & 3-slide lookbooks',
+        description:
+          'Download crisp 2400px Shopify product shots plus a 3-slide Instagram carousel (Studio Hero, 1.85x Macro Ink Detail, and Editorial Scene).',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Will AI scene generation warp or garble my brand logo and small neck-tag text?',
+        answer:
+          'Never. Kreathief locks a binary mask over your physically warped artwork and garment pixels, outpainting and relighting only the surrounding studio or street environment.',
+      },
+      {
+        question: 'Does it handle artwork with solid white backgrounds or intricate halftones?',
+        answer:
+          'Yes. Smart 4-Corner White-Box Knockout strips flat white artboard backgrounds automatically while preserving internal white ink highlights and transparent die-cut PNG edges.',
+      },
+      {
+        question: 'Can I recolor black or dark charcoal hoodies into custom earth tones?',
+        answer:
+          'Yes. Our normalized foreground luminance compositor recolors both dark onyx and light bone garments cleanly without muddying fabric highlights or shadows.',
+      },
+      {
+        question: 'Are 2400px exports cleared for Shopify drops and paid Instagram ads?',
+        answer:
+          'Yes. Every export includes full commercial rights for lookbooks, pre-order drops, Shopify product pages, and paid social campaigns.',
+      },
+    ],
+    relatedSlugs: ['mockup-generator', 'vectorizer', 'smart-resize'],
+  },
+
+  'creative-studios-agencies': {
+    slug: 'creative-studios-agencies',
+    segmentAlias: 'creative-studios',
+    category: 'segment',
+    title: 'Brand Identity & Studio Presentation Suite',
+    metaTitle: 'Brand Identity Mockups & Packaging Renders for Creative Studios | Kreathief',
+    metaDescription:
+      'Win client pitch decks with 2400px luxury packaging, 600GSM cotton print, gold foil stamping, vector typography warp, and multi-client brand kits in one browser studio.',
+    badge: 'For Creative Studios & Brand Designers',
+    headline: 'Win client pitch decks with 2400px studio packaging & identity renders.',
+    subheadline:
+      'Present visual identities across luxury rigid boxes, 600GSM cotton stationery, gold foil stamps, and architectural signage—paired with live OpenType vector warp and multi-client brand kits.',
+    heroCta: 'Open Brand Studio',
+    editorToolParam: 'mockup',
+    demoType: 'styles',
+    benefits: [
+      {
+        title: 'Gold Foil, Blind Deboss & Spot UV Physics',
+        description:
+          'Simulate specular metallic gold and silver foil stamping, deep letterpress debossing, and gloss UV varnish across textured paper stocks and rigid packaging.',
+        iconName: 'Sparkles',
+      },
+      {
+        title: 'Editorial Print, Packaging & Vinyl Templates',
+        description:
+          'Stage identity systems on magnetic rigid boxes, kraft mailers, 180g gatefold vinyl sleeves, gallery frames, architectural wayfinding, and embossed stationery.',
+        iconName: 'Box',
+      },
+      {
+        title: 'Live OpenType Vector Warp & 60+ Art Movements',
+        description:
+          'Pair real-time bezier typography warping and SVG vectorization with 60+ curated design systems—from Swiss International and Bauhaus to brutalist editorial.',
+        iconName: 'PenTool',
+      },
+      {
+        title: 'Instant 3-Slide Client Presentation Packs',
+        description:
+          'Generate cohesive Studio Hero, Macro Material Detail, and Architectural Context slides ready to drop straight into Figma, Keynote, or pitch PDFs.',
+        iconName: 'Grid',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Load your client identity & brand kit',
+        description: 'Import SVG logomarks, custom typography, and brand HEX palettes onto an infinite WebGL artboard.',
+      },
+      {
+        step: '02',
+        title: 'Stage across physical substrates',
+        description:
+          'Wrap marks onto rigid packaging, stationery, apparel, and signage with calibrated 4-corner perspective and tactile print finishes.',
+      },
+      {
+        step: '03',
+        title: 'Export 2400px pitch deck plates',
+        description:
+          'Copy HD renders directly to your clipboard for Figma/Slides or batch-export 2400px PNG presentation plates in seconds.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Why use Kreathief instead of downloading 500MB Photoshop PSD mockups?',
+        answer:
+          'Kreathief runs directly in your browser with zero smart-object lag, instant print-finish switching (foil, deboss, screen print), and 1-click Copy HD straight into Figma or Pitch.',
+      },
+      {
+        question: 'Can we use our client custom fonts and SVG vectors?',
+        answer:
+          'Yes. Upload custom OTF/TTF/WOFF fonts and crisp SVG logomarks, edit bezier anchor points directly on canvas, and organize multiple client Brand Kits.',
+      },
+      {
+        question: 'Can we turn a client phone photo of custom packaging into a reusable mockup?',
+        answer:
+          'Yes. Upload any photo of a custom box, bottle, or storefront and our Smart-Surface detector automatically maps the 4 perspective corners, substrate curvature, and studio lighting.',
+      },
+      {
+        question: 'What resolution are client presentation exports?',
+        answer:
+          'Studio Master exports render at 2400px along the longest edge in lossless PNG format, crisp enough for 4K retina pitch decks and case study portfolios.',
+      },
+    ],
+    relatedSlugs: ['design-styles', 'vectorizer', 'mockup-generator'],
+  },
+
+  'ecommerce-product-scenes': {
+    slug: 'ecommerce-product-scenes',
+    segmentAlias: 'ecommerce-dtc',
+    category: 'segment',
+    title: 'DTC Product Staging & Ad Creative Studio',
+    metaTitle: 'AI Product Staging & Multi-Format Ad Creative for DTC Brands | Kreathief',
+    metaDescription:
+      'Turn one product photo or label into high-converting Shopify PDP scenes and Meta/TikTok ad creatives. 100% pixel-locked product labels with zero AI text distortion.',
+    badge: 'For E-Commerce & DTC Growth Teams',
+    headline: 'Turn one product shot into studio lifestyle scenes & paid social ads.',
+    subheadline:
+      'Auto-detect perspective on custom packaging photos in 1 click, stage SKUs on marble counters or sunlit pedestals with 100% pixel-locked labels, and resize winners for Meta, TikTok, and Shopify.',
+    heroCta: 'Stage Your Product Free',
+    editorToolParam: 'mockup',
+    demoType: 'resize',
+    benefits: [
+      {
+        title: '100% Pixel-Locked Labels (Zero Mutated Copy)',
+        description:
+          'Standard AI image generators scramble ingredient lists and brand logos. Kreathief pixel-locks your exact product and label while synthesizing studio lighting and scenes around it.',
+        iconName: 'Shield',
+      },
+      {
+        title: '1-Click Custom Photo Smart-Surface Detection',
+        description:
+          'Snap a phone photo of your blank bottle, pouch, mailer box, or mug—Kreathief automatically detects perspective corners, cylindrical curve, and light direction.',
+        iconName: 'Maximize',
+      },
+      {
+        title: '3-Slide PDP & Paid Social Lookbook Packs',
+        description:
+          'Generate clean Marketplace Hero, 1.85x Macro Texture Detail, and Lifestyle Context shots in one batch to lift Shopify product-page conversion rates.',
+        iconName: 'ShoppingBag',
+      },
+      {
+        title: 'Constraint-Aware Multi-Format Ad Resize',
+        description:
+          'Adapt winning static creatives across 1:1 Meta Feed, 4:5 Portrait, 9:16 TikTok/Reels Stories, and 16:9 banners in one click without squashed headlines.',
+        iconName: 'Layers',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Upload your SKU photo or packaging label',
+        description:
+          'Drop a product packshot to isolate its background in 1 click, or wrap your flat label artwork onto 3D bottles, cans, pouches, and boxes.',
+      },
+      {
+        step: '02',
+        title: 'Direct your lifestyle scene & lighting',
+        description:
+          'Select curated marble, botanical, or sunlit concrete scenes—or prompt a custom lifestyle backdrop with guaranteed logo preservation.',
+      },
+      {
+        step: '03',
+        title: 'Resize for every ad placement & export',
+        description:
+          'Add headline hooks, auto-resize into 1:1, 4:5, and 9:16 ad variations, and batch-download campaign-ready PNGs and MP4 motion spots.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'How do you prevent AI from ruining fine-print regulatory text on supplement or skincare labels?',
+        answer:
+          'Our Hybrid AI Scene Director masks and restores your original high-resolution product and warped label pixels after background synthesis and relighting, guaranteeing 0% text mutation.',
+      },
+      {
+        question: 'Does cylindrical wrapping work on curved bottles, cans, and coffee mugs?',
+        answer:
+          'Yes. Parametric cylindrical arc warping and directional specular highlights wrap labels naturally around curved vessels instead of pasting them flat.',
+      },
+      {
+        question: 'Can our growth team resize one ad concept for Meta, TikTok, and Google Display at once?',
+        answer:
+          'Yes. Smart Resize generates independent, editable 1:1, 4:5, 9:16, and 16:9 artboards side-by-side while preserving typography hierarchy and padding.',
+      },
+      {
+        question: 'How much faster is this than traditional DTC studio shoots?',
+        answer:
+          'Teams launch seasonal campaigns, flavor extensions, and A/B ad creative variants in under 5 minutes without shipping physical samples or waiting weeks for studio retouching.',
+      },
+    ],
+    relatedSlugs: ['product-staging', 'smart-resize', 'background-remover'],
+  },
 };
+
+export const SEGMENT_ALIASES: Record<string, string> = {
+  'streetwear-brands': 'streetwear-mockups',
+  streetwear: 'streetwear-mockups',
+  'creative-studios': 'creative-studios-agencies',
+  agencies: 'creative-studios-agencies',
+  'ecommerce-dtc': 'ecommerce-product-scenes',
+  ecommerce: 'ecommerce-product-scenes',
+  dtc: 'ecommerce-product-scenes',
+};
+
+export function resolveFeaturePage(slug?: string): FeaturePageData | undefined {
+  if (!slug) {
+    return undefined;
+  }
+  const normalized = slug.toLowerCase();
+  if (FEATURES_DATA[normalized]) {
+    return FEATURES_DATA[normalized];
+  }
+  const mappedSlug = SEGMENT_ALIASES[normalized];
+  return mappedSlug ? FEATURES_DATA[mappedSlug] : undefined;
+}

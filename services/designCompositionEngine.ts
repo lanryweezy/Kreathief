@@ -271,13 +271,20 @@ export function synthesizeContextualCta(prompt: string, archetype: string): stri
 export function synthesizeContextualSubhead(prompt: string, headline: string, archetype: string): string {
   const raw = (prompt || '')
     .replace(/^Design brief[^:]*:\s*/i, '')
-    .split(/\.\s*(?:Composed for|Explore 3)/i)[0]
+    .split(/\n(?:Subject|Format|Audience|Design Direction|Headline|Tone|Brand|Palette|Rejected|Call to Action):/i)[0]
+    .split(
+      /\.\s*(?:Deliverable|Visual Direction|Headline|Target Audience|Tone|CTA|Palette|Brand|Rejected|Composed for|Explore 3)/i
+    )[0]
     .trim();
 
   const words = raw.split(/\s+/).filter(Boolean);
   if (words.length >= 6) {
-    // Strip deliverable framing ("Launch poster for", "Recruitment poster for", etc.) and quoted title
-    let cleaned = raw
+    // Strip first-person conversational framing ("I am launching a new...", "I want to launch...", "Create a poster for...")
+    const cleaned = raw
+      .replace(
+        /^(?:i\s+am|i'm|we\s+are|we're|i\s+want\s+to|we\s+want\s+to|looking\s+to)?\s*(?:launching|launch|starting|start|building|creating|rebranding|promoting)\s+(?:a|an|the|new|my|our)?\s*/i,
+        ''
+      )
       .replace(/^(?:please\s+)?(?:create|make|design|generate|build|draft)\s+(?:a|an|the)?\s*/i, '')
       .replace(
         /^[a-z0-9\s&-]{0,42}?\b(?:poster|flyer|banner|post|ad|campaign|cover|card|graphic)\s+(?:for|about|of|featuring)\s+/i,
@@ -287,11 +294,9 @@ export function synthesizeContextualSubhead(prompt: string, headline: string, ar
       .replace(/^[—–\-:,.\s]+/, '')
       .trim();
 
-    if (cleaned.length < 18) {
-      cleaned = raw
-        .replace(/["'][^"']{2,50}["']\s*/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
+    if (cleaned.length < 18 || /^(?:i\s+am|i\s+want|we\s+are|launching)\b/i.test(raw)) {
+      // Synthesize crisp editorial subhead instead of echoing conversational prompt prose
+      return ARCHETYPE_SUBHEADS[archetype] || ARCHETYPE_SUBHEADS.editorial;
     }
 
     if (cleaned.length >= 18 && cleaned.toUpperCase() !== headline.toUpperCase()) {
@@ -379,7 +384,15 @@ export function synthesizeEditorialHeadline(prompt: string, archetype: string): 
     return ARCHETYPE_DEFAULT_HEADLINES[archetype] || 'THE NEW VISUAL STANDARD';
   }
 
-  // 1. Honor explicit quoted copy if present
+  // 1. Honor explicit Brand: ... or ALL-CAPS brand / quoted copy if present
+  const brandLine = raw.match(/\bBrand:\s*([^\n.]{2,36})/i);
+  if (brandLine && brandLine[1]) {
+    return brandLine[1].trim().toUpperCase();
+  }
+  const capsBrand = raw.match(/\b([A-Z]{2,}(?:\s+[A-Z]{2,}){1,3})\b/);
+  if (capsBrand && capsBrand[1] && !/^(?:DESIGN BRIEF|CYBER MONDAY|LIMITED 24H)$/i.test(capsBrand[1])) {
+    return capsBrand[1].trim();
+  }
   const quoted = raw.match(/["']([^"']{3,48})["']/);
   if (quoted && quoted[1]) {
     return quoted[1].trim().toUpperCase();
@@ -391,17 +404,18 @@ export function synthesizeEditorialHeadline(prompt: string, archetype: string): 
     return hlMatch[1].trim().toUpperCase();
   }
 
-  // 3. Strip prompt engineering boilerplate & meta verbs
+  // 3. Strip prompt engineering boilerplate, first-person openers & meta verbs
   const cleaned = raw
     .replace(/^Design brief[^:]*:\s*/i, '')
+    .split(/\n(?:Subject|Format|Audience|Design Direction|Headline|Tone|Brand|Palette|Rejected|Call to Action):/i)[0]
     .split(/\.\s*(?:Deliverable|Visual Direction|Headline|Target Audience|Tone|CTA|Composed for|Explore 3)/i)[0]
     .replace(/\bstyle:\s*[a-z0-9_-]+\s*(?:movement)?/gi, '')
     .replace(
-      /^(?:please\s+)?(?:create|make|design|generate|build|draft|give me)\s+(?:a|an|the)?\s*(?:minimalist|cinematic|modern|bold|luxury|vibrant|clean|professional|high-end|editorial|stunning)?\s*(?:instagram|social media|facebook|linkedin|tiktok|youtube|event|promotional|marketing|advertising|brand|job|hiring|recruitment)?\s*(?:ad|advertisement|campaign|poster|flyer|banner|post|cover|card|thumbnail|story|header|graphic|design|template|slide|pitch deck)?\s*(?:for|about|of|featuring|promoting|to promote)?\s*(?:a|an|the|my|our)?\s*/i,
+      /^(?:i\s+am|i'm|we\s+are|we're|i\s+want\s+to|we\s+want\s+to|looking\s+to|want\s+to)?\s*(?:launching|launch|starting|start|building|please\s+|create|make|design|generate|build|draft|give\s+me)\s+(?:an|a|the|my|our)?\s*(?:new|minimalist|cinematic|modern|bold|luxury|vibrant|clean|professional|high-end|editorial|stunning|premium)?\s*(?:instagram|social media|facebook|linkedin|tiktok|youtube|event|promotional|marketing|advertising|editorial|brand|job|hiring|recruitment)?\s*(?:advertisement|ad|campaign|poster|flyer|banner|post|cover|card|thumbnail|story|header|graphic|design|template|slide|pitch deck)?\s*(?:for|about|of|featuring|promoting|to promote|called)?\s*(?:an|a|the|my|our)?\s*/i,
       ''
     )
     .replace(
-      /^(?:a|an|the)\s+(?:minimalist|cinematic|modern|bold|luxury|vibrant|clean)?\s*(?:instagram|social media|event|promotional|marketing)?\s*(?:ad|campaign|poster|flyer|banner|post|pitch deck)\s+(?:for|about|of)\s+(?:a|an|the|my|our)?\s*/i,
+      /^(?:an|a|the)\s+(?:minimalist|cinematic|modern|bold|luxury|vibrant|clean|premium)?\s*(?:instagram|social media|event|promotional|marketing|editorial)?\s*(?:advertisement|ad|campaign|poster|flyer|banner|post|pitch deck)\s+(?:for|about|of)\s+(?:an|a|the|my|our)?\s*/i,
       ''
     )
     .trim();
@@ -409,7 +423,7 @@ export function synthesizeEditorialHeadline(prompt: string, archetype: string): 
   const words = cleaned
     .replace(/[^a-zA-Z0-9\s&-]/g, ' ')
     .split(/\s+/)
-    .filter((w) => w.length > 1);
+    .filter((w) => w.length > 1 && !/^(?:am|is|are|want|launching|launch|starting|make|look)$/i.test(w));
 
   if (words.length >= 1 && words.length <= 5) {
     return words.join(' ').toUpperCase();
@@ -1357,6 +1371,276 @@ export function buildGlassCardComposition(opts: CompositionOptions): ArtboardDes
 }
 
 /**
+ * Composition Style 4: Structured Comparison / Pricing / Schedule Grid
+ * Builds a clean multi-column information graphic for pricing tiers, feature matrices, and schedules.
+ */
+export function buildStructuredComparisonGridComposition(opts: CompositionOptions): ArtboardDesignResult {
+  const { width, height, prompt, archetype, brandKit } = opts;
+  const pal = deriveContextualPalette(prompt, archetype, brandKit);
+  const headingFont = brandKit?.fonts?.[0] || 'Space Grotesk';
+  const bodyFont = brandKit?.fonts?.[1] || 'Inter';
+  const cardSurface = '#161b26';
+  const cardSurfaceElevated = '#1e2536';
+  const cardBorder = 'rgba(255,255,255,0.12)';
+  const cardInk = '#f8fafc';
+  const cardInkMuted = '#cbd5e1';
+  const hlText = synthesizeEditorialHeadline(prompt, archetype);
+  const subText = synthesizeContextualSubhead(prompt, hlText, archetype);
+  const isSchedule = /\b(schedule|agenda|timetable|lineup|itinerary)\b/i.test(prompt);
+
+  const columns = isSchedule
+    ? [
+        {
+          tag: '09:00 AM',
+          title: 'OPENING KEYNOTE',
+          metric: 'MAIN STAGE',
+          items: 'Product Vision\nArchitecture Deep Dive\nLive Studio Demo',
+          highlighted: false,
+        },
+        {
+          tag: '11:30 AM',
+          title: 'DESIGN LABS',
+          metric: 'FEATURED',
+          items: 'Brand Systems\nTypography Critique\nWorkflow Automation',
+          highlighted: true,
+        },
+        {
+          tag: '03:00 PM',
+          title: 'CLOSING PANEL',
+          metric: 'VIP LOUNGE',
+          items: 'Founder Q&A\nShowcase Review\nEvening Networking',
+          highlighted: false,
+        },
+      ]
+    : [
+        {
+          tag: 'STARTER',
+          title: 'ESSENTIAL',
+          metric: '$19/mo',
+          items: '50 AI Generations\nVector & Text Tools\nStandard PNG Exports',
+          highlighted: false,
+        },
+        {
+          tag: 'RECOMMENDED',
+          title: 'PRO STUDIO',
+          metric: '$49/mo',
+          items: 'Unlimited Generations\nBrand Kits & Mockups\n4K SVG & CMYK PDF',
+          highlighted: true,
+        },
+        {
+          tag: 'TEAM',
+          title: 'ENTERPRISE',
+          metric: '$149/mo',
+          items: 'Shared Team Workspaces\nCustom Model Routing\nPriority SLA Support',
+          highlighted: false,
+        },
+      ];
+
+  const padX = Math.round(width * 0.06);
+  const gap = Math.round(width * 0.025);
+  const colW = Math.round((width - padX * 2 - gap * 2) / 3);
+  const headerY = Math.round(height * 0.08);
+  const gridY = Math.round(height * 0.28);
+  const colH = Math.round(height * 0.62);
+
+  const layers: Layer[] = [
+    {
+      id: `bg_${uuidv4().slice(0, 6)}`,
+      type: 'rectangle',
+      name: 'Canvas Background',
+      x: 0,
+      y: 0,
+      width,
+      height,
+      fill: pal.bgDark,
+      color: pal.bgDark,
+      rotation: 0,
+      opacity: 1,
+      locked: true,
+      visible: true,
+    } as any,
+    {
+      id: `headline_${uuidv4().slice(0, 6)}`,
+      type: 'text',
+      name: 'Primary Headline',
+      text: hlText,
+      x: padX,
+      y: headerY,
+      width: width - padX * 2,
+      height: Math.round(height * 0.08),
+      fontSize: Math.max(28, Math.round(width * 0.044)),
+      fontWeight: '800',
+      fontFamily: headingFont,
+      color: pal.textPrimary,
+      textAlign: 'center',
+      lineHeight: 1.1,
+      letterSpacing: -0.5,
+      textDecoration: 'none',
+      fontStyle: 'normal',
+      textTransform: 'uppercase',
+      rotation: 0,
+      opacity: 1,
+      locked: false,
+      visible: true,
+    } as any,
+    {
+      id: `sub_${uuidv4().slice(0, 6)}`,
+      type: 'text',
+      name: 'Subheadline',
+      text: subText,
+      x: Math.round(width * 0.14),
+      y: Math.round(headerY + height * 0.085),
+      width: Math.round(width * 0.72),
+      height: Math.round(height * 0.06),
+      fontSize: Math.max(15, Math.round(width * 0.019)),
+      fontWeight: '500',
+      fontFamily: bodyFont,
+      color: pal.textMuted,
+      textAlign: 'center',
+      lineHeight: 1.35,
+      letterSpacing: 0,
+      textDecoration: 'none',
+      fontStyle: 'normal',
+      textTransform: 'none',
+      rotation: 0,
+      opacity: 0.9,
+      locked: false,
+      visible: true,
+    } as any,
+  ];
+
+  columns.forEach((col, idx) => {
+    const cx = padX + idx * (colW + gap);
+    const cardBg = col.highlighted ? cardSurfaceElevated : cardSurface;
+    const borderHex = col.highlighted ? pal.accent : cardBorder;
+    layers.push(
+      {
+        id: `col_card_${idx}_${uuidv4().slice(0, 5)}`,
+        type: 'rectangle',
+        name: `${col.title} Card`,
+        x: cx,
+        y: gridY,
+        width: colW,
+        height: colH,
+        fill: cardBg,
+        color: cardBg,
+        cornerRadius: 18,
+        stroke: { color: borderHex, width: col.highlighted ? 3 : 1 },
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        visible: true,
+      } as any,
+      {
+        id: `col_tag_${idx}_${uuidv4().slice(0, 5)}`,
+        type: 'text',
+        name: `${col.title} Tag`,
+        text: col.tag,
+        x: cx + 20,
+        y: gridY + Math.round(colH * 0.07),
+        width: colW - 40,
+        height: 24,
+        fontSize: Math.max(11, Math.round(width * 0.013)),
+        fontWeight: '800',
+        fontFamily: bodyFont,
+        color: col.highlighted ? pal.accent : cardInkMuted,
+        textAlign: 'left',
+        letterSpacing: 1.5,
+        lineHeight: 1.2,
+        textDecoration: 'none',
+        fontStyle: 'normal',
+        textTransform: 'uppercase',
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        visible: true,
+      } as any,
+      {
+        id: `col_title_${idx}_${uuidv4().slice(0, 5)}`,
+        type: 'text',
+        name: `${col.title} Title`,
+        text: col.title,
+        x: cx + 20,
+        y: gridY + Math.round(colH * 0.14),
+        width: colW - 40,
+        height: 36,
+        fontSize: Math.max(18, Math.round(width * 0.022)),
+        fontWeight: '800',
+        fontFamily: headingFont,
+        color: cardInk,
+        textAlign: 'left',
+        letterSpacing: 0,
+        lineHeight: 1.15,
+        textDecoration: 'none',
+        fontStyle: 'normal',
+        textTransform: 'none',
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        visible: true,
+      } as any,
+      {
+        id: `col_metric_${idx}_${uuidv4().slice(0, 5)}`,
+        type: 'text',
+        name: `${col.title} Metric`,
+        text: col.metric,
+        x: cx + 20,
+        y: gridY + Math.round(colH * 0.25),
+        width: colW - 40,
+        height: 52,
+        fontSize: Math.max(24, Math.round(width * 0.036)),
+        fontWeight: '900',
+        fontFamily: headingFont,
+        color: col.highlighted ? pal.accent : cardInk,
+        textAlign: 'left',
+        letterSpacing: -0.5,
+        lineHeight: 1.1,
+        textDecoration: 'none',
+        fontStyle: 'normal',
+        textTransform: 'none',
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        visible: true,
+      } as any,
+      {
+        id: `col_items_${idx}_${uuidv4().slice(0, 5)}`,
+        type: 'text',
+        name: `${col.title} Features`,
+        text: col.items,
+        x: cx + 20,
+        y: gridY + Math.round(colH * 0.44),
+        width: colW - 40,
+        height: Math.round(colH * 0.38),
+        fontSize: Math.max(13, Math.round(width * 0.016)),
+        fontWeight: '500',
+        fontFamily: bodyFont,
+        color: cardInkMuted,
+        textAlign: 'left',
+        letterSpacing: 0,
+        lineHeight: 1.65,
+        textDecoration: 'none',
+        fontStyle: 'normal',
+        textTransform: 'none',
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        visible: true,
+      } as any
+    );
+  });
+
+  return {
+    title: hlText,
+    width,
+    height,
+    backgroundColor: pal.bgDark,
+    layers,
+    description: isSchedule ? '3-column structured event schedule grid' : '3-tier SaaS pricing & comparison matrix',
+  };
+}
+
+/**
  * Intelligent Composition Selector
  * Routes semantic archetypes to their optimal visual layout framework
  */
@@ -1367,6 +1651,9 @@ export function buildCompositionForArchetype(
   prompt: string,
   stylePreference?: 'heroSplit' | 'fullBleed' | 'glassCard'
 ): ArtboardDesignResult {
+  if (/\b(pricing|tier|tiers|comparison|matrix|schedule|agenda|timetable)\b/i.test(prompt)) {
+    return buildStructuredComparisonGridComposition({ archetype, width, height, prompt });
+  }
   if (stylePreference === 'heroSplit') {
     return buildHeroSplitComposition({ archetype, width, height, prompt });
   }

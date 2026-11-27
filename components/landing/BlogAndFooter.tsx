@@ -107,14 +107,14 @@ export const Footer: React.FC = () => {
   ];
 
   const useCases = [
+    { label: 'For Streetwear & Apparel Labels', href: '/for/streetwear-brands' },
+    { label: 'For Creative Studios & Agencies', href: '/for/creative-studios' },
+    { label: 'For E-Commerce & DTC Teams', href: '/for/ecommerce-dtc' },
     { label: 'Social Posts & TikTok 9:16', href: '/tools/smart-resize' },
-    { label: 'Apparel & Streetwear Mockups', href: '/tools/mockup-generator' },
     { label: 'Transparent PNG Cutouts', href: '/tools/background-remover' },
     { label: 'Vector Logos & Clean SVGs', href: '/tools/vectorizer' },
     { label: 'Photo Blemish Removal', href: '/tools/magic-eraser' },
-    { label: 'eCommerce Product Staging', href: '/tools/product-staging' },
     { label: 'Historic Design Movement Posters', href: '/tools/design-styles' },
-    { label: 'Interactive Slide Decks', href: '/editor?tool=slides' },
   ];
 
   const resources = [

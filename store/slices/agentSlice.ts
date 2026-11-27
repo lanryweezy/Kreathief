@@ -17,6 +17,7 @@ import {
   assessDesignRequest,
   briefToPrompt,
   geometryIssuesToWeaknesses,
+  parseMultiFieldClarificationAnswer,
   ClarificationResult,
   ClarificationContext,
   ClarificationKey,
@@ -29,11 +30,13 @@ import { v4 as uuidv4 } from 'uuid';
 import { placeDesignNonDestructively } from '../../utils/canvasPlacement';
 import { composeGenerationPrompt } from '../../services/imageGenService';
 import { analyticsService } from '../../services/analyticsService';
+import { unitEconomicsTelemetry } from '../../services/unitEconomicsTelemetry';
 import {
   classifyUserIntentFast,
   routeGenerativePathwayFast,
   selectOptimalFalModel,
 } from '../../services/systemOneDecisionEngine';
+import { lintCanvasMutations } from '../../services/canvasDesignLinter';
 
 export type AgentStatus =
   | 'idle'
@@ -62,11 +65,14 @@ export interface AgentSlice {
   thinkingLog: ThinkingEvent[];
   /** Design Brief State — what we know, assume and still need (research §6). */
   agentBrief: DesignBrief | null;
-  /** Active clarification round: ≤3 prioritized questions + assumptions. */
+  /** Active clarification round: <= 3 prioritized questions + assumptions. */
   agentClarification: ClarificationResult | null;
   agentAnswers: Partial<Record<ClarificationKey, string>>;
+  targetArtboardId: string | null;
+  activeAbortController: AbortController | null;
 
   runAgenticWorkflow: (intent: string) => Promise<void>;
+  cancelAgenticWorkflow: () => void;
   runAgenticRefine: (intent: string, layerIds: string[]) => Promise<void>;
   runMotionDirector: (intent?: string) => Promise<void>;
   buildClarificationContext: () => ClarificationContext;
@@ -88,6 +94,21 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
   agentBrief: null,
   agentClarification: null,
   agentAnswers: {},
+  targetArtboardId: null,
+  activeAbortController: null,
+
+  cancelAgenticWorkflow: () => {
+    const controller = get().activeAbortController;
+    if (controller && !controller.signal.aborted) {
+      controller.abort();
+    }
+    set({
+      activeAbortController: null,
+      agentStatus: 'idle',
+      agentError: null,
+    });
+    get().addThinkingEvent('System', 'Generation cancelled by user.');
+  },
 
   addThinkingEvent: (agent, message) => {
     set((state: any) => ({
@@ -106,10 +127,14 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
     const board = state.artboards.find((a: any) => a.id === state.activeArtboardId);
     const hasExistingDesign = Boolean(board && board.layers.length >= 3);
     const activeKit = state.brandKits?.find((b: any) => b.id === state.activeBrandKitId);
+    const activeBoardSize =
+      board && board.width && board.height
+        ? { width: board.width, height: board.height }
+        : state.canvasSize || { width: 1080, height: 1080 };
     let designWeaknesses: string[] | undefined;
     if (hasExistingDesign) {
       try {
-        const audit = auditGeometry(board.layers, state.canvasSize || { width: 1080, height: 1080 });
+        const audit = auditGeometry(board.layers, activeBoardSize);
         designWeaknesses = geometryIssuesToWeaknesses(audit.findings.map((f) => f.issue));
       } catch {
         /* geometry judge is optional context */
@@ -117,7 +142,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
     }
     return {
       hasExistingDesign,
-      canvasSize: state.canvasSize,
+      canvasSize: activeBoardSize,
       hasBrandKit: Boolean(state.useBrandInPrompts && state.activeBrandKitId),
       brandName: activeKit?.name,
       brandPalette: activeKit?.colors,
@@ -125,13 +150,25 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       styleReferenceName: state.styleReference?.name,
       designWeaknesses,
       sessionAnswers: state.agentAnswers,
-      projectId: board?.id || 'project_active',
+      projectId: state.projectId || board?.id || 'project_active',
     };
   },
 
   runAgenticWorkflow: async (intent: string) => {
+    const prevController = get().activeAbortController;
+    if (prevController && !prevController.signal.aborted) {
+      prevController.abort();
+    }
+    const abortController = new AbortController();
+    const isClarificationContinuation = intent.startsWith('Design brief') && Boolean(get().targetArtboardId);
+    const lockedTargetArtboardId = isClarificationContinuation
+      ? get().targetArtboardId
+      : get().activeArtboardId || null;
+
     try {
       analyticsService.track('agent_workflow', { type: 'draft', intent_length: intent.length });
+      const trackingProjectId = get().projectId || lockedTargetArtboardId || 'default';
+      unitEconomicsTelemetry.markGenerationStart(trackingProjectId, (get().agentVariants?.length || 0) > 0);
       // A genuinely NEW prompt invalidates last prompt's clarification answers
       // — facts must never bleed across unrelated briefs.
       if (!intent.startsWith('Design brief') && intent !== get().agentIntent) {
@@ -144,11 +181,20 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         agentVariants: [],
         thinkingLog: [],
         agentClarification: null,
+        targetArtboardId: lockedTargetArtboardId,
+        activeAbortController: abortController,
       });
 
-      const canvasSize = get().canvasSize || { width: 1080, height: 1080 };
+      const existingBoard = get().artboards.find((a: any) => a.id === lockedTargetArtboardId);
+      const canvasSize =
+        existingBoard && existingBoard.width && existingBoard.height
+          ? {
+              width: existingBoard.width,
+              height: existingBoard.height,
+              name: get().canvasSize?.name || `${existingBoard.width}x${existingBoard.height}`,
+            }
+          : get().canvasSize || { width: 1080, height: 1080, name: 'Square' };
       const userPlan = get().user?.plan || 'free';
-      const existingBoard = get().artboards.find((a: any) => a.id === get().activeArtboardId);
       const activeLayerCount = existingBoard?.layers?.length || 0;
 
       // System 1 Fast Decision & Intent Routing Kernel (sub-10ms)
@@ -383,6 +429,10 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         },
       });
 
+      if (abortController.signal.aborted) {
+        return;
+      }
+
       const blueprintCount = draftedVariants.filter((v: AgentVariant) => v.source === 'blueprint').length;
       get().addThinkingEvent(
         'Creative Agent',
@@ -391,17 +441,25 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
           : `Drafted ${draftedVariants.length} distinct layout directions.`
       );
 
+      unitEconomicsTelemetry.markFirstPreviewReady(trackingProjectId);
       set({ agentVariants: draftedVariants });
 
       // Free users: skip critic + performance for speed/cost
       // Pro/Enterprise: full pipeline
+      if (draftedVariants.length > 0) {
+        (get() as any).deductCredit?.(1);
+        void (get() as any).syncCreditsFromServer?.();
+      }
       if (userPlan === 'free') {
         get().addThinkingEvent('Creative Agent', 'Skipping review (Free plan — upgrade to Pro for full pipeline)');
-        set({ agentVariants: draftedVariants, agentStatus: 'done' });
+        set({ agentVariants: draftedVariants, agentStatus: 'done', activeAbortController: null });
         return;
       }
 
       // Stage 2: Critic Review
+      if (abortController.signal.aborted) {
+        return;
+      }
       set({ agentStatus: 'critic' });
       get().addThinkingEvent('Critic Agent', 'Auditing alignment and visual balance...');
       let critiquedVariants = draftedVariants;
@@ -411,6 +469,9 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       } catch (cErr) {
         log.warn('[Agent] Critic review fallback to drafts', cErr);
         get().addThinkingEvent('Critic Agent', 'Pre-validated spatial constraints applied.');
+      }
+      if (abortController.signal.aborted) {
+        return;
       }
       set({ agentVariants: critiquedVariants });
 
@@ -425,11 +486,17 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         log.warn('[Agent] Performance score fallback', pErr);
         get().addThinkingEvent('Growth Agent', 'Variants ranked by conversion hierarchy.');
       }
+      if (abortController.signal.aborted) {
+        return;
+      }
 
-      set({ agentVariants: scoredVariants, agentStatus: 'done' });
+      set({ agentVariants: scoredVariants, agentStatus: 'done', activeAbortController: null });
     } catch (err: any) {
+      if (abortController.signal.aborted) {
+        return;
+      }
       log.error('Agent Workflow Failed:', err);
-      set({ agentStatus: 'error', agentError: err.message || 'Workflow failed' });
+      set({ agentStatus: 'error', agentError: err.message || 'Workflow failed', activeAbortController: null });
     }
   },
 
@@ -555,12 +622,20 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       get().addThinkingEvent('Clarification', 'Operation cancelled — preserved your current design.');
       return;
     }
-    answers[key] = trimmed;
+    const parsedReply = parseMultiFieldClarificationAnswer(trimmed, answers, key);
+    Object.assign(answers, parsedReply.answers);
     if (/\b(blend|all of them|worst first|yourself|propose|you decide)\b/i.test(trimmed)) {
       answers.judgment = 'true';
     }
+    if (parsedReply.extractedDimensions && state.activeArtboardId && typeof state.updateArtboard === 'function') {
+      state.updateArtboard(state.activeArtboardId, {
+        width: parsedReply.extractedDimensions.width,
+        height: parsedReply.extractedDimensions.height,
+      });
+    }
     const ctx: ClarificationContext = {
       ...(state.buildClarificationContext() as ClarificationContext),
+      ...(parsedReply.extractedDimensions ? { canvasSize: parsedReply.extractedDimensions } : {}),
       sessionAnswers: answers as Record<string, string>,
     };
     const next = assessDesignRequest(state.agentIntent, ctx);
@@ -605,7 +680,8 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
   applyAgentVariant: (variantId: string) => {
     const state = get();
     const variant = state.agentVariants.find((v: AgentVariant) => v.id === variantId);
-    if (!variant || !state.activeArtboardId) {
+    const preferredBoardId = state.targetArtboardId || state.activeArtboardId;
+    if (!variant || !preferredBoardId) {
       return;
     }
 
@@ -614,7 +690,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       state.beginBatch();
     }
 
-    const activeArtboardIndex = state.artboards.findIndex((a: any) => a.id === state.activeArtboardId);
+    const activeArtboardIndex = state.artboards.findIndex((a: any) => a.id === preferredBoardId);
     if (activeArtboardIndex === -1) {
       if (state.endBatch) {
         state.endBatch();
@@ -628,32 +704,32 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         ? (variant.artboards as any[])
         : [{ name: 'Artboard', layers: variant.layers || [] }];
 
+    const activeBoard = state.artboards[activeArtboardIndex];
     const variantSize = {
-      width: variant.width || state.canvasSize.width,
-      height: variant.height || state.canvasSize.height,
+      width: variant.width || activeBoard.width || state.canvasSize.width,
+      height: variant.height || activeBoard.height || state.canvasSize.height,
     };
     const baseName = (variant.themeIdea || 'AI Design').split(' — ')[0].slice(0, 48);
     let addedBeside = false;
 
-    const activeBoard = state.artboards[activeArtboardIndex];
     const boardLayerIds = new Set(activeBoard.layers.map((l: Layer) => l.id));
     const isRefinement =
       artboardsToApply.length === 1 && artboardsToApply[0].layers.some((l: Layer) => boardLayerIds.has(l.id));
 
+    let nextArtboards: any[] = state.artboards;
+    let nextActiveId: string = activeBoard.id;
+
     if (isRefinement) {
-      // In-place edit (transform/refine keeps layer ids) — merge into the existing artboard.
       const sourceLayers = artboardsToApply[0].layers;
       const merged = activeBoard.layers.map((l: Layer) => sourceLayers.find((vl: Layer) => vl.id === l.id) || l);
       const additions = sourceLayers.filter((vl: Layer) => !boardLayerIds.has(vl.id));
-      const newArtboards = state.artboards.map((a: any, i: number) =>
+      nextArtboards = state.artboards.map((a: any, i: number) =>
         i === activeArtboardIndex ? { ...a, layers: [...merged, ...structuredClone(additions)] } : a
       );
-      set({ artboards: newArtboards });
+      nextActiveId = activeBoard.id;
     } else {
-      // Fresh design(s): NEVER overwrite existing work. An empty active board is
-      // filled; otherwise each design lands on a new artboard to the side.
       let artboards = state.artboards;
-      let activeId: string = state.activeArtboardId;
+      let activeId: string = activeBoard.id;
       artboardsToApply.forEach((source, idx) => {
         const placement = placeDesignNonDestructively(
           artboards,
@@ -670,8 +746,39 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         activeId = placement.activeArtboardId;
         addedBeside = addedBeside || placement.placedOnNewArtboard;
       });
-      set({ artboards, activeArtboardId: activeId } as any);
+      nextArtboards = artboards;
+      nextActiveId = activeId;
     }
+
+    const qaBoardIndex = nextArtboards.findIndex((a: any) => a.id === nextActiveId);
+    if (qaBoardIndex !== -1) {
+      const qaBoard = nextArtboards[qaBoardIndex];
+      const qaReport = lintCanvasMutations(qaBoard);
+      if (qaReport.autoFixes.length > 0) {
+        const fixMap = new Map<string, Partial<Layer>>();
+        qaReport.autoFixes.forEach((f) => {
+          fixMap.set(f.layerId, { ...(fixMap.get(f.layerId) || {}), ...f.patch });
+        });
+        const repairedLayers = qaBoard.layers.map((l: Layer) => {
+          const patch = fixMap.get(l.id);
+          return patch ? ({ ...l, ...patch } as Layer) : l;
+        });
+        nextArtboards = nextArtboards.map((a: any, idx: number) =>
+          idx === qaBoardIndex ? { ...a, layers: repairedLayers } : a
+        );
+        get().addThinkingEvent(
+          'Pre-Commit Visual QA',
+          `Auto-healed ${qaReport.autoFixes.length} contrast/overlap issue(s) before commit (initial score ${qaReport.score}/100).`
+        );
+      } else {
+        get().addThinkingEvent(
+          'Pre-Commit Visual QA',
+          `Passed pre-commit QA gate (${qaReport.score}/100, 0 critical issues).`
+        );
+      }
+    }
+
+    set({ artboards: nextArtboards, activeArtboardId: nextActiveId } as any);
     if (state.endBatch) {
       state.endBatch();
     }

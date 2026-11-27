@@ -346,6 +346,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         bleed: isPrintMode ? bleed : undefined,
         cropMarks: isPrintMode ? cropMarks : undefined,
       });
+      import('../../services/unitEconomicsTelemetry')
+        .then(({ unitEconomicsTelemetry }) => {
+          unitEconomicsTelemetry.markProjectExported(useStore.getState().projectId || 'default');
+        })
+        .catch(() => {});
 
       setExportStage('Complete!');
       addToast(
@@ -1377,21 +1382,23 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
 
             {/* Action Buttons */}
             <div className="flex gap-3 mt-3">
-              {/* Copy to Clipboard */}
-              <button
-                data-testid="copy-png-btn"
-                onClick={handleCopyToClipboard}
-                disabled={isCopying || isExporting}
-                className="flex-1 py-3 rounded-xl font-bold border border-gray-600 bg-surface-dark-4 hover:bg-surface-dark-5 hover:border-gray-500 text-gray-300 text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-                title="Copy PNG to clipboard"
-              >
-                {isCopying ? (
-                  <div className="animate-spin w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full" />
-                ) : (
-                  <Icons.Copy className="w-4 h-4" />
-                )}
-                <span>{isCopying ? 'Copying…' : 'Copy PNG'}</span>
-              </button>
+              {/* Copy to Clipboard (raster image formats only) */}
+              {(format === 'png' || format === 'jpeg' || format === 'webp') && (
+                <button
+                  data-testid="copy-png-btn"
+                  onClick={handleCopyToClipboard}
+                  disabled={isCopying || isExporting}
+                  className="flex-1 py-3 rounded-xl font-bold border border-gray-600 bg-surface-dark-4 hover:bg-surface-dark-5 hover:border-gray-500 text-gray-300 text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                  title="Copy PNG to clipboard"
+                >
+                  {isCopying ? (
+                    <div className="animate-spin w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full" />
+                  ) : (
+                    <Icons.Copy className="w-4 h-4" />
+                  )}
+                  <span>{isCopying ? 'Copying...' : 'Copy PNG'}</span>
+                </button>
+              )}
 
               {/* Download */}
               <button

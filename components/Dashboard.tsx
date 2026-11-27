@@ -91,6 +91,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
     localStorage.setItem('kreathief_dashboard_favs', showFavoritesOnly.toString());
   }, [showFavoritesOnly]);
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+  const [openMenuProjectId, setOpenMenuProjectId] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
@@ -645,6 +646,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
 
   const startRenaming = (e: React.MouseEvent, project: Project) => {
     e.stopPropagation();
+    setOpenMenuProjectId(null);
     setEditingProjectId(project.id);
     setNewName(project.name);
   };
@@ -654,7 +656,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
       setEditingProjectId(null);
       return;
     }
-    await updateProject(id, { name: newName });
+    await updateProject(id, { name: newName.trim() });
     setEditingProjectId(null);
   };
 
@@ -1601,22 +1603,36 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                             <div className="min-w-0 flex-1">
                               <div className="font-bold text-sm text-white truncate mb-1 group-hover:text-accent transition-colors">
                                 {editingProjectId === project.id ? (
-                                  <input
-                                    autoFocus
-                                    value={newName}
-                                    onChange={(e) => setNewName(e.target.value)}
-                                    onBlur={() => handleRename(project.id)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter') {
-                                        handleRename(project.id);
-                                      }
-                                      if (e.key === 'Escape') {
-                                        setEditingProjectId(null);
-                                      }
-                                    }}
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="bg-black/50 border border-brand-500 rounded px-2 py-0.5 text-white w-full h-6 text-sm"
-                                  />
+                                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                    <input
+                                      autoFocus
+                                      data-testid="rename-project-input"
+                                      aria-label="Project name"
+                                      value={newName}
+                                      onChange={(e) => setNewName(e.target.value)}
+                                      onBlur={() => void handleRename(project.id)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault();
+                                          void handleRename(project.id);
+                                        }
+                                        if (e.key === 'Escape') {
+                                          e.preventDefault();
+                                          setEditingProjectId(null);
+                                        }
+                                      }}
+                                      className="bg-black/70 border border-brand-500 rounded px-2 py-0.5 text-white flex-1 min-w-0 h-7 text-xs focus:outline-none"
+                                    />
+                                    <button
+                                      type="button"
+                                      data-testid="save-rename-btn"
+                                      onMouseDown={(e) => e.preventDefault()}
+                                      onClick={() => void handleRename(project.id)}
+                                      className="px-2 h-7 rounded bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-semibold shrink-0"
+                                    >
+                                      Save
+                                    </button>
+                                  </div>
                                 ) : (
                                   project.name
                                 )}
@@ -1629,30 +1645,46 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                               <button
                                 type="button"
                                 aria-label="Project options"
+                                aria-expanded={openMenuProjectId === project.id}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  (e.currentTarget as HTMLButtonElement).focus();
+                                  setOpenMenuProjectId((prev) => (prev === project.id ? null : project.id));
                                 }}
                                 className="p-1 rounded bg-transparent hover:bg-white/10 text-gray-400 hover:text-white"
                               >
                                 <Icons.MoreHorizontal className="w-4 h-4" />
                               </button>
-                              <div className="absolute bottom-full right-0 mb-1 w-32 bg-surface-dark-2 border border-white/10 rounded-lg shadow-xl opacity-0 invisible group-focus-within/menu:opacity-100 group-focus-within/menu:visible group-hover/menu:opacity-100 group-hover/menu:visible transition-all z-20 overflow-hidden">
+                              <div
+                                className={`absolute bottom-full right-0 mb-1 w-32 bg-surface-dark-2 border border-white/10 rounded-lg shadow-xl transition-all z-20 overflow-hidden ${
+                                  openMenuProjectId === project.id
+                                    ? 'opacity-100 visible'
+                                    : 'opacity-0 invisible group-hover/menu:opacity-100 group-hover/menu:visible'
+                                }`}
+                              >
                                 <button
+                                  type="button"
                                   onClick={(e) => startRenaming(e, project)}
                                   className="w-full text-left px-3 py-2 text-xs text-gray-300 hover:bg-white/5 hover:text-white"
                                 >
                                   Rename
                                 </button>
                                 <button
-                                  onClick={(e) => handleDuplicate(e, project)}
+                                  type="button"
+                                  onClick={(e) => {
+                                    setOpenMenuProjectId(null);
+                                    handleDuplicate(e, project);
+                                  }}
                                   className="w-full text-left px-3 py-2 text-xs text-gray-300 hover:bg-white/5 hover:text-white"
                                 >
                                   Duplicate
                                 </button>
                                 <div className="h-px bg-white/10 w-full" />
                                 <button
-                                  onClick={(e) => handleDelete(e, project.id)}
+                                  type="button"
+                                  onClick={(e) => {
+                                    setOpenMenuProjectId(null);
+                                    handleDelete(e, project.id);
+                                  }}
                                   className="w-full text-left px-3 py-2 text-xs text-red-400 hover:bg-red-400/10 hover:text-red-300"
                                 >
                                   Delete

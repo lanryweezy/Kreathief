@@ -337,3 +337,142 @@ export async function exportSlideshowToVideo(
     render().catch(reject);
   });
 }
+
+export interface TurntableVideoOptions {
+  width?: number;
+  height?: number;
+  durationSeconds?: number;
+  fps?: number;
+  backgroundColor?: string;
+  productLabel?: string;
+  onProgress?: (progress: number, stage: string) => void;
+}
+
+/**
+ * 3D Product Turntable MP4/WebM Exporter:
+ * Renders a seamless 5-second looping 3D orbital product showcase video
+ * (foreshortened perspective oscillation, floating levitation, dynamic rim-light
+ * specular sweep, and studio floor contact shadow) encoded via MediaRecorder.
+ */
+export async function export3DMockupTurntableVideo(
+  mockupImageSrc: string,
+  options: TurntableVideoOptions = {}
+): Promise<Blob> {
+  const width = options.width || 1080;
+  const height = options.height || 1350;
+  const durationSeconds = options.durationSeconds || 5;
+  const fps = options.fps || 30;
+  const bg = options.backgroundColor || '#09090B';
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.crossOrigin = 'anonymous';
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Failed to load mockup image for 3D turntable export'));
+    el.src = mockupImageSrc;
+  });
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not initialize 2D canvas context for turntable export');
+  }
+
+  const mimeType =
+    typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('video/mp4')
+      ? 'video/mp4'
+      : 'video/webm;codecs=vp9';
+  const stream = canvas.captureStream(fps);
+  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
+  const chunks: BlobPart[] = [];
+
+  return new Promise<Blob>((resolve, reject) => {
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) {
+        chunks.push(e.data);
+      }
+    };
+    recorder.onerror = () => reject(new Error('MediaRecorder failed during 3D turntable export'));
+    recorder.onstop = () => {
+      resolve(new Blob(chunks, { type: mimeType }));
+    };
+
+    recorder.start();
+    const totalFrames = Math.max(1, Math.round(durationSeconds * fps));
+    let frame = 0;
+
+    const aspect = img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
+    const baseMax = Math.min(width, height) * 0.72;
+    const drawW = aspect >= 1 ? baseMax : baseMax * aspect;
+    const drawH = aspect >= 1 ? baseMax / aspect : baseMax;
+
+    const step = () => {
+      if (frame >= totalFrames) {
+        options.onProgress?.(1, 'Finalizing 3D turntable video...');
+        setTimeout(() => recorder.stop(), 180);
+        return;
+      }
+
+      const t = frame / totalFrames;
+      const theta = t * Math.PI * 2; // Seamless 360-radian loop
+      const yawScaleX = 0.86 + 0.14 * Math.cos(theta); // Smooth 3D orbital yaw
+      const floatY = Math.sin(theta) * 18; // Subtle studio levitation
+      const tiltRad = Math.sin(theta) * 0.035;
+
+      // Studio radial backdrop
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, width, height);
+      const radial = ctx.createRadialGradient(
+        width * 0.5 + Math.sin(theta) * 90,
+        height * 0.44,
+        40,
+        width * 0.5,
+        height * 0.5,
+        Math.max(width, height) * 0.65
+      );
+      radial.addColorStop(0, 'rgba(212, 175, 55, 0.16)');
+      radial.addColorStop(0.55, 'rgba(139, 92, 246, 0.06)');
+      radial.addColorStop(1, 'rgba(9, 9, 11, 0)');
+      ctx.fillStyle = radial;
+      ctx.fillRect(0, 0, width, height);
+
+      // Dynamic floor contact shadow
+      ctx.save();
+      ctx.translate(width * 0.5, height * 0.82);
+      ctx.scale(yawScaleX * 0.9, 0.22);
+      const shadowGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, drawW * 0.55);
+      shadowGrad.addColorStop(0, 'rgba(0, 0, 0, 0.65)');
+      shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = shadowGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, drawW * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Orbiting 3D mockup render + traveling specular rim-light sheen
+      ctx.save();
+      ctx.translate(width * 0.5, height * 0.47 + floatY);
+      ctx.rotate(tiltRad);
+      ctx.scale(yawScaleX, 1);
+      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+
+      const sheenX = -drawW * 0.7 + t * drawW * 1.4;
+      const sheen = ctx.createLinearGradient(sheenX - 80, -drawH / 2, sheenX + 80, drawH / 2);
+      sheen.addColorStop(0, 'rgba(255,255,255,0)');
+      sheen.addColorStop(0.5, 'rgba(255,255,255,0.14)');
+      sheen.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = sheen;
+      ctx.fillRect(-drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+
+      options.onProgress?.(frame / totalFrames, `Rendering 3D Turntable (${Math.round((frame / totalFrames) * 100)}%)`);
+      frame++;
+      setTimeout(step, 1000 / fps);
+    };
+
+    step();
+  });
+}

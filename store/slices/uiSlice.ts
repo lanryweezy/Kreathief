@@ -101,6 +101,7 @@ export interface UISlice {
   setShowPricingModal: (show: boolean) => void;
   setCredits: (credits: number) => void;
   deductCredit: (amount?: number) => boolean;
+  syncCreditsFromServer: () => Promise<void>;
   setShowPresentation: (show: boolean) => void;
   setShowVersionDiff: (show: boolean, snapshotId?: string | null) => void;
   setPreviewFontFamily: (font: string | null) => void;
@@ -321,6 +322,28 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
 
     // Authoritative credit balance mutations happen server-side via api/_credits.ts
     return true;
+  },
+  syncCreditsFromServer: async () => {
+    const user = get().user;
+    if (!user || user.isGuest || user.id === 'guest') {
+      return;
+    }
+    try {
+      const { db } = await import('../../lib/supabase/client');
+      const { data } = await (db as any)
+        .from('user_subscriptions')
+        .select('ai_credits_balance')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (data && typeof data.ai_credits_balance === 'number') {
+        set({ credits: data.ai_credits_balance });
+        try {
+          localStorage.setItem('kreathief_credits', String(data.ai_credits_balance));
+        } catch {}
+      }
+    } catch {
+      /* keep optimistic local credit balance if offline */
+    }
   },
   setShowPresentation: (show) => set({ showPresentation: show }),
   setShowVersionDiff: (show: boolean, snapshotId: string | null = null) =>

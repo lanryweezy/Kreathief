@@ -19,6 +19,8 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
   const [error, setError] = useState<string | null>(null);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [resetEmailSent, setResetEmailSent] = useState(false);
+  const [confirmationPendingEmail, setConfirmationPendingEmail] = useState<string | null>(null);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,6 +48,13 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
 
       if (result.error) {
         setError(result.error);
+        setLoading(false);
+        return;
+      }
+
+      if (result.confirmationRequired) {
+        setConfirmationPendingEmail(email);
+        setResendMessage(null);
         setLoading(false);
         return;
       }
@@ -185,20 +194,57 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
 
             <div className="mb-10">
               <h3 className="text-3xl font-bold text-white tracking-tight mb-2">
-                {isForgotPassword ? 'Reset Password' : isSignUp ? 'Create your account' : 'Welcome back'}
+                {confirmationPendingEmail
+                  ? 'Confirm your email'
+                  : isForgotPassword
+                    ? 'Reset Password'
+                    : isSignUp
+                      ? 'Create your account'
+                      : 'Welcome back'}
               </h3>
               <p className="text-gray-400 text-sm font-medium leading-relaxed">
-                {resetEmailSent
-                  ? 'Check your inbox for a recovery link.'
-                  : isForgotPassword
-                    ? 'Enter your email to receive a password reset link.'
-                    : isSignUp
-                      ? 'Start creating free with 50 monthly AI generations and full vector tools.'
-                      : 'Sign in to access your workspace and cloud projects.'}
+                {confirmationPendingEmail
+                  ? `We sent a confirmation link to ${confirmationPendingEmail}. Open it before signing in so your projects sync safely.`
+                  : resetEmailSent
+                    ? 'Check your inbox for a recovery link.'
+                    : isForgotPassword
+                      ? 'Enter your email to receive a password reset link.'
+                      : isSignUp
+                        ? 'Start creating free with 50 monthly AI generations and full vector tools.'
+                        : 'Sign in to access your workspace and cloud projects.'}
               </p>
             </div>
 
-            {resetEmailSent ? (
+            {confirmationPendingEmail ? (
+              <div className="space-y-3">
+                {resendMessage && (
+                  <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 text-emerald-300 text-xs font-semibold">
+                    {resendMessage}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await authService.resendConfirmation(confirmationPendingEmail);
+                    setResendMessage(res.error ? res.error : 'Confirmation email resent. Check your inbox.');
+                  }}
+                  className="w-full py-3.5 bg-brand-600 hover:bg-brand-500 text-white rounded-xl font-bold transition-all text-sm"
+                >
+                  Resend Confirmation Email
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmationPendingEmail(null);
+                    setIsSignUp(false);
+                    setError(null);
+                  }}
+                  className="w-full py-3.5 bg-white/5 border border-white/10 text-white rounded-xl font-bold hover:bg-white/10 transition-all text-sm"
+                >
+                  Back to Sign In
+                </button>
+              </div>
+            ) : resetEmailSent ? (
               <button
                 onClick={() => {
                   setIsForgotPassword(false);
@@ -214,10 +260,25 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
                   <div
                     role="alert"
                     aria-live="assertive"
-                    className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-red-400 text-xs font-bold animate-shake flex items-center gap-3"
+                    className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-red-400 text-xs font-bold animate-shake space-y-2"
                   >
-                    <Icons.AlertTriangle className="w-4 h-4 shrink-0" />
-                    {error}
+                    <div className="flex items-center gap-3">
+                      <Icons.AlertTriangle className="w-4 h-4 shrink-0" />
+                      <span>{error}</span>
+                    </div>
+                    {/email not confirmed/i.test(error) && email && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await authService.resendConfirmation(email);
+                          setResendMessage(res.error ? res.error : 'Confirmation email resent. Check your inbox.');
+                        }}
+                        className="underline text-brand-300 hover:text-white text-[11px] font-semibold"
+                      >
+                        Resend confirmation email
+                      </button>
+                    )}
+                    {resendMessage && <div className="text-emerald-300 text-[11px]">{resendMessage}</div>}
                   </div>
                 )}
 

@@ -3,6 +3,7 @@ import { Icons } from '../../constants';
 import { IconButton, Divider } from './ToolbarShared';
 import { Dropdown } from '../Dropdown';
 import { Layer } from '../../types';
+import { useStore } from '../../store/useStore';
 
 interface AutoLayoutToolsProps {
   selectedLayer: Layer;
@@ -12,12 +13,29 @@ interface AutoLayoutToolsProps {
 export const AutoLayoutTools = React.memo(({ selectedLayer, handleUpdateLayer }: AutoLayoutToolsProps) => {
   const [showDropdown, setShowDropdown] = React.useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const smartGrammarLock = useStore((s) => Boolean((s as any).smartGrammarLock));
+  const setSmartGrammarLock = useStore((s) => (s as any).setSmartGrammarLock);
 
-  if (selectedLayer.type !== 'group' && !selectedLayer.isGroup) {
-    return null;
-  }
-
+  const isGroup = selectedLayer.type === 'group' || Boolean(selectedLayer.isGroup);
   const isAutoLayout = !!selectedLayer.autoLayout;
+
+  if (!isGroup) {
+    return (
+      <div className="flex items-center gap-1">
+        <IconButton
+          onClick={() => setSmartGrammarLock?.(!smartGrammarLock)}
+          active={smartGrammarLock}
+          title={
+            smartGrammarLock
+              ? 'Smart Grammar Lock ON: Dragging hero elements auto-rebalances overlapping headlines & pinned badges'
+              : 'Enable Smart Grammar Lock'
+          }
+        >
+          <Icons.Sparkles className="w-3.5 h-3.5" />
+        </IconButton>
+      </div>
+    );
+  }
 
   const toggleAutoLayout = () => {
     if (isAutoLayout) {

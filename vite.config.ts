@@ -10,22 +10,48 @@ const apiProxyPlugin = (env: Record<string, string>) => ({
         let body = '';
         req.on('data', (chunk: any) => (body += chunk));
         req.on('end', async () => {
-          if (!env.OPENROUTER_API_KEY) {
+          const hasRealOpenRouter =
+            Boolean(env.OPENROUTER_API_KEY) && !String(env.OPENROUTER_API_KEY).includes('SENSITIVE');
+          const hasRealGemini = Boolean(env.GEMINI_API_KEY) && !String(env.GEMINI_API_KEY).includes('SENSITIVE');
+
+          if (!hasRealOpenRouter && !hasRealGemini) {
             res.setHeader('Content-Type', 'application/json');
             res.statusCode = 401;
-            res.end(JSON.stringify({ error: 'OpenRouter API key not configured' }));
+            res.end(JSON.stringify({ error: 'Neither OPENROUTER_API_KEY nor GEMINI_API_KEY is configured' }));
             return;
           }
           try {
-            const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            if (hasRealOpenRouter) {
+              const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+                  'HTTP-Referer': env.VITE_FRONTEND_URL || 'http://localhost:5173',
+                  'X-Title': 'Kreathief',
+                },
+                body: body,
+              });
+              const data = await response.text();
+              res.setHeader('Content-Type', 'application/json');
+              res.statusCode = response.status;
+              res.end(data);
+              return;
+            }
+
+            // Local dev fallback: route OpenAI-compatible chat completions directly to Gemini when OPENROUTER_API_KEY is a Vercel [SENSITIVE] placeholder
+            const parsed = JSON.parse(body || '{}');
+            const geminiBody = {
+              ...parsed,
+              model: 'gemini-2.5-flash',
+            };
+            const response = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
-                Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
-                'HTTP-Referer': env.VITE_FRONTEND_URL || 'http://localhost:5173',
-                'X-Title': 'Kreathief',
+                Authorization: `Bearer ${env.GEMINI_API_KEY}`,
               },
-              body: body,
+              body: JSON.stringify(geminiBody),
             });
             const data = await response.text();
             res.setHeader('Content-Type', 'application/json');
@@ -188,15 +214,61 @@ export default defineConfig(({ mode }) => {
       sourcemap: mode !== 'production',
       rollupOptions: {
         output: {
-          manualChunks: {
-            'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-            'vendor-ui': ['framer-motion', 'zustand', 'zod'],
-            'vendor-ai': ['@google/generative-ai'],
-            'vendor-vector': ['paper', 'paper/dist/paper-core', 'imagetracerjs'],
-            'vendor-canvas': ['html2canvas', 'jszip'],
-            'vendor-sentry': ['@sentry/react'],
-            'vendor-supabase': ['@supabase/supabase-js'],
-            'vendor-font': ['opentype.js'],
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (
+                id.includes('react-router') ||
+                id.includes('react-dom') ||
+                id.includes('/react/') ||
+                id.includes('zustand') ||
+                id.includes('framer-motion')
+              ) {
+                return 'vendor-react';
+              }
+              if (id.includes('lucide-react')) {
+                return 'vendor-icons';
+              }
+              if (id.includes('@google/generative-ai')) {
+                return 'vendor-ai';
+              }
+              if (id.includes('paper') || id.includes('imagetracerjs')) {
+                return 'vendor-vector';
+              }
+              if (id.includes('html2canvas') || id.includes('jszip')) {
+                return 'vendor-canvas';
+              }
+              if (id.includes('@sentry/react')) {
+                return 'vendor-sentry';
+              }
+              if (id.includes('@supabase/supabase-js')) {
+                return 'vendor-supabase';
+              }
+              if (id.includes('opentype.js')) {
+                return 'vendor-font';
+              }
+            }
+            if (id.includes('/data/templates') || id.includes('/data/flagshipTemplates')) {
+              return 'chunk-templates-data';
+            }
+            if (
+              id.includes('/constants/premiumGraphicPacks') ||
+              id.includes('/services/textureOverlayEngine') ||
+              id.includes('/services/scalableAssetsService')
+            ) {
+              return 'chunk-studio-assets';
+            }
+            if (id.includes('/services/agenticCopilot')) {
+              return 'chunk-ai-copilot';
+            }
+            if (
+              id.includes('/services/designAgentOrchestrator') ||
+              id.includes('/services/designCompositionEngine') ||
+              id.includes('/services/aiDesignDirector') ||
+              id.includes('/services/geminiService')
+            ) {
+              return 'chunk-ai-director';
+            }
+            return undefined;
           },
         },
         onwarn(warning, warn) {

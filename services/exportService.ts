@@ -2218,31 +2218,68 @@ export async function exportToPrintPDF(
     });
     return;
   } catch (workerErr) {
-    // Fallback to jsPDF export
+    // Fallback to jsPDF export using DOM-based PNG capture first, then SVG Blob fallback
     const { default: jsPDF } = await import('jspdf');
     const pdf = new jsPDF({
       orientation: width > height ? 'landscape' : 'portrait',
       unit: 'pt',
       format: [width, height],
     });
-    const svg = await exportToSVG(width, height, (options as any)?.backgroundColor || '#ffffff', layers);
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const img = new Image();
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-      await new Promise<void>((r, rej) => {
-        img.onload = () => {
-          ctx.drawImage(img, 0, 0);
-          r();
-        };
-        // Reject instead of silently resolving — otherwise a blank page is exported.
-        img.onerror = () => rej(new Error('PDF export failed: could not rasterize the design'));
+    const bgHex = (options as any)?.backgroundColor || '#ffffff';
+    let rasterAdded = false;
+
+    try {
+      const domBlob = await exportDesignToImage(layers, {
+        width,
+        height,
+        format: 'png',
+        quality: 0.95,
+        background: bgHex !== 'transparent',
+        backgroundColor: bgHex,
+        baseWidth: width,
+        baseHeight: height,
       });
-      const pngData = canvas.toDataURL('image/png');
-      pdf.addImage(pngData, 'PNG', 0, 0, width, height);
+      if (domBlob && domBlob.size > 0) {
+        const pngDataUrl = await new Promise<string>((res, rej) => {
+          const reader = new FileReader();
+          reader.onload = () => res(String(reader.result));
+          reader.onerror = () => rej(new Error('Failed to read PNG blob for PDF'));
+          reader.readAsDataURL(domBlob);
+        });
+        pdf.addImage(pngDataUrl, 'PNG', 0, 0, width, height);
+        rasterAdded = true;
+      }
+    } catch {
+      // Fall through to SVG Blob -> Canvas rasterization
+    }
+
+    if (!rasterAdded) {
+      const svg = await exportToSVG(width, height, bgHex, layers);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+        const svgUrl = URL.createObjectURL(svgBlob);
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.src = svgUrl;
+        try {
+          await new Promise<void>((r, rej) => {
+            img.onload = () => {
+              ctx.drawImage(img, 0, 0);
+              r();
+            };
+            // Reject instead of silently resolving — otherwise a blank page is exported.
+            img.onerror = () => rej(new Error('PDF export failed: could not rasterize the design'));
+          });
+        } finally {
+          URL.revokeObjectURL(svgUrl);
+        }
+        const pngData = canvas.toDataURL('image/png');
+        pdf.addImage(pngData, 'PNG', 0, 0, width, height);
+      }
     }
     const blob = pdf.output('blob');
     downloadBlob(blob, `${safeFilename}.pdf`);

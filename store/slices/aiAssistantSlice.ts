@@ -246,22 +246,42 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
     }));
 
     try {
-      // 🚀 AGENTIC ROUTING 🚀
-      // Route the natural language through the Agentic Copilot to execute state mutations
-      // 🛡️ User Protection: Group all AI actions into a single Undo block
+      // Capture pre-turn canvas state cleanly; ONLY push to Undo history if Copilot actually mutates canvas layers
+      const { agenticCopilot } = await import('../../services/agenticCopilot');
+      const targetPin = overridePin !== undefined ? overridePin : state.spatialPin;
+
+      const preSnapshot = {
+        artboards: JSON.parse(JSON.stringify(get().artboards || [])),
+        activeArtboardId: get().activeArtboardId,
+        canvasBackgroundColor: get().canvasBackgroundColor,
+        canvasFilters: get().canvasFilters ? { ...get().canvasFilters } : (undefined as any),
+        canvasSize: get().canvasSize ? { ...get().canvasSize } : undefined,
+        selectedLayerIds: [...(get().selectedLayerIds || [])],
+      };
+
       if (typeof state.beginBatch === 'function') {
         state.beginBatch();
       }
-      if (typeof state.saveToHistory === 'function') {
-        state.saveToHistory();
-      }
 
-      const targetPin = overridePin !== undefined ? overridePin : state.spatialPin;
-      const { agenticCopilot } = await import('../../services/agenticCopilot');
       const aiResult = await agenticCopilot.processCommandDetailed(message, targetPin);
 
-      if (typeof state.endBatch === 'function') {
-        state.endBatch();
+      // Discard batch depth without polluting Undo stack when zero mutations occurred
+      set({ __batchDepth: Math.max(0, (get().__batchDepth || 1) - 1), __hasPendingBatchChange: false });
+
+      if (aiResult.didMutate) {
+        set((s: any) => ({
+          past: [
+            ...(s.past || []).slice(-49),
+            { timestamp: Date.now(), type: 'snapshot' as const, state: preSnapshot },
+          ],
+          future: [],
+          __lastStateSnapshot: preSnapshot,
+          hasUnsavedChanges: true,
+        }));
+      }
+
+      if ((aiResult as any).error) {
+        set({ agentError: (aiResult as any).error } as any);
       }
 
       const aiMessage: ChatMessage = {
@@ -280,12 +300,14 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
         conversationHistory: [...(state.conversationHistory || []), aiMessage],
         isAnalyzing: false,
       }));
-    } catch (error) {
+    } catch (error: any) {
       log.error('[aiAssistantSlice] Error in Agentic Copilot:', error);
+      set({ __batchDepth: Math.max(0, (get().__batchDepth || 1) - 1), __hasPendingBatchChange: false });
+      const errMsg = error?.message || 'Copilot request failed';
       const errMessage: ChatMessage = {
         id: uuidv4(),
         role: 'assistant',
-        content: 'I could not complete that request. Try clarifying which layer or change you want.',
+        content: `I could not complete that request (${errMsg}). Try a direct command like changing font, color, or position.`,
         timestamp: Date.now(),
         didMutate: false,
         needsClarification: true,
@@ -294,6 +316,7 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
         conversation: [...(state.conversation || []), errMessage],
         conversationHistory: [...(state.conversationHistory || []), errMessage],
         isAnalyzing: false,
+        agentError: errMsg,
       }));
     }
   },

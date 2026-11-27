@@ -412,8 +412,8 @@ export const useFileHandler = () => {
       haptics.success();
     } catch (error) {
       log.error('[FileHandler] Export failed', error, { format, quality });
-      const msg = error instanceof Error ? error.message : 'Unknown error';
-      addToast(`Export failed: ${msg}. Try a different format or smaller canvas.`, 'error');
+      // Re-throw so ExportModal shows the single error toast and never fires a false "Exported as ..." success toast
+      throw error;
     } finally {
       setIsExporting(false);
     }

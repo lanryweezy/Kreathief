@@ -153,6 +153,16 @@ const App: React.FC = () => {
         const savedUser = await authService.getSession();
         if (!cancelled && savedUser) {
           setUser(savedUser);
+        } else if (
+          !cancelled &&
+          window.location.pathname === '/editor' &&
+          (new URLSearchParams(window.location.search).has('tool') ||
+            new URLSearchParams(window.location.search).get('guest') === '1')
+        ) {
+          const guestSession = await authService.signInAsGuest();
+          if (!cancelled && guestSession.user) {
+            setUser({ ...guestSession.user, isGuest: true });
+          }
         }
 
         // Restore unsaved session mirror if landing on /editor
@@ -428,6 +438,14 @@ const App: React.FC = () => {
           />
           <Route
             path="/tools/:slug"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <FeatureLandingPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/for/:slug"
             element={
               <Suspense fallback={<LoadingFallback />}>
                 <FeatureLandingPage />

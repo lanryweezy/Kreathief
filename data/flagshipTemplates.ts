@@ -1,6 +1,7 @@
 import { CanvasSize } from '../types';
 import type { StarterTemplate, TemplateState } from './templates';
 import { PREMIUM_GRAPHIC_PACKS } from '../constants/premiumGraphicPacks';
+import { FRAME_LIBRARY } from '../constants/frameLibrary';
 import {
   FLUENT_3D_CATALOG,
   PROMO_BADGE_PALETTES,
@@ -162,6 +163,45 @@ function rectLayer(
   };
 }
 
+function photoFrameLayer(
+  id: string,
+  name: string,
+  frameId: string,
+  photoSrc: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  extra: Record<string, any> = {}
+) {
+  const frame = FRAME_LIBRARY.find((f) => f.id === frameId) || FRAME_LIBRARY[0];
+  return {
+    id,
+    type: 'path',
+    name,
+    isFrame: true,
+    pathData: frame.pathData,
+    viewBox: frame.viewBox,
+    x,
+    y,
+    width,
+    height,
+    color: '#18181b',
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    visible: true,
+    imageFill: {
+      src: photoSrc,
+      fit: 'cover',
+      offsetX: 0,
+      offsetY: 0,
+      scale: 1,
+    },
+    ...extra,
+  };
+}
+
 /**
  * 12 Flagship Agency-Grade Studio Templates
  * Built with Liquid Chrome, Bubble 3D Text, Thermal Heatmaps, 118 Fluent 3D Vault renders,
@@ -204,6 +244,17 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
         {
           opacity: 0.25,
         }
+      ),
+      photoFrameLayer(
+        'fl1_photo_frame',
+        'Editorial Streetwear Photo Frame',
+        'frame-torn-paper',
+        '/styles/acid_streetwear.jpg',
+        160,
+        540,
+        760,
+        490,
+        { opacity: 0.85 }
       ),
       imgLayer(
         'fl1_world',
@@ -269,6 +320,17 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
         opacity: 0.65,
         blendMode: 'screen',
       }),
+      photoFrameLayer(
+        'fl2_cloud_photo',
+        'Y2K Puffy Cloud Photo Frame',
+        'frame-puffy-cloud',
+        '/styles/barbiecore.jpg',
+        180,
+        90,
+        720,
+        440,
+        { opacity: 0.82 }
+      ),
       imgLayer('fl2_disco', '3D Disco Ball', fluent3dUrl('f3d-mirror-ball'), 350, 70, 380, 380),
       imgLayer(
         'fl2_sparks',
@@ -328,17 +390,18 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
     description: '1-Click Thermal Heatmap effect, Sci-Fi HUD reticle, Archive stamp & 35mm dust scan.',
     size: { width: 1080, height: 1080, name: 'Album Cover' },
     state: singleArtboardState({ width: 1080, height: 1080, name: 'Album Cover' }, '#050508', [
-      imgLayer(
-        'fl3_fluid',
-        'Thermal Fluid Core',
-        fullBleedTextureUrl('acrylicMarbleSwirl', 1080, 1080),
-        90,
-        90,
-        900,
-        900,
+      photoFrameLayer(
+        'fl3_tribal_photo',
+        'Thermal Cyber Photo Frame',
+        'frame-tribal-shield',
+        '/styles/cyber_y2k.jpg',
+        170,
+        110,
+        740,
+        740,
         {
           surfaceEffect: { enabled: true, preset: 'thermal-heatmap', intensity: 1.1 },
-          opacity: 0.92,
+          opacity: 0.94,
         }
       ),
       imgLayer('fl3_hud', 'Sci-Fi HUD Reticle', packAssetUrl('scifi-hud-collage', 'sh-hud-reticle'), 50, 50, 980, 630, {
@@ -646,12 +709,16 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
         fontWeight: '700',
         letterSpacing: 5,
       }),
-      rectLayer('fl7_arch_bg', 'Arch Frame Backdrop', 210, 410, 660, 720, '#18181b', {
-        cornerRadius: 330,
-      }),
-      imgLayer('fl7_gem', '3D Diamond Gem', fluent3dUrl('f3d-gem-stone'), 330, 560, 420, 420, {
-        surfaceEffect: { enabled: true, preset: 'rose-chrome', intensity: 1.1 },
-      }),
+      photoFrameLayer(
+        'fl7_arch_photo',
+        'Editorial Arch Photo Frame',
+        'frame-retro-arch',
+        '/styles/chrome_editorial.jpg',
+        190,
+        400,
+        700,
+        730
+      ),
       imgLayer(
         'fl7_star',
         'Faceted Diamond Star',
@@ -817,7 +884,18 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
       }),
       imgLayer('fl11_live', 'Live Status Pill', packAssetUrl('ui-saas-cards', 'ui-live-pill'), 70, 64, 210, 80),
       imgLayer('fl11_ver', 'Verified Check', packAssetUrl('ui-saas-cards', 'ui-verified-seal'), 900, 64, 104, 104),
-      imgLayer('fl11_mic', '3D Studio Mic', fluent3dUrl('f3d-microphone'), 330, 120, 420, 420),
+      photoFrameLayer(
+        'fl11_photo_frame',
+        'Studio Guest Photo Frame',
+        'frame-torn-paper',
+        '/styles/neon_noir.jpg',
+        260,
+        130,
+        560,
+        410,
+        { opacity: 0.9 }
+      ),
+      imgLayer('fl11_mic', '3D Studio Mic', fluent3dUrl('f3d-microphone'), 690, 290, 240, 240),
       txtLayer('fl11_ep', 'Episode Number', 'EPISODE 42  //  NEW RELEASE', 70, 565, 940, 26, '#c084fc', {
         textAlign: 'center',
         fontWeight: '800',

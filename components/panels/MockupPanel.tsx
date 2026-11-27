@@ -1512,6 +1512,33 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
           )}
           {isGeneratingPack ? 'Generating Pack...' : 'Social Pack (3 slides)'}
         </button>
+        <button
+          type="button"
+          disabled={isGenerating || !(aiSceneResult || generatedPreview)}
+          onClick={async () => {
+            const src = aiSceneResult || generatedPreview;
+            if (!src) {
+              return;
+            }
+            try {
+              addToast('Rendering 5s 3D Turntable video...', 'info');
+              const [{ export3DMockupTurntableVideo }, { downloadBlob }] = await Promise.all([
+                import('../../services/videoExportService'),
+                import('../../services/exportService'),
+              ]);
+              const blob = await export3DMockupTurntableVideo(src, { durationSeconds: 5, fps: 30 });
+              const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+              downloadBlob(blob, `${currentMockup?.id || 'product'}_3d_turntable.${ext}`);
+              addToast(`Exported 5s 3D Turntable (${ext.toUpperCase()})!`, 'success');
+            } catch (err: any) {
+              addToast(err?.message || '3D Turntable export failed', 'error');
+            }
+          }}
+          className="w-full py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 hover:text-white border border-emerald-500/30 rounded text-xs font-bold transition-all flex items-center justify-center gap-2 disabled:opacity-40"
+        >
+          <Icons.Film className="w-3.5 h-3.5" />
+          Export 5s 3D Turntable MP4
+        </button>
       </div>
 
       {showModal && previewImage && <MockupModal designImage={previewImage} onClose={() => setShowModal(false)} />}

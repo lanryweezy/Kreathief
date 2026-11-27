@@ -180,6 +180,7 @@ export const callBackendGeminiAPI = async (payload: any) => {
             reqBody.response_format = { type: 'json_object' };
           }
 
+          const callStartedAt = Date.now();
           const response = await authFetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -188,9 +189,25 @@ export const callBackendGeminiAPI = async (payload: any) => {
           });
 
           clearTimeout(timeoutId);
+          const callLatencyMs = Date.now() - callStartedAt;
 
           if (response.ok) {
             const data = await response.json();
+            import('./unitEconomicsTelemetry')
+              .then(({ unitEconomicsTelemetry }) => {
+                const tokens = Number(data?.usage?.total_tokens || 1200);
+                const estUsd = targetModel.includes('pro') ? tokens * 0.000004 : tokens * 0.0000006;
+                unitEconomicsTelemetry.recordProviderCall({
+                  projectId: 'active',
+                  provider: 'openrouter',
+                  model: targetModel,
+                  estimatedUsd: Number(estUsd.toFixed(6)),
+                  latencyMs: callLatencyMs,
+                  retried: false,
+                  succeeded: true,
+                });
+              })
+              .catch(() => {});
             // Normalize OpenRouter response to match the shape callers expect
             let text = data.choices?.[0]?.message?.content ?? data.text ?? '';
 
