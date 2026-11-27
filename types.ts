@@ -714,6 +714,19 @@ export interface DesignTheme {
   bodyFont: string;
 }
 
+export interface BrandProductCutout {
+  id: string;
+  name: string;
+  src: string;
+  category?: string;
+}
+
+export interface BrandLogoSafeZone {
+  corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+  paddingPx: number;
+  maxWidthRatio: number;
+}
+
 export interface BrandKit {
   id: string;
   name: string;
@@ -725,6 +738,12 @@ export interface BrandKit {
   category?: 'Fortune 50' | 'Top Startups' | 'Streetwear & Luxury' | 'Custom' | string;
   domain?: string;
   isDefault?: boolean;
+  /** Design-System Brand Kit Lock-In Fields */
+  brandVoice?: string;
+  forbiddenWords?: string[];
+  forbiddenColors?: string[];
+  productCutouts?: BrandProductCutout[];
+  logoSafeZone?: BrandLogoSafeZone;
 }
 
 /**

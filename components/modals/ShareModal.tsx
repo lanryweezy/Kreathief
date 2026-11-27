@@ -192,6 +192,32 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
                 </Button>
               </div>
             )}
+
+            {shareLink && (
+              <div className="mt-3 p-3 rounded-xl bg-cyan-500/10 border border-cyan-400/25 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold text-cyan-100">Client Review Link (No Login Required)</p>
+                  <p className="text-[11px] text-gray-400">
+                    Clients can pin feedback directly on the poster for 1-click AI resolution.
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={async () => {
+                    const separator = shareLink.includes('?') ? '&' : '?';
+                    const reviewUrl = `${shareLink}${separator}review=1&mode=comment`;
+                    try {
+                      await navigator.clipboard.writeText(reviewUrl);
+                      addToast('Client Review Link copied to clipboard.', 'success');
+                    } catch {
+                      addToast('Could not copy review link.', 'error');
+                    }
+                  }}
+                >
+                  Copy Review Link
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Invite by email */}

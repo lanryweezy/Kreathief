@@ -554,7 +554,9 @@ export function createUnifiedAISlice(
       }
 
       state.saveToHistory?.();
-      const result = multiplyHeroToOmnichannelCampaign(activeArtboard);
+      const activeBrandKit =
+        (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0] || null;
+      const result = multiplyHeroToOmnichannelCampaign(activeArtboard, activeBrandKit);
       const existingIds = new Set((state.artboards || []).map((a: any) => a.id));
       const newArtboards = result.artboards.filter((a) => !existingIds.has(a.id));
 

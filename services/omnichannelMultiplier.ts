@@ -10,8 +10,9 @@
  */
 
 import { v4 as uuidv4 } from 'uuid';
-import type { Artboard, Layer, TextLayer } from '../types';
+import type { Artboard, BrandKit, Layer, TextLayer } from '../types';
 import { classifyLayerRole } from './smartResizeEngine';
+import { enforceBrandKitGuardrails } from './brandGuardrailsEngine';
 
 export interface CampaignMultiplierResult {
   artboards: Artboard[];
@@ -126,7 +127,10 @@ function buildCarouselSlide(hero: Artboard, slideNum: 1 | 2 | 3, offsetX: number
 /**
  * Multiplies one approved hero artboard into a 6-artboard omnichannel campaign pack.
  */
-export function multiplyHeroToOmnichannelCampaign(hero: Artboard): CampaignMultiplierResult {
+export function multiplyHeroToOmnichannelCampaign(
+  hero: Artboard,
+  brandKit?: BrandKit | null
+): CampaignMultiplierResult {
   const t0 = performance.now();
   const srcW = hero.width || 1080;
   const srcH = hero.height || 1350;
@@ -190,7 +194,10 @@ export function multiplyHeroToOmnichannelCampaign(hero: Artboard): CampaignMulti
     layers: printLayers,
   };
 
-  const artboards = [slide1, slide2, slide3, reelBoard, ytBoard, printBoard];
+  const rawArtboards = [slide1, slide2, slide3, reelBoard, ytBoard, printBoard];
+  const artboards = brandKit
+    ? rawArtboards.map((ab) => enforceBrandKitGuardrails(ab, brandKit).artboard)
+    : rawArtboards;
 
   return {
     artboards,

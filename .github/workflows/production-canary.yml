@@ -1,0 +1,41 @@
+name: Production E2E Canary
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      canary_url:
+        description: 'Target URL to verify'
+        required: false
+        default: 'https://kreathief.com'
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run Production Canary E2E Suite
+        env:
+          CANARY_URL: ${{ github.event.inputs.canary_url || 'https://kreathief.com' }}
+        run: pnpm exec playwright test tests/e2e/production_canary.spec.ts --project=chromium --reporter=list
