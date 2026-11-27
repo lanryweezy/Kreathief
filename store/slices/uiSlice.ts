@@ -30,6 +30,7 @@ export interface UISlice {
   uploads: string[];
   history: GeneratedImage[];
   showShareModal: boolean;
+  showReviewPanel: boolean;
   showFeedbackModal: boolean;
   showProfileModal: boolean;
   showPricingModal: boolean;
@@ -96,6 +97,7 @@ export interface UISlice {
   clearGuides: () => void;
   setShowShortcuts: (show: boolean) => void;
   setShowShareModal: (show: boolean) => void;
+  setShowReviewPanel: (show: boolean) => void;
   setShowFeedbackModal: (show: boolean) => void;
   setShowProfileModal: (show: boolean) => void;
   setShowPricingModal: (show: boolean) => void;
@@ -164,6 +166,7 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
   uploads: [],
   history: [],
   showShareModal: false,
+  showReviewPanel: false,
   showFeedbackModal: false,
   showProfileModal: false,
   showPricingModal: false,
@@ -298,6 +301,7 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
   clearGuides: () => set({ guides: [] }),
   setShowShortcuts: (show) => set({ showShortcuts: show }),
   setShowShareModal: (show) => set({ showShareModal: show }),
+  setShowReviewPanel: (show) => set({ showReviewPanel: show }),
   setShowFeedbackModal: (show) => set({ showFeedbackModal: show }),
   setShowProfileModal: (show) => set({ showProfileModal: show }),
   setShowPricingModal: (showPricingModal) => set({ showPricingModal }),

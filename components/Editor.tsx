@@ -21,6 +21,9 @@ import { generateShareLink } from '../utils/shareUtils';
 import { storageService } from '../services/storageService';
 const ExportModal = React.lazy(() => import('./modals/ExportModal').then((m) => ({ default: m.ExportModal })));
 const ShareModal = React.lazy(() => import('./modals/ShareModal').then((m) => ({ default: m.ShareModal })));
+const ReviewCommentsPanel = React.lazy(() =>
+  import('./panels/ReviewCommentsPanel').then((m) => ({ default: m.ReviewCommentsPanel }))
+);
 const MockupPanel = React.lazy(() => import('./panels/MockupPanel').then((m) => ({ default: m.MockupPanel })));
 const ComponentPropertiesPanel = React.lazy(() =>
   import('./panels/ComponentPropertiesPanel').then((m) => ({ default: m.ComponentPropertiesPanel }))
@@ -68,6 +71,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     projectId,
     projectTitle,
     showShareModal,
+    showReviewPanel,
     rawArtboards,
     showAIOverlay,
     aiTab,
@@ -86,6 +90,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
       projectId: state.projectId,
       projectTitle: state.projectTitle,
       showShareModal: state.showShareModal,
+      showReviewPanel: state.showReviewPanel,
       rawArtboards: state.artboards,
       showAIOverlay: state.showAIOverlay,
       aiTab: state.aiOverlayTab,
@@ -227,6 +232,10 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
           useStore.getState().initializeProject(project);
         }
       });
+    }
+
+    if (params.get('review') === '1' || params.get('mode')?.toLowerCase() === 'comment') {
+      useStore.getState().setShowReviewPanel(true);
     }
 
     const tool = params.get('tool')?.toLowerCase();
@@ -681,6 +690,12 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               </React.Suspense>
             </div>
           </div>
+        )}
+
+        {showReviewPanel && (
+          <React.Suspense fallback={null}>
+            <ReviewCommentsPanel projectId={projectId} onClose={() => useStore.getState().setShowReviewPanel(false)} />
+          </React.Suspense>
         )}
       </div>
 

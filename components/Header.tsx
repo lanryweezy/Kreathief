@@ -65,6 +65,8 @@ export const Header: React.FC<HeaderProps> = ({
 
   const showPricingModal = useStore((state) => (state as any).showPricingModal);
   const setShowPricingModal = useStore((state) => (state as any).setShowPricingModal);
+  const showReviewPanel = useStore((state) => state.showReviewPanel);
+  const setShowReviewPanel = useStore((state) => state.setShowReviewPanel);
   const credits = useStore((state) => (state as any).credits ?? 50);
 
   const { past, future, isSaving, lastSaved, hasUnsavedChanges, projectTitle, showAIOverlay, aiTab } = useStore(
@@ -260,6 +262,17 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Show keyboard shortcuts"
           >
             <Icons.Help className="w-4 h-4" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setShowReviewPanel(!showReviewPanel)}
+            className={showReviewPanel ? 'text-cyan-300 bg-cyan-500/15' : 'hover:text-cyan-300 transition-colors'}
+            title="Client Review & AI Comments"
+            aria-label="Toggle client review panel"
+          >
+            <Icons.MessageSquare className="w-4 h-4" />
           </Button>
 
           <Button

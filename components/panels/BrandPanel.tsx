@@ -3,6 +3,7 @@ import { BrandKit } from '../../types';
 import { Icons, FONT_FAMILIES } from '../../constants';
 import * as photoService from '../../services/photoService';
 import { fetchBrandKitFromDomain, getLogoUrl } from '../../services/logoDevService';
+import { auditArtboardAgainstBrandKit, enforceBrandKitGuardrails } from '../../services/brandGuardrailsEngine';
 
 import { useStore } from '../../store/useStore';
 import { getErrorDetails } from '../../utils/errorMessages';
@@ -23,8 +24,12 @@ export const BrandPanel = () => {
     setActiveBrandKit,
     addBrandKit: onAddBrandKit,
     deleteBrandKit: onDeleteBrandKit,
+    updateBrandKit: onUpdateBrandKit,
     applyBrandColors: onApplyBrandColors,
     applyBrandFonts: onApplyBrandFonts,
+    artboards,
+    activeArtboardId,
+    saveToHistory,
     addLayer,
     updateLayer,
     selectedLayerIds,
@@ -37,8 +42,12 @@ export const BrandPanel = () => {
       setActiveBrandKit: state.setActiveBrandKit,
       addBrandKit: state.addBrandKit,
       deleteBrandKit: state.deleteBrandKit,
+      updateBrandKit: state.updateBrandKit,
       applyBrandColors: state.applyBrandColors,
       applyBrandFonts: state.applyBrandFonts,
+      artboards: state.artboards,
+      activeArtboardId: state.activeArtboardId,
+      saveToHistory: state.saveToHistory,
       addLayer: state.addLayer,
       updateLayer: state.updateLayer,
       selectedLayerIds: state.selectedLayerIds,
@@ -46,6 +55,8 @@ export const BrandPanel = () => {
       addToast: state.addToast,
     }))
   );
+
+  const activeKit = brandKits.find((k) => k.id === activeBrandKitId) || brandKits[0] || null;
 
   const [domainInput, setDomainInput] = useState('');
   const [isFetchingDomain, setIsFetchingDomain] = useState(false);
@@ -840,6 +851,188 @@ export const BrandPanel = () => {
                   )}
                 </div>
               ))
+          )}
+
+          {/* Design-System Guardrails & Product Cutout Vault for active Brand Kit */}
+          {activeKit && (
+            <div
+              data-testid="brand-guardrails-section"
+              className="mt-4 p-3 rounded-2xl bg-surface-dark-3 border border-white/10 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-white">
+                    Design-System Guardrails
+                  </h4>
+                  <p className="text-[10px] text-gray-400">Active kit: {activeKit.name}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const activeBoard = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
+                    if (!activeBoard) {
+                      addToast?.('No active artboard to audit.', 'warning');
+                      return;
+                    }
+                    const preAudit = auditArtboardAgainstBrandKit(activeBoard, activeKit);
+                    if (preAudit.passed) {
+                      addToast?.('Artboard passes all Brand Kit guardrails (100/100).', 'success');
+                      return;
+                    }
+                    const { artboard: repaired, violations } = enforceBrandKitGuardrails(activeBoard, activeKit);
+                    saveToHistory?.();
+                    useStore.setState({
+                      artboards: artboards.map((b) => (b.id === activeBoard.id ? repaired : b)),
+                    });
+                    const autoCount = violations.filter((v) => v.autoRepaired).length;
+                    const manualCount = violations.length - autoCount;
+                    addToast?.(
+                      `Guardrails applied: ${autoCount} auto-repaired${manualCount > 0 ? `, ${manualCount} copy rule warning(s)` : ''}.`,
+                      manualCount > 0 ? 'warning' : 'success'
+                    );
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/30 text-[10px] font-semibold text-cyan-100 transition-colors"
+                >
+                  Enforce Guardrails
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <div>
+                  <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Brand Voice</label>
+                  <input
+                    type="text"
+                    value={activeKit.brandVoice || ''}
+                    onChange={(e) => onUpdateBrandKit(activeKit.id, { brandVoice: e.target.value })}
+                    placeholder="e.g. Minimalist editorial luxury, concise headlines"
+                    className="w-full bg-surface-dark-4 border border-gray-700 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none focus:border-cyan-400/50"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">
+                    Forbidden Words (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={(activeKit.forbiddenWords || []).join(', ')}
+                    onChange={(e) =>
+                      onUpdateBrandKit(activeKit.id, {
+                        forbiddenWords: e.target.value
+                          .split(',')
+                          .map((w) => w.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                    placeholder="cheap, discount, clearance"
+                    className="w-full bg-surface-dark-4 border border-gray-700 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none focus:border-cyan-400/50"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Forbidden Colors</label>
+                    <input
+                      type="text"
+                      value={(activeKit.forbiddenColors || []).join(', ')}
+                      onChange={(e) =>
+                        onUpdateBrandKit(activeKit.id, {
+                          forbiddenColors: e.target.value
+                            .split(',')
+                            .map((c) => c.trim())
+                            .filter(Boolean),
+                        })
+                      }
+                      placeholder="#00ff00, #ff00ff"
+                      className="w-full bg-surface-dark-4 border border-gray-700 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none focus:border-cyan-400/50 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">
+                      Locked Logo Safe Zone
+                    </label>
+                    <select
+                      aria-label="Locked logo safe zone corner"
+                      value={activeKit.logoSafeZone?.corner || ''}
+                      onChange={(e) => {
+                        const corner = e.target.value as '' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+                        onUpdateBrandKit(activeKit.id, {
+                          logoSafeZone: corner ? { corner, paddingPx: 32, maxWidthRatio: 0.2 } : undefined,
+                        });
+                      }}
+                      className="w-full bg-surface-dark-4 border border-gray-700 rounded-xl px-2 py-1.5 text-xs text-white outline-none focus:border-cyan-400/50"
+                    >
+                      <option value="">None</option>
+                      <option value="top-left">Top Left</option>
+                      <option value="top-right">Top Right</option>
+                      <option value="bottom-left">Bottom Left</option>
+                      <option value="bottom-right">Bottom Right</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Product Cutout Vault */}
+              <div className="pt-2 border-t border-white/10 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold text-gray-400 uppercase">
+                    Product Cutout Vault ({activeKit.productCutouts?.length || 0})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const activeBoard = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
+                      const selectedImg = activeBoard?.layers.find(
+                        (l) => selectedLayerIds.includes(l.id) && l.type === 'image' && (l as any).src
+                      ) as any;
+                      if (!selectedImg) {
+                        addToast?.('Select a product/cutout image layer on canvas first.', 'warning');
+                        return;
+                      }
+                      const nextCutouts = [
+                        ...(activeKit.productCutouts || []),
+                        {
+                          id: `cut_${Date.now()}`,
+                          name: selectedImg.name || 'Product Cutout',
+                          src: selectedImg.src,
+                        },
+                      ];
+                      onUpdateBrandKit(activeKit.id, { productCutouts: nextCutouts });
+                      addToast?.(`Saved "${selectedImg.name || 'Product Cutout'}" to Brand Vault.`, 'success');
+                    }}
+                    className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-gray-200 transition-colors"
+                  >
+                    Save Selected Image
+                  </button>
+                </div>
+
+                {activeKit.productCutouts && activeKit.productCutouts.length > 0 ? (
+                  <div className="grid grid-cols-3 gap-2">
+                    {activeKit.productCutouts.map((cutout) => (
+                      <button
+                        key={cutout.id}
+                        type="button"
+                        onClick={() => onAddLogoToCanvas(cutout.src)}
+                        className="group rounded-lg border border-white/10 bg-black/30 p-1.5 hover:border-cyan-400/50 transition-colors flex flex-col items-center gap-1"
+                        title={`Insert ${cutout.name}`}
+                      >
+                        <img
+                          src={cutout.src}
+                          alt={cutout.name}
+                          className="w-full h-12 object-contain pointer-events-none"
+                        />
+                        <span className="text-[9px] text-gray-300 truncate w-full text-center">{cutout.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-gray-500">
+                    Select any RGBA cutout or product photo on canvas and click Save Selected Image.
+                  </p>
+                )}
+              </div>
+            </div>
           )}
         </div>
       </div>

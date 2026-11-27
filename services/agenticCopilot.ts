@@ -4,6 +4,7 @@ import { callBackendGeminiAPI } from './geminiService';
 import { SpatialPin } from './spatialContextEngine';
 import { generateLayerId } from '../utils/layers/layerUtils';
 import { lintArtboardDesign, lintCanvasMutations } from './canvasDesignLinter';
+import { formatBrandKitPromptDigest } from './brandGuardrailsEngine';
 import { safeParseJSON } from '../utils/errorHandling';
 import { SchemaType } from '@google/generative-ai';
 import { ChatQuickReply } from '../types';
@@ -150,11 +151,16 @@ LIVING PROJECT BRIEF MEMORY (Persistently tracked across turns — ALWAYS respec
 `
       : '';
 
+    const curState = useStore.getState();
+    const activeKit =
+      (curState.brandKits || []).find((b: any) => b.id === curState.activeBrandKitId) || curState.brandKits?.[0];
+    const brandGuardrailsSection = activeKit ? `\n${formatBrandKitPromptDigest(activeKit)}\n` : '';
+
     const systemPrompt = `You are the Kreathief Agentic Copilot. You have full control over the user's design canvas.
 You can read the current canvas state below and dispatch JSON function calls to modify it.
 
 ${context}
-${briefMemorySection}
+${briefMemorySection}${brandGuardrailsSection}
 
 You must respond with a strict JSON object containing an "actions" array, followed by a conversational "response".
 IMPORTANT: If the user's request is ambiguous (e.g. multiple layers could match and none is selected, or a key value like color/text/subject is missing), DO NOT GUESS. Instead, return "actions": [], set "needsClarification": true, ask one short specific question in "response", and provide 2-4 helpful "quickReplies" options ({ "label": string, "prompt": string }) the user can click to answer.
