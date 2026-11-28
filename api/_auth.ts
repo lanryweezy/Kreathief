@@ -1,9 +1,16 @@
-import { jwtVerify } from 'jose';
+import { createRemoteJWKSet, decodeProtectedHeader, jwtVerify } from 'jose';
 
-const jwtSecretRaw = process.env.SUPABASE_JWT_SECRET;
+const rawSupabaseUrl = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+const jwtSecretRaw = (process.env.SUPABASE_JWT_SECRET || '').trim();
 const SUPABASE_JWT_SECRET = jwtSecretRaw ? new TextEncoder().encode(jwtSecretRaw) : null;
-if (!SUPABASE_JWT_SECRET) {
-  console.error('[Auth] SUPABASE_JWT_SECRET is not set — all JWT verification will fail closed');
+const SUPABASE_JWKS = rawSupabaseUrl
+  ? createRemoteJWKSet(new URL(`${rawSupabaseUrl}/auth/v1/.well-known/jwks.json`))
+  : null;
+
+if (!SUPABASE_JWKS && !SUPABASE_JWT_SECRET) {
+  console.error(
+    '[Auth] Neither SUPABASE_URL (JWKS) nor SUPABASE_JWT_SECRET is set — JWT verification will fail closed'
+  );
 }
 
 interface AuthUser {
@@ -45,7 +52,7 @@ export async function requireAuth(request: Request | any): Promise<AuthUser> {
     });
   }
 
-  if (!SUPABASE_JWT_SECRET) {
+  if (!SUPABASE_JWKS && !SUPABASE_JWT_SECRET) {
     throw new Response(JSON.stringify({ error: 'Authentication service misconfigured' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
@@ -53,15 +60,16 @@ export async function requireAuth(request: Request | any): Promise<AuthUser> {
   }
 
   try {
-    const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-    const allowedIssuers = supabaseUrl
-      ? [supabaseUrl.replace(/\/$/, ''), `${supabaseUrl.replace(/\/$/, '')}/auth/v1`]
-      : undefined;
+    const allowedIssuers = rawSupabaseUrl ? [rawSupabaseUrl, `${rawSupabaseUrl}/auth/v1`] : undefined;
+    const header = decodeProtectedHeader(token);
+    const verifyOpts = allowedIssuers ? { issuer: allowedIssuers } : {};
 
-    const { payload } = await jwtVerify(token, SUPABASE_JWT_SECRET, {
-      algorithms: ['HS256'],
-      ...(allowedIssuers ? { issuer: allowedIssuers } : {}),
-    });
+    const { payload } =
+      header.alg === 'HS256' && SUPABASE_JWT_SECRET
+        ? await jwtVerify(token, SUPABASE_JWT_SECRET, { algorithms: ['HS256'], ...verifyOpts })
+        : SUPABASE_JWKS
+          ? await jwtVerify(token, SUPABASE_JWKS, { algorithms: ['ES256', 'RS256'], ...verifyOpts })
+          : await jwtVerify(token, SUPABASE_JWT_SECRET!, { algorithms: ['HS256'], ...verifyOpts });
 
     return {
       id: payload.sub!,
