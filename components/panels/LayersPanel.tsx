@@ -99,7 +99,7 @@ const LayerItem = React.memo(
       if (layer.type === 'text') {
         return (
           <div className="w-full h-full flex items-center justify-center bg-surface-dark-2 p-0.5 overflow-hidden">
-            <span className="text-[10px] font-bold" style={{ color: (layer as TextLayer).color }}>
+            <span className="text-micro font-bold" style={{ color: (layer as TextLayer).color }}>
               T
             </span>
           </div>
@@ -218,7 +218,7 @@ const LayerItem = React.memo(
             {remoteLock && (
               <span
                 data-testid="layer-remote-lock-badge"
-                className="px-1.5 py-0.5 rounded text-[9px] font-bold text-white flex items-center gap-1 shrink-0"
+                className="px-1.5 py-0.5 rounded text-micro font-bold text-white flex items-center gap-1 shrink-0"
                 style={{ backgroundColor: remoteLock.color }}
                 title={`Locked by ${remoteLock.userName} (${remoteLock.action})`}
               >
@@ -271,7 +271,7 @@ const LayerItem = React.memo(
             <div className="space-y-1.5">
               <label
                 htmlFor={`rename-${layer.id}`}
-                className="text-gray-500 uppercase font-black tracking-widest text-[9px]"
+                className="text-gray-500 uppercase font-black tracking-widest text-micro"
               >
                 Layer Name
               </label>
@@ -288,7 +288,7 @@ const LayerItem = React.memo(
               <div className="space-y-2">
                 <label
                   htmlFor={`opacity-${layer.id}`}
-                  className="text-gray-500 uppercase font-black tracking-widest text-[9px]"
+                  className="text-gray-500 uppercase font-black tracking-widest text-micro"
                 >
                   Opacity {Math.round(layer.opacity * 100)}%
                 </label>
@@ -304,17 +304,17 @@ const LayerItem = React.memo(
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-gray-500 uppercase font-black tracking-widest text-[9px]">Masking</label>
+                <label className="text-gray-500 uppercase font-black tracking-widest text-micro">Masking</label>
                 <button
                   onClick={() => onUpdate({ isMasking: !layer.isMasking, clippingMaskType: 'clipping' })}
-                  className={`w-full py-1.5 rounded-lg border text-[10px] font-bold uppercase transition-all ${layer.isMasking ? 'bg-brand-600 border-brand-600 text-white shadow-lg' : 'border-white/10 text-gray-400 hover:border-white/20'}`}
+                  className={`w-full py-1.5 rounded-lg border text-micro font-bold uppercase transition-all ${layer.isMasking ? 'bg-brand-600 border-brand-600 text-white shadow-lg' : 'border-white/10 text-gray-400 hover:border-white/20'}`}
                 >
                   {layer.isMasking ? 'Masking Active' : 'Use as Mask'}
                 </button>
               </div>
             </div>
             <div className="flex justify-between items-center pt-3 border-t border-white/5">
-              <span className="text-gray-600 text-[9px] uppercase font-bold">
+              <span className="text-gray-600 text-micro uppercase font-bold">
                 Layer ID: {layer.id.substring(0, 8)}...
               </span>
               <button
@@ -504,14 +504,14 @@ export const LayersPanel = () => {
                     layers.forEach((l) => deleteLayer(l.id));
                     setConfirmClear(false);
                   }}
-                  className="px-2 py-1 text-[10px] font-semibold bg-red-500/20 text-red-400 hover:bg-red-500/30 rounded-md transition-colors"
+                  className="px-2 py-1 text-micro font-semibold bg-red-500/20 text-red-400 hover:bg-red-500/30 rounded-md transition-colors"
                 >
                   Clear all
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClear(false)}
-                  className="px-1.5 py-1 text-[10px] text-gray-400 hover:text-white rounded-md transition-colors"
+                  className="px-1.5 py-1 text-micro text-gray-400 hover:text-white rounded-md transition-colors"
                 >
                   Cancel
                 </button>
@@ -573,14 +573,14 @@ export const LayersPanel = () => {
           <div className="flex gap-1 mt-2">
             <button
               onClick={() => setShowOverlapping(false)}
-              className={`flex-1 py-1 rounded-md text-[10px] font-bold transition-all ${!showOverlapping ? 'bg-brand-600 text-white' : 'bg-surface-dark-3 text-gray-500 hover:text-gray-300'}`}
+              className={`flex-1 py-1 rounded-md text-micro font-bold transition-all ${!showOverlapping ? 'bg-brand-600 text-white' : 'bg-surface-dark-3 text-gray-500 hover:text-gray-300'}`}
             >
               All ({layers.length})
             </button>
             <button
               onClick={() => setShowOverlapping(true)}
               title="Show only layers that overlap with the selected layer"
-              className={`flex-1 py-1 rounded-md text-[10px] font-bold transition-all ${showOverlapping ? 'bg-brand-600 text-white' : 'bg-surface-dark-3 text-gray-500 hover:text-gray-300'}`}
+              className={`flex-1 py-1 rounded-md text-micro font-bold transition-all ${showOverlapping ? 'bg-brand-600 text-white' : 'bg-surface-dark-3 text-gray-500 hover:text-gray-300'}`}
             >
               Overlapping{showOverlapping && selectedLayerIds.length > 0 ? ` (${filteredLayers.length})` : ''}
             </button>
@@ -601,14 +601,12 @@ export const LayersPanel = () => {
                   <Icons.Layers className="w-7 h-7 text-gray-600" />
                 </div>
                 <h4 className="text-xs font-bold text-gray-400 mb-1">No Layers Yet</h4>
-                <p className="text-[10px] text-gray-500 max-w-[180px]">
-                  Add text, shapes, or images to start creating.
-                </p>
+                <p className="text-micro text-gray-500 max-w-[180px]">Add text, shapes, or images to start creating.</p>
               </div>
             ) : filteredLayers.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 px-4 text-center">
                 <Icons.Search className="w-6 h-6 text-gray-600 mb-2" />
-                <p className="text-[10px] text-gray-500">No layers match “{layerSearch}”</p>
+                <p className="text-micro text-gray-500">No layers match “{layerSearch}”</p>
               </div>
             ) : (
               filteredLayers.map((layer, index) => (
@@ -640,7 +638,7 @@ export const LayersPanel = () => {
                       reorderLayer(selectedLayerIds[0], idx + 1);
                     }
                   }}
-                  className="flex items-center gap-1 px-3 py-1.5 text-[10px] font-bold text-gray-400 hover:text-white bg-surface-dark-3 hover:bg-surface-dark-4 border border-gray-700 rounded-lg transition-all"
+                  className="flex items-center gap-1 px-3 py-1.5 text-micro font-bold text-gray-400 hover:text-white bg-surface-dark-3 hover:bg-surface-dark-4 border border-gray-700 rounded-lg transition-all"
                   title="Move layer up"
                 >
                   <Icons.ArrowUp className="w-3 h-3" />
@@ -653,7 +651,7 @@ export const LayersPanel = () => {
                       reorderLayer(selectedLayerIds[0], idx - 1);
                     }
                   }}
-                  className="flex items-center gap-1 px-3 py-1.5 text-[10px] font-bold text-gray-400 hover:text-white bg-surface-dark-3 hover:bg-surface-dark-4 border border-gray-700 rounded-lg transition-all"
+                  className="flex items-center gap-1 px-3 py-1.5 text-micro font-bold text-gray-400 hover:text-white bg-surface-dark-3 hover:bg-surface-dark-4 border border-gray-700 rounded-lg transition-all"
                   title="Move layer down"
                 >
                   <Icons.ArrowDown className="w-3 h-3" />

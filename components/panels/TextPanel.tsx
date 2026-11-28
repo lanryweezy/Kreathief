@@ -73,7 +73,7 @@ const FontPreviewItem = ({
           >
             {text}
           </span>
-          <span className="text-[10px] text-gray-500">{font}</span>
+          <span className="text-micro text-gray-500">{font}</span>
         </div>
         <div className="w-6 h-6 rounded-full bg-brand-600/20 text-brand-600 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity transform translate-x-2 group-hover:translate-x-0">
           <Icons.Plus className="w-3.5 h-3.5" />
@@ -322,7 +322,7 @@ export const TextPanel: React.FC = () => {
               </button>
             </div>
             <div className="mb-4">
-              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2 block">Weight</label>
+              <label className="text-micro font-bold text-gray-400 uppercase tracking-wider mb-2 block">Weight</label>
               <div className="flex flex-wrap gap-1.5">
                 {['300', '400', '500', '600', '700', '900'].map((weight) => (
                   <button
@@ -331,7 +331,7 @@ export const TextPanel: React.FC = () => {
                       setSelectedFontWeight(weight);
                       updateLayer(selectedTextLayer.id, { fontWeight: weight });
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold transition-all ${
+                    className={`px-2.5 py-1.5 rounded-lg text-micro font-bold transition-all ${
                       (selectedTextLayer.fontWeight || '400') === weight
                         ? 'bg-brand-600 text-white'
                         : 'bg-surface-dark-3 text-gray-400 hover:text-white hover:bg-surface-dark-4'
@@ -349,12 +349,12 @@ export const TextPanel: React.FC = () => {
               className="mb-4 p-3 rounded-xl bg-surface-dark-2 border border-white/5 space-y-2.5"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Variable Axes</span>
+                <span className="text-micro font-bold text-gray-400 uppercase tracking-wider">Variable Axes</span>
                 {selectedTextLayer.variableAxes && (
                   <button
                     type="button"
                     onClick={() => updateLayer(selectedTextLayer.id, { variableAxes: undefined, fontWeight: '400' })}
-                    className="text-[10px] font-semibold text-gray-400 hover:text-white transition-colors"
+                    className="text-micro font-semibold text-gray-400 hover:text-white transition-colors"
                   >
                     Reset
                   </button>
@@ -368,7 +368,7 @@ export const TextPanel: React.FC = () => {
                     : axis.defaultValue);
                 return (
                   <div key={axis.tag} className="space-y-1">
-                    <div className="flex items-center justify-between text-[10px]">
+                    <div className="flex items-center justify-between text-micro">
                       <span className="text-gray-300 font-medium">
                         {axis.label} <span className="font-mono text-gray-500 uppercase">({axis.tag})</span>
                       </span>
@@ -458,18 +458,18 @@ export const TextPanel: React.FC = () => {
                 <div>
                   <div className="text-xs font-bold text-white flex items-center gap-1.5">
                     <span>Curved Badges & Stamps</span>
-                    <span className="px-1.5 py-0.5 rounded-full bg-purple-500/20 text-[8px] text-purple-400 font-black">
+                    <span className="px-1.5 py-0.5 rounded-full bg-purple-500/20 text-micro text-purple-400 font-black">
                       NEW
                     </span>
                   </div>
-                  <p className="text-[9px] text-gray-400">Vintage seals with curved arc typography</p>
+                  <p className="text-micro text-gray-400">Vintage seals with curved arc typography</p>
                 </div>
               </div>
               <button
                 type="button"
                 data-testid="explore-badges-btn"
                 onClick={() => setActiveTextTab('badges')}
-                className="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-[9px] font-bold uppercase transition-all"
+                className="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-micro font-bold uppercase transition-all"
               >
                 Explore →
               </button>
@@ -479,7 +479,7 @@ export const TextPanel: React.FC = () => {
             <div className="mb-6 p-3 bg-surface-dark-3 border border-gray-700/50 rounded-xl">
               <div className="flex items-center gap-2 mb-2">
                 <Icons.Magic className="w-4 h-4 text-brand-600" />
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">AI Text Generator</span>
+                <span className="text-micro font-bold text-gray-400 uppercase tracking-wider">AI Text Generator</span>
               </div>
               <div className="flex gap-2">
                 <Input
@@ -506,7 +506,7 @@ export const TextPanel: React.FC = () => {
                 </Button>
               </div>
               {isGeneratingText && (
-                <div className="mt-2 flex items-center gap-2 text-[10px] text-brand-600">
+                <div className="mt-2 flex items-center gap-2 text-micro text-brand-600">
                   <div className="animate-spin w-3 h-3 border-2 border-brand-600 border-t-transparent rounded-full" />
                   <span>AI is generating text options...</span>
                 </div>
@@ -639,17 +639,15 @@ export const TextPanel: React.FC = () => {
               {showPairings && pairingFont && (
                 <div className="mb-6">
                   <div className="flex items-center justify-between mb-3">
-                    <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                      Pairing Suggestions
-                    </h4>
+                    <h4 className="text-micro font-bold text-gray-400 uppercase tracking-wider">Pairing Suggestions</h4>
                     <button
                       onClick={() => setShowPairings(false)}
-                      className="text-[9px] text-gray-500 hover:text-white"
+                      className="text-micro text-gray-500 hover:text-white"
                     >
                       Dismiss
                     </button>
                   </div>
-                  <p className="text-[9px] text-gray-500 mb-2">
+                  <p className="text-micro text-gray-500 mb-2">
                     Complementary fonts for <span className="text-white font-medium">{pairingFont}</span>
                   </p>
                   <div className="flex flex-col gap-2">
@@ -675,7 +673,7 @@ export const TextPanel: React.FC = () => {
                     <button
                       key={cat}
                       onClick={() => setActiveCategory(cat)}
-                      className={`px-3 py-1.5 rounded-full text-[10px] font-bold whitespace-nowrap transition-colors ${activeCategory === cat ? 'bg-brand-600 text-white shadow-lg shadow-purple-900/20' : 'bg-surface-dark-4 text-gray-400 hover:text-white hover:bg-gray-700'}`}
+                      className={`px-3 py-1.5 rounded-full text-micro font-bold whitespace-nowrap transition-colors ${activeCategory === cat ? 'bg-brand-600 text-white shadow-lg shadow-purple-900/20' : 'bg-surface-dark-4 text-gray-400 hover:text-white hover:bg-gray-700'}`}
                     >
                       {cat}
                     </button>
@@ -704,7 +702,7 @@ export const TextPanel: React.FC = () => {
                     <Icons.Uploads className="w-6 h-6 text-purple-400" />
                     <div className="text-center">
                       <span className="text-xs font-bold text-white block">Upload Custom Font</span>
-                      <span className="text-[9px] text-gray-500">Supports OTF, TTF, WOFF</span>
+                      <span className="text-micro text-gray-500">Supports OTF, TTF, WOFF</span>
                     </div>
                   </button>
                   <input
@@ -729,7 +727,7 @@ export const TextPanel: React.FC = () => {
                       />
                     ))}
                     {customFonts.length === 0 && (
-                      <p className="text-[10px] text-muted-light text-center py-8">
+                      <p className="text-micro text-muted-light text-center py-8">
                         You haven&apos;t uploaded any custom fonts yet.
                       </p>
                     )}
@@ -740,7 +738,7 @@ export const TextPanel: React.FC = () => {
               {/* Recent Fonts */}
               {recentFonts.length > 0 && !fontSearch && activeCategory === 'All' && (
                 <div className="mb-6">
-                  <h4 className="text-[10px] font-bold text-gray-400 uppercase mb-2 tracking-wider">Recently Used</h4>
+                  <h4 className="text-micro font-bold text-gray-400 uppercase mb-2 tracking-wider">Recently Used</h4>
                   <div className="flex flex-col gap-2">
                     {recentFonts.map((font) => (
                       <FontPreviewItem
@@ -787,14 +785,14 @@ export const TextPanel: React.FC = () => {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <span className="text-amber-400 text-xs">🏵️</span>
-                <label className="text-[10px] font-black text-white uppercase tracking-widest">
+                <label className="text-micro font-black text-white uppercase tracking-widest">
                   Badge & Stamp Generator
                 </label>
               </div>
-              <span className="text-[9px] font-bold text-purple-400 font-mono">4 Archetypes</span>
+              <span className="text-micro font-bold text-purple-400 font-mono">4 Archetypes</span>
             </div>
 
-            <p className="text-[10px] text-gray-400 leading-relaxed">
+            <p className="text-micro text-gray-400 leading-relaxed">
               1-click multi-layer circular stamp and emblem generator with coordinated curved arc typography and
               concentric borders.
             </p>
@@ -811,7 +809,7 @@ export const TextPanel: React.FC = () => {
                       <span className="text-base">{badge.icon}</span>
                       <div>
                         <h4 className="text-xs font-bold text-white group-hover:text-purple-300">{badge.name}</h4>
-                        <span className="text-[8px] font-bold text-gray-500 uppercase tracking-wider">
+                        <span className="text-micro font-bold text-gray-500 uppercase tracking-wider">
                           {badge.category} • {badge.fontFamily}
                         </span>
                       </div>
@@ -820,7 +818,7 @@ export const TextPanel: React.FC = () => {
                       type="button"
                       data-testid={`add-badge-btn-${badge.id}`}
                       onClick={() => handleAddBadge(badge)}
-                      className="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-all shadow-sm"
+                      className="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-micro font-black uppercase tracking-wider transition-all shadow-sm"
                     >
                       Add Emblem +
                     </button>
@@ -835,7 +833,7 @@ export const TextPanel: React.FC = () => {
                     }}
                   >
                     <span
-                      className="text-[9px] font-black tracking-widest uppercase"
+                      className="text-micro font-black tracking-widest uppercase"
                       style={{ color: badge.primaryColor, fontFamily: badge.fontFamily }}
                     >
                       {badge.topText}
@@ -847,14 +845,14 @@ export const TextPanel: React.FC = () => {
                       {badge.centerText}
                     </span>
                     <span
-                      className="text-[8px] font-bold tracking-widest uppercase opacity-80"
+                      className="text-micro font-bold tracking-widest uppercase opacity-80"
                       style={{ color: badge.primaryColor, fontFamily: badge.fontFamily }}
                     >
                       {badge.bottomText}
                     </span>
                   </div>
 
-                  <p className="text-[9px] text-gray-400">{badge.description}</p>
+                  <p className="text-micro text-gray-400">{badge.description}</p>
                 </div>
               ))}
             </div>

@@ -276,7 +276,7 @@ export const Header: React.FC<HeaderProps> = ({
             aria-pressed={cmykSoftProof}
             onClick={() => setCmykSoftProof(!cmykSoftProof)}
             title="Preview CMYK print gamut and ink coverage on canvas"
-            className={`px-2 h-7 text-[10px] font-mono font-bold tracking-wider rounded-lg border transition-colors ${
+            className={`px-2 h-7 text-micro font-mono font-bold tracking-wider rounded-lg border transition-colors ${
               cmykSoftProof
                 ? 'bg-amber-500/20 text-amber-300 border-amber-400/45 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
                 : 'border-white/10 text-gray-300 hover:text-white hover:bg-white/10'
@@ -322,7 +322,7 @@ export const Header: React.FC<HeaderProps> = ({
           className="hidden sm:inline-block bg-surface-dark-3 border border-white/10 rounded-lg px-2 py-1 text-[11px] font-semibold text-gray-200 focus:outline-none focus:border-brand-500 cursor-pointer"
         >
           {locales.map((loc) => (
-            <option key={loc.code} value={loc.code} className="bg-[#14161f] text-white">
+            <option key={loc.code} value={loc.code} className="bg-surface-dark-2 text-content-primary">
               {loc.label}
             </option>
           ))}
@@ -343,7 +343,7 @@ export const Header: React.FC<HeaderProps> = ({
         {user && (
           <button
             onClick={() => useStore.getState().setShowProfileModal(true)}
-            className="w-7 h-7 rounded-full border border-surface-dark-5 flex items-center justify-center overflow-hidden shadow-sm hover:border-brand-600 transition-colors cursor-pointer relative bg-brand-600/20 text-[10px] font-bold text-brand-300"
+            className="w-7 h-7 rounded-full border border-surface-dark-5 flex items-center justify-center overflow-hidden shadow-sm hover:border-brand-600 transition-colors cursor-pointer relative bg-brand-600/20 text-micro font-bold text-brand-300"
             title="Click to open Account Hub & Profile"
             aria-label="Open Account Hub"
           >

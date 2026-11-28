@@ -426,7 +426,7 @@ export const BrandPanel = () => {
                 x
               </button>
             </div>
-            <p className="text-[10px] text-gray-400">
+            <p className="text-micro text-gray-400">
               Paste a website URL or upload a brand guidelines PDF to auto-extract logo, palette, fonts, voice, and
               forbidden-word guardrails.
             </p>
@@ -463,7 +463,7 @@ export const BrandPanel = () => {
                   type="button"
                   disabled={isFetchingDomain || isExtractingPdf}
                   onClick={() => void handleFetchFromDomain(d)}
-                  className="px-2 py-0.5 rounded-md bg-white/5 hover:bg-indigo-600/30 border border-white/10 hover:border-indigo-400/50 text-[10px] font-medium text-gray-300 hover:text-white transition-colors"
+                  className="px-2 py-0.5 rounded-md bg-white/5 hover:bg-indigo-600/30 border border-white/10 hover:border-indigo-400/50 text-micro font-medium text-gray-300 hover:text-white transition-colors"
                 >
                   {d}
                 </button>
@@ -481,13 +481,13 @@ export const BrandPanel = () => {
                   e.target.value = '';
                 }}
               />
-              <span className="text-[10px] text-gray-400">Or upload a brand book PDF:</span>
+              <span className="text-micro text-gray-400">Or upload a brand book PDF:</span>
               <button
                 type="button"
                 data-testid="extract-brand-pdf-btn"
                 disabled={isFetchingDomain || isExtractingPdf}
                 onClick={() => pdfInputRef.current?.click()}
-                className="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-[10px] font-semibold text-cyan-200 hover:text-white transition-colors disabled:opacity-50"
+                className="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-micro font-semibold text-cyan-200 hover:text-white transition-colors disabled:opacity-50"
               >
                 {isExtractingPdf ? 'Parsing PDF...' : 'Upload PDF'}
               </button>
@@ -512,12 +512,12 @@ export const BrandPanel = () => {
 
             <div className="mb-4">
               <div className="flex justify-between items-center mb-2">
-                <label className="text-[10px] text-gray-500 uppercase font-bold">Logos (Max 10)</label>
+                <label className="text-micro text-gray-500 uppercase font-bold">Logos (Max 10)</label>
                 {newLogos.length > 0 && (
                   <button
                     onClick={extractColorsFromLogo}
                     disabled={isAnalyzing}
-                    className="text-[10px] text-brand-600 hover:text-brand-400 flex items-center gap-1 disabled:opacity-50"
+                    className="text-micro text-brand-600 hover:text-brand-400 flex items-center gap-1 disabled:opacity-50"
                   >
                     <Icons.Magic className="w-3 h-3" />
                     {isAnalyzing ? 'Analyzing...' : 'Extract Colors'}
@@ -583,7 +583,7 @@ export const BrandPanel = () => {
             </div>
 
             <div className="mb-4">
-              <label className="text-[10px] text-gray-500 uppercase font-bold mb-2 block">Palette</label>
+              <label className="text-micro text-gray-500 uppercase font-bold mb-2 block">Palette</label>
               <div data-testid="brand-colors-edit" className="flex gap-2 flex-wrap">
                 {newColors.map((c, i) => (
                   <div
@@ -631,10 +631,10 @@ export const BrandPanel = () => {
             </div>
 
             <div className="mb-4">
-              <label className="text-[10px] text-gray-500 uppercase font-bold mb-2 block">Typography</label>
+              <label className="text-micro text-gray-500 uppercase font-bold mb-2 block">Typography</label>
               <div data-testid="brand-fonts-edit" className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-gray-400 w-12">Headings</span>
+                  <span className="text-micro text-gray-400 w-12">Headings</span>
                   <select
                     data-testid="brand-font-heading-select"
                     className="flex-1 bg-surface-dark-4 border border-gray-600 rounded-xl px-2 py-1 text-xs text-white"
@@ -649,7 +649,7 @@ export const BrandPanel = () => {
                   </select>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-gray-400 w-12">Body</span>
+                  <span className="text-micro text-gray-400 w-12">Body</span>
                   <select
                     data-testid="brand-font-body-select"
                     className="flex-1 bg-surface-dark-4 border border-gray-600 rounded-xl px-2 py-1 text-xs text-white"
@@ -714,7 +714,7 @@ export const BrandPanel = () => {
                 <button
                   key={tab.id}
                   onClick={() => setKitFilter(tab.id)}
-                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors ${
+                  className={`px-2 py-1 rounded-md text-micro font-bold transition-colors ${
                     kitFilter === tab.id
                       ? 'bg-brand-600 text-white'
                       : 'bg-surface-dark-3 text-gray-400 hover:text-white border border-white/5'
@@ -778,7 +778,7 @@ export const BrandPanel = () => {
                     <div className="flex items-center gap-2 min-w-0">
                       <h4 className="font-bold text-sm text-white truncate">{kit.name}</h4>
                       {kit.category && (
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/5 text-gray-400 border border-white/10 shrink-0">
+                        <span className="text-micro font-bold px-1.5 py-0.5 rounded bg-white/5 text-gray-400 border border-white/10 shrink-0">
                           {kit.category}
                         </span>
                       )}
@@ -847,7 +847,7 @@ export const BrandPanel = () => {
                         onApplyBrandColors(kit.colors, kit.id);
                         setActiveBrandKit(kit.id);
                       }}
-                      className={`ml-auto text-[10px] px-2 py-0.5 rounded border transition-colors font-bold ${activeBrandKitId === kit.id ? 'bg-emerald-500/20 text-emerald-500 border-emerald-500/20' : 'bg-brand-600/10 hover:bg-brand-600/20 text-brand-600 border-brand-600/20'}`}
+                      className={`ml-auto text-micro px-2 py-0.5 rounded border transition-colors font-bold ${activeBrandKitId === kit.id ? 'bg-emerald-500/20 text-emerald-500 border-emerald-500/20' : 'bg-brand-600/10 hover:bg-brand-600/20 text-brand-600 border-brand-600/20'}`}
                     >
                       {activeBrandKitId === kit.id ? 'Live' : 'Apply'}
                     </button>
@@ -860,7 +860,7 @@ export const BrandPanel = () => {
                   >
                     <div className="flex justify-between items-center border-b border-gray-700 pb-1 mb-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold text-gray-500 uppercase">Typography</span>
+                        <span className="text-micro font-bold text-gray-500 uppercase">Typography</span>
                         {activeBrandKitId === kit.id && (
                           <div className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse" />
                         )}
@@ -868,25 +868,25 @@ export const BrandPanel = () => {
                       <button
                         data-testid="apply-brand-fonts-btn"
                         onClick={() => onApplyBrandFonts(kit.fonts[0], kit.fonts[1], kit.id)}
-                        className="text-[10px] text-brand-600 hover:text-white transition-colors"
+                        className="text-micro text-brand-600 hover:text-white transition-colors"
                       >
                         Apply
                       </button>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <span className="text-[9px] text-gray-500 block">Aa</span>
+                        <span className="text-micro text-gray-500 block">Aa</span>
                         <span
-                          className="text-[10px] font-medium text-white truncate block"
+                          className="text-micro font-medium text-white truncate block"
                           style={{ fontFamily: kit.fonts[0] }}
                         >
                           {kit.fonts[0]}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[9px] text-gray-500 block">Aa</span>
+                        <span className="text-micro text-gray-500 block">Aa</span>
                         <span
-                          className="text-[10px] font-medium text-white truncate block"
+                          className="text-micro font-medium text-white truncate block"
                           style={{ fontFamily: kit.fonts[1] }}
                         >
                           {kit.fonts[1]}
@@ -898,7 +898,7 @@ export const BrandPanel = () => {
                   {/* Logos */}
                   {kit.logos && kit.logos.length > 0 && (
                     <div className="space-y-2">
-                      <label className="text-[10px] font-bold text-gray-500 uppercase">Assets</label>
+                      <label className="text-micro font-bold text-gray-500 uppercase">Assets</label>
                       <div className="grid grid-cols-4 gap-2">
                         {kit.logos.slice(0, 4).map((logo, i) => (
                           <button
@@ -915,7 +915,7 @@ export const BrandPanel = () => {
                           </button>
                         ))}
                         {kit.logos.length > 4 && (
-                          <div className="aspect-square rounded border border-gray-700 bg-surface-dark-4 flex items-center justify-center text-[10px] text-gray-500">
+                          <div className="aspect-square rounded border border-gray-700 bg-surface-dark-4 flex items-center justify-center text-micro text-gray-500">
                             +{kit.logos.length - 4}
                           </div>
                         )}
@@ -937,7 +937,7 @@ export const BrandPanel = () => {
                   <h4 className="text-[11px] font-bold uppercase tracking-wider text-white">
                     Design-System Guardrails
                   </h4>
-                  <p className="text-[10px] text-gray-400">Active kit: {activeKit.name}</p>
+                  <p className="text-micro text-gray-400">Active kit: {activeKit.name}</p>
                 </div>
                 <button
                   type="button"
@@ -964,7 +964,7 @@ export const BrandPanel = () => {
                       manualCount > 0 ? 'warning' : 'success'
                     );
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/30 text-[10px] font-semibold text-cyan-100 transition-colors"
+                  className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/30 text-micro font-semibold text-cyan-100 transition-colors"
                 >
                   Enforce Guardrails
                 </button>
@@ -972,7 +972,7 @@ export const BrandPanel = () => {
 
               <div className="space-y-2">
                 <div>
-                  <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Brand Voice</label>
+                  <label className="text-micro font-bold text-gray-500 uppercase block mb-1">Brand Voice</label>
                   <input
                     type="text"
                     value={activeKit.brandVoice || ''}
@@ -983,7 +983,7 @@ export const BrandPanel = () => {
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">
+                  <label className="text-micro font-bold text-gray-500 uppercase block mb-1">
                     Forbidden Words (comma-separated)
                   </label>
                   <input
@@ -1004,7 +1004,7 @@ export const BrandPanel = () => {
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Forbidden Colors</label>
+                    <label className="text-micro font-bold text-gray-500 uppercase block mb-1">Forbidden Colors</label>
                     <input
                       type="text"
                       value={(activeKit.forbiddenColors || []).join(', ')}
@@ -1022,7 +1022,7 @@ export const BrandPanel = () => {
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">
+                    <label className="text-micro font-bold text-gray-500 uppercase block mb-1">
                       Locked Logo Safe Zone
                     </label>
                     <select
@@ -1049,7 +1049,7 @@ export const BrandPanel = () => {
               {/* Product Cutout Vault */}
               <div className="pt-2 border-t border-white/10 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold text-gray-400 uppercase">
+                  <span className="text-micro font-bold text-gray-400 uppercase">
                     Product Cutout Vault ({activeKit.productCutouts?.length || 0})
                   </span>
                   <button
@@ -1074,7 +1074,7 @@ export const BrandPanel = () => {
                       onUpdateBrandKit(activeKit.id, { productCutouts: nextCutouts });
                       addToast?.(`Saved "${selectedImg.name || 'Product Cutout'}" to Brand Vault.`, 'success');
                     }}
-                    className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-gray-200 transition-colors"
+                    className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-micro font-semibold text-gray-200 transition-colors"
                   >
                     Save Selected Image
                   </button>
@@ -1102,7 +1102,7 @@ export const BrandPanel = () => {
                               alt={cutout.name}
                               className="w-full h-11 object-contain pointer-events-none"
                             />
-                            <span className="text-[9px] text-gray-300 truncate w-full text-center">{cutout.name}</span>
+                            <span className="text-micro text-gray-300 truncate w-full text-center">{cutout.name}</span>
                           </button>
                           <button
                             type="button"
@@ -1120,7 +1120,7 @@ export const BrandPanel = () => {
                                 });
                               }
                             }}
-                            className={`w-full py-0.5 rounded text-[8px] font-bold uppercase tracking-wider transition-colors ${
+                            className={`w-full py-0.5 rounded text-micro font-bold uppercase tracking-wider transition-colors ${
                               isLocked
                                 ? 'bg-emerald-500 text-black'
                                 : 'bg-white/5 hover:bg-white/15 text-gray-300 hover:text-white'
@@ -1133,7 +1133,7 @@ export const BrandPanel = () => {
                     })}
                   </div>
                 ) : (
-                  <p className="text-[10px] text-gray-500">
+                  <p className="text-micro text-gray-500">
                     Select any RGBA cutout or product photo on canvas and click Save Selected Image.
                   </p>
                 )}

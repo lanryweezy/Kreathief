@@ -223,7 +223,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
             <button
               data-testid="template-panel-back-btn"
               onClick={() => setCategory('All')}
-              className="flex items-center gap-1 text-[10px] font-bold text-gray-400 hover:text-white px-2 py-1 rounded bg-white/5 transition-colors"
+              className="flex items-center gap-1 text-micro font-bold text-gray-400 hover:text-white px-2 py-1 rounded bg-white/5 transition-colors"
             >
               <Icons.ArrowLeft className="w-3 h-3" /> All
             </button>
@@ -248,7 +248,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                     ></div>
                     <div className="relative z-10 flex flex-col items-center">
                       <c.icon className="w-5 h-5 text-white mb-1 drop-shadow-md" />
-                      <span className="text-[10px] font-bold text-white uppercase tracking-wide drop-shadow-md">
+                      <span className="text-micro font-bold text-white uppercase tracking-wide drop-shadow-md">
                         {c.label}
                       </span>
                     </div>
@@ -298,7 +298,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
             <button
               data-testid="template-tab-starter"
               onClick={() => setActiveTab('starter')}
-              className={`flex-1 py-1.5 rounded-md text-[10px] font-bold transition-all ${
+              className={`flex-1 py-1.5 rounded-md text-micro font-bold transition-all ${
                 activeTab === 'starter' ? 'bg-brand-600 text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'
               }`}
             >
@@ -307,7 +307,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
             <button
               data-testid="template-tab-styles"
               onClick={() => setActiveTab('styles')}
-              className={`flex-1 py-1.5 rounded-md text-[10px] font-bold transition-all ${
+              className={`flex-1 py-1.5 rounded-md text-micro font-bold transition-all ${
                 activeTab === 'styles' ? 'bg-brand-600 text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'
               }`}
             >
@@ -316,7 +316,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
             <button
               data-testid="template-tab-smart"
               onClick={() => setActiveTab('smart')}
-              className={`flex-1 py-1.5 rounded-md text-[10px] font-bold transition-all ${
+              className={`flex-1 py-1.5 rounded-md text-micro font-bold transition-all ${
                 activeTab === 'smart' ? 'bg-purple-600 text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'
               }`}
             >
@@ -326,7 +326,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
               type="button"
               data-testid="template-tab-ai-generate"
               onClick={() => setShowAiGenerator(true)}
-              className="px-2 py-1.5 rounded-md text-[10px] font-bold text-cyan-300 hover:text-white hover:bg-cyan-500/20 transition-all"
+              className="px-2 py-1.5 rounded-md text-micro font-bold text-cyan-300 hover:text-white hover:bg-cyan-500/20 transition-all"
               title="Generate custom template with AI"
             >
               + AI
@@ -355,7 +355,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                           <div key={ci} style={{ backgroundColor: c }} className="w-1/2 h-1/2"></div>
                         ))}
                       </div>
-                      <span className="text-[9px] text-gray-500 text-center truncate group-hover:text-gray-300">
+                      <span className="text-micro text-gray-500 text-center truncate group-hover:text-gray-300">
                         {theme.name}
                       </span>
                     </button>
@@ -381,7 +381,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                       title={g.name}
                     >
                       <g.icon className="w-5 h-5" />
-                      <span className="text-[8px] font-medium hidden sm:block truncate w-full text-center px-1">
+                      <span className="text-micro font-medium hidden sm:block truncate w-full text-center px-1">
                         {g.name.split(' ')[0]}
                       </span>
                     </button>
@@ -428,21 +428,21 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                           <div className="absolute inset-0 bg-black/15 group-hover:bg-transparent transition-colors" />
                           <div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none">
                             {tmpl.id.startsWith('flagship_') ? (
-                              <span className="px-1.5 py-0.5 rounded bg-brand-600/90 text-[8px] font-black uppercase tracking-wider text-white shadow">
+                              <span className="px-1.5 py-0.5 rounded bg-brand-600/90 text-micro font-black uppercase tracking-wider text-white shadow">
                                 STUDIO
                               </span>
                             ) : (
                               <span />
                             )}
                             {(tmpl.state?.artboards?.length || 1) > 1 && (
-                              <span className="px-1.5 py-0.5 rounded bg-black/80 border border-white/20 text-[8px] font-black uppercase tracking-wider text-amber-300 shadow">
+                              <span className="px-1.5 py-0.5 rounded bg-black/80 border border-white/20 text-micro font-black uppercase tracking-wider text-amber-300 shadow">
                                 {tmpl.state.artboards?.length} SLIDES
                               </span>
                             )}
                           </div>
                           <div className="absolute bottom-0 left-0 right-0 p-3 bg-black/65 backdrop-blur-sm flex items-center justify-between">
                             <span className="font-semibold text-xs text-white truncate">{tmpl.name}</span>
-                            <span className="text-[9px] text-gray-400">
+                            <span className="text-micro text-gray-400">
                               {tmpl.size.width}×{tmpl.size.height}
                             </span>
                           </div>
@@ -465,8 +465,8 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
               {/* Format Switcher */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Canvas Format</span>
-                  <span className="text-[9px] text-brand-400 font-mono">
+                  <span className="text-micro font-black text-gray-400 uppercase tracking-wider">Canvas Format</span>
+                  <span className="text-micro text-brand-400 font-mono">
                     {styleFormat === 'instagram'
                       ? '1080×1080 (Square)'
                       : styleFormat === 'story'
@@ -474,7 +474,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                         : '1920×1080 (Slide)'}
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-1 p-0.5 bg-black/30 rounded-xl border border-white/5 text-[10px] font-bold">
+                <div className="grid grid-cols-3 gap-1 p-0.5 bg-black/30 rounded-xl border border-white/5 text-micro font-bold">
                   {[
                     { id: 'instagram', label: 'Square 1:1' },
                     { id: 'story', label: 'Story 9:16' },
@@ -497,10 +497,10 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
 
               {/* Movement / Category Filter Chips */}
               <div>
-                <span className="text-[10px] font-black text-gray-400 uppercase tracking-wider block mb-1.5">
+                <span className="text-micro font-black text-gray-400 uppercase tracking-wider block mb-1.5">
                   Movement Category
                 </span>
-                <div className="flex gap-1.5 overflow-x-auto custom-scrollbar pb-1 text-[10px] font-bold">
+                <div className="flex gap-1.5 overflow-x-auto custom-scrollbar pb-1 text-micro font-bold">
                   <button
                     onClick={() => setStyleCategory('all')}
                     className={`px-2.5 py-1 rounded-lg shrink-0 transition-all cursor-pointer ${
@@ -547,10 +547,10 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                                 <h5 className="text-xs font-bold text-white truncate group-hover:text-brand-300 transition-colors">
                                   {style.name}
                                 </h5>
-                                <p className="text-[9px] text-gray-400 truncate">{style.tagline}</p>
+                                <p className="text-micro text-gray-400 truncate">{style.tagline}</p>
                               </div>
                             </div>
-                            <span className="text-[9px] font-mono text-gray-400 bg-white/5 px-2 py-0.5 rounded-full shrink-0">
+                            <span className="text-micro font-mono text-gray-400 bg-white/5 px-2 py-0.5 rounded-full shrink-0">
                               {style.era}
                             </span>
                           </div>
@@ -649,7 +649,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                                       </>
                                     )}
                                   </div>
-                                  <span className="text-[9px] font-bold text-gray-300 group-hover/btn:text-white truncate w-full">
+                                  <span className="text-micro font-bold text-gray-300 group-hover/btn:text-white truncate w-full">
                                     {layoutName}
                                   </span>
                                 </button>
@@ -727,7 +727,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
               onChange={(e) => setShowReplaceWarning(e.target.checked)}
               className="accent-brand-600"
             />
-            <label htmlFor="warn-replace" className="text-[10px] text-gray-500 cursor-pointer select-none">
+            <label htmlFor="warn-replace" className="text-micro text-gray-500 cursor-pointer select-none">
               Confirm before replacing design
             </label>
           </div>

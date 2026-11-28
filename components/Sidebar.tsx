@@ -109,7 +109,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
               />
             </div>
             <span
-              className={`text-[9px] font-semibold leading-none tracking-normal transition-all duration-150 w-full text-center ${
+              className={`text-micro font-semibold leading-none tracking-normal transition-all duration-150 w-full text-center ${
                 isActive ? 'text-white/90' : 'text-gray-500 group-hover:text-gray-300'
               }`}
             >
@@ -159,7 +159,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
               <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 bg-brand-500 rounded-r-full shadow-[0_0_8px_rgba(139,92,246,0.8)]" />
             )}
             <Icons.MoreVertical className="w-3.5 h-3.5" />
-            <span className="text-[9px] font-semibold leading-none">More</span>
+            <span className="text-micro font-semibold leading-none">More</span>
           </button>
 
           {showMoreMenu && (

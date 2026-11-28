@@ -844,14 +844,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
             >
               <Icons.Zap className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
               <span>{credits}</span>
-              <span className="hidden md:inline text-[10px] font-normal text-amber-400/80">credits</span>
+              <span className="hidden md:inline text-micro font-normal text-amber-400/80">credits</span>
             </button>
 
             <div className="text-right hidden sm:block">
               <div className="text-xs font-black uppercase tracking-widest text-white">{user.name}</div>
               <button
                 onClick={() => setShowPricingModal(true)}
-                className="text-[9px] text-brand-400 uppercase font-black tracking-widest hover:text-brand-300 hover:underline transition-colors"
+                className="text-micro text-brand-400 uppercase font-black tracking-widest hover:text-brand-300 hover:underline transition-colors"
                 title="View plans & upgrade"
               >
                 {user.plan} Plan
@@ -979,7 +979,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                       onLogout();
                     }}
                     onKeyDown={(e) => e.key === 'Enter' && setProfileDropdownOpen(false)}
-                    className="w-full text-left px-4 py-3 text-[10px] font-black uppercase tracking-widest text-red-400 hover:bg-red-500/10 rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-red-500/10"
+                    className="w-full text-left px-4 py-3 text-micro font-black uppercase tracking-widest text-red-400 hover:bg-red-500/10 rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-red-500/10"
                     role="menuitem"
                   >
                     <Icons.MicOff className="w-4 h-4" /> Sign Out
@@ -1071,7 +1071,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                                 <span className="text-xs font-bold text-white truncate max-w-[200px] md:max-w-[320px]">
                                   {styleReference.name || 'Visual Reference Attached'}
                                 </span>
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-brand-500/20 text-brand-300 border border-brand-500/30">
+                                <span className="px-1.5 py-0.5 rounded text-micro font-black uppercase tracking-wider bg-brand-500/20 text-brand-300 border border-brand-500/30">
                                   {styleReference.analysisStatus === 'analyzing' ? 'Analyzing DNA...' : 'Vision Ready'}
                                 </span>
                               </div>
@@ -1223,7 +1223,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                         {selectedStyle && (
                           <button
                             onClick={() => setSelectedStyle(null)}
-                            className="text-[10px] text-gray-500 hover:text-white transition-colors"
+                            className="text-micro text-gray-500 hover:text-white transition-colors"
                             title="Clear style"
                           >
                             <Icons.X className="w-3.5 h-3.5" />
@@ -1262,7 +1262,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                             type="button"
                             onClick={() => setGenerationMode('image')}
                             title="Generate prompt-faithful AI images"
-                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${generationMode === 'image' ? 'bg-brand-600 text-white shadow' : 'text-muted hover:text-white'}`}
+                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-micro font-black uppercase tracking-wider transition-all cursor-pointer ${generationMode === 'image' ? 'bg-brand-600 text-white shadow' : 'text-muted hover:text-white'}`}
                           >
                             <Icons.Image className="w-3 h-3" />
                             Image
@@ -1271,7 +1271,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                             type="button"
                             onClick={() => setGenerationMode('design')}
                             title="Generate an editable multi-layer design template"
-                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${generationMode === 'design' ? 'bg-brand-600 text-white shadow' : 'text-muted hover:text-white'}`}
+                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-micro font-black uppercase tracking-wider transition-all cursor-pointer ${generationMode === 'design' ? 'bg-brand-600 text-white shadow' : 'text-muted hover:text-white'}`}
                           >
                             <Icons.Layers className="w-3 h-3" />
                             Template
@@ -1292,7 +1292,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                                   key={count}
                                   type="button"
                                   onClick={() => setImageVariationCount(count)}
-                                  className={`px-2 py-1 rounded-md text-[10px] font-black transition-all cursor-pointer ${
+                                  className={`px-2 py-1 rounded-md text-micro font-black transition-all cursor-pointer ${
                                     imageVariationCount === count
                                       ? 'bg-white/15 text-white'
                                       : 'text-muted hover:text-white'
@@ -1558,7 +1558,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                               </button>
                             </div>
                             <div className="absolute top-3 right-3 z-10">
-                              <span className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider text-white">
+                              <span className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-micro font-bold uppercase tracking-wider text-white">
                                 {project.state?.artboards?.[0]?.width || project.state.canvasSize?.width}×
                                 {project.state?.artboards?.[0]?.height || project.state.canvasSize?.height}
                               </span>
@@ -1585,7 +1585,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                                 </div>
                               ) : (
                                 <div className="w-full h-full flex flex-col items-center justify-center bg-black/20 text-white/20 border border-white/5 rounded">
-                                  <span className="text-[10px] font-bold uppercase tracking-widest text-center px-4 leading-tight">
+                                  <span className="text-micro font-bold uppercase tracking-widest text-center px-4 leading-tight">
                                     Empty Canvas
                                   </span>
                                 </div>
@@ -1807,7 +1807,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                         <div className="aspect-[4/3] relative overflow-hidden bg-black/40">
                           <TemplatePreview template={tmpl} containerWidth={260} containerHeight={195} className="p-2" />
                           <div className="absolute top-2 left-2 z-10">
-                            <span className="bg-brand-600 px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider text-white">
+                            <span className="bg-brand-600 px-2 py-0.5 rounded-lg text-micro font-bold uppercase tracking-wider text-white">
                               {tmpl.category}
                             </span>
                           </div>

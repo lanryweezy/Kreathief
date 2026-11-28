@@ -768,7 +768,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
 
           {activeArtboard && activeArtboard.layers?.length > 0 && (
             <div className="relative z-10 mb-6">
-              <h4 className="text-[10px] font-bold text-brand-400 uppercase tracking-wider mb-2">Preview</h4>
+              <h4 className="text-micro font-bold text-brand-400 uppercase tracking-wider mb-2">Preview</h4>
               <div className="rounded-xl border border-white/10 bg-black/30 p-2 checkerboard-bg relative h-[176px] w-full overflow-hidden">
                 <div
                   style={{
@@ -828,7 +828,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                         : `Client Approved by ${reviewApproval.clientName} (${formatShortVersionHash(reviewApproval.versionHash)})`}
                     </span>
                   </div>
-                  <span className="font-mono text-[10px] shrink-0">
+                  <span className="font-mono text-micro shrink-0">
                     {formatShortVersionHash(reviewApproval.versionHash)}
                   </span>
                 </div>
@@ -864,7 +864,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                         Video Animation Settings
                       </h4>
                     </div>
-                    <span className="text-[10px] font-mono text-brand-400 bg-brand-500/10 px-2 py-0.5 rounded-full">
+                    <span className="text-micro font-mono text-brand-400 bg-brand-500/10 px-2 py-0.5 rounded-full">
                       {format.toUpperCase()}
                     </span>
                   </div>
@@ -884,7 +884,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-brand-600"
                       aria-label="Video Duration"
                     />
-                    <div className="flex justify-between text-[9px] text-gray-500 font-mono">
+                    <div className="flex justify-between text-micro text-gray-500 font-mono">
                       <span>1s (Short Loop)</span>
                       <span>5s (Social Reel)</span>
                       <span>15s (Story)</span>
@@ -892,7 +892,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-gray-400 block">Frame Rate</label>
+                    <label className="text-micro text-gray-400 block">Frame Rate</label>
                     <div className="grid grid-cols-2 gap-2">
                       {([30, 60] as const).map((fpsVal) => (
                         <button
@@ -936,12 +936,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   {batchMode && (
                     <div className="animate-fade-in">
                       <div className="flex items-center justify-between mb-2">
-                        <p className="text-[10px] text-muted-light">
+                        <p className="text-micro text-muted-light">
                           {selectedArtboardIds.length} of {artboards.length} selected
                         </p>
                         <button
                           onClick={toggleSelectAll}
-                          className="text-[10px] text-brand-600 hover:text-brand-400 font-bold uppercase tracking-wider"
+                          className="text-micro text-brand-600 hover:text-brand-400 font-bold uppercase tracking-wider"
                         >
                           {selectedArtboardIds.length === artboards.length ? 'Deselect All' : 'Select All'}
                         </button>
@@ -966,7 +966,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                               <span className="text-xs text-white truncate block">
                                 {ab.name || `Artboard ${ab.id.slice(0, 6)}`}
                               </span>
-                              <span className="text-[9px] text-muted-light">
+                              <span className="text-micro text-muted-light">
                                 {ab.width} x {ab.height}
                               </span>
                             </div>
@@ -986,12 +986,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       <Icons.Printer className="w-4 h-4 text-brand-600" />
                       Professional Print (CMYK)
                       {(!user || user.plan === 'free') && (
-                        <span className="bg-yellow-500/20 text-yellow-500 text-[9px] px-1.5 py-0.5 rounded font-black tracking-widest uppercase">
+                        <span className="bg-yellow-500/20 text-yellow-500 text-micro px-1.5 py-0.5 rounded font-black tracking-widest uppercase">
                           PRO
                         </span>
                       )}
                     </h4>
-                    <p className="text-[10px] text-muted-light italic">
+                    <p className="text-micro text-muted-light italic">
                       True ICC CMYK conversion with bleed & crop marks
                     </p>
                   </div>
@@ -1014,14 +1014,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 <div className="space-y-4 p-4 bg-surface-dark-2 border border-brand-600/30 rounded-xl animate-fade-in">
                   {/* Prepress Validation Report */}
                   <div className="bg-surface-dark-3 border border-brand-600/20 rounded-lg p-3 flex flex-col gap-2">
-                    <h4 className="text-[10px] font-bold text-gray-300 uppercase tracking-widest mb-1 flex items-center gap-2">
+                    <h4 className="text-micro font-bold text-gray-300 uppercase tracking-widest mb-1 flex items-center gap-2">
                       <Icons.CheckCircle className="w-3.5 h-3.5 text-brand-500" />
                       Prepress Report
                     </h4>
 
                     <div className="flex items-start gap-2">
                       <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                      <p className="text-[9px] text-gray-400">
+                      <p className="text-micro text-gray-400">
                         <strong className="text-white">Vector Colors:</strong> Converted to true CMYK.
                       </p>
                     </div>
@@ -1034,7 +1034,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                           <Icons.AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />
                         )}
                         <div>
-                          <p className={`text-[9px] ${autoUpscale ? 'text-emerald-300' : 'text-red-300'}`}>
+                          <p className={`text-micro ${autoUpscale ? 'text-emerald-300' : 'text-red-300'}`}>
                             <strong className={autoUpscale ? 'text-emerald-400' : 'text-red-400'}>
                               {autoUpscale ? 'Auto-Upscale Active:' : 'Low-Res Warning:'}
                             </strong>{' '}
@@ -1048,7 +1048,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                     ) : (
                       <div className="flex items-start gap-2">
                         <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                        <p className="text-[9px] text-gray-400">
+                        <p className="text-micro text-gray-400">
                           <strong className="text-white">Image Resolution:</strong> All images pass 300 DPI check.
                         </p>
                       </div>
@@ -1061,8 +1061,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       <div className="flex items-start gap-2">
                         <Icons.AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                         <div className="flex-1">
-                          <p className="text-[10px] text-amber-200 font-bold uppercase tracking-tight">Gamut Warning</p>
-                          <p className="text-[9px] text-amber-500/70 leading-relaxed font-medium">
+                          <p className="text-micro text-amber-200 font-bold uppercase tracking-tight">Gamut Warning</p>
+                          <p className="text-micro text-amber-500/70 leading-relaxed font-medium">
                             {outOfGamutCount} layer{outOfGamutCount > 1 ? 's' : ''} contain RGB colors that fall outside
                             the printable CMYK spectrum.
                           </p>
@@ -1070,7 +1070,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       </div>
                       <button
                         onClick={handleSnapAllToSafe}
-                        className="w-full py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 rounded-md text-[9px] font-black uppercase tracking-widest transition-all"
+                        className="w-full py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 rounded-md text-micro font-black uppercase tracking-widest transition-all"
                       >
                         Auto-Convert to CMYK Safe
                       </button>
@@ -1081,7 +1081,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   <div>
                     <label
                       htmlFor="color-profile-select"
-                      className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2 block"
+                      className="text-micro font-bold text-gray-400 uppercase tracking-wider mb-2 block"
                     >
                       Color Profile
                     </label>
@@ -1104,7 +1104,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                     <div className="flex justify-between items-center mb-2">
                       <label
                         htmlFor="export-bleed"
-                        className="text-[10px] font-bold text-gray-400 uppercase tracking-wider"
+                        className="text-micro font-bold text-gray-400 uppercase tracking-wider"
                       >
                         Bleed
                       </label>
@@ -1122,7 +1122,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       onChange={(e) => setBleed(parseInt(e.target.value))}
                       className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brand-600"
                     />
-                    <div className="flex justify-between text-[9px] text-muted-light mt-1">
+                    <div className="flex justify-between text-micro text-muted-light mt-1">
                       <span>No Bleed</span>
                       <span>1/2&quot;</span>
                     </div>
@@ -1132,7 +1132,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="text-xs font-bold text-white mb-0.5">Crop Marks</h4>
-                      <p className="text-[10px] text-muted-light">Add trim guides for printer</p>
+                      <p className="text-micro text-muted-light">Add trim guides for printer</p>
                     </div>
                     <Toggle
                       checked={cropMarks}
@@ -1146,11 +1146,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                     <div>
                       <h4 className="text-xs font-bold text-white mb-0.5 flex items-center gap-1.5">
                         AI Auto-Upscale
-                        <span className="text-[9px] font-black bg-brand-600 text-white px-1.5 py-0.5 rounded-full uppercase tracking-widest">
+                        <span className="text-micro font-black bg-brand-600 text-white px-1.5 py-0.5 rounded-full uppercase tracking-widest">
                           Pro
                         </span>
                       </h4>
-                      <p className="text-[10px] text-muted-light">
+                      <p className="text-micro text-muted-light">
                         Silently enhances low-DPI images to 300+ DPI before export
                       </p>
                     </div>
@@ -1191,7 +1191,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 </div>
               ) : (
                 <div className="p-3 bg-gray-800/50 rounded-xl border border-gray-700/50 animate-fade-in">
-                  <p className="text-[10px] text-muted-light flex items-center gap-1.5">
+                  <p className="text-micro text-muted-light flex items-center gap-1.5">
                     <Icons.Info className="w-3.5 h-3.5 text-blue-400" />
                     {format.toUpperCase()} exports at maximum lossless quality.
                   </p>
@@ -1203,7 +1203,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 <div className="flex items-center justify-between p-4 bg-surface-dark-2 border border-gray-700 rounded-xl">
                   <div>
                     <h4 className="text-xs font-bold text-white mb-0.5">Transparent Background</h4>
-                    <p className="text-[10px] text-muted-light italic">Export with alpha channel</p>
+                    <p className="text-micro text-muted-light italic">Export with alpha channel</p>
                   </div>
                   <Toggle
                     checked={transparentBg}
@@ -1242,7 +1242,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   <span className="text-muted-light text-sm font-mono">.{format}</span>
                 </div>
                 {filenameFeedback && (
-                  <p className="text-[10px] text-amber-400 mt-1 font-medium animate-pulse">{filenameFeedback}</p>
+                  <p className="text-micro text-amber-400 mt-1 font-medium animate-pulse">{filenameFeedback}</p>
                 )}
               </div>
 
@@ -1280,7 +1280,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                     </button>
                   ))}
                 </div>
-                <p className="text-[10px] text-muted-light mt-2">
+                <p className="text-micro text-muted-light mt-2">
                   {dpi <= 72
                     ? 'Screen quality'
                     : dpi <= 150
@@ -1307,7 +1307,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       <span className={`text-xs font-bold ${activePreset === p.id ? 'text-white' : 'text-gray-300'}`}>
                         {p.name}
                       </span>
-                      <span className="text-[10px] text-muted-light">
+                      <span className="text-micro text-muted-light">
                         {p.width} x {p.height} px
                       </span>
                     </button>
@@ -1331,7 +1331,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   <div className="flex flex-col items-start leading-tight">
                     <span>All Artboards ({artboards?.length || 0})</span>
                     {format === 'pdf' && isPrintMode && (
-                      <span className="text-[9px] text-brand-600">Print-ready CMYK</span>
+                      <span className="text-micro text-brand-600">Print-ready CMYK</span>
                     )}
                   </div>
                 </button>
@@ -1349,7 +1349,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   <div className="flex flex-col items-start leading-tight">
                     <span>Selection</span>
                     {selectedLayerIds?.length ? (
-                      <span className="text-[9px] text-gray-400">({selectedLayerIds.length} layers)</span>
+                      <span className="text-micro text-gray-400">({selectedLayerIds.length} layers)</span>
                     ) : null}
                   </div>
                 </button>
@@ -1362,7 +1362,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   <Icons.Layers className="w-3.5 h-3.5" />
                   <div className="flex flex-col items-start leading-tight">
                     <span>Export Layer</span>
-                    {selectedLayerIds?.length === 1 && <span className="text-[9px] text-gray-400">(single layer)</span>}
+                    {selectedLayerIds?.length === 1 && <span className="text-micro text-gray-400">(single layer)</span>}
                   </div>
                 </button>
               </div>
@@ -1381,7 +1381,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   </svg>
                   <div className="flex flex-col items-start leading-tight">
                     <span>Export as SVG</span>
-                    <span className="text-[9px] text-gray-400">(selected shape)</span>
+                    <span className="text-micro text-gray-400">(selected shape)</span>
                   </div>
                 </button>
                 <button
@@ -1393,7 +1393,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   <Icons.Copy className="w-3.5 h-3.5" />
                   <div className="flex flex-col items-start leading-tight">
                     <span>Copy SVG</span>
-                    <span className="text-[9px] text-gray-400">(to clipboard)</span>
+                    <span className="text-micro text-gray-400">(to clipboard)</span>
                   </div>
                 </button>
               </div>

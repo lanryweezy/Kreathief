@@ -57,7 +57,7 @@ const ClarificationPicker: React.FC<{
                     onSubmit(reply.prompt);
                   }
                 }}
-                className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[10px] font-semibold transition-all ${
+                className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-micro font-semibold transition-all ${
                   isSelected
                     ? 'bg-brand-500/30 border-brand-400 text-white'
                     : 'bg-brand-500/10 hover:bg-brand-500/25 border-brand-500/30 hover:border-brand-400 text-brand-200 hover:text-white'
@@ -91,7 +91,7 @@ const ClarificationPicker: React.FC<{
             onSubmit(selectedPrompts.join(' and '));
             setSelectedPrompts([]);
           }}
-          className="px-3 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-400 text-[10px] font-bold text-white uppercase tracking-wider transition-colors"
+          className="px-3 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-400 text-micro font-bold text-white uppercase tracking-wider transition-colors"
         >
           Apply Selected ({selectedPrompts.length})
         </button>
@@ -123,7 +123,7 @@ const ClarificationPicker: React.FC<{
                 setCustomText('');
               }
             }}
-            className="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-30 text-[10px] font-bold text-white transition-colors"
+            className="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-30 text-micro font-bold text-white transition-colors"
           >
             Reply
           </button>
@@ -343,12 +343,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     return (
       <div className="space-y-4 py-2">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[10px] font-black text-white uppercase tracking-widest flex items-center gap-2">
+          <span className="text-micro font-black text-white uppercase tracking-widest flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-pulse" />
             {current ? current.label : 'Working…'}
           </span>
           {idx >= 0 && (
-            <span className="text-[9px] font-mono text-gray-500">
+            <span className="text-micro font-mono text-gray-500">
               {idx + 1}/{STAGES.length}
             </span>
           )}
@@ -369,7 +369,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           <div className="absolute inset-0 bg-gradient-to-br from-brand-600/10 via-transparent to-purple-800/10 opacity-50" />
 
           <div className="px-4 py-2 border-b border-white/5 bg-black/60 flex items-center justify-between z-10 relative">
-            <span className="text-[9px] font-medium text-gray-400 flex items-center gap-1.5 uppercase tracking-widest">
+            <span className="text-micro font-medium text-gray-400 flex items-center gap-1.5 uppercase tracking-widest">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="12"
@@ -393,7 +393,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </div>
           </div>
 
-          <div className="p-4 space-y-2.5 max-h-[160px] overflow-y-auto custom-scrollbar relative z-10 font-mono text-[10px]">
+          <div className="p-4 space-y-2.5 max-h-[160px] overflow-y-auto custom-scrollbar relative z-10 font-mono text-micro">
             {(thinkingLog || []).slice(-12).map((event: any, i: number, arr: any[]) => (
               <div key={event.id} className="flex gap-3 animate-in fade-in slide-in-from-bottom-1 duration-300">
                 <span className="text-gray-600 shrink-0 select-none hidden sm:block">
@@ -426,7 +426,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
           <div>
             <h3 className="font-bold text-white text-xs tracking-wide leading-none">Kreathief Agent</h3>
-            <span className="text-[10px] text-emerald-400/90 font-mono flex items-center gap-1 mt-1">
+            <span className="text-micro text-emerald-400/90 font-mono flex items-center gap-1 mt-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               {agentStatus === 'idle' ? 'Ready' : agentStatus}
             </span>
@@ -436,7 +436,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           {conversationHistory.length > 0 && (
             <button
               onClick={clearConversation}
-              className="text-[10px] font-bold text-gray-400 hover:text-white transition-colors uppercase tracking-widest px-2 py-1 rounded-lg hover:bg-white/5"
+              className="text-micro font-bold text-gray-400 hover:text-white transition-colors uppercase tracking-widest px-2 py-1 rounded-lg hover:bg-white/5"
               aria-label="Clear Chat"
             >
               Clear
@@ -445,7 +445,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           {agentStatus !== 'idle' && (
             <button
               onClick={resetAgentState}
-              className="text-[10px] font-bold text-gray-400 hover:text-white transition-colors uppercase tracking-widest px-2 py-1 rounded-lg hover:bg-white/5"
+              className="text-micro font-bold text-gray-400 hover:text-white transition-colors uppercase tracking-widest px-2 py-1 rounded-lg hover:bg-white/5"
             >
               Reset
             </button>
@@ -477,7 +477,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
 
             {/* Quick Inspiration Pills */}
             <div className="space-y-2">
-              <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest block px-1">
+              <span className="text-micro font-bold text-gray-500 uppercase tracking-widest block px-1">
                 Try a Prompt
               </span>
               <div className="grid grid-cols-1 gap-1.5">
@@ -523,10 +523,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     onClick={() => setInput(preset.prompt)}
                     className="text-left px-3 py-2 bg-white/5 hover:bg-brand-500/15 border border-white/5 hover:border-brand-500/30 rounded-xl transition-all group"
                   >
-                    <span className="text-[10px] font-bold text-gray-300 group-hover:text-brand-300 block">
+                    <span className="text-micro font-bold text-gray-300 group-hover:text-brand-300 block">
                       {preset.label}
                     </span>
-                    <span className="text-[9px] text-gray-500 line-clamp-1 mt-0.5">{preset.prompt}</span>
+                    <span className="text-micro text-gray-500 line-clamp-1 mt-0.5">{preset.prompt}</span>
                   </button>
                 ))}
               </div>
@@ -535,7 +535,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             {/* Global Style Transfer Pills */}
             {hasLayers && !isRefining && (
               <div className="pt-4 text-left space-y-2 border-t border-white/5 mt-4">
-                <span className="text-[9px] font-bold text-purple-400 uppercase tracking-widest block px-1">
+                <span className="text-micro font-bold text-purple-400 uppercase tracking-widest block px-1">
                   Visual Style Transfer
                 </span>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -574,7 +574,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       }}
                       className="text-left px-2 py-1.5 bg-brand-500/10 hover:bg-brand-500/25 border border-brand-500/20 hover:border-brand-500/40 rounded-xl transition-all group flex flex-col justify-center"
                     >
-                      <span className="text-[10px] font-bold text-gray-300 group-hover:text-white block text-center w-full">
+                      <span className="text-micro font-bold text-gray-300 group-hover:text-white block text-center w-full">
                         {style.label}
                       </span>
                     </button>
@@ -586,7 +586,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             {/* Motion Director AI Pills */}
             {hasLayers && !isRefining && (
               <div className="pt-4 text-left space-y-2 border-t border-white/5 mt-4">
-                <span className="text-[9px] font-bold text-amber-400 uppercase tracking-widest block px-1">
+                <span className="text-micro font-bold text-amber-400 uppercase tracking-widest block px-1">
                   Motion Presets
                 </span>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -601,7 +601,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       onClick={() => runMotionDirector(style.prompt)}
                       className="text-left px-2 py-1.5 bg-amber-500/10 hover:bg-amber-500/25 border border-amber-500/20 hover:border-amber-500/40 rounded-xl transition-all group flex flex-col justify-center"
                     >
-                      <span className="text-[10px] font-bold text-amber-300 group-hover:text-amber-200 block text-center w-full">
+                      <span className="text-micro font-bold text-amber-300 group-hover:text-amber-200 block text-center w-full">
                         {style.label}
                       </span>
                     </button>
@@ -662,11 +662,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               <div className="flex items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
                   <AgentIcons.Wand className="w-4 h-4 text-brand-400" />
-                  <span className="text-[10px] font-medium text-brand-300 uppercase tracking-widest">
-                    Quick Actions
-                  </span>
+                  <span className="text-micro font-medium text-brand-300 uppercase tracking-widest">Quick Actions</span>
                 </div>
-                <span className="text-[10px] text-gray-400 truncate max-w-[140px]">
+                <span className="text-micro text-gray-400 truncate max-w-[140px]">
                   {selectedLayers.length === 1
                     ? `${selectedLayers[0].name || selectedLayers[0].type}`
                     : `${selectedLayers.length} layers`}
@@ -688,7 +686,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                   <button
                     key={idx}
                     onClick={() => sendMessage(chip)}
-                    className="px-3 py-1.5 bg-white/5 hover:bg-brand-500/20 border border-white/5 hover:border-brand-500/40 rounded-full text-[10px] font-medium text-gray-300 hover:text-white transition-all transform hover:-translate-y-0.5"
+                    className="px-3 py-1.5 bg-white/5 hover:bg-brand-500/20 border border-white/5 hover:border-brand-500/40 rounded-full text-micro font-medium text-gray-300 hover:text-white transition-all transform hover:-translate-y-0.5"
                   >
                     {chip}
                   </button>
@@ -736,11 +734,11 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
 
                 {/* Message Content */}
                 <div className="flex-1 min-w-0 mt-0.5">
-                  <div className="text-[10px] font-bold text-gray-400 mb-1 flex items-center justify-between gap-2 uppercase tracking-widest">
+                  <div className="text-micro font-bold text-gray-400 mb-1 flex items-center justify-between gap-2 uppercase tracking-widest">
                     <span className="flex items-center gap-2">
                       <span>{msg.role === 'user' ? 'You' : 'Agent'}</span>
                       {msg.needsClarification && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[9px] font-semibold text-amber-300 normal-case tracking-normal">
+                        <span className="px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-micro font-semibold text-amber-300 normal-case tracking-normal">
                           Needs Input
                         </span>
                       )}
@@ -752,7 +750,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                         <button
                           type="button"
                           onClick={() => useStore.getState().undo()}
-                          className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[9px] font-semibold text-gray-300 hover:text-white normal-case tracking-normal transition-colors"
+                          className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-micro font-semibold text-gray-300 hover:text-white normal-case tracking-normal transition-colors"
                         >
                           Undo
                         </button>
@@ -790,7 +788,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 <div className="flex-1 min-w-0 space-y-1.5 mt-1">
                   <div
                     data-testid="agent-stream-status"
-                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-brand-500/15 border border-brand-400/30 text-[9px] font-semibold text-brand-200 uppercase tracking-wider"
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-brand-500/15 border border-brand-400/30 text-micro font-semibold text-brand-200 uppercase tracking-wider"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-pulse" />
                     <span>{streamingStepStatus || 'Thinking...'}</span>
@@ -822,7 +820,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           <div className="mt-6 border border-white/5 bg-gradient-to-br from-white/[0.02] to-transparent rounded-2xl overflow-hidden backdrop-blur-md shadow-2xl">
             <div className="px-4 py-3 border-b border-white/5 bg-black/20 flex items-center gap-2">
               <AgentIcons.Check className="w-4 h-4 text-emerald-400" />
-              <h4 className="text-[10px] font-bold text-gray-300 uppercase tracking-widest">Intelligent Suggestions</h4>
+              <h4 className="text-micro font-bold text-gray-300 uppercase tracking-widest">Intelligent Suggestions</h4>
             </div>
             <div className="p-2 space-y-1">
               {currentCritique.suggestions.slice(0, 4).map((s: any) => (
@@ -852,7 +850,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     {s.autoFix && (
                       <button
                         onClick={() => applySuggestion(s.id)}
-                        className="px-3 py-1.5 bg-brand-500 hover:bg-brand-400 text-white rounded-lg text-[9px] font-bold uppercase tracking-wider shadow-[0_0_10px_rgba(168,85,247,0.3)] transition-all transform hover:scale-105"
+                        className="px-3 py-1.5 bg-brand-500 hover:bg-brand-400 text-white rounded-lg text-micro font-bold uppercase tracking-wider shadow-[0_0_10px_rgba(168,85,247,0.3)] transition-all transform hover:scale-105"
                       >
                         Auto-Fix
                       </button>
@@ -875,7 +873,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
         {enhancedCritique && (
           <div className="space-y-3 mt-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest">12-Dimension Analysis</h4>
+              <h4 className="text-micro font-black text-gray-400 uppercase tracking-widest">12-Dimension Analysis</h4>
               <span
                 className={`text-lg font-black ${
                   enhancedCritique.overallScore >= 80
@@ -894,9 +892,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             {/* Quick wins */}
             {enhancedCritique.quickWins.length > 0 && (
               <div className="p-2.5 rounded-lg bg-green-500/5 border border-green-500/20">
-                <p className="text-[9px] font-bold text-green-400 mb-1.5 uppercase tracking-wider">Quick Wins</p>
+                <p className="text-micro font-bold text-green-400 mb-1.5 uppercase tracking-wider">Quick Wins</p>
                 {enhancedCritique.quickWins.map((w, i) => (
-                  <p key={i} className="text-[10px] text-gray-300 leading-tight mb-1">
+                  <p key={i} className="text-micro text-gray-300 leading-tight mb-1">
                     → {w}
                   </p>
                 ))}
@@ -906,9 +904,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             {/* Critical issues */}
             {enhancedCritique.criticalIssues.length > 0 && (
               <div className="p-2.5 rounded-lg bg-red-500/5 border border-red-500/20">
-                <p className="text-[9px] font-bold text-red-400 mb-1.5 uppercase tracking-wider">Critical Issues</p>
+                <p className="text-micro font-bold text-red-400 mb-1.5 uppercase tracking-wider">Critical Issues</p>
                 {enhancedCritique.criticalIssues.map((issue, i) => (
-                  <p key={i} className="text-[10px] text-gray-300 leading-tight mb-1">
+                  <p key={i} className="text-micro text-gray-300 leading-tight mb-1">
                     ! {issue}
                   </p>
                 ))}
@@ -925,8 +923,8 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       style={{ width: `${dim.score}%` }}
                     />
                   </div>
-                  <span className="text-[8px] text-gray-500 truncate">{dim.name}</span>
-                  <span className="text-[8px] font-bold text-gray-400 ml-auto">{dim.score}</span>
+                  <span className="text-micro text-gray-500 truncate">{dim.name}</span>
+                  <span className="text-micro font-bold text-gray-400 ml-auto">{dim.score}</span>
                 </div>
               ))}
             </div>
@@ -942,11 +940,11 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           agentStatus === 'performance') && (
           <div className="space-y-2">
             <div className="flex items-center justify-between mb-4">
-              <span className="text-[10px] font-black text-purple-400 uppercase">Orchestration in progress</span>
+              <span className="text-micro font-black text-purple-400 uppercase">Orchestration in progress</span>
               <button
                 type="button"
                 onClick={cancelAgenticWorkflow}
-                className="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-[10px] font-bold text-red-300 hover:text-white transition-colors"
+                className="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-micro font-bold text-red-300 hover:text-white transition-colors"
               >
                 Stop Generating
               </button>
@@ -958,10 +956,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
         {(agentStatus === 'done' || agentVariants.length > 0) && (
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom duration-500">
             <div className="flex items-center justify-between">
-              <h3 className="text-[10px] font-black text-white uppercase tracking-[0.2em]">
+              <h3 className="text-micro font-black text-white uppercase tracking-[0.2em]">
                 {agentStatus === 'done' ? 'Curation Complete' : 'Streaming Live Drafts...'}
               </h3>
-              <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-500 text-[9px] font-black rounded border border-emerald-500/20">
+              <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-500 text-micro font-black rounded border border-emerald-500/20">
                 {agentVariants.length} {agentVariants.length === 1 ? 'DIRECTION' : 'DIRECTIONS'}
               </span>
             </div>
@@ -1027,10 +1025,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 className="w-8 h-8 rounded-md object-cover border border-white/10"
               />
               <div className="flex-1 min-w-0">
-                <div className="text-[10px] font-medium text-white truncate">
+                <div className="text-micro font-medium text-white truncate">
                   {styleReference.name || 'Visual Reference'}
                 </div>
-                <div className="text-[9px] text-brand-400">
+                <div className="text-micro text-brand-400">
                   {styleReference.analysisStatus === 'analyzing'
                     ? 'Reverse-engineering layout...'
                     : 'Remix Mode Active'}
@@ -1052,7 +1050,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     );
                   }
                 }}
-                className="px-2.5 py-1 rounded-lg bg-brand-500/20 hover:bg-brand-500/35 border border-brand-500/40 text-[9px] font-bold text-brand-200 hover:text-white transition-colors disabled:opacity-40 shrink-0"
+                className="px-2.5 py-1 rounded-lg bg-brand-500/20 hover:bg-brand-500/35 border border-brand-500/40 text-micro font-bold text-brand-200 hover:text-white transition-colors disabled:opacity-40 shrink-0"
               >
                 Clone to Canvas
               </button>
@@ -1066,7 +1064,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           )}
 
           {(isRefining || spatialPin || lockedProductReference) && (
-            <div className="px-3 pt-2 flex items-center gap-1.5 flex-wrap text-[10px]">
+            <div className="px-3 pt-2 flex items-center gap-1.5 flex-wrap text-micro">
               {isRefining && (
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-brand-500/15 border border-brand-500/30 text-brand-300 font-medium">
                   <span className="w-1.5 h-1.5 rounded-full bg-brand-400" />
@@ -1195,7 +1193,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     key={chip.label}
                     type="button"
                     onClick={() => setInput((prev) => `${prev.trim().replace(/[,.]+$/, '')}, ${chip.snippet}`)}
-                    className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-brand-500/20 border border-white/10 hover:border-brand-400/50 text-[9px] font-semibold text-gray-300 hover:text-white whitespace-nowrap transition-colors shrink-0"
+                    className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-brand-500/20 border border-white/10 hover:border-brand-400/50 text-micro font-semibold text-gray-300 hover:text-white whitespace-nowrap transition-colors shrink-0"
                   >
                     {chip.label}
                   </button>
@@ -1204,7 +1202,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           )}
           {showStudioTools && (
             <div className="px-2.5 pt-2 pb-1.5 border-t border-white/5 space-y-2">
-              <div className="flex items-center justify-between gap-2 text-[9px] text-gray-400">
+              <div className="flex items-center justify-between gap-2 text-micro text-gray-400">
                 <span className="font-semibold uppercase tracking-wider text-gray-300">Remix Style</span>
                 <div className="flex items-center gap-1.5 flex-wrap justify-end">
                   <button
@@ -1259,7 +1257,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     key={pill.label}
                     type="button"
                     onClick={() => useStore.getState().submitUnifiedPrompt(pill.cmd)}
-                    className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-brand-500/20 border border-white/10 text-[9px] font-medium text-gray-300 hover:text-white whitespace-nowrap shrink-0"
+                    className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-brand-500/20 border border-white/10 text-micro font-medium text-gray-300 hover:text-white whitespace-nowrap shrink-0"
                   >
                     {pill.label}
                   </button>
@@ -1275,7 +1273,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       setInput(`Remix this layout structure with fresh copy: ${res.promptSpec.visualHierarchy}`);
                     }
                   }}
-                  className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[9px] font-semibold text-gray-300 hover:text-white transition-colors whitespace-nowrap"
+                  className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-micro font-semibold text-gray-300 hover:text-white transition-colors whitespace-nowrap"
                   title="Analyze active artboard structure into an editable remix brief"
                 >
                   Analyze Layout
@@ -1283,7 +1281,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 <button
                   type="button"
                   onClick={() => useStore.getState().remixActiveCanvasWithBrandKit?.()}
-                  className="px-2 py-1 rounded-lg bg-brand-500/15 hover:bg-brand-500/30 border border-brand-500/30 text-[9px] font-semibold text-brand-200 hover:text-white transition-colors whitespace-nowrap"
+                  className="px-2 py-1 rounded-lg bg-brand-500/15 hover:bg-brand-500/30 border border-brand-500/30 text-micro font-semibold text-brand-200 hover:text-white transition-colors whitespace-nowrap"
                   title="Restyle active canvas into 3 editable Brand Kit variants"
                 >
                   Brand Remix (3x)
@@ -1292,14 +1290,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                   type="button"
                   aria-label="Multiply Campaign"
                   onClick={() => useStore.getState().multiplyActiveArtboardCampaign?.()}
-                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[9px] font-semibold text-emerald-200 hover:text-white transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-micro font-semibold text-emerald-200 hover:text-white transition-colors whitespace-nowrap"
                   title="Multiply hero artboard into IG 3-Slide Carousel, 9:16 Reel, YouTube Thumbnail & A4 Flyer"
                 >
                   <span>Multiply Campaign</span>
                   <span
                     data-testid="credit-cost-badge"
                     aria-hidden="true"
-                    className="px-1 py-0.5 rounded bg-black/30 text-[8px] font-mono text-emerald-100"
+                    className="px-1 py-0.5 rounded bg-black/30 text-micro font-mono text-emerald-100"
                   >
                     {formatCreditCost(AI_CREDIT_COSTS.multiplyCampaign)}
                   </span>
@@ -1307,7 +1305,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 <button
                   type="button"
                   onClick={() => runBrandGuardrailA2UIAudit?.()}
-                  className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-[9px] font-semibold text-amber-200 hover:text-white transition-colors whitespace-nowrap"
+                  className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-micro font-semibold text-amber-200 hover:text-white transition-colors whitespace-nowrap"
                   title="Run interactive Brand Guardrails and 300 DPI Print Preflight check"
                 >
                   Brand Preflight
@@ -1322,7 +1320,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 type="button"
                 onClick={() => setShowStudioTools((prev) => !prev)}
                 aria-expanded={showStudioTools}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[9px] font-semibold transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-micro font-semibold transition-colors whitespace-nowrap ${
                   showStudioTools
                     ? 'bg-brand-500/20 border-brand-400/50 text-white'
                     : 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-300 hover:text-white'
@@ -1336,7 +1334,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                   <AgentIcons.ChevronDown className="w-2.5 h-2.5 opacity-75" />
                 )}
               </button>
-              <span className="text-[10px] text-gray-500 truncate hidden sm:inline">Enter to send</span>
+              <span className="text-micro text-gray-500 truncate hidden sm:inline">Enter to send</span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {agentStatus !== 'idle' &&
@@ -1347,7 +1345,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     type="button"
                     onClick={() => useStore.getState().cancelAgenticWorkflow()}
                     aria-label="Cancel active AI generation"
-                    className="px-3 py-1.5 bg-red-500/20 hover:bg-red-500/35 border border-red-500/40 rounded-full text-red-200 hover:text-white font-bold text-[10px] transition-all"
+                    className="px-3 py-1.5 bg-red-500/20 hover:bg-red-500/35 border border-red-500/40 rounded-full text-red-200 hover:text-white font-bold text-micro transition-all"
                   >
                     Stop
                   </button>
@@ -1375,14 +1373,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     ? 'Low AI credit balance — click to view options or upgrade'
                     : undefined
                 }
-                className="px-4 py-1.5 bg-brand-500 hover:bg-brand-400 rounded-full flex items-center justify-center text-white shadow-[0_0_15px_rgba(168,85,247,0.4)] hover:shadow-[0_0_20px_rgba(168,85,247,0.6)] font-bold text-[10px] gap-1.5 transition-all disabled:opacity-30 disabled:grayscale"
+                className="px-4 py-1.5 bg-brand-500 hover:bg-brand-400 rounded-full flex items-center justify-center text-white shadow-[0_0_15px_rgba(168,85,247,0.4)] hover:shadow-[0_0_20px_rgba(168,85,247,0.6)] font-bold text-micro gap-1.5 transition-all disabled:opacity-30 disabled:grayscale"
               >
                 <span>{agentStatus === 'clarifying' ? 'Reply' : isCanvasEditPreview(input) ? 'Apply' : 'Send'}</span>
                 {agentStatus !== 'clarifying' && (
                   <span
                     data-testid="credit-cost-badge"
                     aria-hidden="true"
-                    className="px-1.5 py-0.5 rounded-full bg-black/25 border border-white/15 text-[8px] font-mono text-white/90"
+                    className="px-1.5 py-0.5 rounded-full bg-black/25 border border-white/15 text-micro font-mono text-white/90"
                   >
                     {formatCreditCost(getGenerationCreditCost({ isCopilotEdit: isCanvasEditPreview(input) }))}
                   </span>
