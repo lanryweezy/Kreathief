@@ -13,9 +13,9 @@ test.describe('Kreathief Production Canary Suite', () => {
 
     expect(elapsed).toBeLessThan(15000);
     await expect(page.locator('body')).toBeVisible();
+    await expect(page.locator('body')).toContainText(/kreathief/i, { timeout: 10000 });
 
     const bodyText = await page.locator('body').innerText();
-    expect(bodyText.toLowerCase()).toContain('kreathief');
     expect(bodyText).not.toMatch(/100\s+AI\s+generations/i);
     expect(pageErrors).toEqual([]);
   });
