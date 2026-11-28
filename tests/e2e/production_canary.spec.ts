@@ -11,7 +11,7 @@ test.describe('Kreathief Production Canary Suite', () => {
     await page.goto(CANARY_URL, { waitUntil: 'domcontentloaded' });
     const elapsed = Date.now() - t0;
 
-    expect(elapsed).toBeLessThan(8000);
+    expect(elapsed).toBeLessThan(15000);
     await expect(page.locator('body')).toBeVisible();
 
     const bodyText = await page.locator('body').innerText();

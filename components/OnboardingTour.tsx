@@ -95,106 +95,108 @@ export const OnboardingTour: React.FC = () => {
   const StepIcon = current.Icon;
 
   return (
-    <AnimatePresence>
-      {visible && (
-        // Non-blocking coach card: pinned bottom-right, no backdrop, so the
-        // canvas, toolbar and layers panel stay fully interactive while it runs.
-        <motion.div
-          key={step}
-          role="dialog"
-          aria-label={`Onboarding step ${step + 1} of ${steps.length}: ${current.title}`}
-          initial={{ opacity: 0, x: 32, y: 8 }}
-          animate={{ opacity: 1, x: 0, y: 0 }}
-          exit={{ opacity: 0, x: 32 }}
-          transition={{ type: 'spring', damping: 30, stiffness: 340 }}
-          className="fixed bottom-6 right-6 z-[200] w-[340px] max-w-[calc(100vw-24px)] bg-[#111118]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden"
-        >
-          {/* Accent glow bar at top */}
-          <div
-            className="absolute top-0 inset-x-0 h-px"
-            style={{ background: `linear-gradient(90deg, transparent, ${current.accentColor}60, transparent)` }}
-          />
-
-          {/* Mesh gradient background */}
-          <div
-            className="absolute top-0 right-0 w-[200px] h-[200px] blur-[80px] rounded-full opacity-20 pointer-events-none"
-            style={{ background: current.accentColor }}
-            aria-hidden="true"
-          />
-
-          <div className="relative p-5">
-            {/* Header row */}
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-[11px] font-bold tracking-wider uppercase" style={{ color: current.accentColor }}>
-                {step + 1} / {steps.length}
-              </span>
-              <button
-                onClick={close}
-                aria-label="Dismiss onboarding tour"
-                className="text-gray-400 hover:text-white text-xs font-medium transition-colors px-2.5 py-1.5 rounded-lg hover:bg-white/5"
-              >
-                Skip
-              </button>
-            </div>
-
-            {/* Icon */}
+    <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[200] w-[340px] max-w-[calc(100vw-24px)] pointer-events-none">
+      <AnimatePresence>
+        {visible && (
+          // Non-blocking coach card: pinned bottom-center, no backdrop, so the
+          // canvas, toolbar, sidebar, and right AI dock stay interactive.
+          <motion.div
+            key={step}
+            role="dialog"
+            aria-label={`Onboarding step ${step + 1} of ${steps.length}: ${current.title}`}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            transition={{ type: 'spring', damping: 30, stiffness: 340 }}
+            className="pointer-events-auto relative w-full bg-[#111118]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden"
+          >
+            {/* Accent glow bar at top */}
             <div
-              className="w-11 h-11 rounded-xl flex items-center justify-center mb-4 border border-white/5"
-              style={{ background: `${current.accentColor}18`, color: current.accentColor }}
-            >
-              <StepIcon className="w-6 h-6" />
-            </div>
+              className="absolute top-0 inset-x-0 h-px"
+              style={{ background: `linear-gradient(90deg, transparent, ${current.accentColor}60, transparent)` }}
+            />
 
-            {/* Content */}
-            <h3 className="text-white font-bold text-lg mb-1.5 tracking-tight">{current.title}</h3>
-            <p className="text-gray-300 text-[13px] leading-relaxed mb-4">{current.description}</p>
+            {/* Mesh gradient background */}
+            <div
+              className="absolute top-0 right-0 w-[200px] h-[200px] blur-[80px] rounded-full opacity-20 pointer-events-none"
+              style={{ background: current.accentColor }}
+              aria-hidden="true"
+            />
 
-            {/* Tip chip */}
-            {current.tip && (
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/8 mb-4">
-                <div className="w-1.5 h-1.5 rounded-full" style={{ background: current.accentColor }} />
-                <span className="text-[11px] text-gray-400 font-medium">{current.tip}</span>
+            <div className="relative p-5">
+              {/* Header row */}
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-[11px] font-bold tracking-wider uppercase" style={{ color: current.accentColor }}>
+                  {step + 1} / {steps.length}
+                </span>
+                <button
+                  onClick={close}
+                  aria-label="Dismiss onboarding tour"
+                  className="text-gray-400 hover:text-white text-xs font-medium transition-colors px-2.5 py-1.5 rounded-lg hover:bg-white/5"
+                >
+                  Skip
+                </button>
               </div>
-            )}
 
-            {/* Progress dots */}
-            <div className="flex items-center gap-1 mb-4">
-              {steps.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setStep(i)}
-                  aria-label={`Go to step ${i + 1}`}
-                  className="min-w-[28px] min-h-[28px] flex items-center justify-center p-1 rounded-full focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50"
-                >
-                  <span
-                    className="transition-all duration-300 rounded-full block"
-                    style={{
-                      width: i === step ? '24px' : '6px',
-                      height: '6px',
-                      background: i === step ? current.accentColor : 'rgba(255,255,255,0.2)',
-                    }}
-                  />
-                </button>
-              ))}
-            </div>
+              {/* Icon */}
+              <div
+                className="w-11 h-11 rounded-xl flex items-center justify-center mb-4 border border-white/5"
+                style={{ background: `${current.accentColor}18`, color: current.accentColor }}
+              >
+                <StepIcon className="w-6 h-6" />
+              </div>
 
-            {/* Navigation */}
-            <div className="flex items-center gap-3">
-              {step > 0 && (
-                <button
-                  onClick={prev}
-                  className="px-4 py-2.5 text-sm font-medium text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-xl transition-all"
-                >
-                  Back
-                </button>
+              {/* Content */}
+              <h3 className="text-white font-bold text-lg mb-1.5 tracking-tight">{current.title}</h3>
+              <p className="text-gray-300 text-[13px] leading-relaxed mb-4">{current.description}</p>
+
+              {/* Tip chip */}
+              {current.tip && (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/8 mb-4">
+                  <div className="w-1.5 h-1.5 rounded-full" style={{ background: current.accentColor }} />
+                  <span className="text-[11px] text-gray-400 font-medium">{current.tip}</span>
+                </div>
               )}
-              <Button variant="primary" size="md" className="flex-1" onClick={next}>
-                {step === steps.length - 1 ? 'Get Started' : 'Next'}
-              </Button>
+
+              {/* Progress dots */}
+              <div className="flex items-center gap-1 mb-4">
+                {steps.map((_, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setStep(i)}
+                    aria-label={`Go to step ${i + 1}`}
+                    className="min-w-[28px] min-h-[28px] flex items-center justify-center p-1 rounded-full focus:outline-none focus-visible:ring-1 focus-visible:ring-white/50"
+                  >
+                    <span
+                      className="transition-all duration-300 rounded-full block"
+                      style={{
+                        width: i === step ? '24px' : '6px',
+                        height: '6px',
+                        background: i === step ? current.accentColor : 'rgba(255,255,255,0.2)',
+                      }}
+                    />
+                  </button>
+                ))}
+              </div>
+
+              {/* Navigation */}
+              <div className="flex items-center gap-3">
+                {step > 0 && (
+                  <button
+                    onClick={prev}
+                    className="px-4 py-2.5 text-sm font-medium text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-xl transition-all"
+                  >
+                    Back
+                  </button>
+                )}
+                <Button variant="primary" size="md" className="flex-1" onClick={next}>
+                  {step === steps.length - 1 ? 'Get Started' : 'Next'}
+                </Button>
+              </div>
             </div>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 };
