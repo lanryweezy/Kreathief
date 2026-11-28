@@ -7,7 +7,7 @@ test.describe('Visual & Export Golden Regression', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`${BASE_URL}/editor`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE_URL}/editor?tool=templates`, { waitUntil: 'domcontentloaded' });
 
     const canvasRoot = page.locator('#editor-root');
     await expect(canvasRoot).toBeVisible({ timeout: 20000 });
