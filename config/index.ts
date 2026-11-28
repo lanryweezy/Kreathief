@@ -20,7 +20,8 @@ const getEnv = (key: string, defaultValue?: string): string => {
 };
 
 const getOptionalEnv = (key: string, defaultValue = ''): string => {
-  return import.meta.env[key] || defaultValue;
+  const raw = import.meta.env[key] || defaultValue;
+  return typeof raw === 'string' ? raw.trim() : raw;
 };
 
 // API Configuration

@@ -691,7 +691,7 @@ export function createUnifiedAISlice(
           }));
 
           const extraInfo = answerClauses.length > 0 ? ` ${answerClauses.join('. ')}.` : '';
-          const directionPrompt = `Design ${originalPrompt}.${extraInfo} Palette: ${selectedPalette ? `${selectedPalette.label} (${selectedPalette.colors.join(', ')})` : 'curated luxury'}. Size: ${selectedRatio.width}x${selectedRatio.height} (${selectedRatio.label}). Mood: ${mood}.`;
+          const directionPrompt = `Design brief: ${originalPrompt}.${extraInfo} Palette: ${selectedPalette ? `${selectedPalette.label} (${selectedPalette.colors.join(', ')})` : 'curated luxury'}. Size: ${selectedRatio.width}x${selectedRatio.height} (${selectedRatio.label}). Mood: ${mood}.`;
 
           await get().runAgenticWorkflow(directionPrompt);
           return;
