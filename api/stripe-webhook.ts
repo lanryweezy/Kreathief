@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import getRawBody from 'raw-body';
+import { recordWebhookAudit } from './_webhookAudit';
 
 // IMPORTANT: Webhooks require the raw body to verify the cryptographic signature
 export const config = {
@@ -74,11 +75,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             });
 
             if (error) {
-              // The claim/credit transaction failed → nothing was credited. Surface a 500 so
-              // Stripe retries the delivery (the ledger keeps us from double-crediting).
+              await recordWebhookAudit(supabase, {
+                provider: 'stripe',
+                eventId: event.id,
+                eventType: event.type,
+                referenceId: session.id,
+                userId,
+                credits: 1000,
+                status: 'failed',
+                errorMessage: error.message,
+                payload: { sessionId: session.id },
+              });
               console.error('Stripe credit RPC failed:', error.message);
               throw error;
             }
+
+            await recordWebhookAudit(supabase, {
+              provider: 'stripe',
+              eventId: event.id,
+              eventType: event.type,
+              referenceId: session.id,
+              userId,
+              credits: 1000,
+              status: result === 'credited' ? 'credited' : 'duplicate',
+              payload: { sessionId: session.id },
+            });
 
             if (result === 'credited') {
               console.log(`Successfully added 1000 credits to user ${userId}`);

@@ -39,6 +39,9 @@ jobs:
         run: pnpm run type-check || true
         continue-on-error: true
 
+      - name: Validate PWA Store Manifest
+        run: pnpm run validate:pwa-store
+
       - name: Build project
         run: pnpm run build
 

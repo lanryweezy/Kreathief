@@ -69,6 +69,14 @@ interface PendingSyncOperation {
 
 export type ConnectionStatus = 'connected' | 'offline' | 'error';
 
+export interface SyncConflictRecord {
+  projectId: string;
+  projectName: string;
+  localUpdatedAt: number;
+  cloudUpdatedAt: number;
+  cloudProject?: Project;
+}
+
 type StatusChangeCallback = (status: ConnectionStatus) => void;
 type ToastCallback = (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
 
@@ -82,6 +90,8 @@ class StorageService {
   private lastSyncTime: number | null = null;
   private statusListeners: Set<StatusChangeCallback> = new Set();
   private toastCallback: ToastCallback | null = null;
+  private syncConflict: SyncConflictRecord | null = null;
+  private forceOverwriteIds = new Set<string>();
 
   // In-memory cache for Supabase queries (reduces redundant network calls)
   private _projectsCache: { data: Project[]; timestamp: number } | null = null;
@@ -301,6 +311,51 @@ class StorageService {
   }
 
   /**
+   * Return any active IndexedDB/cloud sync conflict awaiting user resolution.
+   */
+  getSyncConflict(): SyncConflictRecord | null {
+    return this.syncConflict;
+  }
+
+  /**
+   * Resolve an active sync conflict by keeping local IndexedDB state or accepting cloud state.
+   */
+  async resolveSyncConflict(resolution: 'keep_local' | 'use_cloud'): Promise<void> {
+    const conflict = this.syncConflict;
+    if (!conflict) {
+      return;
+    }
+
+    this.syncConflict = null;
+    if (resolution === 'keep_local') {
+      this.forceOverwriteIds.add(conflict.projectId);
+      this.statusListeners.forEach((cb) => cb(this.connectionStatus));
+      await this.retryPendingSync();
+      return;
+    }
+
+    if (conflict.cloudProject) {
+      await this.saveProjectIndexedDB(conflict.cloudProject);
+    }
+    this.pendingChanges.delete(conflict.projectId);
+    await this.persistPendingChanges();
+    this.statusListeners.forEach((cb) => cb(this.connectionStatus));
+  }
+
+  /**
+   * Manually retry pending offline sync operations.
+   */
+  async retryPendingSync(): Promise<void> {
+    this.isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    if (!this.isOnline) {
+      this.connectionStatus = 'offline';
+      this.statusListeners.forEach((cb) => cb(this.connectionStatus));
+      return;
+    }
+    await this.syncOfflineChanges();
+  }
+
+  /**
    * Sync a project update to Supabase
    */
   private async syncUpdateToSupabase(projectId: string, userId: string): Promise<void> {
@@ -319,12 +374,48 @@ class StorageService {
 
     const state = toDbProjectState(project.state);
 
+    if (!this.forceOverwriteIds.has(project.id)) {
+      try {
+        const projectsTable = supabase.from('projects') as any;
+        if (typeof projectsTable?.select === 'function') {
+          const { data: cloudRow } = await projectsTable
+            .select('id, name, updated_at, state, canvas_size, background_color, canvas_filters')
+            .eq('id', project.id)
+            .maybeSingle();
+          if (cloudRow?.updated_at) {
+            const cloudUpdatedAt = new Date(cloudRow.updated_at).getTime();
+            if (Number.isFinite(cloudUpdatedAt) && cloudUpdatedAt > project.updatedAt + 5000) {
+              this.syncConflict = {
+                projectId: project.id,
+                projectName: project.name,
+                localUpdatedAt: project.updatedAt,
+                cloudUpdatedAt,
+                cloudProject: {
+                  id: cloudRow.id,
+                  name: cloudRow.name || project.name,
+                  updatedAt: cloudUpdatedAt,
+                  state: cloudRow.state ? fromDbProjectState(cloudRow.state) : project.state,
+                },
+              };
+              this.statusListeners.forEach((cb) => cb(this.connectionStatus));
+              throw new Error(`Sync conflict detected for project: ${project.id}`);
+            }
+          }
+        }
+      } catch (conflictErr: any) {
+        if (conflictErr?.message?.startsWith('Sync conflict detected')) {
+          throw conflictErr;
+        }
+      }
+    }
+    this.forceOverwriteIds.delete(project.id);
+
     const { error } = await supabase.from('projects').upsert(
       {
         id: project.id,
         user_id: userId,
         name: project.name,
-        state: toDbProjectState(project.state),
+        state,
         canvas_size: toDbCanvasSize(project.state.canvasSize),
         background_color: project.state.canvasBackgroundColor || null,
         canvas_filters: toDbCanvasFilters(project.state.canvasFilters),

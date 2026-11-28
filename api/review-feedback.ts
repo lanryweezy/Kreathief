@@ -1,6 +1,6 @@
 import { corsHeaders, getOrigin, handleOptions } from './_cors';
 import { dispatchDesignerNotification } from './_notifications';
-import { checkRateLimit } from './_rateLimit';
+import { checkRateLimitAsync } from './_rateLimit';
 import { buildShortReviewUrl, isShareExpired, isValidShortSlug } from '../utils/reviewUtils';
 
 export const config = {
@@ -145,7 +145,7 @@ export default async function handler(req: Request) {
   }
 
   const clientIp = getClientIp(req);
-  if (!checkRateLimit(`review_feedback_${clientIp}`, 30, 60000)) {
+  if (!(await checkRateLimitAsync(`review_feedback_${clientIp}`, 30, 60000))) {
     return jsonResponse({ error: 'Too many review requests. Please wait a moment.' }, 429, origin);
   }
 

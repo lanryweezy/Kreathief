@@ -10,6 +10,7 @@ import { Input } from '../Input';
 import { PanelHeader } from './PanelHeader';
 import { TemplatePreview } from '../TemplatePreview';
 import { SmartTemplatesPanel } from './SmartTemplatesPanel';
+import { AIGenerateModal } from '../modals/AIGenerateModal';
 import { smartTemplateService } from '../../services/smartTemplateService';
 import { createProjectFromTemplate } from '../../data/templates';
 import { generateStyleTemplates, type StyleTemplate } from '../../services/styleTemplateGenerator';
@@ -64,6 +65,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
   const [showReplaceWarning, setShowReplaceWarning] = useState(true);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [activeTab, setActiveTab] = useState<'starter' | 'styles' | 'smart'>('starter');
+  const [showAiGenerator, setShowAiGenerator] = useState(false);
   const [styleFormat, setStyleFormat] = useState<'instagram' | 'story' | 'presentation'>('instagram');
   const [styleCategory, setStyleCategory] = useState<StyleCategory | 'all'>('all');
   const [visibleStylesLimit, setVisibleStylesLimit] = useState(15);
@@ -309,7 +311,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                 activeTab === 'styles' ? 'bg-brand-600 text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'
               }`}
             >
-              🎨 Styles (195)
+              Styles (195)
             </button>
             <button
               data-testid="template-tab-smart"
@@ -318,7 +320,16 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                 activeTab === 'smart' ? 'bg-purple-600 text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'
               }`}
             >
-              Smart AI ⚡
+              Smart AI
+            </button>
+            <button
+              type="button"
+              data-testid="template-tab-ai-generate"
+              onClick={() => setShowAiGenerator(true)}
+              className="px-2 py-1.5 rounded-md text-[10px] font-bold text-cyan-300 hover:text-white hover:bg-cyan-500/20 transition-all"
+              title="Generate custom template with AI"
+            >
+              + AI
             </button>
           </div>
         </div>
@@ -734,6 +745,16 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
           confirmLabel="Apply"
           cancelLabel="Cancel"
           variant="warning"
+        />
+
+        <AIGenerateModal
+          isOpen={showAiGenerator}
+          onClose={() => setShowAiGenerator(false)}
+          initialMode="template"
+          onApplyTemplate={(tpl) => {
+            onApplyTemplate?.(tpl.templateData);
+            setShowAiGenerator(false);
+          }}
         />
       </div>
     </div>

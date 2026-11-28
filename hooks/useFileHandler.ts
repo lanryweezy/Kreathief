@@ -211,9 +211,23 @@ export const useFileHandler = () => {
   const uploadedImage = uploads.length > 0 ? uploads[uploads.length - 1] || null : null;
 
   const handleFileUploads = async (files: File[]) => {
+    const { validateUploadFile } = await import('../utils/uploadValidation');
+    const acceptedFiles: File[] = [];
+    for (const file of files) {
+      const check = await validateUploadFile(file, 'image');
+      if (!check.valid) {
+        addToast?.(check.error || `Rejected unsafe or invalid upload: ${file.name}`, 'error');
+        continue;
+      }
+      acceptedFiles.push(file);
+    }
+    if (acceptedFiles.length === 0) {
+      return;
+    }
+
     const { compressImage } = await import('../utils/imageOptimizer');
     const compressedFiles = await Promise.all(
-      files.map(async (file) => {
+      acceptedFiles.map(async (file) => {
         if (!file.type.startsWith('image/')) {
           return file;
         }

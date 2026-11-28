@@ -3,13 +3,13 @@ import { log } from '../../utils/log';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
-import { Icons } from '../../constants';
+import { FONT_FAMILIES, Icons } from '../../constants';
 import { fuzzyMatch } from '../../utils/search';
 import { NavTab } from '../../types';
 import { getAllCommands, searchCommands, Command as RegistryCommand } from '../../commands/registry';
+import { createProjectFromTemplate, STARTER_TEMPLATES } from '../../data/templates';
 
 import * as freepikService from '../../services/freepikService';
-import { iconScoutService } from '../../services/iconScoutService';
 import { communityService, CommunityTemplate } from '../../services/communityService';
 import { Button } from '../Button';
 
@@ -372,6 +372,106 @@ export const CommandPalette: React.FC = () => {
         shortcut: '?',
       },
 
+      // --- A2UI STUDIO TOOLS ---
+      {
+        id: 'a2ui_brand_preflight',
+        label: 'A2UI: Run Brand Preflight Audit',
+        icon: Icons.Shield,
+        action: () => {
+          const st = useStore.getState();
+          st.setShowAIOverlay(true, 'assistant');
+          st.runBrandGuardrailA2UIAudit?.();
+        },
+        group: 'A2UI Studio Tools',
+      },
+      {
+        id: 'a2ui_contrast_fix',
+        label: 'A2UI: Contrast Auto-Fix & Accessibility',
+        icon: Icons.Contrast,
+        action: () => {
+          const st = useStore.getState();
+          st.setShowAIOverlay(true, 'assistant');
+          st.analyzeDesignEnhanced?.();
+        },
+        group: 'A2UI Studio Tools',
+      },
+      {
+        id: 'a2ui_campaign_multiply',
+        label: 'A2UI: Multiply 6-Format Campaign',
+        icon: Icons.LayoutGrid,
+        action: () => {
+          const st = useStore.getState();
+          st.setShowAIOverlay(true, 'assistant');
+          st.multiplyActiveArtboardCampaign?.();
+        },
+        group: 'A2UI Studio Tools',
+      },
+      {
+        id: 'a2ui_explode_layer',
+        label: 'A2UI: Explode Selected Image to Layers',
+        icon: Icons.Layers,
+        action: () => {
+          const st = useStore.getState();
+          const targetId = st.selectedLayerIds?.[0];
+          st.setShowAIOverlay(true, 'assistant');
+          if (targetId) {
+            void st.explodeImageLayer?.(targetId, undefined, 5, false, false);
+          }
+        },
+        group: 'A2UI Studio Tools',
+      },
+
+      // --- EXPORT PRESETS ---
+      {
+        id: 'export_preset_png',
+        label: 'Export Preset: High-Res PNG',
+        icon: Icons.Download,
+        action: () => {
+          try {
+            localStorage.setItem('kreathief_export_format', 'png');
+          } catch {}
+          window.dispatchEvent(new CustomEvent('open-export-modal'));
+        },
+        group: 'Export Presets',
+      },
+      {
+        id: 'export_preset_svg',
+        label: 'Export Preset: Scalable Vector SVG',
+        icon: Icons.Download,
+        action: () => {
+          try {
+            localStorage.setItem('kreathief_export_format', 'svg');
+          } catch {}
+          window.dispatchEvent(new CustomEvent('open-export-modal'));
+        },
+        group: 'Export Presets',
+      },
+      {
+        id: 'export_preset_cmyk_pdf',
+        label: 'Export Preset: 300 DPI CMYK Print PDF',
+        icon: Icons.Printer,
+        action: () => {
+          try {
+            localStorage.setItem('kreathief_export_format', 'pdf');
+          } catch {}
+          useStore.getState().setCmykSoftProof?.(true);
+          window.dispatchEvent(new CustomEvent('open-export-modal'));
+        },
+        group: 'Export Presets',
+      },
+      {
+        id: 'export_preset_psd',
+        label: 'Export Preset: Layered Adobe PSD',
+        icon: Icons.Layers,
+        action: () => {
+          try {
+            localStorage.setItem('kreathief_export_format', 'psd');
+          } catch {}
+          window.dispatchEvent(new CustomEvent('open-export-modal'));
+        },
+        group: 'Export Presets',
+      },
+
       // --- REGISTRY COMMANDS ---
       ...registryToCmd,
     ],
@@ -412,10 +512,66 @@ export const CommandPalette: React.FC = () => {
     return merged;
   }, [query, commandList]);
 
+  const artboards = useStore((s) => s.artboards);
+  const activeArtboardId = useStore((s) => s.activeArtboardId);
+  const updateLayer = useStore((s) => s.updateLayer);
+
+  const dynamicSearchResults = useMemo((): Cmd[] => {
+    const q = query.trim();
+    if (!q) {
+      return [];
+    }
+
+    const activeBoard = artboards?.find((a) => a.id === activeArtboardId) || artboards?.[0];
+    const layerMatches: Cmd[] = (activeBoard?.layers || [])
+      .filter((l) => fuzzyMatch(q, l.name || l.type))
+      .slice(0, 6)
+      .map((l) => ({
+        id: `layer_${l.id}`,
+        label: `Layer: ${l.name || l.type}`,
+        icon: Icons.Layers,
+        action: () => setSelectedLayerIds([l.id]),
+        group: 'Canvas Layers',
+      }));
+
+    const templateMatches: Cmd[] = STARTER_TEMPLATES.filter((t) => fuzzyMatch(q, t.name) || fuzzyMatch(q, t.category))
+      .slice(0, 5)
+      .map((t) => ({
+        id: `tmpl_${t.id}`,
+        label: `Template: ${t.name} (${t.size.width}x${t.size.height})`,
+        icon: Icons.Templates,
+        action: () => initializeProject(createProjectFromTemplate(t) as any),
+        group: 'Templates',
+      }));
+
+    const fontMatches: Cmd[] = FONT_FAMILIES.filter((f) => fuzzyMatch(q, f))
+      .slice(0, 6)
+      .map((fontName) => ({
+        id: `font_${fontName}`,
+        label: `Font: ${fontName}`,
+        icon: Icons.Type,
+        action: () => {
+          const st = useStore.getState();
+          const selId = st.selectedLayerIds?.[0];
+          const board = st.artboards?.find((a) => a.id === st.activeArtboardId);
+          const selLayer = board?.layers?.find((l) => l.id === selId);
+          if (selLayer && selLayer.type === 'text') {
+            updateLayer(selLayer.id, { fontFamily: fontName } as any);
+          } else {
+            addTextLayer({ fontFamily: fontName, text: fontName });
+          }
+        },
+        group: 'Fonts',
+      }));
+
+    return [...layerMatches, ...templateMatches, ...fontMatches];
+  }, [query, artboards, activeArtboardId, setSelectedLayerIds, initializeProject, updateLayer, addTextLayer]);
+
   // Combine all results for unified navigation
   const allResults = useMemo(
     (): Cmd[] => [
       ...filteredActions,
+      ...dynamicSearchResults,
       ...assetResults.map((a) => ({
         id: a.uuid,
         label: `Icon: ${a.name}`,
@@ -431,7 +587,7 @@ export const CommandPalette: React.FC = () => {
         group: 'Community',
       })),
     ],
-    [filteredActions, assetResults, communityResults, addImageLayer, initializeProject]
+    [filteredActions, dynamicSearchResults, assetResults, communityResults, addImageLayer, initializeProject]
   );
 
   // Grouping for the initial state (when query is empty)

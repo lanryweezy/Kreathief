@@ -1,46 +1,67 @@
 import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { WORKFLOW_PRESETS } from '../../data/workflowPresets';
-import { getNodeDefinition } from '../../data/nodeDefinitions';
 import { useNodeGraph } from '../../hooks/useNodeGraph';
 import { getAIErrorMessage } from '../../utils/errorMessages';
 import { generateDesignFromBrief, TwoStageDesignResult } from '../../services/aiDesignDirector';
+import { generateTemplateWithAI } from '../../services/aiTemplateService';
+import { MarketplaceTemplate, templateMarketplace } from '../../services/templateMarketplace';
 import { useStore } from '../../store/useStore';
+
+export type AIGenerateMode = 'workflow' | 'scratch' | 'template';
 
 interface AIGenerateModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onGenerate: (result: { image?: string; text?: string; layers?: any[] }) => void;
+  onGenerate?: (result: { image?: string; text?: string; layers?: any[] }) => void;
+  onApplyTemplate?: (template: MarketplaceTemplate) => void;
+  onSuccess?: () => void;
+  initialMode?: AIGenerateMode;
 }
 
 type GenerateState = 'idle' | 'generating' | 'preview';
-type GenerationMode = 'workflow' | 'scratch';
 
-export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({ isOpen, onClose, onGenerate }) => {
+const TEMPLATE_CATEGORIES = ['Social', 'Posters', 'Corporate', 'Branding', 'UI/UX', 'Print', 'Illustration'];
+
+export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
+  isOpen,
+  onClose,
+  onGenerate,
+  onApplyTemplate,
+  onSuccess,
+  initialMode = 'workflow',
+}) => {
   const [prompt, setPrompt] = useState('');
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
+  const [templateCategory, setTemplateCategory] = useState('Social');
   const [state, setState] = useState<GenerateState>('idle');
-  const [generationMode, setGenerationMode] = useState<GenerationMode>('workflow');
-  const [result, setResult] = useState<{ image?: string; text?: string; layers?: any[] } | null>(null);
+  const [generationMode, setGenerationMode] = useState<AIGenerateMode>(initialMode);
+  const [result, setResult] = useState<{
+    image?: string;
+    text?: string;
+    layers?: any[];
+    template?: MarketplaceTemplate;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  
-  // Two-stage generation progress
-  const [generationStage, setGenerationStage] = useState<'planning' | 'assets' | 'complete' | null>(null);
-  const [assetProgress, setAssetProgress] = useState({ current: 0, total: 0, layerName: '' });
-  
-  const { loadPreset, executeGraph, nodeOutputs } = useNodeGraph();
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [isPublishing, setIsPublishing] = useState(false);
 
+  const { loadPreset, executeGraph } = useNodeGraph();
   const presets = WORKFLOW_PRESETS;
 
-  // Handle workflow-based generation (original behavior)
   const handleWorkflowGenerate = useCallback(async () => {
-    if (!selectedPreset || !prompt.trim()) return;
+    if (!selectedPreset || !prompt.trim()) {
+      return;
+    }
 
     setState('generating');
     setError(null);
+    setStatusMessage('Running workflow pipeline...');
     try {
       const preset = presets.find((p) => p.id === selectedPreset);
-      if (!preset) return;
+      if (!preset) {
+        return;
+      }
 
       loadPreset(preset.id);
       await executeGraph();
@@ -50,79 +71,87 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({ isOpen, onClos
       const lastOutput = outputs[outputs.length - 1];
       const generated: { image?: string; text?: string; layers?: any[] } = {};
 
-      if (lastOutput?.image) generated.image = lastOutput.image.src || lastOutput.image;
-      if (lastOutput?.text) generated.text = lastOutput.text;
+      if (lastOutput?.image) {
+        generated.image = lastOutput.image.src || lastOutput.image;
+      }
+      if (lastOutput?.text) {
+        generated.text = lastOutput.text;
+      }
 
       setResult(generated);
+      setStatusMessage(null);
       setState('preview');
     } catch (err) {
       setState('idle');
-      // Bloom: Replaced generic 'Something went wrong' with specific AI error formatter
+      setStatusMessage(null);
       setError(getAIErrorMessage(err));
     }
-  }, [selectedPreset, prompt, loadPreset, executeGraph, presets, nodeOutputs]);
+  }, [selectedPreset, prompt, loadPreset, executeGraph, presets]);
 
-  // Handle "Create from Scratch" two-stage generation
   const handleScratchGenerate = useCallback(async () => {
-    if (!prompt.trim()) return;
+    if (!prompt.trim()) {
+      return;
+    }
 
     setState('generating');
     setError(null);
-    setGenerationStage('planning');
-    setAssetProgress({ current: 0, total: 0, layerName: '' });
+    setStatusMessage('Planning editable layers...');
 
     try {
-      // Stage 1: Generate design blueprint
-      // Stage 2: Generate assets and build layers
       const { width: genW, height: genH } = useStore.getState().canvasSize || { width: 1080, height: 1080 };
-      const twoStageResult: TwoStageDesignResult = await generateDesignFromBrief(
-        prompt,
-        genW || 1080,
-        genH || 1080,
-        {
-          onProgress: (current, total, layerName) => {
-            setGenerationStage('assets');
-            setAssetProgress({ current, total, layerName });
-          },
-        }
-      );
+      const twoStageResult: TwoStageDesignResult = await generateDesignFromBrief(prompt, genW || 1080, genH || 1080, {
+        onProgress: (current, total, layerName) => {
+          setStatusMessage(`Building layer ${current}/${total}: ${layerName}`);
+        },
+      });
 
-      setGenerationStage('complete');
-      
-      // Convert to result format expected by onGenerate
-      const generated = {
-        layers: twoStageResult.layers,
-      };
-
-      setResult(generated);
+      setResult({ layers: twoStageResult.layers });
+      setStatusMessage(null);
       setState('preview');
     } catch (err) {
       setState('idle');
-      setGenerationStage(null);
+      setStatusMessage(null);
       setError(getAIErrorMessage(err));
     }
   }, [prompt]);
 
-  // Unified generate handler based on mode
+  const handleTemplateGenerate = useCallback(async () => {
+    if (!prompt.trim()) {
+      return;
+    }
+
+    setState('generating');
+    setError(null);
+    setStatusMessage('Generating multi-layer template...');
+    try {
+      const template = await generateTemplateWithAI({
+        prompt: prompt.trim(),
+        category: templateCategory,
+      });
+      setResult({ template });
+      setStatusMessage('Template ready.');
+      setState('preview');
+    } catch (err) {
+      setState('idle');
+      setStatusMessage(null);
+      setError(getAIErrorMessage(err));
+    }
+  }, [prompt, templateCategory]);
+
   const handleGenerate = useCallback(() => {
     if (generationMode === 'scratch') {
-      handleScratchGenerate();
+      void handleScratchGenerate();
+    } else if (generationMode === 'template') {
+      void handleTemplateGenerate();
     } else {
-      handleWorkflowGenerate();
+      void handleWorkflowGenerate();
     }
-  }, [generationMode, handleScratchGenerate, handleWorkflowGenerate]);
+  }, [generationMode, handleScratchGenerate, handleTemplateGenerate, handleWorkflowGenerate]);
 
   const handleRetry = useCallback(() => {
     setError(null);
     handleGenerate();
   }, [handleGenerate]);
-
-  const handleAddToCanvas = useCallback(() => {
-    if (result) {
-      onGenerate(result);
-      handleClose();
-    }
-  }, [result, onGenerate]);
 
   const handleClose = useCallback(() => {
     setPrompt('');
@@ -130,11 +159,47 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({ isOpen, onClos
     setState('idle');
     setResult(null);
     setError(null);
-    setGenerationMode('workflow');
-    setGenerationStage(null);
-    setAssetProgress({ current: 0, total: 0, layerName: '' });
+    setStatusMessage(null);
+    setGenerationMode(initialMode);
     onClose();
-  }, [onClose]);
+  }, [onClose, initialMode]);
+
+  const handleAddToCanvas = useCallback(() => {
+    if (!result) {
+      return;
+    }
+    if (result.template && onApplyTemplate) {
+      onApplyTemplate(result.template);
+      handleClose();
+      return;
+    }
+    if (onGenerate) {
+      onGenerate(result);
+    }
+    handleClose();
+  }, [result, onApplyTemplate, onGenerate, handleClose]);
+
+  const handlePublishTemplate = async () => {
+    if (!result?.template || isPublishing) {
+      return;
+    }
+    setIsPublishing(true);
+    try {
+      await templateMarketplace.submitTemplate({
+        title: result.template.title,
+        description: result.template.description,
+        category: result.template.category,
+        tags: result.template.tags,
+        templateData: result.template.templateData,
+      });
+      setStatusMessage('Published to Community Marketplace.');
+      onSuccess?.();
+    } catch (err) {
+      setError(getAIErrorMessage(err));
+    } finally {
+      setIsPublishing(false);
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -148,18 +213,22 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({ isOpen, onClos
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={handleClose} />
 
           <motion.div
-            className="relative w-full max-w-2xl mx-4 bg-surface-dark-2 border border-white/10 rounded-2xl shadow-2xl overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="AI Generate Studio"
+            className="relative w-full max-w-2xl mx-4 bg-surface-dark-2 border border-white/10 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto"
             initial={{ scale: 0.95, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.95, opacity: 0, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
           >
             <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center justify-between mb-5">
                 <h2 className="text-xl font-bold text-white">AI Generate</h2>
                 <button
+                  type="button"
                   onClick={handleClose}
-                  className="p-2 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition-colors"
+                  className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition-colors"
                   aria-label="Close"
                 >
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -168,84 +237,101 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({ isOpen, onClos
                 </button>
               </div>
 
-              <div className="relative mb-6">
+              <div className="relative mb-5">
                 <textarea
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="What do you want to create?"
-                  className="w-full h-32 px-4 py-3 bg-surface-dark-3 border border-white/10 rounded-xl text-white placeholder-gray-500 text-lg resize-none focus:outline-none focus:border-[#7D2AE8]/50 focus:ring-1 focus:ring-[#7D2AE8]/30 transition-all"
+                  className="w-full h-28 px-4 py-3 bg-surface-dark-3 border border-white/10 rounded-xl text-white placeholder-gray-500 text-base resize-none focus:outline-none focus:border-[#7D2AE8]/50 focus:ring-1 focus:ring-[#7D2AE8]/30 transition-all"
                   disabled={state === 'generating'}
                 />
               </div>
 
-              {/* Generation Mode Toggle */}
-              <div className="mb-6">
-                <p className="text-sm text-gray-400 mb-3">Generation mode</p>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setGenerationMode('workflow')}
-                    disabled={state === 'generating'}
-                    className={`flex-1 py-2 px-4 rounded-xl border text-sm font-medium transition-all ${
-                      generationMode === 'workflow'
-                        ? 'bg-[#7D2AE8]/10 border-[#7D2AE8]/50 text-white'
-                        : 'bg-surface-dark-3 border-white/5 text-gray-300 hover:bg-surface-dark-3/80 hover:border-white/10'
-                    }`}
-                  >
-                    ⚡ Workflow
-                  </button>
-                  <button
-                    onClick={() => setGenerationMode('scratch')}
-                    disabled={state === 'generating'}
-                    className={`flex-1 py-2 px-4 rounded-xl border text-sm font-medium transition-all ${
-                      generationMode === 'scratch'
-                        ? 'bg-[#7D2AE8]/10 border-[#7D2AE8]/50 text-white'
-                        : 'bg-surface-dark-3 border-white/5 text-gray-300 hover:bg-surface-dark-3/80 hover:border-white/10'
-                    }`}
-                  >
-                    🎨 Create from Scratch
-                  </button>
-                </div>
-                <p className="text-xs text-gray-500 mt-2">
-                  {generationMode === 'workflow' 
-                    ? 'Use AI workflows for image generation and editing'
-                    : 'Generate a complete editable design with layers from scratch'}
-                </p>
-              </div>
-
-              {generationMode === 'workflow' && (
-              <div className="mb-6">
-                <p className="text-sm text-gray-400 mb-3">Quick start</p>
+              <div className="mb-5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">Generation mode</p>
                 <div className="grid grid-cols-3 gap-2">
-                  {presets.map((preset) => (
+                  {(
+                    [
+                      { id: 'workflow', label: 'Workflow' },
+                      { id: 'scratch', label: 'Create from Scratch' },
+                      { id: 'template', label: 'AI Template' },
+                    ] as const
+                  ).map((modeOption) => (
                     <button
-                      key={preset.id}
-                      onClick={() => setSelectedPreset(preset.id)}
+                      key={modeOption.id}
+                      type="button"
+                      onClick={() => setGenerationMode(modeOption.id)}
                       disabled={state === 'generating'}
-                      className={`p-3 rounded-xl border text-left transition-all ${
-                        selectedPreset === preset.id
-                          ? 'bg-[#7D2AE8]/10 border-[#7D2AE8]/50 text-white'
-                          : 'bg-surface-dark-3 border-white/5 text-gray-300 hover:bg-surface-dark-3/80 hover:border-white/10'
+                      className={`min-h-[40px] py-2 px-3 rounded-xl border text-xs font-semibold transition-all ${
+                        generationMode === modeOption.id
+                          ? 'bg-[#7D2AE8]/20 border-[#7D2AE8]/60 text-white'
+                          : 'bg-surface-dark-3 border-white/10 text-gray-300 hover:border-white/20'
                       }`}
                     >
-                      <span className="text-2xl mb-1 block">{preset.icon}</span>
-                      <span className="text-sm font-medium">{preset.name}</span>
+                      {modeOption.label}
                     </button>
                   ))}
                 </div>
               </div>
+
+              {generationMode === 'workflow' && (
+                <div className="mb-5">
+                  <p className="text-xs text-gray-400 mb-2">Quick start workflow</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {presets.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => setSelectedPreset(preset.id)}
+                        disabled={state === 'generating'}
+                        className={`p-3 rounded-xl border text-left transition-all ${
+                          selectedPreset === preset.id
+                            ? 'bg-[#7D2AE8]/15 border-[#7D2AE8]/50 text-white'
+                            : 'bg-surface-dark-3 border-white/5 text-gray-300 hover:border-white/15'
+                        }`}
+                      >
+                        <span className="text-xs font-semibold block">{preset.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {generationMode === 'template' && (
+                <div className="mb-5">
+                  <p className="text-xs text-gray-400 mb-2">Template category</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TEMPLATE_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setTemplateCategory(cat)}
+                        disabled={state === 'generating'}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                          templateCategory === cat
+                            ? 'bg-brand-600 text-white'
+                            : 'bg-white/5 text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
 
               {state === 'generating' && (
-                <div className="mb-6 flex items-center justify-center gap-3 py-8">
+                <div className="mb-5 flex items-center justify-center gap-3 py-6">
                   <div className="w-5 h-5 border-2 border-[#7D2AE8] border-t-transparent rounded-full animate-spin" />
-                  <span className="text-gray-300">Generating your design...</span>
+                  <span className="text-gray-300 text-sm">{statusMessage || 'Generating your design...'}</span>
                 </div>
               )}
 
               {error && (
-                <div className="mb-6 bg-red-500/10 border border-red-500/30 rounded-xl p-4">
+                <div className="mb-5 bg-red-500/10 border border-red-500/30 rounded-xl p-4">
                   <p className="text-red-400 text-sm">{error}</p>
                   <button
+                    type="button"
                     onClick={handleRetry}
                     className="mt-2 text-sm font-medium text-[#7D2AE8] hover:text-[#6B21D6] transition-colors"
                   >
@@ -255,10 +341,24 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({ isOpen, onClos
               )}
 
               {state === 'preview' && result && (
-                <div className="mb-6">
-                  <p className="text-sm text-gray-400 mb-3">Preview</p>
-                  <div className="bg-surface-dark-3 border border-white/10 rounded-xl p-4 flex items-center justify-center min-h-[160px]">
-                    {result.image ? (
+                <div className="mb-5">
+                  <p className="text-sm text-gray-400 mb-2">Preview</p>
+                  <div className="bg-surface-dark-3 border border-white/10 rounded-xl p-4 flex items-center justify-center min-h-[140px]">
+                    {result.template ? (
+                      <div className="w-full space-y-2 text-left">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-sm font-bold text-white">{result.template.title}</h4>
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-brand-600/20 text-brand-300 font-semibold">
+                            {result.template.category}
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-400">{result.template.description}</p>
+                        <p className="text-[11px] font-mono text-gray-300">
+                          {result.template.templateData?.width} x {result.template.templateData?.height} -{' '}
+                          {result.template.templateData?.artboard?.layers?.length ?? 0} layers
+                        </p>
+                      </div>
+                    ) : result.image ? (
                       <img
                         src={result.image}
                         alt="Generated"
@@ -267,7 +367,7 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({ isOpen, onClos
                     ) : result.text ? (
                       <p className="text-white text-sm whitespace-pre-wrap max-h-40 overflow-auto">{result.text}</p>
                     ) : (
-                      <p className="text-gray-500">Design ready</p>
+                      <p className="text-gray-300 text-sm">Editable design layers ready</p>
                     )}
                   </div>
                 </div>
@@ -276,21 +376,34 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({ isOpen, onClos
               <div className="flex gap-3">
                 {state === 'preview' && (
                   <button
+                    type="button"
                     onClick={() => {
                       setState('idle');
                       setResult(null);
+                      setStatusMessage(null);
                     }}
-                    className="flex-1 py-3 px-4 bg-surface-dark-3 border border-white/10 rounded-xl text-gray-300 hover:text-white hover:bg-surface-dark-3/80 transition-all font-medium"
+                    className="py-3 px-4 min-h-[44px] bg-surface-dark-3 border border-white/10 rounded-xl text-gray-300 hover:text-white transition-all font-medium text-sm"
                   >
                     Back
                   </button>
                 )}
+                {state === 'preview' && result?.template && (
+                  <button
+                    type="button"
+                    onClick={handlePublishTemplate}
+                    disabled={isPublishing}
+                    className="py-3 px-4 min-h-[44px] bg-white/5 border border-white/10 rounded-xl text-gray-200 hover:text-white transition-all font-medium text-sm"
+                  >
+                    {isPublishing ? 'Publishing...' : 'Publish'}
+                  </button>
+                )}
                 <button
+                  type="button"
                   onClick={state === 'preview' ? handleAddToCanvas : handleGenerate}
                   disabled={state === 'generating' || (!prompt.trim() && state !== 'preview')}
-                  className="flex-1 py-3 px-4 bg-[#7D2AE8] hover:bg-[#6B21D6] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-all font-medium"
+                  className="flex-1 py-3 px-4 min-h-[44px] bg-[#7D2AE8] hover:bg-[#6B21D6] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-all font-medium text-sm"
                 >
-                  {state === 'preview' ? 'Add to Canvas' : 'Generate'}
+                  {state === 'preview' ? 'Apply to Canvas' : 'Generate'}
                 </button>
               </div>
             </div>

@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import getRawBody from 'raw-body';
 import { PAYSTACK_TIERS, resolvePaystackTier } from './_paystackTiers';
+import { recordWebhookAudit } from './_webhookAudit';
 
 export const config = {
   api: { bodyParser: false },
@@ -85,9 +86,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           });
 
           if (error) {
+            await recordWebhookAudit(supabase, {
+              provider: 'paystack',
+              eventId: referenceId,
+              eventType: 'charge.success',
+              referenceId,
+              userId,
+              credits: tier.credits,
+              status: 'failed',
+              errorMessage: error.message,
+              payload: { reference: data.reference, tierId: tier.id },
+            });
             console.error('Paystack credit RPC failed:', error.message);
             throw error;
           }
+
+          await recordWebhookAudit(supabase, {
+            provider: 'paystack',
+            eventId: referenceId,
+            eventType: 'charge.success',
+            referenceId,
+            userId,
+            credits: tier.credits,
+            status: result === 'credited' ? 'credited' : 'duplicate',
+            payload: { reference: data.reference, tierId: tier.id },
+          });
 
           if (result === 'credited') {
             console.log(`Added ${tier.credits} credits (${tier.id}) to user ${userId} via Paystack`);

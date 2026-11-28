@@ -53,8 +53,8 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title
   const handleTouchEnd = () => {
     setIsDragging(false);
 
-    // Close if dragged down more than 200px
-    if (dragY > 200) {
+    // Close if dragged down more than 120px
+    if (dragY > 120) {
       haptics.medium();
       onClose();
     }
@@ -122,7 +122,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title
             <button
               onClick={handleClose}
               aria-label="Close"
-              className="p-2.5 hover:bg-white/10 active:bg-white/20 rounded-xl transition-all active:scale-95"
+              className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white/10 active:bg-white/20 rounded-xl transition-all active:scale-95"
             >
               <Icons.X className="w-5 h-5 text-gray-300" />
             </button>
@@ -132,8 +132,13 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title
         {/* Divider */}
         <div className="w-full h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
 
-        {/* Content with better spacing */}
-        <div className="flex-1 overflow-y-auto px-6 py-6 pb-24 mobile-optimized">{children}</div>
+        {/* Content with safe-area bottom spacing */}
+        <div
+          className="flex-1 overflow-y-auto px-6 py-6 mobile-optimized"
+          style={{ paddingBottom: 'max(6rem, calc(env(safe-area-inset-bottom) + 4.5rem))' }}
+        >
+          {children}
+        </div>
 
         {/* Bottom fade gradient for scroll indication */}
         <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-[#0e1318] to-transparent pointer-events-none" />

@@ -2,6 +2,7 @@ import { log } from '../utils/log';
 import { cacheHeaders, noStoreHeaders } from '../utils/cacheHeaders';
 import { requireAuth } from './_auth';
 import { checkAndDeductCredits } from './_credits';
+import { checkRateLimitAsync } from './_rateLimit';
 
 export const config = {
   runtime: 'edge',
@@ -61,25 +62,14 @@ export default async function handler(req: Request) {
   }
 
   const clientIp = req.headers.get('x-forwarded-for') || 'unknown';
-  const rateLimitState = rateLimitMap.get(clientIp);
-
-  if (rateLimitState) {
-    if (now > rateLimitState.resetTime) {
-      rateLimitMap.set(clientIp, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
-    } else {
-      if (rateLimitState.count >= MAX_REQUESTS_PER_WINDOW) {
-        return new Response(JSON.stringify({ error: 'Too many requests' }), {
-          status: 429,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': origin,
-          },
-        });
-      }
-      rateLimitState.count++;
-    }
-  } else {
-    rateLimitMap.set(clientIp, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
+  if (!(await checkRateLimitAsync(`replicate:${clientIp}`, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
+    return new Response(JSON.stringify({ error: 'Too many requests' }), {
+      status: 429,
+      headers: {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': origin,
+      },
+    });
   }
 
   const apiKey = process.env.REPLICATE_API_KEY;

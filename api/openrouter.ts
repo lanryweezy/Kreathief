@@ -2,6 +2,7 @@ import { log } from '../utils/log';
 import { noStoreHeaders } from '../utils/cacheHeaders';
 import { requireAuth } from './_auth';
 import { checkAndDeductCredits } from './_credits';
+import { checkRateLimitAsync } from './_rateLimit';
 
 export const config = {
   runtime: 'edge',
@@ -65,21 +66,13 @@ export default async function handler(req: Request) {
   }
 
   const clientIp = req.headers.get('x-forwarded-for') || 'unknown';
-  const rateLimitKey = authUser?.id || clientIp;
+  const rateLimitKey = `openrouter:${authUser?.id || clientIp}`;
 
-  // Rate limiting
-  const state = rateLimitMap.get(rateLimitKey);
-  if (state && now < state.resetTime && state.count >= MAX_REQUESTS_PER_WINDOW) {
+  if (!(await checkRateLimitAsync(rateLimitKey, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
     return new Response(JSON.stringify({ error: 'Rate limit exceeded. Try again later.' }), {
       status: 429,
       headers: { 'Content-Type': 'application/json', ...noStoreHeaders() },
     });
-  }
-
-  if (!state || now > state.resetTime) {
-    rateLimitMap.set(rateLimitKey, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
-  } else {
-    state.count++;
   }
 
   const creditCheck = await checkAndDeductCredits(authUser?.id, 1);

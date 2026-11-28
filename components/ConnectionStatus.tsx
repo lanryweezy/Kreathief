@@ -94,7 +94,9 @@ export const ConnectionStatus: React.FC = () => {
         aria-label={`Connection status: ${config.text}`}
       >
         <div className={`w-2 h-2 rounded-full shadow-[0_0_8px_rgba(0,0,0,0.5)] ${config.dot}`} />
-        <span className="text-[10px] font-bold tracking-wide text-gray-400 hidden lg:inline opacity-60 hover:opacity-100 transition-opacity">{config.text}</span>
+        <span className="text-[10px] font-bold tracking-wide text-gray-400 hidden lg:inline opacity-60 hover:opacity-100 transition-opacity">
+          {config.text}
+        </span>
       </button>
 
       {showDetails && (
@@ -118,6 +120,16 @@ export const ConnectionStatus: React.FC = () => {
               <span className="text-gray-400">Network</span>
               <span className="text-gray-200 font-medium">{navigator.onLine ? 'Online' : 'Offline'}</span>
             </div>
+            {pendingCount > 0 && navigator.onLine && (
+              <button
+                type="button"
+                data-testid="connection-retry-sync"
+                onClick={() => void storageService.retryPendingSync()}
+                className="mt-2 w-full py-1.5 px-2.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 font-semibold transition-colors"
+              >
+                Retry Sync
+              </button>
+            )}
           </div>
         </div>
       )}

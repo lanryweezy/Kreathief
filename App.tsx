@@ -2,6 +2,8 @@ import React, { useState, useEffect, Suspense, useMemo } from 'react';
 import { Routes, Route, useNavigate, Navigate, useLocation, useParams } from 'react-router-dom';
 import { ToastContainer } from './components/Toast';
 import { OnboardingTour } from './components/OnboardingTour';
+import { OfflineSyncBanner } from './components/ui/OfflineSyncBanner';
+import { PwaInstallBanner } from './components/ui/PwaInstallBanner';
 import { useStore } from './store/useStore';
 import { authService } from './services/authService';
 import { storageService } from './services/storageService';
@@ -116,7 +118,7 @@ const App: React.FC = () => {
   const showVersionDiff = useStore((state) => state.showVersionDiff);
   const [currentProject, setCurrentProject] = useState<Project | undefined>(undefined);
   const [loading, setLoading] = useState(true);
-  const [, setDeferredInstallPrompt] = useState<unknown>(null);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -591,6 +593,8 @@ const App: React.FC = () => {
         </Routes>
       </Suspense>
       <ToastContainer toasts={toasts} onRemove={removeToast} />
+      <OfflineSyncBanner />
+      <PwaInstallBanner deferredPrompt={deferredInstallPrompt} onClearPrompt={() => setDeferredInstallPrompt(null)} />
       <OnboardingTour />
       <Suspense fallback={null}>
         {showFeedbackModal && <FeedbackModal />}

@@ -44,7 +44,6 @@ import { computeAutoLayout } from '../utils/autoLayout';
 import { MobileQuickActions } from './MobileQuickActions';
 import { useShakeToUndo } from '../hooks/useShakeToUndo';
 import { MobileToolbar } from './MobileToolbar';
-import { MobileOnboarding } from './MobileOnboarding';
 import { MobileContextMenu } from './MobileContextMenu';
 import { MobileTransformController } from './MobileTransformController';
 import { useCollaboration } from '../hooks/useCollaboration';
@@ -758,8 +757,6 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
           }}
         />
       )}
-
-      {isMobile && <MobileOnboarding />}
 
       <BottomSheet isOpen={isBottomSheetOpen} onClose={() => setIsBottomSheetOpen(false)} title={activeTab}>
         <SidePanel

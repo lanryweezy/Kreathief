@@ -1,6 +1,6 @@
 import { requireAuth } from './_auth';
 import { corsHeaders, getOrigin, handleOptions } from './_cors';
-import { checkRateLimit } from './_rateLimit';
+import { checkRateLimitAsync } from './_rateLimit';
 import {
   buildShortReviewUrl,
   computeProjectVersionHash,
@@ -119,7 +119,7 @@ export default async function handler(req: Request) {
   const clientIp = getClientIp(req);
 
   if (req.method === 'GET') {
-    if (!checkRateLimit(`share_get_${clientIp}`, 60, 60000)) {
+    if (!(await checkRateLimitAsync(`share_get_${clientIp}`, 60, 60000))) {
       return jsonResponse({ error: 'Too many requests. Please slow down.' }, 429, origin);
     }
 
@@ -205,7 +205,7 @@ export default async function handler(req: Request) {
       return jsonResponse({ error: 'Slug and password are required.' }, 400, origin);
     }
 
-    if (!checkRateLimit(`share_unlock_${clientIp}_${slug}`, 10, 60000)) {
+    if (!(await checkRateLimitAsync(`share_unlock_${clientIp}_${slug}`, 10, 60000))) {
       return jsonResponse({ error: 'Too many unlock attempts. Please wait a minute.' }, 429, origin);
     }
 
@@ -266,7 +266,7 @@ export default async function handler(req: Request) {
 
   const limit = authUser ? 30 : 8;
   const rateKey = authUser ? `share_create_u_${authUser.id}` : `share_create_ip_${clientIp}`;
-  if (!checkRateLimit(rateKey, limit, 60000)) {
+  if (!(await checkRateLimitAsync(rateKey, limit, 60000))) {
     return jsonResponse({ error: 'Rate limit exceeded for share link creation.' }, 429, origin);
   }
 

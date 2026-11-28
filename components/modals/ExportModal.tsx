@@ -19,6 +19,7 @@ import { Input } from '../Input';
 import { Toggle } from '../Toggle';
 import { StaticLayerRenderer } from '../StaticLayerRenderer';
 import { computeProjectVersionHash, formatShortVersionHash } from '../../utils/reviewUtils';
+import { canNativeShareFiles, shareOrDownloadBlob } from '../../utils/shareExport';
 
 export type ExportFormatType = 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'psd' | 'mp4' | 'webm';
 
@@ -1453,6 +1454,35 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                     <Icons.Copy className="w-4 h-4" />
                   )}
                   <span>{isCopying ? 'Copying...' : 'Copy PNG'}</span>
+                </button>
+              )}
+
+              {/* Native Web Share (Mobile WhatsApp / Instagram / Files) */}
+              {canNativeShareFiles() && !batchMode && (format === 'png' || format === 'jpeg' || format === 'webp') && (
+                <button
+                  type="button"
+                  data-testid="native-share-export-btn"
+                  disabled={isExporting || isCopying}
+                  onClick={async () => {
+                    const blob = onGetPngBlob ? await onGetPngBlob() : null;
+                    if (!blob) {
+                      addToast('Could not prepare image for sharing.', 'error');
+                      return;
+                    }
+                    const res = await shareOrDownloadBlob(
+                      blob,
+                      `${filename || 'design'}.png`,
+                      projectTitle || 'Kreathief Design'
+                    );
+                    if (res.shared) {
+                      addToast('Shared successfully.', 'success');
+                    }
+                  }}
+                  className="py-3 px-4 min-h-[44px] rounded-xl font-bold border border-white/15 bg-white/5 hover:bg-white/10 text-gray-200 text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                  title="Share directly to WhatsApp, Instagram, or Files"
+                >
+                  <Icons.Share className="w-4 h-4" />
+                  <span>Share</span>
                 </button>
               )}
 

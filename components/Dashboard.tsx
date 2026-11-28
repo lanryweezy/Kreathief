@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Project, User, CanvasSize } from '../types';
+import { Project, User, CanvasSize, NavTab } from '../types';
 import { Icons } from '../constants';
 import { STARTER_TEMPLATES, createProjectFromTemplate } from '../data/templates';
 import { ConfirmModal } from './modals/ConfirmModal';
@@ -1697,9 +1697,101 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                     </div>
                   ) : !isLoading ? (
                     <EmptyState
+                      icon={Icons.Sparkles}
                       title="No projects yet"
-                      description="Start creating amazing designs with AI-powered tools. Your projects will appear here."
+                      description="Start from a blank canvas or launch a 1-click creative recipe right away."
                       action={{ label: 'Create Your First Project', onClick: handleCreateClick }}
+                      onboardingCards={[
+                        {
+                          id: 'explode-poster',
+                          icon: Icons.Layers,
+                          title: 'Upload & Explode a Poster',
+                          description: 'Drop any flyer or poster to split it into editable text and image layers.',
+                          shortcut: 'AI Exploder',
+                          onClick: async () => {
+                            const id = await createProject('Poster Remix', {
+                              width: 1080,
+                              height: 1350,
+                              name: 'Portrait',
+                            });
+                            useStore.getState().setShowAIOverlay(true, 'assistant');
+                            const created = useStore.getState().projects.find((p) => p.id === id);
+                            if (created) {
+                              loadProject(created.id);
+                              onOpenProject(created);
+                            } else {
+                              onCreateProject();
+                            }
+                          },
+                        },
+                        {
+                          id: 'instagram-flyer',
+                          icon: Icons.Image,
+                          title: 'Create Instagram Flyer',
+                          description: '1080x1080 social canvas prepped with templates and brand styles.',
+                          shortcut: '1080x1080',
+                          onClick: async () => {
+                            const id = await createProject('Instagram Flyer', {
+                              width: 1080,
+                              height: 1080,
+                              name: 'IG Post',
+                            });
+                            useStore.getState().setActiveTab(NavTab.TEMPLATES);
+                            const created = useStore.getState().projects.find((p) => p.id === id);
+                            if (created) {
+                              loadProject(created.id);
+                              onOpenProject(created);
+                            } else {
+                              onCreateProject();
+                            }
+                          },
+                        },
+                        {
+                          id: 'print-business-card',
+                          icon: Icons.Printer,
+                          title: 'Print Business Card',
+                          description: '1050x600 300 DPI print-ready card layout with CMYK proofing.',
+                          shortcut: '300 DPI CMYK',
+                          onClick: async () => {
+                            const id = await createProject('Business Card', {
+                              width: 1050,
+                              height: 600,
+                              name: 'Business Card',
+                            });
+                            useStore.getState().setCmykSoftProof(true);
+                            useStore.getState().setActiveTab(NavTab.TEXT);
+                            const created = useStore.getState().projects.find((p) => p.id === id);
+                            if (created) {
+                              loadProject(created.id);
+                              onOpenProject(created);
+                            } else {
+                              onCreateProject();
+                            }
+                          },
+                        },
+                        {
+                          id: 'mockup-product',
+                          icon: Icons.Mockup,
+                          title: 'Mockup a Product',
+                          description: 'Place your brand or packaging onto realistic 3D studio scenes.',
+                          shortcut: 'Mockup Studio',
+                          onClick: async () => {
+                            const id = await createProject('Product Mockup', {
+                              width: 1200,
+                              height: 1200,
+                              name: 'Mockup',
+                            });
+                            useStore.getState().setActiveTab(NavTab.MOCKUP);
+                            const created = useStore.getState().projects.find((p) => p.id === id);
+                            if (created) {
+                              loadProject(created.id);
+                              onOpenProject(created);
+                            } else {
+                              onCreateProject();
+                            }
+                          },
+                        },
+                      ]}
                     />
                   ) : null}
                 </>
