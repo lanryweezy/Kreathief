@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { motion, useScroll, useSpring, useMotionValueEvent, AnimatePresence } from 'framer-motion';
+import { OptimizedPicture } from '../ui/OptimizedPicture';
 
 export interface AIModelShowcase {
   id: string;
@@ -161,11 +162,11 @@ export const ModelIntegration: React.FC = () => {
             }}
             transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           >
-            <img
+            <OptimizedPicture
               src={model.image}
-              alt={`${model.name} — ${model.tag}`}
-              width="1920"
-              height="1080"
+              alt={`${model.name} - ${model.tag}`}
+              width={1920}
+              height={1080}
               loading="lazy"
               decoding="async"
               className="w-full h-full object-cover object-center"

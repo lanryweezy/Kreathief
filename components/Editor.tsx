@@ -49,6 +49,7 @@ import { MobileContextMenu } from './MobileContextMenu';
 import { MobileTransformController } from './MobileTransformController';
 import { useCollaboration } from '../hooks/useCollaboration';
 import { CursorOverlay } from './collaboration/CursorOverlay';
+import { MlModelProgressToast } from './ui/MlModelProgressToast';
 
 interface EditorProps {
   initialProject?: Project;
@@ -844,6 +845,8 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         {showCommunityModal && <CommunityModal onClose={() => setShowCommunityModal(false)} />}
         <CommandPalette />
       </React.Suspense>
+
+      <MlModelProgressToast />
     </div>
   );
 };

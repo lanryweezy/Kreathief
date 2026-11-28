@@ -187,7 +187,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief001.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief001.woff2') format('woff2'),
+    url('/fonts/Kreathief001.ttf') format('truetype');
 }
 
 /* ===== Kreathief002 ===== */
@@ -196,7 +198,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief002.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief002.woff2') format('woff2'),
+    url('/fonts/Kreathief002.ttf') format('truetype');
 }
 
 /* ===== Kreathief003 ===== */
@@ -205,7 +209,9 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('/fonts/Kreathief003.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief003.woff2') format('woff2'),
+    url('/fonts/Kreathief003.ttf') format('truetype');
 }
 
 /* ===== Kreathief004 ===== */
@@ -214,7 +220,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief004.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief004.woff2') format('woff2'),
+    url('/fonts/Kreathief004.ttf') format('truetype');
 }
 
 /* ===== Kreathief005 ===== */
@@ -223,7 +231,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief005.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief005.woff2') format('woff2'),
+    url('/fonts/Kreathief005.ttf') format('truetype');
 }
 
 /* ===== Kreathief006 ===== */
@@ -232,7 +242,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief006.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief006.woff2') format('woff2'),
+    url('/fonts/Kreathief006.ttf') format('truetype');
 }
 
 /* ===== Kreathief007 ===== */
@@ -241,7 +253,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief007.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief007.woff2') format('woff2'),
+    url('/fonts/Kreathief007.ttf') format('truetype');
 }
 
 /* ===== Kreathief009 ===== */
@@ -250,7 +264,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief009.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief009.woff2') format('woff2'),
+    url('/fonts/Kreathief009.ttf') format('truetype');
 }
 
 /* ===== Kreathief010 ===== */
@@ -259,7 +275,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief010.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief010.woff2') format('woff2'),
+    url('/fonts/Kreathief010.ttf') format('truetype');
 }
 
 /* ===== Kreathief014 ===== */
@@ -268,7 +286,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief014.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief014.woff2') format('woff2'),
+    url('/fonts/Kreathief014.ttf') format('truetype');
 }
 
 /* ===== Kreathief015 ===== */
@@ -277,7 +297,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief015.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief015.woff2') format('woff2'),
+    url('/fonts/Kreathief015.ttf') format('truetype');
 }
 
 /* ===== Kreathief016 ===== */
@@ -286,7 +308,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief016.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief016.woff2') format('woff2'),
+    url('/fonts/Kreathief016.ttf') format('truetype');
 }
 
 /* ===== Kreathief017 ===== */
@@ -295,7 +319,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief017.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief017.woff2') format('woff2'),
+    url('/fonts/Kreathief017.ttf') format('truetype');
 }
 
 /* ===== Kreathief018 ===== */
@@ -304,7 +330,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief018.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief018.woff2') format('woff2'),
+    url('/fonts/Kreathief018.ttf') format('truetype');
 }
 
 /* ===== Kreathief019 ===== */
@@ -313,7 +341,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief019.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief019.woff2') format('woff2'),
+    url('/fonts/Kreathief019.ttf') format('truetype');
 }
 
 /* ===== Kreathief020 ===== */
@@ -322,7 +352,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief020.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief020.woff2') format('woff2'),
+    url('/fonts/Kreathief020.ttf') format('truetype');
 }
 
 /* ===== Kreathief021 ===== */
@@ -331,7 +363,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief021.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief021.woff2') format('woff2'),
+    url('/fonts/Kreathief021.ttf') format('truetype');
 }
 
 /* ===== Kreathief022 ===== */
@@ -340,7 +374,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief022.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief022.woff2') format('woff2'),
+    url('/fonts/Kreathief022.ttf') format('truetype');
 }
 
 /* ===== Kreathief023 ===== */
@@ -349,7 +385,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief023.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief023.woff2') format('woff2'),
+    url('/fonts/Kreathief023.ttf') format('truetype');
 }
 
 /* ===== Kreathief024 ===== */
@@ -358,7 +396,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief024.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief024.woff2') format('woff2'),
+    url('/fonts/Kreathief024.ttf') format('truetype');
 }
 
 /* ===== Kreathief025 ===== */
@@ -367,7 +407,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief025.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief025.woff2') format('woff2'),
+    url('/fonts/Kreathief025.ttf') format('truetype');
 }
 
 /* ===== Kreathief026 ===== */
@@ -376,7 +418,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief026.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief026.woff2') format('woff2'),
+    url('/fonts/Kreathief026.ttf') format('truetype');
 }
 
 /* ===== Kreathief027 ===== */
@@ -385,7 +429,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief027.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief027.woff2') format('woff2'),
+    url('/fonts/Kreathief027.ttf') format('truetype');
 }
 
 /* ===== Kreathief028 ===== */
@@ -394,7 +440,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief028.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief028.woff2') format('woff2'),
+    url('/fonts/Kreathief028.ttf') format('truetype');
 }
 
 /* ===== Kreathief029 ===== */
@@ -403,7 +451,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief029.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief029.woff2') format('woff2'),
+    url('/fonts/Kreathief029.ttf') format('truetype');
 }
 
 /* ===== Kreathief030 ===== */
@@ -412,7 +462,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief030.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief030.woff2') format('woff2'),
+    url('/fonts/Kreathief030.ttf') format('truetype');
 }
 
 /* ===== Kreathief031 ===== */
@@ -421,7 +473,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief031.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief031.woff2') format('woff2'),
+    url('/fonts/Kreathief031.ttf') format('truetype');
 }
 
 /* ===== Kreathief032 ===== */
@@ -430,7 +484,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief032.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief032.woff2') format('woff2'),
+    url('/fonts/Kreathief032.ttf') format('truetype');
 }
 
 /* ===== Kreathief033 ===== */
@@ -439,7 +495,9 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief033.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief033.woff2') format('woff2'),
+    url('/fonts/Kreathief033.ttf') format('truetype');
 }
 
 /* ===== Kreathief034 ===== */
@@ -448,5 +506,7 @@
   font-style: normal;
   font-weight: normal;
   font-display: swap;
-  src: url('/fonts/Kreathief034.ttf') format('truetype');
+  src:
+    url('/fonts/Kreathief034.woff2') format('woff2'),
+    url('/fonts/Kreathief034.ttf') format('truetype');
 }

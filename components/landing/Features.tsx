@@ -2,6 +2,8 @@ import React, { useRef, useState, useEffect } from 'react';
 import { motion, MotionValue, useScroll, useSpring, useTransform } from 'framer-motion';
 import { Icons } from '../../constants';
 import { MouseSpotlight, LaserSeparator } from './LandingUtils';
+import { OptimizedPicture } from '../ui/OptimizedPicture';
+import { LazyAutoPlayVideo } from '../ui/LazyAutoPlayVideo';
 
 const KREATHIEF_SHOWCASE_FONTS: Array<{ family: string; color: string }> = [
   { family: 'Kreathief001', color: '#e6ff00' },
@@ -897,11 +899,12 @@ export const Features: React.FC = () => {
                 </div>
 
                 <div className="absolute top-0 right-0 w-full sm:w-[58%] h-full pointer-events-none overflow-hidden">
-                  <img
+                  <OptimizedPicture
                     src="/images/hero_ai_cinematic.webp"
+                    avifSrc="/images/hero_ai_cinematic.avif"
                     alt="AI Visual Synthesis in action"
-                    width="700"
-                    height="440"
+                    width={700}
+                    height={440}
                     loading="lazy"
                     decoding="async"
                     className="w-full h-full object-cover object-center filter brightness-90 group-hover:scale-105 transition-transform duration-1000"
@@ -934,11 +937,12 @@ export const Features: React.FC = () => {
             >
               <MouseSpotlight color="rgba(236, 72, 153, 0.12)" className="h-full flex flex-col justify-between p-8">
                 <div className="absolute inset-0 pointer-events-none">
-                  <img
+                  <OptimizedPicture
                     src="/images/landing_feature_magic_erase.webp"
+                    avifSrc="/images/landing_feature_magic_erase.avif"
                     alt="Neural Magic Erase"
-                    width="400"
-                    height="440"
+                    width={400}
+                    height={440}
                     loading="lazy"
                     decoding="async"
                     className="w-full h-full object-cover filter brightness-75 group-hover:scale-105 transition-transform duration-1000"
@@ -966,28 +970,23 @@ export const Features: React.FC = () => {
               {/* Full-bleed media covering the entire box edges and rounded corners */}
               <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
                 {/* Fallback image that stays if internet is slow or before video loads */}
-                <img
+                <OptimizedPicture
                   src="/images/feature_cutout_mockup_1772615585150.webp"
+                  avifSrc="/images/feature_cutout_mockup_1772615585150.avif"
                   alt="Alpha Masking & Cutout"
-                  width="400"
-                  height="440"
+                  width={400}
+                  height={440}
                   loading="lazy"
                   decoding="async"
                   className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-1000"
                 />
 
-                {/* Video that fades in seamlessly once ready and stays */}
-                <video
-                  src="/videos/alpha-masking-cutout.mp4"
+                {/* Video loaded & played lazily once near viewport */}
+                <LazyAutoPlayVideo
+                  webmSrc="/videos/alpha-masking-cutout.webm"
+                  mp4Src="/videos/alpha-masking-cutout.mp4"
                   poster="/images/feature_cutout_mockup_1772615585150.webp"
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload="none"
-                  onPlaying={() => setIsCutoutVideoLoaded(true)}
-                  onLoadedData={() => setIsCutoutVideoLoaded(true)}
-                  aria-hidden="true"
+                  onReady={() => setIsCutoutVideoLoaded(true)}
                   className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-opacity duration-1000 ${
                     isCutoutVideoLoaded ? 'opacity-100' : 'opacity-0'
                   }`}
@@ -1023,26 +1022,21 @@ export const Features: React.FC = () => {
             >
               {/* Right-side video + fallback image container */}
               <div className="absolute top-0 right-0 w-full sm:w-[60%] h-full pointer-events-none overflow-hidden rounded-r-[36px]">
-                <img
+                <OptimizedPicture
                   src="/images/feature_gen_fill_pro.webp"
+                  avifSrc="/images/feature_gen_fill_pro.avif"
                   alt="Generative Outpainting Canvas"
-                  width="700"
-                  height="440"
+                  width={700}
+                  height={440}
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover object-center filter brightness-90 group-hover:scale-105 transition-transform duration-1000"
                 />
-                <video
-                  src="/videos/outpainting-expansion.mp4"
+                <LazyAutoPlayVideo
+                  webmSrc="/videos/outpainting-expansion.webm"
+                  mp4Src="/videos/outpainting-expansion.mp4"
                   poster="/images/feature_gen_fill_pro.webp"
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload="none"
-                  onPlaying={() => setIsOutpaintVideoLoaded(true)}
-                  onLoadedData={() => setIsOutpaintVideoLoaded(true)}
-                  aria-hidden="true"
+                  onReady={() => setIsOutpaintVideoLoaded(true)}
                   className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-opacity duration-1000 ${
                     isOutpaintVideoLoaded ? 'opacity-100' : 'opacity-0'
                   }`}
@@ -1089,15 +1083,21 @@ export const Features: React.FC = () => {
             >
               {/* Full-bleed background video covering the entire box, all edges, and rounded corners */}
               <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
-                <video
-                  src="/videos/subpixel-bezier.mp4"
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload="metadata"
-                  aria-hidden="true"
-                  className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-1000"
+                <OptimizedPicture
+                  src="/images/poster_subpixel_bezier.webp"
+                  avifSrc="/images/poster_subpixel_bezier.avif"
+                  alt="Sub-Pixel Bezier Vector Engine"
+                  width={900}
+                  height={440}
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover object-center"
+                />
+                <LazyAutoPlayVideo
+                  webmSrc="/videos/subpixel-bezier.webm"
+                  mp4Src="/videos/subpixel-bezier.mp4"
+                  poster="/images/poster_subpixel_bezier.webp"
+                  className="relative w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-1000"
                 />
                 {/* Barest minimum scrim so the video pops at maximum brightness */}
                 <div className="absolute inset-0 bg-gradient-to-r from-black/25 via-transparent to-transparent pointer-events-none" />
@@ -1203,28 +1203,23 @@ export const Features: React.FC = () => {
               {/* Shrunk right-side media container */}
               <div className="absolute top-0 right-0 w-full sm:w-[56%] h-full pointer-events-none overflow-hidden rounded-r-[36px]">
                 {/* Fallback image that stays if internet is slow or before video loads */}
-                <img
+                <OptimizedPicture
                   src="/images/feature_collab_pro.webp"
+                  avifSrc="/images/feature_collab_pro.avif"
                   alt="Multiplayer Collaboration Live"
-                  width="700"
-                  height="440"
+                  width={700}
+                  height={440}
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-1000"
                 />
 
-                {/* Video that fades in seamlessly once ready and stays */}
-                <video
-                  src="/videos/multiplayer-collab.mp4?v=2"
+                {/* Video loaded & played lazily once near viewport */}
+                <LazyAutoPlayVideo
+                  webmSrc="/videos/multiplayer-collab.webm"
+                  mp4Src="/videos/multiplayer-collab.mp4?v=2"
                   poster="/images/feature_collab_pro.webp"
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload="none"
-                  onPlaying={() => setIsCollabVideoLoaded(true)}
-                  onLoadedData={() => setIsCollabVideoLoaded(true)}
-                  aria-hidden="true"
+                  onReady={() => setIsCollabVideoLoaded(true)}
                   className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-opacity duration-1000 ${
                     isCollabVideoLoaded ? 'opacity-100' : 'opacity-0'
                   }`}

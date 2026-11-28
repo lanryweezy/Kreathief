@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useScroll, useTransform, useMotionValue, useSpring } from 'framer-motion';
 import { Icons } from '../../constants';
 import { MagneticButton } from './LandingUtils';
+import { OptimizedPicture } from '../ui/OptimizedPicture';
 
 interface HeroProps {
   onGetStarted: () => void;
@@ -209,12 +210,15 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
           >
             {/* Real Kreathief Studio Screenshot */}
             <div className="relative overflow-hidden w-full bg-[#0c0c10]">
-              <img
-                src="/images/screenshot_editor_main.png"
+              <OptimizedPicture
+                src="/images/screenshot_editor_main.webp"
+                avifSrc="/images/screenshot_editor_main.avif"
                 alt="Kreathief Studio interface showing live canvas, templates, and design tools"
-                width="2880"
-                height="1800"
+                width={1920}
+                height={1200}
+                loading="eager"
                 decoding="async"
+                fetchPriority="high"
                 className="w-full h-auto block select-none pointer-events-none"
               />
             </div>

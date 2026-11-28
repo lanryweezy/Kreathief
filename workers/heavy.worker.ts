@@ -1,5 +1,4 @@
 import ImageTracer from 'imagetracerjs';
-import { removeBackground as imglyRemoveBackground } from '@imgly/background-removal';
 
 function getPixel(data: Uint8ClampedArray, x: number, y: number, width: number) {
   const idx = (y * width + x) * 4;
@@ -19,7 +18,28 @@ self.onmessage = async (e: MessageEvent) => {
       case 'REMOVE_BACKGROUND': {
         let resultBlob: Blob;
         try {
-          resultBlob = await imglyRemoveBackground(payload.imageUrl);
+          self.postMessage({
+            type: 'PROGRESS',
+            id,
+            progress: 5,
+            status: 'Initializing background removal runtime...',
+          });
+          const { removeBackground } = await import('@imgly/background-removal');
+          let lastPct = 5;
+          resultBlob = await removeBackground(payload.imageUrl, {
+            progress: (key: string, current: number, total: number) => {
+              const pct = total > 0 ? Math.min(99, Math.max(5, Math.round((current / total) * 100))) : 25;
+              if (pct - lastPct >= 4 || pct >= 99) {
+                lastPct = pct;
+                self.postMessage({
+                  type: 'PROGRESS',
+                  id,
+                  progress: pct,
+                  status: `Loading background removal (${key})...`,
+                });
+              }
+            },
+          });
         } catch (onnxErr) {
           // ONNX/WebGPU/WASM failed — fall back to canvas-based edge detection
           const img = await createImageBitmap(await (await fetch(payload.imageUrl)).blob());
@@ -41,15 +61,28 @@ self.onmessage = async (e: MessageEvent) => {
           };
           const visited = new Uint8Array(canvas.width * canvas.height);
           const threshold = 45;
-          const queue: [number, number][] = [[0, 0], [canvas.width - 1, 0], [0, canvas.height - 1], [canvas.width - 1, canvas.height - 1]];
+          const queue: [number, number][] = [
+            [0, 0],
+            [canvas.width - 1, 0],
+            [0, canvas.height - 1],
+            [canvas.width - 1, canvas.height - 1],
+          ];
           while (queue.length > 0) {
             const [x, y] = queue.pop()!;
-            if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) continue;
+            if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) {
+              continue;
+            }
             const idx = y * canvas.width + x;
-            if (visited[idx]) continue;
+            if (visited[idx]) {
+              continue;
+            }
             const pixel = getPixel(data, x, y, canvas.width);
-            const dist = Math.sqrt((pixel.r - bgColor.r) ** 2 + (pixel.g - bgColor.g) ** 2 + (pixel.b - bgColor.b) ** 2);
-            if (dist > threshold) continue;
+            const dist = Math.sqrt(
+              (pixel.r - bgColor.r) ** 2 + (pixel.g - bgColor.g) ** 2 + (pixel.b - bgColor.b) ** 2
+            );
+            if (dist > threshold) {
+              continue;
+            }
             visited[idx] = 1;
             data[idx * 4 + 3] = 0;
             queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
@@ -186,9 +219,9 @@ async function vectorize(imageUrl: string, options: any): Promise<string> {
   }
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
-  
+
   const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  
+
   const svgString = ImageTracer.imagedataToSVG(imageData, options);
   if (svgString) {
     return svgString;

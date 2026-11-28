@@ -171,9 +171,17 @@ export default defineConfig(({ mode }) => {
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5000000,
           globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
-          // Multi-megabyte marketing/sample imagery and font collections must NOT be forced into the
+          // Multi-megabyte marketing/sample imagery, WASM ML runtimes, and font collections must NOT be forced into the
           // install-time precache. App shell precaches, assets are runtime-cached on first use.
-          globIgnores: ['**/downloads_graphics/**', '**/images/**', '**/styles/**', '**/fonts/**', '**/temp_fonts/**'],
+          globIgnores: [
+            '**/downloads_graphics/**',
+            '**/images/**',
+            '**/styles/**',
+            '**/fonts/**',
+            '**/temp_fonts/**',
+            '**/*.wasm',
+            '**/ort*',
+          ],
           navigateFallback: 'index.html',
           navigateFallbackDenylist: [/^\/api/],
           runtimeCaching: [
@@ -234,8 +242,8 @@ export default defineConfig(({ mode }) => {
               if (id.includes('paper') || id.includes('imagetracerjs')) {
                 return 'vendor-vector';
               }
-              if (id.includes('html2canvas') || id.includes('jszip')) {
-                return 'vendor-canvas';
+              if (id.includes('jszip')) {
+                return 'vendor-zip';
               }
               if (id.includes('@sentry/react')) {
                 return 'vendor-sentry';
@@ -317,8 +325,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     optimizeDeps: {
-      include: ['onnxruntime-web'],
-      exclude: ['@imgly/background-removal'],
+      exclude: ['@imgly/background-removal', 'onnxruntime-web'],
     },
   };
 });

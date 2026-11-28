@@ -6,7 +6,6 @@ import { removeSelfIntersections } from '../utils/geometry/intersections';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import html2canvas from 'html2canvas';
 import { StaticLayerRenderer } from '../components/StaticLayerRenderer';
 import { log } from '../utils/log';
 import { DesignNode, GradientFill, Effect, VectorPoint } from '../types/design';
@@ -977,9 +976,9 @@ export function exportToSvg(
     const styleLines: string[] = [];
     fontFamilies.forEach((font) => {
       if (font.startsWith('Kreathief')) {
-        // Local brand font — @font-face pointing to the served TTF file
+        // Local brand font — WOFF2 first with TTF fallback pointing to /fonts/
         styleLines.push(
-          `@font-face { font-family: '${font}'; src: url('/fonts/${font}.ttf') format('truetype'); font-display: swap; }`
+          `@font-face { font-family: '${font}'; src: url('/fonts/${font}.woff2') format('woff2'), url('/fonts/${font}.ttf') format('truetype'); font-display: swap; }`
         );
       } else {
         // Google Fonts CDN for web fonts
@@ -1928,6 +1927,7 @@ export async function exportDesignToImage(
             await document.fonts.ready;
           }
 
+          const { default: html2canvas } = await import('html2canvas');
           const canvas = await html2canvas(clone, {
             width: baseWidth,
             height: baseHeight,
@@ -2017,6 +2017,7 @@ export async function exportDesignToImage(
           );
 
           const targetEl = (wrapper.firstElementChild as HTMLElement) || wrapper;
+          const { default: html2canvas } = await import('html2canvas');
           const canvas = await html2canvas(targetEl, {
             width: baseWidth,
             height: baseHeight,
@@ -2218,8 +2219,8 @@ export async function exportToPrintPDF(
     });
     return;
   } catch (workerErr) {
-    // Fallback to jsPDF export using DOM-based PNG capture first, then SVG Blob fallback
-    const { default: jsPDF } = await import('jspdf');
+    // Fallback to pdf-lib export using DOM-based PNG capture first, then SVG Blob fallback
+    const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
     const hasBleed = Boolean((options as any)?.bleed);
     const hasCropMarks = Boolean((options as any)?.cropMarks);
     const bleedPt = hasBleed ? 8.5 : 0; // 3mm standard print bleed (~8.5pt)
@@ -2228,13 +2229,12 @@ export async function exportToPrintPDF(
     const pageW = width + offsetPt * 2;
     const pageH = height + offsetPt * 2;
 
-    const pdf = new jsPDF({
-      orientation: pageW > pageH ? 'landscape' : 'portrait',
-      unit: 'pt',
-      format: [pageW, pageH],
-    });
+    const pdfDoc = await PDFDocument.create();
+    pdfDoc.setTitle(safeFilename);
+    pdfDoc.setCreator('Kreathief Pro Engine');
+    const page = pdfDoc.addPage([pageW, pageH]);
     const bgHex = (options as any)?.backgroundColor || '#ffffff';
-    let rasterAdded = false;
+    let rasterBytes: Uint8Array | null = null;
 
     try {
       const domBlob = await exportDesignToImage(layers, {
@@ -2248,27 +2248,13 @@ export async function exportToPrintPDF(
         baseHeight: height,
       });
       if (domBlob && domBlob.size > 0) {
-        const pngDataUrl = await new Promise<string>((res, rej) => {
-          const reader = new FileReader();
-          reader.onload = () => res(String(reader.result));
-          reader.onerror = () => rej(new Error('Failed to read PNG blob for PDF'));
-          reader.readAsDataURL(domBlob);
-        });
-        pdf.addImage(
-          pngDataUrl,
-          'PNG',
-          offsetPt - bleedPt,
-          offsetPt - bleedPt,
-          width + bleedPt * 2,
-          height + bleedPt * 2
-        );
-        rasterAdded = true;
+        rasterBytes = new Uint8Array(await domBlob.arrayBuffer());
       }
     } catch {
       // Fall through to SVG Blob -> Canvas rasterization
     }
 
-    if (!rasterAdded) {
+    if (!rasterBytes) {
       const svg = await exportToSVG(width, height, bgHex, layers);
       const canvas = document.createElement('canvas');
       canvas.width = width;
@@ -2292,44 +2278,110 @@ export async function exportToPrintPDF(
         } finally {
           URL.revokeObjectURL(svgUrl);
         }
-        const pngData = canvas.toDataURL('image/png');
-        pdf.addImage(pngData, 'PNG', offsetPt - bleedPt, offsetPt - bleedPt, width + bleedPt * 2, height + bleedPt * 2);
+        const pngBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
+        if (pngBlob) {
+          rasterBytes = new Uint8Array(await pngBlob.arrayBuffer());
+        } else {
+          const dataUrl = canvas.toDataURL('image/png');
+          const b64 = dataUrl.split(',')[1] || '';
+          const bin = atob(b64);
+          const arr = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) {
+            arr[i] = bin.charCodeAt(i);
+          }
+          rasterBytes = arr;
+        }
       }
+    }
+
+    if (rasterBytes) {
+      const pngImage = await pdfDoc.embedPng(rasterBytes);
+      const drawW = width + bleedPt * 2;
+      const drawH = height + bleedPt * 2;
+      const drawX = offsetPt - bleedPt;
+      const drawTopY = offsetPt - bleedPt;
+      page.drawImage(pngImage, {
+        x: drawX,
+        y: pageH - drawTopY - drawH,
+        width: drawW,
+        height: drawH,
+      });
     }
 
     if (hasCropMarks) {
       const markLen = 12;
       const gap = 3;
       const left = offsetPt;
-      const top = offsetPt;
       const right = offsetPt + width;
-      const bottom = offsetPt + height;
+      const topY = pageH - offsetPt;
+      const bottomY = pageH - (offsetPt + height);
+      const markColor = rgb(0, 0, 0);
 
-      pdf.setDrawColor(0, 0, 0);
-      pdf.setLineWidth(0.5);
       // Top-left
-      pdf.line(left - gap - markLen, top, left - gap, top);
-      pdf.line(left, top - gap - markLen, left, top - gap);
+      page.drawLine({
+        start: { x: left - gap - markLen, y: topY },
+        end: { x: left - gap, y: topY },
+        thickness: 0.5,
+        color: markColor,
+      });
+      page.drawLine({
+        start: { x: left, y: topY + gap },
+        end: { x: left, y: topY + gap + markLen },
+        thickness: 0.5,
+        color: markColor,
+      });
       // Top-right
-      pdf.line(right + gap, top, right + gap + markLen, top);
-      pdf.line(right, top - gap - markLen, right, top - gap);
+      page.drawLine({
+        start: { x: right + gap, y: topY },
+        end: { x: right + gap + markLen, y: topY },
+        thickness: 0.5,
+        color: markColor,
+      });
+      page.drawLine({
+        start: { x: right, y: topY + gap },
+        end: { x: right, y: topY + gap + markLen },
+        thickness: 0.5,
+        color: markColor,
+      });
       // Bottom-left
-      pdf.line(left - gap - markLen, bottom, left - gap, bottom);
-      pdf.line(left, bottom + gap, left, bottom + gap + markLen);
+      page.drawLine({
+        start: { x: left - gap - markLen, y: bottomY },
+        end: { x: left - gap, y: bottomY },
+        thickness: 0.5,
+        color: markColor,
+      });
+      page.drawLine({
+        start: { x: left, y: bottomY - gap },
+        end: { x: left, y: bottomY - gap - markLen },
+        thickness: 0.5,
+        color: markColor,
+      });
       // Bottom-right
-      pdf.line(right + gap, bottom, right + gap + markLen, bottom);
-      pdf.line(right, bottom + gap, right, bottom + gap + markLen);
+      page.drawLine({
+        start: { x: right + gap, y: bottomY },
+        end: { x: right + gap + markLen, y: bottomY },
+        thickness: 0.5,
+        color: markColor,
+      });
+      page.drawLine({
+        start: { x: right, y: bottomY - gap },
+        end: { x: right, y: bottomY - gap - markLen },
+        thickness: 0.5,
+        color: markColor,
+      });
 
-      pdf.setFontSize(6);
-      pdf.setTextColor(80, 80, 80);
-      pdf.text(
-        `${safeFilename} | ${width}x${height}pt${hasBleed ? ' | 3mm Bleed' : ''} | Kreathief Print`,
-        left,
-        pageH - 5
-      );
+      const footerFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      page.drawText(`${safeFilename} | ${width}x${height}pt${hasBleed ? ' | 3mm Bleed' : ''} | Kreathief Print`, {
+        x: left,
+        y: 5,
+        size: 6,
+        font: footerFont,
+        color: rgb(80 / 255, 80 / 255, 80 / 255),
+      });
     }
 
-    const blob = pdf.output('blob');
+    const pdfBytes = await pdfDoc.save();
+    const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
     downloadBlob(blob, `${safeFilename}.pdf`);
   }
 }

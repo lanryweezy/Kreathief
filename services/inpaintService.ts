@@ -136,37 +136,24 @@ export async function aiRemoveObjectWithCanvas(
 }
 
 let sharedLamaWorker: Worker | null = null;
-let lamaPrewarmScheduled = false;
 
-/**
- * Lazily pre-warms the local LaMa ONNX Web Worker during browser idle time when an
- * image layer is selected, eliminating multi-second cold-start latency on first click.
- */
-export function prewarmLamaWorker(): void {
-  const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
-  if (lamaPrewarmScheduled || sharedLamaWorker || typeof Worker === 'undefined' || isJsdom) {
+function dispatchLamaProgress(active: boolean, status?: string, progress?: number): void {
+  if (typeof window === 'undefined' || typeof CustomEvent === 'undefined') {
     return;
   }
-  lamaPrewarmScheduled = true;
+  window.dispatchEvent(
+    new CustomEvent('kreathief:ml-progress', {
+      detail: { active, engine: 'LaMa Inpainting', status, progress },
+    })
+  );
+}
 
-  const initWorker = () => {
-    try {
-      if (!sharedLamaWorker) {
-        sharedLamaWorker = new Worker(new URL('../workers/lamaWorker.ts', import.meta.url), {
-          type: 'module',
-        });
-        sharedLamaWorker.postMessage({ type: 'INIT' });
-      }
-    } catch {
-      // Non-fatal: will fall back to cloud inpainting
-    }
-  };
-
-  if (typeof window !== 'undefined' && typeof (window as any).requestIdleCallback === 'function') {
-    (window as any).requestIdleCallback(initWorker, { timeout: 2500 });
-  } else {
-    setTimeout(initWorker, 600);
-  }
+/**
+ * No-op prewarm hook preserved for API compatibility.
+ * Local ONNX/WASM ML runtimes are loaded strictly on demand when invoked.
+ */
+export function prewarmLamaWorker(): void {
+  // Intentionally disabled: WASM/ONNX model downloads occur only on explicit user invocation.
 }
 
 function loadImageElement(src: string): Promise<HTMLImageElement | null> {
@@ -227,7 +214,6 @@ export async function inpaintSmallMaskLocally(imageDataUrl: string, maskDataUrl:
       sharedLamaWorker = new Worker(new URL('../workers/lamaWorker.ts', import.meta.url), {
         type: 'module',
       });
-      sharedLamaWorker.postMessage({ type: 'INIT' });
     }
 
     const worker = sharedLamaWorker;
@@ -239,14 +225,23 @@ export async function inpaintSmallMaskLocally(imageDataUrl: string, maskDataUrl:
         }
         settled = true;
         clearTimeout(timer);
+        dispatchLamaProgress(false);
         worker.removeEventListener('message', onMessage);
         resolve(val);
       };
 
-      const timer = setTimeout(() => done(null), 6000);
+      let timer = setTimeout(() => done(null), 20000);
+      const resetTimeout = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => done(null), 30000);
+      };
+
       const onMessage = (e: MessageEvent) => {
-        const { type, data } = e.data || {};
-        if (type === 'ERROR') {
+        const { type, data, progress, status } = e.data || {};
+        if (type === 'PROGRESS' || type === 'STATUS') {
+          resetTimeout();
+          dispatchLamaProgress(true, status, typeof progress === 'number' ? progress : undefined);
+        } else if (type === 'ERROR') {
           done(null);
         } else if (type === 'INPAINT_RESULT' && data) {
           const outCanvas = document.createElement('canvas');
@@ -263,7 +258,7 @@ export async function inpaintSmallMaskLocally(imageDataUrl: string, maskDataUrl:
       };
 
       worker.addEventListener('message', onMessage);
-      worker.postMessage({ type: 'INPAINT', imageData, maskData });
+      worker.postMessage({ type: 'INPAINT', data: { imageData, maskData } });
     });
   } catch (err) {
     log.warn('[InpaintService] Local LaMa inpaint unavailable, will fall back to cloud', {

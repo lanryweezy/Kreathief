@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '../Button';
 import { Icons } from '../../constants';
 import { SEO } from '../SEO';
+import { OptimizedPicture } from '../ui/OptimizedPicture';
 
 export const NodeWorkspaceLanding: React.FC = () => {
   const navigate = useNavigate();
@@ -112,9 +113,15 @@ export const NodeWorkspaceLanding: React.FC = () => {
           className="relative rounded-[2rem] overflow-hidden border border-white/10 bg-surface-dark-1 shadow-[0_0_100px_rgba(0,0,0,0.8)] aspect-video group"
         >
           <div className="absolute inset-0 bg-gradient-to-t from-[#030303] via-transparent to-transparent opacity-80 z-10" />
-          <img
-            src="/images/screenshot_editor_main.png"
+          <OptimizedPicture
+            src="/images/screenshot_editor_main.webp"
+            avifSrc="/images/screenshot_editor_main.avif"
             alt="Kreathief Node Engine"
+            width={1920}
+            height={1200}
+            loading="eager"
+            decoding="async"
+            fetchPriority="high"
             className="w-full h-full object-cover object-top scale-[1.02] group-hover:scale-[1.05] transition-transform duration-[2s] ease-out"
           />
           {/* Faux UI Overlay for "Nodes" effect */}
@@ -223,9 +230,14 @@ export const NodeWorkspaceLanding: React.FC = () => {
           >
             <div className="aspect-square rounded-[2.5rem] bg-surface-dark-3 border border-white/10 overflow-hidden relative shadow-2xl p-2">
               <div className="absolute inset-0 bg-gradient-to-tr from-brand-500/20 to-blue-500/20 opacity-50 blur-3xl" />
-              <img
-                src="/images/bento_grid_features_1772681955750.png"
+              <OptimizedPicture
+                src="/images/bento_grid_features_1772681955750.webp"
+                avifSrc="/images/bento_grid_features_1772681955750.avif"
                 alt="Visual Workspace"
+                width={1200}
+                height={1200}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover rounded-[2rem] relative z-10"
               />
             </div>
@@ -261,9 +273,14 @@ export const NodeWorkspaceLanding: React.FC = () => {
           >
             <div className="aspect-square rounded-[2.5rem] bg-surface-dark-3 border border-white/10 overflow-hidden relative shadow-2xl p-2">
               <div className="absolute inset-0 bg-gradient-to-tr from-orange-500/20 to-purple-500/20 opacity-50 blur-3xl" />
-              <img
-                src="/images/mockup_google_1790408643182.jpg"
+              <OptimizedPicture
+                src="/images/mockup_google_1790408643182.webp"
+                avifSrc="/images/mockup_google_1790408643182.avif"
                 alt="Multi-Model"
+                width={1200}
+                height={1200}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover rounded-[2rem] relative z-10"
               />
             </div>

@@ -5,6 +5,7 @@ import { authService } from '../services/authService';
 import { Input } from './Input';
 import { Button } from './Button';
 import { getErrorDetails } from '../utils/errorMessages';
+import { OptimizedPicture } from './ui/OptimizedPicture';
 
 interface AuthProps {
   onLogin: (user: User) => void;
@@ -124,8 +125,13 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
         <div className="hidden lg:flex flex-1 bg-surface-dark-1 relative overflow-hidden p-16 flex-col justify-between border-r border-white/5">
           <div className="absolute inset-0 pointer-events-none">
             <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_30%_20%,_var(--tw-gradient-stops))] from-brand-500/10 via-transparent to-transparent"></div>
-            <img
+            <OptimizedPicture
               src="/images/hero_abstract_glass_1772614949077.webp"
+              avifSrc="/images/hero_abstract_glass_1772614949077.avif"
+              width={1024}
+              height={1024}
+              loading="lazy"
+              decoding="async"
               className="absolute -right-20 -bottom-20 w-[120%] h-auto opacity-20 grayscale"
               alt="Decorative"
             />

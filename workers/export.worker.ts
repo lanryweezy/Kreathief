@@ -19,15 +19,14 @@ self.onmessage = async (e: MessageEvent<ExportWorkerPayload>) => {
       // const canvas = new OffscreenCanvas(options.width, options.height);
       // const ctx = canvas.getContext('2d');
       // 2. Perform rendering math...
-      
+
       self.postMessage({ id, status: 'SUCCESS', payload: 'Render math pending migration' });
     }
-    
+
     if (action === 'RENDER_PDF') {
-      // PDF generation logic utilizing jsPDF in worker context
+      // PDF generation logic utilizing pdf-lib in worker context
       self.postMessage({ id, status: 'SUCCESS', payload: 'PDF math pending migration' });
     }
-    
   } catch (err: any) {
     self.postMessage({ id, status: 'ERROR', error: err.message });
   }

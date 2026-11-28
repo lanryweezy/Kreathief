@@ -59,13 +59,18 @@ describe('Kreathief Brand Fonts Integration', () => {
     });
   });
 
-  it('verifies every Kreathief font file exists in public/fonts/', () => {
+  it('verifies every Kreathief font file exists in public/fonts/ (WOFF2 + TTF)', () => {
     const fontsDir = path.resolve(__dirname, '../../../public/fonts');
     EXPECTED_KREATHIEF_FONTS.forEach((font) => {
-      const filePath = path.join(fontsDir, `${font}.ttf`);
-      expect(fs.existsSync(filePath)).toBe(true);
-      const stat = fs.statSync(filePath);
-      expect(stat.size).toBeGreaterThan(1000);
+      const ttfPath = path.join(fontsDir, `${font}.ttf`);
+      const woff2Path = path.join(fontsDir, `${font}.woff2`);
+      expect(fs.existsSync(ttfPath)).toBe(true);
+      expect(fs.existsSync(woff2Path)).toBe(true);
+      const ttfStat = fs.statSync(ttfPath);
+      const woff2Stat = fs.statSync(woff2Path);
+      expect(ttfStat.size).toBeGreaterThan(1000);
+      expect(woff2Stat.size).toBeGreaterThan(500);
+      expect(woff2Stat.size).toBeLessThan(ttfStat.size);
     });
   });
 
@@ -74,7 +79,7 @@ describe('Kreathief Brand Fonts Integration', () => {
     const cssContent = fs.readFileSync(cssPath, 'utf-8');
     EXPECTED_KREATHIEF_FONTS.forEach((font) => {
       expect(cssContent).toContain(`font-family: '${font}'`);
-      expect(cssContent).toContain(`url('../fonts/${font}.ttf')`);
+      expect(cssContent).toContain(`url('../fonts/${font}.woff2') format('woff2')`);
     });
   });
 
@@ -83,7 +88,7 @@ describe('Kreathief Brand Fonts Integration', () => {
     const cssContent = fs.readFileSync(cssPath, 'utf-8');
     EXPECTED_KREATHIEF_FONTS.forEach((font) => {
       expect(cssContent).toContain(`font-family: '${font}'`);
-      expect(cssContent).toContain(`url('/fonts/${font}.ttf')`);
+      expect(cssContent).toContain(`url('/fonts/${font}.woff2') format('woff2')`);
     });
   });
 

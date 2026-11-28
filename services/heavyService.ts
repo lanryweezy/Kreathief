@@ -20,7 +20,7 @@ class HeavyService extends WorkerServiceBase {
   }
 
   public async removeBackground(imageUrl: string): Promise<string> {
-    return this.postMessage('REMOVE_BACKGROUND', { imageUrl });
+    return this.postMessage('REMOVE_BACKGROUND', { imageUrl }, undefined, 90000);
   }
 
   public async algorithmicEnhance(imageSrc: string): Promise<string> {

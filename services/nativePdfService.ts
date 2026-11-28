@@ -1,12 +1,12 @@
 /**
  * Native PDF Generation Service
  *
- * Renders artboard layers directly to jsPDF using native vector primitives.
+ * Renders artboard layers directly to pdf-lib using native vector primitives.
  * Text is selectable, shapes are vector, images are embedded at full resolution.
  * Falls back to raster embedding for individual layers with complex effects.
  */
-import { jsPDF } from 'jspdf';
-import { Layer, ShapeLayer, TextLayer, ImageLayer, GroupLayer, AdjustmentLayer, Artboard } from '../types';
+import { PDFDocument, PDFPage, PDFFont, StandardFonts, rgb } from 'pdf-lib';
+import { Layer, ShapeLayer, TextLayer, ImageLayer, Artboard } from '../types';
 import { getLayerClipPath } from '../utils/layerRendering';
 import { downloadBlob, exportDesignToImage } from './exportService';
 import { logSecurityEvent } from '../utils/securityLogger';
@@ -37,24 +37,26 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
 }
 
 function parseColor(color: string): { r: number; g: number; b: number; a: number } {
-  if (!color) return { r: 0, g: 0, b: 0, a: 1 };
+  if (!color) {
+    return { r: 0, g: 0, b: 0, a: 1 };
+  }
 
   if (color.startsWith('#')) {
-    const rgb = hexToRgb(color);
+    const rgbVal = hexToRgb(color);
     if (color.length === 9) {
       const a = parseInt(color.substring(7, 9), 16) / 255;
-      return { ...rgb, a };
+      return { ...rgbVal, a };
     }
-    return { ...rgb, a: 1 };
+    return { ...rgbVal, a: 1 };
   }
 
   if (color.startsWith('rgba')) {
     const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
     if (match) {
       return {
-        r: parseInt(match[1]),
-        g: parseInt(match[2]),
-        b: parseInt(match[3]),
+        r: parseInt(match[1], 10),
+        g: parseInt(match[2], 10),
+        b: parseInt(match[3], 10),
         a: match[4] ? parseFloat(match[4]) : 1,
       };
     }
@@ -64,9 +66,9 @@ function parseColor(color: string): { r: number; g: number; b: number; a: number
     const match = color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
     if (match) {
       return {
-        r: parseInt(match[1]),
-        g: parseInt(match[2]),
-        b: parseInt(match[3]),
+        r: parseInt(match[1], 10),
+        g: parseInt(match[2], 10),
+        b: parseInt(match[3], 10),
         a: 1,
       };
     }
@@ -75,56 +77,148 @@ function parseColor(color: string): { r: number; g: number; b: number; a: number
   return { r: 0, g: 0, b: 0, a: 1 };
 }
 
+function toRgbColor(color: string) {
+  const parsed = parseColor(color);
+  return rgb(parsed.r / 255, parsed.g / 255, parsed.b / 255);
+}
+
+function buildRoundedRectPath(w: number, h: number, rawRadius: number): string {
+  const r = Math.min(rawRadius, w / 2, h / 2);
+  return `M ${r} 0 L ${w - r} 0 Q ${w} 0 ${w} ${r} L ${w} ${h - r} Q ${w} ${h} ${w - r} ${h} L ${r} ${h} Q 0 ${h} 0 ${h - r} L 0 ${r} Q 0 0 ${r} 0 Z`;
+}
+
+export interface NativePdfContext {
+  pdfDoc: PDFDocument;
+  page: PDFPage;
+  pageW: number;
+  pageH: number;
+  opacity: number;
+  getFont: (style: 'normal' | 'bold' | 'italic' | 'bolditalic') => Promise<PDFFont>;
+}
+
+function createPdfContext(pdfDoc: PDFDocument, page: PDFPage, pageW: number, pageH: number): NativePdfContext {
+  const fontCache = new Map<string, PDFFont>();
+  const styleToStandard: Record<'normal' | 'bold' | 'italic' | 'bolditalic', StandardFonts> = {
+    normal: StandardFonts.Helvetica,
+    bold: StandardFonts.HelveticaBold,
+    italic: StandardFonts.HelveticaOblique,
+    bolditalic: StandardFonts.HelveticaBoldOblique,
+  };
+
+  const getFont = async (style: 'normal' | 'bold' | 'italic' | 'bolditalic'): Promise<PDFFont> => {
+    const cached = fontCache.get(style);
+    if (cached) {
+      return cached;
+    }
+    try {
+      const embedded = await pdfDoc.embedFont(styleToStandard[style]);
+      fontCache.set(style, embedded);
+      return embedded;
+    } catch {
+      const fallbackCached = fontCache.get('normal');
+      if (fallbackCached) {
+        return fallbackCached;
+      }
+      const normalFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      fontCache.set('normal', normalFont);
+      return normalFont;
+    }
+  };
+
+  return {
+    pdfDoc,
+    page,
+    pageW,
+    pageH,
+    opacity: 1,
+    getFont,
+  };
+}
+
 /**
  * Checks if a layer has complex effects that require raster fallback.
  */
 function hasComplexEffects(layer: Layer): boolean {
-  if ((layer as any).blendMode && (layer as any).blendMode !== 'normal') return true;
-  if ((layer as any).maskPath || (layer as any).maskDataURL) return true;
+  if ((layer as any).blendMode && (layer as any).blendMode !== 'normal') {
+    return true;
+  }
+  if ((layer as any).maskPath || (layer as any).maskDataURL) {
+    return true;
+  }
   if ((layer as any).filters) {
     const f = (layer as any).filters;
-    if (f.blur > 0 || f.grayscale > 0 || f.sepia > 0 || f.hueRotate !== 0) return true;
+    if (f.blur > 0 || f.grayscale > 0 || f.sepia > 0 || f.hueRotate !== 0) {
+      return true;
+    }
   }
-  if ((layer as any).shadow) return true;
+  if ((layer as any).shadow) {
+    return true;
+  }
   if (layer.type === 'text') {
     const tl = layer as TextLayer;
-    if (tl.gradient?.enabled) return true;
-    if (tl.curve && tl.curve !== 0) return true;
-    if (tl.warpStyle && tl.warpStyle !== 'none') return true;
-    if (tl.styleType && tl.styleType !== 'normal') return true;
-    if (tl.textPath) return true;
-    if (tl.neonGlow?.enabled) return true;
+    if (tl.gradient?.enabled) {
+      return true;
+    }
+    if (tl.curve && tl.curve !== 0) {
+      return true;
+    }
+    if (tl.warpStyle && tl.warpStyle !== 'none') {
+      return true;
+    }
+    if (tl.styleType && tl.styleType !== 'normal') {
+      return true;
+    }
+    if (tl.textPath) {
+      return true;
+    }
+    if (tl.neonGlow?.enabled) {
+      return true;
+    }
   }
   const type = layer.type as any;
-  if (type === 'rectangle' || type === 'circle' || type === 'path' || type === 'triangle' || type === 'star' || type === 'polygon') {
+  if (
+    type === 'rectangle' ||
+    type === 'circle' ||
+    type === 'path' ||
+    type === 'triangle' ||
+    type === 'star' ||
+    type === 'polygon'
+  ) {
     const sl = layer as ShapeLayer;
-    if (sl.gradient?.enabled) return true;
-    if (sl.imageFill) return true;
-    if (sl.backgroundImage) return true;
+    if (sl.gradient?.enabled) {
+      return true;
+    }
+    if (sl.imageFill) {
+      return true;
+    }
+    if (sl.backgroundImage) {
+      return true;
+    }
   }
   return false;
 }
 
 /**
- * Rasterize a single layer into a data URL using the existing canvas strategy.
+ * Rasterize a single layer into PNG bytes using the existing canvas strategy.
  */
-async function rasterizeLayer(layer: Layer, width: number, height: number): Promise<string> {
+async function rasterizeLayerBytes(layer: Layer, width: number, height: number): Promise<Uint8Array> {
   const blob = await exportDesignToImage([layer as any], { width, height, format: 'png', background: false });
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
+  return new Uint8Array(await blob.arrayBuffer());
 }
 
 /**
- * Load an image and return it as a data URL for embedding.
+ * Load an image and normalize it into PNG bytes for pdf-lib embedding.
  */
-function loadImageAsDataUrl(src: string): Promise<string> {
+function loadImageBytes(src: string): Promise<{ bytes: Uint8Array; isJpeg: boolean }> {
   return new Promise((resolve, reject) => {
-    if (src.startsWith('data:')) {
-      resolve(src);
+    if (src.startsWith('data:image/jpeg') || src.startsWith('data:image/jpg') || src.startsWith('data:image/png')) {
+      const b64 = src.split(',')[1] || '';
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        arr[i] = bin.charCodeAt(i);
+      }
+      resolve({ bytes: arr, isJpeg: !src.startsWith('data:image/png') });
       return;
     }
     const img = new Image();
@@ -139,7 +233,16 @@ function loadImageAsDataUrl(src: string): Promise<string> {
         return;
       }
       ctx.drawImage(img, 0, 0);
-      resolve(canvas.toDataURL('image/png'));
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          reject(new Error('Could not encode image to PNG'));
+          return;
+        }
+        blob
+          .arrayBuffer()
+          .then((buf) => resolve({ bytes: new Uint8Array(buf), isJpeg: false }))
+          .catch(reject);
+      }, 'image/png');
     };
     img.onerror = () => reject(new Error('Failed to load image'));
     img.src = src;
@@ -147,18 +250,14 @@ function loadImageAsDataUrl(src: string): Promise<string> {
 }
 
 /**
- * Draw a text layer natively to jsPDF.
+ * Draw a text layer natively using pdf-lib.
  */
-function drawTextLayer(pdf: jsPDF, layer: TextLayer): void {
-  const { r, g, b } = parseColor(layer.color);
-  pdf.setTextColor(r, g, b);
-
+async function drawTextLayer(ctx: NativePdfContext, layer: TextLayer): Promise<void> {
+  const color = toRgbColor(layer.color);
   const fontSizePt = layer.fontSize * PX_TO_PT;
-  pdf.setFontSize(fontSizePt);
 
-  // Map font weight
-  let fontStyle = 'normal';
-  const weight = parseInt(layer.fontWeight) || 400;
+  let fontStyle: 'normal' | 'bold' | 'italic' | 'bolditalic' = 'normal';
+  const weight = parseInt(layer.fontWeight, 10) || 400;
   const isItalic = layer.fontStyle === 'italic';
   if (weight >= 700 && isItalic) {
     fontStyle = 'bolditalic';
@@ -168,127 +267,132 @@ function drawTextLayer(pdf: jsPDF, layer: TextLayer): void {
     fontStyle = 'italic';
   }
 
-  // Use Helvetica as fallback (always available in jsPDF)
-  try {
-    pdf.setFont('helvetica', fontStyle);
-  } catch {
-    pdf.setFont('helvetica', 'normal');
-  }
-
-  let text = layer.text || '';
-  if (layer.textTransform === 'uppercase') text = text.toUpperCase();
-  if (layer.textTransform === 'lowercase') text = text.toLowerCase();
+  const font = await ctx.getFont(fontStyle);
 
   const lines = resolveTextLines(layer);
   const lineHeight = layer.fontSize * (layer.lineHeight || 1.2);
-
-  // Determine text alignment
   const align: 'left' | 'center' | 'right' | 'justify' = layer.textAlign || 'left';
-  let xOffset = pxToPt(layer.x);
+  const yStart = ctx.pageH - pxToPt(layer.y + layer.fontSize);
+  const boxW = pxToPt(layer.width);
+  const leftX = pxToPt(layer.x);
 
-  if (align === 'center') {
-    xOffset = pxToPt(layer.x + layer.width / 2);
-  } else if (align === 'right') {
-    xOffset = pxToPt(layer.x + layer.width);
-  }
+  lines.forEach((rawLine, i) => {
+    let line = rawLine;
+    if (layer.textTransform === 'uppercase') {
+      line = line.toUpperCase();
+    }
+    if (layer.textTransform === 'lowercase') {
+      line = line.toLowerCase();
+    }
 
-  const yStart = pxToPt(layer.y + layer.fontSize);
+    const lineW = font.widthOfTextAtSize(line, fontSizePt);
+    let drawX = leftX;
+    if (align === 'center') {
+      drawX = leftX + (boxW - lineW) / 2;
+    } else if (align === 'right') {
+      drawX = leftX + boxW - lineW;
+    }
 
-  // Handle letter spacing
-  if (layer.letterSpacing && layer.letterSpacing !== 0) {
-    pdf.setCharSpace(layer.letterSpacing * PX_TO_PT);
-  }
-
-  lines.forEach((line, i) => {
-    const yPos = yStart + pxToPt(lineHeight * i);
-    pdf.text(line, xOffset, yPos, {
-      align: align === 'justify' ? 'left' : align,
-      maxWidth: pxToPt(layer.width),
+    const yPos = yStart - pxToPt(lineHeight * i);
+    ctx.page.drawText(line, {
+      x: drawX,
+      y: yPos,
+      size: fontSizePt,
+      font,
+      color,
+      opacity: ctx.opacity,
+      maxWidth: boxW > 0 ? boxW : undefined,
     });
   });
-
-  // Reset char space
-  if (layer.letterSpacing && layer.letterSpacing !== 0) {
-    pdf.setCharSpace(0);
-  }
 }
 
 /**
- * Draw a shape layer natively to jsPDF.
+ * Draw a shape layer natively using pdf-lib.
  */
-function drawShapeLayer(pdf: jsPDF, layer: ShapeLayer): void {
-  const { r, g, b } = parseColor(layer.color);
+function drawShapeLayer(ctx: NativePdfContext, layer: ShapeLayer): void {
+  const fillColor = toRgbColor(layer.color);
   const x = pxToPt(layer.x);
-  const y = pxToPt(layer.y);
+  const yTop = pxToPt(layer.y);
   const w = pxToPt(layer.width);
   const h = pxToPt(layer.height);
 
-  pdf.setFillColor(r, g, b);
-
-  // Handle stroke
   const stroke = (layer as any).stroke;
-  let drawMode: 'F' | 'S' | 'FD' = 'F';
-  if (stroke && stroke.width > 0) {
-    const sc = parseColor(stroke.color || '#000000');
-    pdf.setDrawColor(sc.r, sc.g, sc.b);
-    pdf.setLineWidth(pxToPt(stroke.width));
-    drawMode = 'FD';
-  }
-
+  const borderWidth = stroke && stroke.width > 0 ? pxToPt(stroke.width) : undefined;
+  const borderColor = borderWidth ? toRgbColor(stroke.color || '#000000') : undefined;
   const shapeType = layer.type as string;
 
   if (shapeType === 'rectangle' || shapeType === 'shape') {
-    const radius = layer.cornerRadius || 0;
-    if (radius > 0) {
-      pdf.roundedRect(x, y, w, h, pxToPt(radius), pxToPt(radius), drawMode);
+    const radius = layer.cornerRadius ? pxToPt(layer.cornerRadius) : 0;
+    if (radius > 0 && w > 0 && h > 0) {
+      ctx.page.drawSvgPath(buildRoundedRectPath(w, h, radius), {
+        x,
+        y: ctx.pageH - yTop,
+        color: fillColor,
+        opacity: ctx.opacity,
+        borderColor,
+        borderWidth,
+      });
     } else {
-      pdf.rect(x, y, w, h, drawMode);
+      ctx.page.drawRectangle({
+        x,
+        y: ctx.pageH - yTop - h,
+        width: w,
+        height: h,
+        color: fillColor,
+        opacity: ctx.opacity,
+        borderColor,
+        borderWidth,
+      });
     }
   } else if (shapeType === 'circle') {
-    const cx = x + w / 2;
-    const cy = y + h / 2;
-    const rx = w / 2;
-    const ry = h / 2;
-    pdf.ellipse(cx, cy, rx, ry, drawMode);
+    ctx.page.drawEllipse({
+      x: x + w / 2,
+      y: ctx.pageH - (yTop + h / 2),
+      xScale: w / 2,
+      yScale: h / 2,
+      color: fillColor,
+      opacity: ctx.opacity,
+      borderColor,
+      borderWidth,
+    });
   } else if (shapeType === 'path' && layer.pathData) {
-    drawSvgPathToPdf(pdf, layer.pathData, { r, g, b }, stroke);
+    drawSvgPathToPdf(ctx, layer.pathData, fillColor, stroke);
   } else {
-    // Polygons (hexagon, diamond, star, etc.)
     const clipPath = getLayerClipPath(layer);
     if (clipPath && clipPath.startsWith('polygon')) {
-      drawPolygonToPdf(pdf, clipPath, layer, drawMode);
+      drawPolygonToPdf(ctx, clipPath, layer, borderWidth, borderColor);
     } else {
-      pdf.rect(x, y, w, h, drawMode);
+      ctx.page.drawRectangle({
+        x,
+        y: ctx.pageH - yTop - h,
+        width: w,
+        height: h,
+        color: fillColor,
+        opacity: ctx.opacity,
+        borderColor,
+        borderWidth,
+      });
     }
   }
 }
 
-/**
- * Parse and draw an SVG path string to jsPDF using line segments.
- */
 function drawSvgPathToPdf(
-  pdf: jsPDF,
+  ctx: NativePdfContext,
   pathData: string,
-  fillColor: { r: number; g: number; b: number },
+  fillColor: ReturnType<typeof rgb>,
   stroke: any
 ): void {
-  pdf.setFillColor(fillColor.r, fillColor.g, fillColor.b);
-
-  if (stroke && stroke.width > 0) {
-    const sc = parseColor(stroke.color || '#000000');
-    pdf.setDrawColor(sc.r, sc.g, sc.b);
-    pdf.setLineWidth(pxToPt(stroke.width));
-  }
+  const strokeWidth = stroke && stroke.width > 0 ? pxToPt(stroke.width) : 0.75;
+  const strokeColor = stroke && stroke.width > 0 ? toRgbColor(stroke.color || '#000000') : fillColor;
 
   const commands = pathData.match(/[MLHVCSQTAZ][^MLHVCSQTAZ]*/gi) || [];
   let currentX = 0;
   let currentY = 0;
   let startX = 0;
   let startY = 0;
-  const segments: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
 
   for (const cmd of commands) {
-    const type = cmd[0];
+    const type = cmd[0].toUpperCase();
     const nums = cmd
       .slice(1)
       .trim()
@@ -296,56 +400,70 @@ function drawSvgPathToPdf(
       .map(parseFloat)
       .filter((n) => !isNaN(n));
 
-    switch (type.toUpperCase()) {
-      case 'M':
-        currentX = pxToPt(nums[0]);
-        currentY = pxToPt(nums[1]);
-        startX = currentX;
-        startY = currentY;
-        break;
-      case 'L': {
-        const lx = pxToPt(nums[0]);
-        const ly = pxToPt(nums[1]);
-        segments.push({ x1: currentX, y1: currentY, x2: lx, y2: ly });
-        currentX = lx;
-        currentY = ly;
-        break;
-      }
-      case 'H': {
-        const hx = pxToPt(nums[0]);
-        segments.push({ x1: currentX, y1: currentY, x2: hx, y2: currentY });
-        currentX = hx;
-        break;
-      }
-      case 'V': {
-        const vy = pxToPt(nums[0]);
-        segments.push({ x1: currentX, y1: currentY, x2: currentX, y2: vy });
-        currentY = vy;
-        break;
-      }
-      case 'Z':
-        segments.push({ x1: currentX, y1: currentY, x2: startX, y2: startY });
-        currentX = startX;
-        currentY = startY;
-        break;
+    if (type === 'M' && nums.length >= 2) {
+      currentX = pxToPt(nums[0]);
+      currentY = ctx.pageH - pxToPt(nums[1]);
+      startX = currentX;
+      startY = currentY;
+    } else if (type === 'L' && nums.length >= 2) {
+      const lx = pxToPt(nums[0]);
+      const ly = ctx.pageH - pxToPt(nums[1]);
+      ctx.page.drawLine({
+        start: { x: currentX, y: currentY },
+        end: { x: lx, y: ly },
+        thickness: strokeWidth,
+        color: strokeColor,
+        opacity: ctx.opacity,
+      });
+      currentX = lx;
+      currentY = ly;
+    } else if (type === 'H' && nums.length >= 1) {
+      const hx = pxToPt(nums[0]);
+      ctx.page.drawLine({
+        start: { x: currentX, y: currentY },
+        end: { x: hx, y: currentY },
+        thickness: strokeWidth,
+        color: strokeColor,
+        opacity: ctx.opacity,
+      });
+      currentX = hx;
+    } else if (type === 'V' && nums.length >= 1) {
+      const vy = ctx.pageH - pxToPt(nums[0]);
+      ctx.page.drawLine({
+        start: { x: currentX, y: currentY },
+        end: { x: currentX, y: vy },
+        thickness: strokeWidth,
+        color: strokeColor,
+        opacity: ctx.opacity,
+      });
+      currentY = vy;
+    } else if (type === 'Z') {
+      ctx.page.drawLine({
+        start: { x: currentX, y: currentY },
+        end: { x: startX, y: startY },
+        thickness: strokeWidth,
+        color: strokeColor,
+        opacity: ctx.opacity,
+      });
+      currentX = startX;
+      currentY = startY;
     }
-  }
-
-  for (const seg of segments) {
-    pdf.line(seg.x1, seg.y1, seg.x2, seg.y2);
   }
 }
 
-/**
- * Draw a CSS polygon clip-path shape to jsPDF.
- */
-function drawPolygonToPdf(pdf: jsPDF, clipPath: string, layer: ShapeLayer, drawMode: 'F' | 'S' | 'FD'): void {
+function drawPolygonToPdf(
+  ctx: NativePdfContext,
+  clipPath: string,
+  layer: ShapeLayer,
+  borderWidth?: number,
+  borderColor?: ReturnType<typeof rgb>
+): void {
   const match = clipPath.match(/polygon\((.*)\)/);
-  if (!match) return;
+  if (!match) {
+    return;
+  }
 
-  const { r, g, b } = parseColor(layer.color);
-  pdf.setFillColor(r, g, b);
-
+  const fillColor = toRgbColor(layer.color);
   const points = match[1].split(',').map((p) => {
     const [xPerc, yPerc] = p.trim().split(/\s+/).map(parseFloat);
     return {
@@ -354,122 +472,173 @@ function drawPolygonToPdf(pdf: jsPDF, clipPath: string, layer: ShapeLayer, drawM
     };
   });
 
-  if (points.length < 3) return;
-
-  if (points.length === 3) {
-    pdf.triangle(points[0].x, points[0].y, points[1].x, points[1].y, points[2].x, points[2].y, drawMode);
-  } else {
-    for (let i = 0; i < points.length; i++) {
-      const next = points[(i + 1) % points.length];
-      pdf.line(points[i].x, points[i].y, next.x, next.y);
-    }
+  if (points.length < 3) {
+    return;
   }
+  const svgPoints = points.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ') + ' Z';
+  ctx.page.drawSvgPath(svgPoints, {
+    x: 0,
+    y: ctx.pageH,
+    color: fillColor,
+    opacity: ctx.opacity,
+    borderColor,
+    borderWidth,
+  });
 }
 
-/**
- * Draw an image layer to jsPDF, with optional Pro auto-upscale for low-DPI images.
- */
-async function drawImageLayer(pdf: jsPDF, layer: ImageLayer, isPro = false): Promise<void> {
-  if (!layer.src) return;
+async function drawImageLayer(ctx: NativePdfContext, layer: ImageLayer): Promise<void> {
+  if (!layer.src) {
+    return;
+  }
 
   try {
-    let srcToEmbed = layer.src;
-
-    if (isPro) {
-      // Upscale service not available — use original image
-    }
-
-    const dataUrl = await loadImageAsDataUrl(srcToEmbed);
-    const imgFormat = dataUrl.includes('image/png') ? 'PNG' : 'JPEG';
+    const { bytes, isJpeg } = await loadImageBytes(layer.src);
+    const embedded = isJpeg ? await ctx.pdfDoc.embedJpg(bytes) : await ctx.pdfDoc.embedPng(bytes);
 
     const x = pxToPt(layer.x);
-    const y = pxToPt(layer.y);
     const w = pxToPt(layer.width);
     const h = pxToPt(layer.height);
+    const yBottom = ctx.pageH - pxToPt(layer.y) - h;
 
-    pdf.addImage(dataUrl, imgFormat, x, y, w, h);
+    ctx.page.drawImage(embedded, {
+      x,
+      y: yBottom,
+      width: w,
+      height: h,
+      opacity: ctx.opacity,
+    });
   } catch (err) {
     log.warn('[NativePDF] Failed to embed image layer', { layerId: layer.id, error: err });
   }
 }
 
-/**
- * Draw a table layer to jsPDF.
- */
-function drawTableLayer(pdf: jsPDF, layer: any): void {
+async function drawTableLayer(ctx: NativePdfContext, layer: any): Promise<void> {
   const x = pxToPt(layer.x);
-  const y = pxToPt(layer.y);
+  const yTop = pxToPt(layer.y);
   const w = pxToPt(layer.width);
   const h = pxToPt(layer.height);
 
-  const cols = layer.columns || [];
-  const rows = layer.rows || [];
+  const cols: string[] = layer.columns || [];
+  const rows: string[][] = layer.rows || [];
   const totalRows = rows.length + 1;
   const colWidth = cols.length > 0 ? w / cols.length : w;
   const rowHeight = totalRows > 0 ? h / totalRows : 20;
 
   const fontSize = (layer.fontSize || 10) * PX_TO_PT;
-  pdf.setFontSize(fontSize);
+  const font = await ctx.getFont('normal');
 
-  // Draw header
-  const headerColor = parseColor(layer.headerColor || '#333333');
-  pdf.setFillColor(headerColor.r, headerColor.g, headerColor.b);
-  pdf.rect(x, y, w, rowHeight, 'F');
+  const headerColor = toRgbColor(layer.headerColor || '#333333');
+  const headerBottomY = ctx.pageH - yTop - rowHeight;
+  ctx.page.drawRectangle({
+    x,
+    y: headerBottomY,
+    width: w,
+    height: rowHeight,
+    color: headerColor,
+    opacity: ctx.opacity,
+  });
 
-  const textColor = parseColor(layer.textColor || '#ffffff');
-  pdf.setTextColor(textColor.r, textColor.g, textColor.b);
-
-  cols.forEach((col: string, i: number) => {
-    pdf.text(col, x + colWidth * i + 4, y + rowHeight * 0.65, {
-      maxWidth: colWidth - 8,
+  const headerTextColor = toRgbColor(layer.textColor || '#ffffff');
+  cols.forEach((col, i) => {
+    ctx.page.drawText(col, {
+      x: x + colWidth * i + 4,
+      y: headerBottomY + rowHeight * 0.35,
+      size: fontSize,
+      font,
+      color: headerTextColor,
+      maxWidth: Math.max(4, colWidth - 8),
     });
   });
 
-  // Draw rows
-  const cellColor = parseColor(layer.cellColor || '#ffffff');
-  const rowTextColor = parseColor(layer.textColor || '#000000');
+  const cellColor = toRgbColor(layer.cellColor || '#ffffff');
+  const rowTextColor = toRgbColor(layer.textColor || '#000000');
+  const borderColor = toRgbColor(layer.borderColor || '#e0e0e0');
 
-  rows.forEach((row: string[], rowIdx: number) => {
-    const ry = y + rowHeight * (rowIdx + 1);
-    pdf.setFillColor(cellColor.r, cellColor.g, cellColor.b);
-    pdf.rect(x, ry, w, rowHeight, 'F');
+  rows.forEach((row, rowIdx) => {
+    const ryBottom = ctx.pageH - yTop - rowHeight * (rowIdx + 2);
+    ctx.page.drawRectangle({
+      x,
+      y: ryBottom,
+      width: w,
+      height: rowHeight,
+      color: cellColor,
+      borderColor,
+      borderWidth: 0.5,
+      opacity: ctx.opacity,
+    });
 
-    const borderColor = parseColor(layer.borderColor || '#e0e0e0');
-    pdf.setDrawColor(borderColor.r, borderColor.g, borderColor.b);
-    pdf.setLineWidth(0.5);
-    pdf.rect(x, ry, w, rowHeight, 'S');
-
-    pdf.setTextColor(rowTextColor.r, rowTextColor.g, rowTextColor.b);
-    row.forEach((cell: string, colIdx: number) => {
-      pdf.text(cell || '', x + colWidth * colIdx + 4, ry + rowHeight * 0.65, {
-        maxWidth: colWidth - 8,
+    row.forEach((cell, colIdx) => {
+      ctx.page.drawText(cell || '', {
+        x: x + colWidth * colIdx + 4,
+        y: ryBottom + rowHeight * 0.35,
+        size: fontSize,
+        font,
+        color: rowTextColor,
+        maxWidth: Math.max(4, colWidth - 8),
       });
     });
   });
 }
 
-/**
- * Draw crop marks on the PDF page.
- */
-function drawCropMarks(pdf: jsPDF, pageW: number, pageH: number, bleed: number): void {
+function drawCropMarks(page: PDFPage, pageW: number, pageH: number, bleed: number): void {
   const markLen = pxToPt(20);
   const bleedPt = pxToPt(bleed);
-
-  pdf.setDrawColor(0, 0, 0);
-  pdf.setLineWidth(0.25);
+  const markColor = rgb(0, 0, 0);
+  const topY = pageH - bleedPt;
+  const bottomY = bleedPt;
 
   // Top-left
-  pdf.line(bleedPt - markLen, bleedPt, bleedPt - 2, bleedPt);
-  pdf.line(bleedPt, bleedPt - markLen, bleedPt, bleedPt - 2);
+  page.drawLine({
+    start: { x: bleedPt - markLen, y: topY },
+    end: { x: bleedPt - 2, y: topY },
+    thickness: 0.25,
+    color: markColor,
+  });
+  page.drawLine({
+    start: { x: bleedPt, y: topY + markLen },
+    end: { x: bleedPt, y: topY + 2 },
+    thickness: 0.25,
+    color: markColor,
+  });
   // Top-right
-  pdf.line(pageW - bleedPt + 2, bleedPt, pageW - bleedPt + markLen, bleedPt);
-  pdf.line(pageW - bleedPt, bleedPt - markLen, pageW - bleedPt, bleedPt - 2);
+  page.drawLine({
+    start: { x: pageW - bleedPt + 2, y: topY },
+    end: { x: pageW - bleedPt + markLen, y: topY },
+    thickness: 0.25,
+    color: markColor,
+  });
+  page.drawLine({
+    start: { x: pageW - bleedPt, y: topY + markLen },
+    end: { x: pageW - bleedPt, y: topY + 2 },
+    thickness: 0.25,
+    color: markColor,
+  });
   // Bottom-left
-  pdf.line(bleedPt - markLen, pageH - bleedPt, bleedPt - 2, pageH - bleedPt);
-  pdf.line(bleedPt, pageH - bleedPt + 2, bleedPt, pageH - bleedPt + markLen);
+  page.drawLine({
+    start: { x: bleedPt - markLen, y: bottomY },
+    end: { x: bleedPt - 2, y: bottomY },
+    thickness: 0.25,
+    color: markColor,
+  });
+  page.drawLine({
+    start: { x: bleedPt, y: bottomY - 2 },
+    end: { x: bleedPt, y: bottomY - markLen },
+    thickness: 0.25,
+    color: markColor,
+  });
   // Bottom-right
-  pdf.line(pageW - bleedPt + 2, pageH - bleedPt, pageW - bleedPt + markLen, pageH - bleedPt);
-  pdf.line(pageW - bleedPt, pageH - bleedPt + 2, pageW - bleedPt, pageH - bleedPt + markLen);
+  page.drawLine({
+    start: { x: pageW - bleedPt + 2, y: bottomY },
+    end: { x: pageW - bleedPt + markLen, y: bottomY },
+    thickness: 0.25,
+    color: markColor,
+  });
+  page.drawLine({
+    start: { x: pageW - bleedPt, y: bottomY - 2 },
+    end: { x: pageW - bleedPt, y: bottomY - markLen },
+    thickness: 0.25,
+    color: markColor,
+  });
 }
 
 export interface NativePdfOptions {
@@ -480,6 +649,94 @@ export interface NativePdfOptions {
   isPro?: boolean;
 }
 
+export interface NativePdfLayerRenderStrategy {
+  render(ctx: NativePdfContext, layer: Layer, isPro: boolean): void | Promise<void>;
+}
+
+export const nativePdfLayerRenderStrategies = new Map<string, NativePdfLayerRenderStrategy>();
+
+nativePdfLayerRenderStrategies.set('text', {
+  render: (ctx, layer) => drawTextLayer(ctx, layer as TextLayer),
+});
+
+nativePdfLayerRenderStrategies.set('image', {
+  render: async (ctx, layer) => await drawImageLayer(ctx, layer as ImageLayer),
+});
+
+nativePdfLayerRenderStrategies.set('table', {
+  render: (ctx, layer) => drawTableLayer(ctx, layer as any),
+});
+
+async function drawLayerToPdf(ctx: NativePdfContext, layer: Layer, isPro = false): Promise<void> {
+  if (hasComplexEffects(layer)) {
+    try {
+      const rasterWidth = Math.ceil(layer.width * 2);
+      const rasterHeight = Math.ceil((layer as any).height * 2 || layer.width * 2);
+      const zeroPosLayer = { ...layer, x: 0, y: 0 } as any;
+      const bytes = await rasterizeLayerBytes(zeroPosLayer, rasterWidth, rasterHeight);
+      const pngImage = await ctx.pdfDoc.embedPng(bytes);
+
+      const drawW = pxToPt(layer.width);
+      const drawH = pxToPt((layer as any).height || layer.width);
+      ctx.page.drawImage(pngImage, {
+        x: pxToPt(layer.x),
+        y: ctx.pageH - pxToPt(layer.y) - drawH,
+        width: drawW,
+        height: drawH,
+        opacity: ctx.opacity,
+      });
+    } catch (err) {
+      log.warn('[NativePDF] Raster fallback failed for layer', { layerId: layer.id, error: err });
+    }
+    return;
+  }
+
+  const strategy = nativePdfLayerRenderStrategies.get(layer.type as string);
+  if (strategy) {
+    await strategy.render(ctx, layer, isPro);
+  } else {
+    drawShapeLayer(ctx, layer as ShapeLayer);
+  }
+}
+
+async function renderArtboardOnPage(
+  pdfDoc: PDFDocument,
+  artboard: Artboard,
+  backgroundColor: string,
+  options: NativePdfOptions
+): Promise<void> {
+  const { bleed = 0, cropMarks = false } = options;
+  const pageW = pxToPt(artboard.width + bleed * 2);
+  const pageH = pxToPt(artboard.height + bleed * 2);
+  const page = pdfDoc.addPage([pageW, pageH]);
+  const ctx = createPdfContext(pdfDoc, page, pageW, pageH);
+
+  const bg = artboard.backgroundColor || backgroundColor;
+  if (bg && bg !== 'transparent') {
+    page.drawRectangle({
+      x: 0,
+      y: 0,
+      width: pageW,
+      height: pageH,
+      color: toRgbColor(bg),
+    });
+  }
+
+  const visibleLayers = (artboard.layers || []).filter((l: any) => l.visible !== false);
+  for (const layer of visibleLayers) {
+    if (layer.type === 'adjustment' || layer.type === 'group') {
+      continue;
+    }
+    ctx.opacity = layer.opacity !== undefined ? layer.opacity : 1;
+    const offsetLayer = bleed > 0 ? ({ ...layer, x: layer.x + bleed, y: layer.y + bleed } as any) : layer;
+    await drawLayerToPdf(ctx, offsetLayer, options.isPro ?? false);
+  }
+
+  if (cropMarks && bleed > 0) {
+    drawCropMarks(page, pageW, pageH, bleed);
+  }
+}
+
 /**
  * Export a single artboard to a native vector PDF.
  */
@@ -488,130 +745,10 @@ export async function exportArtboardToNativePdf(
   backgroundColor: string,
   options: NativePdfOptions = {}
 ): Promise<Blob> {
-  const { bleed = 0, cropMarks = false } = options;
-
-  const totalWidth = artboard.width + bleed * 2;
-  const totalHeight = artboard.height + bleed * 2;
-
-  const pageW = pxToPt(totalWidth);
-  const pageH = pxToPt(totalHeight);
-
-  const orientation = pageW > pageH ? 'landscape' : 'portrait';
-
-  const pdf = new jsPDF({
-    orientation,
-    unit: 'pt',
-    format: [pageW, pageH],
-    compress: true,
-  });
-
-  // Fill background
-  if (backgroundColor && backgroundColor !== 'transparent') {
-    const bg = parseColor(backgroundColor);
-    pdf.setFillColor(bg.r, bg.g, bg.b);
-    pdf.rect(0, 0, pageW, pageH, 'F');
-  }
-
-  // Render layers
-  const visibleLayers = (artboard.layers || []).filter((l: any) => l.visible !== false);
-
-  for (const layer of visibleLayers) {
-    if (layer.type === 'adjustment' || layer.type === 'group') continue;
-
-    // Apply opacity via graphics state
-    const opacity = layer.opacity !== undefined ? layer.opacity : 1;
-    if (opacity < 1) {
-      try {
-        const gState = (pdf as any).GState({ opacity });
-        (pdf as any).setGState(gState);
-      } catch {
-        // GState not supported in older jsPDF builds -- skip
-      }
-    }
-
-    // Offset by bleed
-    const offsetLayer = bleed > 0 ? ({ ...layer, x: layer.x + bleed, y: layer.y + bleed } as any) : layer;
-    await drawLayerToPdf(pdf, offsetLayer, options.isPro ?? false);
-
-    // Reset opacity
-    if (opacity < 1) {
-      try {
-        const resetState = (pdf as any).GState({ opacity: 1 });
-        (pdf as any).setGState(resetState);
-      } catch {
-        // skip
-      }
-    }
-  }
-
-  // Draw crop marks if enabled
-  if (cropMarks && bleed > 0) {
-    drawCropMarks(pdf, pageW, pageH, bleed);
-  }
-
-  return pdf.output('blob');
-}
-
-/**
- * Extensibility Point: NativePdfLayerRenderStrategy Registry
- * Evidence of pressure: The `drawLayerToPdf` function relied on a hard-coded switch statement
- * with multiple cases ('text', 'image', 'table', and default shape).
- * Contract: Implementors must provide a `render` method that accepts the jsPDF instance,
- * the layer, and the isPro flag. It must render the layer synchronously or asynchronously.
- * The registry enables registering new layer generators without touching the core native PDF logic.
- */
-export interface NativePdfLayerRenderStrategy {
-  render(pdf: jsPDF, layer: Layer, isPro: boolean): void | Promise<void>;
-}
-
-export const nativePdfLayerRenderStrategies = new Map<string, NativePdfLayerRenderStrategy>();
-
-nativePdfLayerRenderStrategies.set('text', {
-  render: (pdf, layer) => drawTextLayer(pdf, layer as TextLayer),
-});
-
-nativePdfLayerRenderStrategies.set('image', {
-  render: async (pdf, layer, isPro) => await drawImageLayer(pdf, layer as ImageLayer, isPro),
-});
-
-nativePdfLayerRenderStrategies.set('table', {
-  render: (pdf, layer) => drawTableLayer(pdf, layer as any),
-});
-
-/**
- * Draw a single layer to PDF, using native rendering or raster fallback.
- */
-async function drawLayerToPdf(pdf: jsPDF, layer: Layer, isPro = false): Promise<void> {
-  // Check if this layer needs raster fallback
-  if (hasComplexEffects(layer)) {
-    try {
-      const rasterWidth = Math.ceil(layer.width * 2);
-      const rasterHeight = Math.ceil((layer as any).height * 2 || layer.width * 2);
-
-      const zeroPosLayer = { ...layer, x: 0, y: 0 } as any;
-      const dataUrl = await rasterizeLayer(zeroPosLayer, rasterWidth, rasterHeight);
-
-      pdf.addImage(
-        dataUrl,
-        'PNG',
-        pxToPt(layer.x),
-        pxToPt(layer.y),
-        pxToPt(layer.width),
-        pxToPt((layer as any).height || layer.width)
-      );
-    } catch (err) {
-      log.warn('[NativePDF] Raster fallback failed for layer', { layerId: layer.id, error: err });
-    }
-    return;
-  }
-
-  // Native rendering by layer type
-  const strategy = nativePdfLayerRenderStrategies.get(layer.type as string);
-  if (strategy) {
-    await strategy.render(pdf, layer, isPro);
-  } else {
-    drawShapeLayer(pdf, layer as ShapeLayer);
-  }
+  const pdfDoc = await PDFDocument.create();
+  await renderArtboardOnPage(pdfDoc, artboard, backgroundColor, options);
+  const pdfBytes = await pdfDoc.save();
+  return new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
 }
 
 /**
@@ -623,94 +760,17 @@ export async function exportToNativePdf(
   fileName: string,
   options: NativePdfOptions = {}
 ): Promise<void> {
-  const { bleed = 0, cropMarks = false } = options;
-
   if (artboards.length === 0) {
     throw new Error('No artboards to export');
   }
 
-  // Single artboard shortcut
-  if (artboards.length === 1) {
-    const blob = await exportArtboardToNativePdf(artboards[0], backgroundColor, options);
-    downloadBlob(blob, fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`);
-    logSecurityEvent('DATA_EXPORT', 'current_user', { fileName, format: 'native_pdf', pages: 1 });
-    return;
+  const pdfDoc = await PDFDocument.create();
+  for (const artboard of artboards) {
+    await renderArtboardOnPage(pdfDoc, artboard, backgroundColor, options);
   }
 
-  // Multi-page
-  const first = artboards[0];
-  const firstTotalW = first.width + bleed * 2;
-  const firstTotalH = first.height + bleed * 2;
-  const firstPageW = pxToPt(firstTotalW);
-  const firstPageH = pxToPt(firstTotalH);
-  const orientation = firstPageW > firstPageH ? 'landscape' : 'portrait';
-
-  const pdf = new jsPDF({
-    orientation,
-    unit: 'pt',
-    format: [firstPageW, firstPageH],
-    compress: true,
-  });
-
-  for (let i = 0; i < artboards.length; i++) {
-    const artboard = artboards[i];
-
-    if (i > 0) {
-      const totalW = artboard.width + bleed * 2;
-      const totalH = artboard.height + bleed * 2;
-      const pageW = pxToPt(totalW);
-      const pageH = pxToPt(totalH);
-      pdf.addPage([pageW, pageH], pageW > pageH ? 'landscape' : 'portrait');
-    }
-
-    // Fill background
-    const bg = artboard.backgroundColor || backgroundColor;
-    if (bg && bg !== 'transparent') {
-      const bgColor = parseColor(bg);
-      const pageW = pdf.internal.pageSize.getWidth();
-      const pageH = pdf.internal.pageSize.getHeight();
-      pdf.setFillColor(bgColor.r, bgColor.g, bgColor.b);
-      pdf.rect(0, 0, pageW, pageH, 'F');
-    }
-
-    // Render layers
-    const visibleLayers = (artboard.layers || []).filter((l: any) => l.visible !== false);
-
-    for (const layer of visibleLayers) {
-      if (layer.type === 'adjustment' || layer.type === 'group') continue;
-
-      const opacity = layer.opacity !== undefined ? layer.opacity : 1;
-      if (opacity < 1) {
-        try {
-          const gState = (pdf as any).GState({ opacity });
-          (pdf as any).setGState(gState);
-        } catch {
-          /* skip */
-        }
-      }
-
-      const offsetLayer = bleed > 0 ? ({ ...layer, x: layer.x + bleed, y: layer.y + bleed } as any) : layer;
-      await drawLayerToPdf(pdf, offsetLayer, options.isPro ?? false);
-
-      if (opacity < 1) {
-        try {
-          const resetState = (pdf as any).GState({ opacity: 1 });
-          (pdf as any).setGState(resetState);
-        } catch {
-          /* skip */
-        }
-      }
-    }
-
-    // Crop marks
-    if (cropMarks && bleed > 0) {
-      const pageW = pdf.internal.pageSize.getWidth();
-      const pageH = pdf.internal.pageSize.getHeight();
-      drawCropMarks(pdf, pageW, pageH, bleed);
-    }
-  }
-
-  const blob = pdf.output('blob');
+  const pdfBytes = await pdfDoc.save();
+  const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
   downloadBlob(blob, fileName.endsWith('.pdf') ? fileName : `${fileName}.pdf`);
   logSecurityEvent('DATA_EXPORT', 'current_user', {
     fileName,

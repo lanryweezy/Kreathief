@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Icons } from '../../constants';
+import { OptimizedPicture } from '../ui/OptimizedPicture';
 
 export const ComparisonSection: React.FC = () => {
   return (
@@ -8,9 +9,12 @@ export const ComparisonSection: React.FC = () => {
       {/* Background Image and Effects */}
       <div className="absolute inset-0 pointer-events-none z-0">
         <div className="absolute inset-0 bg-surface-dark-0/50 z-10" />
-        <img
+        <OptimizedPicture
           src="/images/comparison_rings_bg.webp"
+          avifSrc="/images/comparison_rings_bg.avif"
           alt="Space rings alternative"
+          width={1400}
+          height={900}
           loading="lazy"
           decoding="async"
           className="absolute inset-0 w-full h-full object-cover opacity-40 mix-blend-screen z-0 grayscale-[30%]"

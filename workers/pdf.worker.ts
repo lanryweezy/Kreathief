@@ -1,24 +1,12 @@
-import { jsPDF } from 'jspdf';
+import { PDFDocument, StandardFonts, cmyk, rgb, type Color } from 'pdf-lib';
 import { resolveTextLines } from '../utils/textRendering';
 import { log } from '../utils/log';
 
-// Helper to convert ArrayBuffer to Base64 (since btoa requires strings)
-function arrayBufferToBase64(buffer: ArrayBuffer) {
-  let binary = '';
-  const bytes = new Uint8Array(buffer);
-  const len = bytes.byteLength;
-  for (let i = 0; i < len; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
-
-// Convert HEX string to CMYK floats [0-1]
-function hexToCmyk(hex: string): [number, number, number, number] {
-  let r = 0,
-    g = 0,
-    b = 0;
-  const h = hex.replace('#', '');
+function hexToRgbTuple(hex: string): [number, number, number] {
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  const h = (hex || '#000000').replace('#', '');
   if (h.length === 3) {
     r = parseInt(h[0] + h[0], 16);
     g = parseInt(h[1] + h[1], 16);
@@ -28,28 +16,40 @@ function hexToCmyk(hex: string): [number, number, number, number] {
     g = parseInt(h.substring(2, 4), 16);
     b = parseInt(h.substring(4, 6), 16);
   }
-  const c = 1 - r / 255;
-  const m = 1 - g / 255;
-  const y = 1 - b / 255;
+  return [r / 255, g / 255, b / 255];
+}
+
+function hexToCmykTuple(hex: string): [number, number, number, number] {
+  const [rn, gn, bn] = hexToRgbTuple(hex);
+  const c = 1 - rn;
+  const m = 1 - gn;
+  const y = 1 - bn;
   const k = Math.min(c, m, y);
-  if (k === 1) {
+  if (k >= 1) {
     return [0, 0, 0, 1];
   }
   return [(c - k) / (1 - k), (m - k) / (1 - k), (y - k) / (1 - k), k];
 }
 
-// Fetch TTF font. We use a trick to get TTF from Google Fonts CSS API v1
-async function fetchFont(fontFamily: string): Promise<string | null> {
-  try {
-    const encodedFamily = fontFamily.replace(/ /g, '+');
-    // Using unpkg or google fonts. For safety, try to load from a raw GitHub repo or use default.
-    // In a real production app, we would have a dedicated TTF endpoint or use pdf-lib with fontkit.
-    // We'll try to fetch CSS without WOFF2 support header if possible, but fetch() forbids modifying User-Agent.
-    // Instead, we just use standard fonts if we can't reliably get TTF.
-    return null;
-  } catch (e) {
-    return null;
+function toPdfColor(hex: string, isCmyk: boolean): Color {
+  if (isCmyk) {
+    const [c, m, y, k] = hexToCmykTuple(hex);
+    return cmyk(c, m, y, k);
   }
+  const [r, g, b] = hexToRgbTuple(hex);
+  return rgb(r, g, b);
+}
+
+function buildRoundedRectPath(w: number, h: number, rawRadius: number): string {
+  const r = Math.min(rawRadius, w / 2, h / 2);
+  return `M ${r} 0 L ${w - r} 0 Q ${w} 0 ${w} ${r} L ${w} ${h - r} Q ${w} ${h} ${w - r} ${h} L ${r} ${h} Q 0 ${h} 0 ${h - r} L 0 ${r} Q 0 0 ${r} 0 Z`;
+}
+
+async function resolveImageBytes(imgSrc: string): Promise<{ bytes: Uint8Array; isJpeg: boolean }> {
+  const isJpeg = imgSrc.includes('image/jpeg') || imgSrc.includes('image/jpg') || /\.jpe?g(\?|$)/i.test(imgSrc);
+  const res = await fetch(imgSrc);
+  const buffer = await res.arrayBuffer();
+  return { bytes: new Uint8Array(buffer), isJpeg };
 }
 
 self.onmessage = async (e: MessageEvent) => {
@@ -59,111 +59,127 @@ self.onmessage = async (e: MessageEvent) => {
   try {
     const effectiveWidth = width + bleed * 2;
     const effectiveHeight = height + bleed * 2;
-    const orientation = effectiveWidth > effectiveHeight ? 'landscape' : 'portrait';
 
-    const pdf = new jsPDF({
-      orientation: orientation,
-      unit: 'pt',
-      format: [effectiveWidth, effectiveHeight],
-    });
+    const pdfDoc = await PDFDocument.create();
+    pdfDoc.setTitle(fileName || 'design');
+    pdfDoc.setCreator('Kreathief Pro Engine');
+    pdfDoc.setProducer('Kreathief PDF/X Engine (pdf-lib)');
+    pdfDoc.setSubject(`ColorProfile:${colorProfile};Quality:${quality}`);
 
-    // Add print-ready metadata
-    pdf.setProperties({
-      title: fileName,
-      creator: 'Kreathief Pro Engine',
-    });
+    const page = pdfDoc.addPage([effectiveWidth, effectiveHeight]);
+    const helveticaFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const helveticaBoldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
     const isCmyk =
       options.colorProfile === 'CMYK' || options.colorProfile === 'FOGRA39' || options.colorProfile === 'SWOP';
 
-    const applyColor = (pdfInstance: any, hexColor: string, type: 'fill' | 'text' | 'draw') => {
-      if (isCmyk) {
-        const [c, m, y, k] = hexToCmyk(hexColor);
-        if (type === 'fill') {
-          pdfInstance.setFillColor(c, m, y, k);
-        } else if (type === 'text') {
-          pdfInstance.setTextColor(c, m, y, k);
-        } else if (type === 'draw') {
-          pdfInstance.setDrawColor(c, m, y, k);
-        }
-      } else {
-        if (type === 'fill') {
-          pdfInstance.setFillColor(hexColor);
-        } else if (type === 'text') {
-          pdfInstance.setTextColor(hexColor);
-        } else if (type === 'draw') {
-          pdfInstance.setDrawColor(hexColor);
-        }
-      }
-    };
-
-    // Render layers
     for (const layer of layers) {
-      // Layers arrive as DesignNodes with top-left artboard coordinates;
-      // jsPDF also uses a top-left origin, so only the bleed offset applies.
-      const x = bleed + layer.x;
-      const y = bleed + layer.y;
-      const fill = typeof layer.fill === 'string' ? layer.fill : layer.color || (layer.fill?.stops?.[0]?.color) || '#000000';
+      const x = bleed + (layer.x || 0);
+      const topY = bleed + (layer.y || 0);
+      const w = layer.width || 0;
+      const h = layer.height || 0;
+      const fillHex =
+        typeof layer.fill === 'string' ? layer.fill : layer.color || layer.fill?.stops?.[0]?.color || '#000000';
+      const opacity = layer.opacity !== undefined ? layer.opacity : 1;
 
       if (layer.type === 'shape' || layer.type === 'rect' || layer.type === 'ellipse' || layer.type === 'path') {
-        applyColor(pdf, fill, 'fill');
-
+        const fillColor = toPdfColor(fillHex, isCmyk);
         const strokeWidth = layer.strokeWidth || layer.stroke?.width || 0;
-        const strokeColor = layer.strokeColor || (typeof layer.stroke === 'string' ? layer.stroke : layer.stroke?.color) || '#000000';
+        const strokeColorHex =
+          layer.strokeColor || (typeof layer.stroke === 'string' ? layer.stroke : layer.stroke?.color) || '#000000';
+        const borderColor = strokeWidth > 0 ? toPdfColor(strokeColorHex, isCmyk) : undefined;
 
-        if (strokeWidth > 0) {
-          applyColor(pdf, strokeColor, 'draw');
-          pdf.setLineWidth(strokeWidth);
-        } else {
-          pdf.setLineWidth(0);
-        }
-
-        const style = strokeWidth > 0 ? 'DF' : 'F';
         const isCircle = layer.type === 'ellipse' || layer.shapeType === 'circle';
         const isPath = layer.type === 'path' || layer.shapeType === 'path';
 
         if (isCircle) {
-          pdf.ellipse(x + layer.width / 2, y + layer.height / 2, layer.width / 2, layer.height / 2, style);
-        } else if (isPath) {
-          pdf.rect(x, y, layer.width, layer.height, style);
+          page.drawEllipse({
+            x: x + w / 2,
+            y: effectiveHeight - (topY + h / 2),
+            xScale: w / 2,
+            yScale: h / 2,
+            color: fillColor,
+            opacity,
+            borderColor,
+            borderWidth: strokeWidth > 0 ? strokeWidth : undefined,
+          });
+        } else if (isPath && layer.pathData) {
+          page.drawSvgPath(layer.pathData, {
+            x,
+            y: effectiveHeight - topY,
+            color: fillColor,
+            opacity,
+            borderColor,
+            borderWidth: strokeWidth > 0 ? strokeWidth : undefined,
+          });
         } else {
-          const radius = layer.cornerRadiusPerCorner ? Math.max(layer.cornerRadiusPerCorner.tl || 0, layer.cornerRadiusPerCorner.tr || 0) : (layer.cornerRadius || 0);
-          if (radius > 0 && typeof (pdf as any).roundedRect === 'function') {
-            (pdf as any).roundedRect(x, y, layer.width, layer.height, radius, radius, style);
+          const radius = layer.cornerRadiusPerCorner
+            ? Math.max(layer.cornerRadiusPerCorner.tl || 0, layer.cornerRadiusPerCorner.tr || 0)
+            : layer.cornerRadius || 0;
+          if (radius > 0 && w > 0 && h > 0) {
+            page.drawSvgPath(buildRoundedRectPath(w, h, radius), {
+              x,
+              y: effectiveHeight - topY,
+              color: fillColor,
+              opacity,
+              borderColor,
+              borderWidth: strokeWidth > 0 ? strokeWidth : undefined,
+            });
           } else {
-            pdf.rect(x, y, layer.width, layer.height, style);
+            page.drawRectangle({
+              x,
+              y: effectiveHeight - topY - h,
+              width: w,
+              height: h,
+              color: fillColor,
+              opacity,
+              borderColor,
+              borderWidth: strokeWidth > 0 ? strokeWidth : undefined,
+            });
           }
         }
       } else if (layer.type === 'text') {
         const textFill = typeof layer.fill === 'string' ? layer.fill : layer.color || '#000000';
         const fontSize = layer.fontSize || 16;
+        const textColor = toPdfColor(textFill, isCmyk);
+        const weight = parseInt(String(layer.fontWeight || '400'), 10) || 400;
+        const font = weight >= 600 ? helveticaBoldFont : helveticaFont;
 
-        applyColor(pdf, textFill, 'text');
-        pdf.setFontSize(fontSize);
-
-        // Split text by resolving wrap
         const lines = resolveTextLines(layer);
-        let currentY = y + fontSize; // Approximate baseline from the layer's top edge
+        let currentBaselineY = effectiveHeight - (topY + fontSize);
 
         for (const line of lines) {
-          const textWidth = pdf.getStringUnitWidth(line) * fontSize;
+          const textWidth = font.widthOfTextAtSize(line, fontSize);
           let lineX = x;
           if (layer.textAlign === 'center') {
-            lineX = x + (layer.width - textWidth) / 2;
+            lineX = x + (w - textWidth) / 2;
           } else if (layer.textAlign === 'right') {
-            lineX = x + layer.width - textWidth;
+            lineX = x + w - textWidth;
           }
 
-          pdf.text(line, lineX, currentY);
-          currentY += fontSize * (layer.lineHeight || 1.2);
+          page.drawText(line, {
+            x: lineX,
+            y: currentBaselineY,
+            size: fontSize,
+            font,
+            color: textColor,
+            opacity,
+          });
+          currentBaselineY -= fontSize * (layer.lineHeight || 1.2);
         }
       } else if (layer.type === 'image') {
         const imgSrc = layer.imageUrl || layer.src;
         if (imgSrc) {
           try {
-            // Determine format
-            const format = imgSrc.includes('jpeg') || imgSrc.includes('jpg') ? 'JPEG' : 'PNG';
-            pdf.addImage(imgSrc, format, x, y, layer.width, layer.height);
+            const { bytes, isJpeg } = await resolveImageBytes(imgSrc);
+            const embedded = isJpeg ? await pdfDoc.embedJpg(bytes) : await pdfDoc.embedPng(bytes);
+            page.drawImage(embedded, {
+              x,
+              y: effectiveHeight - topY - h,
+              width: w,
+              height: h,
+              opacity,
+            });
           } catch (imgErr) {
             log.error('Failed to embed image layer in PDF worker', imgErr);
           }
@@ -171,61 +187,68 @@ self.onmessage = async (e: MessageEvent) => {
       }
     }
 
-    // Render Crop Marks
     if (cropMarks && bleed > 0) {
       const markLength = 18;
-      pdf.setLineWidth(0.3);
-      pdf.setDrawColor(0, 0, 0);
+      const markColor = rgb(0, 0, 0);
+      const bTop = effectiveHeight - bleed;
+      const bBottom = bleed;
 
       // Top-Left
-      pdf.line(bleed - markLength, bleed, bleed - 2, bleed);
-      pdf.line(bleed, bleed - markLength, bleed, bleed - 2);
-
+      page.drawLine({
+        start: { x: bleed - markLength, y: bTop },
+        end: { x: bleed - 2, y: bTop },
+        thickness: 0.3,
+        color: markColor,
+      });
+      page.drawLine({
+        start: { x: bleed, y: bTop + markLength },
+        end: { x: bleed, y: bTop + 2 },
+        thickness: 0.3,
+        color: markColor,
+      });
       // Top-Right
-      pdf.line(effectiveWidth - bleed + 2, bleed, effectiveWidth - bleed + markLength, bleed);
-      pdf.line(effectiveWidth - bleed, bleed - markLength, effectiveWidth - bleed, bleed - 2);
-
+      page.drawLine({
+        start: { x: effectiveWidth - bleed + 2, y: bTop },
+        end: { x: effectiveWidth - bleed + markLength, y: bTop },
+        thickness: 0.3,
+        color: markColor,
+      });
+      page.drawLine({
+        start: { x: effectiveWidth - bleed, y: bTop + markLength },
+        end: { x: effectiveWidth - bleed, y: bTop + 2 },
+        thickness: 0.3,
+        color: markColor,
+      });
       // Bottom-Left
-      pdf.line(bleed - markLength, effectiveHeight - bleed, bleed - 2, effectiveHeight - bleed);
-      pdf.line(bleed, effectiveHeight - bleed + 2, bleed, effectiveHeight - bleed + markLength);
-
+      page.drawLine({
+        start: { x: bleed - markLength, y: bBottom },
+        end: { x: bleed - 2, y: bBottom },
+        thickness: 0.3,
+        color: markColor,
+      });
+      page.drawLine({
+        start: { x: bleed, y: bBottom - 2 },
+        end: { x: bleed, y: bBottom - markLength },
+        thickness: 0.3,
+        color: markColor,
+      });
       // Bottom-Right
-      pdf.line(
-        effectiveWidth - bleed + 2,
-        effectiveHeight - bleed,
-        effectiveWidth - bleed + markLength,
-        effectiveHeight - bleed
-      );
-      pdf.line(
-        effectiveWidth - bleed,
-        effectiveHeight - bleed + 2,
-        effectiveWidth - bleed,
-        effectiveHeight - bleed + markLength
-      );
+      page.drawLine({
+        start: { x: effectiveWidth - bleed + 2, y: bBottom },
+        end: { x: effectiveWidth - bleed + markLength, y: bBottom },
+        thickness: 0.3,
+        color: markColor,
+      });
+      page.drawLine({
+        start: { x: effectiveWidth - bleed, y: bBottom - 2 },
+        end: { x: effectiveWidth - bleed, y: bBottom - markLength },
+        thickness: 0.3,
+        color: markColor,
+      });
     }
 
-    // Embed XMP Metadata
-    const timestamp = new Date().toISOString();
-    const xmp = `
-<?xpacket begin="?" id="W5M0MpCehiHzreSzNTczkc9d"?>
-<x:xmpmeta xmlns:x="adobe:ns:meta/">
- <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
-  <rdf:Description rdf:about="" xmlns:pdfx="http://ns.adobe.com/pdfx/1.3/">
-   <pdfx:ColorProfile>${colorProfile}</pdfx:ColorProfile>
-   <pdfx:Quality>${quality}</pdfx:Quality>
-   <pdfx:CreationDate>${timestamp}</pdfx:CreationDate>
-  </rdf:Description>
- </rdf:RDF>
-</x:xmpmeta>
-<?xpacket end="w"?>`.trim();
-
-    // @ts-ignore - jspdf types don't include addMetadata but the method exists in the build
-    if (pdf.addMetadata) {
-      // @ts-ignore - jspdf types don't include addMetadata but the method exists in the build
-      pdf.addMetadata(xmp, 'application/rdf+xml');
-    }
-
-    const blob = pdf.output('blob');
+    const pdfBytes = await pdfDoc.save();
+    const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
     self.postMessage({ type: 'SUCCESS', payload: blob, fileName });
   } catch (error: any) {
     self.postMessage({ type: 'ERROR', error: error.message });
