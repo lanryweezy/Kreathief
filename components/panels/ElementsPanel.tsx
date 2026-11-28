@@ -20,9 +20,11 @@ import {
   STUDIO_3D_TYPOGRAPHY_PRESETS,
   CURATED_VECTOR_PACKS,
   ATMOSPHERIC_GRADIENTS,
+  MATERIAL_PATTERN_PACK,
   build3DTypographySvg,
   Typography3DMaterial,
   AtmosphericGradientPreset,
+  MaterialPatternPreset,
 } from '../../constants/studioAssetsLibrary';
 import { PREMIUM_GRAPHIC_PACKS, PremiumGraphicPack } from '../../constants/premiumGraphicPacks';
 import {
@@ -547,6 +549,41 @@ export const ElementsPanel = () => {
       },
       preset.name
     );
+  };
+
+  const internalAddMaterialPattern = (mat: MaterialPatternPreset) => {
+    const src = svgToDataUrl(mat.svg);
+    const w = canvasSize.width;
+    const h = canvasSize.height;
+    const newLayer: ImageLayer = {
+      id: generateLayerId('img'),
+      type: 'image',
+      name: mat.name,
+      src,
+      x: 0,
+      y: 0,
+      width: w,
+      height: h,
+      rotation: 0,
+      opacity: mat.defaultOpacity,
+      blendMode: mat.blendMode,
+      locked: false,
+      visible: true,
+      filters: {
+        brightness: 100,
+        contrast: 100,
+        saturation: 100,
+        blur: 0,
+        grayscale: 0,
+        sepia: 0,
+        hueRotate: 0,
+        vignette: 0,
+        opacity: 100,
+      },
+      flipX: false,
+      flipY: false,
+    };
+    addLayer(newLayer);
   };
 
   const handleGenerateAIAsset = async () => {
@@ -1190,6 +1227,34 @@ export const ElementsPanel = () => {
                       </div>
                     </button>
                   ))}
+                </div>
+                <div className="pt-2 border-t border-white/10">
+                  <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-300 mb-2">
+                    Material &amp; Pattern Pack
+                  </h4>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {MATERIAL_PATTERN_PACK.map((mat) => (
+                      <button
+                        key={mat.id}
+                        onClick={() => internalAddMaterialPattern(mat)}
+                        className="group flex flex-col rounded-xl bg-surface-dark-3 border border-gray-800 hover:border-accent overflow-hidden text-left transition-all hover:scale-[1.02] cursor-pointer"
+                        title={mat.description}
+                      >
+                        <div
+                          className="w-full h-20 relative"
+                          style={{
+                            backgroundImage: `url("${svgToDataUrl(mat.svg)}"), ${mat.previewCss}`,
+                            backgroundSize: 'cover',
+                            backgroundPosition: 'center',
+                          }}
+                        />
+                        <div className="p-2">
+                          <span className="block text-[10px] font-bold text-white truncate">{mat.name}</span>
+                          <span className="block text-[9px] text-gray-400 line-clamp-1">{mat.description}</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             ) : activeFilter === 'ai-generate' ? (

@@ -735,3 +735,106 @@ export const ATMOSPHERIC_GRADIENTS: AtmosphericGradientPreset[] = [
     keywords: ['gradient', 'white', 'mist', 'light', 'fade', 'overlay'],
   },
 ];
+
+export interface MaterialPatternPreset {
+  id: string;
+  name: string;
+  description: string;
+  blendMode: 'normal' | 'multiply' | 'overlay' | 'screen' | 'soft-light';
+  defaultOpacity: number;
+  previewCss: string;
+  svg: string;
+  keywords: string[];
+}
+
+export const MATERIAL_PATTERN_PACK: MaterialPatternPreset[] = [
+  {
+    id: 'mat-croc-leather',
+    name: 'Oxblood Croc Leather',
+    description: 'Glossy embossed crocodile leather texture with specular highlights',
+    blendMode: 'overlay',
+    defaultOpacity: 0.72,
+    previewCss: 'linear-gradient(135deg, #4b090f 0%, #230306 60%, #7f1d1d 100%)',
+    keywords: ['leather', 'croc', 'oxblood', 'luxury', 'texture', 'material'],
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <defs>
+    <radialGradient id="crocGloss" cx="30%" cy="25%" r="75%">
+      <stop offset="0%" stop-color="#8b1d24" />
+      <stop offset="55%" stop-color="#45070c" />
+      <stop offset="100%" stop-color="#1a0204" />
+    </radialGradient>
+    <pattern id="crocScales" width="160" height="160" patternUnits="userSpaceOnUse">
+      <rect width="160" height="160" fill="#170204" />
+      <rect x="6" y="6" width="68" height="68" rx="14" fill="url(#crocGloss)" stroke="#681319" stroke-width="2" />
+      <rect x="84" y="6" width="70" height="64" rx="16" fill="url(#crocGloss)" stroke="#681319" stroke-width="2" />
+      <rect x="8" y="84" width="64" height="70" rx="15" fill="url(#crocGloss)" stroke="#681319" stroke-width="2" />
+      <rect x="82" y="80" width="72" height="74" rx="14" fill="url(#crocGloss)" stroke="#681319" stroke-width="2" />
+      <ellipse cx="26" cy="24" rx="16" ry="7" fill="#ffffff" opacity="0.16" />
+      <ellipse cx="106" cy="98" rx="18" ry="8" fill="#ffffff" opacity="0.14" />
+    </pattern>
+  </defs>
+  <rect width="800" height="800" fill="url(#crocScales)" />
+</svg>`,
+  },
+  {
+    id: 'mat-crt-glow',
+    name: 'Magenta CRT Glow',
+    description: 'Electric pink duotone scanline glow inspired by stacked analog CRT screens',
+    blendMode: 'screen',
+    defaultOpacity: 0.85,
+    previewCss: 'radial-gradient(circle at 50% 45%, #ff2ec4 0%, #831843 55%, #0b0610 100%)',
+    keywords: ['crt', 'scanlines', 'magenta', 'pink', 'retro', 'tv', 'glow'],
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <defs>
+    <radialGradient id="crtCore" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#ff66d9" stop-opacity="0.95" />
+      <stop offset="55%" stop-color="#db2777" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#09040d" stop-opacity="0.98" />
+    </radialGradient>
+    <pattern id="crtLines" width="800" height="8" patternUnits="userSpaceOnUse">
+      <rect width="800" height="4" fill="#000000" opacity="0.32" />
+    </pattern>
+  </defs>
+  <rect width="800" height="800" fill="url(#crtCore)" />
+  <rect x="44" y="44" width="712" height="712" rx="48" fill="none" stroke="#ff7ce5" stroke-opacity="0.45" stroke-width="6" />
+  <rect width="800" height="800" fill="url(#crtLines)" />
+</svg>`,
+  },
+  {
+    id: 'mat-liquid-blobs',
+    name: 'Tangerine Liquid Blobs',
+    description: 'Seamless 70s organic metaball vector pattern in bright tangerine on warm cream',
+    blendMode: 'normal',
+    defaultOpacity: 0.95,
+    previewCss: 'linear-gradient(135deg, #ff5e00 0%, #f5efe7 100%)',
+    keywords: ['liquid', 'blobs', 'orange', 'pattern', 'metaball', 'retro', 'svg'],
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <rect width="800" height="800" fill="#f5efe7" />
+  <g fill="#ff5a00">
+    <path d="M120,60 C210,10 290,90 250,180 C210,260 310,300 260,390 C210,470 90,430 60,340 C30,250 40,110 120,60 Z" />
+    <path d="M510,40 C620,10 730,90 700,210 C670,320 560,290 480,350 C400,410 340,320 370,220 C400,120 420,70 510,40 Z" />
+    <path d="M160,520 C260,470 360,560 330,670 C300,770 160,790 90,710 C20,630 60,570 160,520 Z" />
+    <path d="M560,460 C680,430 770,540 730,660 C690,770 540,760 470,680 C410,610 450,490 560,460 Z" />
+    <ellipse cx="410" cy="460" rx="52" ry="88" transform="rotate(-24 410 460)" />
+  </g>
+</svg>`,
+  },
+  {
+    id: 'mat-thread-mesh',
+    name: 'Crimson Thread Mesh',
+    description: 'Layered generative red string tension web for avant-garde editorial depth',
+    blendMode: 'multiply',
+    defaultOpacity: 0.78,
+    previewCss: 'linear-gradient(160deg, #dc2626 0%, #450a0a 50%, #e5e7eb 100%)',
+    keywords: ['thread', 'mesh', 'web', 'crimson', 'red', 'editorial', 'lines'],
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <rect width="800" height="800" fill="#e8e4e1" />
+  <g stroke="#b91c1c" stroke-width="1.6" stroke-opacity="0.65" fill="none">
+    <path d="M0,120 L800,40 M0,210 L800,90 M0,320 L800,180 M0,480 L800,260 M0,620 L800,390 M0,760 L800,520" />
+    <path d="M60,0 L280,800 M160,0 L430,800 M290,0 L620,800 M440,0 L780,800 M620,0 L120,800 M740,0 L360,800" />
+    <path d="M0,40 L760,800 M0,260 L540,800 M220,0 L800,640 M480,0 L800,380" stroke="#991b1b" stroke-opacity="0.55" />
+    <path d="M0,690 L800,160 M140,800 L800,340 M0,410 L580,0" stroke="#dc2626" stroke-opacity="0.7" />
+  </g>
+</svg>`,
+  },
+];

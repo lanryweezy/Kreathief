@@ -11,7 +11,10 @@ export type PlacementZoneId =
   | 'all_over_pattern'
   | 'front_pocket'
   | 'sleeve_patch'
-  | 'back_center';
+  | 'back_center'
+  | 'neck_tag'
+  | 'hood_patch'
+  | 'thigh_print';
 
 export interface PlacementPreset {
   id: PlacementZoneId;
@@ -152,6 +155,54 @@ export const PLACEMENT_PRESETS: PlacementPreset[] = [
       skewY: 0,
       opacity: 0.9,
       blendMode: 'multiply',
+    },
+  },
+  {
+    id: 'neck_tag',
+    name: 'Neck Tag',
+    icon: 'TAG',
+    description: 'Woven inner collar label placement (10% width)',
+    placement: {
+      top: 18,
+      left: 45,
+      width: 10,
+      rotate: 0,
+      skewX: 0,
+      skewY: 0,
+      opacity: 0.92,
+      blendMode: 'multiply',
+    },
+  },
+  {
+    id: 'hood_patch',
+    name: 'Hood Patch',
+    icon: 'HD',
+    description: 'Upper hood / collar applique graphic placement',
+    placement: {
+      top: 12,
+      left: 42,
+      width: 16,
+      rotate: 0,
+      skewX: 0,
+      skewY: 0,
+      opacity: 0.94,
+      blendMode: 'source-over',
+    },
+  },
+  {
+    id: 'thigh_print',
+    name: 'Leg / Thigh Print',
+    icon: 'LEG',
+    description: 'Left or right leg streetwear graphic print on trousers/sweatpants',
+    placement: {
+      top: 34,
+      left: 53,
+      width: 15,
+      rotate: -2,
+      skewX: 0,
+      skewY: 0,
+      opacity: 0.92,
+      blendMode: 'source-over',
     },
   },
 ];
