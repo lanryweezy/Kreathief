@@ -949,6 +949,7 @@ export const Features: React.FC = () => {
                     className="w-full h-full object-cover filter brightness-75 group-hover:scale-105 transition-transform duration-1000"
                   />
                   <LazyAutoPlayVideo
+                    webmSrc="/videos/neural-magic-erase.webm"
                     mp4Src="/videos/neural-magic-erase.mp4"
                     poster="/images/landing_feature_magic_erase.webp"
                     onReady={() => setIsMagicEraseVideoLoaded(true)}
