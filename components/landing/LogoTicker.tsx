@@ -1,5 +1,4 @@
 import React from 'react';
-import { SuperLabel } from './LandingUtils';
 import { COMPANY_LOGOS } from '../CompanyLogos';
 
 export const LogoTicker: React.FC = () => {
@@ -18,7 +17,6 @@ export const LogoTicker: React.FC = () => {
 
       <div className="max-w-7xl mx-auto px-6 mb-12 flex flex-col md:flex-row items-center justify-between gap-8">
         <div className="max-w-xl text-center md:text-left">
-          <SuperLabel text="Trusted by Global Creators" />
           <p className="text-white text-3xl md:text-5xl font-black tracking-tighter leading-tight text-balance">
             Join 10,000+ creators <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-neutral-300 to-neutral-500">
@@ -73,9 +71,7 @@ export const LogoTicker: React.FC = () => {
                   className="flex items-center text-neutral-400 hover:text-white transition-all duration-300 cursor-default group/item shrink-0 select-none"
                   title={company.name}
                 >
-                  <div className="transition-transform duration-300 group-hover/item:scale-105">
-                    {company.svg}
-                  </div>
+                  <div className="transition-transform duration-300 group-hover/item:scale-105">{company.svg}</div>
                 </div>
               ))}
             </React.Fragment>
