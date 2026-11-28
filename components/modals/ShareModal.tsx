@@ -15,6 +15,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
   const [shareLink, setShareLink] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [reviewCopied, setReviewCopied] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteSent, setInviteSent] = useState(false);
   const onlineUsers = useStore((s) => s.onlineUsers);
@@ -203,17 +204,20 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
                 <Button
                   variant="secondary"
                   onClick={async () => {
-                    const separator = shareLink.includes('?') ? '&' : '?';
-                    const reviewUrl = `${shareLink}${separator}review=1&mode=comment`;
                     try {
-                      await navigator.clipboard.writeText(reviewUrl);
+                      const u = new URL(shareLink);
+                      u.searchParams.set('review', '1');
+                      u.searchParams.set('mode', 'comment');
+                      await navigator.clipboard.writeText(u.toString());
+                      setReviewCopied(true);
                       addToast('Client Review Link copied to clipboard.', 'success');
+                      setTimeout(() => setReviewCopied(false), 2000);
                     } catch {
                       addToast('Could not copy review link.', 'error');
                     }
                   }}
                 >
-                  Copy Review Link
+                  {reviewCopied ? 'Copied Review Link' : 'Copy Review Link'}
                 </Button>
               </div>
             )}

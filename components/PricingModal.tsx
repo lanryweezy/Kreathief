@@ -31,8 +31,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     try {
       if (selectedProvider === 'paystack') {
         addToast?.('Redirecting to Paystack Secure Checkout...', 'info');
-        const amountKobo = billingCycle === 'annual' ? PLANS.pro.paystackAnnualKobo : PLANS.pro.paystackMonthlyKobo;
-        const checkoutUrl = await billingService.createPaystackCheckout(undefined, amountKobo);
+        const paystackTier = billingCycle === 'annual' ? 'pro_annual' : 'pro_monthly';
+        const checkoutUrl = await billingService.createPaystackCheckout(undefined, paystackTier);
         billingService.redirectToCheckout(checkoutUrl);
       } else {
         addToast?.('Redirecting to Stripe Secure Checkout...', 'info');

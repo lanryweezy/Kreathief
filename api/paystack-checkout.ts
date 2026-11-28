@@ -1,11 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { createClient } from '@supabase/supabase-js';
 import { requireAuth } from './_auth';
-
-const supabase = createClient(
-  process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '',
-  process.env.SUPABASE_SERVICE_ROLE_KEY || ''
-);
+import { resolvePaystackTier } from './_paystackTiers';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
@@ -30,7 +25,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(500).json({ error: 'Internal server error' });
     }
 
-    const { userId: requestedUserId, email } = req.body;
+    const { userId: requestedUserId, email, planTier, amount } = req.body || {};
     const userId = authUser.id;
     if (requestedUserId && requestedUserId !== userId) {
       return res.status(403).json({ error: 'Cannot create checkout for another user' });
@@ -44,8 +39,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(503).json({ error: 'Payment provider not configured' });
     }
 
-    // Authoritative server-side price (in kobo) to prevent client-side amount tampering
-    const serverAmount = Number(process.env.PAYSTACK_CREDIT_PACK_AMOUNT || 1500000);
+    // Authoritative server-side price & tier lookup (prevents client-side amount tampering)
+    const tier = resolvePaystackTier(planTier, amount);
     const frontendUrl = (process.env.VITE_FRONTEND_URL || 'https://kreathief.com').replace(/\/$/, '');
 
     // Initialize Paystack Transaction
@@ -57,16 +52,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
       body: JSON.stringify({
         email,
-        amount: serverAmount,
-        callback_url: `${frontendUrl}/success`,
+        amount: tier.amountKobo,
+        callback_url: `${frontendUrl}/success?provider=paystack&tier=${tier.id}`,
         metadata: {
           userId: userId,
-          type: 'credit_pack', // identifier for the webhook
+          type: tier.id,
+          credits: tier.credits,
+          targetPlan: tier.targetPlan,
           custom_fields: [
             {
               display_name: 'User ID',
               variable_name: 'user_id',
               value: userId,
+            },
+            {
+              display_name: 'Tier',
+              variable_name: 'plan_tier',
+              value: tier.label,
             },
           ],
         },
@@ -79,8 +81,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       throw new Error(data.message || 'Paystack initialization failed');
     }
 
-    // Return the checkout URL to the frontend
-    return res.status(200).json({ url: data.data.authorization_url });
+    return res.status(200).json({ url: data.data.authorization_url, tier: tier.id });
   } catch (error: any) {
     console.error('Paystack Checkout Error:', error);
     return res.status(500).json({ error: 'Failed to initialize checkout' });

@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import getRawBody from 'raw-body';
+import { PAYSTACK_TIERS, resolvePaystackTier } from './_paystackTiers';
 
 export const config = {
   api: { bodyParser: false },
@@ -44,32 +45,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const data = event.data;
       const userId = data.metadata?.userId;
       const customerCode = data.customer?.customer_code;
-      const minExpectedAmount = Number(process.env.PAYSTACK_CREDIT_PACK_AMOUNT || 1500000);
+      const rawType = data.metadata?.type;
+      const tier = resolvePaystackTier(rawType, Number(data.amount));
       const paidAmount = Number(data.amount);
 
       if (userId && data.status === 'success') {
-        // 1. Ensure the user's Paystack Customer ID is saved
-        await supabase.from('user_subscriptions').update({ paystack_customer_id: customerCode }).eq('user_id', userId);
+        const subPatch: Record<string, unknown> = { paystack_customer_id: customerCode };
+        if (tier.targetPlan) {
+          subPatch.plan = tier.targetPlan;
+          subPatch.status = 'active';
+        }
+        await supabase.from('user_subscriptions').update(subPatch).eq('user_id', userId);
 
-        // 2. If they bought the Credit Pack, verify currency and paid amount before adding 1000 credits
-        if (data.metadata?.type === 'credit_pack') {
+        if (rawType && rawType in PAYSTACK_TIERS) {
           const expectedCurrency = (process.env.PAYSTACK_CURRENCY || 'NGN').toUpperCase();
           const paidCurrency = String(data.currency || '').toUpperCase();
           if (paidCurrency !== expectedCurrency) {
-            console.error('Paystack credit pack currency mismatch', { paidCurrency, expectedCurrency, userId });
+            console.error('Paystack currency mismatch', { paidCurrency, expectedCurrency, userId, tier: tier.id });
             return res.status(400).json({ error: 'Invalid payment currency' });
           }
-          if (!Number.isFinite(paidAmount) || paidAmount < minExpectedAmount) {
-            console.error('Paystack credit pack amount below expected threshold', {
+          if (!Number.isFinite(paidAmount) || paidAmount < tier.amountKobo) {
+            console.error('Paystack amount below expected threshold', {
               paidAmount,
-              minExpectedAmount,
+              expectedAmount: tier.amountKobo,
               userId,
+              tier: tier.id,
             });
             return res.status(400).json({ error: 'Invalid payment amount' });
           }
-          // Idempotency guard: claim this charge and credit atomically in one RPC. Paystack
-          // retries deliveries, so the same transaction (data.id) can arrive more than once;
-          // a duplicate claim returns 'duplicate' and credits nothing.
+
           const referenceId = String(data.id ?? data.reference ?? '');
           const { data: result, error } = await supabase.rpc('apply_paid_event_credits', {
             p_idempotency_key: `paystack:charge.success:${referenceId}`,
@@ -77,18 +81,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             p_event_type: 'charge.success',
             p_reference_id: referenceId,
             p_user_id: userId,
-            p_credits: 1000,
+            p_credits: tier.credits,
           });
 
           if (error) {
-            // The claim/credit transaction failed → nothing was credited. Surface a 500 so
-            // Paystack retries the delivery (the ledger keeps us from double-crediting).
             console.error('Paystack credit RPC failed:', error.message);
             throw error;
           }
 
           if (result === 'credited') {
-            console.log(`Successfully added 1000 credits to user ${userId} via Paystack`);
+            console.log(`Added ${tier.credits} credits (${tier.id}) to user ${userId} via Paystack`);
           } else {
             console.log(`Skipping duplicate Paystack charge ${referenceId} for user ${userId}`);
           }
@@ -96,7 +98,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
-    // Paystack expects a 200 response to acknowledge receipt
     return res.status(200).json({ received: true });
   } catch (err: any) {
     console.error('Paystack Webhook failed:', err);

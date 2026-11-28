@@ -107,20 +107,25 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({ projec
   const resolved = comments.filter((c) => c.resolved);
 
   return (
-    <div className="flex flex-col h-full bg-[#111216] text-gray-100 border-l border-white/10 w-80">
+    <div
+      data-testid="client-review-panel"
+      className="fixed inset-x-0 bottom-0 h-[72dvh] max-h-[640px] z-[260] rounded-t-2xl border-t border-white/15 shadow-2xl md:static md:inset-auto md:h-full md:max-h-none md:w-80 md:rounded-none md:border-t-0 md:border-l bg-[#111216] text-gray-100 flex flex-col"
+    >
+      <div className="md:hidden w-10 h-1 bg-white/20 rounded-full mx-auto mt-2 shrink-0" aria-hidden="true" />
       <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
         <div>
           <h3 className="text-xs font-bold uppercase tracking-wider text-white">Client Review</h3>
           <p className="text-[10px] text-gray-400">
-            {unresolved.length} open · {resolved.length} resolved
+            {unresolved.length} open - {resolved.length} resolved
           </p>
         </div>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+            className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
             title="Close Review Panel"
+            aria-label="Close Review Panel"
           >
             <Icons.X className="w-4 h-4" />
           </button>
@@ -152,7 +157,7 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({ projec
                 type="button"
                 disabled={applyingId === c.id}
                 onClick={() => handleApplyWithAI(c)}
-                className="flex-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/30 text-[11px] font-semibold text-cyan-100 transition-colors disabled:opacity-50"
+                className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/30 text-[11px] font-semibold text-cyan-100 transition-colors disabled:opacity-50"
               >
                 {applyingId === c.id ? 'Applying...' : 'Apply with AI'}
               </button>
@@ -162,7 +167,7 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({ projec
                   setComments((prev) => prev.map((item) => (item.id === c.id ? { ...item, resolved: true } : item)));
                   void commentService.resolveCanvasComment(c.id).catch(() => {});
                 }}
-                className="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-gray-300 transition-colors"
+                className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-gray-300 transition-colors"
                 title="Mark resolved"
               >
                 Resolve
@@ -186,14 +191,18 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({ projec
         )}
       </div>
 
-      <form onSubmit={handleAddComment} className="p-3 border-t border-white/10 space-y-2 bg-[#0d0e12]">
-        {!user && (
+      <form
+        onSubmit={handleAddComment}
+        className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-white/10 space-y-2 bg-[#0d0e12]"
+      >
+        {(!user || user.isGuest) && (
           <input
             type="text"
             value={guestName}
             onChange={(e) => setGuestName(e.target.value)}
             placeholder="Your name (no login required)"
-            className="w-full px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400/50"
+            aria-label="Reviewer name"
+            className="w-full px-2.5 py-2 rounded-lg bg-white/5 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400/50"
           />
         )}
         <div className="flex gap-1.5">
@@ -202,12 +211,13 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({ projec
             value={newComment}
             onChange={(e) => setNewComment(e.target.value)}
             placeholder="Leave review feedback..."
-            className="flex-1 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400/50"
+            aria-label="Review feedback comment"
+            className="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-white/5 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400/50"
           />
           <button
             type="submit"
             disabled={!newComment.trim()}
-            className="px-3 py-1.5 rounded-lg bg-white text-black text-xs font-bold hover:bg-gray-200 transition-colors disabled:opacity-40"
+            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white text-black text-xs font-bold hover:bg-gray-200 transition-colors disabled:opacity-40 shrink-0"
           >
             Post
           </button>

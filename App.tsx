@@ -63,6 +63,9 @@ const ToolsDirectoryPage = React.lazy(() =>
 const FeatureLandingPage = React.lazy(() =>
   import('./components/pages/FeatureLandingPage').then((m) => ({ default: m.FeatureLandingPage }))
 );
+const CheckoutSuccessPage = React.lazy(() =>
+  import('./components/CheckoutSuccessPage').then((m) => ({ default: m.CheckoutSuccessPage }))
+);
 
 function ProfileRoute() {
   const { userId } = useParams();
@@ -157,11 +160,20 @@ const App: React.FC = () => {
           !cancelled &&
           window.location.pathname === '/editor' &&
           (new URLSearchParams(window.location.search).has('tool') ||
-            new URLSearchParams(window.location.search).get('guest') === '1')
+            new URLSearchParams(window.location.search).get('guest') === '1' ||
+            new URLSearchParams(window.location.search).get('review') === '1' ||
+            new URLSearchParams(window.location.search).get('mode')?.toLowerCase() === 'comment')
         ) {
           const guestSession = await authService.signInAsGuest();
           if (!cancelled && guestSession.user) {
-            setUser({ ...guestSession.user, isGuest: true });
+            const isReview =
+              new URLSearchParams(window.location.search).get('review') === '1' ||
+              new URLSearchParams(window.location.search).get('mode')?.toLowerCase() === 'comment';
+            setUser({
+              ...guestSession.user,
+              ...(isReview ? { name: 'Client Reviewer' } : {}),
+              isGuest: true,
+            });
           }
         }
 
@@ -218,23 +230,28 @@ const App: React.FC = () => {
     });
 
     if (window.location.search.includes('share=')) {
+      const incomingParams = new URLSearchParams(window.location.search);
+      const isReviewMode =
+        incomingParams.get('review') === '1' || incomingParams.get('mode')?.toLowerCase() === 'comment';
+
       const handleShare = async () => {
         try {
           const sharedProject = await parseShareLink(window.location.href);
           if (sharedProject) {
             setCurrentProject(sharedProject);
-            // Auto-login guest if needed
             if (!useStore.getState().user) {
               setUser({
                 id: 'guest',
-                name: 'Guest',
+                name: 'Client Reviewer',
                 email: 'guest@kreathief.app',
                 plan: 'free',
                 isGuest: true,
               });
             }
-            navigate('/editor');
-            window.history.replaceState({}, '', window.location.pathname);
+            if (isReviewMode) {
+              useStore.getState().setShowReviewPanel(true);
+            }
+            navigate(isReviewMode ? '/editor?review=1&mode=comment' : '/editor', { replace: true });
           }
         } catch (shareErr) {
           log.error('Failed to parse share link:', shareErr);
@@ -538,6 +555,14 @@ const App: React.FC = () => {
             element={
               <Suspense fallback={<LoadingFallback />}>
                 <APIPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/success"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <CheckoutSuccessPage />
               </Suspense>
             }
           />

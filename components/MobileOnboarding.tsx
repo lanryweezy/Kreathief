@@ -12,6 +12,10 @@ export const MobileOnboarding: React.FC = () => {
   const [currentStep, setCurrentStep] = useState(0);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('review') === '1' || params.get('mode') === 'comment') {
+      return;
+    }
     // Check if user has seen onboarding
     const hasSeenOnboarding = localStorage.getItem('mobile-onboarding-seen');
     if (!hasSeenOnboarding && window.innerWidth < 768) {

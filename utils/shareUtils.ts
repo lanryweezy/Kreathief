@@ -1,44 +1,64 @@
 import { Project } from '../types';
 import { log } from './log';
 
+function uint8ArrayToBase64Url(bytes: Uint8Array): string {
+  const chunkSize = 8192;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...Array.from(slice));
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlToUint8Array(encoded: string): Uint8Array<ArrayBuffer> {
+  let base64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+  const padding = base64.length % 4;
+  if (padding) {
+    base64 += '='.repeat(4 - padding);
+  }
+  const binaryString = atob(base64);
+  const bytes = new Uint8Array(new ArrayBuffer(binaryString.length));
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return bytes;
+}
+
 /**
  * Serializes and compresses a Project into a shareable URL string.
- * Uses CompressionStream (GZIP) if available, falling back to Base64.
+ * Uses CompressionStream (GZIP) when stream APIs are available, falling back to UTF-8 Base64URL.
  */
 export const generateShareLink = async (project: Project): Promise<string> => {
   try {
-    // 1. Serialize essential state
     const stateToShare = {
+      id: project.id,
       name: project.name,
       state: project.state,
-      // Minimal metadata
-      v: 1, // version
+      v: 2,
     };
 
     const jsonString = JSON.stringify(stateToShare);
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://kreathief.com';
+    const url = new URL('/editor', origin);
 
-    // 2. Compress
-    let compressedData = '';
+    const rawBlob = typeof Blob !== 'undefined' ? new Blob([jsonString]) : null;
+    const canGzip =
+      rawBlob !== null &&
+      typeof rawBlob.stream === 'function' &&
+      typeof CompressionStream !== 'undefined' &&
+      typeof Response !== 'undefined';
 
-    if (typeof CompressionStream !== 'undefined' && typeof Response !== 'undefined') {
-      // Use efficient GZIP compression
-      const stream = new Blob([jsonString]).stream().pipeThrough(new CompressionStream('gzip'));
+    if (canGzip && rawBlob) {
+      const stream = rawBlob.stream().pipeThrough(new CompressionStream('gzip'));
       const compressedBlob = await new Response(stream).blob();
       const buffer = await compressedBlob.arrayBuffer();
-      // Convert to Base64URL-safe string
-      const base64 = btoa(String.fromCharCode(...new Uint8Array(buffer)));
-      compressedData = base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    } else {
-      // Fallback for older browsers (though unlikely in modern React apps)
-      compressedData = btoa(jsonString);
-    }
-
-    // 3. Construct URL
-    const url = new URL(window.location.href);
-    url.searchParams.set('share', compressedData);
-    // Use 'z' param to indicate zipped content vs legacy
-    if (typeof CompressionStream !== 'undefined') {
+      url.searchParams.set('share', uint8ArrayToBase64Url(new Uint8Array(buffer)));
       url.searchParams.set('v', 'z1');
+    } else {
+      const utf8 = new TextEncoder().encode(jsonString);
+      url.searchParams.set('share', uint8ArrayToBase64Url(utf8));
+      url.searchParams.set('v', 'u1');
     }
 
     return url.toString();
@@ -64,33 +84,25 @@ export const parseShareLink = async (currentUrl: string): Promise<Project | null
     let jsonString = '';
 
     if (version === 'z1' && typeof DecompressionStream !== 'undefined') {
-      // Decompress GZIP
-      // Restore Base64 padding/chars
-      let base64 = shareData.replace(/-/g, '+').replace(/_/g, '/');
-      const padding = shareData.length % 4;
-      if (padding) {
-        base64 += '='.repeat(4 - padding);
+      const bytes = base64UrlToUint8Array(shareData);
+      const gzBlob = new Blob([bytes]);
+      if (typeof gzBlob.stream === 'function') {
+        const stream = gzBlob.stream().pipeThrough(new DecompressionStream('gzip'));
+        const decompressedBlob = await new Response(stream).blob();
+        jsonString = await decompressedBlob.text();
+      } else {
+        jsonString = await new Response(new Response(bytes).body!.pipeThrough(new DecompressionStream('gzip'))).text();
       }
-
-      const binaryString = atob(base64);
-      const bytes = new Uint8Array(binaryString.length);
-      for (let i = 0; i < binaryString.length; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-      }
-
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-      const decompressedBlob = await new Response(stream).blob();
-      jsonString = await decompressedBlob.text();
+    } else if (version === 'u1') {
+      jsonString = new TextDecoder().decode(base64UrlToUint8Array(shareData));
     } else {
-      // Fallback or legacy standard base64
       jsonString = atob(shareData);
     }
 
     const data = JSON.parse(jsonString);
 
-    // Reconstruct valid Project object
     return {
-      id: `shared_${Date.now()}`,
+      id: typeof data.id === 'string' && data.id.trim() ? data.id : `shared_${Date.now()}`,
       name: data.name || 'Shared Design',
       updatedAt: Date.now(),
       state: data.state,

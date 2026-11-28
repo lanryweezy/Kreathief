@@ -282,6 +282,17 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     }
   }, [conversationHistory.length, isAnalyzing]);
 
+  useEffect(() => {
+    const onInsufficientCredits = (event: Event) => {
+      const detail = (event as CustomEvent)?.detail;
+      (useStore.getState() as any).emitBillingUpgradeA2UISurface?.(detail);
+    };
+    window.addEventListener('kreathief:insufficient-credits', onInsufficientCredits);
+    return () => {
+      window.removeEventListener('kreathief:insufficient-credits', onInsufficientCredits);
+    };
+  }, []);
+
   const handleStartWorkflow = () => {
     const trimmed = input.trim();
     if (!trimmed) {

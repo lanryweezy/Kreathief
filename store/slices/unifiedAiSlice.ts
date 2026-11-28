@@ -39,6 +39,7 @@ import {
 import {
   ART_DIRECTION_RATIO_OPTIONS,
   buildArtDirectionA2UISurface,
+  buildBillingUpgradeA2UISurface,
   buildBrandGuardrailA2UISurface,
   buildLivePropertyA2UISurface,
   buildPostExplodeA2UISurface,
@@ -46,6 +47,7 @@ import {
   type A2UISurface,
   type A2UIUserAction,
 } from '../../services/a2uiProtocol';
+import { geoService } from '../../services/geoService';
 import {
   auditArtboardAgainstBrandKit,
   enforceBrandKitGuardrails,
@@ -132,6 +134,7 @@ export interface UnifiedAISlice extends AgentSlice, AIAssistantSlice {
   updateA2UISurfaceData: (surfaceId: string, patch: Record<string, unknown>) => void;
   dismissA2UISurface: (surfaceId: string) => void;
   emitPostExplodeA2UISurface: (result: HybridExplodeResult, sourceLayerName: string, openPanel?: boolean) => void;
+  emitBillingUpgradeA2UISurface: (detail?: { remaining?: number; required?: number; reason?: string }) => void;
   runBrandGuardrailA2UIAudit: () => BrandGuardrailAuditResult | null;
   handleA2UIAction: (userAction: A2UIUserAction) => Promise<void>;
   resolveCommentWithAI: (
@@ -443,6 +446,21 @@ export function createUnifiedAISlice(
       if (openPanel) {
         state.setShowAIOverlay?.(true);
       }
+    },
+
+    emitBillingUpgradeA2UISurface: (detail?: { remaining?: number; required?: number; reason?: string }) => {
+      const state = get();
+      const remaining = typeof detail?.remaining === 'number' ? detail.remaining : Number((state as any).credits ?? 0);
+      const isAfrica = geoService.detectSync().isAfrica;
+      const surface = buildBillingUpgradeA2UISurface({
+        remainingCredits: remaining,
+        requiredCredits: detail?.required,
+        reason: detail?.reason,
+        isAfrica,
+      });
+      const summary = `You have ${Math.max(0, Math.round(remaining))} AI credits left. Select a plan or top-up below to continue.`;
+      get().pushA2UISurface(surface, summary);
+      state.setShowAIOverlay?.(true);
     },
 
     runBrandGuardrailA2UIAudit: () => {
@@ -845,6 +863,47 @@ export function createUnifiedAISlice(
           { bleed: true, cropMarks: true, cmyk: true } as any
         );
         state.addToast?.('Exported 300 DPI Print PDF with 3mm bleed & crop marks.', 'success');
+        return;
+      }
+
+      if (action === 'billing.select_tier') {
+        const planTier = String(payload.value || 'pro_monthly');
+        get().updateA2UISurfaceData(surfaceId, { planTier });
+        return;
+      }
+
+      if (action === 'billing.checkout_paystack') {
+        const planTier = String(dataModel.planTier || 'pro_monthly') as any;
+        try {
+          const { billingService } = await import('../../services/billingService');
+          const checkoutUrl = await billingService.createPaystackCheckout(undefined, planTier);
+          billingService.redirectToCheckout(checkoutUrl);
+        } catch (err: any) {
+          state.addToast?.(err?.message || 'Could not start Paystack checkout.', 'error');
+        }
+        return;
+      }
+
+      if (action === 'billing.checkout_stripe') {
+        const planTier = String(dataModel.planTier || 'pro_monthly');
+        const priceId =
+          planTier === 'pro_annual'
+            ? 'price_pro_annual'
+            : planTier === 'credit_pack'
+              ? 'price_credit_pack'
+              : 'price_pro_monthly';
+        try {
+          const { billingService } = await import('../../services/billingService');
+          const checkoutUrl = await billingService.createStripeCheckout(priceId);
+          billingService.redirectToCheckout(checkoutUrl);
+        } catch (err: any) {
+          state.addToast?.(err?.message || 'Could not start Stripe checkout.', 'error');
+        }
+        return;
+      }
+
+      if (action === 'billing.open_pricing_modal') {
+        (state as any).setShowPricingModal?.(true);
       }
     },
 

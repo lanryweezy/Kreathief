@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { A2UISurfaceRenderer } from '../../components/agent/A2UISurfaceRenderer';
 import {
   buildArtDirectionA2UISurface,
+  buildBillingUpgradeA2UISurface,
   buildBrandGuardrailA2UISurface,
   buildLivePropertyA2UISurface,
   buildPostExplodeA2UISurface,
@@ -229,6 +230,33 @@ describe('A2UISurfaceRenderer UI Component', () => {
         surfaceId: surface.surfaceId,
         action: 'art_direction.answer_field',
         payload: { fieldKey: 'subject', value: 'Zaria Oud Extrait' },
+      })
+    );
+  });
+
+  it('renders Billing Upgrade A2UI surface and emits tier selection + Paystack checkout actions', () => {
+    const onAction = vi.fn();
+    const surface = buildBillingUpgradeA2UISurface({
+      remainingCredits: 0,
+      requiredCredits: 4,
+      isAfrica: true,
+    });
+
+    render(<A2UISurfaceRenderer surface={surface} onAction={onAction} />);
+
+    expect(screen.getByText('AI Credits Needed')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '1,000 Credits Top-Up (NGN 15,000)' }));
+    expect(onAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'billing.select_tier',
+        payload: expect.objectContaining({ value: 'credit_pack' }),
+      })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pay with Paystack (NGN)' }));
+    expect(onAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'billing.checkout_paystack',
       })
     );
   });

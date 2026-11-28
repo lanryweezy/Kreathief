@@ -13,7 +13,12 @@ import { auditArtboardAgainstBrandKit, BrandGuardrailAuditResult } from './brand
 import type { ClarificationResult } from './clarificationEngine';
 import type { HybridExplodeResult } from './hybridLayerExploder';
 
-export type A2UISurfaceKind = 'art_direction' | 'post_explode' | 'live_properties' | 'brand_guardrail';
+export type A2UISurfaceKind =
+  | 'art_direction'
+  | 'post_explode'
+  | 'live_properties'
+  | 'brand_guardrail'
+  | 'billing_upgrade';
 
 export const A2UI_TRUSTED_CATALOG = [
   'Column',
@@ -979,6 +984,105 @@ export function buildBrandGuardrailA2UISurface(params: {
       errorCount,
       warningCount,
       violationCount: errorCount + warningCount,
+    },
+    createdAt: Date.now(),
+  };
+}
+
+/**
+ * Surface 5: Inline Zero-Credit Billing & Pro Upgrade Card.
+ * Streams inside AssistantPanel on a 402 response so creators can top up via
+ * Paystack (NGN) or Stripe (USD) without losing chat context.
+ */
+export function buildBillingUpgradeA2UISurface(params: {
+  remainingCredits: number;
+  requiredCredits?: number;
+  reason?: string;
+  isAfrica?: boolean;
+}): A2UISurface {
+  const surfaceId = `a2ui_billing_${uuidv4().slice(0, 8)}`;
+  const remaining = Math.max(0, Math.round(params.remainingCredits));
+  const subtitle = params.reason
+    ? params.reason
+    : params.requiredCredits
+      ? `This action needs ${params.requiredCredits} AI credits (${remaining} remaining). Choose a plan or top-up below.`
+      : `You have ${remaining} AI credits remaining. Choose a plan or credit pack to continue creating.`;
+
+  const isAfrica = Boolean(params.isAfrica);
+
+  const components: Record<string, A2UIComponentNode> = {
+    root: {
+      id: 'root',
+      type: 'Column',
+      props: {
+        children: ['header', 'tiers', 'actions'],
+        gap: 'md',
+      },
+    },
+    header: {
+      id: 'header',
+      type: 'SectionHeader',
+      props: {
+        title: 'AI Credits Needed',
+        subtitle,
+        badge: `${remaining} left`,
+        tone: 'amber',
+      },
+    },
+    tiers: {
+      id: 'tiers',
+      type: 'ChoicePills',
+      props: {
+        label: 'Select Upgrade or Pack',
+        bindPath: 'planTier',
+        action: 'billing.select_tier',
+        options: [
+          { id: 'pro_monthly', label: 'Studio Pro Monthly (NGN 28,500 / $19)' },
+          { id: 'pro_annual', label: 'Studio Pro Annual (Save 20%)' },
+          { id: 'credit_pack', label: '1,000 Credits Top-Up (NGN 15,000)' },
+        ],
+      },
+    },
+    actions: {
+      id: 'actions',
+      type: 'ActionBar',
+      props: {
+        buttons: [
+          {
+            id: 'pay_paystack',
+            label: 'Pay with Paystack (NGN)',
+            action: 'billing.checkout_paystack',
+            variant: isAfrica ? 'primary' : 'secondary',
+          },
+          {
+            id: 'pay_stripe',
+            label: 'Pay with Stripe (USD)',
+            action: 'billing.checkout_stripe',
+            variant: isAfrica ? 'secondary' : 'primary',
+          },
+          {
+            id: 'compare_plans',
+            label: 'Compare All Plans',
+            action: 'billing.open_pricing_modal',
+            variant: 'ghost',
+          },
+        ],
+      },
+    },
+  };
+
+  return {
+    version: '0.9',
+    surfaceId,
+    kind: 'billing_upgrade',
+    title: 'AI Credits Needed',
+    subtitle,
+    rootId: 'root',
+    components,
+    dataModel: {
+      remainingCredits: remaining,
+      planTier: 'pro_monthly',
+      isAfrica,
     },
     createdAt: Date.now(),
   };

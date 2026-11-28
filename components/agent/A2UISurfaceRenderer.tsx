@@ -367,7 +367,7 @@ export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surfac
                 const nextNum = Number(e.target.value);
                 void dispatchAction(action, { propKey, value: nextNum }, bindPath, nextNum);
               }}
-              className="w-full accent-brand-500 cursor-pointer"
+              className="w-full h-2 accent-brand-500 cursor-pointer"
             />
           </div>
         );
@@ -386,12 +386,15 @@ export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surfac
         return (
           <div key={node.id} className="space-y-2">
             <span className="text-[9px] font-semibold uppercase tracking-wider text-gray-400 block">{label}</span>
-            <div className="space-y-1.5">
+            <div className="space-y-2 sm:space-y-1.5">
               {items.map((item) => {
                 const currentText = String(getDataAtPath(model, item.bindPath) ?? item.text ?? '');
                 return (
-                  <div key={item.layerId} className="flex items-center gap-2">
-                    <span className="text-[9px] font-medium text-gray-400 w-16 truncate shrink-0" title={item.label}>
+                  <div key={item.layerId} className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                    <span
+                      className="text-[9px] font-medium text-gray-400 w-full sm:w-16 truncate shrink-0"
+                      title={item.label}
+                    >
                       {item.label}
                     </span>
                     <input
@@ -402,7 +405,7 @@ export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surfac
                         const text = e.target.value;
                         void dispatchAction(editAction, { layerId: item.layerId, text }, item.bindPath, text);
                       }}
-                      className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-black/35 border border-white/10 focus:border-cyan-400 text-[11px] text-white outline-none"
+                      className="w-full sm:flex-1 min-w-0 px-2 py-1.5 sm:py-1 rounded-lg bg-black/35 border border-white/10 focus:border-cyan-400 text-[11px] text-white outline-none"
                     />
                   </div>
                 );
@@ -543,7 +546,7 @@ export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surfac
                   type="button"
                   disabled={Boolean(busyAction)}
                   onClick={() => void dispatchAction(btn.action, { buttonId: btn.id })}
-                  className={`px-3 py-1.5 rounded-lg border text-[10px] font-bold transition-all disabled:opacity-50 ${cls}`}
+                  className={`px-3 py-2 sm:py-1.5 rounded-lg border text-[10px] font-bold transition-all disabled:opacity-50 ${cls}`}
                 >
                   {isBusy ? 'Working...' : btn.label}
                 </button>

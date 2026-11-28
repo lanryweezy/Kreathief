@@ -17,28 +17,32 @@ interface OnboardingStep {
 const steps: OnboardingStep[] = [
   {
     title: 'Start with a Template',
-    description: 'Pick any format from the Templates panel on the left. Every size from Instagram Stories to Presentation slides is ready to go.',
+    description:
+      'Pick any format from the Templates panel on the left. Every size from Instagram Stories to Presentation slides is ready to go.',
     Icon: Icons.Layers,
     accentColor: '#8b5cf6',
     tip: 'Press T to add text, S for shapes',
   },
   {
     title: 'AI Magic on Any Layer',
-    description: 'Right-click any layer to access AI Actions inline. Generate variations, remove backgrounds, or fix contrast without leaving the canvas.',
+    description:
+      'Right-click any layer to access AI Actions inline. Generate variations, remove backgrounds, or fix contrast without leaving the canvas.',
     Icon: Icons.Sparkles,
     accentColor: '#22d3ee',
     tip: 'Right-click a layer to open AI Actions',
   },
   {
     title: 'Real-Time Collaboration',
-    description: 'Share your project link and invite teammates. See live cursors and layer edits stream in as you co-design together.',
+    description:
+      'Share your project link and invite teammates. See live cursors and layer edits stream in as you co-design together.',
     Icon: Icons.Users,
     accentColor: '#34d399',
     tip: 'Click Share in the header to invite',
   },
   {
     title: 'Export Anywhere',
-    description: 'Export as PNG, SVG, PDF, or a true multi-layer Photoshop PSD. You can also drag PSD files onto the canvas to import them.',
+    description:
+      'Export as PNG, SVG, PDF, or a true multi-layer Photoshop PSD. You can also drag PSD files onto the canvas to import them.',
     Icon: Icons.Download,
     accentColor: '#f59e0b',
     tip: 'Press Ctrl+E to open Export',
@@ -56,11 +60,17 @@ export const OnboardingTour: React.FC = () => {
   const isEditorRoute = location.pathname.startsWith('/editor');
 
   useEffect(() => {
-    if (!isEditorRoute) return;
+    if (!isEditorRoute) {
+      return;
+    }
+    const params = new URLSearchParams(location.search);
+    if (params.get('review') === '1' || params.get('mode') === 'comment') {
+      return;
+    }
     if (!localStorage.getItem(STORAGE_KEY)) {
       setTimeout(() => setVisible(true), 900);
     }
-  }, [isEditorRoute]);
+  }, [isEditorRoute, location.search]);
 
   const close = () => {
     localStorage.setItem(STORAGE_KEY, 'true');
@@ -68,12 +78,17 @@ export const OnboardingTour: React.FC = () => {
   };
 
   const next = () => {
-    if (step < steps.length - 1) setStep(step + 1);
-    else close();
+    if (step < steps.length - 1) {
+      setStep(step + 1);
+    } else {
+      close();
+    }
   };
 
   const prev = () => {
-    if (step > 0) setStep(step - 1);
+    if (step > 0) {
+      setStep(step - 1);
+    }
   };
 
   const current = steps[step];
@@ -94,20 +109,20 @@ export const OnboardingTour: React.FC = () => {
           transition={{ type: 'spring', damping: 30, stiffness: 340 }}
           className="fixed bottom-6 right-6 z-[200] w-[340px] max-w-[calc(100vw-24px)] bg-[#111118]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden"
         >
-            {/* Accent glow bar at top */}
-            <div
-              className="absolute top-0 inset-x-0 h-px"
-              style={{ background: `linear-gradient(90deg, transparent, ${current.accentColor}60, transparent)` }}
-            />
-            
-            {/* Mesh gradient background */}
-            <div
-              className="absolute top-0 right-0 w-[200px] h-[200px] blur-[80px] rounded-full opacity-20 pointer-events-none"
-              style={{ background: current.accentColor }}
-              aria-hidden="true"
-            />
-            
-            <div className="relative p-5">
+          {/* Accent glow bar at top */}
+          <div
+            className="absolute top-0 inset-x-0 h-px"
+            style={{ background: `linear-gradient(90deg, transparent, ${current.accentColor}60, transparent)` }}
+          />
+
+          {/* Mesh gradient background */}
+          <div
+            className="absolute top-0 right-0 w-[200px] h-[200px] blur-[80px] rounded-full opacity-20 pointer-events-none"
+            style={{ background: current.accentColor }}
+            aria-hidden="true"
+          />
+
+          <div className="relative p-5">
             {/* Header row */}
             <div className="flex items-center justify-between mb-4">
               <span className="text-[11px] font-bold tracking-wider uppercase" style={{ color: current.accentColor }}>

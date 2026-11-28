@@ -6,11 +6,34 @@
 import { db as supabase } from '../lib/supabase/client';
 import { logger } from './logger';
 
+export type PaystackPlanTier = 'credit_pack' | 'pro_monthly' | 'pro_annual' | 'team_monthly';
+
 export interface CheckoutOptions {
   provider: 'stripe' | 'paystack';
   planId?: string;
   email?: string;
   amountKoboOrCents?: number; // In smallest unit (e.g. cents for USD, kobo for NGN)
+}
+
+function resolveTierFromArg(tierOrAmount: PaystackPlanTier | number): {
+  planTier: PaystackPlanTier;
+  amountKobo: number;
+} {
+  const koboMap: Record<PaystackPlanTier, number> = {
+    credit_pack: 1500000,
+    pro_monthly: 2850000,
+    pro_annual: 28500000,
+    team_monthly: 7350000,
+  };
+  if (typeof tierOrAmount === 'string') {
+    return { planTier: tierOrAmount, amountKobo: koboMap[tierOrAmount] || koboMap.pro_monthly };
+  }
+  const matched = (Object.entries(koboMap) as Array<[PaystackPlanTier, number]>).find(
+    ([, amt]) => amt === Math.round(tierOrAmount)
+  );
+  return matched
+    ? { planTier: matched[0], amountKobo: matched[1] }
+    : { planTier: 'credit_pack', amountKobo: koboMap.credit_pack };
 }
 
 class BillingService {
@@ -19,7 +42,9 @@ class BillingService {
    */
   private async getAuthToken(): Promise<{ token: string; userId: string; email?: string } | null> {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (!session || !session.access_token) {
         return null;
       }
@@ -70,9 +95,11 @@ class BillingService {
 
   /**
    * Initializes a Paystack transaction and returns the hosted Paystack authorization URL.
-   * Default amount: ₦28,500 (2,850,000 Kobo).
    */
-  async createPaystackCheckout(userEmail?: string, amountKobo: number = 2850000): Promise<string> {
+  async createPaystackCheckout(
+    userEmail?: string,
+    tierOrAmount: PaystackPlanTier | number = 'pro_monthly'
+  ): Promise<string> {
     const auth = await this.getAuthToken();
     if (!auth) {
       throw new Error('Please sign in or create an account to upgrade.');
@@ -83,6 +110,8 @@ class BillingService {
       throw new Error('An email address is required to initialize Paystack checkout.');
     }
 
+    const { planTier, amountKobo } = resolveTierFromArg(tierOrAmount);
+
     const res = await fetch('/api/paystack-checkout', {
       method: 'POST',
       headers: {
@@ -92,6 +121,7 @@ class BillingService {
       body: JSON.stringify({
         userId: auth.userId,
         email,
+        planTier,
         amount: amountKobo,
       }),
     });
