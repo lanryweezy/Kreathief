@@ -127,7 +127,18 @@ jobs:
       
       - name: Build project
         run: pnpm run build
-      
+
+      - name: Upload Sentry source maps
+        if: ${{ env.SENTRY_AUTH_TOKEN != '' }}
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+        run: |
+          npx @sentry/cli releases new "${{ github.sha }}" || true
+          npx @sentry/cli sourcemaps upload --release="${{ github.sha }}" ./dist/assets
+          npx @sentry/cli releases finalize "${{ github.sha }}" || true
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:

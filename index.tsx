@@ -14,6 +14,8 @@ if (import.meta.env.PROD && import.meta.env.VITE_SENTRY_DSN && typeof window !==
       .then((Sentry) => {
         Sentry.init({
           dsn: import.meta.env.VITE_SENTRY_DSN,
+          release: import.meta.env.VITE_SENTRY_RELEASE || 'kreathief@local',
+          environment: import.meta.env.MODE,
           integrations: [Sentry.browserTracingIntegration(), Sentry.replayIntegration()],
           tracesSampleRate: 0.1,
           tracePropagationTargets: [/^https:\/\/kreathief\.vercel\.app\/api/, /^https:\/\/.*\.vercel\.app\/api/],

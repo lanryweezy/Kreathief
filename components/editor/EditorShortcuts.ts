@@ -1,5 +1,6 @@
 import { useStore } from '../../store/useStore';
 import { haptics } from '../../utils/haptics';
+import { announceCanvasChange } from '../ui/AriaLiveAnnouncer';
 import type { Layer } from '../../types';
 
 interface ShortcutDef {
@@ -31,6 +32,30 @@ const nudgeSelectedLayers = (dx: number, dy: number) => {
   }
   if (Object.keys(updates).length > 0) {
     state.updateLayers(updates);
+    const count = Object.keys(updates).length;
+    announceCanvasChange(`Moved ${count} layer${count === 1 ? '' : 's'} by ${dx}px horizontally, ${dy}px vertically.`);
+  }
+};
+
+export const cycleLayerSelection = (direction: 1 | -1) => {
+  const state = useStore.getState();
+  const artboard = state.artboards?.find((a: any) => a.id === state.activeArtboardId) || state.artboards?.[0];
+  const layers = artboard?.layers || [];
+  if (layers.length === 0) {
+    return;
+  }
+  const currentId = state.selectedLayerIds?.[0];
+  const currentIdx = currentId ? layers.findIndex((l: Layer) => l.id === currentId) : -1;
+  const nextIdx =
+    currentIdx === -1
+      ? direction === 1
+        ? 0
+        : layers.length - 1
+      : (currentIdx + direction + layers.length) % layers.length;
+  const nextLayer = layers[nextIdx];
+  if (nextLayer) {
+    state.selectLayer(nextLayer.id);
+    announceCanvasChange(`Selected layer ${nextLayer.name || nextLayer.type} (${nextIdx + 1} of ${layers.length}).`);
   }
 };
 
@@ -483,6 +508,17 @@ export function buildEditorShortcuts(
       allowRepeat: true,
       action: () => nudgeSelectedLayers(10, 0),
       description: 'Nudge Right 10px',
+    },
+    {
+      key: 'Tab',
+      action: () => cycleLayerSelection(1),
+      description: 'Select Next Layer',
+    },
+    {
+      key: 'Tab',
+      shift: true,
+      action: () => cycleLayerSelection(-1),
+      description: 'Select Previous Layer',
     },
   ];
 }

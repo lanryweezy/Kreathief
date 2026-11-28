@@ -4,6 +4,7 @@ import { geoService, GeoLocationInfo } from '../services/geoService';
 import { billingService } from '../services/billingService';
 import { useStore } from '../store/useStore';
 import { PLANS } from '../config/plans';
+import { analyticsService } from '../services/analyticsService';
 
 interface PricingModalProps {
   onClose: () => void;
@@ -27,6 +28,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
   }, []);
 
   const handleCheckout = async () => {
+    analyticsService.trackFunnelStep('upgrade_clicked', { provider: selectedProvider, billingCycle });
     setIsLoading(true);
     try {
       if (selectedProvider === 'paystack') {

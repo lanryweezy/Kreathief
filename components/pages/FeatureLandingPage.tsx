@@ -5,6 +5,7 @@ import { SEO } from '../SEO';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { Helmet } from 'react-helmet-async';
+import { analyticsService } from '../../services/analyticsService';
 import type { User } from '../../types';
 import {
   EraserDemo,
@@ -21,6 +22,12 @@ export const FeatureLandingPage: React.FC = () => {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const feature: FeaturePageData | undefined = resolveFeaturePage(slug);
+
+  React.useEffect(() => {
+    if (feature) {
+      analyticsService.trackFunnelStep('landing_view', { slug: feature.slug });
+    }
+  }, [feature?.slug]);
 
   if (!feature) {
     return (

@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
+import { analyticsService } from '../../services/analyticsService';
 import type { StoreState } from '../useStore';
 import type { AgentSlice, ThinkingEvent } from './agentSlice';
 import type { AIAssistantSlice } from './aiAssistantSlice';
@@ -1057,6 +1058,7 @@ export function createUnifiedAISlice(
 
     triggerSpeculativeSkeleton: (prompt: string) => {
       const state = get();
+      analyticsService.trackFunnelStep('first_ai_or_explode');
       const activeArtboard =
         (state.artboards || []).find((a: any) => a.id === state.activeArtboardId) || state.artboards?.[0];
       const canvasSize = activeArtboard
@@ -1092,6 +1094,7 @@ export function createUnifiedAISlice(
 
     stealAndRemixFromImageLayer: async (layerId: string) => {
       const state = get();
+      analyticsService.trackFunnelStep('first_ai_or_explode');
       const activeArtboard =
         (state.artboards || []).find((a: any) => a.id === state.activeArtboardId) || state.artboards?.[0];
       if (!activeArtboard) {
@@ -1148,6 +1151,7 @@ export function createUnifiedAISlice(
       targetLanguage?: string
     ) => {
       const state = get();
+      analyticsService.trackFunnelStep('first_ai_or_explode');
       const activeArtboard =
         (state.artboards || []).find((a: any) => a.id === state.activeArtboardId) || state.artboards?.[0];
       if (!activeArtboard) {
@@ -1280,6 +1284,7 @@ export function createUnifiedAISlice(
 
     reverseEngineerActiveArtboard: () => {
       const state = get();
+      analyticsService.trackFunnelStep('first_ai_or_explode');
       const activeArtboard =
         (state.artboards || []).find((a: any) => a.id === state.activeArtboardId) || state.artboards?.[0];
       if (!activeArtboard) {
@@ -1312,6 +1317,7 @@ export function createUnifiedAISlice(
 
     remixActiveCanvasWithBrandKit: () => {
       const state = get();
+      analyticsService.trackFunnelStep('first_ai_or_explode');
       const activeArtboard =
         (state.artboards || []).find((a: any) => a.id === state.activeArtboardId) || state.artboards?.[0];
       if (!activeArtboard || activeArtboard.layers.length === 0) {
@@ -1352,6 +1358,7 @@ export function createUnifiedAISlice(
 
     multiplyActiveArtboardCampaign: () => {
       const state = get();
+      analyticsService.trackFunnelStep('first_ai_or_explode');
       const activeArtboard =
         (state.artboards || []).find((a: any) => a.id === state.activeArtboardId) || state.artboards?.[0];
       if (!activeArtboard) {
@@ -1512,6 +1519,7 @@ export function createUnifiedAISlice(
       }
 
       const state = get();
+      analyticsService.trackFunnelStep('first_ai_or_explode');
       const activeArtboard = (state.artboards || []).find((a: any) => a.id === state.activeArtboardId);
       const activeLayerCount = activeArtboard ? activeArtboard.layers.length : 0;
       const selectedLayerIds = state.selectedLayerIds || [];

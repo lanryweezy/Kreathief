@@ -9,6 +9,7 @@ import { PresenceBar } from './collaboration/PresenceBar';
 import { Button } from './Button';
 import { ConnectionStatus } from './ConnectionStatus';
 import { PricingModal } from './PricingModal';
+import { useI18n, type SupportedLocale } from '../utils/i18n';
 
 const MagicPanel = React.lazy(() => import('./panels/MagicPanel'));
 const AssistantPanel = React.lazy(() => import('./panels/AssistantPanel'));
@@ -96,6 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
   const onShare = () => setShowShareModal(true);
 
   const canUndo = past.length > 0;
+  const { locale, setLocale, locales, t } = useI18n();
   const canRedo = future.length > 0;
   const onShowShortcuts = () => setShowShortcuts(!showShortcuts);
 
@@ -312,6 +314,20 @@ export const Header: React.FC<HeaderProps> = ({
 
         <ConnectionStatus />
 
+        <select
+          data-testid="locale-switcher"
+          aria-label={t('nav.language')}
+          value={locale}
+          onChange={(e) => setLocale(e.target.value as SupportedLocale)}
+          className="hidden sm:inline-block bg-surface-dark-3 border border-white/10 rounded-lg px-2 py-1 text-[11px] font-semibold text-gray-200 focus:outline-none focus:border-brand-500 cursor-pointer"
+        >
+          {locales.map((loc) => (
+            <option key={loc.code} value={loc.code} className="bg-[#14161f] text-white">
+              {loc.label}
+            </option>
+          ))}
+        </select>
+
         <Button
           id="export-btn"
           data-testid="export-btn"
@@ -321,7 +337,7 @@ export const Header: React.FC<HeaderProps> = ({
           className="flex items-center gap-1.5 hover:bg-accent hover:text-white hover:shadow-glow-accent active:scale-95"
         >
           <Icons.Download className="w-3.5 h-3.5" />
-          <span className="hidden md:inline">Export</span>
+          <span className="hidden md:inline">{t('nav.export')}</span>
         </Button>
 
         {user && (

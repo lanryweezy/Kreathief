@@ -59,7 +59,9 @@ export const templateMarketplace = {
   async submitTemplate(data: SubmitTemplateData): Promise<MarketplaceTemplate | null> {
     try {
       const { data: user } = await supabase.auth.getUser();
-      if (!user.user) throw new Error('Not authenticated');
+      if (!user.user) {
+        throw new Error('Not authenticated');
+      }
       const { data: row, error } = await (supabase as any)
         .from('marketplace_templates')
         .insert({
@@ -76,7 +78,9 @@ export const templateMarketplace = {
         })
         .select()
         .single();
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
       return map(row);
     } catch (e) {
       log.error('[TemplateMarketplace] Submit failed', e);
@@ -92,10 +96,14 @@ export const templateMarketplace = {
     try {
       const from = (page - 1) * PAGE_SIZE;
       let q = (supabase as any).from('marketplace_templates').select('*', { count: 'exact' }).eq('status', 'approved');
-      if (category && category !== 'All') q = q.eq('category', category);
+      if (category && category !== 'All') {
+        q = q.eq('category', category);
+      }
       const col = sortBy === 'recent' ? 'created_at' : sortBy === 'likes' ? 'likes' : 'downloads';
       const { data, error, count } = await q.order(col, { ascending: false }).range(from, from + PAGE_SIZE - 1);
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
       return { data: (data || []).map(map), total: count || 0, page, hasMore: (count || 0) > from + PAGE_SIZE };
     } catch (e) {
       log.error('[TemplateMarketplace] Fetch failed', e);
@@ -106,7 +114,9 @@ export const templateMarketplace = {
   async getTemplateById(id: string): Promise<MarketplaceTemplate | null> {
     try {
       const { data, error } = await (supabase as any).from('marketplace_templates').select('*').eq('id', id).single();
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
       return map(data);
     } catch (e) {
       log.error('[TemplateMarketplace] Get by ID failed', e);
@@ -130,7 +140,9 @@ export const templateMarketplace = {
         .eq('status', 'approved')
         .order('downloads', { ascending: false })
         .limit(limit);
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
       return (data || []).map(map);
     } catch (e) {
       log.error('[TemplateMarketplace] Popular fetch failed', e);
@@ -146,7 +158,9 @@ export const templateMarketplace = {
         .eq('status', 'approved')
         .order('created_at', { ascending: false })
         .limit(limit);
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
       return (data || []).map(map);
     } catch (e) {
       log.error('[TemplateMarketplace] Recent fetch failed', e);
@@ -164,7 +178,9 @@ export const templateMarketplace = {
         .or(`title.ilike.%${safeQuery}%,description.ilike.%${safeQuery}%,author_name.ilike.%${safeQuery}%`)
         .order('likes', { ascending: false })
         .limit(limit);
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
       return (data || []).map(map);
     } catch (e) {
       log.error('[TemplateMarketplace] Search failed', e);
@@ -179,11 +195,47 @@ export const templateMarketplace = {
         .select('*')
         .eq('author_id', userId)
         .order('created_at', { ascending: false });
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
       return (data || []).map(map);
     } catch (e) {
       log.error('[TemplateMarketplace] User fetch failed', e);
       return [];
     }
+  },
+
+  async recordRemix(templateId: string): Promise<{ credited: boolean; authorCreditsAwarded: number }> {
+    try {
+      const { data: user } = await supabase.auth.getUser();
+      const { data, error } = await (supabase.rpc as any)('record_template_remix', {
+        p_template_id: templateId,
+        p_remixer_id: user.user?.id || null,
+      });
+      if (error) {
+        throw error;
+      }
+      return {
+        credited: Boolean(data?.credited),
+        authorCreditsAwarded: Number(data?.authorCreditsAwarded || 0),
+      };
+    } catch (e) {
+      log.warn('[TemplateMarketplace] recordRemix RPC fallback', e);
+      return { credited: false, authorCreditsAwarded: 0 };
+    }
+  },
+
+  async getCreatorEarnings(
+    userId: string
+  ): Promise<{ templatesCount: number; totalRemixes: number; creditsEarned: number; estimatedPayoutUsd: number }> {
+    const templates = await this.getTemplatesByUser(userId);
+    const totalRemixes = templates.reduce((sum, t) => sum + (t.downloads || 0), 0);
+    const creditsEarned = totalRemixes * 2;
+    return {
+      templatesCount: templates.length,
+      totalRemixes,
+      creditsEarned,
+      estimatedPayoutUsd: Number((creditsEarned * 0.05).toFixed(2)),
+    };
   },
 };

@@ -40,6 +40,8 @@ const ShortcutOverlay = React.lazy(() => import('./ShortcutOverlay').then((m) =>
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { haptics } from '../utils/haptics';
 import { buildEditorShortcuts } from './editor/EditorShortcuts';
+import { AriaLiveAnnouncer } from './ui/AriaLiveAnnouncer';
+import { analyticsService } from '../services/analyticsService';
 import { computeAutoLayout } from '../utils/autoLayout';
 import { MobileQuickActions } from './MobileQuickActions';
 import { useShakeToUndo } from '../hooks/useShakeToUndo';
@@ -276,7 +278,17 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
 
       if (aiGenerateTools.has(tool)) {
         store.setShowAIOverlay(true, 'generate');
-      } else if (tool === 'assistant' || tool === 'agent') {
+      } else if (tool === 'assistant' || tool === 'agent' || tool === 'explode') {
+        store.setShowAIOverlay(true, 'assistant');
+      } else if (tool === 'cmyk-pdf' || tool === 'cmyk') {
+        store.setCmykSoftProof?.(true);
+        store.setActiveTab(NavTab.TEMPLATES);
+        store.addToast?.('CMYK Soft-Proof enabled. Click Export to generate a 300 DPI Print PDF.', 'info');
+      } else if (tool === 'psd') {
+        store.setActiveTab(NavTab.LAYERS);
+        store.addToast?.('Drop any .psd file onto the canvas to import editable layers.', 'info');
+      } else if (tool === 'poster-maker') {
+        store.setActiveTab(NavTab.BRAND);
         store.setShowAIOverlay(true, 'assistant');
       } else if (toolTabMap[tool]) {
         store.setActiveTab(toolTabMap[tool]);
@@ -325,10 +337,15 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
 
   const handleApplyLayout = (type: any) => useStore.getState().layoutLayers(type);
 
+  useEffect(() => {
+    analyticsService.trackFunnelStep('guest_editor_entered');
+  }, []);
+
   const hideHeaderOnMobile = isMobile && selectedLayerIds.length > 0;
 
   return (
     <div id="editor-root" className="flex flex-col h-dvh bg-surface-dark-2 overflow-hidden text-[#e5e7eb] font-sans">
+      <AriaLiveAnnouncer />
       <AnimatePresence>
         {!hideHeaderOnMobile && (
           <motion.div

@@ -159,7 +159,12 @@ const apiProxyPlugin = (env: Record<string, string>) => ({
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
+  const sentryRelease =
+    process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || env.VITE_SENTRY_RELEASE || 'local';
   return {
+    define: {
+      'import.meta.env.VITE_SENTRY_RELEASE': JSON.stringify(sentryRelease),
+    },
     plugins: [
       react(),
       apiProxyPlugin(env),
@@ -219,7 +224,7 @@ export default defineConfig(({ mode }) => {
       format: 'es',
     },
     build: {
-      sourcemap: mode !== 'production',
+      sourcemap: mode === 'production' ? 'hidden' : true,
       rollupOptions: {
         output: {
           manualChunks(id) {

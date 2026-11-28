@@ -1,6 +1,14 @@
 import { log } from '../utils/log';
 import { config } from '../config';
 
+export type FunnelStage =
+  | 'landing_view'
+  | 'guest_editor_entered'
+  | 'first_ai_or_explode'
+  | 'first_export'
+  | 'upgrade_clicked'
+  | 'upgrade_completed';
+
 export type AnalyticsEvent =
   | 'export_design'
   | 'generate_image'
@@ -19,7 +27,8 @@ export type AnalyticsEvent =
   | 'agent_workflow'
   | 'magic_resize'
   | 'agent_chat'
-  | 'perf_metric';
+  | 'perf_metric'
+  | 'funnel_step';
 
 export interface AnalyticsProvider {
   id: string;
@@ -71,10 +80,51 @@ class AnalyticsService {
 
   trackExport(format: string, quality?: number, properties?: Record<string, any>) {
     this.track('export_design', { format, quality, ...properties });
+    this.trackFunnelStep('first_export', { format });
   }
 
   trackGeneration(prompt: string, mode: string) {
     this.track('generate_image', { prompt_length: prompt.length, mode });
+    this.trackFunnelStep('first_ai_or_explode', { mode });
+  }
+
+  trackFunnelStep(stage: FunnelStage, metadata?: Record<string, string | number | boolean>) {
+    const key = `kreathief_funnel_${stage}`;
+    let alreadyRecorded = false;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        alreadyRecorded = sessionStorage.getItem(key) === '1';
+        if (!alreadyRecorded) {
+          sessionStorage.setItem(key, '1');
+        }
+      }
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('kreathief_funnel_summary');
+        const summary = raw ? JSON.parse(raw) : {};
+        if (!summary[stage]) {
+          summary[stage] = Date.now();
+          localStorage.setItem('kreathief_funnel_summary', JSON.stringify(summary));
+        }
+      }
+    } catch {
+      // Ignore storage failures in private mode
+    }
+
+    if (!alreadyRecorded) {
+      this.track('funnel_step', { stage, ...metadata });
+    }
+  }
+
+  getFunnelSummary(): Partial<Record<FunnelStage, number>> {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('kreathief_funnel_summary');
+        return raw ? JSON.parse(raw) : {};
+      }
+    } catch {
+      // Ignore
+    }
+    return {};
   }
 
   trackTemplateApply(templateId: string, templateName: string) {

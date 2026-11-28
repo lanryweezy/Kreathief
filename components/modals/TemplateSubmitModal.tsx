@@ -4,6 +4,7 @@ import { Button } from '../Button';
 import { Input } from '../Input';
 import { Icons } from '../../constants';
 import { templateMarketplace, SubmitTemplateData } from '../../services/templateMarketplace';
+import { useStore } from '../../store/useStore';
 
 interface TemplateSubmitModalProps {
   isOpen: boolean;
@@ -40,6 +41,21 @@ const TemplateSubmitModal: React.FC<TemplateSubmitModalProps> = ({ isOpen, onClo
     };
     reader.readAsText(file);
   }, []);
+
+  const handleUseCurrentCanvas = useCallback(() => {
+    const state = useStore.getState();
+    const activeBoard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+    setTemplateData({
+      layers: activeBoard?.layers || [],
+      canvasSize: state.canvasSize,
+      canvasBackgroundColor: state.canvasBackgroundColor,
+      canvasFilters: state.canvasFilters,
+    });
+    if (!title.trim() && state.projectTitle) {
+      setTitle(state.projectTitle);
+    }
+    setError('');
+  }, [title]);
 
   const handleSubmit = async () => {
     if (!title.trim() || !category || !templateData) {
@@ -86,8 +102,20 @@ const TemplateSubmitModal: React.FC<TemplateSubmitModalProps> = ({ isOpen, onClo
           </div>
           <div>
             <h2 className="text-lg font-bold text-white">Submit Template</h2>
-            <p className="text-xs text-gray-500">Share your design with the community</p>
+            <p className="text-xs text-gray-500">Share your design with the community — earn +2 AI credits per remix</p>
           </div>
+        </div>
+        <div className="mb-4">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            data-testid="use-current-canvas-btn"
+            onClick={handleUseCurrentCanvas}
+            className="w-full"
+          >
+            Use Current Canvas Design
+          </Button>
         </div>
 
         <div className="space-y-4">

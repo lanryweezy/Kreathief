@@ -1277,6 +1277,247 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     ],
     relatedSlugs: ['product-staging', 'smart-resize', 'background-remover'],
   },
+  'explode-image-to-layers': {
+    slug: 'explode-image-to-layers',
+    category: 'tool',
+    title: 'Explode Image to Editable Layers',
+    metaTitle: 'Explode Any Flat Image or Poster into Editable Layers Online | Kreathief',
+    metaDescription:
+      'Decompile flat PNG, JPG, and AI-generated posters into separate editable text, background, and foreground layers in seconds with Kreathief.',
+    badge: 'Layer Decompiler',
+    headline: 'Explode Flat Images into Editable Layers.',
+    subheadline:
+      'Upload any poster, flyer, or AI artwork and split typography, cutouts, and backgrounds into independent layers you can move, edit, and re-export.',
+    heroCta: 'Explode an Image Now',
+    editorToolParam: 'explode',
+    demoType: 'bg_remove',
+    benefits: [
+      {
+        title: 'Semantic Layer Separation',
+        description:
+          'Automatically isolates foreground subjects, background plates, and text regions into editable canvas layers.',
+        iconName: 'Layers',
+      },
+      {
+        title: 'Editable Typography Recovery',
+        description: 'Replace headlines, prices, and event dates on flattened graphics without starting over.',
+        iconName: 'Type',
+      },
+      {
+        title: 'Clean Inpainted Backplates',
+        description: 'Automatically fills behind extracted objects so you can reposition subjects freely.',
+        iconName: 'Sparkles',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Upload Any Flat Graphic',
+        description: 'Drop a PNG, JPG, or AI-generated poster onto the canvas.',
+      },
+      {
+        step: '02',
+        title: 'Run Explode to Layers',
+        description: 'Kreathief decompiles subjects, text, and background into stacked layers.',
+      },
+      {
+        step: '03',
+        title: 'Edit & Re-Export',
+        description: 'Swap copy, change colors, and export print-ready or social formats.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'What types of images work best with Explode to Layers?',
+        answer:
+          'Marketing flyers, social posters, product shots, and AI-generated concepts with clear foreground subjects and text.',
+      },
+      {
+        question: 'Can I edit the separated layers afterward?',
+        answer:
+          'Yes. Every extracted element becomes a standard Kreathief layer with opacity, blend modes, filters, and transform controls.',
+      },
+    ],
+    relatedSlugs: ['ai-brand-poster-maker', 'background-remover', 'psd-editor-online'],
+  },
+  'cmyk-print-pdf': {
+    slug: 'cmyk-print-pdf',
+    category: 'tool',
+    title: 'CMYK Print PDF & Soft-Proofing',
+    metaTitle: 'Online CMYK Print PDF Export & Soft-Proofing Tool | Kreathief',
+    metaDescription:
+      'Preview out-of-gamut colors with live CMYK soft-proofing and export 300 DPI print-ready PDFs with bleed and crop marks directly in your browser.',
+    badge: 'Print Production',
+    headline: '300 DPI CMYK Print PDFs Without Acrobat.',
+    subheadline:
+      'Preview out-of-gamut neon RGB colors before going to press and export press-ready CMYK PDFs with bleed and crop marks.',
+    heroCta: 'Open CMYK Print Studio',
+    editorToolParam: 'cmyk-pdf',
+    demoType: 'resize',
+    benefits: [
+      {
+        title: 'Live CMYK Soft-Proofing',
+        description: 'Toggle press simulation directly on the canvas to catch out-of-gamut shifts before printing.',
+        iconName: 'Printer',
+      },
+      {
+        title: '300 DPI Press-Ready Output',
+        description: 'Server-backed CMYK PDF generation built for flyers, business cards, packaging, and posters.',
+        iconName: 'Check',
+      },
+      {
+        title: 'Bleed & Safe Zone Guides',
+        description:
+          'Built-in print margins and interactive pixel-distance guides keep critical copy away from trim lines.',
+        iconName: 'Layers',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Design or Import Artwork',
+        description: 'Start from a print preset or upload an existing layout.',
+      },
+      {
+        step: '02',
+        title: 'Enable CMYK Soft-Proof',
+        description: 'Inspect color accuracy and out-of-gamut warnings on the canvas.',
+      },
+      {
+        step: '03',
+        title: 'Export Print PDF',
+        description: 'Download a 300 DPI CMYK PDF ready for commercial printers.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Does Kreathief convert RGB designs to CMYK on export?',
+        answer: 'Yes. Our CMYK export pipeline converts your artwork for print and pairs with on-canvas soft-proofing.',
+      },
+      {
+        question: 'What DPI does Kreathief export for print PDFs?',
+        answer: 'Print PDFs export at 300 DPI with optional bleed and trim settings.',
+      },
+    ],
+    relatedSlugs: ['psd-editor-online', 'ai-brand-poster-maker', 'smart-resize'],
+  },
+  'psd-editor-online': {
+    slug: 'psd-editor-online',
+    category: 'tool',
+    title: 'Free Online PSD Editor',
+    metaTitle: 'Free Online PSD Editor — Open & Edit Photoshop Files in Browser | Kreathief',
+    metaDescription:
+      'Open, inspect, and edit multi-layer Photoshop PSD files directly in your browser with preserved text, masks, blend modes, and instant PNG/PDF export.',
+    badge: 'PSD Compatible',
+    headline: 'Open & Edit Photoshop PSD Files in Your Browser.',
+    subheadline:
+      'Skip heavy desktop installs. Drop any .psd file to edit layers, swap copy, adjust blend modes, and export web or print assets.',
+    heroCta: 'Open a PSD File',
+    editorToolParam: 'psd',
+    demoType: 'eraser',
+    benefits: [
+      {
+        title: 'Multi-Layer PSD Parsing',
+        description: 'Dedicated Web Worker PSD parser preserves layer hierarchy, opacity, blend modes, and bounds.',
+        iconName: 'Layers',
+      },
+      {
+        title: 'Zero Software Installation',
+        description: 'Works offline-ready in Chrome, Safari, Edge, and mobile browsers with local IndexedDB caching.',
+        iconName: 'Sparkles',
+      },
+      {
+        title: 'AI Enhancement Ready',
+        description: 'Combine imported PSD layers with AI background removal, upscaling, and CMYK PDF export.',
+        iconName: 'Wand2',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Drop Your .PSD File',
+        description: 'Drag any Photoshop file onto the Kreathief workspace.',
+      },
+      {
+        step: '02',
+        title: 'Edit Layers & Text',
+        description: 'Toggle visibility, adjust opacity, replace assets, or run AI tools.',
+      },
+      { step: '03', title: 'Export Anywhere', description: 'Download as PNG, WebP, SVG, or 300 DPI CMYK PDF.' },
+    ],
+    faqs: [
+      {
+        question: 'Are my PSD files uploaded to a third-party server to be parsed?',
+        answer: 'No. Kreathief parses PSD layer structures locally in your browser using a dedicated Web Worker.',
+      },
+      {
+        question: 'Is there a file size limit for PSD uploads?',
+        answer: 'Kreathief validates PSD headers and supports files up to 100 MB.',
+      },
+    ],
+    relatedSlugs: ['explode-image-to-layers', 'cmyk-print-pdf', 'magic-eraser'],
+  },
+  'ai-brand-poster-maker': {
+    slug: 'ai-brand-poster-maker',
+    category: 'tool',
+    title: 'AI Brand Poster Maker',
+    metaTitle: 'AI Brand Poster Maker — On-Brand Flyers & Campaigns in Seconds | Kreathief',
+    metaDescription:
+      'Extract your brand colors, fonts, and logo from any URL or PDF and generate on-brand posters, event flyers, and multi-channel campaigns automatically.',
+    badge: 'Brand Director',
+    headline: 'Generate On-Brand Posters from Your Brand Kit.',
+    subheadline:
+      'Paste your website URL to auto-extract colors, typography, and guardrails, then let Kreathief compose editable campaign posters.',
+    heroCta: 'Create a Brand Poster',
+    editorToolParam: 'poster-maker',
+    demoType: 'styles',
+    benefits: [
+      {
+        title: 'URL & PDF Brand Extraction',
+        description: 'Auto-extract logos, hex palettes, font pairings, and forbidden-word guardrails in one click.',
+        iconName: 'Sparkles',
+      },
+      {
+        title: 'Editable Multi-Format Packs',
+        description:
+          'Multiply a single hero poster into Instagram, Story, LinkedIn, and print artboards simultaneously.',
+        iconName: 'Templates',
+      },
+      {
+        title: 'Consistent Subject Locking',
+        description: 'Pin your product cutout or mascot so every campaign variant preserves exact packaging geometry.',
+        iconName: 'Lock',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Import Your Brand URL',
+        description: 'Paste your site or upload brand guidelines to build a Brand Kit.',
+      },
+      {
+        step: '02',
+        title: 'Describe Your Poster',
+        description: 'Prompt the AI Director with your offer, date, and call to action.',
+      },
+      {
+        step: '03',
+        title: 'Refine & Export',
+        description: 'Fine-tune every layer, proof in CMYK, and export for print or social.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Can I enforce brand colors and forbidden words automatically?',
+        answer: 'Yes. Brand Kits include palette tokens, typography rules, and guardrail checks inside the editor.',
+      },
+      {
+        question: 'Are generated posters locked as flat images?',
+        answer: 'No. Kreathief builds layered compositions so every headline, badge, and image remains editable.',
+      },
+    ],
+    relatedSlugs: ['explode-image-to-layers', 'cmyk-print-pdf', 'design-styles'],
+  },
 };
 
 export const SEGMENT_ALIASES: Record<string, string> = {

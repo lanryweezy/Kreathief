@@ -4,6 +4,7 @@ import { Icons } from '../../constants';
 import { templateMarketplace, MarketplaceTemplate } from '../../services/templateMarketplace';
 import TemplateSubmitModal from '../modals/TemplateSubmitModal';
 import { AITemplateGeneratorModal } from '../modals/AITemplateGeneratorModal';
+import { CreatorSignupModal } from '../modals/CreatorSignupModal';
 
 interface Props {
   onApplyTemplate: (t: MarketplaceTemplate) => void;
@@ -21,6 +22,7 @@ const TemplateMarketplacePage: React.FC<Props> = ({ onApplyTemplate }) => {
   const [hasMore, setHasMore] = useState(false);
   const [showSubmit, setShowSubmit] = useState(false);
   const [showAIGenerator, setShowAIGenerator] = useState(false);
+  const [showCreatorSignup, setShowCreatorSignup] = useState(false);
 
   const fetchTemplates = useCallback(
     async (p: number, reset = false) => {
@@ -51,7 +53,9 @@ const TemplateMarketplacePage: React.FC<Props> = ({ onApplyTemplate }) => {
   };
 
   useEffect(() => {
-    if (!search) doSearch();
+    if (!search) {
+      doSearch();
+    }
   }, [search]);
 
   const like = async (e: React.MouseEvent, id: string) => {
@@ -80,6 +84,9 @@ const TemplateMarketplacePage: React.FC<Props> = ({ onApplyTemplate }) => {
           >
             <Icons.Magic className="w-3.5 h-3.5" />
             AI Generate Template
+          </Button>
+          <Button onClick={() => setShowCreatorSignup(true)} size="sm" variant="secondary">
+            Become a Creator
           </Button>
           <Button onClick={() => setShowSubmit(true)} size="sm" variant="secondary">
             Submit Template
@@ -130,7 +137,10 @@ const TemplateMarketplacePage: React.FC<Props> = ({ onApplyTemplate }) => {
         {templates.map((t) => (
           <div
             key={t.id}
-            onClick={() => onApplyTemplate(t)}
+            onClick={() => {
+              void templateMarketplace.recordRemix(t.id);
+              onApplyTemplate(t);
+            }}
             className="group bg-surface-dark-1 border border-white/5 hover:border-white/20 rounded-2xl overflow-hidden cursor-pointer flex flex-col transition-all duration-300 shadow-xl"
           >
             <div className="aspect-[4/3] bg-surface-dark-0 flex items-center justify-center relative overflow-hidden border-b border-white/5">
@@ -223,6 +233,7 @@ const TemplateMarketplacePage: React.FC<Props> = ({ onApplyTemplate }) => {
         onApplyTemplate={onApplyTemplate}
         onSuccess={() => fetchTemplates(1, true)}
       />
+      <CreatorSignupModal isOpen={showCreatorSignup} onClose={() => setShowCreatorSignup(false)} />
     </div>
   );
 };

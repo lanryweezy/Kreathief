@@ -48,21 +48,27 @@ export const CreatorSignupModal: React.FC<CreatorSignupModalProps> = React.memo(
         const {
           data: { user },
         } = await db.auth.getUser();
-        if (!user) throw new Error('Not authenticated');
+        if (!user) {
+          throw new Error('Not authenticated');
+        }
 
-        const { error: updateError } = await (db
-          .from('profiles') as any)
+        const { error: updateError } = await (db.from('profiles') as any)
           .update({
             name: name.trim(),
             website: portfolioUrl.trim() || null,
             bio: `Specialization: ${specialization}`,
+            is_creator: true,
+            creator_status: 'approved',
+            creator_specialization: specialization,
             updated_at: new Date().toISOString(),
           })
           .eq('id', user.id);
 
-        if (updateError) throw updateError;
+        if (updateError) {
+          throw updateError;
+        }
 
-        localStorage.setItem('kreathief_creator_status', 'pending');
+        localStorage.setItem('kreathief_creator_status', 'approved');
         onClose();
       } catch (err: any) {
         setError(err.message || 'Failed to become a creator');
@@ -78,7 +84,9 @@ export const CreatorSignupModal: React.FC<CreatorSignupModalProps> = React.memo(
       <div className="p-8">
         <div className="mb-8">
           <h2 className="text-2xl font-bold text-white mb-2">Become a Creator</h2>
-          <p className="text-gray-400 text-sm">Sell your templates and assets on Kreathief</p>
+          <p className="text-gray-400 text-sm">
+            Publish templates to the gallery and earn +2 AI credits ($0.10 payout equivalent) on every community remix.
+          </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
