@@ -15,58 +15,10 @@ import { resolveTextLines } from '../utils/textRendering';
 import { getShapeDefinition } from '../utils/layers/shapeRegistry';
 import { buildVariableStrokeOutline, profileWidthFn } from '../utils/variableStroke';
 import { cleanPathData, type CleanOptions } from '../geometry/simplify';
+import { type ExportOptions, resolveExportNodeType } from './export/exportTypes';
 
-export interface ExportOptions {
-  format: 'png' | 'jpeg' | 'jpg' | 'webp' | 'svg';
-  scale: number;
-  selectionOnly: boolean;
-  quality: number;
-  background: boolean;
-  backgroundColor?: string;
-  textureOverlay?: {
-    svgDataUri: string;
-    opacity: number;
-    blendMode: string;
-    scale?: number;
-    invert?: boolean;
-  } | null;
-}
-
-// ── Shared helpers (used by both SVG and Canvas export) ──────────────
-
-function resolveNodeType(rawType: string, layer: any): DesignNode['type'] {
-  if (rawType === 'text') {
-    return 'text';
-  }
-  if (
-    rawType === 'circle' ||
-    rawType === 'ellipse' ||
-    (rawType === 'shape' && (layer.shapeType === 'circle' || layer.shapeType === 'ellipse'))
-  ) {
-    return 'ellipse';
-  }
-  if (rawType === 'line') {
-    return 'line';
-  }
-  if (rawType === 'image') {
-    return 'image';
-  }
-  if (rawType === 'group' || layer.isGroup) {
-    return 'group';
-  }
-  if (rawType === 'frame') {
-    return 'frame';
-  }
-  if (
-    rawType === 'path' ||
-    layer.pathData ||
-    layer.vectorPath ||
-    (rawType === 'shape' && layer.shapeType !== 'rectangle')
-  ) {
-    return 'path';
-  }
-  return 'rect';
-}
+export type { ExportOptions };
+const resolveNodeType = resolveExportNodeType;
 
 function parseCssGradientToFill(colorStr: string | undefined): GradientFill | null {
   if (!colorStr || typeof colorStr !== 'string') {

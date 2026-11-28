@@ -45,23 +45,7 @@ import { useStore } from '../../store/useStore';
 import { generateLayerId } from '../../utils/layers/layerUtils';
 import { log } from '../../utils/log';
 import { fuzzyMatch } from '../../utils/search';
-
-const RECENT_SHAPES_KEY = 'kreathief_recent_shapes';
-const MAX_RECENT = 10;
-
-const getRecentShapes = (): string[] => {
-  try {
-    return JSON.parse(localStorage.getItem(RECENT_SHAPES_KEY) || '[]');
-  } catch {
-    return [];
-  }
-};
-
-const saveRecentShape = (name: string) => {
-  const recent = getRecentShapes().filter((n) => n !== name);
-  recent.unshift(name);
-  localStorage.setItem(RECENT_SHAPES_KEY, JSON.stringify(recent.slice(0, MAX_RECENT)));
-};
+import { getRecentShapes, saveRecentShape } from './elements/elementsHelpers';
 
 type ShapeCategory =
   | 'all'

@@ -12,46 +12,10 @@ import { lintArtboardDesign, lintCanvasMutations } from './canvasDesignLinter';
 import { formatBrandKitPromptDigest } from './brandGuardrailsEngine';
 import { safeParseJSON } from '../utils/errorHandling';
 import { SchemaType } from '@google/generative-ai';
-import { ChatQuickReply } from '../types';
+import type { ChatQuickReply } from '../types';
+import type { CopilotStreamCallbacks, CopilotTurnResult, AgenticAction } from './copilot/copilotTypes';
 
-export interface CopilotStreamCallbacks {
-  onStatus?: (step: string) => void;
-  onPartialResponse?: (text: string) => void;
-}
-
-export interface CopilotTurnResult {
-  response: string;
-  didMutate: boolean;
-  needsClarification?: boolean;
-  selectionMode?: 'single' | 'multi';
-  quickReplies?: ChatQuickReply[];
-  error?: string;
-}
-
-export interface AgenticAction {
-  action:
-    | 'UPDATE_LAYER'
-    | 'DELETE_LAYER'
-    | 'ADD_TEXT'
-    | 'ADD_SHAPE'
-    | 'GROUP_SELECTED'
-    | 'UNGROUP_SELECTED'
-    | 'ALIGN_LAYERS'
-    | 'APPLY_LINT_FIX'
-    | 'REMOVE_BG'
-    | 'CUTOUT_OBJECT'
-    | 'DECOMPOSE_IMAGE'
-    | 'MAGIC_ERASE_OBJECT'
-    | 'OUTPAINT_IMAGE'
-    | 'UPSCALE_IMAGE'
-    | 'VECTORIZE_LAYER'
-    | 'REMIX_IMAGE'
-    | 'RECOMPOSE_CAMPAIGN_PACK'
-    | 'APPLY_BRAND_KIT'
-    | 'DUPLICATE_ARTBOARD'
-    | 'SET_BACKGROUND';
-  payload: any;
-}
+export type { CopilotStreamCallbacks, CopilotTurnResult, AgenticAction };
 
 export class AgenticCopilot {
   /**

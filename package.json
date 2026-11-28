@@ -20,6 +20,7 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
     "type-check": "tsc --noEmit",
     "type-check:api": "tsc -p tsconfig.api.json --noEmit",
+    "check:bundle": "node scripts/check-bundle-budget.mjs",
     "validate:pwa-store": "node scripts/validate-pwa-store.mjs",
     "verify:env": "node scripts/verify-env.mjs",
     "verify:launch": "node scripts/verify-launch.mjs",
@@ -100,15 +101,5 @@
     "*.{js,jsx,json,css,md}": [
       "prettier --write"
     ]
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "core-js",
-      "esbuild",
-      "protobufjs"
-    ],
-    "overrides": {
-      "sharp": "^0.34.5"
-    }
   }
 }

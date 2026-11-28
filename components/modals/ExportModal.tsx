@@ -20,33 +20,9 @@ import { Toggle } from '../Toggle';
 import { StaticLayerRenderer } from '../StaticLayerRenderer';
 import { computeProjectVersionHash, formatShortVersionHash } from '../../utils/reviewUtils';
 import { canNativeShareFiles, shareOrDownloadBlob } from '../../utils/shareExport';
+import { EXPORT_PRESETS, type ExportFormatType, type ExportModalProps } from './export/exportPresets';
 
-export type ExportFormatType = 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'psd' | 'mp4' | 'webm';
-
-interface ExportModalProps {
-  onClose: () => void;
-  onExport: (
-    format: any,
-    quality: number,
-    size?: { width: number; height: number },
-    transparentBg?: boolean,
-    customFilename?: string,
-    overrideLayers?: any[],
-    printOptions?: { colorProfile: ColorProfile; bleed: number; cropMarks: boolean }
-  ) => Promise<void>;
-  onGetPngBlob?: () => Promise<Blob | null>;
-  currentSize: { width: number; height: number; name: string };
-}
-
-const EXPORT_PRESETS = [
-  { id: 'current', name: 'Current', width: 0, height: 0 },
-  { id: 'ig_post', name: 'Instagram Post', width: 1080, height: 1080 },
-  { id: 'ig_story', name: 'Instagram Story', width: 1080, height: 1920 },
-  { id: 'fb_cover', name: 'Facebook Cover', width: 820, height: 312 },
-  { id: 'twitter_header', name: 'Twitter Header', width: 1500, height: 500 },
-  { id: 'hd_video', name: 'HD Video (1080p)', width: 1920, height: 1080 },
-  { id: '4k_wallpaper', name: '4K Ultra HD', width: 3840, height: 2160 },
-];
+export type { ExportFormatType };
 
 export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onGetPngBlob, currentSize }) => {
   const {
@@ -438,7 +414,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         try {
           if (format === 'pdf' && isPrintMode) {
             await onExport(
-              format,
+              'pdf',
               quality,
               { width: abWidth, height: abHeight },
               false,
@@ -447,7 +423,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
             );
           } else {
             await onExport(
-              format,
+              format === 'mp4' || format === 'webm' ? 'png' : format,
               quality,
               { width: abWidth, height: abHeight },
               transparentBg && format === 'png',
@@ -513,7 +489,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       const selectedLayers = activeArtboard?.layers.filter((l) => idSetLayers.has(l.id)) || [];
 
       await onExport(
-        format,
+        format === 'mp4' || format === 'webm' ? 'png' : format,
         quality,
         { width: currentSize.width, height: currentSize.height },
         transparentBg && format === 'png',
@@ -554,7 +530,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       const dpiScale = dpi / 72;
       const scale = exportScale * dpiScale;
       await onExport(
-        format,
+        format === 'mp4' || format === 'webm' ? 'png' : format,
         quality,
         { width: Math.round(currentSize.width * scale), height: Math.round(currentSize.height * scale) },
         transparentBg && format === 'png',

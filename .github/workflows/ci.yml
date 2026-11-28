@@ -28,22 +28,25 @@ jobs:
         run: pnpm install --frozen-lockfile
       
       - name: Run ESLint
-        run: pnpm run lint || true
-        continue-on-error: true
-      
+        run: pnpm run lint
+
       - name: Run Prettier check
-        run: pnpm run format:check || true
-        continue-on-error: true
-      
+        run: pnpm run format:check
+
       - name: Run TypeScript check
-        run: pnpm run type-check || true
-        continue-on-error: true
+        run: pnpm run type-check
+
+      - name: Run API TypeScript check
+        run: pnpm run type-check:api
 
       - name: Validate PWA Store Manifest
         run: pnpm run validate:pwa-store
 
       - name: Build project
         run: pnpm run build
+
+      - name: Check JS Bundle Size Budget
+        run: pnpm run check:bundle
 
   test:
     name: Tests

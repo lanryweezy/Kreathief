@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Project, User, CanvasSize, NavTab } from '../types';
+import { DASHBOARD_FORMAT_OPTIONS, DASHBOARD_STYLE_SUGGESTIONS } from './dashboard/dashboardConstants';
 import { Icons } from '../constants';
 import { STARTER_TEMPLATES, createProjectFromTemplate } from '../data/templates';
 import { ConfirmModal } from './modals/ConfirmModal';
@@ -135,16 +136,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
   const aiInputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const FORMAT_OPTIONS: { label: string; ratio: string; size: CanvasSize }[] = [
-    { label: 'Instagram Post', ratio: '1:1', size: { width: 1080, height: 1080, name: 'Instagram Post' } },
-    { label: 'Story / Reel', ratio: '9:16', size: { width: 1080, height: 1920, name: 'Story / Reel' } },
-    { label: 'YouTube Thumbnail', ratio: '16:9', size: { width: 1280, height: 720, name: 'YouTube Thumbnail' } },
-    { label: 'Facebook Post', ratio: '1.91:1', size: { width: 1200, height: 630, name: 'Facebook Post' } },
-    { label: 'Logo', ratio: '1:1', size: { width: 1080, height: 1080, name: 'Logo' } },
-    { label: 'Presentation', ratio: '16:9', size: { width: 1920, height: 1080, name: 'Presentation' } },
-  ];
-
-  const STYLE_SUGGESTIONS = ['Art Deco', 'Minimalism', 'Brutalism', 'Y2K', 'Kawaii', 'Synthwave'];
+  const FORMAT_OPTIONS = DASHBOARD_FORMAT_OPTIONS;
+  const STYLE_SUGGESTIONS = DASHBOARD_STYLE_SUGGESTIONS;
 
   const handleReferenceUpload = useCallback(
     async (file: File) => {
