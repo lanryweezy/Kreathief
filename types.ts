@@ -890,6 +890,7 @@ export interface ChatMessage {
   selectionMode?: 'single' | 'multi';
   allowCustomInput?: boolean;
   quickReplies?: ChatQuickReply[];
+  a2uiSurface?: import('./services/a2uiProtocol').A2UISurface;
 }
 
 // SaaS Types

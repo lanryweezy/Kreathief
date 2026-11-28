@@ -8,12 +8,8 @@ import { useStore } from '../../store/useStore';
 import { NavTab } from '../../types';
 import { useMagicActions } from '../../hooks/useMagicActions';
 import { regenerateSingleLayerAsset } from '../../services/aiDesignDirector';
-import { aiModelsService } from '../../services/aiModelsService';
 import { explodeImageToEditableLayers, type LayerExplodeMode } from '../../services/hybridLayerExploder';
-import { exportLayersToPsd } from '../../services/psdService';
-import { exportArtboardToVideo, getSupportedVideoMimeType } from '../../services/videoExportService';
 import { prewarmLamaWorker } from '../../services/inpaintService';
-import { v4 as uuidv4 } from 'uuid';
 
 interface ImageToolsProps {
   layer: ImageLayer;
@@ -96,11 +92,6 @@ export const ImageTools = React.memo(
     const [isDecomposing, setIsDecomposing] = React.useState(false);
     const [showExplodeMenu, setShowExplodeMenu] = React.useState(false);
     const [explodeLayerCount, setExplodeLayerCount] = React.useState<4 | 6 | 8>(4);
-    const [explodeOptBrand, setExplodeOptBrand] = React.useState(false);
-    const [explodeOptAnimate, setExplodeOptAnimate] = React.useState(false);
-    const [explodeOptPsd, setExplodeOptPsd] = React.useState(false);
-    const [explodeOptVideo, setExplodeOptVideo] = React.useState(false);
-    const [explodeOptCampaign, setExplodeOptCampaign] = React.useState(false);
     const explodeButtonRef = useRef<HTMLButtonElement>(null);
     const patchNodesButtonRef = useRef<HTMLButtonElement>(null);
     const setActiveTab = useStore((state) => state.setActiveTab);
@@ -112,33 +103,18 @@ export const ImageTools = React.memo(
       prewarmLamaWorker();
     }, []);
 
-    const handleDecomposeLayers = async (
-      mode: LayerExplodeMode = 'full',
-      count: number = explodeLayerCount,
-      autoAnimate: boolean = false,
-      applyActiveBrandKit: boolean = false,
-      exportPsd: boolean = false,
-      exportVideo: boolean = false,
-      multiplyCampaign: boolean = false
-    ) => {
+    const handleDecomposeLayers = async (mode: LayerExplodeMode = 'full', count: number = explodeLayerCount) => {
       if (isDecomposing || !layer.src) {
         return;
       }
       setShowExplodeMenu(false);
       setIsDecomposing(true);
       try {
-        const preStore = useStore.getState();
-        const activeBrandKit = applyActiveBrandKit
-          ? (preStore.brandKits || []).find((b: any) => b.id === preStore.activeBrandKitId) || preStore.brandKits?.[0]
-          : null;
-
         const result = await explodeImageToEditableLayers(layer, {
           mode,
           numLayers: count,
           trimTransparentBounds: true,
           deduplicateRasterText: true,
-          autoAnimate,
-          applyBrandKit: activeBrandKit,
         });
 
         const addedLayers = [...result.objectLayers, ...result.shapeLayers, ...result.textLayers];
@@ -204,57 +180,7 @@ export const ImageTools = React.memo(
           }
           const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
           addToast?.(`Exploded image into ${summary}${suffix}.`, 'success');
-
-          if (exportPsd) {
-            try {
-              const activeBoard = store.artboards.find((b: any) => b.id === store.activeArtboardId);
-              const psdW = activeBoard?.width || Math.round(layer.width) || 1080;
-              const psdH = activeBoard?.height || Math.round(layer.height) || 1080;
-              const psdBlob = await exportLayersToPsd(psdW, psdH, result.allLayers);
-              const dlUrl = URL.createObjectURL(psdBlob);
-              const a = document.createElement('a');
-              a.href = dlUrl;
-              a.download = `${(layer.name || 'kreathief-layers').replace(/[^a-z0-9-_]/gi, '_')}.psd`;
-              document.body.appendChild(a);
-              a.click();
-              document.body.removeChild(a);
-              setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
-              addToast?.('Exported multi-layer .PSD file.', 'success');
-            } catch {
-              addToast?.('Layers exploded on canvas, but .PSD download failed.', 'warning');
-            }
-          }
-
-          if (exportVideo) {
-            try {
-              const latestStore = useStore.getState();
-              const activeBoard = latestStore.artboards.find((b: any) => b.id === latestStore.activeArtboardId);
-              if (activeBoard) {
-                addToast?.('Rendering kinetic 4s video from exploded layers...', 'info');
-                const videoBlob = await exportArtboardToVideo(activeBoard, {
-                  fps: 30,
-                  durationSeconds: 4,
-                  scale: 1,
-                });
-                const ext = getSupportedVideoMimeType().includes('mp4') ? 'mp4' : 'webm';
-                const dlUrl = URL.createObjectURL(videoBlob);
-                const a = document.createElement('a');
-                a.href = dlUrl;
-                a.download = `${(layer.name || 'kreathief-kinetic').replace(/[^a-z0-9-_]/gi, '_')}.${ext}`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
-                addToast?.(`Exported animated kinetic video (.${ext}).`, 'success');
-              }
-            } catch {
-              addToast?.('Layers exploded & animated on canvas, but video recording failed.', 'warning');
-            }
-          }
-
-          if (multiplyCampaign) {
-            useStore.getState().multiplyActiveArtboardCampaign?.();
-          }
+          useStore.getState().emitPostExplodeA2UISurface?.(result, layer.name || 'Image', true);
         } else {
           addToast?.('Could not extract separate layers from this image.', 'error');
         }
@@ -457,22 +383,12 @@ export const ImageTools = React.memo(
               <div className="space-y-1.5">
                 <button
                   type="button"
-                  onClick={() =>
-                    handleDecomposeLayers(
-                      'full',
-                      explodeLayerCount,
-                      explodeOptAnimate || explodeOptVideo,
-                      explodeOptBrand,
-                      explodeOptPsd,
-                      explodeOptVideo,
-                      explodeOptCampaign
-                    )
-                  }
+                  onClick={() => handleDecomposeLayers('full', explodeLayerCount)}
                   className="w-full text-left p-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 transition-colors"
                 >
                   <div className="text-[11px] font-semibold text-cyan-100">Explode Objects + Live Text</div>
                   <div className="text-[10px] text-gray-400 mt-0.5">
-                    Split {explodeLayerCount} RGBA objects + editable typography + optional post-explode actions
+                    Split {explodeLayerCount} RGBA objects + editable typography, then reveal tailored studio actions
                   </div>
                 </button>
 
@@ -499,37 +415,6 @@ export const ImageTools = React.memo(
                     Split foreground, midground, and inpainted background. Run again on any layer to split deeper.
                   </div>
                 </button>
-              </div>
-
-              <div className="pt-2 border-t border-white/10 space-y-1.5">
-                <span className="text-[10px] font-semibold text-gray-400 block">After Full Explode (optional):</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {[
-                    { label: 'Brand Kit', active: explodeOptBrand, toggle: () => setExplodeOptBrand((v) => !v) },
-                    { label: 'Animate', active: explodeOptAnimate, toggle: () => setExplodeOptAnimate((v) => !v) },
-                    { label: 'Download .PSD', active: explodeOptPsd, toggle: () => setExplodeOptPsd((v) => !v) },
-                    { label: 'Export Video', active: explodeOptVideo, toggle: () => setExplodeOptVideo((v) => !v) },
-                    {
-                      label: '6x Campaign',
-                      active: explodeOptCampaign,
-                      toggle: () => setExplodeOptCampaign((v) => !v),
-                    },
-                  ].map((chip) => (
-                    <button
-                      key={chip.label}
-                      type="button"
-                      aria-pressed={chip.active}
-                      onClick={chip.toggle}
-                      className={`px-2 py-1 rounded-md text-[10px] font-semibold border transition-colors ${
-                        chip.active
-                          ? 'bg-cyan-500/25 border-cyan-400/50 text-cyan-100'
-                          : 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-300'
-                      }`}
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
               </div>
             </Dropdown>
           </div>

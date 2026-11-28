@@ -4,6 +4,7 @@ import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { VariantCard } from '../agent/VariantCard';
 import { ClarificationCard } from '../agent/ClarificationCard';
+import { A2UISurfaceRenderer } from '../agent/A2UISurfaceRenderer';
 
 import { Icons as AgentIcons } from '../../constants';
 import { NavTab, ChatQuickReply } from '../../types';
@@ -174,6 +175,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     submitUnifiedPrompt,
     canvasSize,
     remixFacetControls,
+    activeA2UISurfaces,
+    handleA2UIAction,
+    dismissA2UISurface,
+    runBrandGuardrailA2UIAudit,
   } = useStore(
     useShallow((state) => ({
       agentStatus: state.agentStatus,
@@ -195,6 +200,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       submitUnifiedPrompt: state.submitUnifiedPrompt,
       canvasSize: state.canvasSize,
       remixFacetControls: state.remixFacetControls,
+      activeA2UISurfaces: state.activeA2UISurfaces,
+      handleA2UIAction: state.handleA2UIAction,
+      dismissA2UISurface: state.dismissA2UISurface,
+      runBrandGuardrailA2UIAudit: state.runBrandGuardrailA2UIAudit,
 
       conversationHistory: state.conversationHistory,
       isAnalyzing: state.isAnalyzing,
@@ -577,8 +586,38 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
         )}
 
+        {/* A2UI Interactive Art-Direction Studio Surface */}
+        {agentStatus === 'clarifying' &&
+          (activeA2UISurfaces || [])
+            .filter((s) => s.kind === 'art_direction' && !s.dismissed)
+            .map((surf) => (
+              <A2UISurfaceRenderer
+                key={surf.surfaceId}
+                surface={surf}
+                onAction={handleA2UIAction}
+                onDismiss={dismissA2UISurface}
+              />
+            ))}
+
         {/* Clarification round — the agent asks before it guesses */}
         {agentStatus === 'clarifying' && <ClarificationCard />}
+
+        {/* Standalone active A2UI Surfaces not attached to a chat message */}
+        {(activeA2UISurfaces || [])
+          .filter(
+            (s) =>
+              !s.dismissed &&
+              !(agentStatus === 'clarifying' && s.kind === 'art_direction') &&
+              !conversationHistory.some((m) => m.a2uiSurface?.surfaceId === s.surfaceId)
+          )
+          .map((surf) => (
+            <A2UISurfaceRenderer
+              key={surf.surfaceId}
+              surface={surf}
+              onAction={handleA2UIAction}
+              onDismiss={dismissA2UISurface}
+            />
+          ))}
 
         {/* Quick Surgical Refinement Chips */}
         {isRefining && (
@@ -675,6 +714,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       )}
                   </div>
                   <div className="text-[12px] text-gray-200 leading-relaxed whitespace-pre-wrap">{msg.content}</div>
+                  {msg.role === 'assistant' && msg.a2uiSurface && !msg.a2uiSurface.dismissed && (
+                    <div className="mt-2.5">
+                      <A2UISurfaceRenderer
+                        surface={msg.a2uiSurface}
+                        onAction={handleA2UIAction}
+                        onDismiss={dismissA2UISurface}
+                      />
+                    </div>
+                  )}
                   {msg.role === 'assistant' && idx === conversationHistory.length - 1 && (
                     <ClarificationPicker
                       quickReplies={msg.quickReplies}
@@ -1150,6 +1198,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                   title="Multiply hero artboard into IG 3-Slide Carousel, 9:16 Reel, YouTube Thumbnail & A4 Flyer"
                 >
                   Multiply Campaign
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runBrandGuardrailA2UIAudit?.()}
+                  className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-[9px] font-semibold text-amber-200 hover:text-white transition-colors whitespace-nowrap"
+                  title="Run interactive Brand Guardrails and 300 DPI Print Preflight check"
+                >
+                  Brand Preflight
                 </button>
               </div>
             </div>
