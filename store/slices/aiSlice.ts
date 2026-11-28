@@ -28,6 +28,7 @@ import { DEFAULT_CORNER_RADIUS } from '../../constants';
 import { VectorUtils } from '../../utils/vectorUtils';
 import { getErrorDetails, getAIErrorMessage } from '../../utils/errorMessages';
 import { generateImageWithModel, composeGenerationPrompt } from '../../services/imageGenService';
+import { STARTER_TEMPLATES } from '../../data/templates';
 import { DEFAULT_IMAGE_MODEL } from '../../config/imageModels';
 
 export interface AISlice {
@@ -1293,18 +1294,30 @@ Layers: ${JSON.stringify(layerSummaries)}`;
     set({ canvasSize: size });
   },
   handleApplyTemplate: (template) => {
+    const resolved = typeof template === 'string' ? STARTER_TEMPLATES.find((t) => t.id === template) : template;
+    if (!resolved?.state) {
+      log.warn('[AI Slice] Template not found or missing state:', template);
+      return;
+    }
     get().saveToHistory();
     const currentArtboards = get().artboards;
     const activeId = get().activeArtboardId;
-    const templateLayers = structuredClone(template.state.layers || []);
+    const templateLayers = structuredClone(resolved.state.layers || []);
+    const nextSize = resolved.state.canvasSize;
     const updatedArtboards = currentArtboards.map((a: any) =>
-      a.id === activeId ? { ...a, layers: templateLayers } : a
+      a.id === activeId
+        ? {
+            ...a,
+            layers: templateLayers,
+            ...(nextSize?.width && nextSize?.height ? { width: nextSize.width, height: nextSize.height } : {}),
+          }
+        : a
     );
     set({
       artboards: updatedArtboards,
-      canvasBackgroundColor: template.state.canvasBackgroundColor,
-      canvasFilters: { ...template.state.canvasFilters },
-      canvasSize: { ...template.state.canvasSize },
+      canvasBackgroundColor: resolved.state.canvasBackgroundColor,
+      canvasFilters: resolved.state.canvasFilters ? { ...resolved.state.canvasFilters } : get().canvasFilters,
+      canvasSize: nextSize ? { ...nextSize } : get().canvasSize,
       selectedLayerIds: [],
     });
   },
