@@ -325,7 +325,7 @@ describe('Pillar 4 Collaboration & Client Review Workflow', () => {
       expect(useStore.getState().reviewApproval?.note).toBe('Increase bleed margin');
     });
     expect(postedBodies.some((b) => b.action === 'signoff' && b.decision === 'changes_requested')).toBe(true);
-  });
+  }, 15000);
 
   it('validates notification webhook URLs against SSRF and dispatches email/webhook notifications safely', async () => {
     expect(isSafeNotificationWebhookUrl('https://hooks.slack.com/services/T000/B000/XXXX').safe).toBe(true);

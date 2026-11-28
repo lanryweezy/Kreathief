@@ -50,9 +50,17 @@ function makeRes() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  process.env.STRIPE_SECRET_KEY = 'sk_test_dummy';
+  process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_dummy';
+  process.env.PAYSTACK_SECRET_KEY = 'sk_test_paystack_dummy';
+  process.env.VITE_SUPABASE_URL = 'https://test.supabase.co';
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'service_role_dummy';
   h.rpc.mockResolvedValue({ data: 'credited', error: null });
-  // Default chainable stub for the paystack customer-id update: from().update().eq()
-  h.from.mockReturnValue({ update: () => ({ eq: () => Promise.resolve({ data: null, error: null }) }) });
+  // Default chainable stub for the paystack customer-id update & webhook_audit_logs upsert
+  h.from.mockReturnValue({
+    update: () => ({ eq: () => Promise.resolve({ data: null, error: null }) }),
+    upsert: () => Promise.resolve({ data: null, error: null }),
+  });
 });
 
 describe('stripe-webhook idempotency wiring', () => {
@@ -63,6 +71,7 @@ describe('stripe-webhook idempotency wiring', () => {
       object: {
         id: 'cs_test_123',
         payment_status: 'paid',
+        amount_total: 1000,
         metadata: { userId: 'user-abc', type: 'credit_pack' },
       },
     },
@@ -138,10 +147,7 @@ describe('paystack-webhook idempotency wiring', () => {
     const { body } = signed({ event: 'charge.success', data: { id: 1 } });
     h.rawBody = body;
     const res = makeRes();
-    await paystackHandler(
-      { method: 'POST', headers: { 'x-paystack-signature': 'deadbeef' } } as any,
-      res
-    );
+    await paystackHandler({ method: 'POST', headers: { 'x-paystack-signature': 'deadbeef' } } as any, res);
     expect(res.status).toHaveBeenCalledWith(400);
     expect(h.rpc).not.toHaveBeenCalled();
   });
@@ -152,6 +158,8 @@ describe('paystack-webhook idempotency wiring', () => {
       data: {
         id: 987654,
         status: 'success',
+        currency: 'NGN',
+        amount: 1500000,
         customer: { customer_code: 'CUS_1' },
         metadata: { userId: 'user-xyz', type: 'credit_pack' },
       },
@@ -159,10 +167,7 @@ describe('paystack-webhook idempotency wiring', () => {
     const { body, signature } = signed(event);
     h.rawBody = body;
     const res = makeRes();
-    await paystackHandler(
-      { method: 'POST', headers: { 'x-paystack-signature': signature } } as any,
-      res
-    );
+    await paystackHandler({ method: 'POST', headers: { 'x-paystack-signature': signature } } as any, res);
 
     expect(h.rpc).toHaveBeenCalledWith(
       'apply_paid_event_credits',
@@ -182,6 +187,8 @@ describe('paystack-webhook idempotency wiring', () => {
       data: {
         id: 111,
         status: 'success',
+        currency: 'NGN',
+        amount: 1500000,
         customer: { customer_code: 'CUS_2' },
         metadata: { userId: 'user-dup', type: 'credit_pack' },
       },
@@ -190,10 +197,7 @@ describe('paystack-webhook idempotency wiring', () => {
     h.rawBody = body;
     h.rpc.mockResolvedValueOnce({ data: 'duplicate', error: null });
     const res = makeRes();
-    await paystackHandler(
-      { method: 'POST', headers: { 'x-paystack-signature': signature } } as any,
-      res
-    );
+    await paystackHandler({ method: 'POST', headers: { 'x-paystack-signature': signature } } as any, res);
 
     expect(h.rpc).toHaveBeenCalledTimes(1);
     expect(res.status).toHaveBeenCalledWith(200);
@@ -205,6 +209,8 @@ describe('paystack-webhook idempotency wiring', () => {
       data: {
         id: 222,
         status: 'success',
+        currency: 'NGN',
+        amount: 1500000,
         customer: { customer_code: 'CUS_3' },
         metadata: { userId: 'user-err', type: 'credit_pack' },
       },
@@ -213,10 +219,7 @@ describe('paystack-webhook idempotency wiring', () => {
     h.rawBody = body;
     h.rpc.mockResolvedValueOnce({ data: null, error: { message: 'boom' } });
     const res = makeRes();
-    await paystackHandler(
-      { method: 'POST', headers: { 'x-paystack-signature': signature } } as any,
-      res
-    );
+    await paystackHandler({ method: 'POST', headers: { 'x-paystack-signature': signature } } as any, res);
 
     expect(res.status).toHaveBeenCalledWith(500);
   });

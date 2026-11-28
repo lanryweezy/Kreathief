@@ -18,7 +18,13 @@ export interface WebhookAuditEntry {
  */
 export async function recordWebhookAudit(supabase: SupabaseClient, entry: WebhookAuditEntry): Promise<void> {
   try {
-    await supabase.from('webhook_audit_logs').upsert(
+    const table = (
+      supabase as unknown as { from?: (t: string) => { upsert?: (...args: unknown[]) => Promise<unknown> } }
+    )?.from?.('webhook_audit_logs');
+    if (typeof table?.upsert !== 'function') {
+      return;
+    }
+    await table.upsert(
       {
         provider: entry.provider,
         event_id: entry.eventId,

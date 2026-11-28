@@ -41,7 +41,7 @@ test.describe('Kreathief Smoke Test', () => {
     await expect(canvas).toBeVisible({ timeout: 30000 });
 
     // Verify we have at least one artboard
-    await expect(page.getByText('Artboard 1')).toBeVisible();
+    await expect(page.getByText('Artboard 1').first()).toBeVisible();
   });
 
   test('should interact with the editor sidebar', async ({ page }) => {

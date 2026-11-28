@@ -25,7 +25,7 @@ vi.mock('../../../services/exportService', () => ({
 }));
 
 vi.mock('../../../utils/log', () => ({
-  log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
 describe('ExportModal', () => {

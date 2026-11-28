@@ -202,14 +202,14 @@ class StorageService {
         this.pendingChanges.set(op.projectId, op);
       }
 
-      log.debug('[Storage] Loaded pending changes', { count: this.pendingChanges.size });
+      log.debug?.('[Storage] Loaded pending changes', { count: this.pendingChanges.size });
 
       // Auto-sync if online and has pending changes
       if (this.isOnline && this.pendingChanges.size > 0) {
         setTimeout(() => this.syncOfflineChanges(), 1000);
       }
     } catch (err) {
-      log.debug('[Storage] No pending changes to load', { error: err instanceof Error ? err.message : String(err) });
+      log.debug?.('[Storage] No pending changes to load', { error: err instanceof Error ? err.message : String(err) });
     }
   }
 
