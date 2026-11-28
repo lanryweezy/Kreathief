@@ -2,30 +2,49 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ===== Base Styles ===== */
+/* ===== Base Styles & Canonical Design Tokens ===== */
 :root {
-  /* Brand */
+  /* Brand & Single Primary Accent */
+  --brand-400: #a78bfa;
+  --brand-500: #8b5cf6;
+  --brand-600: #7c3aed;
   --ultra-indigo: #8b5cf6;
-  --cosmic-cyan: #22d3ee;
+  --cosmic-cyan: #00c4cc;
   --cyber-pink: #e8909c;
 
-  /* Surfaces (dark theme default) */
-  --deep-space: #0d0d12;
-  --matte-black: #111118;
-  --surface-warm: #16161e;
-  --surface-elevated: #1e1e28;
+  /* Surfaces (Precision Dark Studio default) */
+  --surface-0: #0b0c10;
+  --surface-1: #111218;
+  --surface-2: #161822;
+  --surface-3: #1d202b;
+  --surface-4: #242836;
+  --surface-5: #2d3242;
+  --deep-space: var(--surface-0);
+  --matte-black: var(--surface-1);
+  --surface-warm: var(--surface-2);
+  --surface-elevated: var(--surface-3);
 
-  /* Glass */
+  /* Content Hierarchy */
+  --content-primary: #f5f6fa;
+  --content-secondary: #a1a7b8;
+  --content-tertiary: #737a8c;
+  --content-muted: #555c6e;
+  --content-disabled: #3e4454;
+
+  /* Hairline Borders & Glass */
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-default: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.16);
   --glass-white: rgba(255, 255, 255, 0.04);
-  --glass-border: rgba(255, 255, 255, 0.06);
+  --glass-border: var(--border-subtle);
 
-  /* Semantic tokens */
-  --color-success: #34d399;
-  --color-warning: #fbbf24;
-  --color-error: #f87171;
-  --color-info: #60a5fa;
+  /* Semantic Feedback (state only, never decorative) */
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-error: #ef4444;
+  --color-info: #3b82f6;
 
-  /* Spring easing tokens (2026) */
+  /* Spring easing tokens */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-expo: cubic-bezier(0.7, 0, 0.84, 0);
@@ -42,28 +61,23 @@
   color-scheme: dark;
 }
 
-/* Light theme groundwork — class-scoped for future toggle */
+/* Explicit opt-in light theme only (prevents OS light-mode clashes with dark studio chrome) */
 .theme-light {
-  --deep-space: #f5f5f7;
-  --matte-black: #ffffff;
-  --surface-warm: #f0f0f5;
-  --surface-elevated: #e8e8f0;
+  --surface-0: #f5f5f7;
+  --surface-1: #ffffff;
+  --surface-2: #f0f0f5;
+  --surface-3: #e8e8f0;
+  --surface-4: #dfe1eb;
+  --surface-5: #d2d5e3;
+  --content-primary: #111218;
+  --content-secondary: #4b5563;
+  --content-tertiary: #6b7280;
+  --border-subtle: rgba(0, 0, 0, 0.06);
+  --border-default: rgba(0, 0, 0, 0.1);
+  --border-strong: rgba(0, 0, 0, 0.18);
   --glass-white: rgba(0, 0, 0, 0.04);
-  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-border: var(--border-default);
   color-scheme: light;
-}
-
-/* System preference light mode foundation */
-@media (prefers-color-scheme: light) {
-  :root:not(.theme-dark) {
-    --deep-space: #f5f5f7;
-    --matte-black: #ffffff;
-    --surface-warm: #f0f0f5;
-    --surface-elevated: #e8e8f0;
-    --glass-white: rgba(0, 0, 0, 0.04);
-    --glass-border: rgba(0, 0, 0, 0.08);
-    color-scheme: light;
-  }
 }
 
 body {

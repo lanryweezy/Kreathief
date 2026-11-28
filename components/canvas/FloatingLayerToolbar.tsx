@@ -49,7 +49,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
         onPointerDown={stop}
         onMouseDown={stop}
         onClick={stop}
-        className="absolute z-[92] pointer-events-auto flex items-center gap-0.5 bg-[#12131a]/95 backdrop-blur-xl border border-white/15 rounded-xl px-1.5 py-1 shadow-2xl"
+        className="absolute z-floating pointer-events-auto flex items-center gap-0.5 bg-surface-dark-2/95 backdrop-blur-md border border-hairline rounded-xl px-1.5 py-1 shadow-elevated"
         style={{
           left,
           top,
@@ -81,7 +81,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
           {showOpacity && (
             <div
               data-testid="flt-opacity-popover"
-              className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-40 p-2.5 rounded-xl bg-[#12131a] border border-white/15 shadow-2xl flex items-center gap-2"
+              className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-40 p-2.5 rounded-xl bg-surface-dark-2 border border-hairline shadow-elevated flex items-center gap-2"
             >
               <input
                 type="range"
@@ -97,7 +97,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
                 }}
                 className="flex-1 accent-brand-500"
               />
-              <span className="text-[10px] font-mono text-gray-300 w-8 text-right">{currentOpacity}%</span>
+              <span className="text-micro font-mono text-content-secondary w-8 text-right">{currentOpacity}%</span>
             </div>
           )}
         </div>

@@ -37,7 +37,7 @@ export const OfflineSyncBanner: React.FC = () => {
     <div
       data-testid="offline-sync-banner"
       role="status"
-      className="fixed top-16 left-1/2 -translate-x-1/2 z-[180] w-[min(560px,calc(100vw-24px))] rounded-2xl bg-[#14161f]/95 backdrop-blur-xl border border-amber-400/35 px-4 py-2.5 shadow-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-amber-100"
+      className="fixed top-16 left-1/2 -translate-x-1/2 z-overlay w-[min(560px,calc(100vw-24px))] rounded-2xl bg-surface-dark-2/95 backdrop-blur-md border border-warning/40 px-4 py-2.5 shadow-elevated flex flex-wrap items-center justify-between gap-2 text-xs text-amber-100"
     >
       <div className="flex items-center gap-2 min-w-0">
         <Icons.AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />

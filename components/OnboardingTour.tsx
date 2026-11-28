@@ -162,7 +162,7 @@ export const OnboardingTour: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={{ type: 'spring', damping: 30, stiffness: 340 }}
-            className="pointer-events-auto relative w-full bg-[#111118]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden"
+            className="pointer-events-auto relative w-full bg-surface-dark-1/95 backdrop-blur-md border border-hairline rounded-2xl shadow-elevated-lg overflow-hidden"
           >
             <div
               className="absolute top-0 inset-x-0 h-px"
@@ -176,7 +176,7 @@ export const OnboardingTour: React.FC = () => {
 
             <div className="relative p-5">
               <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-bold tracking-wider uppercase" style={{ color: current.accentColor }}>
+                <span className="text-micro font-bold tracking-wider uppercase" style={{ color: current.accentColor }}>
                   {safeStepIndex + 1} / {steps.length}
                 </span>
                 <button

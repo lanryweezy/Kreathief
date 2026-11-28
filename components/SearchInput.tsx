@@ -26,7 +26,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`w-full bg-surface-dark-3 border border-gray-700 rounded-xl py-2 pl-10 pr-8 text-xs text-white focus:border-brand-600 focus:outline-none transition-all ${className}`}
+        className={`w-full bg-surface-dark-3 hover:bg-surface-dark-4 border border-hairline hover:border-hairline-strong rounded-xl py-2 pl-10 pr-8 text-xs text-content-primary placeholder:text-content-tertiary focus:border-brand-500 focus:ring-2 focus:ring-brand-400/40 focus:outline-none transition-all duration-150 ${className}`}
         {...props}
       />
       <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex items-center justify-center">

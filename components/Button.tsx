@@ -19,13 +19,12 @@ export const Button: React.FC<ButtonProps> = ({
     'inline-flex items-center justify-center font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-dark-1 active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100';
 
   const variants = {
-    primary:
-      'bg-brand-600 hover:bg-brand-500 text-white shadow-lg shadow-brand-600/20 hover:shadow-brand-500/30 border border-brand-500/20 rounded-xl',
+    primary: 'bg-brand-600 hover:bg-brand-500 text-white border border-brand-500/30 shadow-surface rounded-xl',
     secondary:
-      'bg-surface-dark-4 hover:bg-surface-dark-5 text-gray-200 border border-white/10 hover:border-white/20 rounded-xl',
-    ghost: 'bg-transparent hover:bg-white/5 text-gray-400 hover:text-white rounded-xl',
+      'bg-surface-dark-3 hover:bg-surface-dark-4 text-content-primary border border-hairline hover:border-hairline-strong rounded-xl',
+    ghost: 'bg-transparent hover:bg-white/5 text-content-secondary hover:text-content-primary rounded-xl',
     danger: 'bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/20 rounded-xl',
-    accent: 'bg-accent hover:bg-accent-light text-surface-dark-0 shadow-lg shadow-accent/20 rounded-xl',
+    accent: 'bg-brand-500/15 hover:bg-brand-500/25 text-brand-300 border border-brand-500/30 rounded-xl',
   };
 
   const sizes = {

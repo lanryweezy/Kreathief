@@ -107,16 +107,16 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={ariaLabel || 'Dialog'}
-            className={`relative w-full ${maxWidth} max-h-[calc(100dvh-2rem)] bg-surface-dark-2 border border-white/10 rounded-[32px] shadow-[0_32px_100px_rgba(0,0,0,0.6)] flex flex-col z-10`}
+            className={`relative w-full ${maxWidth} max-h-[calc(100dvh-2rem)] bg-surface-dark-2 border border-hairline rounded-2xl shadow-elevated-lg flex flex-col z-10`}
             onClick={(e) => e.stopPropagation()}
           >
             {showCloseButton && (
               <button
                 onClick={onClose}
-                className="absolute top-6 right-6 p-2 rounded-full bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 transition-colors z-20 group"
+                className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/5 text-content-secondary hover:text-content-primary hover:bg-white/10 transition-colors z-20"
                 aria-label="Close Modal"
               >
-                <Icons.X className="w-5 h-5 group-hover:rotate-90 transition-transform duration-300" />
+                <Icons.X className="w-5 h-5" />
               </button>
             )}
 

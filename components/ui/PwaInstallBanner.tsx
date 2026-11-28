@@ -64,15 +64,15 @@ export const PwaInstallBanner: React.FC<PwaInstallBannerProps> = ({ deferredProm
   return (
     <div
       data-testid="pwa-install-banner"
-      className="fixed bottom-20 md:bottom-5 right-4 z-[175] w-[min(340px,calc(100vw-32px))] rounded-2xl bg-[#12131c]/95 backdrop-blur-xl border border-brand-500/35 p-3.5 shadow-2xl flex items-center justify-between gap-3"
+      className="fixed bottom-20 md:bottom-5 right-4 z-overlay w-[min(340px,calc(100vw-32px))] rounded-2xl bg-surface-dark-2/95 backdrop-blur-md border border-hairline p-3.5 shadow-elevated flex items-center justify-between gap-3"
     >
       <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-9 h-9 rounded-xl bg-brand-600/20 border border-brand-500/35 flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 rounded-xl bg-brand-600/20 border border-brand-500/30 flex items-center justify-center shrink-0">
           <Icons.Download className="w-4 h-4 text-brand-400" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs font-bold text-white truncate">Install Kreathief App</p>
-          <p className="text-[10px] text-gray-400 truncate">Offline-ready studio on your home screen</p>
+          <p className="text-xs font-bold text-content-primary truncate">Install Kreathief App</p>
+          <p className="text-micro text-content-secondary truncate">Offline-ready studio on your home screen</p>
         </div>
       </div>
 
@@ -81,7 +81,7 @@ export const PwaInstallBanner: React.FC<PwaInstallBannerProps> = ({ deferredProm
           type="button"
           onClick={handleDismiss}
           aria-label="Dismiss install prompt"
-          className="px-2 py-1.5 min-h-[36px] text-[11px] text-gray-400 hover:text-white rounded-lg"
+          className="px-2 py-1.5 min-h-[36px] text-micro text-content-secondary hover:text-content-primary rounded-lg"
         >
           Later
         </button>
@@ -89,7 +89,7 @@ export const PwaInstallBanner: React.FC<PwaInstallBannerProps> = ({ deferredProm
           type="button"
           data-testid="pwa-install-btn"
           onClick={handleInstall}
-          className="px-3 py-1.5 min-h-[36px] rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-bold transition-colors"
+          className="px-3 py-1.5 min-h-[36px] rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-micro font-bold transition-colors"
         >
           Install
         </button>

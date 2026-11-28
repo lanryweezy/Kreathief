@@ -9,15 +9,15 @@
 // workspace → panel → card → hover → active
 
 export const surface = {
-  0: '#000000', // App background
-  1: '#080808', // Primary workspace
-  2: '#0D0D0D', // Panels
-  3: '#111111', // Cards
-  4: '#171717', // Elevated cards
-  5: '#1E1E1E', // Hover
-  6: '#242424', // Active
-  7: '#2C2C2C', // Strong active
-  8: '#363636', // High contrast
+  0: '#0b0c10', // App background
+  1: '#111218', // Primary workspace
+  2: '#161822', // Panels
+  3: '#1d202b', // Cards
+  4: '#242836', // Elevated cards / hover
+  5: '#2d3242', // Active
+  6: '#363c50', // Strong active
+  7: '#434a61', // High contrast
+  8: '#555c6e', // Muted surface
   9: '#FFFFFF', // Inverted
 } as const;
 
@@ -25,22 +25,22 @@ export const surface = {
 // Text hierarchy. Never use opacity for text — always explicit tokens.
 
 export const content = {
-  primary: '#FFFFFF',
-  secondary: '#A3A3A3',
-  tertiary: '#737373',
-  muted: '#525252',
-  disabled: '#3A3A3A',
-  inverse: '#000000',
+  primary: '#f5f6fa',
+  secondary: '#a1a7b8',
+  tertiary: '#737a8c',
+  muted: '#555c6e',
+  disabled: '#3e4454',
+  inverse: '#0b0c10',
 } as const;
 
 // ── Border Tokens ──────────────────────────────────────────────
 // Borders should be almost invisible. "Softly contained, not boxed in."
 
 export const border = {
-  subtle: '#161616',
-  default: '#242424',
-  strong: '#3A3A3A',
-  focus: '#FFFFFF',
+  subtle: 'rgba(255, 255, 255, 0.06)',
+  default: 'rgba(255, 255, 255, 0.10)',
+  strong: 'rgba(255, 255, 255, 0.16)',
+  focus: '#8b5cf6',
 } as const;
 
 // ── Semantic Feedback ──────────────────────────────────────────
