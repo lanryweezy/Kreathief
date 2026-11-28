@@ -8,6 +8,7 @@ import {
   ReferenceStrength,
 } from '../../types';
 import { CURATED_STYLE_PRESETS } from '../../config/stylePresets';
+import { AI_CREDIT_COSTS, formatCreditCost, getGenerationCreditCost } from '../../config/creditCosts';
 import { Icons } from '../../constants';
 import { Button } from '../Button';
 import { Toggle } from '../Toggle';
@@ -414,6 +415,13 @@ export const MagicPanel: React.FC<MagicPanelProps> = ({ onGenerate, uploadedImag
           >
             <Icons.Wand className="w-4 h-4 mr-2" />
             Generate Transformation
+            <span
+              data-testid="credit-cost-badge"
+              aria-hidden="true"
+              className="ml-2 px-1.5 py-0.5 rounded bg-black/30 border border-white/15 text-[9px] font-mono text-gray-200"
+            >
+              {formatCreditCost(AI_CREDIT_COSTS.generateFast)}
+            </span>
           </Button>
         </div>
       </div>
@@ -994,6 +1002,13 @@ export const MagicPanel: React.FC<MagicPanelProps> = ({ onGenerate, uploadedImag
           >
             <Icons.Magic className="w-4 h-4 mr-2" />
             {getButtonLabel()}
+            <span
+              data-testid="credit-cost-badge"
+              aria-hidden="true"
+              className="ml-2 px-1.5 py-0.5 rounded bg-black/30 border border-white/15 text-[9px] font-mono text-gray-200"
+            >
+              {formatCreditCost(getGenerationCreditCost({ mode, quality }))}
+            </span>
           </Button>
 
           {isGenerating && (

@@ -10,6 +10,7 @@ import { useMagicActions } from '../../hooks/useMagicActions';
 import { regenerateSingleLayerAsset } from '../../services/aiDesignDirector';
 import { explodeImageToEditableLayers, type LayerExplodeMode } from '../../services/hybridLayerExploder';
 import { prewarmLamaWorker } from '../../services/inpaintService';
+import { AI_CREDIT_COSTS, formatCreditCost } from '../../config/creditCosts';
 
 interface ImageToolsProps {
   layer: ImageLayer;
@@ -352,6 +353,13 @@ export const ImageTools = React.memo(
                 <Icons.Layers className="w-3.5 h-3.5 text-cyan-400" />
               )}
               <span>{isDecomposing ? 'Exploding...' : 'Explode Layers'}</span>
+              <span
+                data-testid="credit-cost-badge"
+                aria-hidden="true"
+                className="ml-1 px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/30 text-cyan-200 text-[9px] font-mono"
+              >
+                {formatCreditCost(AI_CREDIT_COSTS.explodeFull)}
+              </span>
             </button>
 
             <Dropdown
@@ -386,7 +394,16 @@ export const ImageTools = React.memo(
                   onClick={() => handleDecomposeLayers('full', explodeLayerCount)}
                   className="w-full text-left p-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 transition-colors"
                 >
-                  <div className="text-[11px] font-semibold text-cyan-100">Explode Objects + Live Text</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-cyan-100">Explode Objects + Live Text</span>
+                    <span
+                      data-testid="credit-cost-badge"
+                      aria-hidden="true"
+                      className="px-1.5 py-0.5 rounded bg-black/30 text-[9px] font-mono text-cyan-200"
+                    >
+                      {formatCreditCost(AI_CREDIT_COSTS.explodeFull)}
+                    </span>
+                  </div>
                   <div className="text-[10px] text-gray-400 mt-0.5">
                     Split {explodeLayerCount} RGBA objects + editable typography, then reveal tailored studio actions
                   </div>
@@ -397,7 +414,16 @@ export const ImageTools = React.memo(
                   onClick={() => handleDecomposeLayers('text_only', explodeLayerCount)}
                   className="w-full text-left p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
                 >
-                  <div className="text-[11px] font-semibold text-gray-100">Grab Editable Text Only</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-gray-100">Grab Editable Text Only</span>
+                    <span
+                      data-testid="credit-cost-badge"
+                      aria-hidden="true"
+                      className="px-1.5 py-0.5 rounded bg-black/30 text-[9px] font-mono text-gray-300"
+                    >
+                      {formatCreditCost(AI_CREDIT_COSTS.explodeTextOnly)}
+                    </span>
+                  </div>
                   <div className="text-[10px] text-gray-400 mt-0.5">
                     Extract embedded typography into live editable TextLayers with matched studio fonts
                   </div>
@@ -408,8 +434,17 @@ export const ImageTools = React.memo(
                   onClick={() => handleDecomposeLayers('rgba_only', explodeLayerCount)}
                   className="w-full text-left p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
                 >
-                  <div className="text-[11px] font-semibold text-gray-100">
-                    RGBA Objects Only (Qwen {explodeLayerCount}L)
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-gray-100">
+                      RGBA Objects Only (Qwen {explodeLayerCount}L)
+                    </span>
+                    <span
+                      data-testid="credit-cost-badge"
+                      aria-hidden="true"
+                      className="px-1.5 py-0.5 rounded bg-black/30 text-[9px] font-mono text-gray-300"
+                    >
+                      {formatCreditCost(AI_CREDIT_COSTS.explodeRgbaOnly)}
+                    </span>
                   </div>
                   <div className="text-[10px] text-gray-400 mt-0.5">
                     Split foreground, midground, and inpainted background. Run again on any layer to split deeper.

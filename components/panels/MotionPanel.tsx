@@ -29,6 +29,8 @@ import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { generateBeatSyncedDelays, analyzeAudioBeatSync } from '../../utils/motion/beatSync';
 import { extractPathFromLayer } from '../../utils/motion/motionPath';
+import { AI_CREDIT_COSTS, formatCreditCost } from '../../config/creditCosts';
+import { aiModelsService } from '../../services/aiModelsService';
 
 const PAGE_ANIMATIONS = [
   {
@@ -68,6 +70,8 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
   const [bpm, setBpm] = React.useState<number>(128);
   const [subdivision, setSubdivision] = React.useState<'whole' | 'half' | 'quarter' | 'eighth'>('quarter');
   const [isAnalyzingAudio, setIsAnalyzingAudio] = React.useState(false);
+  const [isGeneratingReel, setIsGeneratingReel] = React.useState(false);
+  const [reelStatus, setReelStatus] = React.useState<string>('');
   const audioInputRef = React.useRef<HTMLInputElement>(null);
   const selectedLayerId = selectedLayerIds[selectedLayerIds.length - 1] || null;
   // ⚡ Bolt Optimization: Use an imperative loop instead of `artboards.flatMap(a => a.layers).find(...)`
@@ -253,6 +257,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
             <button
               type="button"
               data-testid="motion-export-mp4-btn"
+              aria-label="Export Animated MP4 Video"
               onClick={() => {
                 try {
                   localStorage.setItem('kreathief_export_format', 'mp4');
@@ -262,7 +267,76 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
               className="w-full flex items-center justify-center gap-2 p-3 bg-brand-600 hover:bg-brand-500 text-white rounded-xl transition-all text-xs font-black uppercase tracking-wider shadow-lg shadow-brand-600/25 mt-2 cursor-pointer"
             >
               <Icons.Play className="w-3.5 h-3.5" />
-              Export Animated MP4 Video
+              <span>Export Animated MP4 Video</span>
+              <span
+                data-testid="credit-cost-badge"
+                aria-hidden="true"
+                className="ml-1 px-1.5 py-0.5 rounded bg-black/30 border border-white/15 text-[9px] font-mono text-emerald-200 normal-case tracking-normal"
+              >
+                {formatCreditCost(AI_CREDIT_COSTS.videoReelLocal)}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="motion-ai-video-reel-btn"
+              aria-label="AI Video Reel"
+              disabled={isGeneratingReel}
+              onClick={async () => {
+                if (!activeArtboard || isGeneratingReel) {
+                  return;
+                }
+                const st = useStore.getState();
+                const heroImg = activeArtboard.layers.find((l) => l.type === 'image' && (l as any).src) as any;
+                if (!heroImg) {
+                  st.addToast?.('Add an image layer on the canvas first to generate an AI Video Reel.', 'warning');
+                  return;
+                }
+                const w = activeArtboard.width || 1080;
+                const h = activeArtboard.height || 1080;
+                const aspectRatio = h > w * 1.3 ? '9:16' : w > h * 1.3 ? '16:9' : '1:1';
+                setIsGeneratingReel(true);
+                setReelStatus('Submitting AI Video Reel...');
+                try {
+                  const videoUrl = await aiModelsService.generateVideoFromQueue(
+                    'fal-ai/kling-video/v3/pro',
+                    {
+                      prompt: `Cinematic camera motion and editorial studio lighting sweep on "${heroImg.name || activeArtboard.name || 'hero product'}", smooth commercial product reel`,
+                      aspect_ratio: aspectRatio,
+                      duration: '5',
+                      image_url: heroImg.src,
+                    },
+                    (status) => setReelStatus(status)
+                  );
+                  if (videoUrl && typeof window !== 'undefined') {
+                    const a = document.createElement('a');
+                    a.href = videoUrl;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    a.download = `${(activeArtboard.name || 'kreathief-reel').replace(/[^a-z0-9-_]/gi, '_')}.mp4`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                  }
+                  st.addToast?.('AI Video Reel generated successfully.', 'success');
+                } catch (err: any) {
+                  st.addToast?.(err?.message || 'AI Video Reel generation failed.', 'error');
+                } finally {
+                  setIsGeneratingReel(false);
+                  setReelStatus('');
+                }
+              }}
+              className="w-full flex items-center justify-center gap-2 p-2.5 bg-purple-600/20 hover:bg-purple-600/35 border border-purple-400/35 text-purple-100 rounded-xl transition-all text-xs font-bold uppercase tracking-wider mt-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Icons.Sparkles className="w-3.5 h-3.5 text-purple-300" />
+              <span>{isGeneratingReel ? reelStatus || 'Generating AI Reel...' : 'AI Video Reel'}</span>
+              <span
+                data-testid="credit-cost-badge"
+                aria-hidden="true"
+                className="ml-1 px-1.5 py-0.5 rounded bg-black/40 border border-purple-300/30 text-[9px] font-mono text-purple-200 normal-case tracking-normal"
+              >
+                {formatCreditCost(AI_CREDIT_COSTS.videoReelAi)}
+              </span>
             </button>
           </div>
 

@@ -2,7 +2,8 @@ import React, { useState, useRef } from 'react';
 import { BrandKit } from '../../types';
 import { Icons, FONT_FAMILIES } from '../../constants';
 import * as photoService from '../../services/photoService';
-import { fetchBrandKitFromDomain, getLogoUrl } from '../../services/logoDevService';
+import { getLogoUrl } from '../../services/logoDevService';
+import { extractBrandKitFromPdf, extractBrandKitFromUrl } from '../../services/brandExtractorService';
 import { auditArtboardAgainstBrandKit, enforceBrandKitGuardrails } from '../../services/brandGuardrailsEngine';
 
 import { useStore } from '../../store/useStore';
@@ -35,6 +36,9 @@ export const BrandPanel = () => {
     selectedLayerIds,
     canvasSize,
     addToast,
+    lockedProductReference,
+    pinProductReference,
+    clearLockedProductReference,
   } = useStore(
     useShallow((state) => ({
       brandKits: state.brandKits,
@@ -53,6 +57,9 @@ export const BrandPanel = () => {
       selectedLayerIds: state.selectedLayerIds,
       canvasSize: state.canvasSize,
       addToast: state.addToast,
+      lockedProductReference: (state as any).lockedProductReference ?? null,
+      pinProductReference: (state as any).pinProductReference,
+      clearLockedProductReference: (state as any).clearLockedProductReference,
     }))
   );
 
@@ -60,8 +67,10 @@ export const BrandPanel = () => {
 
   const [domainInput, setDomainInput] = useState('');
   const [isFetchingDomain, setIsFetchingDomain] = useState(false);
+  const [isExtractingPdf, setIsExtractingPdf] = useState(false);
   const [showDomainImport, setShowDomainImport] = useState(false);
   const [formDomainLogo, setFormDomainLogo] = useState('');
+  const pdfInputRef = useRef<HTMLInputElement>(null);
 
   const onAddLogoToCanvas = (url: string) => {
     addLayer({
@@ -194,42 +203,74 @@ export const BrandPanel = () => {
     }
   };
 
+  const commitExtractedBrandKit = (data: Awaited<ReturnType<typeof extractBrandKitFromUrl>>) => {
+    const newKit: BrandKit = {
+      id: `brand_${Date.now()}`,
+      name: data.name,
+      domain: data.domain,
+      category: 'Custom',
+      colors: data.colors,
+      fonts: data.fonts,
+      logos: data.logoUrl ? [data.logoUrl] : [],
+      primaryLogo: data.logoUrl,
+      brandVoice: data.brandVoice,
+      forbiddenWords: data.forbiddenWords,
+      forbiddenColors: data.forbiddenColors,
+    };
+    onAddBrandKit(newKit);
+    setActiveBrandKit(newKit.id);
+    addToast?.(
+      `Imported "${newKit.name}" (${newKit.colors.length} colors, ${newKit.fonts.length} fonts, ${newKit.forbiddenWords?.length || 0} guardrails).`,
+      'success'
+    );
+  };
+
   const handleFetchFromDomain = async (domainOverride?: string) => {
     const targetDomain = (domainOverride ?? domainInput).trim();
     if (!targetDomain) {
-      addToast?.('Please enter a website or domain (e.g. stripe.com)', 'warning');
+      addToast?.('Please enter a website URL or domain (e.g. stripe.com)', 'warning');
       return;
     }
     setIsFetchingDomain(true);
     try {
-      const data = await fetchBrandKitFromDomain(targetDomain);
-      let palette = data.colors;
-      try {
-        const extracted = await photoService.extractPalette(data.logoUrl, 4);
-        if (extracted && extracted.length >= 2) {
-          palette = Array.from(new Set([...extracted, ...data.colors])).slice(0, 5);
+      const extracted = await extractBrandKitFromUrl(targetDomain);
+      let palette = extracted.colors;
+      if (extracted.logoUrl) {
+        try {
+          const logoColors = await photoService.extractPalette(extracted.logoUrl, 4);
+          if (logoColors && logoColors.length >= 2) {
+            palette = Array.from(new Set([...extracted.colors, ...logoColors])).slice(0, 6);
+          }
+        } catch {
+          // CORS may block canvas sampling on remote logos
         }
-      } catch {
-        // Fallback to curated colors if CORS blocks pixel extraction
       }
-      const newKit: BrandKit = {
-        id: `brand_${Date.now()}`,
-        name: data.name,
-        colors: palette,
-        fonts: data.fonts,
-        logos: [data.logoUrl],
-        primaryLogo: data.logoUrl,
-      };
-      onAddBrandKit(newKit);
-      setActiveBrandKit(newKit.id);
-      addToast?.(`Imported brand kit for ${data.name} via Logo.dev!`, 'success');
+      commitExtractedBrandKit({ ...extracted, colors: palette });
       setDomainInput('');
       setShowDomainImport(false);
-    } catch (err) {
-      log.error('[BrandPanel] Failed to fetch brand from domain', err);
-      addToast?.('Failed to fetch brand from domain. Please check spelling.', 'error');
+    } catch (err: any) {
+      log.error('[BrandPanel] Failed to extract brand from URL', err);
+      addToast?.(err?.message || 'Failed to extract brand from URL. Please check spelling.', 'error');
     } finally {
       setIsFetchingDomain(false);
+    }
+  };
+
+  const handleExtractFromPdf = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    setIsExtractingPdf(true);
+    try {
+      const extracted = await extractBrandKitFromPdf(file);
+      commitExtractedBrandKit(extracted);
+      setShowDomainImport(false);
+    } catch (err: any) {
+      log.error('[BrandPanel] Failed to extract brand kit from PDF', err);
+      addToast?.(err?.message || 'Could not parse brand guidelines PDF.', 'error');
+    } finally {
+      setIsExtractingPdf(false);
     }
   };
 
@@ -341,11 +382,12 @@ export const BrandPanel = () => {
             <Button
               variant="secondary"
               size="xs"
+              data-testid="brand-extract-toggle"
               onClick={() => setShowDomainImport(!showDomainImport)}
-              title="Import from Website via Logo.dev"
+              title="Extract Brand Kit from Website URL or Brand Guidelines PDF"
               className={showDomainImport ? 'bg-indigo-600/30 border-indigo-500/50 text-white' : ''}
             >
-              <Icons.Globe className="w-3 h-3 text-indigo-400" /> Web Import
+              <Icons.Globe className="w-3 h-3 text-indigo-400" /> URL / PDF
             </Button>
             <Button
               variant="secondary"
@@ -366,31 +408,38 @@ export const BrandPanel = () => {
       />
       <div className="flex-1 overflow-y-auto p-4 custom-scrollbar flex flex-col">
         {showDomainImport && (
-          <div className="bg-surface-dark-3 p-3.5 rounded-xl border border-indigo-500/30 mb-4 animate-fadeIn flex flex-col gap-2.5">
+          <div
+            data-testid="brand-url-pdf-extractor"
+            className="bg-surface-dark-3 p-3.5 rounded-xl border border-indigo-500/30 mb-4 animate-fadeIn flex flex-col gap-2.5"
+          >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-white flex items-center gap-1.5">
                 <Icons.Globe className="w-3.5 h-3.5 text-indigo-400" />
-                1-Click Brand Import (Logo.dev)
+                URL / PDF Brand Kit Extractor
               </span>
               <button
+                type="button"
+                aria-label="Close brand extractor"
                 onClick={() => setShowDomainImport(false)}
                 className="text-gray-400 hover:text-white text-xs cursor-pointer"
               >
-                ✕
+                x
               </button>
             </div>
             <p className="text-[10px] text-gray-400">
-              Enter any company or client website to automatically fetch their official logo and brand colors.
+              Paste a website URL or upload a brand guidelines PDF to auto-extract logo, palette, fonts, voice, and
+              forbidden-word guardrails.
             </p>
             <div className="flex gap-2">
               <Input
                 type="text"
-                placeholder="e.g. stripe.com, nike.com, airbnb.com"
+                data-testid="brand-extract-url-input"
+                placeholder="https://example.com or stripe.com"
                 value={domainInput}
                 onChange={(e) => setDomainInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
-                    handleFetchFromDomain();
+                    void handleFetchFromDomain();
                   }
                 }}
                 className="text-xs flex-1"
@@ -399,25 +448,49 @@ export const BrandPanel = () => {
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => handleFetchFromDomain()}
-                disabled={isFetchingDomain}
+                data-testid="extract-brand-url-btn"
+                onClick={() => void handleFetchFromDomain()}
+                disabled={isFetchingDomain || isExtractingPdf}
                 className="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-xs cursor-pointer"
               >
-                {isFetchingDomain ? 'Fetching...' : 'Import'}
+                {isFetchingDomain ? 'Extracting...' : 'Extract URL'}
               </Button>
             </div>
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
               {['stripe.com', 'nike.com', 'apple.com', 'spotify.com', 'figma.com'].map((d) => (
                 <button
                   key={d}
                   type="button"
-                  disabled={isFetchingDomain}
-                  onClick={() => handleFetchFromDomain(d)}
+                  disabled={isFetchingDomain || isExtractingPdf}
+                  onClick={() => void handleFetchFromDomain(d)}
                   className="px-2 py-0.5 rounded-md bg-white/5 hover:bg-indigo-600/30 border border-white/10 hover:border-indigo-400/50 text-[10px] font-medium text-gray-300 hover:text-white transition-colors"
                 >
                   {d}
                 </button>
               ))}
+            </div>
+            <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+              <input
+                ref={pdfInputRef}
+                type="file"
+                accept=".pdf,application/pdf"
+                data-testid="extract-brand-pdf-input"
+                className="hidden"
+                onChange={(e) => {
+                  void handleExtractFromPdf(e);
+                  e.target.value = '';
+                }}
+              />
+              <span className="text-[10px] text-gray-400">Or upload a brand book PDF:</span>
+              <button
+                type="button"
+                data-testid="extract-brand-pdf-btn"
+                disabled={isFetchingDomain || isExtractingPdf}
+                onClick={() => pdfInputRef.current?.click()}
+                className="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-[10px] font-semibold text-cyan-200 hover:text-white transition-colors disabled:opacity-50"
+              >
+                {isExtractingPdf ? 'Parsing PDF...' : 'Upload PDF'}
+              </button>
             </div>
           </div>
         )}
@@ -1009,22 +1082,55 @@ export const BrandPanel = () => {
 
                 {activeKit.productCutouts && activeKit.productCutouts.length > 0 ? (
                   <div className="grid grid-cols-3 gap-2">
-                    {activeKit.productCutouts.map((cutout) => (
-                      <button
-                        key={cutout.id}
-                        type="button"
-                        onClick={() => onAddLogoToCanvas(cutout.src)}
-                        className="group rounded-lg border border-white/10 bg-black/30 p-1.5 hover:border-cyan-400/50 transition-colors flex flex-col items-center gap-1"
-                        title={`Insert ${cutout.name}`}
-                      >
-                        <img
-                          src={cutout.src}
-                          alt={cutout.name}
-                          className="w-full h-12 object-contain pointer-events-none"
-                        />
-                        <span className="text-[9px] text-gray-300 truncate w-full text-center">{cutout.name}</span>
-                      </button>
-                    ))}
+                    {activeKit.productCutouts.map((cutout) => {
+                      const isLocked = lockedProductReference?.src === cutout.src;
+                      return (
+                        <div
+                          key={cutout.id}
+                          className={`rounded-lg border bg-black/30 p-1.5 flex flex-col items-center gap-1 transition-colors ${
+                            isLocked ? 'border-emerald-400/60 bg-emerald-500/10' : 'border-white/10'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onAddLogoToCanvas(cutout.src)}
+                            className="w-full flex flex-col items-center gap-1 hover:opacity-90"
+                            title={`Insert ${cutout.name}`}
+                          >
+                            <img
+                              src={cutout.src}
+                              alt={cutout.name}
+                              className="w-full h-11 object-contain pointer-events-none"
+                            />
+                            <span className="text-[9px] text-gray-300 truncate w-full text-center">{cutout.name}</span>
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="lock-product-cutout-btn"
+                            aria-pressed={isLocked}
+                            onClick={() => {
+                              if (isLocked) {
+                                clearLockedProductReference?.();
+                              } else {
+                                pinProductReference?.({
+                                  id: `lock_${cutout.id}`,
+                                  name: cutout.name,
+                                  src: cutout.src,
+                                  preservePackagingLabels: true,
+                                });
+                              }
+                            }}
+                            className={`w-full py-0.5 rounded text-[8px] font-bold uppercase tracking-wider transition-colors ${
+                              isLocked
+                                ? 'bg-emerald-500 text-black'
+                                : 'bg-white/5 hover:bg-white/15 text-gray-300 hover:text-white'
+                            }`}
+                          >
+                            {isLocked ? 'Locked Ref' : 'Lock Ref'}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="text-[10px] text-gray-500">

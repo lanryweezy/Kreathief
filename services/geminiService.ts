@@ -56,8 +56,7 @@ export const selectReasoningModelForRole = (role: ReasoningModelRole, preferredM
   return REASONING_MODEL_PORTFOLIO[role] || 'google/gemini-2.5-flash';
 };
 
-// Helper to call backend serverless endpoint — routed through OpenRouter
-export const callBackendGeminiAPI = async (payload: any) => {
+export const buildOpenRouterPayload = (payload: any) => {
   const endpoint = process.env.NODE_ENV === 'test' ? 'http://localhost:3000/api/openrouter' : '/api/openrouter';
 
   // Translate Gemini-style payload into OpenAI/OpenRouter messages array
@@ -145,9 +144,6 @@ export const callBackendGeminiAPI = async (payload: any) => {
   const max_tokens = payload.generationConfig?.maxOutputTokens ?? 8192;
   const isJSON = payload.generationConfig?.responseMimeType === 'application/json';
 
-  // Gemini's responseSchema has no OpenRouter equivalent that every routed model honors, so the
-  // contract is delivered as an explicit instruction instead. Without it the model only sees
-  // "json_object" and invents its own shape, which the blueprint/critic parsers then reject.
   if (isJSON && payload.generationConfig?.responseSchema) {
     const schemaText = JSON.stringify(geminiSchemaToJsonSchema(payload.generationConfig.responseSchema));
     const directive = `\n\nOUTPUT CONTRACT: respond with ONLY a single valid JSON object (no markdown fences, no commentary) that conforms to this JSON Schema. Include every required field:\n${schemaText}`;
@@ -160,6 +156,152 @@ export const callBackendGeminiAPI = async (payload: any) => {
   }
   const temperature =
     typeof payload.generationConfig?.temperature === 'number' ? payload.generationConfig.temperature : undefined;
+
+  return { endpoint, messages, model, max_tokens, isJSON, temperature };
+};
+
+export async function parseOpenRouterSseStream(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  onToken?: (delta: string, accumulated: string) => void
+): Promise<string> {
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let accumulated = '';
+  let doneSignal = false;
+
+  const processLine = (rawLine: string) => {
+    const line = rawLine.trim();
+    if (!line || line.startsWith(':')) {
+      return;
+    }
+    if (!line.startsWith('data:')) {
+      return;
+    }
+    const payload = line.slice(5).trim();
+    if (!payload) {
+      return;
+    }
+    if (payload === '[DONE]') {
+      doneSignal = true;
+      return;
+    }
+    try {
+      const parsed = JSON.parse(payload);
+      const delta = parsed?.choices?.[0]?.delta?.content;
+      if (typeof delta === 'string' && delta.length > 0) {
+        accumulated += delta;
+        onToken?.(delta, accumulated);
+      }
+    } catch {
+      // Ignore partial or non-JSON control lines
+    }
+  };
+
+  while (!doneSignal) {
+    const { done, value } = await reader.read();
+    if (done) {
+      buffer += decoder.decode();
+      break;
+    }
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      processLine(line);
+      if (doneSignal) {
+        break;
+      }
+    }
+  }
+
+  if (!doneSignal && buffer.trim()) {
+    processLine(buffer);
+  }
+
+  return accumulated;
+}
+
+export function extractPartialJsonResponseField(raw: string): string | null {
+  if (!raw) {
+    return null;
+  }
+  const match = /"response"\s*:\s*"/.exec(raw);
+  if (!match) {
+    return null;
+  }
+  let out = '';
+  let i = match.index + match[0].length;
+  while (i < raw.length) {
+    const ch = raw[i];
+    if (ch === '"') {
+      break;
+    }
+    if (ch === '\\') {
+      if (i + 1 >= raw.length) {
+        break;
+      }
+      const next = raw[i + 1];
+      if (next === 'n') {
+        out += '\n';
+        i += 2;
+      } else if (next === 'r') {
+        out += '\r';
+        i += 2;
+      } else if (next === 't') {
+        out += '\t';
+        i += 2;
+      } else if (next === '"' || next === '\\' || next === '/') {
+        out += next;
+        i += 2;
+      } else if (next === 'u' && i + 5 < raw.length) {
+        const hex = raw.slice(i + 2, i + 6);
+        const code = parseInt(hex, 16);
+        if (!Number.isNaN(code)) {
+          out += String.fromCharCode(code);
+          i += 6;
+        } else {
+          out += next;
+          i += 2;
+        }
+      } else {
+        out += next;
+        i += 2;
+      }
+    } else {
+      out += ch;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+export function extractStreamingActionHints(raw: string): string[] {
+  if (!raw) {
+    return [];
+  }
+  const regex = /"action"\s*:\s*"([A-Z0-9_]+)"/g;
+  const seen = new Set<string>();
+  const hints: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(raw)) !== null) {
+    if (!seen.has(m[1])) {
+      seen.add(m[1]);
+      hints.push(m[1]);
+    }
+  }
+  return hints;
+}
+
+const stripJsonFences = (text: string, isJSON: boolean): string => {
+  if (isJSON && text.startsWith('```')) {
+    return text.replace(/^```[a-z]*\n/i, '').replace(/\n```$/i, '');
+  }
+  return text;
+};
+
+// Helper to call backend serverless endpoint — routed through OpenRouter
+export const callBackendGeminiAPI = async (payload: any) => {
+  const { endpoint, messages, model, max_tokens, isJSON, temperature } = buildOpenRouterPayload(payload);
 
   const isTest = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
   const timeoutMs = isTest ? 100 : 60000;
@@ -210,14 +352,8 @@ export const callBackendGeminiAPI = async (payload: any) => {
                 });
               })
               .catch(() => {});
-            // Normalize OpenRouter response to match the shape callers expect
-            let text = data.choices?.[0]?.message?.content ?? data.text ?? '';
-
-            // Strip markdown codeblocks if the caller expects pure JSON
-            if (isJSON && text.startsWith('```')) {
-              text = text.replace(/^```[a-z]*\n/i, '').replace(/\n```$/i, '');
-            }
-
+            const rawText = data.choices?.[0]?.message?.content ?? data.text ?? '';
+            const text = stripJsonFences(rawText, isJSON);
             return { text, candidates: [{ content: { parts: [{ text }] } }] };
           }
 
@@ -256,6 +392,88 @@ export const callBackendGeminiAPI = async (payload: any) => {
     if (model !== 'google/gemini-2.5-flash' && (status === 400 || status === 403 || status === 404)) {
       log.warn(`[GeminiService] Model "${model}" unavailable (${status}), falling back to google/gemini-2.5-flash`);
       return await executeRequest('google/gemini-2.5-flash');
+    }
+    throw err;
+  }
+};
+
+export const callBackendGeminiAPIStream = async (
+  payload: any,
+  callbacks?: {
+    onToken?: (delta: string, accumulated: string) => void;
+    onStatus?: (status: string) => void;
+  }
+) => {
+  const { endpoint, messages, model, max_tokens, isJSON, temperature } = buildOpenRouterPayload(payload);
+  const isTest = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
+  const timeoutMs = isTest ? 100 : 60000;
+
+  const executeStream = async (targetModel: string) => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = setTimeout(() => controller?.abort(), timeoutMs);
+
+    try {
+      const reqBody: any = { model: targetModel, messages, max_tokens, stream: true };
+      if (temperature !== undefined) {
+        reqBody.temperature = temperature;
+      }
+      if (isJSON) {
+        reqBody.response_format = { type: 'json_object' };
+      }
+
+      const response = await authFetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(reqBody),
+        ...(controller?.signal ? { signal: controller.signal } : {}),
+      });
+
+      syncCreditsFromResponseHeaders(response);
+
+      if (!response.ok) {
+        const error: any = new Error(`OpenRouter API returned an error: ${response.status} ${response.statusText}`);
+        error.status = response.status;
+        if (response.status === 400) {
+          const errText = await response.text();
+          error.message = `OpenRouter API returned an error: 400 Bad Request - ${errText}`;
+        }
+        throw error;
+      }
+
+      const contentType = response.headers.get('content-type') || '';
+      let rawText = '';
+      if (contentType.includes('text/event-stream') && response.body) {
+        callbacks?.onStatus?.('Streaming response...');
+        rawText = await parseOpenRouterSseStream(response.body.getReader(), callbacks?.onToken);
+      } else {
+        const data = await response.json();
+        rawText = data.choices?.[0]?.message?.content ?? data.text ?? '';
+        if (rawText) {
+          callbacks?.onToken?.(rawText, rawText);
+        }
+      }
+
+      clearTimeout(timeoutId);
+      const text = stripJsonFences(rawText, isJSON);
+      return { text, candidates: [{ content: { parts: [{ text }] } }] };
+    } catch (e: any) {
+      clearTimeout(timeoutId);
+      if (e?.name === 'AbortError') {
+        const timeoutError = new Error('AI API stream timed out');
+        timeoutError.name = 'TimeoutError';
+        throw timeoutError;
+      }
+      throw e;
+    }
+  };
+
+  try {
+    return await executeStream(model);
+  } catch (err: any) {
+    const status = err?.status;
+    if (model !== 'google/gemini-2.5-flash' && (status === 400 || status === 403 || status === 404)) {
+      callbacks?.onStatus?.('Switching to fast fallback model...');
+      return await executeStream('google/gemini-2.5-flash');
     }
     throw err;
   }

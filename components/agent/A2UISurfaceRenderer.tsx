@@ -8,6 +8,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Icons } from '../../constants';
+import { formatCreditCost } from '../../config/creditCosts';
 import {
   A2UIComponentNode,
   A2UISurface,
@@ -23,6 +24,7 @@ export interface A2UISurfaceRendererProps {
   surface: A2UISurface;
   onAction: (action: A2UIUserAction) => Promise<void> | void;
   onDismiss?: (surfaceId: string) => void;
+  onRevertSurface?: (surfaceId: string) => void;
 }
 
 const TONE_BADGE_MAP: Record<string, string> = {
@@ -40,7 +42,12 @@ const ACTION_BUTTON_MAP: Record<string, string> = {
   ghost: 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-300 hover:text-white',
 };
 
-export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surface, onAction, onDismiss }) => {
+export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({
+  surface,
+  onAction,
+  onDismiss,
+  onRevertSurface,
+}) => {
   const [model, setModel] = useState<Record<string, unknown>>(() => surface.dataModel || {});
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
@@ -133,16 +140,30 @@ export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surfac
               </div>
               {subtitle && <p className="text-[10px] text-gray-400 mt-0.5 leading-snug">{subtitle}</p>}
             </div>
-            {onDismiss && (
-              <button
-                type="button"
-                aria-label="Dismiss A2UI card"
-                onClick={() => onDismiss(surface.surfaceId)}
-                className="p-1 rounded-md text-gray-500 hover:text-white hover:bg-white/10 transition-colors shrink-0"
-              >
-                <Icons.Close className="w-3 h-3" />
-              </button>
-            )}
+            <div className="flex items-center gap-1 shrink-0">
+              {surface.hasMutations && onRevertSurface && (
+                <button
+                  type="button"
+                  data-testid="a2ui-revert-surface"
+                  aria-label="Revert Surface"
+                  onClick={() => onRevertSurface(surface.surfaceId)}
+                  className="px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-[9px] font-semibold text-amber-200 hover:text-white transition-colors"
+                  title="Undo all changes applied by this A2UI card"
+                >
+                  Revert Surface
+                </button>
+              )}
+              {onDismiss && (
+                <button
+                  type="button"
+                  aria-label="Dismiss A2UI card"
+                  onClick={() => onDismiss(surface.surfaceId)}
+                  className="p-1 rounded-md text-gray-500 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+                >
+                  <Icons.Close className="w-3 h-3" />
+                </button>
+              )}
+            </div>
           </div>
         );
       }
@@ -469,7 +490,7 @@ export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surfac
       case 'ExportCard': {
         const label = String(p.label || 'Export');
         const items = Array.isArray(p.items)
-          ? (p.items as Array<{ id: string; label: string; description?: string; action: string }>)
+          ? (p.items as Array<{ id: string; label: string; description?: string; action: string; creditCost?: number }>)
           : [];
         return (
           <div key={node.id} className="space-y-1.5 pt-1 border-t border-white/10">
@@ -481,11 +502,23 @@ export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surfac
                   <button
                     key={item.id}
                     type="button"
+                    aria-label={item.label}
                     disabled={Boolean(busyAction)}
                     onClick={() => void dispatchAction(item.action, { itemId: item.id })}
                     className="p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-brand-400/40 text-left transition-colors disabled:opacity-40"
                   >
-                    <div className="text-[10px] font-bold text-white">{isBusy ? 'Working...' : item.label}</div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-bold text-white">{isBusy ? 'Working...' : item.label}</span>
+                      {typeof item.creditCost === 'number' && (
+                        <span
+                          data-testid="a2ui-credit-badge"
+                          aria-hidden="true"
+                          className="px-1.5 py-0.5 rounded bg-black/40 border border-white/10 text-[8px] font-mono text-gray-300 shrink-0"
+                        >
+                          {formatCreditCost(item.creditCost)}
+                        </span>
+                      )}
+                    </div>
                     {item.description && (
                       <div className="text-[9px] text-gray-400 mt-0.5 leading-tight">{item.description}</div>
                     )}
@@ -533,7 +566,7 @@ export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surfac
 
       case 'ActionBar': {
         const buttons = Array.isArray(p.buttons)
-          ? (p.buttons as Array<{ id: string; label: string; action: string; variant?: string }>)
+          ? (p.buttons as Array<{ id: string; label: string; action: string; variant?: string; creditCost?: number }>)
           : [];
         return (
           <div key={node.id} className="flex items-center gap-2 flex-wrap pt-1">
@@ -544,11 +577,21 @@ export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surfac
                 <button
                   key={btn.id}
                   type="button"
+                  aria-label={btn.label}
                   disabled={Boolean(busyAction)}
                   onClick={() => void dispatchAction(btn.action, { buttonId: btn.id })}
-                  className={`px-3 py-2 sm:py-1.5 rounded-lg border text-[10px] font-bold transition-all disabled:opacity-50 ${cls}`}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg border text-[10px] font-bold transition-all disabled:opacity-50 ${cls}`}
                 >
-                  {isBusy ? 'Working...' : btn.label}
+                  <span>{isBusy ? 'Working...' : btn.label}</span>
+                  {typeof btn.creditCost === 'number' && (
+                    <span
+                      data-testid="a2ui-credit-badge"
+                      aria-hidden="true"
+                      className="px-1.5 py-0.5 rounded bg-black/35 border border-white/15 text-[8px] font-mono text-gray-200"
+                    >
+                      {formatCreditCost(btn.creditCost)}
+                    </span>
+                  )}
                 </button>
               );
             })}

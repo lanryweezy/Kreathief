@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Artboard, BrandKit, Layer, ShapeLayer, TextLayer } from '../types';
 import { computeWcagContrastRatio } from './canvasDesignLinter';
 import { auditArtboardAgainstBrandKit, BrandGuardrailAuditResult } from './brandGuardrailsEngine';
+import { AI_CREDIT_COSTS } from '../config/creditCosts';
 import type { ClarificationResult } from './clarificationEngine';
 import type { HybridExplodeResult } from './hybridLayerExploder';
 
@@ -57,6 +58,7 @@ export interface A2UISurface {
   dataModel: Record<string, unknown>;
   createdAt: number;
   dismissed?: boolean;
+  hasMutations?: boolean;
 }
 
 export interface A2UIUserAction {
@@ -371,6 +373,7 @@ export function buildArtDirectionA2UISurface(params: {
           label: 'Apply Direction & Generate',
           action: 'art_direction.apply_and_generate',
           variant: 'primary',
+          creditCost: AI_CREDIT_COSTS.generatePro,
         },
         {
           id: 'use_judgment',
@@ -499,18 +502,21 @@ export function buildPostExplodeA2UISurface(params: {
           label: 'Download .PSD',
           description: 'Multi-layer Photoshop file',
           action: 'post_explode.export_psd',
+          creditCost: AI_CREDIT_COSTS.exportPsd,
         },
         {
           id: 'video',
           label: 'Render 4s Video',
           description: 'Kinetic motion reel',
           action: 'post_explode.export_video',
+          creditCost: AI_CREDIT_COSTS.videoReelLocal,
         },
         {
           id: 'campaign',
           label: 'Multiply to 6 Formats',
           description: 'Carousel, Reel, Thumb & Flyer',
           action: 'post_explode.multiply_campaign',
+          creditCost: AI_CREDIT_COSTS.multiplyCampaign,
         },
       ],
     },
@@ -793,6 +799,7 @@ export function buildLivePropertyA2UISurface(params: {
               label: 'Explode Into Layers',
               action: 'layer.trigger_explode',
               variant: 'primary',
+              creditCost: AI_CREDIT_COSTS.explodeFull,
             },
           ],
         },

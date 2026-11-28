@@ -51,6 +51,8 @@ export interface AIAssistantSlice extends AIAssistantState {
 const initialState: AIAssistantState = {
   isActive: false,
   isAnalyzing: false,
+  streamingResponseText: '',
+  streamingStepStatus: null,
   currentCritique: undefined,
   enhancedCritique: null,
   conversationHistory: [],
@@ -242,6 +244,8 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
       conversation: [...(state.conversation || []), userMessage],
       conversationHistory: [...(state.conversationHistory || []), userMessage],
       isAnalyzing: true,
+      streamingResponseText: '',
+      streamingStepStatus: 'Reading active canvas layers...',
       lastAnalysisTimestamp: Date.now(),
     }));
 
@@ -263,7 +267,10 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
         state.beginBatch();
       }
 
-      const aiResult = await agenticCopilot.processCommandDetailed(message, targetPin);
+      const aiResult = await agenticCopilot.processCommandDetailed(message, targetPin, {
+        onStatus: (step) => set({ streamingStepStatus: step }),
+        onPartialResponse: (partialText) => set({ streamingResponseText: partialText }),
+      });
 
       // Discard batch depth without polluting Undo stack when zero mutations occurred
       set({ __batchDepth: Math.max(0, (get().__batchDepth || 1) - 1), __hasPendingBatchChange: false });
@@ -299,6 +306,8 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
         conversation: [...(state.conversation || []), aiMessage],
         conversationHistory: [...(state.conversationHistory || []), aiMessage],
         isAnalyzing: false,
+        streamingResponseText: '',
+        streamingStepStatus: null,
       }));
     } catch (error: any) {
       log.error('[aiAssistantSlice] Error in Agentic Copilot:', error);
@@ -316,6 +325,8 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
         conversation: [...(state.conversation || []), errMessage],
         conversationHistory: [...(state.conversationHistory || []), errMessage],
         isAnalyzing: false,
+        streamingResponseText: '',
+        streamingStepStatus: null,
         agentError: errMsg,
       }));
     }

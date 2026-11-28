@@ -37,6 +37,7 @@ import {
   selectOptimalFalModel,
 } from '../../services/systemOneDecisionEngine';
 import { lintCanvasMutations } from '../../services/canvasDesignLinter';
+import { enforceLockedProductReferenceOnLayers } from '../../services/productReferenceLock';
 
 export type AgentStatus =
   | 'idle'
@@ -405,15 +406,33 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       set({ agentStatus: 'creative' });
       get().addThinkingEvent('Creative Agent', 'Art directing layouts from the strategy brief...');
 
-      const draftedVariants = await draftAgentVariants(composedIntent, canvasSize, strategy, {
+      const lockVariantProduct = (v: AgentVariant): AgentVariant => {
+        const lockedProd = (get() as any).lockedProductReference;
+        if (!lockedProd) {
+          return v;
+        }
+        return {
+          ...v,
+          layers: enforceLockedProductReferenceOnLayers(
+            v.layers || [],
+            v.width || canvasSize.width,
+            v.height || canvasSize.height,
+            lockedProd
+          ),
+        };
+      };
+
+      const rawVariants = await draftAgentVariants(composedIntent, canvasSize, strategy, {
         plan: userPlan,
         strategy,
         variationSeed: createVariationSeed(),
         onStreamingVariant: (streamed) => {
+          const lockedStreamed = lockVariantProduct(streamed);
           set((s: any) => {
             const existing = (s.agentVariants || []) as AgentVariant[];
-            const idx = existing.findIndex((v) => v.id === streamed.id);
-            const next = idx >= 0 ? existing.map((v, i) => (i === idx ? streamed : v)) : [...existing, streamed];
+            const idx = existing.findIndex((v) => v.id === lockedStreamed.id);
+            const next =
+              idx >= 0 ? existing.map((v, i) => (i === idx ? lockedStreamed : v)) : [...existing, lockedStreamed];
             return { agentVariants: next };
           });
         },
@@ -428,6 +447,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
           }
         },
       });
+      const draftedVariants = rawVariants.map(lockVariantProduct);
 
       if (abortController.signal.aborted) {
         return;

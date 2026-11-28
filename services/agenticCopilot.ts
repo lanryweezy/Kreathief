@@ -1,6 +1,11 @@
 import { useStore } from '../store/useStore';
 import { log } from '../utils/log';
-import { callBackendGeminiAPI } from './geminiService';
+import {
+  callBackendGeminiAPI,
+  callBackendGeminiAPIStream,
+  extractPartialJsonResponseField,
+  extractStreamingActionHints,
+} from './geminiService';
 import { SpatialPin } from './spatialContextEngine';
 import { generateLayerId } from '../utils/layers/layerUtils';
 import { lintArtboardDesign, lintCanvasMutations } from './canvasDesignLinter';
@@ -8,6 +13,11 @@ import { formatBrandKitPromptDigest } from './brandGuardrailsEngine';
 import { safeParseJSON } from '../utils/errorHandling';
 import { SchemaType } from '@google/generative-ai';
 import { ChatQuickReply } from '../types';
+
+export interface CopilotStreamCallbacks {
+  onStatus?: (step: string) => void;
+  onPartialResponse?: (text: string) => void;
+}
 
 export interface CopilotTurnResult {
   response: string;
@@ -95,6 +105,14 @@ export class AgenticCopilot {
       }
     }
 
+    const lockedProduct = (state as any).lockedProductReference;
+    if (lockedProduct) {
+      snapshot += `\nLOCKED PRODUCT / SUBJECT REFERENCE:\n`;
+      snapshot += `- Pinned Asset: "${lockedProduct.name}"\n`;
+      snapshot += `- Aspect Ratio Lock: ${lockedProduct.aspectRatio ? lockedProduct.aspectRatio.toFixed(3) : 'preserved'}\n`;
+      snapshot += `- Packaging Integrity: ${lockedProduct.preservePackagingLabels !== false ? 'MUST preserve exact product geometry, cutout silhouette, and packaging labels without stretching, flipping, or substituting.' : 'preserve subject'}\n`;
+    }
+
     if (spatialPin) {
       snapshot += `\n🎯 ACTIVE SPATIAL PIN CONTEXT:\n`;
       snapshot += `- Pin Coordinates: (x: ${spatialPin.x}px, y: ${spatialPin.y}px)\n`;
@@ -135,7 +153,12 @@ export class AgenticCopilot {
    * Processes a natural language command and returns structured feedback:
    * whether the canvas changed, whether clarification is needed, and optional 1-click quick replies.
    */
-  public async processCommandDetailed(userPrompt: string, spatialPin?: SpatialPin | null): Promise<CopilotTurnResult> {
+  public async processCommandDetailed(
+    userPrompt: string,
+    spatialPin?: SpatialPin | null,
+    streamCallbacks?: CopilotStreamCallbacks
+  ): Promise<CopilotTurnResult> {
+    streamCallbacks?.onStatus?.('Reading active canvas layers...');
     const context = this.buildContextSnapshot(spatialPin);
 
     const briefMem = (useStore.getState() as any).creativeBriefMemory;
@@ -220,6 +243,7 @@ Format:
 
     try {
       log.info('[AgenticCopilot] Thinking with spatial context...', { userPrompt, spatialPin });
+      streamCallbacks?.onStatus?.('Streaming plan from Kreathief AI...');
 
       const history = (useStore.getState().conversationHistory || []).slice(-6);
       const contents = [
@@ -232,7 +256,7 @@ Format:
         { role: 'user', parts: [{ text: userPrompt }] },
       ];
 
-      const result = await callBackendGeminiAPI({
+      const requestPayload = {
         systemInstruction: systemPrompt,
         contents,
         generationConfig: {
@@ -268,7 +292,27 @@ Format:
             required: ['actions', 'response'],
           },
         },
-      });
+      };
+
+      let lastHintCount = 0;
+      const result = streamCallbacks
+        ? await callBackendGeminiAPIStream(requestPayload, {
+            onStatus: streamCallbacks.onStatus,
+            onToken: (_delta, accumulated) => {
+              const hints = extractStreamingActionHints(accumulated);
+              if (hints.length > lastHintCount) {
+                lastHintCount = hints.length;
+                const latest = hints[hints.length - 1];
+                streamCallbacks.onStatus?.(`Planning ${latest.toLowerCase().replace(/_/g, ' ')}...`);
+              }
+              const partial = extractPartialJsonResponseField(accumulated);
+              if (partial && partial.length > 0) {
+                streamCallbacks.onPartialResponse?.(partial);
+              }
+            },
+          })
+        : await callBackendGeminiAPI(requestPayload);
+
       const text =
         typeof result === 'string'
           ? result
@@ -281,6 +325,7 @@ Format:
 
       const actions = Array.isArray(parsed.actions) ? parsed.actions : [];
       if (actions.length > 0) {
+        streamCallbacks?.onStatus?.(`Applying ${actions.length} canvas update(s)...`);
         this.executeActions(actions, spatialPin);
       }
 

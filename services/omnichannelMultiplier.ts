@@ -10,9 +10,10 @@
  */
 
 import { v4 as uuidv4 } from 'uuid';
-import type { Artboard, BrandKit, Layer, TextLayer } from '../types';
+import type { Artboard, BrandKit, Layer, LockedProductReference, TextLayer } from '../types';
 import { classifyLayerRole } from './smartResizeEngine';
 import { enforceBrandKitGuardrails } from './brandGuardrailsEngine';
+import { enforceLockedProductReferenceOnLayers } from './productReferenceLock';
 
 export interface CampaignMultiplierResult {
   artboards: Artboard[];
@@ -129,7 +130,8 @@ function buildCarouselSlide(hero: Artboard, slideNum: 1 | 2 | 3, offsetX: number
  */
 export function multiplyHeroToOmnichannelCampaign(
   hero: Artboard,
-  brandKit?: BrandKit | null
+  brandKit?: BrandKit | null,
+  lockedProduct?: LockedProductReference | null
 ): CampaignMultiplierResult {
   const t0 = performance.now();
   const srcW = hero.width || 1080;
@@ -195,9 +197,15 @@ export function multiplyHeroToOmnichannelCampaign(
   };
 
   const rawArtboards = [slide1, slide2, slide3, reelBoard, ytBoard, printBoard];
-  const artboards = brandKit
+  const brandedArtboards = brandKit
     ? rawArtboards.map((ab) => enforceBrandKitGuardrails(ab, brandKit).artboard)
     : rawArtboards;
+  const artboards = lockedProduct
+    ? brandedArtboards.map((ab) => ({
+        ...ab,
+        layers: enforceLockedProductReferenceOnLayers(ab.layers || [], ab.width, ab.height, lockedProduct),
+      }))
+    : brandedArtboards;
 
   return {
     artboards,

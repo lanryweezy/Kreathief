@@ -10,8 +10,9 @@ import {
   DecisionResult,
 } from '../../services/systemOneDecisionEngine';
 import type { CreativeBriefMemory, ClarificationResult, DesignBrief } from '../../services/clarificationEngine';
-import type { ChatMessage, SpatialPin } from '../../types';
+import type { ChatMessage, LockedProductReference, SpatialPin } from '../../types';
 import { NavTab } from '../../types';
+import { enforceLockedProductReferenceOnLayers } from '../../services/productReferenceLock';
 import {
   DEFAULT_REMIX_FACET_CONTROLS,
   decompileArtboardToHierarchicalAST,
@@ -115,6 +116,7 @@ export interface UnifiedAISlice extends AgentSlice, AIAssistantSlice {
   lastReferenceFacets: ReferenceFacets | null;
   lastReverseEngineeredAST: KreathiefSceneGraphAST | null;
   lastReverseEngineeredPromptSpec: ReverseEngineeringPromptSpec | null;
+  lockedProductReference: LockedProductReference | null;
 
   submitUnifiedPrompt: (prompt: string, options?: SubmitUnifiedPromptOptions) => Promise<LastRoutingDecision | null>;
   updateCreativeBriefMemory: (patch: Partial<CreativeBriefMemory>) => void;
@@ -133,6 +135,12 @@ export interface UnifiedAISlice extends AgentSlice, AIAssistantSlice {
   pushA2UISurface: (surface: A2UISurface, chatSummary?: string) => void;
   updateA2UISurfaceData: (surfaceId: string, patch: Record<string, unknown>) => void;
   dismissA2UISurface: (surfaceId: string) => void;
+  revertA2UISurface: (surfaceId: string) => boolean;
+  pinProductReference: (
+    ref: Omit<LockedProductReference, 'lockedAt'> & { lockedAt?: number }
+  ) => LockedProductReference;
+  pinSelectedLayerAsProduct: () => LockedProductReference | null;
+  clearLockedProductReference: () => void;
   emitPostExplodeA2UISurface: (result: HybridExplodeResult, sourceLayerName: string, openPanel?: boolean) => void;
   emitBillingUpgradeA2UISurface: (detail?: { remaining?: number; required?: number; reason?: string }) => void;
   runBrandGuardrailA2UIAudit: () => BrandGuardrailAuditResult | null;
@@ -399,6 +407,7 @@ export function createUnifiedAISlice(
     lastReferenceFacets: null,
     lastReverseEngineeredAST: null,
     lastReverseEngineeredPromptSpec: null,
+    lockedProductReference: null,
 
     pushA2UISurface: (surface: A2UISurface, chatSummary?: string) => {
       upsertActiveSurface(surface, surface.kind === 'art_direction' ? 'art_direction' : undefined);
@@ -431,6 +440,87 @@ export function createUnifiedAISlice(
             : msg
         ),
       }));
+    },
+
+    revertA2UISurface: (surfaceId: string) => {
+      const ok = get().revertGroupedSnapshot?.(`a2ui:${surfaceId}`);
+      if (!ok) {
+        return false;
+      }
+      const restoredBoard = getActiveArtboard(get());
+      replaceSurfaceInState(surfaceId, (surf) => {
+        let nextModel: Record<string, unknown> = surf.dataModel || {};
+        if (surf.kind === 'live_properties' && restoredBoard && typeof nextModel.layerId === 'string') {
+          const restoredLayer: any = (restoredBoard.layers || []).find((l: any) => l.id === nextModel.layerId);
+          if (restoredLayer) {
+            nextModel = {
+              ...nextModel,
+              opacityPct: Math.round((restoredLayer.opacity ?? 1) * 100),
+              ...(restoredLayer.type === 'text'
+                ? {
+                    fontSize: Math.round(restoredLayer.fontSize || 48),
+                    letterSpacing: Math.round(restoredLayer.letterSpacing || 0),
+                    fontFamily: restoredLayer.fontFamily || 'Inter',
+                    color: restoredLayer.color || '#FFFFFF',
+                  }
+                : {
+                    cornerRadius: Math.round(restoredLayer.cornerRadius || 0),
+                    color: restoredLayer.color || '#D4AF37',
+                  }),
+            };
+          }
+        }
+        return {
+          ...surf,
+          hasMutations: false,
+          dataModel: nextModel,
+        };
+      });
+      return true;
+    },
+
+    pinProductReference: (ref) => {
+      const locked: LockedProductReference = {
+        ...ref,
+        preservePackagingLabels: ref.preservePackagingLabels !== false,
+        lockedAt: ref.lockedAt ?? Date.now(),
+      };
+      set({ lockedProductReference: locked });
+      get().updateCreativeBriefMemory({
+        references: [`Locked Product: ${locked.name}`],
+      });
+      get().addToast?.(`Locked product reference "${locked.name}" across formats.`, 'success');
+      return locked;
+    },
+
+    pinSelectedLayerAsProduct: () => {
+      const state = get();
+      const board = getActiveArtboard(state);
+      const selectedId = state.selectedLayerIds?.[0];
+      if (!board || !selectedId) {
+        state.addToast?.('Select a product or cutout image layer on canvas first.', 'warning');
+        return null;
+      }
+      const target = (board.layers || []).find((l: any) => l.id === selectedId) as any;
+      if (!target || target.type !== 'image' || !target.src) {
+        state.addToast?.('Selected layer must be an image cutout.', 'warning');
+        return null;
+      }
+      const ratio =
+        target.width && target.height && target.height > 0 ? Number((target.width / target.height).toFixed(4)) : 1;
+      return get().pinProductReference({
+        id: `lock_${target.id}`,
+        name: target.name || 'Locked Product',
+        src: target.src,
+        aspectRatio: ratio,
+        preservePackagingLabels: true,
+        sourceLayerId: target.id,
+      });
+    },
+
+    clearLockedProductReference: () => {
+      set({ lockedProductReference: null });
+      get().addToast?.('Product reference lock cleared.', 'info');
     },
 
     emitPostExplodeA2UISurface: (result: HybridExplodeResult, sourceLayerName: string, openPanel = false) => {
@@ -490,420 +580,465 @@ export function createUnifiedAISlice(
       const state = get();
       const { surfaceId, action, payload = {}, dataModel } = userAction;
 
-      if (
-        action === 'art_direction.select_palette' ||
-        action === 'art_direction.select_ratio' ||
-        action === 'art_direction.select_mood' ||
-        action === 'art_direction.answer_field'
-      ) {
-        if (action === 'art_direction.answer_field') {
-          const fieldKey = String(payload.fieldKey || '');
-          const fieldVal = String(payload.value ?? '');
-          if (fieldKey) {
+      const MUTATING_A2UI_ACTIONS = new Set([
+        'post_explode.edit_copy',
+        'post_explode.translate_copy',
+        'post_explode.apply_brand_kit',
+        'post_explode.multiply_campaign',
+        'layer.update_prop',
+        'layer.apply_surface_fx',
+        'layer.fix_contrast',
+        'guardrail.fix_all',
+      ]);
+      const tracksGroupedUndo = MUTATING_A2UI_ACTIONS.has(action);
+      if (tracksGroupedUndo) {
+        get().captureGroupedSnapshot?.(`a2ui:${surfaceId}`);
+        state.beginBatch?.();
+      }
+
+      let mutatedCanvas = false;
+      const runA2UIActionBody = async () => {
+        if (
+          action === 'art_direction.select_palette' ||
+          action === 'art_direction.select_ratio' ||
+          action === 'art_direction.select_mood' ||
+          action === 'art_direction.answer_field'
+        ) {
+          if (action === 'art_direction.answer_field') {
+            const fieldKey = String(payload.fieldKey || '');
+            const fieldVal = String(payload.value ?? '');
+            if (fieldKey) {
+              replaceSurfaceInState(surfaceId, (surf) => ({
+                ...surf,
+                dataModel: {
+                  ...surf.dataModel,
+                  answers: { ...((surf.dataModel.answers as Record<string, unknown>) || {}), [fieldKey]: fieldVal },
+                },
+              }));
+            }
+            return;
+          }
+          const patch: Record<string, unknown> = {};
+          if (payload.paletteId) {
+            patch.paletteId = payload.paletteId;
+          }
+          if (payload.value && action === 'art_direction.select_ratio') {
+            patch.aspectRatio = payload.value;
+          }
+          if (payload.value && action === 'art_direction.select_mood') {
+            patch.mood = payload.value;
+          }
+          get().updateA2UISurfaceData(surfaceId, patch);
+          return;
+        }
+
+        if (action === 'art_direction.dismiss') {
+          get().dismissA2UISurface(surfaceId);
+          get().dismissClarification?.();
+          return;
+        }
+
+        if (action === 'art_direction.apply_and_generate') {
+          const paletteList = (Array.isArray(dataModel.palettes) ? dataModel.palettes : []) as Array<{
+            id: string;
+            label: string;
+            colors: string[];
+          }>;
+          const selectedPalette = paletteList.find((p) => p.id === dataModel.paletteId) || paletteList[0];
+          const selectedRatio =
+            ART_DIRECTION_RATIO_OPTIONS.find((r) => r.id === dataModel.aspectRatio) || ART_DIRECTION_RATIO_OPTIONS[0];
+          const mood = String(dataModel.mood || 'Editorial Luxury');
+          const originalPrompt = String(dataModel.prompt || state.agentIntent || 'Design poster');
+          const fieldAnswers = (
+            dataModel.answers && typeof dataModel.answers === 'object' ? dataModel.answers : {}
+          ) as Record<string, string>;
+          const nonEmptyAnswers: Record<string, string> = {};
+          const answerClauses: string[] = [];
+          for (const [k, v] of Object.entries(fieldAnswers)) {
+            const clean = String(v || '').trim();
+            if (clean) {
+              nonEmptyAnswers[k] = clean;
+              answerClauses.push(`${k}: ${clean}`);
+            }
+          }
+
+          state.setCanvasSize?.({
+            name: selectedRatio.label,
+            width: selectedRatio.width,
+            height: selectedRatio.height,
+          });
+
+          const activeBoard = getActiveArtboard(get());
+          if (activeBoard && (!activeBoard.layers || activeBoard.layers.length === 0)) {
+            set((cur: any) => ({
+              artboards: (cur.artboards || []).map((ab: any) =>
+                ab.id === activeBoard.id ? { ...ab, width: selectedRatio.width, height: selectedRatio.height } : ab
+              ),
+            }));
+          }
+
+          get().updateCreativeBriefMemory({
+            palette: selectedPalette?.colors || [],
+            creative_direction: mood,
+            dimensions: { width: selectedRatio.width, height: selectedRatio.height },
+          });
+          get().dismissA2UISurface(surfaceId);
+
+          set((cur: any) => ({
+            agentAnswers: { ...(cur.agentAnswers || {}), ...nonEmptyAnswers, judgment: 'true' },
+            agentClarification: null,
+          }));
+
+          const extraInfo = answerClauses.length > 0 ? ` ${answerClauses.join('. ')}.` : '';
+          const directionPrompt = `Design ${originalPrompt}.${extraInfo} Palette: ${selectedPalette ? `${selectedPalette.label} (${selectedPalette.colors.join(', ')})` : 'curated luxury'}. Size: ${selectedRatio.width}x${selectedRatio.height} (${selectedRatio.label}). Mood: ${mood}.`;
+
+          await get().runAgenticWorkflow(directionPrompt);
+          return;
+        }
+
+        if (action === 'art_direction.proceed_assumptions') {
+          get().dismissA2UISurface(surfaceId);
+          await get().proceedWithAssumptions?.();
+          return;
+        }
+
+        if (action === 'post_explode.edit_copy') {
+          const layerId = String(payload.layerId || '');
+          const text = String(payload.text ?? '');
+          if (layerId) {
+            mutatedCanvas = true;
+            state.updateLayer?.(layerId, { text } as any);
             replaceSurfaceInState(surfaceId, (surf) => ({
               ...surf,
               dataModel: {
                 ...surf.dataModel,
-                answers: { ...((surf.dataModel.answers as Record<string, unknown>) || {}), [fieldKey]: fieldVal },
+                copy: { ...((surf.dataModel.copy as Record<string, unknown>) || {}), [layerId]: text },
               },
             }));
           }
           return;
         }
-        const patch: Record<string, unknown> = {};
-        if (payload.paletteId) {
-          patch.paletteId = payload.paletteId;
-        }
-        if (payload.value && action === 'art_direction.select_ratio') {
-          patch.aspectRatio = payload.value;
-        }
-        if (payload.value && action === 'art_direction.select_mood') {
-          patch.mood = payload.value;
-        }
-        get().updateA2UISurfaceData(surfaceId, patch);
-        return;
-      }
 
-      if (action === 'art_direction.dismiss') {
-        get().dismissA2UISurface(surfaceId);
-        get().dismissClarification?.();
-        return;
-      }
-
-      if (action === 'art_direction.apply_and_generate') {
-        const paletteList = (Array.isArray(dataModel.palettes) ? dataModel.palettes : []) as Array<{
-          id: string;
-          label: string;
-          colors: string[];
-        }>;
-        const selectedPalette = paletteList.find((p) => p.id === dataModel.paletteId) || paletteList[0];
-        const selectedRatio =
-          ART_DIRECTION_RATIO_OPTIONS.find((r) => r.id === dataModel.aspectRatio) || ART_DIRECTION_RATIO_OPTIONS[0];
-        const mood = String(dataModel.mood || 'Editorial Luxury');
-        const originalPrompt = String(dataModel.prompt || state.agentIntent || 'Design poster');
-        const fieldAnswers = (
-          dataModel.answers && typeof dataModel.answers === 'object' ? dataModel.answers : {}
-        ) as Record<string, string>;
-        const nonEmptyAnswers: Record<string, string> = {};
-        const answerClauses: string[] = [];
-        for (const [k, v] of Object.entries(fieldAnswers)) {
-          const clean = String(v || '').trim();
-          if (clean) {
-            nonEmptyAnswers[k] = clean;
-            answerClauses.push(`${k}: ${clean}`);
+        if (action === 'post_explode.translate_copy') {
+          const targetLanguage = String(payload.language || '').trim();
+          const activeBoard = getActiveArtboard(state);
+          if (!targetLanguage || !activeBoard) {
+            return;
           }
-        }
+          const idSet = new Set<string>(
+            Array.isArray(dataModel.explodedTextLayerIds) ? (dataModel.explodedTextLayerIds as string[]) : []
+          );
+          const targetTexts = (activeBoard.layers || []).filter(
+            (l: any) => l.type === 'text' && (idSet.size === 0 || idSet.has(l.id))
+          ) as any[];
+          const shapeIdSet = new Set<string>(
+            Array.isArray(dataModel.explodedShapeLayerIds) ? (dataModel.explodedShapeLayerIds as string[]) : []
+          );
+          const targetShapes = (activeBoard.layers || []).filter(
+            (l: any) => shapeIdSet.has(l.id) && (l.type === 'rectangle' || l.type === 'circle' || l.type === 'pill')
+          ) as any[];
 
-        state.setCanvasSize?.({
-          name: selectedRatio.label,
-          width: selectedRatio.width,
-          height: selectedRatio.height,
-        });
+          const localized = await localizeExtractedTextLayers(targetTexts, targetShapes, targetLanguage);
+          const byId = new Map(localized.map((tl) => [tl.id, tl]));
+          const nextCopyMap: Record<string, string> = {
+            ...((dataModel.copy as Record<string, string>) || {}),
+          };
+          localized.forEach((tl) => {
+            nextCopyMap[tl.id] = tl.text;
+          });
 
-        const activeBoard = getActiveArtboard(get());
-        if (activeBoard && (!activeBoard.layers || activeBoard.layers.length === 0)) {
+          mutatedCanvas = true;
           set((cur: any) => ({
             artboards: (cur.artboards || []).map((ab: any) =>
-              ab.id === activeBoard.id ? { ...ab, width: selectedRatio.width, height: selectedRatio.height } : ab
+              ab.id === activeBoard.id
+                ? {
+                    ...ab,
+                    layers: (ab.layers || []).map((l: any) => byId.get(l.id) || l),
+                  }
+                : ab
             ),
           }));
-        }
-
-        get().updateCreativeBriefMemory({
-          palette: selectedPalette?.colors || [],
-          creative_direction: mood,
-          dimensions: { width: selectedRatio.width, height: selectedRatio.height },
-        });
-        get().dismissA2UISurface(surfaceId);
-
-        set((cur: any) => ({
-          agentAnswers: { ...(cur.agentAnswers || {}), ...nonEmptyAnswers, judgment: 'true' },
-          agentClarification: null,
-        }));
-
-        const extraInfo = answerClauses.length > 0 ? ` ${answerClauses.join('. ')}.` : '';
-        const directionPrompt = `Design ${originalPrompt}.${extraInfo} Palette: ${selectedPalette ? `${selectedPalette.label} (${selectedPalette.colors.join(', ')})` : 'curated luxury'}. Size: ${selectedRatio.width}x${selectedRatio.height} (${selectedRatio.label}). Mood: ${mood}.`;
-
-        await get().runAgenticWorkflow(directionPrompt);
-        return;
-      }
-
-      if (action === 'art_direction.proceed_assumptions') {
-        get().dismissA2UISurface(surfaceId);
-        await get().proceedWithAssumptions?.();
-        return;
-      }
-
-      if (action === 'post_explode.edit_copy') {
-        const layerId = String(payload.layerId || '');
-        const text = String(payload.text ?? '');
-        if (layerId) {
-          state.updateLayer?.(layerId, { text } as any);
           replaceSurfaceInState(surfaceId, (surf) => ({
             ...surf,
-            dataModel: {
-              ...surf.dataModel,
-              copy: { ...((surf.dataModel.copy as Record<string, unknown>) || {}), [layerId]: text },
-            },
+            dataModel: { ...surf.dataModel, copy: nextCopyMap },
           }));
-        }
-        return;
-      }
-
-      if (action === 'post_explode.translate_copy') {
-        const targetLanguage = String(payload.language || '').trim();
-        const activeBoard = getActiveArtboard(state);
-        if (!targetLanguage || !activeBoard) {
+          state.addToast?.(`Translated ${localized.length} text layer(s) to ${targetLanguage}.`, 'success');
           return;
         }
-        const idSet = new Set<string>(
-          Array.isArray(dataModel.explodedTextLayerIds) ? (dataModel.explodedTextLayerIds as string[]) : []
-        );
-        const targetTexts = (activeBoard.layers || []).filter(
-          (l: any) => l.type === 'text' && (idSet.size === 0 || idSet.has(l.id))
-        ) as any[];
-        const shapeIdSet = new Set<string>(
-          Array.isArray(dataModel.explodedShapeLayerIds) ? (dataModel.explodedShapeLayerIds as string[]) : []
-        );
-        const targetShapes = (activeBoard.layers || []).filter(
-          (l: any) => shapeIdSet.has(l.id) && (l.type === 'rectangle' || l.type === 'circle' || l.type === 'pill')
-        ) as any[];
 
-        const localized = await localizeExtractedTextLayers(targetTexts, targetShapes, targetLanguage);
-        const byId = new Map(localized.map((tl) => [tl.id, tl]));
-        const nextCopyMap: Record<string, string> = {
-          ...((dataModel.copy as Record<string, string>) || {}),
-        };
-        localized.forEach((tl) => {
-          nextCopyMap[tl.id] = tl.text;
-        });
+        if (action === 'post_explode.apply_brand_kit') {
+          const activeBoard = getActiveArtboard(state);
+          const brandKit = getActiveBrandKit(state);
+          if (!activeBoard || !brandKit) {
+            return;
+          }
+          const textIdSet = new Set<string>(
+            Array.isArray(dataModel.explodedTextLayerIds) ? (dataModel.explodedTextLayerIds as string[]) : []
+          );
+          const shapeIdSet = new Set<string>(
+            Array.isArray(dataModel.explodedShapeLayerIds) ? (dataModel.explodedShapeLayerIds as string[]) : []
+          );
+          const clonedTexts = (activeBoard.layers || [])
+            .filter((l: any) => l.type === 'text' && (textIdSet.size === 0 || textIdSet.has(l.id)))
+            .map((l: any) => ({ ...l }));
+          const clonedShapes = (activeBoard.layers || [])
+            .filter(
+              (l: any) => shapeIdSet.has(l.id) && (l.type === 'rectangle' || l.type === 'circle' || l.type === 'pill')
+            )
+            .map((l: any) => ({ ...l }));
 
-        set((cur: any) => ({
-          artboards: (cur.artboards || []).map((ab: any) =>
-            ab.id === activeBoard.id
-              ? {
-                  ...ab,
-                  layers: (ab.layers || []).map((l: any) => byId.get(l.id) || l),
-                }
-              : ab
-          ),
-        }));
-        replaceSurfaceInState(surfaceId, (surf) => ({
-          ...surf,
-          dataModel: { ...surf.dataModel, copy: nextCopyMap },
-        }));
-        state.addToast?.(`Translated ${localized.length} text layer(s) to ${targetLanguage}.`, 'success');
-        return;
-      }
+          applyBrandKitToExplodedLayers(clonedShapes, clonedTexts, brandKit);
+          const byId = new Map<string, any>([
+            ...clonedTexts.map((t: any) => [t.id, t] as const),
+            ...clonedShapes.map((s: any) => [s.id, s] as const),
+          ]);
 
-      if (action === 'post_explode.apply_brand_kit') {
-        const activeBoard = getActiveArtboard(state);
-        const brandKit = getActiveBrandKit(state);
-        if (!activeBoard || !brandKit) {
+          mutatedCanvas = true;
+          state.saveToHistory?.();
+          set((cur: any) => ({
+            artboards: (cur.artboards || []).map((ab: any) =>
+              ab.id === activeBoard.id ? { ...ab, layers: (ab.layers || []).map((l: any) => byId.get(l.id) || l) } : ab
+            ),
+          }));
+          state.addToast?.(`Applied "${brandKit.name}" Brand Kit to exploded layers.`, 'success');
           return;
         }
-        const textIdSet = new Set<string>(
-          Array.isArray(dataModel.explodedTextLayerIds) ? (dataModel.explodedTextLayerIds as string[]) : []
-        );
-        const shapeIdSet = new Set<string>(
-          Array.isArray(dataModel.explodedShapeLayerIds) ? (dataModel.explodedShapeLayerIds as string[]) : []
-        );
-        const clonedTexts = (activeBoard.layers || [])
-          .filter((l: any) => l.type === 'text' && (textIdSet.size === 0 || textIdSet.has(l.id)))
-          .map((l: any) => ({ ...l }));
-        const clonedShapes = (activeBoard.layers || [])
-          .filter(
-            (l: any) => shapeIdSet.has(l.id) && (l.type === 'rectangle' || l.type === 'circle' || l.type === 'pill')
-          )
-          .map((l: any) => ({ ...l }));
 
-        applyBrandKitToExplodedLayers(clonedShapes, clonedTexts, brandKit);
-        const byId = new Map<string, any>([
-          ...clonedTexts.map((t: any) => [t.id, t] as const),
-          ...clonedShapes.map((s: any) => [s.id, s] as const),
-        ]);
-
-        state.saveToHistory?.();
-        set((cur: any) => ({
-          artboards: (cur.artboards || []).map((ab: any) =>
-            ab.id === activeBoard.id ? { ...ab, layers: (ab.layers || []).map((l: any) => byId.get(l.id) || l) } : ab
-          ),
-        }));
-        state.addToast?.(`Applied "${brandKit.name}" Brand Kit to exploded layers.`, 'success');
-        return;
-      }
-
-      if (action === 'post_explode.export_psd') {
-        const activeBoard = getActiveArtboard(state);
-        if (!activeBoard) {
+        if (action === 'post_explode.export_psd') {
+          const activeBoard = getActiveArtboard(state);
+          if (!activeBoard) {
+            return;
+          }
+          const { exportLayersToPsd } = await import('../../services/psdService');
+          const blob = await exportLayersToPsd(
+            activeBoard.width || 1080,
+            activeBoard.height || 1080,
+            activeBoard.layers || []
+          );
+          const safeName = String(dataModel.sourceLayerName || activeBoard.name || 'kreathief-layers').replace(
+            /[^a-z0-9-_]/gi,
+            '_'
+          );
+          triggerBrowserBlobDownload(blob, `${safeName}.psd`);
+          state.addToast?.('Exported multi-layer .PSD file.', 'success');
           return;
         }
-        const { exportLayersToPsd } = await import('../../services/psdService');
-        const blob = await exportLayersToPsd(
-          activeBoard.width || 1080,
-          activeBoard.height || 1080,
-          activeBoard.layers || []
-        );
-        const safeName = String(dataModel.sourceLayerName || activeBoard.name || 'kreathief-layers').replace(
-          /[^a-z0-9-_]/gi,
-          '_'
-        );
-        triggerBrowserBlobDownload(blob, `${safeName}.psd`);
-        state.addToast?.('Exported multi-layer .PSD file.', 'success');
-        return;
-      }
 
-      if (action === 'post_explode.export_video') {
-        const activeBoard = getActiveArtboard(state);
-        if (!activeBoard) {
+        if (action === 'post_explode.export_video') {
+          const activeBoard = getActiveArtboard(state);
+          if (!activeBoard) {
+            return;
+          }
+          const clonedLayers = (activeBoard.layers || []).map((l: any) => ({ ...l }));
+          const imageLayers = clonedLayers.filter((l: any) => l.type === 'image');
+          const bgLayer = imageLayers[0] || ({} as any);
+          const objLayers = imageLayers.slice(1);
+          const shapeLayers = clonedLayers.filter(
+            (l: any) => l.type === 'rectangle' || l.type === 'circle' || l.type === 'pill'
+          );
+          const textLayers = clonedLayers.filter((l: any) => l.type === 'text');
+          applyKineticPosterChoreography(bgLayer, objLayers, shapeLayers, textLayers);
+          const animatedBoard = { ...activeBoard, layers: clonedLayers };
+          set((cur: any) => ({
+            artboards: (cur.artboards || []).map((ab: any) => (ab.id === activeBoard.id ? animatedBoard : ab)),
+          }));
+          const { exportArtboardToVideo, getSupportedVideoMimeType } =
+            await import('../../services/videoExportService');
+          const blob = await exportArtboardToVideo(animatedBoard, { fps: 30, durationSeconds: 4, scale: 1 });
+          const ext = getSupportedVideoMimeType().includes('mp4') ? 'mp4' : 'webm';
+          const safeName = String(dataModel.sourceLayerName || activeBoard.name || 'kreathief-kinetic').replace(
+            /[^a-z0-9-_]/gi,
+            '_'
+          );
+          triggerBrowserBlobDownload(blob, `${safeName}.${ext}`);
+          state.addToast?.(`Exported animated kinetic video (.${ext}).`, 'success');
           return;
         }
-        const clonedLayers = (activeBoard.layers || []).map((l: any) => ({ ...l }));
-        const imageLayers = clonedLayers.filter((l: any) => l.type === 'image');
-        const bgLayer = imageLayers[0] || ({} as any);
-        const objLayers = imageLayers.slice(1);
-        const shapeLayers = clonedLayers.filter(
-          (l: any) => l.type === 'rectangle' || l.type === 'circle' || l.type === 'pill'
-        );
-        const textLayers = clonedLayers.filter((l: any) => l.type === 'text');
-        applyKineticPosterChoreography(bgLayer, objLayers, shapeLayers, textLayers);
-        const animatedBoard = { ...activeBoard, layers: clonedLayers };
-        set((cur: any) => ({
-          artboards: (cur.artboards || []).map((ab: any) => (ab.id === activeBoard.id ? animatedBoard : ab)),
-        }));
-        const { exportArtboardToVideo, getSupportedVideoMimeType } = await import('../../services/videoExportService');
-        const blob = await exportArtboardToVideo(animatedBoard, { fps: 30, durationSeconds: 4, scale: 1 });
-        const ext = getSupportedVideoMimeType().includes('mp4') ? 'mp4' : 'webm';
-        const safeName = String(dataModel.sourceLayerName || activeBoard.name || 'kreathief-kinetic').replace(
-          /[^a-z0-9-_]/gi,
-          '_'
-        );
-        triggerBrowserBlobDownload(blob, `${safeName}.${ext}`);
-        state.addToast?.(`Exported animated kinetic video (.${ext}).`, 'success');
-        return;
-      }
 
-      if (action === 'post_explode.multiply_campaign') {
-        get().multiplyActiveArtboardCampaign();
-        return;
-      }
-
-      if (action === 'layer.update_prop') {
-        const layerId = String(dataModel.layerId || '');
-        const propKey = String(payload.propKey || '');
-        const value = payload.value;
-        if (!layerId || !propKey) {
+        if (action === 'post_explode.multiply_campaign') {
+          const campRes = get().multiplyActiveArtboardCampaign();
+          if (campRes) {
+            mutatedCanvas = true;
+          }
           return;
         }
-        const patch: Record<string, any> =
-          propKey === 'opacityPct'
-            ? { opacity: Math.max(0.05, Math.min(1, Number(value) / 100)) }
-            : { [propKey]: value };
-        state.updateLayer?.(layerId, patch);
 
-        if (propKey === 'color') {
+        if (action === 'layer.update_prop') {
+          const layerId = String(dataModel.layerId || '');
+          const propKey = String(payload.propKey || '');
+          const value = payload.value;
+          if (!layerId || !propKey) {
+            return;
+          }
+          const patch: Record<string, any> =
+            propKey === 'opacityPct'
+              ? { opacity: Math.max(0.05, Math.min(1, Number(value) / 100)) }
+              : { [propKey]: value };
+          mutatedCanvas = true;
+          state.updateLayer?.(layerId, patch);
+
+          if (propKey === 'color') {
+            const bg = String(
+              dataModel.artboardBackgroundColor || getActiveArtboard(state)?.backgroundColor || '#0B0B0D'
+            );
+            replaceSurfaceInState(surfaceId, (surf) => refreshLiveContrastInSurface(surf, String(value), bg));
+          } else {
+            get().updateA2UISurfaceData(surfaceId, { [propKey]: value });
+          }
+          return;
+        }
+
+        if (action === 'layer.apply_surface_fx') {
+          const layerId = String(dataModel.layerId || '');
+          const fxId = String(payload.value || 'flat');
+          if (!layerId) {
+            return;
+          }
+          mutatedCanvas = true;
+          const fxPatch = resolveSurfaceFxPatch(fxId);
+          state.updateLayer?.(layerId, fxPatch);
           const bg = String(
             dataModel.artboardBackgroundColor || getActiveArtboard(state)?.backgroundColor || '#0B0B0D'
           );
-          replaceSurfaceInState(surfaceId, (surf) => refreshLiveContrastInSurface(surf, String(value), bg));
-        } else {
-          get().updateA2UISurfaceData(surfaceId, { [propKey]: value });
-        }
-        return;
-      }
-
-      if (action === 'layer.apply_surface_fx') {
-        const layerId = String(dataModel.layerId || '');
-        const fxId = String(payload.value || 'flat');
-        if (!layerId) {
+          if (typeof fxPatch.color === 'string') {
+            replaceSurfaceInState(surfaceId, (surf) =>
+              refreshLiveContrastInSurface(
+                { ...surf, dataModel: { ...surf.dataModel, surfaceFX: fxId } },
+                fxPatch.color,
+                bg
+              )
+            );
+          } else {
+            get().updateA2UISurfaceData(surfaceId, { surfaceFX: fxId });
+          }
           return;
         }
-        const fxPatch = resolveSurfaceFxPatch(fxId);
-        state.updateLayer?.(layerId, fxPatch);
-        const bg = String(dataModel.artboardBackgroundColor || getActiveArtboard(state)?.backgroundColor || '#0B0B0D');
-        if (typeof fxPatch.color === 'string') {
-          replaceSurfaceInState(surfaceId, (surf) =>
-            refreshLiveContrastInSurface(
-              { ...surf, dataModel: { ...surf.dataModel, surfaceFX: fxId } },
-              fxPatch.color,
-              bg
-            )
+
+        if (action === 'layer.fix_contrast') {
+          const layerId = String(dataModel.layerId || '');
+          if (!layerId) {
+            return;
+          }
+          mutatedCanvas = true;
+          const bg = String(
+            dataModel.artboardBackgroundColor || getActiveArtboard(state)?.backgroundColor || '#0B0B0D'
           );
-        } else {
-          get().updateA2UISurfaceData(surfaceId, { surfaceFX: fxId });
-        }
-        return;
-      }
-
-      if (action === 'layer.fix_contrast') {
-        const layerId = String(dataModel.layerId || '');
-        if (!layerId) {
+          const whiteRatio = computeWcagContrastRatio('#FFFFFF', bg) ?? 1;
+          const darkRatio = computeWcagContrastRatio('#0B0B0D', bg) ?? 1;
+          const bestColor = whiteRatio >= darkRatio ? '#FFFFFF' : '#0B0B0D';
+          state.updateLayer?.(layerId, { color: bestColor } as any);
+          replaceSurfaceInState(surfaceId, (surf) => refreshLiveContrastInSurface(surf, bestColor, bg));
+          state.addToast?.(`Updated fill to ${bestColor} for WCAG AA/AAA contrast.`, 'success');
           return;
         }
-        const bg = String(dataModel.artboardBackgroundColor || getActiveArtboard(state)?.backgroundColor || '#0B0B0D');
-        const whiteRatio = computeWcagContrastRatio('#FFFFFF', bg) ?? 1;
-        const darkRatio = computeWcagContrastRatio('#0B0B0D', bg) ?? 1;
-        const bestColor = whiteRatio >= darkRatio ? '#FFFFFF' : '#0B0B0D';
-        state.updateLayer?.(layerId, { color: bestColor } as any);
-        replaceSurfaceInState(surfaceId, (surf) => refreshLiveContrastInSurface(surf, bestColor, bg));
-        state.addToast?.(`Updated fill to ${bestColor} for WCAG AA/AAA contrast.`, 'success');
-        return;
-      }
 
-      if (action === 'layer.trigger_explode') {
-        const layerId = String(dataModel.layerId || '');
-        await get().explodeImageLayer(layerId || undefined);
-        return;
-      }
-
-      if (action === 'guardrail.select_layer') {
-        const layerId = String(payload.layerId || '');
-        if (layerId) {
-          state.selectLayer?.(layerId);
-        }
-        return;
-      }
-
-      if (action === 'guardrail.fix_all') {
-        const activeBoard = getActiveArtboard(state);
-        if (!activeBoard) {
+        if (action === 'layer.trigger_explode') {
+          const layerId = String(dataModel.layerId || '');
+          await get().explodeImageLayer(layerId || undefined);
           return;
         }
-        const brandKit = getActiveBrandKit(state);
-        state.saveToHistory?.();
 
-        const { artboard: brandRepaired } = enforceBrandKitGuardrails(activeBoard, brandKit);
-        const { artboard: fullyRepaired } = repairPrintPreflightBoard(brandRepaired);
-
-        set((cur: any) => ({
-          artboards: (cur.artboards || []).map((ab: any) => (ab.id === activeBoard.id ? fullyRepaired : ab)),
-        }));
-
-        const nextSurface = buildBrandGuardrailA2UISurface({
-          artboard: fullyRepaired,
-          brandKit,
-        });
-        const rebuilt: A2UISurface = { ...nextSurface, surfaceId };
-        replaceSurfaceInState(surfaceId, () => rebuilt);
-        state.addToast?.(`Repaired board (${rebuilt.dataModel.score}/100 on Brand & Print Preflight).`, 'success');
-        return;
-      }
-
-      if (action === 'guardrail.export_print_pdf') {
-        const activeBoard = getActiveArtboard(state);
-        if (!activeBoard) {
+        if (action === 'guardrail.select_layer') {
+          const layerId = String(payload.layerId || '');
+          if (layerId) {
+            state.selectLayer?.(layerId);
+          }
           return;
         }
-        const { exportToPrintPDF } = await import('../../services/exportService');
-        await exportToPrintPDF(
-          activeBoard.width || 1080,
-          activeBoard.height || 1080,
-          activeBoard.layers || [],
-          activeBoard.name || 'kreathief-print',
-          { bleed: true, cropMarks: true, cmyk: true } as any
-        );
-        state.addToast?.('Exported 300 DPI Print PDF with 3mm bleed & crop marks.', 'success');
-        return;
-      }
 
-      if (action === 'billing.select_tier') {
-        const planTier = String(payload.value || 'pro_monthly');
-        get().updateA2UISurfaceData(surfaceId, { planTier });
-        return;
-      }
+        if (action === 'guardrail.fix_all') {
+          const activeBoard = getActiveArtboard(state);
+          if (!activeBoard) {
+            return;
+          }
+          mutatedCanvas = true;
+          const brandKit = getActiveBrandKit(state);
+          state.saveToHistory?.();
 
-      if (action === 'billing.checkout_paystack') {
-        const planTier = String(dataModel.planTier || 'pro_monthly') as any;
-        try {
-          const { billingService } = await import('../../services/billingService');
-          const checkoutUrl = await billingService.createPaystackCheckout(undefined, planTier);
-          billingService.redirectToCheckout(checkoutUrl);
-        } catch (err: any) {
-          state.addToast?.(err?.message || 'Could not start Paystack checkout.', 'error');
+          const { artboard: brandRepaired } = enforceBrandKitGuardrails(activeBoard, brandKit);
+          const { artboard: fullyRepaired } = repairPrintPreflightBoard(brandRepaired);
+
+          set((cur: any) => ({
+            artboards: (cur.artboards || []).map((ab: any) => (ab.id === activeBoard.id ? fullyRepaired : ab)),
+          }));
+
+          const nextSurface = buildBrandGuardrailA2UISurface({
+            artboard: fullyRepaired,
+            brandKit,
+          });
+          const rebuilt: A2UISurface = { ...nextSurface, surfaceId, hasMutations: true };
+          replaceSurfaceInState(surfaceId, () => rebuilt);
+          state.addToast?.(`Repaired board (${rebuilt.dataModel.score}/100 on Brand & Print Preflight).`, 'success');
+          return;
         }
-        return;
-      }
 
-      if (action === 'billing.checkout_stripe') {
-        const planTier = String(dataModel.planTier || 'pro_monthly');
-        const priceId =
-          planTier === 'pro_annual'
-            ? 'price_pro_annual'
-            : planTier === 'credit_pack'
-              ? 'price_credit_pack'
-              : 'price_pro_monthly';
-        try {
-          const { billingService } = await import('../../services/billingService');
-          const checkoutUrl = await billingService.createStripeCheckout(priceId);
-          billingService.redirectToCheckout(checkoutUrl);
-        } catch (err: any) {
-          state.addToast?.(err?.message || 'Could not start Stripe checkout.', 'error');
+        if (action === 'guardrail.export_print_pdf') {
+          const activeBoard = getActiveArtboard(state);
+          if (!activeBoard) {
+            return;
+          }
+          const { exportToPrintPDF } = await import('../../services/exportService');
+          await exportToPrintPDF(
+            activeBoard.width || 1080,
+            activeBoard.height || 1080,
+            activeBoard.layers || [],
+            activeBoard.name || 'kreathief-print',
+            { bleed: true, cropMarks: true, cmyk: true } as any
+          );
+          state.addToast?.('Exported 300 DPI Print PDF with 3mm bleed & crop marks.', 'success');
+          return;
         }
-        return;
-      }
 
-      if (action === 'billing.open_pricing_modal') {
-        (state as any).setShowPricingModal?.(true);
+        if (action === 'billing.select_tier') {
+          const planTier = String(payload.value || 'pro_monthly');
+          get().updateA2UISurfaceData(surfaceId, { planTier });
+          return;
+        }
+
+        if (action === 'billing.checkout_paystack') {
+          const planTier = String(dataModel.planTier || 'pro_monthly') as any;
+          try {
+            const { billingService } = await import('../../services/billingService');
+            const checkoutUrl = await billingService.createPaystackCheckout(undefined, planTier);
+            billingService.redirectToCheckout(checkoutUrl);
+          } catch (err: any) {
+            state.addToast?.(err?.message || 'Could not start Paystack checkout.', 'error');
+          }
+          return;
+        }
+
+        if (action === 'billing.checkout_stripe') {
+          const planTier = String(dataModel.planTier || 'pro_monthly');
+          const priceId =
+            planTier === 'pro_annual'
+              ? 'price_pro_annual'
+              : planTier === 'credit_pack'
+                ? 'price_credit_pack'
+                : 'price_pro_monthly';
+          try {
+            const { billingService } = await import('../../services/billingService');
+            const checkoutUrl = await billingService.createStripeCheckout(priceId);
+            billingService.redirectToCheckout(checkoutUrl);
+          } catch (err: any) {
+            state.addToast?.(err?.message || 'Could not start Stripe checkout.', 'error');
+          }
+          return;
+        }
+
+        if (action === 'billing.open_pricing_modal') {
+          (state as any).setShowPricingModal?.(true);
+        }
+      };
+
+      try {
+        await runA2UIActionBody();
+      } finally {
+        if (tracksGroupedUndo) {
+          set({ __batchDepth: Math.max(0, (get().__batchDepth || 1) - 1), __hasPendingBatchChange: false });
+          if (mutatedCanvas) {
+            replaceSurfaceInState(surfaceId, (surf) => (surf.hasMutations ? surf : { ...surf, hasMutations: true }));
+          }
+        }
       }
     },
 
@@ -1227,7 +1362,7 @@ export function createUnifiedAISlice(
       state.saveToHistory?.();
       const activeBrandKit =
         (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0] || null;
-      const result = multiplyHeroToOmnichannelCampaign(activeArtboard, activeBrandKit);
+      const result = multiplyHeroToOmnichannelCampaign(activeArtboard, activeBrandKit, state.lockedProductReference);
       const existingIds = new Set((state.artboards || []).map((a: any) => a.id));
       const newArtboards = result.artboards.filter((a) => !existingIds.has(a.id));
 
@@ -1675,6 +1810,7 @@ export function createUnifiedAISlice(
         activeA2UISurfaces: [],
         lastRoutingDecision: null,
         creativeBriefMemory: preserveBrief ? state.creativeBriefMemory : null,
+        lockedProductReference: preserveBrief ? state.lockedProductReference : null,
       }));
     },
   };

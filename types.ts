@@ -730,6 +730,16 @@ export interface BrandProductCutout {
   category?: string;
 }
 
+export interface LockedProductReference {
+  id: string;
+  name: string;
+  src: string;
+  aspectRatio?: number;
+  preservePackagingLabels: boolean;
+  sourceLayerId?: string;
+  lockedAt: number;
+}
+
 export interface BrandLogoSafeZone {
   corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
   paddingPx: number;
@@ -1023,6 +1033,8 @@ export interface SpatialPin {
 export interface AIAssistantState {
   isActive: boolean;
   isAnalyzing: boolean;
+  streamingResponseText?: string;
+  streamingStepStatus?: string | null;
   currentCritique?: DesignCritique;
   enhancedCritique?: any; // DesignCritiqueResult from designCritiqueEngine
   conversationHistory: any[];

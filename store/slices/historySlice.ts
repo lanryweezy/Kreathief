@@ -10,6 +10,7 @@ export interface HistoryEntry {
   timestamp: number;
   type: 'snapshot';
   state: HistoryState; // Full state for reliable, instantaneous zero-drift undo/redo
+  groupTag?: string;
 }
 
 export interface HistorySlice {
@@ -22,6 +23,8 @@ export interface HistorySlice {
   undo: () => void;
   redo: () => void;
   saveToHistory: () => void;
+  captureGroupedSnapshot: (groupTag: string) => void;
+  revertGroupedSnapshot: (groupTag: string) => boolean;
   beginBatch: () => void;
   endBatch: () => void;
   fetchSnapshots: () => Promise<void>;
@@ -149,6 +152,79 @@ export const createHistorySlice: StateCreator<StoreState, [], [], HistorySlice> 
   beginBatch: () => {
     const depth = (get().__batchDepth || 0) + 1;
     set({ __batchDepth: depth });
+  },
+
+  captureGroupedSnapshot: (groupTag: string) => {
+    if (!groupTag) {
+      return;
+    }
+    const stateNow = get();
+    if (stateNow.past.some((entry) => entry.groupTag === groupTag)) {
+      return;
+    }
+    const snapshotState: HistoryState = {
+      artboards: cloneArtboards(stateNow.artboards),
+      activeArtboardId: stateNow.activeArtboardId,
+      canvasBackgroundColor: stateNow.canvasBackgroundColor,
+      canvasFilters: stateNow.canvasFilters ? { ...stateNow.canvasFilters } : (undefined as any),
+      canvasSize: stateNow.canvasSize ? { ...stateNow.canvasSize } : undefined,
+      selectedLayerIds: [...(stateNow.selectedLayerIds || [])],
+    };
+    const MAX_HISTORY = 50;
+    const entry: HistoryEntry = {
+      timestamp: Date.now(),
+      type: 'snapshot',
+      state: snapshotState,
+      groupTag,
+    };
+    set((state: any) => ({
+      past: state.past.length >= MAX_HISTORY ? [...state.past.slice(1), entry] : [...state.past, entry],
+      future: [],
+      __lastStateSnapshot: snapshotState,
+      hasUnsavedChanges: true,
+    }));
+  },
+
+  revertGroupedSnapshot: (groupTag: string) => {
+    if (!groupTag) {
+      return false;
+    }
+    const stateNow = get();
+    let targetIdx = -1;
+    for (let i = stateNow.past.length - 1; i >= 0; i--) {
+      if (stateNow.past[i].groupTag === groupTag) {
+        targetIdx = i;
+        break;
+      }
+    }
+    if (targetIdx === -1) {
+      return false;
+    }
+
+    const currentFullState: HistoryState = {
+      artboards: cloneArtboards(stateNow.artboards),
+      activeArtboardId: stateNow.activeArtboardId,
+      canvasBackgroundColor: stateNow.canvasBackgroundColor,
+      canvasFilters: stateNow.canvasFilters ? { ...stateNow.canvasFilters } : (undefined as any),
+      canvasSize: stateNow.canvasSize ? { ...stateNow.canvasSize } : undefined,
+      selectedLayerIds: [...(stateNow.selectedLayerIds || [])],
+    };
+
+    const targetState: HistoryState = structuredClone(stateNow.past[targetIdx].state);
+    const remainingPast = stateNow.past.slice(0, targetIdx);
+
+    set({
+      ...targetState,
+      past: remainingPast,
+      future: [{ timestamp: Date.now(), type: 'snapshot' as const, state: currentFullState }, ...stateNow.future].slice(
+        0,
+        50
+      ),
+      __lastStateSnapshot: targetState,
+      hasUnsavedChanges: true,
+    });
+    stateNow.addToast?.('Reverted A2UI card changes.', 'info');
+    return true;
   },
 
   endBatch: () => {

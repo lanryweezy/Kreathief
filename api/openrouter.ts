@@ -103,7 +103,7 @@ export default async function handler(req: Request) {
 
   try {
     const body = await req.json();
-    const { model, messages, max_tokens: rawMaxTokens = 4096, temperature } = body;
+    const { model, messages, max_tokens: rawMaxTokens = 4096, temperature, stream = false } = body;
     const max_tokens = Math.min(Math.max(1, Number(rawMaxTokens) || 4096), 4096);
 
     if (!model || !messages) {
@@ -159,6 +159,7 @@ export default async function handler(req: Request) {
         model,
         messages,
         max_tokens,
+        ...(stream ? { stream: true } : {}),
         ...(typeof temperature === 'number' && temperature >= 0 && temperature <= 2 && { temperature }),
         ...(body.response_format && { response_format: body.response_format }),
       }),
@@ -170,6 +171,20 @@ export default async function handler(req: Request) {
       return new Response(JSON.stringify({ error: `AI model error: ${response.status}` }), {
         status: response.status,
         headers: { 'Content-Type': 'application/json', ...noStoreHeaders() },
+      });
+    }
+
+    if (stream && response.body) {
+      return new Response(response.body, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'Access-Control-Allow-Origin': origin,
+          'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+          ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
+        },
       });
     }
 

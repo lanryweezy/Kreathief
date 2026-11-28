@@ -17,6 +17,7 @@ import {
 } from '../../services/graphicDesignStyles';
 import { classifyUserIntentFast } from '../../services/systemOneDecisionEngine';
 import { resolveUnifiedExecutionRoute } from '../../store/slices/unifiedAiSlice';
+import { AI_CREDIT_COSTS, formatCreditCost, getGenerationCreditCost } from '../../config/creditCosts';
 
 const ClarificationPicker: React.FC<{
   quickReplies?: ChatQuickReply[];
@@ -178,7 +179,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     activeA2UISurfaces,
     handleA2UIAction,
     dismissA2UISurface,
+    revertA2UISurface,
     runBrandGuardrailA2UIAudit,
+    streamingResponseText,
+    streamingStepStatus,
+    lockedProductReference,
+    pinSelectedLayerAsProduct,
+    clearLockedProductReference,
+    credits,
   } = useStore(
     useShallow((state) => ({
       agentStatus: state.agentStatus,
@@ -203,7 +211,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       activeA2UISurfaces: state.activeA2UISurfaces,
       handleA2UIAction: state.handleA2UIAction,
       dismissA2UISurface: state.dismissA2UISurface,
+      revertA2UISurface: (state as any).revertA2UISurface,
       runBrandGuardrailA2UIAudit: state.runBrandGuardrailA2UIAudit,
+      streamingResponseText: (state as any).streamingResponseText || '',
+      streamingStepStatus: (state as any).streamingStepStatus || null,
+      lockedProductReference: (state as any).lockedProductReference || null,
+      pinSelectedLayerAsProduct: (state as any).pinSelectedLayerAsProduct,
+      clearLockedProductReference: (state as any).clearLockedProductReference,
+      credits: (state as any).credits,
 
       conversationHistory: state.conversationHistory,
       isAnalyzing: state.isAnalyzing,
@@ -280,7 +295,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     if (chatEndRef.current) {
       chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [conversationHistory.length, isAnalyzing]);
+  }, [conversationHistory.length, isAnalyzing, streamingResponseText]);
 
   useEffect(() => {
     const onInsufficientCredits = (event: Event) => {
@@ -610,6 +625,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 surface={artDirectionSurf}
                 onAction={handleA2UIAction}
                 onDismiss={dismissA2UISurface}
+                onRevertSurface={revertA2UISurface}
               />
             );
           }
@@ -630,6 +646,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               surface={surf}
               onAction={handleA2UIAction}
               onDismiss={dismissA2UISurface}
+              onRevertSurface={revertA2UISurface}
             />
           ))}
 
@@ -748,6 +765,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                         surface={msg.a2uiSurface}
                         onAction={handleA2UIAction}
                         onDismiss={dismissA2UISurface}
+                        onRevertSurface={revertA2UISurface}
                       />
                     </div>
                   )}
@@ -763,18 +781,35 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               </div>
             ))}
 
-            {/* Analyzing/Loading State */}
+            {/* Live SSE Streaming State */}
             {isAnalyzing && (
               <div className="flex gap-4 items-start animate-in fade-in duration-300">
                 <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-600/50 to-brand-400/50 border border-brand-500/20 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(168,85,247,0.3)]">
                   <AgentIcons.Sparkles className="w-4 h-4 text-brand-300 animate-pulse" />
                 </div>
-                <div className="flex-1 mt-3">
-                  <div className="flex gap-1.5 items-center">
-                    <div className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-bounce [animation-delay:-0.3s]" />
-                    <div className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-bounce [animation-delay:-0.15s]" />
-                    <div className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-bounce" />
+                <div className="flex-1 min-w-0 space-y-1.5 mt-1">
+                  <div
+                    data-testid="agent-stream-status"
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-brand-500/15 border border-brand-400/30 text-[9px] font-semibold text-brand-200 uppercase tracking-wider"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-pulse" />
+                    <span>{streamingStepStatus || 'Thinking...'}</span>
                   </div>
+                  {streamingResponseText ? (
+                    <div
+                      data-testid="agent-stream-tokens"
+                      className="text-[12px] text-gray-200 leading-relaxed whitespace-pre-wrap"
+                    >
+                      {streamingResponseText}
+                      <span className="inline-block w-1.5 h-3.5 bg-brand-400 ml-1 align-middle animate-pulse" />
+                    </div>
+                  ) : (
+                    <div className="flex gap-1.5 items-center pt-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-bounce [animation-delay:-0.3s]" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-bounce [animation-delay:-0.15s]" />
+                      <div className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-bounce" />
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1030,7 +1065,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </div>
           )}
 
-          {(isRefining || spatialPin) && (
+          {(isRefining || spatialPin || lockedProductReference) && (
             <div className="px-3 pt-2 flex items-center gap-1.5 flex-wrap text-[10px]">
               {isRefining && (
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-brand-500/15 border border-brand-500/30 text-brand-300 font-medium">
@@ -1039,6 +1074,40 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                   {selectedLayers.length === 1
                     ? `${selectedLayers[0].name || selectedLayers[0].type} (${selectedLayers[0].type})`
                     : `${selectedLayers.length} layers`}
+                </span>
+              )}
+              {selectedLayers.length === 1 &&
+                selectedLayers[0]?.type === 'image' &&
+                (!lockedProductReference || lockedProductReference.sourceLayerId !== selectedLayers[0].id) && (
+                  <button
+                    type="button"
+                    data-testid="pin-selected-product-btn"
+                    onClick={() => pinSelectedLayerAsProduct?.()}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 hover:text-white font-semibold transition-colors"
+                    title="Lock selected product geometry and packaging labels across formats"
+                  >
+                    Pin Product Ref
+                  </button>
+                )}
+              {lockedProductReference && (
+                <span
+                  data-testid="locked-product-pill"
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 font-medium"
+                >
+                  <img
+                    src={lockedProductReference.src}
+                    alt={lockedProductReference.name}
+                    className="w-3.5 h-3.5 rounded object-contain bg-black/30"
+                  />
+                  <span>Product Locked: {lockedProductReference.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => clearLockedProductReference?.()}
+                    aria-label="Clear locked product reference"
+                    className="ml-0.5 text-emerald-300/80 hover:text-white"
+                  >
+                    x
+                  </button>
                 </span>
               )}
               {spatialPin && (
@@ -1221,11 +1290,19 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 </button>
                 <button
                   type="button"
+                  aria-label="Multiply Campaign"
                   onClick={() => useStore.getState().multiplyActiveArtboardCampaign?.()}
-                  className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[9px] font-semibold text-emerald-200 hover:text-white transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[9px] font-semibold text-emerald-200 hover:text-white transition-colors whitespace-nowrap"
                   title="Multiply hero artboard into IG 3-Slide Carousel, 9:16 Reel, YouTube Thumbnail & A4 Flyer"
                 >
-                  Multiply Campaign
+                  <span>Multiply Campaign</span>
+                  <span
+                    data-testid="credit-cost-badge"
+                    aria-hidden="true"
+                    className="px-1 py-0.5 rounded bg-black/30 text-[8px] font-mono text-emerald-100"
+                  >
+                    {formatCreditCost(AI_CREDIT_COSTS.multiplyCampaign)}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -1291,9 +1368,25 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       ? 'Apply AI Canvas Edit'
                       : 'Start AI Design Workflow'
                 }
+                title={
+                  typeof credits === 'number' &&
+                  agentStatus !== 'clarifying' &&
+                  credits < getGenerationCreditCost({ isCopilotEdit: isCanvasEditPreview(input) })
+                    ? 'Low AI credit balance — click to view options or upgrade'
+                    : undefined
+                }
                 className="px-4 py-1.5 bg-brand-500 hover:bg-brand-400 rounded-full flex items-center justify-center text-white shadow-[0_0_15px_rgba(168,85,247,0.4)] hover:shadow-[0_0_20px_rgba(168,85,247,0.6)] font-bold text-[10px] gap-1.5 transition-all disabled:opacity-30 disabled:grayscale"
               >
-                {agentStatus === 'clarifying' ? 'Reply' : isCanvasEditPreview(input) ? 'Apply' : 'Send'}
+                <span>{agentStatus === 'clarifying' ? 'Reply' : isCanvasEditPreview(input) ? 'Apply' : 'Send'}</span>
+                {agentStatus !== 'clarifying' && (
+                  <span
+                    data-testid="credit-cost-badge"
+                    aria-hidden="true"
+                    className="px-1.5 py-0.5 rounded-full bg-black/25 border border-white/15 text-[8px] font-mono text-white/90"
+                  >
+                    {formatCreditCost(getGenerationCreditCost({ isCopilotEdit: isCanvasEditPreview(input) }))}
+                  </span>
+                )}
                 <AgentIcons.Sparkles className="w-3 h-3" />
               </button>
             </div>
