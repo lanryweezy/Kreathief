@@ -814,6 +814,7 @@ const ROW_2_STUDIO_ASSETS: StudioAsset[] = [
 
 export const Features: React.FC = () => {
   const [activeFontIndex, setActiveFontIndex] = useState(0);
+  const [isMagicEraseVideoLoaded, setIsMagicEraseVideoLoaded] = useState(false);
   const [isCutoutVideoLoaded, setIsCutoutVideoLoaded] = useState(false);
   const [isOutpaintVideoLoaded, setIsOutpaintVideoLoaded] = useState(false);
   const [isCollabVideoLoaded, setIsCollabVideoLoaded] = useState(false);
@@ -946,6 +947,14 @@ export const Features: React.FC = () => {
                     loading="lazy"
                     decoding="async"
                     className="w-full h-full object-cover filter brightness-75 group-hover:scale-105 transition-transform duration-1000"
+                  />
+                  <LazyAutoPlayVideo
+                    mp4Src="/videos/neural-magic-erase.mp4"
+                    poster="/images/landing_feature_magic_erase.webp"
+                    onReady={() => setIsMagicEraseVideoLoaded(true)}
+                    className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-opacity duration-1000 ${
+                      isMagicEraseVideoLoaded ? 'opacity-100' : 'opacity-0'
+                    }`}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0e0e16] via-[#0e0e16]/60 to-black/30" />
                 </div>
