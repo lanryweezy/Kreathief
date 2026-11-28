@@ -87,8 +87,10 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
     process.env.SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
     ''
-  ).replace(/\/$/, '');
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  )
+    .trim()
+    .replace(/\/$/, '');
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
   if (!supabaseUrl || !serviceKey) {
     return { allowed: !isProd, remaining: null };
@@ -158,6 +160,10 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
 
     if (!getRes.ok) {
       clearTimeout(timer);
+      if (getRes.status === 404) {
+        // Table not yet provisioned in Supabase schema — fail open so AI routes remain usable
+        return { allowed: true, remaining: null };
+      }
       const isProd = process.env.VERCEL_ENV === 'production';
       return { allowed: !isProd, remaining: null };
     }
