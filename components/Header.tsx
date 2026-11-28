@@ -67,6 +67,8 @@ export const Header: React.FC<HeaderProps> = ({
   const setShowPricingModal = useStore((state) => (state as any).setShowPricingModal);
   const showReviewPanel = useStore((state) => state.showReviewPanel);
   const setShowReviewPanel = useStore((state) => state.setShowReviewPanel);
+  const cmykSoftProof = useStore((state) => state.cmykSoftProof);
+  const setCmykSoftProof = useStore((state) => state.setCmykSoftProof);
   const credits = useStore((state) => (state as any).credits ?? 50);
 
   const { past, future, isSaving, lastSaved, hasUnsavedChanges, projectTitle, showAIOverlay, aiTab } = useStore(
@@ -262,6 +264,23 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Show keyboard shortcuts"
           >
             <Icons.Help className="w-4 h-4" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="cmyk-soft-proof-toggle"
+            aria-label="Toggle CMYK soft-proofing"
+            aria-pressed={cmykSoftProof}
+            onClick={() => setCmykSoftProof(!cmykSoftProof)}
+            title="Preview CMYK print gamut and ink coverage on canvas"
+            className={`px-2 h-7 text-[10px] font-mono font-bold tracking-wider rounded-lg border transition-colors ${
+              cmykSoftProof
+                ? 'bg-amber-500/20 text-amber-300 border-amber-400/45 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
+                : 'border-white/10 text-gray-300 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            CMYK
           </Button>
 
           <Button

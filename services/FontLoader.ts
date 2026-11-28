@@ -266,9 +266,73 @@ export function getLoadedFonts(): string[] {
 /**
  * Get available variation axes for a font family
  */
+export type VariableAxisTag = 'wght' | 'wdth' | 'opsz' | 'slnt';
+
+export interface VariableAxisSpec {
+  tag: VariableAxisTag;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  defaultValue: number;
+  nativeSupported: boolean;
+}
+
+const KNOWN_VARIABLE_FONT_AXES: Record<string, VariableAxisTag[]> = {
+  Inter: ['wght', 'opsz'],
+  'Space Grotesk': ['wght'],
+  Outfit: ['wght'],
+  'DM Sans': ['wght', 'opsz'],
+  'Plus Jakarta Sans': ['wght'],
+  Manrope: ['wght'],
+  'Work Sans': ['wght'],
+  Montserrat: ['wght'],
+  Raleway: ['wght'],
+  Nunito: ['wght'],
+  Rubik: ['wght'],
+  Lexend: ['wght'],
+  Syne: ['wght'],
+  Fraunces: ['wght', 'opsz'],
+  'Playfair Display': ['wght'],
+  Oswald: ['wght'],
+  'Josefin Sans': ['wght'],
+  'JetBrains Mono': ['wght'],
+  'Roboto Flex': ['wght', 'wdth', 'opsz', 'slnt'],
+  Recursive: ['wght', 'slnt'],
+};
+
+const AXIS_DEFINITIONS: Array<Omit<VariableAxisSpec, 'nativeSupported'>> = [
+  { tag: 'wght', label: 'Weight', min: 100, max: 900, step: 10, defaultValue: 400 },
+  { tag: 'wdth', label: 'Width', min: 75, max: 125, step: 1, defaultValue: 100 },
+  { tag: 'opsz', label: 'Optical Size', min: 8, max: 144, step: 1, defaultValue: 32 },
+  { tag: 'slnt', label: 'Slant', min: -15, max: 0, step: 0.5, defaultValue: 0 },
+];
+
 export function getFontAxes(fontFamily: string): string[] {
   const cleanFamily = fontFamily.split(',')[0].trim().replace(/['"]/g, '');
-  return variableFontAxes.get(cleanFamily) || ['wght'];
+  return KNOWN_VARIABLE_FONT_AXES[cleanFamily] || variableFontAxes.get(cleanFamily) || ['wght'];
+}
+
+export function getVariableFontAxisSpecs(fontFamily: string): VariableAxisSpec[] {
+  const nativeAxes = new Set(getFontAxes(fontFamily));
+  return AXIS_DEFINITIONS.map((def) => ({
+    ...def,
+    nativeSupported: nativeAxes.has(def.tag),
+  }));
+}
+
+export function formatFontVariationSettings(axes?: Partial<Record<VariableAxisTag, number>>): string | undefined {
+  if (!axes) {
+    return undefined;
+  }
+  const parts: string[] = [];
+  (['wght', 'wdth', 'opsz', 'slnt'] as VariableAxisTag[]).forEach((tag) => {
+    const val = axes[tag];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      parts.push(`"${tag}" ${val}`);
+    }
+  });
+  return parts.length > 0 ? parts.join(', ') : undefined;
 }
 
 /**

@@ -40,6 +40,8 @@ export interface UISlice {
   croppingLayerId: string | null;
   cropArea: { x: number; y: number; width: number; height: number };
   cropAspectRatio: number | null;
+  maskCropLayerId: string | null;
+  cmykSoftProof: boolean;
   isLassoMode: boolean;
   lassoPoints: { x: number; y: number }[];
   refineBrushMode: 'none' | 'erase' | 'restore';
@@ -68,6 +70,8 @@ export interface UISlice {
   setIsSmartMaskMode?: (isSmartMaskMode: boolean) => void;
   setHoveredMaskBoundary?: (boundary: any) => void;
   setAspectLocked?: (locked: boolean) => void;
+  setMaskCropLayerId: (id: string | null) => void;
+  setCmykSoftProof: (enabled: boolean) => void;
 
   setActiveTab: (tab: NavTab) => void;
   setMode: (mode: AppMode) => void;
@@ -182,6 +186,8 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
   croppingLayerId: null,
   cropArea: { x: 0, y: 0, width: 0, height: 0 },
   cropAspectRatio: null,
+  maskCropLayerId: null,
+  cmykSoftProof: false,
   isLassoMode: false,
   lassoPoints: [],
   refineBrushMode: 'none',
@@ -202,6 +208,8 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
   setIsSmartMaskMode: (isSmartMaskMode) => set({ isSmartMaskMode }),
   setHoveredMaskBoundary: (hoveredMaskBoundary) => set({ hoveredMaskBoundary }),
   setAspectLocked: (aspectLocked) => set({ aspectLocked }),
+  setMaskCropLayerId: (maskCropLayerId) => set({ maskCropLayerId }),
+  setCmykSoftProof: (cmykSoftProof) => set({ cmykSoftProof }),
   setUser: (user) => {
     if (user && user.credits !== undefined) {
       set({ user, credits: user.credits });

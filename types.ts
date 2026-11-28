@@ -306,6 +306,13 @@ export interface LayerInteraction {
   opacity?: number;
 }
 
+export interface VariableFontAxisValues {
+  wght?: number;
+  wdth?: number;
+  opsz?: number;
+  slnt?: number;
+}
+
 export interface TextLayer extends LayerBase {
   type: 'text';
   text: string;
@@ -319,6 +326,8 @@ export interface TextLayer extends LayerBase {
   letterSpacing: number;
   lineHeight: number;
   textTransform: 'none' | 'uppercase' | 'lowercase';
+  variableAxes?: VariableFontAxisValues;
+  imageFill?: ImageFillSettings;
   gradient?: TextGradient;
   // effects...
   curve?: number;

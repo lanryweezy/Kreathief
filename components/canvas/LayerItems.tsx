@@ -21,7 +21,8 @@ import { hexToRgba } from '../../lib/utils';
 import { SelectionHandles } from './SelectionHandles';
 
 import { BrushStrokeRenderer } from '../../services/brushEngine';
-import { loadFont } from '../../services/FontLoader';
+import { formatFontVariationSettings, loadFont } from '../../services/FontLoader';
+import { useStore } from '../../store/useStore';
 
 function formatFontFamilyCss(family: unknown): string {
   const raw = safeStr(family, 'sans-serif');
@@ -750,6 +751,7 @@ export const ShapeLayerItem = React.memo(
         onResize,
         onRotate,
         onContextMenu,
+        onDoubleClick,
         onDrop,
         previewAnimation,
         maskPath,
@@ -758,6 +760,7 @@ export const ShapeLayerItem = React.memo(
     ) => {
       const shapeLayer = layer as ShapeLayer;
       const fxScope = React.useId().replace(/:/g, '');
+      const [isDragOver, setIsDragOver] = React.useState(false);
       const activeGrad =
         shapeLayer.gradient && shapeLayer.gradient.enabled ? shapeLayer.gradient : parseCssGradient(shapeLayer.color);
       const clipPath = getLayerClipPath(shapeLayer);
@@ -824,7 +827,16 @@ export const ShapeLayerItem = React.memo(
                 : shapeLayer.backgroundImage
                   ? `url(${shapeLayer.backgroundImage})`
                   : buildCssGradient(),
-          backgroundSize: shapeLayer.imageFill?.fit === 'contain' ? 'contain' : 'cover',
+          backgroundPosition: shapeLayer.imageFill
+            ? `${50 + (shapeLayer.imageFill.offsetX || 0)}% ${50 + (shapeLayer.imageFill.offsetY || 0)}%`
+            : 'center',
+          backgroundRepeat: 'no-repeat',
+          backgroundSize:
+            shapeLayer.imageFill?.scale && shapeLayer.imageFill.scale !== 1
+              ? `${Math.round(shapeLayer.imageFill.scale * 100)}%`
+              : shapeLayer.imageFill?.fit === 'contain'
+                ? 'contain'
+                : 'cover',
           borderRadius: getRadius(),
           clipPath: shapeLayer.type === 'path' ? undefined : clipPath,
           WebkitClipPath: shapeLayer.type === 'path' ? undefined : clipPath,
@@ -839,6 +851,7 @@ export const ShapeLayerItem = React.memo(
       }, [animStyle, shapeLayer, activeGrad, clipPath, maskPath]);
 
       const hasStickerEffect = (shapeLayer as any).stickerEffect?.enabled;
+      const hasClippedPhoto = Boolean(shapeLayer.imageFill?.src || shapeLayer.backgroundImage);
 
       return (
         <div
@@ -849,14 +862,31 @@ export const ShapeLayerItem = React.memo(
           aria-label={shapeLayer.name || 'Shape layer'}
           onPointerDown={(e) => onPointerDown(e, shapeLayer)}
           onContextMenu={(e) => onContextMenu(e, shapeLayer.id)}
+          onDoubleClick={(e) => {
+            if (!shapeLayer.locked && hasClippedPhoto) {
+              e.stopPropagation();
+              useStore.getState().setMaskCropLayerId(shapeLayer.id);
+              return;
+            }
+            onDoubleClick?.(e, shapeLayer);
+          }}
           onDragOver={(e) => {
             e.preventDefault();
             e.stopPropagation();
             e.dataTransfer.dropEffect = 'copy';
+            if (!isDragOver) {
+              setIsDragOver(true);
+            }
+          }}
+          onDragLeave={() => {
+            if (isDragOver) {
+              setIsDragOver(false);
+            }
           }}
           onDrop={(e) => {
             e.preventDefault();
             e.stopPropagation();
+            setIsDragOver(false);
             onDrop?.(e, shapeLayer.id);
           }}
           className="absolute cursor-move group shape-layer-item shape-layer"
@@ -864,8 +894,15 @@ export const ShapeLayerItem = React.memo(
         >
           <StickerFilter layerId={shapeLayer.id} effect={(shapeLayer as any).stickerEffect} />
           <SurfaceEffectFilter layerId={shapeLayer.id} effect={shapeLayer.surfaceEffect} scopeId={fxScope} />
-          {isHovered && !isSelected && !shapeLayer.locked && (
+          {isHovered && !isSelected && !shapeLayer.locked && !isDragOver && (
             <div className="absolute -inset-0.5 border border-cyan-400/50 rounded-sm pointer-events-none z-40"></div>
+          )}
+          {isDragOver && !shapeLayer.locked && (
+            <div className="absolute -inset-1 border-2 border-dashed border-cyan-400 bg-cyan-400/10 rounded-md pointer-events-none z-50 flex items-center justify-center">
+              <span className="px-2 py-0.5 rounded bg-cyan-500 text-black text-[10px] font-bold tracking-wider uppercase shadow">
+                Drop to Clip
+              </span>
+            </div>
           )}
           <div
             className="w-full h-full relative"
@@ -1044,21 +1081,17 @@ export const ShapeLayerItem = React.memo(
                       <g clipPath={`url(#path-clip-${shapeLayer.id})`}>
                         <image
                           href={shapeLayer.imageFill?.src || shapeLayer.backgroundImage}
-                          x={shapeLayer.imageFill?.offsetX || 0}
-                          y={shapeLayer.imageFill?.offsetY || 0}
+                          x={0}
+                          y={0}
                           width="100%"
                           height="100%"
                           preserveAspectRatio={
                             shapeLayer.imageFill?.fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice'
                           }
-                          style={
-                            shapeLayer.imageFill?.scale && shapeLayer.imageFill.scale !== 1
-                              ? {
-                                  transform: `scale(${shapeLayer.imageFill.scale})`,
-                                  transformOrigin: 'center center',
-                                }
-                              : undefined
-                          }
+                          style={{
+                            transform: `translate(${shapeLayer.imageFill?.offsetX || 0}%, ${shapeLayer.imageFill?.offsetY || 0}%) scale(${shapeLayer.imageFill?.scale || 1})`,
+                            transformOrigin: 'center center',
+                          }}
                         />
                       </g>
                     )}
@@ -1162,6 +1195,7 @@ export const TextLayerItem = React.memo(
         onRotate,
         onContextMenu,
         onDoubleClick,
+        onDrop,
         previewAnimation,
         maskPath,
         isEditing,
@@ -1172,6 +1206,9 @@ export const TextLayerItem = React.memo(
     ) => {
       const textLayer = layer as TextLayer;
       const fxScope = React.useId().replace(/:/g, '');
+      const [isDragOver, setIsDragOver] = React.useState(false);
+      const maskImageSrc = textLayer.imageFill?.src || (textLayer as any).textTextureUrl;
+      const fontVariationSettings = formatFontVariationSettings(textLayer.variableAxes);
       React.useEffect(() => {
         if (textLayer.fontFamily) {
           loadFont(textLayer.fontFamily);
@@ -1208,9 +1245,33 @@ export const TextLayerItem = React.memo(
           }}
           onContextMenu={(e) => onContextMenu(e, textLayer.id)}
           onDoubleClick={(e) => {
+            if (e.altKey && maskImageSrc && !textLayer.locked) {
+              e.stopPropagation();
+              useStore.getState().setMaskCropLayerId(textLayer.id);
+              return;
+            }
             if (onDoubleClick) {
               onDoubleClick(e, textLayer);
             }
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            e.dataTransfer.dropEffect = 'copy';
+            if (!isDragOver) {
+              setIsDragOver(true);
+            }
+          }}
+          onDragLeave={() => {
+            if (isDragOver) {
+              setIsDragOver(false);
+            }
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsDragOver(false);
+            onDrop?.(e, textLayer.id);
           }}
           className={`absolute group text-layer-item text-layer ${isEditing ? 'cursor-text select-text z-50' : 'cursor-move'}`}
           style={{
@@ -1220,8 +1281,15 @@ export const TextLayerItem = React.memo(
             ...animStyle,
           }}
         >
-          {isHovered && !isSelected && !textLayer.locked && (
+          {isHovered && !isSelected && !textLayer.locked && !isDragOver && (
             <div className="absolute -inset-0.5 border border-cyan-400/50 rounded-sm pointer-events-none z-40"></div>
+          )}
+          {isDragOver && !textLayer.locked && (
+            <div className="absolute -inset-1 border-2 border-dashed border-cyan-400 bg-cyan-400/10 rounded-md pointer-events-none z-50 flex items-center justify-center">
+              <span className="px-2 py-0.5 rounded bg-cyan-500 text-black text-[10px] font-bold tracking-wider uppercase shadow">
+                Drop to Clip
+              </span>
+            </div>
           )}
           <StickerFilter layerId={textLayer.id} effect={(textLayer as any).stickerEffect} />
           <SurfaceEffectFilter layerId={textLayer.id} effect={textLayer.surfaceEffect} scopeId={fxScope} />
@@ -1242,26 +1310,27 @@ export const TextLayerItem = React.memo(
               fontSize: `${typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 16}px`,
               fontWeight: textLayer.fontWeight,
               fontStyle: textLayer.fontStyle,
-              color:
-                isGradientColor || (textLayer as any).textTextureUrl
-                  ? 'transparent'
-                  : safeStr(textLayer.color, '#000000'),
-              backgroundImage: (textLayer as any).textTextureUrl
-                ? `url(${(textLayer as any).textTextureUrl})`
-                : isGradientColor
-                  ? gradientStr
-                  : undefined,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-              display: isGradientColor || (textLayer as any).textTextureUrl ? 'inline-block' : undefined,
+              ...(fontVariationSettings ? { fontVariationSettings } : {}),
+              color: isGradientColor || maskImageSrc ? 'transparent' : safeStr(textLayer.color, '#000000'),
+              backgroundImage: maskImageSrc ? `url(${maskImageSrc})` : isGradientColor ? gradientStr : undefined,
+              backgroundPosition: textLayer.imageFill
+                ? `${50 + (textLayer.imageFill.offsetX || 0)}% ${50 + (textLayer.imageFill.offsetY || 0)}%`
+                : 'center',
+              backgroundSize:
+                textLayer.imageFill?.scale && textLayer.imageFill.scale !== 1
+                  ? `${Math.round(textLayer.imageFill.scale * 100)}%`
+                  : textLayer.imageFill?.fit === 'contain'
+                    ? 'contain'
+                    : 'cover',
+              display: isGradientColor || maskImageSrc ? 'inline-block' : undefined,
               width: '100%',
-              paddingBottom: isGradientColor || (textLayer as any).textTextureUrl ? '0.18em' : undefined,
-              marginBottom: isGradientColor || (textLayer as any).textTextureUrl ? '-0.18em' : undefined,
-              WebkitBoxDecorationBreak: isGradientColor || (textLayer as any).textTextureUrl ? 'clone' : undefined,
-              boxDecorationBreak: isGradientColor || (textLayer as any).textTextureUrl ? 'clone' : undefined,
-              WebkitBackgroundClip: isGradientColor || (textLayer as any).textTextureUrl ? 'text' : undefined,
-              backgroundClip: isGradientColor || (textLayer as any).textTextureUrl ? 'text' : undefined,
-              WebkitTextFillColor: isGradientColor || (textLayer as any).textTextureUrl ? 'transparent' : undefined,
+              paddingBottom: isGradientColor || maskImageSrc ? '0.18em' : undefined,
+              marginBottom: isGradientColor || maskImageSrc ? '-0.18em' : undefined,
+              WebkitBoxDecorationBreak: isGradientColor || maskImageSrc ? 'clone' : undefined,
+              boxDecorationBreak: isGradientColor || maskImageSrc ? 'clone' : undefined,
+              WebkitBackgroundClip: isGradientColor || maskImageSrc ? 'text' : undefined,
+              backgroundClip: isGradientColor || maskImageSrc ? 'text' : undefined,
+              WebkitTextFillColor: isGradientColor || maskImageSrc ? 'transparent' : undefined,
               textAlign: textLayer.textAlign,
               letterSpacing:
                 textLayer.letterSpacing !== null && textLayer.letterSpacing !== undefined
@@ -1341,6 +1410,7 @@ export const TextLayerItem = React.memo(
                   letterSpacing={`${textLayer.letterSpacing || 0}px`}
                   style={{
                     ...getTextShadowStyle(textLayer),
+                    ...(fontVariationSettings ? { fontVariationSettings } : {}),
                   }}
                 >
                   <textPath href={`#path-${textLayer.id}`} startOffset="50%">
@@ -1352,6 +1422,21 @@ export const TextLayerItem = React.memo(
               safeStr(textLayer.text, '')
             )}
           </div>
+          {isSelected && !isEditing && maskImageSrc && !textLayer.locked && (
+            <button
+              type="button"
+              data-testid="adjust-text-mask-btn"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                useStore.getState().setMaskCropLayerId(textLayer.id);
+              }}
+              className="absolute -top-7 left-0 z-50 px-2 py-0.5 rounded bg-surface-dark-2/95 border border-cyan-400/50 text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500 hover:text-black transition-colors shadow-md whitespace-nowrap"
+              title="Pan and zoom clipped photo inside text (or Alt+Double-Click)"
+            >
+              Pan Mask
+            </button>
+          )}
           {isSelected && !isEditing && <SelectionHandles layer={textLayer} onResize={onResize} onRotate={onRotate} />}
         </div>
       );

@@ -258,6 +258,135 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
     state.addToast?.(`Campaign pack recomposed into ${newArtboards.length} coordinated formats!`, 'success');
   },
 
+  duplicateArtboard: (id: string) => {
+    const state = get();
+    const index = state.artboards.findIndex((a: Artboard) => a.id === id);
+    if (index === -1) {
+      return;
+    }
+    const source = state.artboards[index];
+    get().saveToHistory?.();
+
+    const idMap = new Map<string, string>();
+    const rawLayers = source.layers || [];
+    rawLayers.forEach((l: Layer) => {
+      idMap.set(l.id, uuidv4());
+    });
+
+    const clonedLayers: Layer[] = rawLayers.map((l: Layer) => {
+      const cloned = structuredClone(l);
+      cloned.id = idMap.get(l.id) || uuidv4();
+      if (cloned.groupId && idMap.has(cloned.groupId)) {
+        cloned.groupId = idMap.get(cloned.groupId);
+      }
+      if (cloned.maskLayerId && idMap.has(cloned.maskLayerId)) {
+        cloned.maskLayerId = idMap.get(cloned.maskLayerId);
+      }
+      return cloned;
+    });
+
+    const duplicatedId = uuidv4();
+    const duplicated: Artboard = {
+      ...structuredClone(source),
+      id: duplicatedId,
+      name: `${source.name || 'Artboard'} Copy`,
+      layers: clonedLayers,
+    };
+
+    const inserted = [...state.artboards.slice(0, index + 1), duplicated, ...state.artboards.slice(index + 1)];
+
+    let nextX = inserted[0]?.x || 0;
+    const gap = 96;
+    const arranged = inserted.map((ab) => {
+      const aligned = { ...ab, x: nextX, y: 0 };
+      nextX += ab.width + gap;
+      return aligned;
+    });
+
+    set({
+      artboards: arranged,
+      activeArtboardId: duplicatedId,
+      selectedLayerIds: [],
+    });
+  },
+
+  createArtboardPack: (pack: 'ig-carousel' | 'pitch-deck' | 'campaign-6') => {
+    const state = get();
+    const current = state.artboards.find((a: Artboard) => a.id === state.activeArtboardId) || state.artboards[0];
+    const baseBg = current?.backgroundColor || state.canvasBackgroundColor || '#ffffff';
+    get().saveToHistory?.();
+
+    const specs: Array<{ name: string; width: number; height: number }> =
+      pack === 'ig-carousel'
+        ? [1, 2, 3, 4, 5].map((n) => ({ name: `Slide ${n}`, width: 1080, height: 1350 }))
+        : pack === 'pitch-deck'
+          ? ['Title', 'Problem', 'Solution', 'Traction', 'CTA'].map((label, i) => ({
+              name: `0${i + 1} ${label}`,
+              width: 1920,
+              height: 1080,
+            }))
+          : [
+              { name: 'IG Post (1:1)', width: 1080, height: 1080 },
+              { name: 'IG Story (9:16)', width: 1080, height: 1920 },
+              { name: 'IG Portrait (4:5)', width: 1080, height: 1350 },
+              { name: 'YouTube (16:9)', width: 1280, height: 720 },
+              { name: 'LinkedIn (1:1)', width: 1200, height: 1200 },
+              { name: 'X Post (16:9)', width: 1200, height: 675 },
+            ];
+
+    const last = state.artboards[state.artboards.length - 1];
+    const gap = pack === 'ig-carousel' ? 80 : 96;
+    let nextX = last ? last.x + last.width + gap : 0;
+    const hasSourceLayers = Boolean(current && (current.layers || []).length > 0);
+
+    const added: Artboard[] = specs.map((spec) => {
+      let layers: Layer[] = [];
+      let bg = baseBg;
+      if (pack === 'campaign-6' && current && hasSourceLayers) {
+        const adapted = smartResizeArtboard(current, spec.width, spec.height, {
+          preserveHierarchy: true,
+          reflowMultiColumn: true,
+        });
+        layers = (adapted.layers || []).map((l) => ({ ...structuredClone(l), id: uuidv4() }));
+        bg = adapted.backgroundColor || baseBg;
+      }
+      const board: Artboard = {
+        id: uuidv4(),
+        name: spec.name,
+        x: nextX,
+        y: 0,
+        width: spec.width,
+        height: spec.height,
+        backgroundColor: bg,
+        layers,
+      };
+      nextX += spec.width + gap;
+      return board;
+    });
+
+    set((s) => ({
+      artboards: [...s.artboards, ...added],
+      activeArtboardId: added[0]?.id || s.activeArtboardId,
+      selectedLayerIds: [],
+    }));
+    state.addToast?.(`Added ${added.length} side-by-side pages to workspace.`, 'success');
+  },
+
+  arrangeArtboardsSideBySide: (gap = 96) => {
+    const state = get();
+    if (!state.artboards || state.artboards.length === 0) {
+      return;
+    }
+    get().saveToHistory?.();
+    let nextX = 0;
+    const arranged = state.artboards.map((ab: Artboard) => {
+      const updated = { ...ab, x: nextX, y: 0 };
+      nextX += ab.width + gap;
+      return updated;
+    });
+    set({ artboards: arranged });
+  },
+
   setLayerAutoLayout: (id: string, autoLayout: AutoLayoutSettings | undefined) =>
     set((state) => ({
       artboards: state.artboards.map((a: Artboard) => {

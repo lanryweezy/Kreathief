@@ -6,14 +6,9 @@ import { Layer, TextLayer, ShapeLayer, Artboard, AutoLayoutSettings } from '../.
 
 import { applyAutoLayout } from './utils';
 
-
-
-import { ComponentDefinition } from "./componentSlice";
-
-
+import { ComponentDefinition } from './componentSlice';
 
 export interface LayerSlice {
-
   componentDefinitions?: Map<string, ComponentDefinition>;
 
   artboards: Artboard[];
@@ -26,13 +21,17 @@ export interface LayerSlice {
 
   editingPathId: string | null;
 
-
-
   setArtboards: (artboards: Artboard[]) => void;
 
   setActiveArtboardId: (id: string) => void;
 
   addArtboard: (name?: string, width?: number, height?: number) => void;
+
+  duplicateArtboard: (id: string) => void;
+
+  createArtboardPack: (pack: 'ig-carousel' | 'pitch-deck' | 'campaign-6') => void;
+
+  arrangeArtboardsSideBySide: (gap?: number) => void;
 
   deleteArtboard: (id: string) => void;
 
@@ -43,8 +42,6 @@ export interface LayerSlice {
   magicResizeAll: (formats: { width: number; height: number; name: string }[]) => void;
   recomposeCampaignPack: () => void;
   setLayerAutoLayout: (id: string, autoLayout: AutoLayoutSettings | undefined) => void;
-
-
 
   setLayers: (layers: Layer[] | ((prev: Layer[]) => Layer[])) => void;
 
@@ -95,9 +92,7 @@ export interface LayerSlice {
   distributeLayers: (type: 'horizontal' | 'vertical') => void;
 
   layoutLayers: (
-
     typeOrShapes: 'grid' | 'row' | 'col' | 'golden_v' | 'golden_h' | 'golden_grid' | Partial<ShapeLayer>[]
-
   ) => void;
 
   addImageLayer: (src: string, name?: string, x?: number, y?: number, width?: number, height?: number) => void;
@@ -119,8 +114,6 @@ export interface LayerSlice {
   onUpdatePath: (id: string, updates: Partial<ShapeLayer>) => void;
 
   applyMask: (targetId: string, maskId: string | null) => void;
-
-
 
   convertToComponent: (id: string) => void;
 
@@ -149,17 +142,11 @@ export interface LayerSlice {
   applyVariant: (instanceId: string, variantId: string) => void;
 
   autoNameLayer: (id: string) => Promise<void>;
-
 }
 
-
-
 export const initialLayerState = {
-
   artboards: [
-
     {
-
       id: 'default',
 
       name: 'Artboard 1',
@@ -173,9 +160,7 @@ export const initialLayerState = {
       height: 1080,
 
       layers: [],
-
     },
-
   ],
 
   activeArtboardId: 'default',
@@ -185,180 +170,105 @@ export const initialLayerState = {
   clipboardLayer: null,
 
   editingPathId: null,
-
 };
 
-
-
 export const createBaseLayerSlice: StateCreator<StoreState, [], [], Partial<LayerSlice>> = (set, _get) => ({
-
   ...initialLayerState,
 
-
-
   setArtboards: (artboards) => {
-
     set({ artboards });
-
   },
 
   setActiveArtboardId: (id) =>
-
     set((state) => {
-
       if (state.activeArtboardId === id) {
-
         return { activeArtboardId: id };
-
       }
 
       return { activeArtboardId: id, selectedLayerIds: [] };
-
     }),
 
-
-
   updateArtboard: (id, partial) =>
-
     set((state) => ({
-
       artboards: state.artboards.map((a: Artboard) => (a.id === id ? { ...a, ...partial } : a)),
-
     })),
 
-
-
   setLayers: (layersOrFn) =>
-
     set((state) => {
-
       const artboard = state.artboards.find((a: Artboard) => a.id === state.activeArtboardId);
 
       if (!artboard) {
-
         return {};
-
       }
 
       const newLayers = typeof layersOrFn === 'function' ? layersOrFn(artboard.layers) : layersOrFn;
 
       return {
-
         artboards: state.artboards.map((a: Artboard) =>
-
           a.id === state.activeArtboardId ? { ...a, layers: newLayers } : a
-
         ),
-
       };
-
     }),
 
-
-
   updateLayers: (updates) =>
-
     set((state) => {
-
       const artboard = state.artboards.find((a: Artboard) => a.id === state.activeArtboardId);
 
       if (!artboard) {
-
         return {};
-
       }
 
-
-
       const rawLayers = artboard.layers.map((l: Layer) => {
-
         if (updates[l.id]) {
-
           return { ...l, ...updates[l.id], dirty: true } as Layer;
-
         }
 
         return l;
-
       });
 
       const newLayers = applyAutoLayout(rawLayers);
 
-
-
       return {
-
         artboards: state.artboards.map((a: Artboard) =>
-
           a.id === state.activeArtboardId ? { ...a, layers: newLayers } : a
-
         ),
-
       };
-
     }),
 
-
-
   applyLayerPatches: (patches) =>
-
     set((state) => {
-
       if (!Array.isArray(patches) || patches.length === 0) {
-
         return {};
-
       }
 
       const patchMap = new Map(patches.map((p) => [String(p.id), p.changes]));
 
-
-
       return {
-
         artboards: state.artboards.map((artboard: Artboard) => {
-
           let hasChanges = false;
 
           const updated = artboard.layers.map((layer: Layer) => {
-
             const changes = patchMap.get(layer.id);
 
             if (changes) {
-
               hasChanges = true;
 
               return { ...layer, ...changes, dirty: true } as Layer;
-
             }
 
             return layer;
-
           });
 
-
-
           if (!hasChanges) {
-
             return artboard;
-
           }
 
-
-
           return {
-
             ...artboard,
 
             layers: applyAutoLayout(updated),
-
           };
-
         }),
-
       };
-
     }),
-
 });
-

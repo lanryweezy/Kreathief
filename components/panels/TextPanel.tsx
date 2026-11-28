@@ -4,7 +4,7 @@ import * as opentype from 'opentype.js';
 import { Icons, FONT_FAMILIES, FONT_CATEGORIES } from '../../constants';
 import { TextLayer } from '../../types';
 import * as geminiService from '../../services/geminiService';
-import { loadFont, registerCustomFont } from '../../services/FontLoader';
+import { loadFont, registerCustomFont, getVariableFontAxisSpecs } from '../../services/FontLoader';
 import { useStore } from '../../store/useStore';
 import { log } from '../../utils/log';
 import { getAIErrorMessage } from '../../utils/errorMessages';
@@ -341,6 +341,62 @@ export const TextPanel: React.FC = () => {
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Live Variable Font Axes */}
+            <div
+              data-testid="variable-font-axes"
+              className="mb-4 p-3 rounded-xl bg-surface-dark-2 border border-white/5 space-y-2.5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Variable Axes</span>
+                {selectedTextLayer.variableAxes && (
+                  <button
+                    type="button"
+                    onClick={() => updateLayer(selectedTextLayer.id, { variableAxes: undefined, fontWeight: '400' })}
+                    className="text-[10px] font-semibold text-gray-400 hover:text-white transition-colors"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+              {getVariableFontAxisSpecs(selectedTextLayer.fontFamily).map((axis) => {
+                const rawVal =
+                  selectedTextLayer.variableAxes?.[axis.tag] ??
+                  (axis.tag === 'wght'
+                    ? parseInt(selectedTextLayer.fontWeight || '400', 10) || axis.defaultValue
+                    : axis.defaultValue);
+                return (
+                  <div key={axis.tag} className="space-y-1">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="text-gray-300 font-medium">
+                        {axis.label} <span className="font-mono text-gray-500 uppercase">({axis.tag})</span>
+                      </span>
+                      <span className="font-mono text-gray-300">{rawVal}</span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label={`Variable font axis ${axis.label}`}
+                      min={axis.min}
+                      max={axis.max}
+                      step={axis.step}
+                      value={rawVal}
+                      onChange={(e) => {
+                        const nextVal = parseFloat(e.target.value);
+                        const nextAxes = {
+                          ...(selectedTextLayer.variableAxes || {}),
+                          [axis.tag]: nextVal,
+                        };
+                        updateLayer(selectedTextLayer.id, {
+                          variableAxes: nextAxes,
+                          ...(axis.tag === 'wght' ? { fontWeight: String(Math.round(nextVal)) } : {}),
+                        });
+                      }}
+                      className="w-full accent-brand-500 h-1.5 cursor-pointer"
+                    />
+                  </div>
+                );
+              })}
             </div>
           </>
         )}

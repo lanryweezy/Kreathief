@@ -10,6 +10,9 @@ import { SmartSuggestion } from '../../hooks/useSmartInteraction';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { CropOverlay } from './CropOverlay';
 import { useBitmapCache } from '../../hooks/canvas/useBitmapCache';
+import { Icons } from '../../constants';
+import { MaskPanCropOverlay } from './MaskPanCropOverlay';
+import { auditArtboardCmykGamut } from '../../utils/cmykSoftProof';
 
 const noop = () => {};
 
@@ -68,6 +71,8 @@ interface CanvasRendererProps {
 
 interface ArtboardItemProps {
   artboard: Artboard;
+  artboardIndex: number;
+  totalArtboards: number;
   activeArtboardId: string | null;
   canvasBackgroundColor: string;
   canvasFilters: CanvasFilters;
@@ -118,6 +123,8 @@ interface ArtboardItemProps {
 const ArtboardItem = React.memo(
   ({
     artboard,
+    artboardIndex,
+    totalArtboards,
     activeArtboardId,
     canvasBackgroundColor,
     canvasFilters,
@@ -166,6 +173,10 @@ const ArtboardItem = React.memo(
   }: ArtboardItemProps) => {
     const isExporting = useStore((state) => state.isExporting);
     const hoveredMaskBoundary = useStore((state) => state.hoveredMaskBoundary);
+    const cmykSoftProof = useStore((state) => state.cmykSoftProof);
+    const maskCropLayerId = useStore((state) => state.maskCropLayerId);
+    const duplicateArtboard = useStore((state) => state.duplicateArtboard);
+    const deleteArtboard = useStore((state) => state.deleteArtboard);
     const croppingLayer = useStore((state) => {
       if (!state.isCropMode || !state.croppingLayerId) {
         return null;
@@ -173,6 +184,29 @@ const ArtboardItem = React.memo(
       const found = artboard.layers.find((l) => l.id === state.croppingLayerId);
       return found && found.type === 'image' ? found : null;
     });
+    const maskCropLayer = React.useMemo(() => {
+      if (!maskCropLayerId) {
+        return null;
+      }
+      return artboard.layers.find((l) => l.id === maskCropLayerId) || null;
+    }, [artboard.layers, maskCropLayerId]);
+    const gamutLayerWarnings = React.useMemo(() => {
+      if (!cmykSoftProof || isExporting) {
+        return [];
+      }
+      const report = auditArtboardCmykGamut(artboard, canvasBackgroundColor);
+      const byLayer = new Map<string, (typeof report.findings)[number]>();
+      for (const f of report.findings) {
+        if (f.property === 'background') {
+          continue;
+        }
+        const prev = byLayer.get(f.layerId);
+        if (!prev || (f.severity === 'critical' && prev.severity !== 'critical')) {
+          byLayer.set(f.layerId, f);
+        }
+      }
+      return Array.from(byLayer.values());
+    }, [cmykSoftProof, isExporting, artboard, canvasBackgroundColor]);
 
     const { cachedUrl, cachedLayerIds } = useBitmapCache(artboard.layers, selectedLayerIds, zoom, isInteracting);
 
@@ -253,16 +287,43 @@ const ArtboardItem = React.memo(
         {/* Artboard Header */}
         <div className="absolute -top-10 left-0 flex items-center gap-3 pointer-events-auto">
           <div className="flex flex-col">
-            <span className="text-[10px] font-black text-white uppercase tracking-widest whitespace-nowrap bg-surface-dark-3 px-2 py-1 rounded-t-lg border-x border-t border-white/10 flex items-center gap-2">
-              {String(artboard.name || 'Untitled')}
+            <span className="text-[10px] font-black text-white uppercase tracking-widest whitespace-nowrap bg-surface-dark-3 px-2 py-1 rounded-t-lg border-x border-t border-white/10 flex items-center gap-1.5">
+              <span className="text-gray-400 font-mono">{String(artboardIndex + 1).padStart(2, '0')}</span>
+              <span>{String(artboard.name || 'Untitled')}</span>
               <button
                 onClick={handleAddArtboardClick}
                 className="w-3.5 h-3.5 flex items-center justify-center bg-green-500/20 text-green-400 border border-green-500/30 rounded hover:bg-green-500 hover:text-white transition-all cursor-pointer"
-                title="Add Canvas"
+                title="Add Page"
                 type="button"
               >
                 +
               </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  duplicateArtboard(artboard.id);
+                }}
+                data-testid={`duplicate-artboard-${artboard.id}`}
+                className="w-3.5 h-3.5 flex items-center justify-center bg-white/5 text-gray-300 border border-white/15 rounded hover:bg-brand-500 hover:text-white hover:border-brand-400 transition-all cursor-pointer"
+                title="Duplicate Page"
+                type="button"
+              >
+                <Icons.Copy className="w-2.5 h-2.5" />
+              </button>
+              {totalArtboards > 1 && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deleteArtboard(artboard.id);
+                  }}
+                  data-testid={`delete-artboard-${artboard.id}`}
+                  className="w-3.5 h-3.5 flex items-center justify-center bg-white/5 text-gray-400 border border-white/15 rounded hover:bg-rose-500 hover:text-white hover:border-rose-400 transition-all cursor-pointer"
+                  title="Delete Page"
+                  type="button"
+                >
+                  <Icons.Trash className="w-2.5 h-2.5" />
+                </button>
+              )}
             </span>
             <span className="text-[9px] font-bold text-gray-500 bg-black/40 px-2 py-0.5 rounded-b-lg border-x border-b border-white/5">
               {artboard.width} × {artboard.height}
@@ -285,7 +346,15 @@ const ArtboardItem = React.memo(
             width: artboard.width,
             height: artboard.height,
             backgroundColor: artboard.backgroundColor || canvasBackgroundColor,
-            filter: activeArtboardId === artboard.id ? buildFilterString(canvasFilters) : 'none',
+            filter: (() => {
+              const baseFilter = activeArtboardId === artboard.id ? buildFilterString(canvasFilters) : 'none';
+              if (!cmykSoftProof || isExporting) {
+                return baseFilter;
+              }
+              return !baseFilter || baseFilter === 'none'
+                ? 'url(#cmyk-soft-proof-filter)'
+                : `${baseFilter} url(#cmyk-soft-proof-filter)`;
+            })(),
             opacity: activeArtboardId === artboard.id ? canvasFilters.opacity : 1,
           }}
         >
@@ -461,6 +530,49 @@ const ArtboardItem = React.memo(
 
         {/* Crop mode overlay (outside overflow-hidden so controls stay visible) */}
         {croppingLayer && <CropOverlay layer={croppingLayer as any} zoom={zoom} />}
+
+        {/* CMYK out-of-gamut bounding overlays */}
+        {cmykSoftProof &&
+          !isExporting &&
+          gamutLayerWarnings.map((finding) => {
+            const flaggedLayer = artboard.layers.find((l) => l.id === finding.layerId);
+            if (!flaggedLayer || flaggedLayer.visible === false) {
+              return null;
+            }
+            const isCritical = finding.severity === 'critical';
+            return (
+              <div
+                key={`${finding.layerId}-${finding.property}`}
+                data-testid="cmyk-gamut-overlay"
+                title={`${finding.reason} (Safe: ${finding.safeHex})`}
+                className={`absolute pointer-events-none z-[135] border-2 border-dashed rounded-sm ${
+                  isCritical ? 'border-rose-400 bg-rose-500/10' : 'border-amber-400 bg-amber-500/10'
+                }`}
+                style={{
+                  left: flaggedLayer.x,
+                  top: flaggedLayer.y,
+                  width: flaggedLayer.width || 60,
+                  height: flaggedLayer.height || 30,
+                  transform: flaggedLayer.rotation ? `rotate(${flaggedLayer.rotation}deg)` : undefined,
+                }}
+              >
+                <span
+                  className={`absolute -top-5 left-0 px-1.5 py-0.5 rounded text-[9px] font-bold whitespace-nowrap shadow ${
+                    isCritical ? 'bg-rose-500 text-white' : 'bg-amber-400 text-gray-950'
+                  }`}
+                  style={{
+                    transform: `scale(${1 / Math.max(zoom, 0.25)})`,
+                    transformOrigin: 'bottom left',
+                  }}
+                >
+                  CMYK Gamut ({finding.hex} -&gt; {finding.safeHex})
+                </span>
+              </div>
+            );
+          })}
+
+        {/* Interactive photo pan & zoom inside clipped mask */}
+        {maskCropLayer && <MaskPanCropOverlay layer={maskCropLayer as any} zoom={zoom} />}
       </div>
     );
   }
@@ -522,10 +634,27 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(
     return (
       <>
         <ArtisticFilters />
-        {artboards.map((artboard) => (
+        <svg width="0" height="0" className="absolute pointer-events-none" aria-hidden="true">
+          <defs>
+            <filter id="cmyk-soft-proof-filter" colorInterpolationFilters="sRGB">
+              <feColorMatrix
+                type="matrix"
+                values="
+                  0.88 0.08 0.02 0 0.02
+                  0.04 0.89 0.05 0 0.015
+                  0.02 0.09 0.78 0 0.01
+                  0    0    0    1 0
+                "
+              />
+            </filter>
+          </defs>
+        </svg>
+        {artboards.map((artboard, idx) => (
           <ArtboardItem
             key={artboard.id}
             artboard={artboard}
+            artboardIndex={idx}
+            totalArtboards={artboards.length}
             activeArtboardId={activeArtboardId}
             canvasBackgroundColor={canvasBackgroundColor}
             canvasFilters={canvasFilters}

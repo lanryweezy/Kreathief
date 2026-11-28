@@ -1,0 +1,104 @@
+import React, { useMemo } from 'react';
+import { Artboard } from '../../types';
+import { Icons } from '../../constants';
+import { useStore } from '../../store/useStore';
+import { auditArtboardCmykGamut, buildCmykSafeLayerPatches } from '../../utils/cmykSoftProof';
+
+interface CmykSoftProofBannerProps {
+  artboard: Artboard | undefined;
+  canvasBackgroundColor: string;
+}
+
+export const CmykSoftProofBanner: React.FC<CmykSoftProofBannerProps> = React.memo(
+  ({ artboard, canvasBackgroundColor }) => {
+    const cmykSoftProof = useStore((s) => s.cmykSoftProof);
+
+    const report = useMemo(
+      () => (cmykSoftProof ? auditArtboardCmykGamut(artboard, canvasBackgroundColor) : null),
+      [cmykSoftProof, artboard, canvasBackgroundColor]
+    );
+
+    if (!cmykSoftProof || !report) {
+      return null;
+    }
+
+    const totalFindings = report.findings.length;
+    const bgFinding = report.findings.find((f) => f.property === 'background');
+    const layerPatches = artboard ? buildCmykSafeLayerPatches(report, artboard.layers || []) : [];
+    const fixableCount = layerPatches.length + (bgFinding ? 1 : 0);
+
+    const handleSnapAll = () => {
+      if (fixableCount === 0) {
+        return;
+      }
+      const st = useStore.getState();
+      st.saveToHistory?.();
+      if (layerPatches.length > 0) {
+        st.applyLayerPatches?.(layerPatches);
+      }
+      if (bgFinding && artboard) {
+        st.updateArtboard?.(artboard.id, { backgroundColor: bgFinding.safeHex });
+        if (st.activeArtboardId === artboard.id) {
+          st.setCanvasBackgroundColor?.(bgFinding.safeHex);
+        }
+      }
+      st.addToast?.(`Snapped ${fixableCount} element(s) into printable CMYK gamut.`, 'success');
+    };
+
+    const handleOpenPrintExport = () => {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('open-export-modal'));
+      }
+    };
+
+    return (
+      <div
+        data-testid="cmyk-soft-proof-banner"
+        className="absolute top-3 left-1/2 -translate-x-1/2 z-[95] max-w-[calc(100vw-24px)] flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#10111a]/95 backdrop-blur-xl border border-amber-400/35 shadow-2xl text-xs"
+      >
+        <div className="flex items-center gap-2">
+          <span
+            className={`w-2 h-2 rounded-full ${totalFindings === 0 ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`}
+          />
+          <span className="font-bold text-white uppercase tracking-wider text-[10px]">FOGRA39 CMYK Soft-Proof</span>
+        </div>
+
+        <span className={`text-[11px] font-medium ${totalFindings === 0 ? 'text-emerald-300' : 'text-amber-200'}`}>
+          {totalFindings === 0
+            ? 'All layer colors are within print gamut'
+            : `${totalFindings} out-of-gamut / high-TAC color${totalFindings === 1 ? '' : 's'} detected`}
+        </span>
+
+        {fixableCount > 0 && (
+          <button
+            type="button"
+            onClick={handleSnapAll}
+            data-testid="snap-all-cmyk-safe"
+            className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-[10px] transition-colors"
+          >
+            Snap All to CMYK Safe ({fixableCount})
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={handleOpenPrintExport}
+          className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-gray-100 font-semibold text-[10px] transition-colors"
+        >
+          Export 300 DPI CMYK
+        </button>
+
+        <button
+          type="button"
+          onClick={() => useStore.getState().setCmykSoftProof(false)}
+          aria-label="Close CMYK soft-proofing"
+          className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+        >
+          <Icons.X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    );
+  }
+);
+
+CmykSoftProofBanner.displayName = 'CmykSoftProofBanner';

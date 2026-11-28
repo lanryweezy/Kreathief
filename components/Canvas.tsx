@@ -1,7 +1,7 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
-import { TextLayer, ShapeLayer, ImageLayer, Layer, AnimationSettings } from '../types';
+import { Artboard, TextLayer, ShapeLayer, ImageLayer, Layer, AnimationSettings } from '../types';
 import { ANIMATION_STYLES } from './canvas/CanvasConstants';
 import { ErrorBoundary } from './ErrorBoundary';
 import { applySmartQuotes } from '../utils/textRendering';
@@ -12,6 +12,9 @@ import { useCanvasInteractions } from './canvas/useCanvasInteractions';
 import { CanvasRenderer } from './canvas/CanvasRenderer';
 import { CanvasControls } from './canvas/CanvasControls';
 import { CanvasGuides } from './canvas/CanvasGuides';
+import { ArtboardWorkspaceBar } from './canvas/ArtboardWorkspaceBar';
+import { CmykSoftProofBanner } from './canvas/CmykSoftProofBanner';
+import { computeDistanceGuides, getUnionBoundingBox } from '../utils/distanceGuides';
 import { SelectionMarquee } from './canvas/SelectionMarquee';
 import { Rulers } from './Rulers';
 import { GoldenRatioOverlay } from './GoldenRatioOverlay';
@@ -429,6 +432,119 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     allLayers,
     selectedLayerIds
   );
+
+  const [isAltPressed, setIsAltPressed] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') {
+        setIsAltPressed(true);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') {
+        setIsAltPressed(false);
+      }
+    };
+    const onBlur = () => setIsAltPressed(false);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+
+  const distanceGuides = useMemo(() => {
+    const isDraggingLayers = Object.keys(interactionPreviewUpdates || {}).length > 0;
+    if ((!isDraggingLayers && !isAltPressed) || selectedLayerIds.length === 0 || !activeArtboard) {
+      return [];
+    }
+    const activeIds = new Set(activeArtboardLayers.map((l) => l.id));
+    const effectiveSelected = selectedLayers
+      .filter((l) => activeIds.has(l.id))
+      .map((l) => ({
+        ...l,
+        ...(interactionPreviewUpdates?.[l.id] || {}),
+      }));
+    const selectionRect = getUnionBoundingBox(effectiveSelected);
+    if (!selectionRect) {
+      return [];
+    }
+
+    let hoveredTarget: { x: number; y: number; width: number; height: number } | null = null;
+    if (isAltPressed && !isDraggingLayers && hoveredLayerId && !selectedLayerIds.includes(hoveredLayerId)) {
+      const hoveredLayer = activeArtboardLayers.find((l) => l.id === hoveredLayerId);
+      if (hoveredLayer && hoveredLayer.visible !== false) {
+        hoveredTarget = {
+          x: hoveredLayer.x,
+          y: hoveredLayer.y,
+          width: hoveredLayer.width || 0,
+          height: hoveredLayer.height || 0,
+        };
+      }
+    }
+
+    return computeDistanceGuides(
+      selectionRect,
+      hoveredTarget,
+      { width: activeArtboard.width, height: activeArtboard.height },
+      activeArtboardLayers,
+      selectedLayerIds
+    );
+  }, [
+    interactionPreviewUpdates,
+    isAltPressed,
+    selectedLayerIds,
+    activeArtboard,
+    activeArtboardLayers,
+    selectedLayers,
+    hoveredLayerId,
+  ]);
+
+  const handleFocusArtboard = useCallback(
+    (board: Artboard) => {
+      const vw = viewportRef.current?.clientWidth || viewportSize.width || window.innerWidth;
+      const vh = viewportRef.current?.clientHeight || viewportSize.height || window.innerHeight;
+      const z = zoom || 1;
+      useStore.getState().setPanOffset({
+        x: vw / 2 - (board.x + board.width / 2) * z,
+        y: vh / 2 - (board.y + board.height / 2) * z,
+      });
+    },
+    [viewportRef, viewportSize.width, viewportSize.height, zoom]
+  );
+
+  const handleFitAllArtboards = useCallback(() => {
+    const currentBoards = useStore.getState().artboards || [];
+    if (currentBoards.length === 0) {
+      return;
+    }
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const ab of currentBoards) {
+      minX = Math.min(minX, ab.x);
+      minY = Math.min(minY, ab.y);
+      maxX = Math.max(maxX, ab.x + ab.width);
+      maxY = Math.max(maxY, ab.y + ab.height);
+    }
+    const totalW = Math.max(1, maxX - minX);
+    const totalH = Math.max(1, maxY - minY);
+    const vw = viewportRef.current?.clientWidth || viewportSize.width || window.innerWidth;
+    const vh = viewportRef.current?.clientHeight || viewportSize.height || window.innerHeight;
+    const fitZoom = Math.max(0.08, Math.min(1, Math.min((vw - 96) / totalW, (vh - 140) / totalH)));
+    const centerX = minX + totalW / 2;
+    const centerY = minY + totalH / 2;
+    onZoomChange(fitZoom);
+    useStore.getState().setPanOffset({
+      x: vw / 2 - centerX * fitZoom,
+      y: vh / 2 - centerY * fitZoom,
+    });
+  }, [viewportRef, viewportSize.width, viewportSize.height, onZoomChange]);
 
   // NOTE: pointInBox from geometry/bounding could replace DOM-event-based hit-testing
   // in handleMouseDownLayer for coordinate-based selection (e.g. for canvas-rendered layers).
@@ -855,38 +971,58 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     [props.onFileUpload, panOffset, zoom, activeArtboard, artboards, activeArtboardId, setActiveArtboardId]
   );
 
-  const handleDropShape = useCallback((e: React.DragEvent, layerId: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const files = Array.from(e.dataTransfer.files || []).filter((f) => f.type.startsWith('image/'));
-    if (files.length > 0) {
-      const file = files[0];
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const src = ev.target?.result as string;
-        if (src) {
-          useStore.getState().saveToHistory();
-          useStore.getState().updateLayer(layerId, {
-            imageFill: { src, fit: 'cover' },
-            backgroundImage: src,
-            color: 'transparent',
-          } as any);
-        }
-      };
-      reader.readAsDataURL(file);
-      return;
-    }
-
-    const url = e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text/uri-list');
-    if (url && (url.startsWith('http') || url.startsWith('data:') || url.startsWith('blob:'))) {
-      useStore.getState().saveToHistory();
-      useStore.getState().updateLayer(layerId, {
-        imageFill: { src: url, fit: 'cover' },
-        backgroundImage: url,
+  const applyClippedPhotoToLayer = useCallback((layerId: string, src: string) => {
+    const st = useStore.getState();
+    const targetLayer = st.artboards.flatMap((ab) => ab.layers || []).find((l) => l.id === layerId);
+    st.saveToHistory?.();
+    if (targetLayer?.type === 'text') {
+      st.updateLayer(layerId, {
+        textTextureUrl: src,
+        imageFill: {
+          src,
+          fit: 'cover',
+          offsetX: 0,
+          offsetY: 0,
+          scale: 1,
+          opacity: 1,
+        },
+      } as any);
+      st.addToast?.('Photo clipped to text letterforms! Alt+Double-Click or click Pan Mask to adjust.', 'success');
+    } else {
+      st.updateLayer(layerId, {
+        imageFill: { src, fit: 'cover', offsetX: 0, offsetY: 0, scale: 1, opacity: 1 },
+        backgroundImage: src,
         color: 'transparent',
       } as any);
+      st.addToast?.('Photo clipped into shape! Double-click to pan or zoom.', 'success');
     }
   }, []);
+
+  const handleDropShape = useCallback(
+    (e: React.DragEvent, layerId: string) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const files = Array.from(e.dataTransfer.files || []).filter((f) => f.type.startsWith('image/'));
+      if (files.length > 0) {
+        const file = files[0];
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const src = ev.target?.result as string;
+          if (src) {
+            applyClippedPhotoToLayer(layerId, src);
+          }
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+
+      const url = e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text/uri-list');
+      if (url && (url.startsWith('http') || url.startsWith('data:') || url.startsWith('blob:'))) {
+        applyClippedPhotoToLayer(layerId, url);
+      }
+    },
+    [applyClippedPhotoToLayer]
+  );
 
   const canvasContextValue = useMemo<CanvasContextValue>(
     () => ({
@@ -1099,6 +1235,9 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
 
               <CanvasGuides
                 snapLines={snapLines}
+                distanceGuides={distanceGuides}
+                artboardOffset={{ x: activeArtboard?.x || 0, y: activeArtboard?.y || 0 }}
+                zoom={zoom}
                 guides={guides}
                 artboardWidth={activeArtboard?.width || canvasSize.width}
                 artboardHeight={activeArtboard?.height || canvasSize.height}
@@ -1150,6 +1289,14 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
             />
           </div>
         )}
+        <CmykSoftProofBanner artboard={activeArtboard} canvasBackgroundColor={canvasBackgroundColor} />
+        <ArtboardWorkspaceBar
+          artboards={artboards}
+          activeArtboardId={activeArtboardId}
+          onFocusArtboard={handleFocusArtboard}
+          onFitAllArtboards={handleFitAllArtboards}
+        />
+
         {/* Centralized stable SVG filters */}
         <BrushFilters />
       </div>

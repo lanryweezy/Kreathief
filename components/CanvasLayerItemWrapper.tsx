@@ -6,7 +6,13 @@ import { log } from '../utils/log';
 
 import React, { useMemo } from 'react';
 import { Layer, TextLayer, ShapeLayer, ImageLayer, AnimationSettings } from '../types';
-import { ImageLayerItem, ShapeLayerItem, TextLayerItem, AdjustmentLayerItem, GroupLayerItem } from './canvas/LayerItems';
+import {
+  ImageLayerItem,
+  ShapeLayerItem,
+  TextLayerItem,
+  AdjustmentLayerItem,
+  GroupLayerItem,
+} from './canvas/LayerItems';
 import { useLayerMask, useProcessedImage } from '../hooks/useLayerWorker';
 import { Icons } from '../constants';
 
@@ -187,6 +193,7 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
             ref={(el) => setLayerRef(l.id, el)}
             layer={l as TextLayer}
             {...commonProps}
+            onDrop={handleDropShape}
             onDoubleClick={handleTextDoubleClick as any}
             isEditing={editingTextId === l.id}
             textEditRef={textEditRef}
@@ -201,11 +208,7 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
 
       if (l.type === 'group') {
         return (
-          <GroupLayerItem
-            ref={(el) => setLayerRef(l.id, el)}
-            layer={l}
-            {...commonProps}
-          >
+          <GroupLayerItem ref={(el) => setLayerRef(l.id, el)} layer={l} {...commonProps}>
             {props.children}
           </GroupLayerItem>
         );
