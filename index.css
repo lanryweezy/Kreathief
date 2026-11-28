@@ -4,32 +4,35 @@
 
 /* ===== Base Styles & Canonical Design Tokens ===== */
 :root {
-  /* Brand & Single Primary Accent */
-  --brand-400: #a78bfa;
+  /* Brand & Creative Intelligence Accents */
+  --brand-400: #b49aff;
   --brand-500: #8b5cf6;
   --brand-600: #7c3aed;
+  --brand-highlight: #b49aff;
   --ultra-indigo: #8b5cf6;
-  --cosmic-cyan: #00c4cc;
-  --cyber-pink: #e8909c;
+  --creative-cyan: #22d3ee;
+  --creative-pink: #f08aa8;
+  --cosmic-cyan: var(--creative-cyan);
+  --cyber-pink: var(--creative-pink);
 
-  /* Surfaces (Precision Dark Studio default) */
-  --surface-0: #0b0c10;
+  /* Surfaces (Direction E: Neutral Obsidian Studio) */
+  --surface-0: #090a0f;
   --surface-1: #111218;
-  --surface-2: #161822;
-  --surface-3: #1d202b;
-  --surface-4: #242836;
-  --surface-5: #2d3242;
+  --surface-2: #191b25;
+  --surface-3: #222431;
+  --surface-4: #2a2d3d;
+  --surface-5: #34384b;
   --deep-space: var(--surface-0);
   --matte-black: var(--surface-1);
   --surface-warm: var(--surface-2);
   --surface-elevated: var(--surface-3);
 
   /* Content Hierarchy */
-  --content-primary: #f5f6fa;
-  --content-secondary: #a1a7b8;
-  --content-tertiary: #737a8c;
-  --content-muted: #555c6e;
-  --content-disabled: #3e4454;
+  --content-primary: #f5f5f7;
+  --content-secondary: #a1a1aa;
+  --content-tertiary: #71717a;
+  --content-muted: #52525b;
+  --content-disabled: #3f3f46;
 
   /* Hairline Borders & Glass */
   --border-subtle: rgba(255, 255, 255, 0.06);

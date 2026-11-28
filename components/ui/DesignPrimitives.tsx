@@ -25,7 +25,15 @@ export const StudioCard: React.FC<StudioCardProps> = ({
   </div>
 );
 
-export type StudioBadgeTone = 'neutral' | 'brand' | 'success' | 'warning' | 'error' | 'info';
+export type StudioBadgeTone =
+  | 'neutral'
+  | 'brand'
+  | 'creative-cyan'
+  | 'creative-pink'
+  | 'success'
+  | 'warning'
+  | 'error'
+  | 'info';
 
 interface StudioBadgeProps {
   children: React.ReactNode;
@@ -35,7 +43,9 @@ interface StudioBadgeProps {
 
 const BADGE_TONES: Record<StudioBadgeTone, string> = {
   neutral: 'bg-surface-dark-3 text-content-secondary border-hairline',
-  brand: 'bg-brand-500/15 text-brand-300 border-brand-500/30',
+  brand: 'bg-brand-500/15 text-brand-400 border-brand-500/30',
+  'creative-cyan': 'bg-creative-cyan/10 text-creative-cyan border-creative-cyan/30',
+  'creative-pink': 'bg-creative-pink/10 text-creative-pink border-creative-pink/30',
   success: 'bg-success/15 text-success-light border-success/30',
   warning: 'bg-warning/15 text-warning-light border-warning/30',
   error: 'bg-error/15 text-error-light border-error/30',

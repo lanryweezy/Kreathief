@@ -9,15 +9,15 @@
 // workspace → panel → card → hover → active
 
 export const surface = {
-  0: '#0b0c10', // App background
-  1: '#111218', // Primary workspace
-  2: '#161822', // Panels
-  3: '#1d202b', // Cards
-  4: '#242836', // Elevated cards / hover
-  5: '#2d3242', // Active
-  6: '#363c50', // Strong active
-  7: '#434a61', // High contrast
-  8: '#555c6e', // Muted surface
+  0: '#090a0f', // Deep background
+  1: '#111218', // Primary surface
+  2: '#191b25', // Secondary surface
+  3: '#222431', // Floating surface
+  4: '#2a2d3d', // Hover
+  5: '#34384b', // Active
+  6: '#3f445c', // Strong active
+  7: '#4c526e', // High contrast
+  8: '#52525b', // Muted surface
   9: '#FFFFFF', // Inverted
 } as const;
 
@@ -25,12 +25,23 @@ export const surface = {
 // Text hierarchy. Never use opacity for text — always explicit tokens.
 
 export const content = {
-  primary: '#f5f6fa',
-  secondary: '#a1a7b8',
-  tertiary: '#737a8c',
-  muted: '#555c6e',
-  disabled: '#3e4454',
-  inverse: '#0b0c10',
+  primary: '#f5f5f7',
+  secondary: '#a1a1aa',
+  tertiary: '#71717a',
+  muted: '#52525b',
+  disabled: '#3f3f46',
+  inverse: '#090a0f',
+} as const;
+
+export const brand = {
+  primary: '#8b5cf6',
+  fill: '#7c3aed',
+  highlight: '#b49aff',
+} as const;
+
+export const creative = {
+  cyan: '#22d3ee',
+  pink: '#f08aa8',
 } as const;
 
 // ── Border Tokens ──────────────────────────────────────────────
