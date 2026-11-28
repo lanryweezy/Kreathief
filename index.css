@@ -22,6 +22,12 @@
   --surface-3: #222431;
   --surface-4: #2a2d3d;
   --surface-5: #34384b;
+  --surface-0-rgb: 9 10 15;
+  --surface-1-rgb: 17 18 24;
+  --surface-2-rgb: 25 27 37;
+  --surface-3-rgb: 34 36 49;
+  --surface-4-rgb: 42 45 61;
+  --surface-5-rgb: 52 56 75;
   --deep-space: var(--surface-0);
   --matte-black: var(--surface-1);
   --surface-warm: var(--surface-2);
