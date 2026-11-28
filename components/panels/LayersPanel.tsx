@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { ArrangePanel } from './ArrangePanel';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { PanelHeader } from './PanelHeader';
+import { isLayerSoftLockedByOther } from '../../store/slices/collaborationSlice';
 
 // LayerItem Component Props
 interface LayerItemProps {
@@ -66,6 +67,9 @@ const LayerItem = React.memo(
     const itemRef = useRef<HTMLDivElement>(null);
     const setHoveredLayerId = useStore((s) => s.setHoveredLayerId);
     const isHovered = useStore((s) => s.hoveredLayerId === layer.id);
+    const currentUserId = useStore((s) => s.user?.id);
+    const layerLocks = useStore((s) => s.layerLocks);
+    const remoteLock = isLayerSoftLockedByOther(layerLocks, layer.id, currentUserId);
     const [dragOver, setDragOver] = useState<'top' | 'bottom' | null>(null);
     const [isRenaming, setIsRenaming] = useState(false);
     const [renameText, setRenameText] = useState(layer.name || '');
@@ -211,15 +215,29 @@ const LayerItem = React.memo(
           </div>
 
           <div className="flex items-center gap-1 opacity-40 group-hover:opacity-100 transition-opacity">
+            {remoteLock && (
+              <span
+                data-testid="layer-remote-lock-badge"
+                className="px-1.5 py-0.5 rounded text-[9px] font-bold text-white flex items-center gap-1 shrink-0"
+                style={{ backgroundColor: remoteLock.color }}
+                title={`Locked by ${remoteLock.userName} (${remoteLock.action})`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                {remoteLock.userName}
+              </span>
+            )}
             <button
               data-testid="layer-lock"
-              title={layer.locked ? 'Unlock' : 'Lock'}
+              disabled={Boolean(remoteLock)}
+              title={remoteLock ? `Locked by ${remoteLock.userName}` : layer.locked ? 'Unlock' : 'Lock'}
               aria-label={layer.locked ? 'Unlock layer' : 'Lock layer'}
               onClick={(e) => {
                 e.stopPropagation();
-                onUpdate({ locked: !layer.locked });
+                if (!remoteLock) {
+                  onUpdate({ locked: !layer.locked });
+                }
               }}
-              className="p-1 text-gray-500 hover:text-white"
+              className="p-1 text-gray-500 hover:text-white disabled:opacity-40"
             >
               {layer.locked ? <Icons.Lock className="w-3.5 h-3.5" /> : <Icons.Unlock className="w-3.5 h-3.5" />}
             </button>

@@ -1,5 +1,8 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Layer, ResizeHandle, Artboard } from '../../types';
+import { useStore } from '../../store/useStore';
+import { isLayerSoftLockedByOther } from '../../store/slices/collaborationSlice';
+import { collaborationService } from '../../services/collaborationService';
 
 interface TransformationState {
   type: 'resize' | 'rotate';
@@ -47,6 +50,7 @@ export const useLayerTransformation = ({
   const layersRef = useRef(layers);
   const selectedLayerIdsRef = useRef(selectedLayerIds);
   const zoomRef = useRef(zoom);
+  const activeLockIdsRef = useRef<string[]>([]);
 
   const panOffsetRef = useRef(panOffset);
 
@@ -54,6 +58,14 @@ export const useLayerTransformation = ({
     return () => {
       if (transformRafIdRef.current !== null) {
         cancelAnimationFrame(transformRafIdRef.current);
+      }
+      if (activeLockIdsRef.current.length > 0) {
+        const st = useStore.getState();
+        for (const id of activeLockIdsRef.current) {
+          collaborationService.broadcastLayerUnlock(id);
+          st.releaseLayerLock?.(id, st.user?.id);
+        }
+        activeLockIdsRef.current = [];
       }
     };
   }, []);
@@ -70,6 +82,23 @@ export const useLayerTransformation = ({
 
   const handleResizeStart = useCallback((e: React.MouseEvent, layer: Layer, handle: ResizeHandle) => {
     e.stopPropagation();
+
+    const storeState = useStore.getState();
+    const targetIdsToLock = layer.id === 'group_proxy' ? selectedLayerIdsRef.current : [layer.id];
+    for (const tid of targetIdsToLock) {
+      const lock = isLayerSoftLockedByOther(storeState.layerLocks, tid, storeState.user?.id);
+      if (lock) {
+        storeState.addToast?.(`Locked by ${lock.userName} (${lock.action})`, 'warning');
+        return;
+      }
+    }
+    activeLockIdsRef.current = targetIdsToLock;
+    for (const tid of targetIdsToLock) {
+      const localLock = collaborationService.broadcastLayerLock(tid, 'resizing');
+      if (localLock) {
+        storeState.acquireLayerLock?.(localLock);
+      }
+    }
 
     let initialChildren;
     if (layer.id === 'group_proxy') {
@@ -88,7 +117,9 @@ export const useLayerTransformation = ({
             height: l.height || 0,
             rotation: l.rotation || 0,
           });
-          if (initialChildren.length === selectedSet.size) break;
+          if (initialChildren.length === selectedSet.size) {
+            break;
+          }
         }
       }
     } else if (layer.isGroup) {
@@ -123,6 +154,24 @@ export const useLayerTransformation = ({
 
   const handleRotateStart = useCallback((e: React.MouseEvent, layer: Layer) => {
     e.stopPropagation();
+
+    const storeState = useStore.getState();
+    const targetIdsToLock = layer.id === 'group_proxy' ? selectedLayerIdsRef.current : [layer.id];
+    for (const tid of targetIdsToLock) {
+      const lock = isLayerSoftLockedByOther(storeState.layerLocks, tid, storeState.user?.id);
+      if (lock) {
+        storeState.addToast?.(`Locked by ${lock.userName} (${lock.action})`, 'warning');
+        return;
+      }
+    }
+    activeLockIdsRef.current = targetIdsToLock;
+    for (const tid of targetIdsToLock) {
+      const localLock = collaborationService.broadcastLayerLock(tid, 'resizing');
+      if (localLock) {
+        storeState.acquireLayerLock?.(localLock);
+      }
+    }
+
     const width = layer.width || 0;
     const height = layer.height || 0;
     // Layer coords are artboard-local; add the artboard offset to get world coords
@@ -157,7 +206,9 @@ export const useLayerTransformation = ({
             height: l.height || 0,
             rotation: l.rotation || 0,
           });
-          if (initialChildren.length === selectedSet.size) break;
+          if (initialChildren.length === selectedSet.size) {
+            break;
+          }
         }
       }
     } else if (layer.isGroup) {
@@ -272,11 +323,11 @@ export const useLayerTransformation = ({
             if (handle === 'e' || handle === 'w') {
               const dw = newWidth - initialWidth;
               newCrop.width = newWidth / S;
-              newCrop.x = Math.max(0, oldCrop.x - (dw / S) / 2);
+              newCrop.x = Math.max(0, oldCrop.x - dw / S / 2);
             } else if (handle === 's' || handle === 'n') {
               const dh = newHeight - initialHeight;
               newCrop.height = newHeight / S;
-              newCrop.y = Math.max(0, oldCrop.y - (dh / S) / 2);
+              newCrop.y = Math.max(0, oldCrop.y - dh / S / 2);
             }
           } else {
             if (handle === 'e') {
@@ -432,9 +483,21 @@ export const useLayerTransformation = ({
       cancelAnimationFrame(transformRafIdRef.current);
       transformRafIdRef.current = null;
     }
-    if (Object.keys(transformPreviewRef.current).length > 0) {
-      onUpdateLayers(transformPreviewRef.current);
+    const finalUpdates = { ...transformPreviewRef.current };
+    if (Object.keys(finalUpdates).length > 0) {
+      onUpdateLayers(finalUpdates);
       transformPreviewRef.current = {};
+      for (const [id, data] of Object.entries(finalUpdates)) {
+        collaborationService.broadcastLayerChange({ type: 'update', layerId: id, data });
+      }
+    }
+    if (activeLockIdsRef.current.length > 0) {
+      const st = useStore.getState();
+      for (const lockId of activeLockIdsRef.current) {
+        collaborationService.broadcastLayerUnlock(lockId);
+        st.releaseLayerLock?.(lockId, st.user?.id);
+      }
+      activeLockIdsRef.current = [];
     }
     setTransformState(null);
   }, [onUpdateLayers]);

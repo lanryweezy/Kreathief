@@ -154,6 +154,19 @@ export const useStore = create<StoreState>()((set, get, store) => ({
       uploads: [],
       prompt: '',
       isGenerating: false,
+
+      // Collaboration & Review Slice
+      onlineUsers: [],
+      cursors: {},
+      activeLayerByUser: {},
+      remoteSelections: {},
+      layerLocks: {},
+      reviewComments: [],
+      isCommentPinMode: false,
+      pendingCommentPin: null,
+      activeCommentId: null,
+      activeShareSession: null,
+      reviewApproval: null,
     });
   },
 }));

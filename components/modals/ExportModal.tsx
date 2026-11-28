@@ -18,6 +18,7 @@ import { Button } from '../Button';
 import { Input } from '../Input';
 import { Toggle } from '../Toggle';
 import { StaticLayerRenderer } from '../StaticLayerRenderer';
+import { computeProjectVersionHash, formatShortVersionHash } from '../../utils/reviewUtils';
 
 export type ExportFormatType = 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'psd' | 'mp4' | 'webm';
 
@@ -47,7 +48,16 @@ const EXPORT_PRESETS = [
 ];
 
 export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onGetPngBlob, currentSize }) => {
-  const { addToast, artboards, activeArtboardId, selectedLayerIds, projectTitle, user } = useStore(
+  const {
+    addToast,
+    artboards,
+    activeArtboardId,
+    selectedLayerIds,
+    projectTitle,
+    user,
+    reviewApproval,
+    canvasBackgroundColor,
+  } = useStore(
     useShallow((state) => ({
       addToast: state.addToast,
       artboards: state.artboards,
@@ -55,8 +65,28 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       selectedLayerIds: state.selectedLayerIds,
       projectTitle: state.projectTitle,
       user: state.user,
+      reviewApproval: state.reviewApproval,
+      canvasBackgroundColor: state.canvasBackgroundColor,
     }))
   );
+  const [liveVersionHash, setLiveVersionHash] = useState<string>('');
+  useEffect(() => {
+    let active = true;
+    computeProjectVersionHash({
+      artboards: artboards || [],
+      canvasBackgroundColor: canvasBackgroundColor || '#ffffff',
+      canvasSize: currentSize,
+    })
+      .then((h) => {
+        if (active) {
+          setLiveVersionHash(h);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [artboards, canvasBackgroundColor, currentSize]);
   const [format, setFormatState] = useState<ExportFormatType>(() => {
     try {
       const saved = localStorage.getItem('kreathief_export_format');
@@ -800,6 +830,32 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         <div data-testid="export-modal" className="flex-1 flex flex-col max-h-[85vh] overflow-hidden bg-surface-dark-3">
           <div className="flex-1 overflow-y-auto p-8 sm:p-10 custom-scrollbar">
             <div className="space-y-8">
+              {reviewApproval?.status === 'approved' && (
+                <div
+                  data-testid="export-approval-banner"
+                  className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-3 ${
+                    liveVersionHash && reviewApproval.versionHash && liveVersionHash !== reviewApproval.versionHash
+                      ? 'bg-amber-500/10 border-amber-400/35 text-amber-200'
+                      : 'bg-emerald-500/10 border-emerald-400/35 text-emerald-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {liveVersionHash && reviewApproval.versionHash && liveVersionHash !== reviewApproval.versionHash ? (
+                      <Icons.AlertTriangle className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <Icons.CheckCircle className="w-4 h-4 shrink-0" />
+                    )}
+                    <span className="truncate font-semibold">
+                      {liveVersionHash && reviewApproval.versionHash && liveVersionHash !== reviewApproval.versionHash
+                        ? `Modified after sign-off by ${reviewApproval.clientName}`
+                        : `Client Approved by ${reviewApproval.clientName} (${formatShortVersionHash(reviewApproval.versionHash)})`}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[10px] shrink-0">
+                    {formatShortVersionHash(reviewApproval.versionHash)}
+                  </span>
+                </div>
+              )}
               {/* Format Selection */}
               <div>
                 <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">Format</label>

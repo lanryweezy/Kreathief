@@ -66,6 +66,9 @@ const FeatureLandingPage = React.lazy(() =>
 const CheckoutSuccessPage = React.lazy(() =>
   import('./components/CheckoutSuccessPage').then((m) => ({ default: m.CheckoutSuccessPage }))
 );
+const ShortShareRoute = React.lazy(() =>
+  import('./components/review/ShortShareRoute').then((m) => ({ default: m.ShortShareRoute }))
+);
 
 function ProfileRoute() {
   const { userId } = useParams();
@@ -555,6 +558,22 @@ const App: React.FC = () => {
             element={
               <Suspense fallback={<LoadingFallback />}>
                 <APIPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/r/:slug"
+            element={
+              <Suspense fallback={<EditorSkeleton />}>
+                <ShortShareRoute />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/share/:slug"
+            element={
+              <Suspense fallback={<EditorSkeleton />}>
+                <ShortShareRoute />
               </Suspense>
             }
           />

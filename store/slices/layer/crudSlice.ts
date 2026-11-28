@@ -15,6 +15,7 @@ import { estimateWrappedTextDimensions } from '../../../layout/autoLayout';
 import { DEFAULT_CORNER_RADIUS } from '../../../constants';
 import { buildSceneGraph } from '../../../types/sceneGraph';
 import { duplicateSubtree, collectSubtreeIds } from '../../../utils/sceneGraph';
+import { isLayerSoftLockedByOther } from '../collaborationSlice';
 
 // Constraint-aware layer remap used by Magic Resize (single + all-formats)
 const resizeLayersForSize = (currentArtboard: Artboard, newWidth: number, newHeight: number): Layer[] => {
@@ -646,8 +647,11 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
     }));
   },
 
-  updateLayer: (id, partial) =>
+  updateLayer: (id, partial, options) =>
     set((state) => {
+      if (!options?.remoteUserId && isLayerSoftLockedByOther(state.layerLocks, id, state.user?.id)) {
+        return state;
+      }
       const MAX_SAFE_VAL = 10000;
       const MIN_SAFE_VAL = -10000;
       const sanitizedPartial = { ...partial };
@@ -831,7 +835,11 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
       };
     }),
 
-  deleteLayer: (id) => {
+  deleteLayer: (id, options) => {
+    const currentState = get();
+    if (!options?.remoteUserId && isLayerSoftLockedByOther(currentState.layerLocks, id, currentState.user?.id)) {
+      return;
+    }
     get().saveToHistory?.();
     set((state) => ({
       artboards: state.artboards.map((a: Artboard) => {

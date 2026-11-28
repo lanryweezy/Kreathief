@@ -19,7 +19,11 @@ import { SelectionMarquee } from './canvas/SelectionMarquee';
 import { Rulers } from './Rulers';
 import { GoldenRatioOverlay } from './GoldenRatioOverlay';
 import { SpatialPinOverlay } from './canvas/SpatialPinOverlay';
+import { ReviewCommentPinsOverlay } from './canvas/ReviewCommentPinsOverlay';
+import { CursorOverlay } from './collaboration/CursorOverlay';
 import { resolveSpatialContext } from '../services/spatialContextEngine';
+import { collaborationService } from '../services/collaborationService';
+import { isLayerSoftLockedByOther } from '../store/slices/collaborationSlice';
 import { CanvasProvider, CanvasContextValue } from './canvas/CanvasContext';
 import { useTouchGestures } from '../hooks/useTouchGestures';
 import { useSelectionEngine } from '../hooks/useSelectionEngine';
@@ -124,6 +128,12 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   const setSpatialPinMode = useStore((state) => state.setSpatialPinMode);
   const setSpatialPin = useStore((state) => state.setSpatialPin);
   const clearSpatialPin = useStore((state) => state.clearSpatialPin);
+  const isCommentPinMode = useStore((state) => state.isCommentPinMode);
+  const setCommentPinMode = useStore((state) => state.setCommentPinMode);
+  const setPendingCommentPin = useStore((state) => state.setPendingCommentPin);
+  const setShowReviewPanel = useStore((state) => state.setShowReviewPanel);
+  const onlineUsers = useStore((state) => state.onlineUsers);
+  const activeTextLockIdRef = useRef<string | null>(null);
 
   // Phase 3: Selection engine — wire select/multiSelect/clearSelection into mouse handlers
   const { select, multiSelect, clearSelection, isSelected, marqueeSelect } = useSelectionEngine();
@@ -588,6 +598,17 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     (e: React.MouseEvent, layer: Layer) => {
       if (layer.type === 'text') {
         e.stopPropagation();
+        const st = useStore.getState();
+        const remoteLock = isLayerSoftLockedByOther(st.layerLocks, layer.id, st.user?.id);
+        if (remoteLock) {
+          st.addToast?.(`Locked by ${remoteLock.userName} (${remoteLock.action})`, 'warning');
+          return;
+        }
+        const localLock = collaborationService.broadcastLayerLock(layer.id, 'editing');
+        if (localLock) {
+          st.acquireLayerLock?.(localLock);
+          activeTextLockIdRef.current = layer.id;
+        }
         setEditingTextId(layer.id);
         setTimeout(() => textEditRef.current?.focus(), 0);
         return;
@@ -661,8 +682,15 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
             name: newText.length > 20 ? newText.slice(0, 20) + '…' : newText,
           };
           onUpdateLayers?.({ [editingTextId]: updates });
+          collaborationService.broadcastLayerChange({ type: 'update', layerId: editingTextId, data: updates });
         }
       }
+    }
+    if (activeTextLockIdRef.current) {
+      const st = useStore.getState();
+      collaborationService.broadcastLayerUnlock(activeTextLockIdRef.current);
+      st.releaseLayerLock?.(activeTextLockIdRef.current, st.user?.id);
+      activeTextLockIdRef.current = null;
     }
     setEditingTextId(null);
   }, [editingTextId, allLayers, onUpdateLayers]);
@@ -1063,10 +1091,43 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     ]
   );
 
-  // Escape key handler to dismiss spatial pin or exit spatial pin mode
+  // Broadcast local selection bounds when multiple collaborators are online
+  useEffect(() => {
+    if ((onlineUsers || []).length <= 1) {
+      return;
+    }
+    if (!selectedLayerIds || selectedLayerIds.length === 0 || !activeArtboard) {
+      collaborationService.broadcastSelection(null);
+      return;
+    }
+    const selRect = getUnionBoundingBox(
+      selectedLayers.map((l) => ({
+        x: (activeArtboard.x || 0) + (l.x || 0),
+        y: (activeArtboard.y || 0) + (l.y || 0),
+        width: l.width || 0,
+        height: l.height || 0,
+      }))
+    );
+    if (selRect) {
+      collaborationService.broadcastSelection({
+        x: selRect.x,
+        y: selRect.y,
+        width: selRect.width,
+        height: selRect.height,
+        layerId: selectedLayerIds[0] || null,
+      });
+    }
+  }, [onlineUsers, selectedLayerIds, selectedLayers, activeArtboard]);
+
+  // Escape key handler to dismiss spatial/comment pin or exit pin modes
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (isCommentPinMode) {
+          setCommentPinMode(false);
+        } else {
+          setPendingCommentPin(null);
+        }
         if (isSpatialPinMode) {
           setSpatialPinMode(false);
         } else {
@@ -1076,10 +1137,53 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSpatialPinMode, setSpatialPinMode, clearSpatialPin]);
+  }, [isCommentPinMode, setCommentPinMode, setPendingCommentPin, isSpatialPinMode, setSpatialPinMode, clearSpatialPin]);
+
+  const handleCanvasPointerMove = useCallback(
+    (e: React.PointerEvent) => {
+      if ((onlineUsers || []).length <= 1 || !viewportRef.current) {
+        return;
+      }
+      const rect = viewportRef.current.getBoundingClientRect();
+      const worldX = (e.clientX - rect.left - panOffset.x) / Math.max(zoom, 0.05);
+      const worldY = (e.clientY - rect.top - panOffset.y) / Math.max(zoom, 0.05);
+      collaborationService.broadcastCursor({ x: worldX, y: worldY });
+    },
+    [onlineUsers, panOffset.x, panOffset.y, zoom]
+  );
 
   const handleCanvasPointerDown = useCallback(
     (e: React.PointerEvent) => {
+      if (isCommentPinMode && viewportRef.current && (activeArtboard || artboards[0])) {
+        const rect = viewportRef.current.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+        const worldX = (mouseX - panOffset.x) / zoom;
+        const worldY = (mouseY - panOffset.y) / zoom;
+        const targetBoard =
+          artboards.find(
+            (ab) => worldX >= ab.x && worldX <= ab.x + ab.width && worldY >= ab.y && worldY <= ab.y + ab.height
+          ) ||
+          activeArtboard ||
+          artboards[0];
+        if (targetBoard) {
+          const localX = Math.max(0, Math.min(targetBoard.width, worldX - (targetBoard.x ?? 0)));
+          const localY = Math.max(0, Math.min(targetBoard.height, worldY - (targetBoard.y ?? 0)));
+          const pin = resolveSpatialContext({ x: localX, y: localY }, targetBoard);
+          setPendingCommentPin({
+            x: Math.round(localX),
+            y: Math.round(localY),
+            artboardId: targetBoard.id,
+            layerId: pin.targetLayerId,
+            layerName: pin.targetLayerName,
+          });
+          setCommentPinMode(false);
+          setShowReviewPanel(true);
+          e.stopPropagation();
+          return;
+        }
+      }
+
       if (isSpatialPinMode && activeArtboard && viewportRef.current) {
         const rect = viewportRef.current.getBoundingClientRect();
         const mouseX = e.clientX - rect.left;
@@ -1103,11 +1207,16 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       (handleMouseDownCombined as any)(e);
     },
     [
+      isCommentPinMode,
       isSpatialPinMode,
       activeArtboard,
+      artboards,
       viewportRef,
       panOffset,
       zoom,
+      setPendingCommentPin,
+      setCommentPinMode,
+      setShowReviewPanel,
       setSpatialPin,
       setSpatialPinMode,
       isDrawing,
@@ -1131,17 +1240,19 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
           }}
           className="flex-1 overflow-hidden relative bg-surface-dark-0 touch-none select-none canvas-container"
           style={{
-            cursor: isSpatialPinMode
-              ? 'crosshair'
-              : getCanvasCursor({
-                  isPanning,
-                  isSpacePressed,
-                  isDrawing,
-                  brushType,
-                  brushSize,
-                  zoom,
-                }),
+            cursor:
+              isSpatialPinMode || isCommentPinMode
+                ? 'crosshair'
+                : getCanvasCursor({
+                    isPanning,
+                    isSpacePressed,
+                    isDrawing,
+                    brushType,
+                    brushSize,
+                    zoom,
+                  }),
           }}
+          onPointerMove={handleCanvasPointerMove}
           onPointerDown={handleCanvasPointerDown}
           onContextMenu={handleEmptyCanvasContextMenu}
           onDragOver={handleCanvasDragOver}
@@ -1250,8 +1361,12 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
               {selectionBox && <SelectionMarquee box={selectionBox} />}
 
               {activeArtboard && <SpatialPinOverlay artboard={activeArtboard} zoom={zoom} />}
+
+              <ReviewCommentPinsOverlay artboards={artboards} activeArtboardId={activeArtboardId} zoom={zoom} />
             </CanvasProvider>
           </div>
+
+          <CursorOverlay />
 
           {/* Viewport Overlay Rulers (Fixed to screen edges with zero layout shift) */}
           {showRulers && (

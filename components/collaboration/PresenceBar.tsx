@@ -1,19 +1,31 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStore } from '../../store/useStore';
-import { Icons } from '../../constants';
 
 export const PresenceBar: React.FC = () => {
   const onlineUsers = useStore((s) => s.onlineUsers);
+  const layerLocks = useStore((s) => s.layerLocks);
   const [showList, setShowList] = useState(false);
 
-  if (onlineUsers.length <= 1) return null;
+  if (onlineUsers.length <= 1) {
+    return null;
+  }
+
+  const now = Date.now();
+  const lockActionByUser = new Map<string, string>();
+  for (const lock of Object.values(layerLocks || {})) {
+    if (lock.expiresAt > now) {
+      lockActionByUser.set(lock.userId, lock.action);
+    }
+  }
 
   return (
-    <div className="relative">
+    <div className="relative" data-testid="presence-bar">
       {/* Stacked avatars */}
       <button
+        type="button"
         onClick={() => setShowList(!showList)}
+        aria-label={`${onlineUsers.length} active collaborators`}
         className="flex items-center -space-x-2 hover:space-x-1 transition-all"
       >
         {onlineUsers.slice(0, 5).map((user, i) => (
@@ -57,25 +69,40 @@ export const PresenceBar: React.FC = () => {
               </p>
             </div>
             <div className="max-h-60 overflow-y-auto">
-              {onlineUsers.map((user) => (
-                <div key={user.userId} className="flex items-center gap-3 px-3 py-2 hover:bg-white/5 transition-colors">
+              {onlineUsers.map((user) => {
+                const action = lockActionByUser.get(user.userId);
+                const statusLabel =
+                  action === 'dragging'
+                    ? 'Dragging locked layer'
+                    : action === 'resizing'
+                      ? 'Resizing locked layer'
+                      : action === 'editing' || user.activeLayerId
+                        ? 'Editing locked layer'
+                        : 'Viewing';
+
+                return (
                   <div
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white relative"
-                    style={{ backgroundColor: user.color }}
+                    key={user.userId}
+                    className="flex items-center gap-3 px-3 py-2 hover:bg-white/5 transition-colors"
                   >
-                    {user.userAvatar ? (
-                      <img src={user.userAvatar} alt="" className="w-full h-full rounded-full object-cover" />
-                    ) : (
-                      user.userName.charAt(0).toUpperCase()
-                    )}
-                    <div className="absolute -bottom-0.5 -right-0.5 w-2 h-2 bg-green-500 rounded-full border border-[#1a1a2e]" />
+                    <div
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white relative shrink-0"
+                      style={{ backgroundColor: user.color }}
+                    >
+                      {user.userAvatar ? (
+                        <img src={user.userAvatar} alt="" className="w-full h-full rounded-full object-cover" />
+                      ) : (
+                        user.userName.charAt(0).toUpperCase()
+                      )}
+                      <div className="absolute -bottom-0.5 -right-0.5 w-2 h-2 bg-green-500 rounded-full border border-[#1a1a2e]" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-white truncate">{user.userName}</p>
+                      <p className="text-[10px] text-gray-400 truncate">{statusLabel}</p>
+                    </div>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-white truncate">{user.userName}</p>
-                    <p className="text-[10px] text-gray-500">{user.activeLayerId ? 'Editing a layer' : 'Viewing'}</p>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </motion.div>
         )}

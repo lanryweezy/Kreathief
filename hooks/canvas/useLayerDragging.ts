@@ -5,6 +5,8 @@ import { initEngine } from '../../utils/geometry-wasm';
 import { SNAP_THRESHOLD } from '../../components/canvas/CanvasConstants';
 import { haptics } from '../../utils/haptics';
 import { useStore } from '../../store/useStore';
+import { isLayerSoftLockedByOther } from '../../store/slices/collaborationSlice';
+import { collaborationService } from '../../services/collaborationService';
 
 interface UseLayerDraggingProps {
   layers: Layer[];
@@ -53,9 +55,20 @@ export const useLayerDragging = ({
   const dragRafIdRef = useRef<number | null>(null);
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const wasSnappedToCenterRef = useRef(false);
+  const activeLockIdsRef = useRef<string[]>([]);
 
   useEffect(() => {
     initEngine();
+    return () => {
+      if (activeLockIdsRef.current.length > 0) {
+        const st = useStore.getState();
+        for (const id of activeLockIdsRef.current) {
+          collaborationService.broadcastLayerUnlock(id);
+          st.releaseLayerLock?.(id, st.user?.id);
+        }
+        activeLockIdsRef.current = [];
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -101,6 +114,13 @@ export const useLayerDragging = ({
       };
 
       if (isLockedRecursive(layer) && !isShift) {
+        return;
+      }
+
+      const storeState = useStore.getState();
+      const remoteLock = isLayerSoftLockedByOther(storeState.layerLocks, layer.id, storeState.user?.id);
+      if (remoteLock) {
+        storeState.addToast?.(`Locked by ${remoteLock.userName} (${remoteLock.action})`, 'warning');
         return;
       }
 
@@ -199,6 +219,14 @@ export const useLayerDragging = ({
       });
 
       staticLayersRef.current = staticLayers;
+
+      activeLockIdsRef.current = idsToMove;
+      for (const lockId of idsToMove) {
+        const localLock = collaborationService.broadcastLayerLock(lockId, 'dragging');
+        if (localLock) {
+          storeState.acquireLayerLock?.(localLock);
+        }
+      }
 
       setDragState({
         isDragging: true,
@@ -331,10 +359,14 @@ export const useLayerDragging = ({
   );
 
   const finalizeDragging = useCallback(() => {
-    const movedIds = Object.keys(bulkDragPreviewRef.current);
+    const finalUpdates = { ...bulkDragPreviewRef.current };
+    const movedIds = Object.keys(finalUpdates);
     if (movedIds.length > 0) {
-      onUpdateLayers(bulkDragPreviewRef.current);
+      onUpdateLayers(finalUpdates);
       bulkDragPreviewRef.current = {};
+      for (const [id, data] of Object.entries(finalUpdates)) {
+        collaborationService.broadcastLayerChange({ type: 'update', layerId: id, data });
+      }
       import('../../store/useStore')
         .then(({ useStore }) => {
           const st: any = useStore.getState();
@@ -343,6 +375,14 @@ export const useLayerDragging = ({
           }
         })
         .catch(() => {});
+    }
+    if (activeLockIdsRef.current.length > 0) {
+      const st = useStore.getState();
+      for (const lockId of activeLockIdsRef.current) {
+        collaborationService.broadcastLayerUnlock(lockId);
+        st.releaseLayerLock?.(lockId, st.user?.id);
+      }
+      activeLockIdsRef.current = [];
     }
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current);

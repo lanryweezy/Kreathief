@@ -6,6 +6,8 @@ import { Layer, TextLayer, ShapeLayer, Artboard, AutoLayoutSettings } from '../.
 
 import { applyAutoLayout } from './utils';
 
+import { isLayerSoftLockedByOther } from '../collaborationSlice';
+
 import { ComponentDefinition } from './componentSlice';
 
 export interface LayerSlice {
@@ -53,13 +55,13 @@ export interface LayerSlice {
 
   addAdjustmentLayer: () => void;
 
-  updateLayer: (id: string, partial: Partial<Layer>) => void;
+  updateLayer: (id: string, partial: Partial<Layer>, options?: { remoteUserId?: string }) => void;
 
-  updateLayers: (updates: Record<string, Partial<Layer>>) => void;
+  updateLayers: (updates: Record<string, Partial<Layer>>, options?: { remoteUserId?: string }) => void;
 
   applyLayerPatches: (patches: Array<{ id: string; changes: Partial<Layer> }>) => void;
 
-  deleteLayer: (id: string) => void;
+  deleteLayer: (id: string, options?: { remoteUserId?: string }) => void;
 
   deleteSelected: () => void;
 
@@ -210,7 +212,7 @@ export const createBaseLayerSlice: StateCreator<StoreState, [], [], Partial<Laye
       };
     }),
 
-  updateLayers: (updates) =>
+  updateLayers: (updates, options) =>
     set((state) => {
       const artboard = state.artboards.find((a: Artboard) => a.id === state.activeArtboardId);
 
@@ -220,6 +222,9 @@ export const createBaseLayerSlice: StateCreator<StoreState, [], [], Partial<Laye
 
       const rawLayers = artboard.layers.map((l: Layer) => {
         if (updates[l.id]) {
+          if (!options?.remoteUserId && isLayerSoftLockedByOther(state.layerLocks, l.id, state.user?.id)) {
+            return l;
+          }
           return { ...l, ...updates[l.id], dirty: true } as Layer;
         }
 

@@ -689,6 +689,42 @@ export interface CanvasComment {
   };
   createdAt: number;
   resolved: boolean;
+  userId?: string;
+  artboardId?: string;
+  layerId?: string;
+  pinNumber?: number;
+  resolvedByAi?: boolean;
+}
+
+export type ReviewApprovalStatus = 'pending' | 'approved' | 'changes_requested';
+
+export interface ReviewApprovalRecord {
+  status: ReviewApprovalStatus;
+  clientName: string;
+  timestamp: number;
+  versionHash: string;
+  note?: string;
+  shareSlug?: string;
+  projectId: string;
+}
+
+export interface ActiveShareSession {
+  slug: string;
+  versionHash: string;
+  mode: 'view' | 'comment';
+  expiresAt?: string | null;
+  hasPassword?: boolean;
+  notifyConfigured?: boolean;
+}
+
+export interface LayerSoftLock {
+  layerId: string;
+  userId: string;
+  userName: string;
+  color: string;
+  action: 'dragging' | 'editing' | 'resizing';
+  acquiredAt: number;
+  expiresAt: number;
 }
 
 export interface DesignSnapshot {

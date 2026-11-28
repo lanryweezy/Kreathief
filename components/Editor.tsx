@@ -17,7 +17,7 @@ import { Canvas } from './Canvas';
 import { User, Project, AnimationSettings, Layer } from '../types';
 import { useEditorLogic } from '../hooks/useEditorLogic';
 import { useFileHandler } from '../hooks/useFileHandler';
-import { generateShareLink } from '../utils/shareUtils';
+import { createShortShareLink, generateShareLink } from '../utils/shareUtils';
 import { storageService } from '../services/storageService';
 const ExportModal = React.lazy(() => import('./modals/ExportModal').then((m) => ({ default: m.ExportModal })));
 const ShareModal = React.lazy(() => import('./modals/ShareModal').then((m) => ({ default: m.ShareModal })));
@@ -48,7 +48,6 @@ import { MobileOnboarding } from './MobileOnboarding';
 import { MobileContextMenu } from './MobileContextMenu';
 import { MobileTransformController } from './MobileTransformController';
 import { useCollaboration } from '../hooks/useCollaboration';
-import { CursorOverlay } from './collaboration/CursorOverlay';
 import { MlModelProgressToast } from './ui/MlModelProgressToast';
 
 interface EditorProps {
@@ -440,7 +439,6 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                 previewAnimation={previewAnimation}
               />
             </ErrorBoundary>
-            <CursorOverlay />
 
             <div className="hidden md:flex absolute bottom-4 right-4 z-[90] items-center bg-surface-dark-3/90 backdrop-blur-md rounded-xl p-1 border border-white/10 shadow-2xl">
               <div className="flex items-center px-1 gap-0.5">
@@ -812,6 +810,27 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
             <ShareModal
               onClose={() => useStore.getState().setShowShareModal(false)}
               designTitle={projectTitle}
+              onCreateShortLink={(options) => {
+                const s = useStore.getState();
+                return createShortShareLink(
+                  {
+                    id: projectId || 'shared',
+                    name: s.projectTitle,
+                    updatedAt: Date.now(),
+                    state: {
+                      artboards: s.artboards,
+                      activeArtboardId: s.activeArtboardId,
+                      canvasBackgroundColor: s.canvasBackgroundColor,
+                      canvasFilters: s.canvasFilters,
+                      canvasSize: s.canvasSize,
+                      brandKits: s.brandKits,
+                      showGrid: s.showGrid,
+                      showRulers: s.showRulers,
+                    },
+                  } as Project,
+                  options
+                );
+              }}
               onGetShareLink={() => {
                 const s = useStore.getState();
                 return generateShareLink({
