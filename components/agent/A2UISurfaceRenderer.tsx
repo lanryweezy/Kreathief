@@ -233,6 +233,7 @@ export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surfac
         const label = String(p.label || 'Options');
         const bindPath = String(p.bindPath || 'choice');
         const action = String(p.action || 'choice.select');
+        const fieldKey = typeof p.fieldKey === 'string' ? p.fieldKey : undefined;
         const options = Array.isArray(p.options)
           ? (p.options as Array<{ id: string; label: string; hint?: string }>)
           : [];
@@ -248,7 +249,14 @@ export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surfac
                     key={opt.id}
                     type="button"
                     aria-pressed={isActive}
-                    onClick={() => void dispatchAction(action, { value: opt.id, option: opt }, bindPath, opt.id)}
+                    onClick={() =>
+                      void dispatchAction(
+                        action,
+                        { value: opt.id, option: opt, ...(fieldKey ? { fieldKey } : {}) },
+                        bindPath,
+                        opt.id
+                      )
+                    }
                     className={`px-2 py-1 rounded-lg border text-[10px] font-semibold transition-colors ${
                       isActive
                         ? 'bg-brand-500/25 border-brand-400/60 text-white'
@@ -261,6 +269,34 @@ export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({ surfac
                 );
               })}
             </div>
+          </div>
+        );
+      }
+
+      case 'TextInput': {
+        const label = String(p.label || 'Details');
+        const placeholder = typeof p.placeholder === 'string' ? p.placeholder : 'Type your answer...';
+        const bindPath = String(p.bindPath || 'textValue');
+        const fieldKey = typeof p.fieldKey === 'string' ? p.fieldKey : bindPath;
+        const action = String(p.action || 'art_direction.answer_field');
+        const currentValue = String(getDataAtPath(model, bindPath) ?? '');
+        return (
+          <div key={node.id} className="space-y-1">
+            <label htmlFor={`a2ui_input_${node.id}`} className="text-[10px] font-semibold text-gray-300 block">
+              {label}
+            </label>
+            <input
+              id={`a2ui_input_${node.id}`}
+              type="text"
+              aria-label={label}
+              value={currentValue}
+              placeholder={placeholder}
+              onChange={(e) => {
+                const nextText = e.target.value;
+                void dispatchAction(action, { fieldKey, value: nextText }, bindPath, nextText);
+              }}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-black/35 border border-white/10 focus:border-brand-400 text-[11px] text-white placeholder-gray-500 outline-none"
+            />
           </div>
         );
       }

@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Artboard, BrandKit, Layer, ShapeLayer, TextLayer } from '../types';
 import { computeWcagContrastRatio } from './canvasDesignLinter';
 import { auditArtboardAgainstBrandKit, BrandGuardrailAuditResult } from './brandGuardrailsEngine';
+import type { ClarificationResult } from './clarificationEngine';
 import type { HybridExplodeResult } from './hybridLayerExploder';
 
 export type A2UISurfaceKind = 'art_direction' | 'post_explode' | 'live_properties' | 'brand_guardrail';
@@ -20,6 +21,7 @@ export const A2UI_TRUSTED_CATALOG = [
   'SectionHeader',
   'ColorSwatchPicker',
   'ChoicePills',
+  'TextInput',
   'FontSelector',
   'SliderControl',
   'CopyEditorList',
@@ -241,6 +243,7 @@ export function buildArtDirectionA2UISurface(params: {
   prompt: string;
   brandKit?: BrandKit | null;
   currentSize?: { width: number; height: number };
+  clarification?: ClarificationResult | null;
 }): A2UISurface {
   const surfaceId = `a2ui_art_${uuidv4().slice(0, 8)}`;
   const palettes: PaletteOption[] = [];
@@ -257,15 +260,8 @@ export function buildArtDirectionA2UISurface(params: {
   const defaultPaletteId = palettes[0].id;
   const defaultRatioId = inferAspectRatioId(params.currentSize);
 
+  const rootChildren: string[] = ['header'];
   const components: Record<string, A2UIComponentNode> = {
-    root: {
-      id: 'root',
-      type: 'Column',
-      props: {
-        children: ['header', 'palette', 'ratio', 'mood', 'actions'],
-        gap: 'md',
-      },
-    },
     header: {
       id: 'header',
       type: 'SectionHeader',
@@ -276,65 +272,122 @@ export function buildArtDirectionA2UISurface(params: {
         tone: 'brand',
       },
     },
-    palette: {
-      id: 'palette',
-      type: 'ColorSwatchPicker',
-      props: {
-        label: 'Color Direction',
-        mode: 'palette',
-        bindPath: 'paletteId',
-        action: 'art_direction.select_palette',
-        palettes,
-      },
+  };
+
+  // Embed non-visual missing brief questions (e.g., subject, headline, audience) directly inside this single A2UI surface
+  const extraQuestions = (params.clarification?.questions || [])
+    .filter((q) => !/^(palette|format|dimensions|size|tone|mood|style)$/i.test(String(q.requirementKey)))
+    .slice(0, 2);
+
+  for (const q of extraQuestions) {
+    const key = String(q.requirementKey);
+    const bindPath = `answers.${key}`;
+    if (Array.isArray(q.options) && q.options.length > 0) {
+      const choiceId = `q_choice_${key}`;
+      rootChildren.push(choiceId);
+      components[choiceId] = {
+        id: choiceId,
+        type: 'ChoicePills',
+        props: {
+          label: q.question,
+          fieldKey: key,
+          bindPath,
+          action: 'art_direction.answer_field',
+          options: q.options.map((opt) => ({ id: opt, label: opt })),
+        },
+      };
+    }
+    if (q.allowFreeText !== false || !q.options || q.options.length === 0) {
+      const inputId = `q_input_${key}`;
+      rootChildren.push(inputId);
+      components[inputId] = {
+        id: inputId,
+        type: 'TextInput',
+        props: {
+          label: q.options && q.options.length > 0 ? 'Or type your own details' : q.question,
+          placeholder: q.suggestedDefault || 'Type your answer...',
+          fieldKey: key,
+          bindPath,
+          action: 'art_direction.answer_field',
+        },
+      };
+    }
+  }
+
+  rootChildren.push('palette', 'ratio', 'mood', 'actions');
+
+  components.palette = {
+    id: 'palette',
+    type: 'ColorSwatchPicker',
+    props: {
+      label: 'Color Direction',
+      mode: 'palette',
+      bindPath: 'paletteId',
+      action: 'art_direction.select_palette',
+      palettes,
     },
-    ratio: {
-      id: 'ratio',
-      type: 'ChoicePills',
-      props: {
-        label: 'Canvas Format',
-        bindPath: 'aspectRatio',
-        action: 'art_direction.select_ratio',
-        options: ART_DIRECTION_RATIO_OPTIONS.map((r) => ({
-          id: r.id,
-          label: r.label,
-          hint: r.note,
-        })),
-      },
+  };
+  components.ratio = {
+    id: 'ratio',
+    type: 'ChoicePills',
+    props: {
+      label: 'Canvas Format',
+      bindPath: 'aspectRatio',
+      action: 'art_direction.select_ratio',
+      options: ART_DIRECTION_RATIO_OPTIONS.map((r) => ({
+        id: r.id,
+        label: r.label,
+        hint: r.note,
+      })),
     },
-    mood: {
-      id: 'mood',
-      type: 'ChoicePills',
-      props: {
-        label: 'Visual Mood',
-        bindPath: 'mood',
-        action: 'art_direction.select_mood',
-        options: [
-          { id: 'Editorial Luxury', label: 'Editorial Luxury' },
-          { id: 'Bold Streetwear', label: 'Bold Streetwear' },
-          { id: 'Swiss Minimal', label: 'Swiss Minimal' },
-          { id: 'Liquid Glass', label: 'Liquid Glass' },
-        ],
-      },
+  };
+  components.mood = {
+    id: 'mood',
+    type: 'ChoicePills',
+    props: {
+      label: 'Visual Mood',
+      bindPath: 'mood',
+      action: 'art_direction.select_mood',
+      options: [
+        { id: 'Editorial Luxury', label: 'Editorial Luxury' },
+        { id: 'Bold Streetwear', label: 'Bold Streetwear' },
+        { id: 'Swiss Minimal', label: 'Swiss Minimal' },
+        { id: 'Liquid Glass', label: 'Liquid Glass' },
+      ],
     },
-    actions: {
-      id: 'actions',
-      type: 'ActionBar',
-      props: {
-        buttons: [
-          {
-            id: 'apply_generate',
-            label: 'Apply Direction & Generate',
-            action: 'art_direction.apply_and_generate',
-            variant: 'primary',
-          },
-          {
-            id: 'use_judgment',
-            label: 'Use AI Judgment',
-            action: 'art_direction.proceed_assumptions',
-            variant: 'ghost',
-          },
-        ],
-      },
+  };
+  components.actions = {
+    id: 'actions',
+    type: 'ActionBar',
+    props: {
+      buttons: [
+        {
+          id: 'apply_generate',
+          label: 'Apply Direction & Generate',
+          action: 'art_direction.apply_and_generate',
+          variant: 'primary',
+        },
+        {
+          id: 'use_judgment',
+          label: 'Use AI Judgment',
+          action: 'art_direction.proceed_assumptions',
+          variant: 'ghost',
+        },
+        {
+          id: 'edit_prompt',
+          label: 'Edit Prompt',
+          action: 'art_direction.dismiss',
+          variant: 'ghost',
+        },
+      ],
+    },
+  };
+  components.root = {
+    id: 'root',
+    type: 'Column',
+    props: {
+      children: rootChildren,
+      gap: 'md',
     },
   };
 
@@ -351,6 +404,7 @@ export function buildArtDirectionA2UISurface(params: {
       paletteId: defaultPaletteId,
       aspectRatio: defaultRatioId,
       mood: 'Editorial Luxury',
+      answers: {},
       palettes,
     },
     createdAt: Date.now(),

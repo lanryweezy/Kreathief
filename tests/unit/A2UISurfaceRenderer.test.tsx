@@ -193,4 +193,43 @@ describe('A2UISurfaceRenderer UI Component', () => {
       })
     );
   });
+
+  it('renders embedded TextInput inside Art Direction surface and emits art_direction.answer_field', () => {
+    const onAction = vi.fn();
+    const surface = buildArtDirectionA2UISurface({
+      prompt: 'Poster',
+      brandKit: BRAND_KIT,
+      currentSize: { width: 1080, height: 1350 },
+      clarification: {
+        status: 'needs_questions',
+        executionMode: 'require_clarification',
+        confidence: 0.4,
+        brief: {},
+        questions: [
+          {
+            requirementKey: 'subject',
+            question: 'Featured product name?',
+            options: [],
+            suggestedDefault: 'Zaria Oud 100ml',
+            allowFreeText: true,
+          },
+        ],
+        assumptions: [],
+        missingRequirements: [{ key: 'subject', importance: 'blocking' }],
+        enrichedIntent: 'Poster',
+      },
+    });
+
+    render(<A2UISurfaceRenderer surface={surface} onAction={onAction} />);
+
+    const input = screen.getByLabelText('Featured product name?');
+    fireEvent.change(input, { target: { value: 'Zaria Oud Extrait' } });
+    expect(onAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        surfaceId: surface.surfaceId,
+        action: 'art_direction.answer_field',
+        payload: { fieldKey: 'subject', value: 'Zaria Oud Extrait' },
+      })
+    );
+  });
 });

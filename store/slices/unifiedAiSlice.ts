@@ -475,8 +475,23 @@ export function createUnifiedAISlice(
       if (
         action === 'art_direction.select_palette' ||
         action === 'art_direction.select_ratio' ||
-        action === 'art_direction.select_mood'
+        action === 'art_direction.select_mood' ||
+        action === 'art_direction.answer_field'
       ) {
+        if (action === 'art_direction.answer_field') {
+          const fieldKey = String(payload.fieldKey || '');
+          const fieldVal = String(payload.value ?? '');
+          if (fieldKey) {
+            replaceSurfaceInState(surfaceId, (surf) => ({
+              ...surf,
+              dataModel: {
+                ...surf.dataModel,
+                answers: { ...((surf.dataModel.answers as Record<string, unknown>) || {}), [fieldKey]: fieldVal },
+              },
+            }));
+          }
+          return;
+        }
         const patch: Record<string, unknown> = {};
         if (payload.paletteId) {
           patch.paletteId = payload.paletteId;
@@ -491,6 +506,12 @@ export function createUnifiedAISlice(
         return;
       }
 
+      if (action === 'art_direction.dismiss') {
+        get().dismissA2UISurface(surfaceId);
+        get().dismissClarification?.();
+        return;
+      }
+
       if (action === 'art_direction.apply_and_generate') {
         const paletteList = (Array.isArray(dataModel.palettes) ? dataModel.palettes : []) as Array<{
           id: string;
@@ -502,6 +523,18 @@ export function createUnifiedAISlice(
           ART_DIRECTION_RATIO_OPTIONS.find((r) => r.id === dataModel.aspectRatio) || ART_DIRECTION_RATIO_OPTIONS[0];
         const mood = String(dataModel.mood || 'Editorial Luxury');
         const originalPrompt = String(dataModel.prompt || state.agentIntent || 'Design poster');
+        const fieldAnswers = (
+          dataModel.answers && typeof dataModel.answers === 'object' ? dataModel.answers : {}
+        ) as Record<string, string>;
+        const nonEmptyAnswers: Record<string, string> = {};
+        const answerClauses: string[] = [];
+        for (const [k, v] of Object.entries(fieldAnswers)) {
+          const clean = String(v || '').trim();
+          if (clean) {
+            nonEmptyAnswers[k] = clean;
+            answerClauses.push(`${k}: ${clean}`);
+          }
+        }
 
         state.setCanvasSize?.({
           name: selectedRatio.label,
@@ -525,13 +558,15 @@ export function createUnifiedAISlice(
         });
         get().dismissA2UISurface(surfaceId);
 
-        const directionPrompt = `Design ${originalPrompt}. Palette: ${selectedPalette ? `${selectedPalette.label} (${selectedPalette.colors.join(', ')})` : 'curated luxury'}. Size: ${selectedRatio.width}x${selectedRatio.height} (${selectedRatio.label}). Mood: ${mood}.`;
+        set((cur: any) => ({
+          agentAnswers: { ...(cur.agentAnswers || {}), ...nonEmptyAnswers, judgment: 'true' },
+          agentClarification: null,
+        }));
 
-        if (get().agentStatus === 'clarifying') {
-          await get().answerClarification(null, directionPrompt);
-        } else {
-          await get().runAgenticWorkflow(directionPrompt);
-        }
+        const extraInfo = answerClauses.length > 0 ? ` ${answerClauses.join('. ')}.` : '';
+        const directionPrompt = `Design ${originalPrompt}.${extraInfo} Palette: ${selectedPalette ? `${selectedPalette.label} (${selectedPalette.colors.join(', ')})` : 'curated luxury'}. Size: ${selectedRatio.width}x${selectedRatio.height} (${selectedRatio.label}). Mood: ${mood}.`;
+
+        await get().runAgenticWorkflow(directionPrompt);
         return;
       }
 
@@ -1232,8 +1267,13 @@ export function createUnifiedAISlice(
           prompt: intent,
           brandKit: getActiveBrandKit(after),
           currentSize: after.canvasSize,
+          clarification: after.agentClarification,
         });
         upsertActiveSurface(artSurface, 'art_direction');
+      } else {
+        set((s: any) => ({
+          activeA2UISurfaces: (s.activeA2UISurfaces || []).filter((surf: A2UISurface) => surf.kind !== 'art_direction'),
+        }));
       }
     },
 
@@ -1250,6 +1290,25 @@ export function createUnifiedAISlice(
       if (syncedBrief) {
         set({ creativeBriefMemory: syncedBrief });
       }
+      if (after.agentStatus !== 'clarifying') {
+        set((s: any) => ({
+          activeA2UISurfaces: (s.activeA2UISurfaces || []).filter((surf: A2UISurface) => surf.kind !== 'art_direction'),
+        }));
+      }
+    },
+
+    proceedWithAssumptions: async () => {
+      set((s: any) => ({
+        activeA2UISurfaces: (s.activeA2UISurfaces || []).filter((surf: A2UISurface) => surf.kind !== 'art_direction'),
+      }));
+      await baseAgent.proceedWithAssumptions?.();
+    },
+
+    dismissClarification: () => {
+      baseAgent.dismissClarification?.();
+      set((s: any) => ({
+        activeA2UISurfaces: (s.activeA2UISurfaces || []).filter((surf: A2UISurface) => surf.kind !== 'art_direction'),
+      }));
     },
 
     submitUnifiedPrompt: async (prompt: string, options?: SubmitUnifiedPromptOptions) => {
@@ -1418,8 +1477,11 @@ export function createUnifiedAISlice(
       switch (route) {
         case 'critique_audit': {
           await get().analyzeDesignEnhanced();
-          if (getActiveBrandKit(get())) {
-            get().runBrandGuardrailA2UIAudit();
+          const curState = get();
+          const curBoard = getActiveArtboard(curState);
+          const bk = getActiveBrandKit(curState);
+          if (curBoard && bk && auditArtboardAgainstBrandKit(curBoard, bk).violations.length > 0) {
+            curState.runBrandGuardrailA2UIAudit();
           }
           break;
         }

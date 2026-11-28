@@ -586,21 +586,24 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
         )}
 
-        {/* A2UI Interactive Art-Direction Studio Surface */}
-        {agentStatus === 'clarifying' &&
-          (activeA2UISurfaces || [])
-            .filter((s) => s.kind === 'art_direction' && !s.dismissed)
-            .map((surf) => (
+        {/* Unified Clarification Round: show A2UI Art Direction surface OR legacy ClarificationCard (never both stacked) */}
+        {(() => {
+          if (agentStatus !== 'clarifying') {
+            return null;
+          }
+          const artDirectionSurf = (activeA2UISurfaces || []).find((s) => s.kind === 'art_direction' && !s.dismissed);
+          if (artDirectionSurf) {
+            return (
               <A2UISurfaceRenderer
-                key={surf.surfaceId}
-                surface={surf}
+                key={artDirectionSurf.surfaceId}
+                surface={artDirectionSurf}
                 onAction={handleA2UIAction}
                 onDismiss={dismissA2UISurface}
               />
-            ))}
-
-        {/* Clarification round — the agent asks before it guesses */}
-        {agentStatus === 'clarifying' && <ClarificationCard />}
+            );
+          }
+          return <ClarificationCard />;
+        })()}
 
         {/* Standalone active A2UI Surfaces not attached to a chat message */}
         {(activeA2UISurfaces || [])
@@ -619,38 +622,52 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             />
           ))}
 
-        {/* Quick Surgical Refinement Chips */}
-        {isRefining && (
-          <div className="bg-gradient-to-br from-brand-900/20 to-transparent border border-brand-500/20 rounded-2xl p-4 shadow-xl backdrop-blur-md">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2">
-                <AgentIcons.Wand className="w-4 h-4 text-brand-400" />
-                <span className="text-[10px] font-medium text-brand-300 uppercase tracking-widest">Quick Actions</span>
+        {/* Quick Surgical Refinement Chips (hidden when live A2UI property sliders are already shown for the selection) */}
+        {isRefining &&
+          !(activeA2UISurfaces || []).some(
+            (s) =>
+              s.kind === 'live_properties' &&
+              !s.dismissed &&
+              selectedLayers.some((l: any) => l.id === s.dataModel?.layerId)
+          ) && (
+            <div className="bg-gradient-to-br from-brand-900/20 to-transparent border border-brand-500/20 rounded-2xl p-4 shadow-xl backdrop-blur-md">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <AgentIcons.Wand className="w-4 h-4 text-brand-400" />
+                  <span className="text-[10px] font-medium text-brand-300 uppercase tracking-widest">
+                    Quick Actions
+                  </span>
+                </div>
+                <span className="text-[10px] text-gray-400 truncate max-w-[140px]">
+                  {selectedLayers.length === 1
+                    ? `${selectedLayers[0].name || selectedLayers[0].type}`
+                    : `${selectedLayers.length} layers`}
+                </span>
               </div>
-              <span className="text-[10px] text-gray-400 truncate max-w-[140px]">
-                {selectedLayers.length === 1
-                  ? `${selectedLayers[0].name || selectedLayers[0].type}`
-                  : `${selectedLayers.length} layers`}
-              </span>
+              <div className="flex flex-wrap gap-2">
+                {(selectedLayers[0]?.type === 'text'
+                  ? [
+                      'Make text bigger',
+                      'Make it bold',
+                      'Center on canvas',
+                      'Change color to gold',
+                      'Make text smaller',
+                    ]
+                  : selectedLayers[0]?.type === 'image'
+                    ? ['Remove background', 'Upscale image', 'Vectorize this', 'Center on canvas', '50% opacity']
+                    : ['Make bigger', 'Center on canvas', '50% opacity', 'Change color to gold', 'Delete selected']
+                ).map((chip, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => sendMessage(chip)}
+                    className="px-3 py-1.5 bg-white/5 hover:bg-brand-500/20 border border-white/5 hover:border-brand-500/40 rounded-full text-[10px] font-medium text-gray-300 hover:text-white transition-all transform hover:-translate-y-0.5"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {(selectedLayers[0]?.type === 'text'
-                ? ['Make text bigger', 'Make it bold', 'Center on canvas', 'Change color to gold', 'Make text smaller']
-                : selectedLayers[0]?.type === 'image'
-                  ? ['Remove background', 'Upscale image', 'Vectorize this', 'Center on canvas', '50% opacity']
-                  : ['Make bigger', 'Center on canvas', '50% opacity', 'Change color to gold', 'Delete selected']
-              ).map((chip, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => sendMessage(chip)}
-                  className="px-3 py-1.5 bg-white/5 hover:bg-brand-500/20 border border-white/5 hover:border-brand-500/40 rounded-full text-[10px] font-medium text-gray-300 hover:text-white transition-all transform hover:-translate-y-0.5"
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+          )}
 
         {/* Chat History - Premium Feed Format */}
         {conversationHistory.length > 0 && (

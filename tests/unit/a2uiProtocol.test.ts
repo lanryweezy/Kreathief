@@ -318,4 +318,62 @@ describe('Kreathief A2UI Protocol & Store Action Dispatcher', () => {
     const updatedLayer = useStore.getState().artboards[0].layers.find((l) => l.id === 'txt_headline') as TextLayer;
     expect(updatedLayer.text).toBe('ZARIA OUD RESERVE');
   });
+
+  it('embeds non-visual clarification questions inside Art Direction A2UI and clears state on dismiss/answer_field', async () => {
+    const artSurface = buildArtDirectionA2UISurface({
+      prompt: 'Design a product poster',
+      brandKit: SAMPLE_BRAND_KIT,
+      currentSize: { width: 1080, height: 1350 },
+      clarification: {
+        status: 'needs_questions',
+        executionMode: 'require_clarification',
+        confidence: 0.45,
+        brief: { subject: '' },
+        questions: [
+          {
+            requirementKey: 'subject',
+            question: 'What brand or product is featured?',
+            options: ['Luxury Fragrance', 'Streetwear Drop'],
+            allowFreeText: true,
+          },
+          {
+            requirementKey: 'palette',
+            question: 'Should be skipped because visual palette picker already exists',
+            options: ['Gold', 'Blue'],
+          },
+        ],
+        assumptions: [],
+        missingRequirements: [{ key: 'subject', importance: 'blocking' }],
+        enrichedIntent: 'Design a product poster',
+      },
+    });
+
+    expect(validateA2UISurface(artSurface)).toEqual({ valid: true, errors: [] });
+    expect(artSurface.components.q_choice_subject).toBeDefined();
+    expect(artSurface.components.q_input_subject).toBeDefined();
+    expect(artSurface.components.q_input_subject.type).toBe('TextInput');
+    expect(artSurface.components.q_choice_palette).toBeUndefined();
+
+    useStore.getState().pushA2UISurface(artSurface);
+    await useStore.getState().handleA2UIAction({
+      surfaceId: artSurface.surfaceId,
+      surfaceKind: 'art_direction',
+      action: 'art_direction.answer_field',
+      payload: { fieldKey: 'subject', value: 'Zaria Oud Extrait' },
+      dataModel: artSurface.dataModel,
+    });
+
+    const afterAnswer = useStore.getState().activeA2UISurfaces.find((s) => s.surfaceId === artSurface.surfaceId)!;
+    expect((afterAnswer.dataModel.answers as Record<string, string>).subject).toBe('Zaria Oud Extrait');
+
+    await useStore.getState().handleA2UIAction({
+      surfaceId: artSurface.surfaceId,
+      surfaceKind: 'art_direction',
+      action: 'art_direction.dismiss',
+      payload: {},
+      dataModel: afterAnswer.dataModel,
+    });
+    expect(useStore.getState().activeA2UISurfaces.find((s) => s.surfaceId === artSurface.surfaceId)).toBeUndefined();
+    expect(useStore.getState().agentStatus).toBe('idle');
+  });
 });
