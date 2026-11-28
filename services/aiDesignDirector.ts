@@ -12,7 +12,12 @@ import { buildCompositionForArchetype, getHexContrastRatio, pickHighContrastText
 import { classifyDesignMovement, buildCompositionByStyleId, GraphicDesignStyleId } from './graphicDesignStyles';
 import { classifyStyleFromPrompt, getStyleById, DesignStyleEntry } from './designStyleDatabase';
 import { generateImageWithModel } from './imageGenService';
-import { DEFAULT_CUTOUT_MODEL, DEFAULT_VECTOR_ACCENT_MODEL, DEFAULT_BACKGROUND_MODEL } from '../config/imageModels';
+import {
+  DEFAULT_CUTOUT_MODEL,
+  DEFAULT_VECTOR_ACCENT_MODEL,
+  DEFAULT_BACKGROUND_MODEL,
+  getImageModel,
+} from '../config/imageModels';
 import { vectorTracer } from './vectorTracer';
 import { removeBackground as freepikRemoveBackground } from './freepikService';
 import { aiModelsService } from './aiModelsService';
@@ -3280,9 +3285,27 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
           aspectRatio,
         });
         if (imageUrl) {
+          let finalUrl = imageUrl;
+          const modelHasAlpha = Boolean(getImageModel(DEFAULT_CUTOUT_MODEL)?.capabilities.nativeTransparency);
+          if (!modelHasAlpha) {
+            try {
+              const briaCutout = await aiModelsService.removeBackgroundBria(imageUrl);
+              if (briaCutout) {
+                finalUrl = briaCutout;
+              }
+            } catch (rmErr) {
+              log.warn('[AssetRouter] Bria RMBG 2.0 failed on cutout, trying Freepik fallback', rmErr);
+              try {
+                const transparent = await freepikRemoveBackground(imageUrl);
+                if (transparent) {
+                  finalUrl = transparent;
+                }
+              } catch {}
+            }
+          }
           ASSET_ROLE_TELEMETRY['hero-cutout'].successes++;
-          ASSET_PROMPT_CACHE.set(cacheKey, imageUrl);
-          return imageUrl;
+          ASSET_PROMPT_CACHE.set(cacheKey, finalUrl);
+          return finalUrl;
         }
       } catch (e) {
         log.warn('[AssetRouter] Qwen-Image-2.1 cutout failed, trying Bria RMBG 2.0 / Freepik fallback', e);
@@ -3948,7 +3971,7 @@ export const generateDesignFromBrief = async (
     description: blueprint.metadata?.vibe || '',
     width: blueprint.canvas.width,
     height: blueprint.canvas.height,
-    backgroundColor: blueprint.canvas.backgroundColor || '#ffffff',
+    backgroundColor: blueprint.canvas.backgroundColor || (blueprint.canvas as any).background || '#ffffff',
     layers: solvedLayers,
   });
 

@@ -830,7 +830,12 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       }
     }
 
-    set({ artboards: nextArtboards, activeArtboardId: nextActiveId } as any);
+    const variantBg = (variant as any).backgroundColor;
+    set({
+      artboards: nextArtboards,
+      activeArtboardId: nextActiveId,
+      ...(variantBg ? { canvasBackgroundColor: variantBg } : {}),
+    } as any);
     if (state.endBatch) {
       state.endBatch();
     }

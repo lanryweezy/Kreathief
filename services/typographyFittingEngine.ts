@@ -614,6 +614,39 @@ export function recomposeLayersAroundAsset(
     return !isBehindCutoutMasthead;
   }) as TextLayer[];
 
+  // Ensure behind-cutout masthead typography stays legible (never buried > 12% under the cutout)
+  if (cutoutLayer) {
+    const mastheads = layers.filter(
+      (l) => l.type === 'text' && ((l as any).zIndex ?? 10) < cutoutZ && ((l as TextLayer).fontSize || 0) >= 72
+    ) as TextLayer[];
+    for (const mh of mastheads) {
+      const mhRect: Rect = {
+        x: mh.x,
+        y: mh.y,
+        width: mh.width || W * 0.8,
+        height: mh.height || (mh.fontSize || 80) * 1.4,
+      };
+      const cutoutRect: Rect = {
+        x: cutoutLayer.x,
+        y: cutoutLayer.y,
+        width: cutoutLayer.width || W * 0.5,
+        height: cutoutLayer.height || H * 0.45,
+      };
+      const overlap = rectOverlapRatio(mhRect, cutoutRect);
+      if (overlap > 0.18) {
+        const mhBottom = mhRect.y + mhRect.height;
+        const maxBottom = H - 140;
+        const desiredY = Math.min(mhBottom + 12, maxBottom - cutoutRect.height);
+        if (desiredY > cutoutLayer.y) {
+          cutoutLayer.y = Math.round(desiredY);
+          adjustments.push(
+            `Nudged hero cutout down to y=${cutoutLayer.y}px so masthead "${(mh.text || '').slice(0, 20)}" remains legible`
+          );
+        }
+      }
+    }
+  }
+
   if (foregroundTextLayers.length === 0) {
     return { layers, adjustments };
   }
