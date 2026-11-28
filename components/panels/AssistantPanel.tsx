@@ -173,6 +173,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     runMotionDirector,
     submitUnifiedPrompt,
     canvasSize,
+    remixFacetControls,
   } = useStore(
     useShallow((state) => ({
       agentStatus: state.agentStatus,
@@ -193,6 +194,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       clearStyleReference: state.clearStyleReference,
       submitUnifiedPrompt: state.submitUnifiedPrompt,
       canvasSize: state.canvasSize,
+      remixFacetControls: state.remixFacetControls,
 
       conversationHistory: state.conversationHistory,
       isAnalyzing: state.isAnalyzing,
@@ -233,6 +235,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   };
 
   const [input, setInput] = useState(agentIntent || '');
+  const [showStudioTools, setShowStudioTools] = useState(false);
   const [selectedStyleId, setSelectedStyleId] = useState<GraphicDesignStyleId | null>(null);
   const [activeCategory, setActiveCategory] = useState<GraphicDesignStyleCategory | 'all'>('trends2026');
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -1054,102 +1057,123 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 ))}
             </div>
           )}
-          {/* Interactive Remix Facets Micro-Panel & Inline Steering Pills */}
-          <div className="px-2.5 pt-2 pb-1.5 border-t border-white/5 space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-[9px] text-gray-400">
-              <span className="font-semibold uppercase tracking-wider text-gray-300">
-                Remix Facets · Skill: {useStore((s) => (s as any).detectedSkillMode || 'beginner')}
-              </span>
-              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+          {showStudioTools && (
+            <div className="px-2.5 pt-2 pb-1.5 border-t border-white/5 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[9px] text-gray-400">
+                <span className="font-semibold uppercase tracking-wider text-gray-300">Remix Style</span>
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cur = useStore.getState().remixFacetControls;
+                      useStore.getState().setRemixFacetControls({
+                        colorMatch: cur.colorMatch === 'brand' ? 'reference' : 'brand',
+                      });
+                    }}
+                    className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200"
+                    title="Toggle Color Match between Brand Kit and Reference"
+                  >
+                    Color: {remixFacetControls?.colorMatch ?? 'brand'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cur = useStore.getState().remixFacetControls;
+                      useStore.getState().setRemixFacetControls({
+                        typographyMood: cur.typographyMood === 'brand' ? 'reference' : 'brand',
+                      });
+                    }}
+                    className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200"
+                    title="Toggle Typography between Brand Kit and Reference"
+                  >
+                    Type: {remixFacetControls?.typographyMood ?? 'brand'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const order = ['flat', 'liquid-chrome', 'gold-chrome', 'bubble-gloss', 'thermal'] as const;
+                      const cur = useStore.getState().remixFacetControls.surfaceFX;
+                      const next = order[(order.indexOf(cur) + 1) % order.length];
+                      useStore.getState().setRemixFacetControls({ surfaceFX: next });
+                    }}
+                    className="px-1.5 py-0.5 rounded bg-brand-500/15 hover:bg-brand-500/25 border border-brand-500/30 text-brand-200"
+                    title="Cycle Surface FX applied to Remix drafts"
+                  >
+                    FX: {remixFacetControls?.surfaceFX ?? 'flat'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {[
+                  { label: 'Darker', cmd: 'Make the background deeper obsidian dark mode' },
+                  { label: 'Liquid Chrome', cmd: 'Apply liquid chrome surface FX to the headline' },
+                  { label: '9:16 Vertical', cmd: 'Resize and recompose for 9:16 vertical story' },
+                ].map((pill) => (
+                  <button
+                    key={pill.label}
+                    type="button"
+                    onClick={() => useStore.getState().submitUnifiedPrompt(pill.cmd)}
+                    className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-brand-500/20 border border-white/10 text-[9px] font-medium text-gray-300 hover:text-white whitespace-nowrap shrink-0"
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
                   onClick={() => {
-                    const cur = useStore.getState().remixFacetControls;
-                    useStore.getState().setRemixFacetControls({
-                      colorMatch: cur.colorMatch === 'brand' ? 'reference' : 'brand',
-                    });
+                    const res = useStore.getState().reverseEngineerActiveArtboard?.();
+                    if (res?.promptSpec?.fullMasterPrompt) {
+                      setInput(`Remix this layout structure with fresh copy: ${res.promptSpec.visualHierarchy}`);
+                    }
                   }}
-                  className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200"
-                  title="Toggle Color Match between Brand Kit and Reference"
+                  className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[9px] font-semibold text-gray-300 hover:text-white transition-colors whitespace-nowrap"
+                  title="Analyze active artboard structure into an editable remix brief"
                 >
-                  Color: {useStore((s) => s.remixFacetControls.colorMatch)}
+                  Analyze Layout
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const cur = useStore.getState().remixFacetControls;
-                    useStore.getState().setRemixFacetControls({
-                      typographyMood: cur.typographyMood === 'brand' ? 'reference' : 'brand',
-                    });
-                  }}
-                  className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200"
-                  title="Toggle Typography between Brand Kit and Reference"
+                  onClick={() => useStore.getState().remixActiveCanvasWithBrandKit?.()}
+                  className="px-2 py-1 rounded-lg bg-brand-500/15 hover:bg-brand-500/30 border border-brand-500/30 text-[9px] font-semibold text-brand-200 hover:text-white transition-colors whitespace-nowrap"
+                  title="Restyle active canvas into 3 editable Brand Kit variants"
                 >
-                  Type: {useStore((s) => s.remixFacetControls.typographyMood)}
+                  Brand Remix (3x)
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const order = ['flat', 'liquid-chrome', 'gold-chrome', 'bubble-gloss', 'thermal'] as const;
-                    const cur = useStore.getState().remixFacetControls.surfaceFX;
-                    const next = order[(order.indexOf(cur) + 1) % order.length];
-                    useStore.getState().setRemixFacetControls({ surfaceFX: next });
-                  }}
-                  className="px-1.5 py-0.5 rounded bg-brand-500/15 hover:bg-brand-500/25 border border-brand-500/30 text-brand-200"
-                  title="Cycle Surface FX applied to Remix drafts"
+                  onClick={() => useStore.getState().multiplyActiveArtboardCampaign?.()}
+                  className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[9px] font-semibold text-emerald-200 hover:text-white transition-colors whitespace-nowrap"
+                  title="Multiply hero artboard into IG 3-Slide Carousel, 9:16 Reel, YouTube Thumbnail & A4 Flyer"
                 >
-                  FX: {useStore((s) => s.remixFacetControls.surfaceFX)}
+                  Multiply Campaign
                 </button>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              {[
-                { label: 'Darker', cmd: 'Make the background deeper obsidian dark mode' },
-                { label: 'Liquid Chrome', cmd: 'Apply liquid chrome surface FX to the headline' },
-                { label: '9:16 Vertical', cmd: 'Resize and recompose for 9:16 vertical story' },
-              ].map((pill) => (
-                <button
-                  key={pill.label}
-                  type="button"
-                  onClick={() => useStore.getState().submitUnifiedPrompt(pill.cmd)}
-                  className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-brand-500/20 border border-white/10 text-[9px] font-medium text-gray-300 hover:text-white whitespace-nowrap shrink-0"
-                >
-                  {pill.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          )}
 
           <div className="flex items-center justify-between mt-1 pt-2 border-t border-white/5 px-2 pb-1 gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
-                onClick={() => {
-                  const res = useStore.getState().reverseEngineerActiveArtboard?.();
-                  if (res?.promptSpec?.fullMasterPrompt) {
-                    setInput(`Remix this layout structure with fresh copy: ${res.promptSpec.visualHierarchy}`);
-                  }
-                }}
-                className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[9px] font-semibold text-gray-300 hover:text-white transition-colors whitespace-nowrap"
-                title="Decompile active artboard into an editable SceneGraph AST & remix brief"
+                onClick={() => setShowStudioTools((prev) => !prev)}
+                aria-expanded={showStudioTools}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[9px] font-semibold transition-colors whitespace-nowrap ${
+                  showStudioTools
+                    ? 'bg-brand-500/20 border-brand-400/50 text-white'
+                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-300 hover:text-white'
+                }`}
               >
-                Reverse-Engineer AST
-              </button>
-              <button
-                type="button"
-                onClick={() => useStore.getState().remixActiveCanvasWithBrandKit?.()}
-                className="px-2 py-1 rounded-lg bg-brand-500/15 hover:bg-brand-500/30 border border-brand-500/30 text-[9px] font-semibold text-brand-200 hover:text-white transition-colors whitespace-nowrap"
-                title="Swap active canvas AST into 3 editable Brand Kit variants"
-              >
-                Brand Remix (3x)
-              </button>
-              <button
-                type="button"
-                onClick={() => useStore.getState().multiplyActiveArtboardCampaign?.()}
-                className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[9px] font-semibold text-emerald-200 hover:text-white transition-colors whitespace-nowrap"
-                title="Multiply hero artboard into IG 3-Slide Carousel, 9:16 Reel, YouTube Thumbnail & A4 Flyer"
-              >
-                Multiply Campaign
+                <AgentIcons.Sliders className="w-3 h-3" />
+                <span>Studio Tools</span>
+                {showStudioTools ? (
+                  <AgentIcons.ChevronUp className="w-2.5 h-2.5 opacity-75" />
+                ) : (
+                  <AgentIcons.ChevronDown className="w-2.5 h-2.5 opacity-75" />
+                )}
               </button>
               <span className="text-[10px] text-gray-500 truncate hidden sm:inline">Enter to send</span>
             </div>

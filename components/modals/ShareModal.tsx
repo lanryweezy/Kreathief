@@ -3,7 +3,6 @@ import { Icons } from '../../constants';
 import { log } from '../../utils/log';
 import { useStore } from '../../store/useStore';
 import { Button } from '../Button';
-import { Input } from '../Input';
 import { getErrorDetails } from '../../utils/errorMessages';
 
 interface ShareModalProps {

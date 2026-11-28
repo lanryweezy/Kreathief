@@ -14,7 +14,7 @@ import { SidePanel } from './SidePanel';
 import { MobileNavBar } from './MobileNavBar';
 import { BottomSheet } from './BottomSheet';
 import { Canvas } from './Canvas';
-import { User, Project, AnimationSettings, Layer, Artboard } from '../types';
+import { User, Project, AnimationSettings, Layer } from '../types';
 import { useEditorLogic } from '../hooks/useEditorLogic';
 import { useFileHandler } from '../hooks/useFileHandler';
 import { generateShareLink } from '../utils/shareUtils';
@@ -29,7 +29,6 @@ const ComponentPropertiesPanel = React.lazy(() =>
   import('./panels/ComponentPropertiesPanel').then((m) => ({ default: m.ComponentPropertiesPanel }))
 );
 
-const MagicPanel = React.lazy(() => import('./panels/MagicPanel'));
 const AssistantPanel = React.lazy(() => import('./panels/AssistantPanel'));
 
 const CommunityModal = React.lazy(() => import('./modals/CommunityModal'));
@@ -50,7 +49,6 @@ import { MobileContextMenu } from './MobileContextMenu';
 import { MobileTransformController } from './MobileTransformController';
 import { useCollaboration } from '../hooks/useCollaboration';
 import { CursorOverlay } from './collaboration/CursorOverlay';
-import { PresenceBar } from './collaboration/PresenceBar';
 
 interface EditorProps {
   initialProject?: Project;
@@ -67,15 +65,12 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     showShortcuts,
     showRulers,
     showGrid,
-    selectedIntent,
     projectId,
     projectTitle,
     showShareModal,
     showReviewPanel,
     rawArtboards,
     showAIOverlay,
-    aiTab,
-    setAiTab,
     setShowAIOverlay,
   } = useStore(
     useShallow((state) => ({
@@ -86,15 +81,12 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
       showShortcuts: state.showShortcuts,
       showRulers: state.showRulers,
       showGrid: state.showGrid,
-      selectedIntent: state.selectedIntent,
       projectId: state.projectId,
       projectTitle: state.projectTitle,
       showShareModal: state.showShareModal,
       showReviewPanel: state.showReviewPanel,
       rawArtboards: state.artboards,
       showAIOverlay: state.showAIOverlay,
-      aiTab: state.aiOverlayTab,
-      setAiTab: state.setAIOverlayTab,
       setShowAIOverlay: state.setShowAIOverlay,
     }))
   );
@@ -103,8 +95,6 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   const selectedLayerIds = rawSelectedLayerIds || [];
   const canvasSize = rawCanvasSize || { width: 1080, height: 1080, name: 'Square' };
   const zoom = rawZoom || 1;
-
-  const wasManuallyCollapsedRef = useRef(false);
 
   // Responsive "Sidebar Crush" prevention:
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
@@ -116,7 +106,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   const shouldAutoCollapse = activeTab === NavTab.MOCKUP || (isRightPanelOpen && isCrushedScreen);
   const selectedLayer = useStore(selectedLayerSelector);
 
-  const { broadcastCursor, broadcastLayerChange, updatePresence } = useCollaboration(projectId, user);
+  useCollaboration(projectId, user);
 
   React.useEffect(() => {
     if (!import.meta.env.DEV) {

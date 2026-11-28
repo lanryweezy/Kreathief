@@ -96,6 +96,11 @@ export const ImageTools = React.memo(
     const [isDecomposing, setIsDecomposing] = React.useState(false);
     const [showExplodeMenu, setShowExplodeMenu] = React.useState(false);
     const [explodeLayerCount, setExplodeLayerCount] = React.useState<4 | 6 | 8>(4);
+    const [explodeOptBrand, setExplodeOptBrand] = React.useState(false);
+    const [explodeOptAnimate, setExplodeOptAnimate] = React.useState(false);
+    const [explodeOptPsd, setExplodeOptPsd] = React.useState(false);
+    const [explodeOptVideo, setExplodeOptVideo] = React.useState(false);
+    const [explodeOptCampaign, setExplodeOptCampaign] = React.useState(false);
     const explodeButtonRef = useRef<HTMLButtonElement>(null);
     const patchNodesButtonRef = useRef<HTMLButtonElement>(null);
     const setActiveTab = useStore((state) => state.setActiveTab);
@@ -452,69 +457,33 @@ export const ImageTools = React.memo(
               <div className="space-y-1.5">
                 <button
                   type="button"
-                  onClick={() => handleDecomposeLayers('full', explodeLayerCount)}
+                  onClick={() =>
+                    handleDecomposeLayers(
+                      'full',
+                      explodeLayerCount,
+                      explodeOptAnimate || explodeOptVideo,
+                      explodeOptBrand,
+                      explodeOptPsd,
+                      explodeOptVideo,
+                      explodeOptCampaign
+                    )
+                  }
                   className="w-full text-left p-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 transition-colors"
                 >
-                  <div className="text-[11px] font-semibold text-cyan-100">Full Explode (Objects + Live Text)</div>
+                  <div className="text-[11px] font-semibold text-cyan-100">Explode Objects + Live Text</div>
                   <div className="text-[10px] text-gray-400 mt-0.5">
-                    Qwen-Image-Layered ({explodeLayerCount} RGBA) + Vision OCR editable typography + tight auto-trim
+                    Split {explodeLayerCount} RGBA objects + editable typography + optional post-explode actions
                   </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => handleDecomposeLayers('full', explodeLayerCount, false, true)}
-                  className="w-full text-left p-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 transition-colors"
+                  onClick={() => handleDecomposeLayers('text_only', explodeLayerCount)}
+                  className="w-full text-left p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
                 >
-                  <div className="text-[11px] font-semibold text-amber-100">Explode + Apply Brand Kit</div>
+                  <div className="text-[11px] font-semibold text-gray-100">Grab Editable Text Only</div>
                   <div className="text-[10px] text-gray-400 mt-0.5">
-                    Restyle extracted fonts & vector buttons into your Brand Kit with WCAG contrast lock
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDecomposeLayers('full', explodeLayerCount, true)}
-                  className="w-full text-left p-2 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/30 transition-colors"
-                >
-                  <div className="text-[11px] font-semibold text-purple-100">Explode + Animate (Kinetic Poster)</div>
-                  <div className="text-[10px] text-gray-400 mt-0.5">
-                    Full explode + staggered motion choreography ready for Reel/Video export
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDecomposeLayers('full', explodeLayerCount, true, false, false, true)}
-                  className="w-full text-left p-2 rounded-lg bg-pink-500/15 hover:bg-pink-500/25 border border-pink-400/30 transition-colors"
-                >
-                  <div className="text-[11px] font-semibold text-pink-100">Explode + Export Video (MP4/WebM)</div>
-                  <div className="text-[10px] text-gray-400 mt-0.5">
-                    Split, choreograph kinetic motion, and render a 4s video reel in 1 click
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDecomposeLayers('full', explodeLayerCount, false, false, false, false, true)}
-                  className="w-full text-left p-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 transition-colors"
-                >
-                  <div className="text-[11px] font-semibold text-indigo-100">
-                    Explode + Multiply Campaign (6 Formats)
-                  </div>
-                  <div className="text-[10px] text-gray-400 mt-0.5">
-                    Turn 1 flat image into IG Carousel, 9:16 Animated Reel, YouTube Thumb & A4 Flyer
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDecomposeLayers('full', explodeLayerCount, false, false, true)}
-                  className="w-full text-left p-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 transition-colors"
-                >
-                  <div className="text-[11px] font-semibold text-emerald-100">Explode + Download .PSD</div>
-                  <div className="text-[10px] text-gray-400 mt-0.5">
-                    Split into editable canvas layers and export a multi-layer Photoshop .PSD
+                    Extract embedded typography into live editable TextLayers with matched studio fonts
                   </div>
                 </button>
 
@@ -530,17 +499,37 @@ export const ImageTools = React.memo(
                     Split foreground, midground, and inpainted background. Run again on any layer to split deeper.
                   </div>
                 </button>
+              </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleDecomposeLayers('text_only', explodeLayerCount)}
-                  className="w-full text-left p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
-                >
-                  <div className="text-[11px] font-semibold text-gray-100">Grab Editable Text Only</div>
-                  <div className="text-[10px] text-gray-400 mt-0.5">
-                    Extract embedded typography into live editable TextLayers with matched studio fonts
-                  </div>
-                </button>
+              <div className="pt-2 border-t border-white/10 space-y-1.5">
+                <span className="text-[10px] font-semibold text-gray-400 block">After Full Explode (optional):</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: 'Brand Kit', active: explodeOptBrand, toggle: () => setExplodeOptBrand((v) => !v) },
+                    { label: 'Animate', active: explodeOptAnimate, toggle: () => setExplodeOptAnimate((v) => !v) },
+                    { label: 'Download .PSD', active: explodeOptPsd, toggle: () => setExplodeOptPsd((v) => !v) },
+                    { label: 'Export Video', active: explodeOptVideo, toggle: () => setExplodeOptVideo((v) => !v) },
+                    {
+                      label: '6x Campaign',
+                      active: explodeOptCampaign,
+                      toggle: () => setExplodeOptCampaign((v) => !v),
+                    },
+                  ].map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      aria-pressed={chip.active}
+                      onClick={chip.toggle}
+                      className={`px-2 py-1 rounded-md text-[10px] font-semibold border transition-colors ${
+                        chip.active
+                          ? 'bg-cyan-500/25 border-cyan-400/50 text-cyan-100'
+                          : 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-300'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </Dropdown>
           </div>

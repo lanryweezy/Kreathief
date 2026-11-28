@@ -71,6 +71,9 @@ after_wait.png
 header_verified.png
 screenshots/
 .agents/
+.Jules/
+.kiro/
 .qoder/
+dev-dist/
 node_modules_stale/
 
