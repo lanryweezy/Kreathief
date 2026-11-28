@@ -26,6 +26,14 @@ const KREATHIEF_SHOWCASE_FONTS: Array<{ family: string; color: string }> = [
   { family: 'Kreathief024', color: '#e879f9' },
   { family: 'Kreathief025', color: '#2dd4bf' },
   { family: 'Kreathief026', color: '#facc15' },
+  { family: 'Kreathief027', color: '#c084fc' },
+  { family: 'Kreathief028', color: '#22d3ee' },
+  { family: 'Kreathief029', color: '#fb7185' },
+  { family: 'Kreathief030', color: '#34d399' },
+  { family: 'Kreathief031', color: '#fbbf24' },
+  { family: 'Kreathief032', color: '#818cf8' },
+  { family: 'Kreathief033', color: '#f472b6' },
+  { family: 'Kreathief034', color: '#e6ff00' },
 ];
 
 interface ScrollBoldCharProps {

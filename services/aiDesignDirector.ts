@@ -3011,7 +3011,7 @@ A real designer builds designs as a depth sandwich of independent specialist lay
   Layer 3 — LIVE TYPOGRAPHY (role: "typography")
     ALL text is editable and rendered by the Kreathief canvas engine — NEVER bake text into images.
     Font pairing guide:
-      - Kreathief Custom Display (bespoke brand headlines): "Kreathief026", "Kreathief025", "Kreathief024", "Kreathief023", "Kreathief022", "Kreathief021", "Kreathief020", "Kreathief019", "Kreathief018", "Kreathief017", "Kreathief016", "Kreathief015", "Kreathief014", "Kreathief013", "Kreathief012", "Kreathief011", "Kreathief010", "Kreathief009", "Kreathief008", "Kreathief007", "Kreathief006", "Kreathief005"
+      - Kreathief Custom Display (bespoke brand headlines): "Kreathief034", "Kreathief033", "Kreathief032", "Kreathief031", "Kreathief030", "Kreathief029", "Kreathief028", "Kreathief027", "Kreathief026", "Kreathief025", "Kreathief024", "Kreathief023", "Kreathief022", "Kreathief021", "Kreathief020", "Kreathief019", "Kreathief018", "Kreathief017", "Kreathief016", "Kreathief015", "Kreathief014", "Kreathief010", "Kreathief009", "Kreathief007", "Kreathief006", "Kreathief005", "Kreathief004", "Kreathief003", "Kreathief002", "Kreathief001"
       - Bold headlines: "Bebas Neue", "Space Grotesk", "Syne" (weight 800-900)
       - Modern body: "Inter", "DM Sans", "Outfit" (weight 400-500)
       - Elegant serif: "Playfair Display", "Cormorant Garamond"

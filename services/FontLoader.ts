@@ -41,6 +41,14 @@ const LOCAL_FONTS = [
   'Kreathief024',
   'Kreathief025',
   'Kreathief026',
+  'Kreathief027',
+  'Kreathief028',
+  'Kreathief029',
+  'Kreathief030',
+  'Kreathief031',
+  'Kreathief032',
+  'Kreathief033',
+  'Kreathief034',
 ];
 
 // Optional UI notifier so font failures surface to the user (registered in App init)

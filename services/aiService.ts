@@ -989,7 +989,7 @@ Your job is NOT to pick from a rigid 3-template menu. Instead, deeply analyze th
 We maintain an atlas of 65+ design movements and visual paradigms. Here are the top 8 candidate paradigms ranked for this request (you may adopt, fuse, remix, or invent beyond them if the user's vision calls for something even more specific):
 ${styleAtlasBrief}
 
-Also available are custom Kreathief display fonts (Kreathief026, Kreathief025, Kreathief024, Kreathief023, Kreathief022, Kreathief021, Kreathief020, Kreathief019, Kreathief018, Kreathief017, Kreathief016, Kreathief015, Kreathief014, Kreathief013, Kreathief012, Kreathief011, Kreathief010, Kreathief009, Kreathief008, Kreathief007, Kreathief006, Kreathief005) alongside Google Fonts (Syne, Space Grotesk, Playfair Display, Cormorant Garamond, Fraunces, Anton, Bebas Neue,Plus Jakarta Sans, Inter, DM Sans, JetBrains Mono).
+Also available are custom Kreathief display fonts (Kreathief034, Kreathief033, Kreathief032, Kreathief031, Kreathief030, Kreathief029, Kreathief028, Kreathief027, Kreathief026, Kreathief025, Kreathief024, Kreathief023, Kreathief022, Kreathief021, Kreathief020, Kreathief019, Kreathief018, Kreathief017, Kreathief016, Kreathief015, Kreathief014, Kreathief010, Kreathief009, Kreathief007, Kreathief006, Kreathief005, Kreathief004, Kreathief003, Kreathief002, Kreathief001) alongside Google Fonts (Syne, Space Grotesk, Playfair Display, Cormorant Garamond, Fraunces, Anton, Bebas Neue,Plus Jakarta Sans, Inter, DM Sans, JetBrains Mono).
 
 Given the user's design request, reason from first principles (never rely on canned category formulas):
 1. Answer the 6 core creative problem-solving questions:

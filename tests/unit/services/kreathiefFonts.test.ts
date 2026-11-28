@@ -22,6 +22,21 @@ const EXPECTED_KREATHIEF_FONTS = [
   'Kreathief017',
   'Kreathief018',
   'Kreathief019',
+  'Kreathief020',
+  'Kreathief021',
+  'Kreathief022',
+  'Kreathief023',
+  'Kreathief024',
+  'Kreathief025',
+  'Kreathief026',
+  'Kreathief027',
+  'Kreathief028',
+  'Kreathief029',
+  'Kreathief030',
+  'Kreathief031',
+  'Kreathief032',
+  'Kreathief033',
+  'Kreathief034',
 ];
 
 describe('Kreathief Brand Fonts Integration', () => {
@@ -96,6 +111,7 @@ describe('Kreathief Brand Fonts Integration', () => {
   it('loads a Kreathief font via loadFont helper', async () => {
     const result = await loadFont('Kreathief014');
     expect(result).toBe(true);
+    const latestResult = await loadFont('Kreathief034');
+    expect(latestResult).toBe(true);
   });
 });
-
