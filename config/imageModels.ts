@@ -379,6 +379,7 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     falEndpoint: 'https://fal.run/fal-ai/flux-pro/v1.1-ultra',
     description: 'SOTA 4K Image Generation - peerless photorealism and typography',
     supportsAspectRatio: true,
+    sizeField: 'aspect_ratio',
     outputType: 'image',
     icon: CompanyLogos.FluxLogo,
     capabilities: TEXT_ONLY,
@@ -546,7 +547,7 @@ export const DEFAULT_EDIT_MODEL = 'nano-banana-2';
 
 /** Hero-cutout layers → native RGBA transparent PNG; no secondary bg-removal round-trip. */
 
-export const DEFAULT_CUTOUT_MODEL = 'qwen-image-2-1';
+export const DEFAULT_CUTOUT_MODEL = 'flux-schnell';
 
 /** Vector accent layers → pure editable SVG paths via Recraft V3. */
 
@@ -599,10 +600,16 @@ const aspectToImageSize = (aspectRatio: string): string => {
   if (aspectRatio === '1:1') {
     return 'square';
   }
-  if (aspectRatio === '16:9' || aspectRatio === '4:3') {
-    return 'landscape_hd';
+  if (aspectRatio === '16:9') {
+    return 'landscape_16_9';
   }
-  return 'portrait_hd';
+  if (aspectRatio === '4:3') {
+    return 'landscape_4_3';
+  }
+  if (aspectRatio === '9:16') {
+    return 'portrait_16_9';
+  }
+  return 'portrait_4_3';
 };
 
 /**

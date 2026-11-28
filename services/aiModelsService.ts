@@ -156,7 +156,7 @@ export const aiModelsService = {
       'https://fal.run/fal-ai/flux/dev',
       {
         prompt,
-        image_size: aspectRatio === '1:1' ? 'square' : aspectRatio === '16:9' ? 'landscape_hd' : 'portrait_hd',
+        image_size: aspectRatio === '1:1' ? 'square' : aspectRatio === '16:9' ? 'landscape_16_9' : 'portrait_4_3',
       },
       'Flux Generation failed'
     );

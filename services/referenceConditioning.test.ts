@@ -385,6 +385,7 @@ describe('sizing vocabulary is per-endpoint data, not a global assumption', () =
     'nano-banana-2': 'aspect_ratio',
     'nano-banana-2-1': 'aspect_ratio',
     'nano-banana-pro': 'aspect_ratio',
+    'flux-1-1-pro-ultra': 'aspect_ratio',
     'qwen-image-layered': 'none',
   };
 
@@ -415,14 +416,14 @@ describe('sizing vocabulary is per-endpoint data, not a global assumption', () =
   it("translates to Fal's named presets for image_size endpoints", () => {
     const model = IMAGE_GEN_MODELS.find((m) => m.id === 'flux-schnell');
     expect(buildSizePayload(model, '1:1')).toEqual({ image_size: 'square' });
-    expect(buildSizePayload(model, '16:9')).toEqual({ image_size: 'landscape_hd' });
-    expect(buildSizePayload(model, '9:16')).toEqual({ image_size: 'portrait_hd' });
+    expect(buildSizePayload(model, '16:9')).toEqual({ image_size: 'landscape_16_9' });
+    expect(buildSizePayload(model, '9:16')).toEqual({ image_size: 'portrait_16_9' });
   });
 
   it('sends nothing to an edit route that declares no sizing field', () => {
     const model = IMAGE_GEN_MODELS.find((m) => m.id === 'flux-dev');
     // The text route still takes image_size; only image-to-image inherits its dimensions.
-    expect(buildSizePayload(model, '16:9', 'generate')).toEqual({ image_size: 'landscape_hd' });
+    expect(buildSizePayload(model, '16:9', 'generate')).toEqual({ image_size: 'landscape_16_9' });
     expect(buildSizePayload(model, '16:9', 'edit')).toEqual({});
   });
 
