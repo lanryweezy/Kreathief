@@ -7,6 +7,7 @@ import { templateMarketplace } from '../../services/templateMarketplace';
 import { AriaLiveAnnouncer, announceCanvasChange } from '../../components/ui/AriaLiveAnnouncer';
 import { cycleLayerSelection } from '../../components/editor/EditorShortcuts';
 import { setLocale, t } from '../../utils/i18n';
+import { ToolWorkbench } from '../../components/pages/ToolWorkbench';
 import { useStore } from '../../store/useStore';
 import { db as supabase } from '../../lib/supabase/client';
 
@@ -16,6 +17,21 @@ describe('Pillar 5: Programmatic SEO Moat Pages', () => {
     expect(resolveFeaturePage('cmyk-print-pdf')?.editorToolParam).toBe('cmyk-pdf');
     expect(resolveFeaturePage('psd-editor-online')?.editorToolParam).toBe('psd');
     expect(resolveFeaturePage('ai-brand-poster-maker')?.editorToolParam).toBe('poster-maker');
+  });
+
+  it('ToolWorkbench renders live CMYK gamut checker and PSD/Prompt workbenches', () => {
+    const cmykFeature = resolveFeaturePage('cmyk-print-pdf')!;
+    const onLaunch = vi.fn();
+    const { unmount } = render(<ToolWorkbench feature={cmykFeature} onLaunchEditor={onLaunch} />);
+    expect(screen.getByTestId('tool-workbench')).toBeTruthy();
+    expect(screen.getByTestId('cmyk-gamut-status')).toBeTruthy();
+    fireEvent.change(screen.getByTestId('cmyk-hex-input'), { target: { value: '#00FF00' } });
+    expect(screen.getByTestId('cmyk-gamut-status').textContent).toContain('Out of Gamut');
+    unmount();
+
+    const psdFeature = resolveFeaturePage('psd-editor-online')!;
+    render(<ToolWorkbench feature={psdFeature} onLaunchEditor={onLaunch} />);
+    expect(screen.getByTestId('workbench-psd-input')).toBeTruthy();
   });
 });
 

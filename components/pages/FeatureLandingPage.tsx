@@ -15,6 +15,7 @@ import {
   SmartResizeDemo,
   DesignStylesDemo,
 } from './featureDemos/FeatureDemos';
+import { ToolWorkbench } from './ToolWorkbench';
 
 export const FeatureLandingPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -161,20 +162,22 @@ export const FeatureLandingPage: React.FC = () => {
         </div>
 
         {/* Interactive Feature Demo Sandbox */}
-        <div className="relative rounded-2xl overflow-hidden border border-white/10 bg-surface-dark-2/50 backdrop-blur-xl shadow-2xl p-4 sm:p-8 max-w-4xl mx-auto mb-24">
-          <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
+        <div className="relative rounded-2xl overflow-hidden border border-hairline bg-surface-dark-2 shadow-elevated p-4 sm:p-8 max-w-4xl mx-auto mb-24">
+          <div className="flex items-center justify-between border-b border-hairline pb-4 mb-6">
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded-full bg-red-500/80" />
               <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
               <div className="w-3 h-3 rounded-full bg-green-500/80" />
-              <span className="text-xs text-gray-400 font-mono ml-2">
-                kreathief.app/editor?tool={feature.editorToolParam || feature.slug}
+              <span className="text-xs text-content-secondary font-mono ml-2">
+                kreathief.com/editor?tool={feature.editorToolParam || feature.slug}
               </span>
             </div>
-            <span className="text-[11px] bg-brand-500/20 text-brand-300 font-bold px-2 py-0.5 rounded">
-              Interactive Preview
+            <span className="text-micro bg-brand-500/15 text-brand-400 font-semibold px-2 py-0.5 rounded border border-brand-500/30">
+              Interactive Workbench
             </span>
           </div>
+
+          <ToolWorkbench feature={feature} onLaunchEditor={handleLaunchEditor} />
 
           {/* Deeply Interactive Custom Feature Demos */}
           {feature.demoType === 'eraser' && <EraserDemo onLaunchEditor={handleLaunchEditor} />}
