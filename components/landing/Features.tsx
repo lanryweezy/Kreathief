@@ -814,6 +814,7 @@ const ROW_2_STUDIO_ASSETS: StudioAsset[] = [
 
 export const Features: React.FC = () => {
   const [activeFontIndex, setActiveFontIndex] = useState(0);
+  const [isMultiModelVideoLoaded, setIsMultiModelVideoLoaded] = useState(false);
   const [isMagicEraseVideoLoaded, setIsMagicEraseVideoLoaded] = useState(false);
   const [isCutoutVideoLoaded, setIsCutoutVideoLoaded] = useState(false);
   const [isOutpaintVideoLoaded, setIsOutpaintVideoLoaded] = useState(false);
@@ -882,36 +883,44 @@ export const Features: React.FC = () => {
               initial={{ opacity: 0, y: 25 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="col-span-1 md:col-span-8 rounded-[36px] bg-[#0e0e16] border border-white/10 hover:border-neutral-500/30 transition-all duration-700 overflow-hidden relative group"
+              className="col-span-1 md:col-span-8 rounded-[36px] bg-[#0e0e16] border border-white/10 hover:border-neutral-500/30 transition-all duration-700 overflow-hidden relative group isolate"
             >
+              {/* Full-bleed live Dashboard model-switching video */}
+              <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
+                <img
+                  src="/images/multi-model-synthesis-poster.webp"
+                  alt="Kreathief Dashboard switching between AI image models"
+                  width={1280}
+                  height={720}
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.02] transition-transform duration-1000"
+                />
+                <LazyAutoPlayVideo
+                  webmSrc="/videos/multi-model-synthesis.webm"
+                  mp4Src="/videos/multi-model-synthesis.mp4"
+                  poster="/images/multi-model-synthesis-poster.webp"
+                  onReady={() => setIsMultiModelVideoLoaded(true)}
+                  className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.02] transition-opacity duration-1000 ${
+                    isMultiModelVideoLoaded ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#0e0e16]/85 via-[#0e0e16]/30 to-transparent" />
+              </div>
+
               <MouseSpotlight
                 color="rgba(168, 85, 247, 0.12)"
                 radius={650}
-                className="h-full flex flex-col justify-between p-8 sm:p-12"
+                className="relative z-10 h-full flex flex-col justify-between p-8 sm:p-12"
               >
-                <div className="relative z-10 max-w-md">
-                  <h3 className="text-2xl sm:text-4xl font-black text-white tracking-tight mb-3">
+                <div className="relative z-10 max-w-sm">
+                  <h3 className="text-2xl sm:text-4xl font-black text-white tracking-tight mb-3 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
                     Multi-Model Image Synthesis
                   </h3>
-                  <p className="text-neutral-400 text-sm sm:text-base leading-relaxed">
+                  <p className="text-neutral-200 text-sm sm:text-base leading-relaxed drop-shadow-[0_1px_8px_rgba(0,0,0,0.9)]">
                     Direct access to state-of-the-art visual models directly within an infinite canvas. Generate
                     hyper-detailed compositions with exact style adherence.
                   </p>
-                </div>
-
-                <div className="absolute top-0 right-0 w-full sm:w-[58%] h-full pointer-events-none overflow-hidden">
-                  <OptimizedPicture
-                    src="/images/hero_ai_cinematic.webp"
-                    avifSrc="/images/hero_ai_cinematic.avif"
-                    alt="AI Visual Synthesis in action"
-                    width={700}
-                    height={440}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover object-center filter brightness-90 group-hover:scale-105 transition-transform duration-1000"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#0e0e16] via-[#0e0e16]/40 to-transparent" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0e0e16] via-transparent to-transparent" />
                 </div>
 
                 <div className="relative z-10 w-full max-w-lg bg-black/80 backdrop-blur-xl border border-white/15 rounded-2xl p-3 flex items-center gap-3 shadow-2xl">
