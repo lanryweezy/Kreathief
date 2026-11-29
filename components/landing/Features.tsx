@@ -934,35 +934,40 @@ export const Features: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.1 }}
-              className="col-span-1 md:col-span-4 rounded-[36px] bg-[#0e0e16] border border-white/10 hover:border-neutral-500/30 transition-all duration-700 overflow-hidden relative group"
+              className="col-span-1 md:col-span-4 rounded-[36px] bg-[#0e0e16] border border-white/10 hover:border-neutral-500/30 transition-all duration-700 overflow-hidden relative group isolate"
             >
-              <MouseSpotlight color="rgba(236, 72, 153, 0.12)" className="h-full flex flex-col justify-between p-8">
-                <div className="absolute inset-0 pointer-events-none">
-                  <OptimizedPicture
-                    src="/images/landing_feature_magic_erase.webp"
-                    avifSrc="/images/landing_feature_magic_erase.avif"
-                    alt="Neural Magic Erase"
-                    width={400}
-                    height={440}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-cover filter brightness-75 group-hover:scale-105 transition-transform duration-1000"
-                  />
-                  <LazyAutoPlayVideo
-                    webmSrc="/videos/neural-magic-erase.webm"
-                    mp4Src="/videos/neural-magic-erase.mp4"
-                    poster="/images/landing_feature_magic_erase.webp"
-                    onReady={() => setIsMagicEraseVideoLoaded(true)}
-                    className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-opacity duration-1000 ${
-                      isMagicEraseVideoLoaded ? 'opacity-100' : 'opacity-0'
-                    }`}
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0e0e16] via-[#0e0e16]/60 to-black/30" />
-                </div>
+              {/* Full-bleed media reaching all edges and rounded corners with no black tint */}
+              <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
+                <OptimizedPicture
+                  src="/images/landing_feature_magic_erase.webp"
+                  avifSrc="/images/landing_feature_magic_erase.avif"
+                  alt="Neural Magic Erase"
+                  width={400}
+                  height={440}
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-1000"
+                />
+                <LazyAutoPlayVideo
+                  webmSrc="/videos/neural-magic-erase.webm"
+                  mp4Src="/videos/neural-magic-erase.mp4"
+                  poster="/images/landing_feature_magic_erase.webp"
+                  onReady={() => setIsMagicEraseVideoLoaded(true)}
+                  className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-opacity duration-1000 ${
+                    isMagicEraseVideoLoaded ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+              </div>
 
+              <MouseSpotlight
+                color="rgba(236, 72, 153, 0.12)"
+                className="h-full flex flex-col justify-between p-8 relative z-10"
+              >
                 <div className="relative z-10">
-                  <h3 className="text-2xl font-black text-white tracking-tight mb-2">Neural Magic Erase</h3>
-                  <p className="text-neutral-300 text-xs sm:text-sm leading-relaxed">
+                  <h3 className="text-2xl font-black text-white tracking-tight mb-2 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+                    Neural Magic Erase
+                  </h3>
+                  <p className="text-neutral-100 text-xs sm:text-sm leading-relaxed drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
                     Brush away unwanted elements, photobombers, and artifacts. The neural network rebuilds the scene's
                     geometry effortlessly.
                   </p>
