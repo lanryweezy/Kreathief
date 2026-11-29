@@ -5,6 +5,8 @@ import { Button } from '../Button';
 import { Icons as AgentIcons } from '../../constants';
 import { lintArtboardDesign } from '../../services/canvasDesignLinter';
 import { auditRenderedPixelBalance } from '../../services/visualCriticService';
+import { useStore } from '../../store/useStore';
+import { NavTab } from '../../types';
 
 interface VariantCardProps {
   variant: AgentVariant;
@@ -188,6 +190,42 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
               More Like This
             </button>
           )}
+        </div>
+
+        {/* 1-Click Quick-Remix Chips */}
+        <div className="flex flex-wrap gap-1.5 pt-2">
+          <button
+            type="button"
+            onClick={() => {
+              onApply(variant.id);
+              (useStore.getState() as any).setActiveTab?.(NavTab.MOTION);
+            }}
+            className="px-2 py-1 rounded-lg bg-white/5 hover:bg-purple-500/20 border border-white/10 text-[9px] font-bold text-gray-300 hover:text-white transition-colors"
+          >
+            Animate Reel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onApply(variant.id);
+              (useStore.getState() as any).setActiveTab?.(NavTab.MOCKUP);
+            }}
+            className="px-2 py-1 rounded-lg bg-white/5 hover:bg-purple-500/20 border border-white/10 text-[9px] font-bold text-gray-300 hover:text-white transition-colors"
+          >
+            Hoodie Mockup
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onApply(variant.id);
+              void (useStore.getState() as any).runAgenticWorkflow?.(
+                'Design brief: Restyle this design onto a dark obsidian background with crisp high-contrast white typography'
+              );
+            }}
+            className="px-2 py-1 rounded-lg bg-white/5 hover:bg-purple-500/20 border border-white/10 text-[9px] font-bold text-gray-300 hover:text-white transition-colors"
+          >
+            Make Dark Obsidian
+          </button>
         </div>
       </div>
     </div>

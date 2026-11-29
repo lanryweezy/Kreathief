@@ -51,6 +51,40 @@ const PAGE_ANIMATIONS = [
   { id: 'playful', label: 'Playful', icon: Icons.RefreshCw, desc: 'Rotating and scaling in' },
 ];
 
+const VIRAL_MOTION_PRESETS: Array<{ id: string; label: string; prompt: string }> = [
+  {
+    id: 'orbit',
+    label: '360 Orbit',
+    prompt: 'Smooth 360-degree commercial studio camera orbit around the hero subject with crisp rim lighting',
+  },
+  {
+    id: 'dolly',
+    label: 'Dolly Zoom',
+    prompt: 'Dramatic cinematic dolly zoom push-in on the hero subject with shallow depth of field and soft glow',
+  },
+  {
+    id: 'melt',
+    label: 'Liquid Melt',
+    prompt:
+      'Surreal glossy liquid melt transformation cascading smoothly across the subject in high-frame-rate studio light',
+  },
+  {
+    id: 'inflate',
+    label: 'Inflate Pop',
+    prompt: 'Playful 3D vinyl balloon inflate and floating levitation motion with glossy specular reflections',
+  },
+  {
+    id: 'earth_zoom',
+    label: 'Earth Zoom',
+    prompt: 'Hyper-fast cinematic zoom-out reveal pulling smoothly back from tight macro detail to an epic wide view',
+  },
+  {
+    id: 'light_sweep',
+    label: 'Light Sweep',
+    prompt: 'Editorial luxury studio lighting sweep with subtle floating particles and refined slow camera drift',
+  },
+];
+
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 
 interface MotionPanelProps {
@@ -72,6 +106,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
   const [isAnalyzingAudio, setIsAnalyzingAudio] = React.useState(false);
   const [isGeneratingReel, setIsGeneratingReel] = React.useState(false);
   const [reelStatus, setReelStatus] = React.useState<string>('');
+  const [selectedMotionPreset, setSelectedMotionPreset] = React.useState<string>('orbit');
   const audioInputRef = React.useRef<HTMLInputElement>(null);
   const selectedLayerId = selectedLayerIds[selectedLayerIds.length - 1] || null;
   // ⚡ Bolt Optimization: Use an imperative loop instead of `artboards.flatMap(a => a.layers).find(...)`
@@ -277,6 +312,28 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
               </span>
             </button>
 
+            <div className="mt-2 pt-2 border-t border-white/10">
+              <span className="block text-[9px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                1-Click Camera &amp; Viral FX Presets
+              </span>
+              <div className="grid grid-cols-3 gap-1.5 mb-2">
+                {VIRAL_MOTION_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setSelectedMotionPreset(preset.id)}
+                    className={`px-2 py-1.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                      selectedMotionPreset === preset.id
+                        ? 'bg-purple-600/30 border-purple-400 text-white'
+                        : 'bg-surface-dark-3 border-white/10 text-gray-300 hover:border-purple-400/50'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <button
               type="button"
               data-testid="motion-ai-video-reel-btn"
@@ -295,13 +352,15 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                 const w = activeArtboard.width || 1080;
                 const h = activeArtboard.height || 1080;
                 const aspectRatio = h > w * 1.3 ? '9:16' : w > h * 1.3 ? '16:9' : '1:1';
+                const activePreset =
+                  VIRAL_MOTION_PRESETS.find((p) => p.id === selectedMotionPreset) || VIRAL_MOTION_PRESETS[0];
                 setIsGeneratingReel(true);
-                setReelStatus('Submitting AI Video Reel...');
+                setReelStatus(`Submitting ${activePreset.label} Reel...`);
                 try {
                   const videoUrl = await aiModelsService.generateVideoFromQueue(
                     'fal-ai/kling-video/v3/pro',
                     {
-                      prompt: `Cinematic camera motion and editorial studio lighting sweep on "${heroImg.name || activeArtboard.name || 'hero product'}", smooth commercial product reel`,
+                      prompt: `${activePreset.prompt} on "${heroImg.name || activeArtboard.name || 'hero product'}"`,
                       aspect_ratio: aspectRatio,
                       duration: '5',
                       image_url: heroImg.src,

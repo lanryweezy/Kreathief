@@ -853,6 +853,82 @@ export const BrandPanel = () => {
                     </button>
                   </div>
 
+                  {/* 1-Click Full Brand Restyle & Multi-Size Campaign Pack */}
+                  <div className="grid grid-cols-2 gap-1.5 mb-3">
+                    <button
+                      type="button"
+                      data-testid="restyle-artboard-brand-btn"
+                      onClick={() => {
+                        onApplyBrandColors(kit.colors, kit.id);
+                        if (kit.fonts?.[0]) {
+                          onApplyBrandFonts(kit.fonts[0], kit.fonts[1] || kit.fonts[0], kit.id);
+                        }
+                        setActiveBrandKit(kit.id);
+                        addToast(`Restyled artboard with "${kit.name}" colors & typography.`, 'success');
+                      }}
+                      className="py-1.5 px-2 rounded-lg bg-brand-600/20 hover:bg-brand-600/35 border border-brand-500/35 text-[10px] font-bold text-white transition-colors"
+                    >
+                      Restyle Artboard
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="campaign-pack-resize-btn"
+                      onClick={async () => {
+                        const st = useStore.getState();
+                        const current = st.artboards.find((a) => a.id === st.activeArtboardId);
+                        if (!current) {
+                          return;
+                        }
+                        const { fitAndMeasureTypographyLayers } =
+                          await import('../../services/typographyFittingEngine');
+                        const targets = [
+                          { label: 'IG Post (1:1)', width: 1080, height: 1080 },
+                          { label: 'IG Story (9:16)', width: 1080, height: 1920 },
+                          { label: 'YouTube (16:9)', width: 1920, height: 1080 },
+                        ];
+                        const srcW = current.width || 1080;
+                        const srcH = current.height || 1080;
+                        let cursorX = (current.x || 0) + srcW + 120;
+                        const newBoards = targets.map((t, idx) => {
+                          const sx = t.width / srcW;
+                          const sy = t.height / srcH;
+                          const scale = Math.min(sx, sy);
+                          const scaledLayers = structuredClone(current.layers || []).map((l: any) => ({
+                            ...l,
+                            id: `${l.id}_pack_${idx}_${Date.now()}`,
+                            x: Math.round((l.x || 0) * sx),
+                            y: Math.round((l.y || 0) * sy),
+                            width: Math.round((l.width || 200) * (l.type === 'image' ? scale : sx)),
+                            height: Math.round((l.height || 100) * (l.type === 'image' ? scale : sy)),
+                            ...(l.type === 'text' && l.fontSize
+                              ? { fontSize: Math.max(14, Math.round(l.fontSize * scale)) }
+                              : {}),
+                          }));
+                          const fitted = fitAndMeasureTypographyLayers(scaledLayers, {
+                            width: t.width,
+                            height: t.height,
+                          });
+                          const board = {
+                            id: `artboard_pack_${idx}_${Date.now()}`,
+                            name: `${current.name || 'Design'} - ${t.label}`,
+                            x: cursorX,
+                            y: current.y || 0,
+                            width: t.width,
+                            height: t.height,
+                            layers: fitted.layers,
+                          };
+                          cursorX += t.width + 120;
+                          return board;
+                        });
+                        useStore.setState({ artboards: [...st.artboards, ...newBoards] });
+                        addToast('Generated 3-size Campaign Pack (IG Post, Story, YouTube).', 'success');
+                      }}
+                      className="py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-bold text-gray-200 transition-colors"
+                    >
+                      3-Size Pack
+                    </button>
+                  </div>
+
                   {/* Typography */}
                   <div
                     data-testid="brand-fonts-display"

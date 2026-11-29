@@ -142,6 +142,43 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const [batchMode, setBatchMode] = useState(false);
   const [selectedArtboardIds, setSelectedArtboardIds] = useState<string[]>([]);
 
+  // Universal Print-Ready Preflight Check (visible across all export formats)
+  const preflightSummary = React.useMemo(() => {
+    const activeArtboard = artboards.find((a) => a.id === activeArtboardId);
+    if (!activeArtboard) {
+      return { lowResCount: 0, trimEdgeCount: 0, gamutCount: 0, ready: true };
+    }
+    const w = activeArtboard.width || 1080;
+    const h = activeArtboard.height || 1080;
+    let lowResCount = 0;
+    let trimEdgeCount = 0;
+    let gamutCount = 0;
+    for (const l of activeArtboard.layers) {
+      if (l.type === 'image') {
+        const img = l as any;
+        if (img.naturalWidth && img.width && img.naturalWidth < img.width * 1.2) {
+          lowResCount++;
+        }
+      }
+      if (l.type === 'text') {
+        const margin = 24;
+        if (l.x < margin || l.y < margin || l.x + (l.width || 0) > w - margin || l.y + (l.height || 0) > h - margin) {
+          trimEdgeCount++;
+        }
+      }
+      const color = (l as any).color;
+      if (typeof color === 'string' && color.startsWith('#') && !isWithinCMYKGamut(color)) {
+        gamutCount++;
+      }
+    }
+    return {
+      lowResCount,
+      trimEdgeCount,
+      gamutCount,
+      ready: lowResCount === 0 && trimEdgeCount === 0,
+    };
+  }, [artboards, activeArtboardId]);
+
   // Gamut Validation for Print
   const outOfGamutCount = React.useMemo(() => {
     if (format !== 'pdf' || !isPrintMode) {
@@ -977,6 +1014,37 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   )}
                 </div>
               )}
+
+              {/* Print-Ready Preflight Badge */}
+              <div
+                data-testid="export-preflight-badge"
+                className={`p-3 rounded-xl border text-xs flex flex-col gap-1.5 ${
+                  preflightSummary.ready
+                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
+                    : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold uppercase tracking-wider text-[10px]">
+                    {preflightSummary.ready ? 'Print-Ready Preflight: Passed' : 'Print-Ready Preflight: Warnings'}
+                  </span>
+                  <span className="text-[10px] font-mono opacity-80">
+                    {preflightSummary.gamutCount === 0 ? 'CMYK Safe' : `${preflightSummary.gamutCount} RGB Gamut`}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-gray-300">
+                  <span>
+                    {preflightSummary.lowResCount === 0
+                      ? 'Resolution: OK'
+                      : `${preflightSummary.lowResCount} low-res raster image(s)`}
+                  </span>
+                  <span>
+                    {preflightSummary.trimEdgeCount === 0
+                      ? 'Trim Margins: Safe (>=24px)'
+                      : `${preflightSummary.trimEdgeCount} text layer(s) near trim edge`}
+                  </span>
+                </div>
+              </div>
 
               {/* Print Mode Toggle (PDF only) */}
               {format === 'pdf' && (
