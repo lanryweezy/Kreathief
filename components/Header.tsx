@@ -66,6 +66,21 @@ export const Header: React.FC<HeaderProps> = ({
 
   const showPricingModal = useStore((state) => (state as any).showPricingModal);
   const setShowPricingModal = useStore((state) => (state as any).setShowPricingModal);
+  const [showHeaderOverflow, setShowHeaderOverflow] = React.useState(false);
+  const overflowRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!showHeaderOverflow) {
+      return;
+    }
+    const handleOutside = (e: MouseEvent) => {
+      if (overflowRef.current && !overflowRef.current.contains(e.target as Node)) {
+        setShowHeaderOverflow(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [showHeaderOverflow]);
   const showReviewPanel = useStore((state) => state.showReviewPanel);
   const setShowReviewPanel = useStore((state) => state.setShowReviewPanel);
   const cmykSoftProof = useStore((state) => state.cmykSoftProof);
@@ -261,33 +276,6 @@ export const Header: React.FC<HeaderProps> = ({
           <Button
             variant="ghost"
             size="icon"
-            onClick={onShowShortcuts}
-            title="Keyboard Shortcuts (?)"
-            aria-label="Show keyboard shortcuts"
-          >
-            <Icons.Help className="w-4 h-4" />
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            data-testid="cmyk-soft-proof-toggle"
-            aria-label="Toggle CMYK soft-proofing"
-            aria-pressed={cmykSoftProof}
-            onClick={() => setCmykSoftProof(!cmykSoftProof)}
-            title="Preview CMYK print gamut and ink coverage on canvas"
-            className={`px-2 h-7 text-micro font-mono font-bold tracking-wider rounded-lg border transition-colors ${
-              cmykSoftProof
-                ? 'bg-amber-500/20 text-amber-300 border-amber-400/45 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
-                : 'border-white/10 text-gray-300 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            CMYK
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="icon"
             onClick={() => setShowReviewPanel(!showReviewPanel)}
             className={showReviewPanel ? 'text-cyan-300 bg-cyan-500/15' : 'hover:text-cyan-300 transition-colors'}
             title="Client Review & AI Comments"
@@ -308,25 +296,73 @@ export const Header: React.FC<HeaderProps> = ({
           </Button>
 
           <PresenceBar />
+          <ConnectionStatus />
+
+          {/* Overflow Menu: CMYK Soft-Proof, Language, Keyboard Shortcuts */}
+          <div className="relative" ref={overflowRef}>
+            <Button
+              variant="ghost"
+              size="icon"
+              data-testid="header-overflow-btn"
+              onClick={() => setShowHeaderOverflow((prev) => !prev)}
+              title="More workspace options"
+              aria-label="More workspace options"
+              aria-expanded={showHeaderOverflow}
+            >
+              <Icons.MoreHorizontal className="w-4 h-4" />
+            </Button>
+
+            {showHeaderOverflow && (
+              <div className="absolute right-0 mt-2 w-52 rounded-xl bg-surface-dark-2 border border-white/10 shadow-2xl p-2 z-50 flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  data-testid="cmyk-soft-proof-toggle"
+                  aria-pressed={cmykSoftProof}
+                  onClick={() => setCmykSoftProof(!cmykSoftProof)}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                    cmykSoftProof
+                      ? 'bg-amber-500/15 text-amber-300 border border-amber-400/30'
+                      : 'text-gray-300 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  <span>CMYK Soft-Proof</span>
+                  <span className="text-[10px] font-mono uppercase">{cmykSoftProof ? 'ON' : 'OFF'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onShowShortcuts();
+                    setShowHeaderOverflow(false);
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold text-gray-300 hover:bg-white/5 hover:text-white transition-colors"
+                >
+                  <span>Keyboard Shortcuts</span>
+                  <span className="text-[10px] font-mono text-gray-500">?</span>
+                </button>
+
+                <div className="pt-1 border-t border-white/10 px-1.5 pb-0.5">
+                  <label className="block text-[10px] uppercase tracking-wider text-gray-500 mb-1">
+                    {t('nav.language')}
+                  </label>
+                  <select
+                    data-testid="locale-switcher"
+                    aria-label={t('nav.language')}
+                    value={locale}
+                    onChange={(e) => setLocale(e.target.value as SupportedLocale)}
+                    className="w-full bg-surface-dark-3 border border-white/10 rounded-lg px-2 py-1.5 text-xs font-semibold text-gray-200 focus:outline-none focus:border-brand-500 cursor-pointer"
+                  >
+                    {locales.map((loc) => (
+                      <option key={loc.code} value={loc.code} className="bg-surface-dark-2 text-content-primary">
+                        {loc.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-
-        <div className="h-4 w-px bg-gray-800"></div>
-
-        <ConnectionStatus />
-
-        <select
-          data-testid="locale-switcher"
-          aria-label={t('nav.language')}
-          value={locale}
-          onChange={(e) => setLocale(e.target.value as SupportedLocale)}
-          className="hidden sm:inline-block bg-surface-dark-3 border border-white/10 rounded-lg px-2 py-1 text-[11px] font-semibold text-gray-200 focus:outline-none focus:border-brand-500 cursor-pointer"
-        >
-          {locales.map((loc) => (
-            <option key={loc.code} value={loc.code} className="bg-surface-dark-2 text-content-primary">
-              {loc.label}
-            </option>
-          ))}
-        </select>
 
         <Button
           id="export-btn"

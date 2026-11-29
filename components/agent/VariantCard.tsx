@@ -170,7 +170,7 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
           </div>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <Button
             variant="primary"
             className="flex-1 bg-brand-600 hover:bg-[#6b23c5] text-[10px] font-black uppercase py-2.5 shadow-lg shadow-purple-500/20 active:scale-95 transition-transform"
@@ -184,7 +184,7 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
             <button
               type="button"
               onClick={() => onBranchDirection(variant.id)}
-              className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-purple-500/20 border border-white/10 hover:border-purple-500/40 text-[9px] font-black uppercase tracking-wider text-gray-300 hover:text-purple-200 transition-all shrink-0"
+              className="px-2.5 py-2 rounded-lg text-[10px] font-semibold text-gray-400 hover:text-white hover:bg-white/5 transition-colors shrink-0"
               title="Generate 3 more variations in this exact aesthetic direction"
             >
               More Like This
@@ -192,28 +192,34 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
           )}
         </div>
 
-        {/* 1-Click Quick-Remix Chips */}
-        <div className="flex flex-wrap gap-1.5 pt-2">
+        {/* Low-contrast Ghost Quick-Remix Row */}
+        <div className="flex items-center gap-3 pt-2 opacity-60 group-hover:opacity-100 transition-opacity">
           <button
             type="button"
             onClick={() => {
               onApply(variant.id);
               (useStore.getState() as any).setActiveTab?.(NavTab.MOTION);
             }}
-            className="px-2 py-1 rounded-lg bg-white/5 hover:bg-purple-500/20 border border-white/10 text-[9px] font-bold text-gray-300 hover:text-white transition-colors"
+            className="text-[10px] font-medium text-gray-400 hover:text-white transition-colors"
           >
-            Animate Reel
+            Animate
           </button>
+          <span className="text-gray-700 text-[10px]" aria-hidden="true">
+            /
+          </span>
           <button
             type="button"
             onClick={() => {
               onApply(variant.id);
               (useStore.getState() as any).setActiveTab?.(NavTab.MOCKUP);
             }}
-            className="px-2 py-1 rounded-lg bg-white/5 hover:bg-purple-500/20 border border-white/10 text-[9px] font-bold text-gray-300 hover:text-white transition-colors"
+            className="text-[10px] font-medium text-gray-400 hover:text-white transition-colors"
           >
             Hoodie Mockup
           </button>
+          <span className="text-gray-700 text-[10px]" aria-hidden="true">
+            /
+          </span>
           <button
             type="button"
             onClick={() => {
@@ -222,9 +228,9 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
                 'Design brief: Restyle this design onto a dark obsidian background with crisp high-contrast white typography'
               );
             }}
-            className="px-2 py-1 rounded-lg bg-white/5 hover:bg-purple-500/20 border border-white/10 text-[9px] font-bold text-gray-300 hover:text-white transition-colors"
+            className="text-[10px] font-medium text-gray-400 hover:text-white transition-colors"
           >
-            Make Dark Obsidian
+            Dark Obsidian
           </button>
         </div>
       </div>

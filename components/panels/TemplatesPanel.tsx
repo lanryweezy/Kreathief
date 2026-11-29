@@ -235,23 +235,16 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
         <div className="p-4 border-b border-gray-700 bg-surface-dark-2 sticky top-0 z-10">
           {activeTab === 'starter' && category === 'All' && (
             <div className="mb-2">
-              <div data-testid="template-panel-category-filters" className="grid grid-cols-2 gap-2">
+              <div data-testid="template-panel-category-filters" className="flex flex-wrap gap-1.5">
                 {DESIGN_CATEGORIES.filter((c) => c.id !== 'All').map((c) => (
                   <button
                     key={c.id}
                     data-testid={`template-panel-category-btn-${c.id.toLowerCase()}`}
                     onClick={() => setCategory(c.id)}
-                    className={`relative h-16 rounded-lg overflow-hidden flex items-center justify-center group`}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-dark-3 border border-white/10 hover:border-brand-500/60 text-gray-300 hover:text-white transition-colors"
                   >
-                    <div
-                      className={`absolute inset-0 bg-gradient-to-br ${c.color} opacity-80 group-hover:opacity-100 transition-opacity`}
-                    ></div>
-                    <div className="relative z-10 flex flex-col items-center">
-                      <c.icon className="w-5 h-5 text-white mb-1 drop-shadow-md" />
-                      <span className="text-micro font-bold text-white uppercase tracking-wide drop-shadow-md">
-                        {c.label}
-                      </span>
-                    </div>
+                    <c.icon className="w-3 h-3 text-gray-400" />
+                    <span className="text-[10px] font-semibold tracking-wide">{c.label}</span>
                   </button>
                 ))}
               </div>
