@@ -1375,19 +1375,32 @@ export const Features: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.1 }}
-              className="rounded-[32px] bg-[#0e0e16] border border-white/10 hover:border-neutral-500/30 transition-all duration-700 p-8 flex flex-col justify-between group"
+              className="rounded-[32px] bg-[#0e0e16] border border-white/10 hover:border-neutral-500/30 transition-all duration-700 overflow-hidden flex flex-col justify-between group"
             >
-              <div className="w-12 h-12 rounded-2xl bg-neutral-500/10 border border-neutral-500/20 flex items-center justify-center text-neutral-300">
-                <Icons.Filter className="w-6 h-6" />
+              <div className="w-full h-44 relative overflow-hidden border-b border-white/10">
+                <img
+                  src="/images/landing_cmyk_proofing.webp"
+                  alt="True CMYK Proofing with 300 DPI PDF/X-1a export"
+                  width={294}
+                  height={202}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
+                />
               </div>
-              <div>
-                <h4 className="text-2xl font-black text-white tracking-tight mb-2">True CMYK Proofing</h4>
-                <p className="text-neutral-400 text-sm leading-relaxed">
-                  Live color-space emulation with 300 DPI PDF/X-1a exports. What you see on screen is what prints.
-                </p>
-              </div>
-              <div className="text-xs font-mono text-neutral-400/90 font-bold uppercase tracking-wider">
-                ISO 12647 Calibrated
+              <div className="p-8 flex flex-col justify-between flex-1 gap-5">
+                <div className="w-11 h-11 rounded-2xl bg-neutral-500/10 border border-neutral-500/20 flex items-center justify-center text-neutral-300">
+                  <Icons.Filter className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-2xl font-black text-white tracking-tight mb-2">True CMYK Proofing</h4>
+                  <p className="text-neutral-400 text-sm leading-relaxed">
+                    Live color-space emulation with 300 DPI PDF/X-1a exports. What you see on screen is what prints.
+                  </p>
+                </div>
+                <div className="text-xs font-mono text-neutral-400/90 font-bold uppercase tracking-wider">
+                  ISO 12647 Calibrated
+                </div>
               </div>
             </motion.div>
 
@@ -1396,20 +1409,33 @@ export const Features: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.2 }}
-              className="rounded-[32px] bg-[#0e0e16] border border-white/10 hover:border-indigo-500/30 transition-all duration-700 p-8 flex flex-col justify-between group"
+              className="rounded-[32px] bg-[#0e0e16] border border-white/10 hover:border-indigo-500/30 transition-all duration-700 overflow-hidden flex flex-col justify-between group"
             >
-              <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-neutral-300">
-                <Icons.Brush className="w-6 h-6" />
+              <div className="w-full h-44 relative overflow-hidden border-b border-white/10">
+                <img
+                  src="/images/landing_photoshop_abr_psd.webp"
+                  alt="Photoshop .ABR brush libraries and layered .PSD import"
+                  width={286}
+                  height={202}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
+                />
               </div>
-              <div>
-                <h4 className="text-2xl font-black text-white tracking-tight mb-2">Photoshop .ABR & PSD</h4>
-                <p className="text-neutral-400 text-sm leading-relaxed">
-                  Drag and drop your existing Photoshop brush libraries and layered PSD files without converting
-                  anything.
-                </p>
-              </div>
-              <div className="text-xs font-mono text-indigo-400/90 font-bold uppercase tracking-wider">
-                100% Layer Fidelity
+              <div className="p-8 flex flex-col justify-between flex-1 gap-5">
+                <div className="w-11 h-11 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-neutral-300">
+                  <Icons.Brush className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-2xl font-black text-white tracking-tight mb-2">Photoshop .ABR & PSD</h4>
+                  <p className="text-neutral-400 text-sm leading-relaxed">
+                    Drag and drop your existing Photoshop brush libraries and layered PSD files without converting
+                    anything.
+                  </p>
+                </div>
+                <div className="text-xs font-mono text-indigo-400/90 font-bold uppercase tracking-wider">
+                  100% Layer Fidelity
+                </div>
               </div>
             </motion.div>
           </div>
