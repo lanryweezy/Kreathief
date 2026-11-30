@@ -1,6 +1,7 @@
 import { CanvasSize, Artboard, Project } from '../types';
 import { FLAGSHIP_STUDIO_TEMPLATES } from './flagshipTemplates';
 import { CURATED_PROMPT_TEMPLATES } from './curatedPromptTemplates';
+import { CURATED_PROMPT_TEMPLATES_BATCH_2 } from './curatedPromptTemplatesBatch2';
 
 export interface TemplateState {
   artboards?: (Artboard | any)[];
@@ -31,12 +32,16 @@ export interface StarterTemplate {
 }
 
 /**
- * Curated Starter Templates (20 total):
+ * Curated Starter Templates (35 total):
  * - Top 5 flagship studio templates (AURA Magazine, Brand Identity & Style Sheet,
  *   Y2K Chrome Drop, 3-Slide Product Carousel, Viral YouTube Thumbnail)
- * - 15 high-craft templates engineered from the curated prompt library.
+ * - 30 high-craft templates engineered from the curated prompt library.
  */
-export const STARTER_TEMPLATES: StarterTemplate[] = [...FLAGSHIP_STUDIO_TEMPLATES, ...CURATED_PROMPT_TEMPLATES];
+export const STARTER_TEMPLATES: StarterTemplate[] = [
+  ...FLAGSHIP_STUDIO_TEMPLATES,
+  ...CURATED_PROMPT_TEMPLATES,
+  ...CURATED_PROMPT_TEMPLATES_BATCH_2,
+];
 
 export const createProjectFromTemplate = (template: StarterTemplate): Project => {
   const timestamp = Date.now();
