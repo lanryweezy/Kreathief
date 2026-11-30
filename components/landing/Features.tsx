@@ -1388,10 +1388,10 @@ export const Features: React.FC = () => {
             >
               <div className="w-full h-44 relative overflow-hidden border-b border-white/10">
                 <img
-                  src="/images/landing_cmyk_proofing.webp"
+                  src="/images/landing_cmyk_proofing.webp?v=2"
                   alt="True CMYK Proofing with 300 DPI PDF/X-1a export"
-                  width={294}
-                  height={202}
+                  width={1200}
+                  height={675}
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
@@ -1422,10 +1422,10 @@ export const Features: React.FC = () => {
             >
               <div className="w-full h-44 relative overflow-hidden border-b border-white/10">
                 <img
-                  src="/images/landing_photoshop_abr_psd.webp"
+                  src="/images/landing_photoshop_abr_psd.webp?v=2"
                   alt="Photoshop .ABR brush libraries and layered .PSD import"
-                  width={286}
-                  height={202}
+                  width={1200}
+                  height={675}
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
