@@ -53,7 +53,11 @@ export const SelectionHandles = React.memo(({ layer, multi, onResize, onRotate, 
   );
 
   return (
-    <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 50 }}>
+    <div
+      data-export-ignore="true"
+      className="selection-box absolute inset-0 pointer-events-none"
+      style={{ zIndex: 50 }}
+    >
       <div
         className={`absolute -inset-[2px] ${multi ? 'border-[1px] border-dashed border-brand-600' : 'border-[1px] border-brand-600 shadow-[0_0_0_2px_rgba(255,255,255,0.8)]'} transition-all`}
         style={{ borderRadius: `${(layer as any).cornerRadius ?? 0}px` }}

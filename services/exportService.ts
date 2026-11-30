@@ -1647,6 +1647,17 @@ export async function exportToCanvas(
       }
     }
 
+    // Mirror rendered offscreen buffer back onto the caller's target canvas so
+    // live stream recorders (videoExportService / canvas.captureStream) capture every layer.
+    const targetCtx = canvas.getContext('2d');
+    if (targetCtx) {
+      targetCtx.save();
+      targetCtx.setTransform(1, 0, 0, 1, 0, 0);
+      targetCtx.clearRect(0, 0, canvas.width, canvas.height);
+      targetCtx.drawImage(offscreen, 0, 0, canvas.width, canvas.height);
+      targetCtx.restore();
+    }
+
     const format = (options.format || 'png').toLowerCase();
     const mimeType =
       format === 'jpg' || format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
@@ -1800,7 +1811,7 @@ export async function exportDesignToImage(
         const clone = sourceArtboardEl.cloneNode(true) as HTMLElement;
         // Strip out interactive chrome, selection handles, and rings
         const unwanted = clone.querySelectorAll(
-          '.selection-handle, .selection-box, .crop-overlay, [class*="ring-2"], [data-testid="selection-box"]'
+          '[data-export-ignore="true"], #multi-selection-box, .selection-handle, .selection-box, .crop-overlay, [class*="ring-2"], [data-testid="selection-box"]'
         );
         unwanted.forEach((el) => el.remove());
 
@@ -1880,6 +1891,12 @@ export async function exportDesignToImage(
           }
 
           const { default: html2canvas } = await import('html2canvas');
+          const resolvedBgColor =
+            options.background === false
+              ? mimeType === 'image/jpeg'
+                ? '#ffffff'
+                : null
+              : options.backgroundColor || '#ffffff';
           const canvas = await html2canvas(clone, {
             width: baseWidth,
             height: baseHeight,
@@ -1889,8 +1906,8 @@ export async function exportDesignToImage(
             windowWidth: baseWidth,
             windowHeight: baseHeight,
             useCORS: true,
-            allowTaint: true,
-            backgroundColor: options.background === false ? null : options.backgroundColor || '#ffffff',
+            allowTaint: false,
+            backgroundColor: resolvedBgColor,
             logging: false,
           });
 
@@ -1970,13 +1987,19 @@ export async function exportDesignToImage(
 
           const targetEl = (wrapper.firstElementChild as HTMLElement) || wrapper;
           const { default: html2canvas } = await import('html2canvas');
+          const resolvedBgColor =
+            options.background === false
+              ? mimeType === 'image/jpeg'
+                ? '#ffffff'
+                : null
+              : options.backgroundColor || '#ffffff';
           const canvas = await html2canvas(targetEl, {
             width: baseWidth,
             height: baseHeight,
             scale: scale > 0 ? scale : 1,
             useCORS: true,
-            allowTaint: true,
-            backgroundColor: options.background === false ? null : options.backgroundColor || '#ffffff',
+            allowTaint: false,
+            backgroundColor: resolvedBgColor,
             logging: false,
           });
 
@@ -2035,8 +2058,40 @@ export async function exportDesignToBlob(
   return exportDesignToImage(nodes, options);
 }
 
+async function inlineUrlAsDataUri(url: string): Promise<string> {
+  if (!url || url.startsWith('data:') || typeof fetch !== 'function') {
+    return url;
+  }
+  try {
+    const res = await fetch(url);
+    if (!res.ok) {
+      return url;
+    }
+    const blob = await res.blob();
+    return await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : url);
+      reader.onerror = () => resolve(url);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return url;
+  }
+}
+
 export async function exportToSVG(width: number, height: number, background: string, layers: any[]): Promise<string> {
-  const nodes: DesignNode[] = (layers || []).map(layerToDesignNode);
+  const rawNodes: DesignNode[] = (layers || []).map(layerToDesignNode);
+  // Inline external/relative/blob image URLs as base64 data URIs so downloaded SVGs
+  // always render every design image standalone in browsers, Illustrator, and Figma.
+  const nodes: DesignNode[] = await Promise.all(
+    rawNodes.map(async (node) => {
+      if (node.type === 'image' && node.imageUrl && !node.imageUrl.startsWith('data:')) {
+        const dataUri = await inlineUrlAsDataUri(node.imageUrl);
+        return { ...node, imageUrl: dataUri };
+      }
+      return node;
+    })
+  );
   return cleanSvgMarkup(exportToSvg(nodes, background, width, height));
 }
 
@@ -2044,11 +2099,55 @@ export async function exportToLayeredPSD(
   width: number,
   height: number,
   layers: any[],
-  filename?: string
+  filename?: string,
+  options?: {
+    backgroundColor?: string;
+    textureOverlay?: any;
+    artboardId?: string;
+    originalLayers?: any[];
+    baseWidth?: number;
+    baseHeight?: number;
+  }
 ): Promise<void> {
   const { writePsd } = await import('ag-psd');
   const psdLayers: any[] = [];
   const adaptedNodes = (layers || []).map(layerToDesignNode);
+  const bgHex = options?.backgroundColor || '#ffffff';
+
+  // Include explicit Background layer at the bottom of the PSD layer stack
+  if (bgHex && bgHex !== 'transparent') {
+    const bgCanvas = document.createElement('canvas');
+    bgCanvas.width = Math.max(1, Math.round(width));
+    bgCanvas.height = Math.max(1, Math.round(height));
+    const bgCtx = bgCanvas.getContext('2d');
+    if (bgCtx) {
+      const bgGrad = parseCssGradientToFill(bgHex);
+      if (bgGrad) {
+        const dummyBgNode: DesignNode = {
+          id: 'psd-bg',
+          type: 'rect',
+          x: 0,
+          y: 0,
+          width: bgCanvas.width,
+          height: bgCanvas.height,
+          fill: bgGrad,
+        };
+        bgCtx.fillStyle = createCanvasGradient(bgCtx, bgGrad, dummyBgNode);
+      } else {
+        bgCtx.fillStyle = bgHex;
+      }
+      bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+    }
+    psdLayers.push({
+      name: 'Background',
+      left: 0,
+      top: 0,
+      right: bgCanvas.width,
+      bottom: bgCanvas.height,
+      opacity: 1,
+      canvas: bgCanvas,
+    });
+  }
 
   // Preload images concurrently to avoid sequential network delays
   const imageCache = new Map<string, HTMLImageElement>();
@@ -2083,9 +2182,14 @@ export async function exportToLayeredPSD(
       const fillStr = resolveFill(node);
       if (node.type === 'text') {
         ctx.fillStyle = typeof node.fill === 'string' ? node.fill : content.inverse;
-        ctx.font = `${node.fontWeight || 400} ${node.fontSize || 24}px ${node.fontFamily || 'sans-serif'}`;
+        const fontSize = node.fontSize || 24;
+        ctx.font = `${node.fontWeight || 400} ${fontSize}px ${node.fontFamily || 'sans-serif'}`;
         ctx.textBaseline = 'top';
-        ctx.fillText(node.text || '', 0, 0);
+        const lines = resolveTextLines(node as any);
+        const lineHeight = fontSize * ((node as any).lineHeight || 1.2);
+        lines.forEach((line, idx) => {
+          ctx.fillText(line, 0, idx * lineHeight);
+        });
       } else if (node.type === 'rect' || node.type === 'ellipse' || node.type === 'line' || node.type === 'path') {
         ctx.fillStyle = fillStr;
         if (node.type === 'ellipse') {
@@ -2122,9 +2226,47 @@ export async function exportToLayeredPSD(
     });
   }
 
+  // Generate flattened composite canvas so every PSD viewer/previewer displays the exact design image
+  let compositeCanvas: HTMLCanvasElement | undefined;
+  try {
+    const compositeBlob = await exportDesignToImage(options?.originalLayers || layers, {
+      width: Math.round(width),
+      height: Math.round(height),
+      format: 'png',
+      quality: 0.95,
+      background: bgHex !== 'transparent',
+      backgroundColor: bgHex,
+      textureOverlay: options?.textureOverlay,
+      artboardId: options?.artboardId,
+      baseWidth: options?.baseWidth || Math.round(width),
+      baseHeight: options?.baseHeight || Math.round(height),
+    });
+    if (compositeBlob && compositeBlob.size > 0) {
+      const url = URL.createObjectURL(compositeBlob);
+      try {
+        const compImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = () => reject(new Error('Composite image load failed'));
+          im.src = url;
+        });
+        compositeCanvas = document.createElement('canvas');
+        compositeCanvas.width = Math.max(1, Math.round(width));
+        compositeCanvas.height = Math.max(1, Math.round(height));
+        const cCtx = compositeCanvas.getContext('2d');
+        cCtx?.drawImage(compImg, 0, 0, compositeCanvas.width, compositeCanvas.height);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+  } catch {
+    // Fallback: composite from the individual PSD canvases
+  }
+
   const psd = {
     width: Math.round(width),
     height: Math.round(height),
+    canvas: compositeCanvas,
     children: psdLayers,
   };
 
@@ -2141,201 +2283,178 @@ export async function exportToPrintPDF(
   options?: PDFExportOptions
 ): Promise<void> {
   const safeFilename = filename || 'export';
-  const adaptedLayers = (layers || []).map(layerToDesignNode);
+  const extOpts = (options || {}) as any;
 
-  // Try pdf.worker.ts for background CMYK + PDF generation
+  // Use true WYSIWYG DOM/Canvas PNG rasterization embedded into pdf-lib so EVERY
+  // artboard background, WebP/SVG/PNG image, custom font, gradient, and effect is
+  // guaranteed to appear identically in the exported PDF (pdf.worker cannot embed WebP/SVG
+  // or render custom web fonts/gradients).
+  const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+  const hasBleed = Boolean(extOpts.bleed);
+  const hasCropMarks = Boolean(extOpts.cropMarks);
+  const bleedPt = hasBleed ? (typeof extOpts.bleed === 'number' ? extOpts.bleed : 8.5) : 0;
+  const cropMarginPt = hasCropMarks ? 18 : 0;
+  const offsetPt = bleedPt + cropMarginPt;
+  const pageW = width + offsetPt * 2;
+  const pageH = height + offsetPt * 2;
+
+  const pdfDoc = await PDFDocument.create();
+  pdfDoc.setTitle(safeFilename);
+  pdfDoc.setCreator('Kreathief Pro Engine');
+  pdfDoc.setProducer('Kreathief PDF/X Engine (pdf-lib)');
+  pdfDoc.setSubject(`ColorProfile:${extOpts.colorProfile || 'sRGB'};Quality:print`);
+  const page = pdfDoc.addPage([pageW, pageH]);
+  const bgHex = extOpts.backgroundColor || '#ffffff';
+  let rasterBytes: Uint8Array | null = null;
+
   try {
-    const worker = new Worker(new URL('../workers/pdf.worker.ts', import.meta.url), { type: 'module' });
-    await new Promise<void>((resolve, reject) => {
-      worker.onmessage = (e: MessageEvent) => {
-        if (e.data.type === 'SUCCESS') {
-          downloadBlob(e.data.payload, `${safeFilename}.pdf`);
-          worker.terminate();
-          resolve();
-        } else if (e.data.type === 'ERROR') {
-          worker.terminate();
-          reject(new Error(e.data.error));
-        }
-      };
-      worker.onerror = (err) => {
-        worker.terminate();
-        reject(err);
-      };
-      worker.postMessage({
-        width,
-        height,
-        layers: adaptedLayers,
-        fileName: safeFilename,
-        options: options || {},
-      });
+    const domBlob = await exportDesignToImage(layers, {
+      width,
+      height,
+      format: 'png',
+      quality: 0.98,
+      background: bgHex !== 'transparent',
+      backgroundColor: bgHex,
+      textureOverlay: extOpts.textureOverlay,
+      artboardId: extOpts.artboardId,
+      baseWidth: extOpts.baseWidth || width,
+      baseHeight: extOpts.baseHeight || height,
     });
-    return;
-  } catch (workerErr) {
-    // Fallback to pdf-lib export using DOM-based PNG capture first, then SVG Blob fallback
-    const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
-    const hasBleed = Boolean((options as any)?.bleed);
-    const hasCropMarks = Boolean((options as any)?.cropMarks);
-    const bleedPt = hasBleed ? 8.5 : 0; // 3mm standard print bleed (~8.5pt)
-    const cropMarginPt = hasCropMarks ? 18 : 0;
-    const offsetPt = bleedPt + cropMarginPt;
-    const pageW = width + offsetPt * 2;
-    const pageH = height + offsetPt * 2;
-
-    const pdfDoc = await PDFDocument.create();
-    pdfDoc.setTitle(safeFilename);
-    pdfDoc.setCreator('Kreathief Pro Engine');
-    const page = pdfDoc.addPage([pageW, pageH]);
-    const bgHex = (options as any)?.backgroundColor || '#ffffff';
-    let rasterBytes: Uint8Array | null = null;
-
-    try {
-      const domBlob = await exportDesignToImage(layers, {
-        width,
-        height,
-        format: 'png',
-        quality: 0.95,
-        background: bgHex !== 'transparent',
-        backgroundColor: bgHex,
-        baseWidth: width,
-        baseHeight: height,
-      });
-      if (domBlob && domBlob.size > 0) {
-        rasterBytes = new Uint8Array(await domBlob.arrayBuffer());
-      }
-    } catch {
-      // Fall through to SVG Blob -> Canvas rasterization
+    if (domBlob && domBlob.size > 0) {
+      rasterBytes = new Uint8Array(await domBlob.arrayBuffer());
     }
-
-    if (!rasterBytes) {
-      const svg = await exportToSVG(width, height, bgHex, layers);
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-        const svgUrl = URL.createObjectURL(svgBlob);
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.src = svgUrl;
-        try {
-          await new Promise<void>((r, rej) => {
-            img.onload = () => {
-              ctx.drawImage(img, 0, 0);
-              r();
-            };
-            // Reject instead of silently resolving — otherwise a blank page is exported.
-            img.onerror = () => rej(new Error('PDF export failed: could not rasterize the design'));
-          });
-        } finally {
-          URL.revokeObjectURL(svgUrl);
-        }
-        const pngBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
-        if (pngBlob) {
-          rasterBytes = new Uint8Array(await pngBlob.arrayBuffer());
-        } else {
-          const dataUrl = canvas.toDataURL('image/png');
-          const b64 = dataUrl.split(',')[1] || '';
-          const bin = atob(b64);
-          const arr = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) {
-            arr[i] = bin.charCodeAt(i);
-          }
-          rasterBytes = arr;
-        }
-      }
-    }
-
-    if (rasterBytes) {
-      const pngImage = await pdfDoc.embedPng(rasterBytes);
-      const drawW = width + bleedPt * 2;
-      const drawH = height + bleedPt * 2;
-      const drawX = offsetPt - bleedPt;
-      const drawTopY = offsetPt - bleedPt;
-      page.drawImage(pngImage, {
-        x: drawX,
-        y: pageH - drawTopY - drawH,
-        width: drawW,
-        height: drawH,
-      });
-    }
-
-    if (hasCropMarks) {
-      const markLen = 12;
-      const gap = 3;
-      const left = offsetPt;
-      const right = offsetPt + width;
-      const topY = pageH - offsetPt;
-      const bottomY = pageH - (offsetPt + height);
-      const markColor = rgb(0, 0, 0);
-
-      // Top-left
-      page.drawLine({
-        start: { x: left - gap - markLen, y: topY },
-        end: { x: left - gap, y: topY },
-        thickness: 0.5,
-        color: markColor,
-      });
-      page.drawLine({
-        start: { x: left, y: topY + gap },
-        end: { x: left, y: topY + gap + markLen },
-        thickness: 0.5,
-        color: markColor,
-      });
-      // Top-right
-      page.drawLine({
-        start: { x: right + gap, y: topY },
-        end: { x: right + gap + markLen, y: topY },
-        thickness: 0.5,
-        color: markColor,
-      });
-      page.drawLine({
-        start: { x: right, y: topY + gap },
-        end: { x: right, y: topY + gap + markLen },
-        thickness: 0.5,
-        color: markColor,
-      });
-      // Bottom-left
-      page.drawLine({
-        start: { x: left - gap - markLen, y: bottomY },
-        end: { x: left - gap, y: bottomY },
-        thickness: 0.5,
-        color: markColor,
-      });
-      page.drawLine({
-        start: { x: left, y: bottomY - gap },
-        end: { x: left, y: bottomY - gap - markLen },
-        thickness: 0.5,
-        color: markColor,
-      });
-      // Bottom-right
-      page.drawLine({
-        start: { x: right + gap, y: bottomY },
-        end: { x: right + gap + markLen, y: bottomY },
-        thickness: 0.5,
-        color: markColor,
-      });
-      page.drawLine({
-        start: { x: right, y: bottomY - gap },
-        end: { x: right, y: bottomY - gap - markLen },
-        thickness: 0.5,
-        color: markColor,
-      });
-
-      const footerFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
-      page.drawText(`${safeFilename} | ${width}x${height}pt${hasBleed ? ' | 3mm Bleed' : ''} | Kreathief Print`, {
-        x: left,
-        y: 5,
-        size: 6,
-        font: footerFont,
-        color: rgb(80 / 255, 80 / 255, 80 / 255),
-      });
-    }
-
-    const pdfBytes = await pdfDoc.save();
-    const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
-    downloadBlob(blob, `${safeFilename}.pdf`);
+  } catch {
+    // Fall through to SVG Blob -> Canvas rasterization
   }
+
+  if (!rasterBytes) {
+    const svg = await exportToSVG(width, height, bgHex, layers);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+      const svgUrl = URL.createObjectURL(svgBlob);
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = svgUrl;
+      try {
+        await new Promise<void>((r, rej) => {
+          img.onload = () => {
+            ctx.drawImage(img, 0, 0);
+            r();
+          };
+          img.onerror = () => rej(new Error('PDF export failed: could not rasterize the design'));
+        });
+      } finally {
+        URL.revokeObjectURL(svgUrl);
+      }
+      const pngBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
+      if (pngBlob) {
+        rasterBytes = new Uint8Array(await pngBlob.arrayBuffer());
+      } else {
+        const dataUrl = canvas.toDataURL('image/png');
+        const b64 = dataUrl.split(',')[1] || '';
+        const bin = atob(b64);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+          arr[i] = bin.charCodeAt(i);
+        }
+        rasterBytes = arr;
+      }
+    }
+  }
+
+  if (rasterBytes) {
+    const pngImage = await pdfDoc.embedPng(rasterBytes);
+    const drawW = width + bleedPt * 2;
+    const drawH = height + bleedPt * 2;
+    const drawX = offsetPt - bleedPt;
+    const drawTopY = offsetPt - bleedPt;
+    page.drawImage(pngImage, {
+      x: drawX,
+      y: pageH - drawTopY - drawH,
+      width: drawW,
+      height: drawH,
+    });
+  }
+
+  if (hasCropMarks) {
+    const markLen = 12;
+    const gap = 3;
+    const left = offsetPt;
+    const right = offsetPt + width;
+    const topY = pageH - offsetPt;
+    const bottomY = pageH - (offsetPt + height);
+    const markColor = rgb(0, 0, 0);
+
+    // Top-left
+    page.drawLine({
+      start: { x: left - gap - markLen, y: topY },
+      end: { x: left - gap, y: topY },
+      thickness: 0.5,
+      color: markColor,
+    });
+    page.drawLine({
+      start: { x: left, y: topY + gap },
+      end: { x: left, y: topY + gap + markLen },
+      thickness: 0.5,
+      color: markColor,
+    });
+    // Top-right
+    page.drawLine({
+      start: { x: right + gap, y: topY },
+      end: { x: right + gap + markLen, y: topY },
+      thickness: 0.5,
+      color: markColor,
+    });
+    page.drawLine({
+      start: { x: right, y: topY + gap },
+      end: { x: right, y: topY + gap + markLen },
+      thickness: 0.5,
+      color: markColor,
+    });
+    // Bottom-left
+    page.drawLine({
+      start: { x: left - gap - markLen, y: bottomY },
+      end: { x: left - gap, y: bottomY },
+      thickness: 0.5,
+      color: markColor,
+    });
+    page.drawLine({
+      start: { x: left, y: bottomY - gap },
+      end: { x: left, y: bottomY - gap - markLen },
+      thickness: 0.5,
+      color: markColor,
+    });
+    // Bottom-right
+    page.drawLine({
+      start: { x: right + gap, y: bottomY },
+      end: { x: right + gap + markLen, y: bottomY },
+      thickness: 0.5,
+      color: markColor,
+    });
+    page.drawLine({
+      start: { x: right, y: bottomY - gap },
+      end: { x: right, y: bottomY - gap - markLen },
+      thickness: 0.5,
+      color: markColor,
+    });
+
+    const footerFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    page.drawText(`${safeFilename} | ${width}x${height}pt${hasBleed ? ' | 3mm Bleed' : ''} | Kreathief Print`, {
+      x: left,
+      y: 5,
+      size: 6,
+      font: footerFont,
+      color: rgb(80 / 255, 80 / 255, 80 / 255),
+    });
+  }
+
+  const pdfBytes = await pdfDoc.save();
+  const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
+  downloadBlob(blob, `${safeFilename}.pdf`);
 }
 
 export async function batchExportArtboardsZip(
@@ -2344,29 +2463,56 @@ export async function batchExportArtboardsZip(
 ): Promise<Blob> {
   const JSZip = (await import('jszip')).default;
   const zip = new JSZip();
-  const format = options?.format || 'png';
+  const format = (options?.format || 'png').toLowerCase();
   const quality = options?.quality || 0.95;
 
   await Promise.all(
     artboards.map(async (ab, i) => {
-      const nodes: DesignNode[] = (ab.layers || []).map(layerToDesignNode);
-      const tempCanvas = document.createElement('canvas');
       const w = ab.width || 1080;
       const h = ab.height || 1080;
-      tempCanvas.width = w;
-      tempCanvas.height = h;
-      const blob = await exportToCanvas(tempCanvas, nodes, {
-        format: format as any,
-        scale: 1,
-        selectionOnly: false,
-        quality,
-        background: true,
-        backgroundColor: ab.backgroundColor,
-        textureOverlay: ab.textureOverlay || null,
-      });
-      if (blob) {
-        const filename = `${ab.name ? ab.name.replace(/[^a-zA-Z0-9_-]/g, '-') : `artboard-${i + 1}`}.${format}`;
-        zip.file(filename, blob, { compression: format === 'svg' ? 'DEFLATE' : 'STORE' });
+      const bgHex = ab.backgroundColor || '#ffffff';
+      const filename = `${ab.name ? ab.name.replace(/[^a-zA-Z0-9_-]/g, '-') : `artboard-${i + 1}`}.${format}`;
+
+      if (format === 'svg') {
+        const svgMarkup = await exportToSVG(w, h, bgHex, ab.layers || []);
+        zip.file(filename, new Blob([svgMarkup], { type: 'image/svg+xml' }), { compression: 'DEFLATE' });
+        return;
+      }
+
+      let blob: Blob | null = null;
+      try {
+        blob = await exportDesignToImage(ab.layers || [], {
+          width: w,
+          height: h,
+          format,
+          quality,
+          background: bgHex !== 'transparent',
+          backgroundColor: bgHex,
+          textureOverlay: ab.textureOverlay || null,
+          artboardId: ab.id,
+          baseWidth: w,
+          baseHeight: h,
+        });
+      } catch {
+        // Fallback to manual 2D canvas
+      }
+      if (!blob || blob.size === 0) {
+        const nodes: DesignNode[] = (ab.layers || []).map(layerToDesignNode);
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = w;
+        tempCanvas.height = h;
+        blob = await exportToCanvas(tempCanvas, nodes, {
+          format: format as any,
+          scale: 1,
+          selectionOnly: false,
+          quality,
+          background: true,
+          backgroundColor: bgHex,
+          textureOverlay: ab.textureOverlay || null,
+        });
+      }
+      if (blob && blob.size > 0) {
+        zip.file(filename, blob, { compression: 'STORE' });
       }
     })
   );

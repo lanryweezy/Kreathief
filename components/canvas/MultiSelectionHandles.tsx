@@ -49,7 +49,12 @@ export const MultiSelectionHandles = React.memo(({ layers, onResize, onRotate }:
   }
 
   return (
-    <div id="multi-selection-box" className="absolute inset-0 pointer-events-none" style={{ zIndex: 50 }}>
+    <div
+      id="multi-selection-box"
+      data-export-ignore="true"
+      className="selection-box absolute inset-0 pointer-events-none"
+      style={{ zIndex: 50 }}
+    >
       {/* Visual Bounding Box */}
       <div
         className="absolute border-2 border-brand-600 border-dashed"

@@ -29,6 +29,7 @@ export interface ExportStrategyContext {
   artboardId?: string;
   fileName: string;
   bgColor: string;
+  textureOverlay?: any;
   format: ExportOptions['format'];
   quality: number;
   printOptions?: exportService.PDFExportOptions;
@@ -44,7 +45,14 @@ const exportStrategies: ExportStrategy[] = [
   {
     canHandle: (format) => format === 'psd',
     export: async (ctx) => {
-      await exportService.exportToLayeredPSD(ctx.exportWidth, ctx.exportHeight, ctx.scaledLayers, ctx.fileName);
+      await exportService.exportToLayeredPSD(ctx.exportWidth, ctx.exportHeight, ctx.scaledLayers, ctx.fileName, {
+        backgroundColor: ctx.bgColor,
+        textureOverlay: ctx.textureOverlay,
+        artboardId: ctx.artboardId,
+        originalLayers: ctx.originalLayers,
+        baseWidth: ctx.sourceWidth,
+        baseHeight: ctx.sourceHeight,
+      });
     },
   },
   {
@@ -57,9 +65,16 @@ const exportStrategies: ExportStrategy[] = [
       await exportService.exportToPrintPDF(
         ctx.exportWidth,
         ctx.exportHeight,
-        ctx.scaledLayers,
+        ctx.originalLayers || ctx.scaledLayers,
         ctx.fileName,
-        ctx.printOptions
+        {
+          ...ctx.printOptions,
+          backgroundColor: ctx.bgColor,
+          textureOverlay: ctx.textureOverlay,
+          artboardId: ctx.artboardId,
+          baseWidth: ctx.sourceWidth,
+          baseHeight: ctx.sourceHeight,
+        } as any
       );
     },
   },
@@ -79,11 +94,22 @@ const exportStrategies: ExportStrategy[] = [
   {
     canHandle: (format, printOptions) => format === 'pdf' && !printOptions,
     export: async (ctx) => {
-      await exportService.exportToPrintPDF(ctx.exportWidth, ctx.exportHeight, ctx.scaledLayers, ctx.fileName, {
-        colorProfile: 'srgb',
-        bleed: 0,
-        cropMarks: false,
-      });
+      await exportService.exportToPrintPDF(
+        ctx.exportWidth,
+        ctx.exportHeight,
+        ctx.originalLayers || ctx.scaledLayers,
+        ctx.fileName,
+        {
+          colorProfile: 'srgb',
+          bleed: 0,
+          cropMarks: false,
+          backgroundColor: ctx.bgColor,
+          textureOverlay: ctx.textureOverlay,
+          artboardId: ctx.artboardId,
+          baseWidth: ctx.sourceWidth,
+          baseHeight: ctx.sourceHeight,
+        } as any
+      );
     },
   },
 ];
@@ -106,6 +132,7 @@ const fallbackExportStrategy: ExportStrategy = {
         quality: ctx.quality,
         background: includeBg,
         backgroundColor: ctx.bgColor,
+        textureOverlay: ctx.textureOverlay,
         artboardId: ctx.artboardId,
         baseWidth: ctx.sourceWidth,
         baseHeight: ctx.sourceHeight,
@@ -399,7 +426,8 @@ export const useFileHandler = () => {
         ...(l.type === 'text' ? { fontSize: (l as any).fontSize * scaleY } : {}),
       })) as any[];
 
-      const bgColor = transparentBg && format === 'png' ? 'transparent' : canvasBackgroundColor;
+      const resolvedArtboardBg = activeArtboard?.backgroundColor || canvasBackgroundColor || '#ffffff';
+      const bgColor = transparentBg && format === 'png' ? 'transparent' : resolvedArtboardBg;
 
       const context: ExportStrategyContext = {
         exportWidth,
@@ -411,6 +439,7 @@ export const useFileHandler = () => {
         artboardId: overrideLayers ? undefined : activeArtboard?.id,
         fileName,
         bgColor,
+        textureOverlay: activeArtboard?.textureOverlay,
         format,
         quality,
         printOptions,

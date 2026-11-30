@@ -4,7 +4,7 @@
  */
 
 import { Layer, Artboard, AnimationSettings } from '../types';
-import { exportToCanvas, layerToDesignNode } from './exportService';
+import { exportDesignToImage, exportToCanvas, layerToDesignNode } from './exportService';
 
 function applyEasing(t: number, easing: AnimationSettings['easing'] = 'ease-out'): number {
   let x = Math.max(0, Math.min(1, t));
@@ -115,19 +115,16 @@ export interface VideoExportOptions {
   bitrate?: number; // bits per second, e.g. 5_000_000 (5 Mbps)
   onProgress?: (progress: number, stage: string) => void;
   scale?: number;
+  backgroundColor?: string;
 }
 
 /**
- * Checks supported video mime types in the current browser.
+ * Checks supported video mime types in the current browser, preferring the requested container format.
  */
-export function getSupportedVideoMimeType(): string {
-  const types = [
-    'video/webm;codecs=vp9,opus',
-    'video/webm;codecs=vp8,opus',
-    'video/webm',
-    'video/mp4;codecs=avc1',
-    'video/mp4',
-  ];
+export function getSupportedVideoMimeType(preferredFormat?: 'webm' | 'mp4'): string {
+  const mp4Types = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'];
+  const webmTypes = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  const types = preferredFormat === 'mp4' ? [...mp4Types, ...webmTypes] : [...webmTypes, ...mp4Types];
 
   for (const t of types) {
     if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) {
@@ -135,7 +132,7 @@ export function getSupportedVideoMimeType(): string {
     }
   }
 
-  return 'video/webm';
+  return preferredFormat === 'mp4' ? 'video/mp4' : 'video/webm';
 }
 
 /**
@@ -157,7 +154,7 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
     throw new Error('Failed to create canvas 2D rendering context');
   }
 
-  const mimeType = getSupportedVideoMimeType();
+  const mimeType = getSupportedVideoMimeType(options.format);
   const stream = canvas.captureStream(fps);
   const recorder = new MediaRecorder(stream, {
     mimeType,
@@ -174,6 +171,44 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
   const totalFrames = Math.round(duration * fps);
   const frameIntervalMs = 1000 / fps;
   const baseLayers = artboard.layers || [];
+  const resolvedBg = (artboard as any).backgroundColor || options.backgroundColor || '#ffffff';
+  const hasAnimatedLayers = baseLayers.some((l) => l.animation && l.animation.type && l.animation.type !== 'none');
+
+  // If no layers have keyframe animations, capture a single true-WYSIWYG canvas frame via
+  // exportDesignToImage so fonts, effects, masks, and WebP images are 100% pixel-identical.
+  let staticFrameImg: HTMLImageElement | null = null;
+  if (!hasAnimatedLayers) {
+    try {
+      options.onProgress?.(0.05, 'Capturing high-fidelity design canvas...');
+      const frameBlob = await exportDesignToImage(baseLayers, {
+        width,
+        height,
+        format: 'png',
+        quality: 0.98,
+        background: resolvedBg !== 'transparent',
+        backgroundColor: resolvedBg,
+        textureOverlay: (artboard as any).textureOverlay || null,
+        artboardId: artboard.id,
+        baseWidth: artboard.width || 1080,
+        baseHeight: artboard.height || 1080,
+      });
+      if (frameBlob && frameBlob.size > 0) {
+        const frameUrl = URL.createObjectURL(frameBlob);
+        try {
+          staticFrameImg = await new Promise<HTMLImageElement>((res, rej) => {
+            const im = new Image();
+            im.onload = () => res(im);
+            im.onerror = () => rej(new Error('Failed to decode static video frame'));
+            im.src = frameUrl;
+          });
+        } finally {
+          URL.revokeObjectURL(frameUrl);
+        }
+      }
+    } catch {
+      staticFrameImg = null;
+    }
+  }
 
   return new Promise<Blob>((resolve, reject) => {
     recorder.onstop = () => {
@@ -205,20 +240,24 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
         `Rendering frame ${frameIndex + 1} of ${totalFrames} (${Math.round(progress * 100)}%)`
       );
 
-      // Clear & render animated layer states at currentTimeSec
-      ctx.fillStyle = (artboard as any).backgroundColor || '#0f172a';
+      // Clear & render frame onto the MediaRecorder canvas
+      ctx.fillStyle = resolvedBg;
       ctx.fillRect(0, 0, width, height);
 
-      const animatedNodes = baseLayers.map((l) => layerToDesignNode(animateLayerAtTime(l, currentTimeSec)));
-      await exportToCanvas(canvas, animatedNodes, {
-        format: 'png',
-        scale,
-        selectionOnly: false,
-        background: true,
-        backgroundColor: (artboard as any).backgroundColor,
-        textureOverlay: (artboard as any).textureOverlay || null,
-        quality: 1,
-      });
+      if (staticFrameImg) {
+        ctx.drawImage(staticFrameImg, 0, 0, width, height);
+      } else {
+        const animatedNodes = baseLayers.map((l) => layerToDesignNode(animateLayerAtTime(l, currentTimeSec)));
+        await exportToCanvas(canvas, animatedNodes, {
+          format: 'png',
+          scale,
+          selectionOnly: false,
+          background: true,
+          backgroundColor: resolvedBg,
+          textureOverlay: (artboard as any).textureOverlay || null,
+          quality: 1,
+        });
+      }
 
       frameIndex++;
       setTimeout(renderLoop, frameIntervalMs);
@@ -252,7 +291,7 @@ export async function exportSlideshowToVideo(
     throw new Error('Canvas 2D context creation failed');
   }
 
-  const mimeType = getSupportedVideoMimeType();
+  const mimeType = getSupportedVideoMimeType(options.format);
   const stream = canvas.captureStream(fps);
   const recorder = new MediaRecorder(stream, {
     mimeType,
