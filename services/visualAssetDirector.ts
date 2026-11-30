@@ -591,18 +591,6 @@ export function generateBespokeHeroAsset(
   <g id="hero-generative-subject">
     ${domainSvgMarkup}
   </g>
-
-  <!-- Architectural Studio Watermark and Coordinate Seal -->
-  <g transform="translate(0, ${height * 0.82})">
-    <rect x="${width * 0.08}" y="0" width="${width * 0.84}" height="${height * 0.12}" rx="12" fill="${bgDark}" fill-opacity="0.8" stroke="${primary}" stroke-width="1" stroke-opacity="0.35"/>
-    <text x="${width * 0.12}" y="${height * 0.055}" font-family="system-ui, -apple-system, sans-serif" font-size="${Math.max(14, Math.round(width * 0.016))}" font-weight="800" fill="#ffffff" letter-spacing="1">
-      ${cleanTitle.toUpperCase()}
-    </text>
-    <text x="${width * 0.12}" y="${height * 0.088}" font-family="system-ui, -apple-system, sans-serif" font-size="${Math.max(10, Math.round(width * 0.011))}" font-weight="600" fill="${primary}" letter-spacing="2" opacity="0.9">
-      ${themeName} // BESPOKE GENERATIVE ASSET // ID #${posHash.toString(16).toUpperCase()}
-    </text>
-    <circle cx="${width * 0.88}" cy="${height * 0.06}" r="6" fill="${accent}"/>
-  </g>
 </svg>
 `.trim();
 

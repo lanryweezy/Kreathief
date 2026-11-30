@@ -831,6 +831,34 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
     }
 
     const variantBg = (variant as any).backgroundColor;
+    // Ensure full-width background images cover the entire artboard with zero white letterbox bars,
+    // and stamp variantBg onto the target artboard's backgroundColor.
+    if (qaBoardIndex !== -1) {
+      const targetAb = nextArtboards[qaBoardIndex];
+      const abW = targetAb.width || variantSize.width || 1080;
+      const abH = targetAb.height || variantSize.height || 1080;
+      const normalizedLayers = (targetAb.layers || []).map((l: any, idx: number) => {
+        if (
+          l.type === 'image' &&
+          (idx === 0 || /background|backdrop|hero bg/i.test(l.name || '')) &&
+          l.width >= abW * 0.85 &&
+          l.height < abH * 0.95
+        ) {
+          return { ...l, x: 0, y: 0, width: abW, height: abH };
+        }
+        return l;
+      });
+      nextArtboards = nextArtboards.map((a: any, idx: number) =>
+        idx === qaBoardIndex
+          ? {
+              ...a,
+              layers: normalizedLayers,
+              ...(variantBg ? { backgroundColor: variantBg } : {}),
+            }
+          : a
+      );
+    }
+
     set({
       artboards: nextArtboards,
       activeArtboardId: nextActiveId,
