@@ -1005,7 +1005,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
           <div className="max-w-[1200px] mx-auto">
             {/* AI Prompt */}
             <div className="relative mb-10">
-              <div className="max-w-3xl mx-auto">
+              <div className="max-w-4xl mx-auto">
                 <div className="text-center mb-6">
                   <h1 className="text-2xl md:text-3xl font-black text-white mb-2 tracking-tight">
                     <span className="bg-gradient-to-r from-white via-purple-200 to-white bg-clip-text text-transparent">
@@ -1142,8 +1142,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                       disabled={isGenerating}
                     />
 
-                    <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/5">
-                      <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 mt-3 pt-3 border-t border-white/5">
+                      <div className="flex items-center gap-2 flex-wrap min-w-0">
                         {/* + Add Visual Reference Button (Only + Sign) */}
                         <button
                           type="button"
@@ -1251,8 +1251,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                           </div>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 ml-3 shrink-0 flex-wrap">
-                        {/* Explicit Image vs Template selector so users can clearly choose between generating AI images or an editable template */}
+                      <div className="flex flex-wrap items-center gap-2 ml-auto">
+                        {/* Explicit Image vs Designs selector so users can clearly choose between generating AI images or editable multi-layer designs */}
                         <div
                           role="group"
                           aria-label="Choose generation output type"
@@ -1270,11 +1270,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                           <button
                             type="button"
                             onClick={() => setGenerationMode('design')}
-                            title="Generate an editable multi-layer design template"
+                            title="Generate an editable multi-layer design"
                             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-micro font-black uppercase tracking-wider transition-all cursor-pointer ${generationMode === 'design' ? 'bg-brand-600 text-white shadow' : 'text-muted hover:text-white'}`}
                           >
                             <Icons.Layers className="w-3 h-3" />
-                            Template
+                            Designs
                           </button>
                         </div>
 
@@ -1315,7 +1315,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                           whileTap={{ scale: 0.98 }}
                           onClick={generationMode === 'design' ? handleDesignGenerate : handleAIGenerate}
                           disabled={(!aiPrompt.trim() && !styleReference) || isGenerating}
-                          className="px-4 py-2 bg-gradient-to-r from-brand-600 to-accent rounded-xl text-white text-xs font-bold disabled:bg-none disabled:bg-white/10 disabled:text-gray-400 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center shadow-lg shadow-brand-600/20 hover:shadow-xl hover:shadow-brand-600/30 transition-all cursor-pointer"
+                          className="px-4 py-2 bg-gradient-to-r from-brand-600 to-accent rounded-xl text-white text-xs font-bold whitespace-nowrap disabled:bg-none disabled:bg-white/10 disabled:text-gray-400 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center shadow-lg shadow-brand-600/20 hover:shadow-xl hover:shadow-brand-600/30 transition-all cursor-pointer"
                         >
                           {isGenerating ? (
                             <>
@@ -1327,7 +1327,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                           ) : generationMode === 'image' ? (
                             <>{imageVariationCount > 1 ? `Generate ${imageVariationCount} Images` : 'Generate Image'}</>
                           ) : (
-                            <>Generate Template</>
+                            <>Generate Design</>
                           )}
                         </motion.button>
                       </div>
