@@ -888,7 +888,7 @@ export const Features: React.FC = () => {
               {/* Full-bleed live Dashboard model-switching video */}
               <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
                 <img
-                  src="/images/multi-model-synthesis-poster.webp"
+                  src="/images/multi-model-synthesis-poster.webp?v=2"
                   alt="Kreathief Dashboard switching between AI image models"
                   width={1280}
                   height={720}
@@ -897,21 +897,21 @@ export const Features: React.FC = () => {
                   className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.02] transition-transform duration-1000"
                 />
                 <LazyAutoPlayVideo
-                  webmSrc="/videos/multi-model-synthesis.webm"
-                  mp4Src="/videos/multi-model-synthesis.mp4"
-                  poster="/images/multi-model-synthesis-poster.webp"
+                  webmSrc="/videos/multi-model-synthesis.webm?v=2"
+                  mp4Src="/videos/multi-model-synthesis.mp4?v=2"
+                  poster="/images/multi-model-synthesis-poster.webp?v=2"
                   onReady={() => setIsMultiModelVideoLoaded(true)}
                   className={`absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.02] transition-opacity duration-1000 ${
                     isMultiModelVideoLoaded ? 'opacity-100' : 'opacity-0'
                   }`}
                 />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#0e0e16]/85 via-[#0e0e16]/30 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#0e0e16]/85 via-[#0e0e16]/25 to-transparent" />
               </div>
 
               <MouseSpotlight
                 color="rgba(168, 85, 247, 0.12)"
                 radius={650}
-                className="relative z-10 h-full flex flex-col justify-between p-8 sm:p-12"
+                className="relative z-10 h-full flex flex-col justify-start p-8 sm:p-12"
               >
                 <div className="relative z-10 max-w-sm">
                   <h3 className="text-2xl sm:text-4xl font-black text-white tracking-tight mb-3 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
@@ -921,18 +921,6 @@ export const Features: React.FC = () => {
                     Direct access to state-of-the-art visual models directly within an infinite canvas. Generate
                     hyper-detailed compositions with exact style adherence.
                   </p>
-                </div>
-
-                <div className="relative z-10 w-full max-w-lg bg-black/80 backdrop-blur-xl border border-white/15 rounded-2xl p-3 flex items-center gap-3 shadow-2xl">
-                  <div className="w-7 h-7 rounded-lg bg-neutral-500/20 flex items-center justify-center text-neutral-300 shrink-0">
-                    <Icons.Magic className="w-3.5 h-3.5" />
-                  </div>
-                  <span className="text-xs font-mono text-neutral-300 truncate">
-                    "cinematic arena, chiaroscuro lighting, haute couture samurai..."
-                  </span>
-                  <span className="ml-auto text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold shrink-0">
-                    RENDERED
-                  </span>
                 </div>
               </MouseSpotlight>
             </motion.div>
