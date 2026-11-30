@@ -802,38 +802,11 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       nextActiveId = activeId;
     }
 
+    const variantBg = (variant as any).backgroundColor;
     const qaBoardIndex = nextArtboards.findIndex((a: any) => a.id === nextActiveId);
     if (qaBoardIndex !== -1) {
-      const qaBoard = nextArtboards[qaBoardIndex];
-      const qaReport = lintCanvasMutations(qaBoard);
-      if (qaReport.autoFixes.length > 0) {
-        const fixMap = new Map<string, Partial<Layer>>();
-        qaReport.autoFixes.forEach((f) => {
-          fixMap.set(f.layerId, { ...(fixMap.get(f.layerId) || {}), ...f.patch });
-        });
-        const repairedLayers = qaBoard.layers.map((l: Layer) => {
-          const patch = fixMap.get(l.id);
-          return patch ? ({ ...l, ...patch } as Layer) : l;
-        });
-        nextArtboards = nextArtboards.map((a: any, idx: number) =>
-          idx === qaBoardIndex ? { ...a, layers: repairedLayers } : a
-        );
-        get().addThinkingEvent(
-          'Pre-Commit Visual QA',
-          `Auto-healed ${qaReport.autoFixes.length} contrast/overlap issue(s) before commit (initial score ${qaReport.score}/100).`
-        );
-      } else {
-        get().addThinkingEvent(
-          'Pre-Commit Visual QA',
-          `Passed pre-commit QA gate (${qaReport.score}/100, 0 critical issues).`
-        );
-      }
-    }
-
-    const variantBg = (variant as any).backgroundColor;
-    // Ensure full-width background images cover the entire artboard with zero white letterbox bars,
-    // and stamp variantBg onto the target artboard's backgroundColor.
-    if (qaBoardIndex !== -1) {
+      // Stamp variantBg & normalize full-bleed backgrounds BEFORE running lintCanvasMutations
+      // so contrast auto-healing evaluates text against the real dark/colored backdrop instead of #ffffff.
       const targetAb = nextArtboards[qaBoardIndex];
       const abW = targetAb.width || variantSize.width || 1080;
       const abH = targetAb.height || variantSize.height || 1080;
@@ -848,15 +821,35 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         }
         return l;
       });
-      nextArtboards = nextArtboards.map((a: any, idx: number) =>
-        idx === qaBoardIndex
-          ? {
-              ...a,
-              layers: normalizedLayers,
-              ...(variantBg ? { backgroundColor: variantBg } : {}),
-            }
-          : a
-      );
+      const qaBoard = {
+        ...targetAb,
+        layers: normalizedLayers,
+        ...(variantBg ? { backgroundColor: variantBg } : {}),
+      };
+      const qaReport = lintCanvasMutations(qaBoard);
+      if (qaReport.autoFixes.length > 0) {
+        const fixMap = new Map<string, Partial<Layer>>();
+        qaReport.autoFixes.forEach((f) => {
+          fixMap.set(f.layerId, { ...(fixMap.get(f.layerId) || {}), ...f.patch });
+        });
+        const repairedLayers = qaBoard.layers.map((l: Layer) => {
+          const patch = fixMap.get(l.id);
+          return patch ? ({ ...l, ...patch } as Layer) : l;
+        });
+        nextArtboards = nextArtboards.map((a: any, idx: number) =>
+          idx === qaBoardIndex ? { ...qaBoard, layers: repairedLayers } : a
+        );
+        get().addThinkingEvent(
+          'Pre-Commit Visual QA',
+          `Auto-healed ${qaReport.autoFixes.length} contrast/overlap issue(s) before commit (initial score ${qaReport.score}/100).`
+        );
+      } else {
+        nextArtboards = nextArtboards.map((a: any, idx: number) => (idx === qaBoardIndex ? qaBoard : a));
+        get().addThinkingEvent(
+          'Pre-Commit Visual QA',
+          `Passed pre-commit QA gate (${qaReport.score}/100, 0 critical issues).`
+        );
+      }
     }
 
     set({
