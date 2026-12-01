@@ -1544,13 +1544,13 @@ export const ElementsPanel = () => {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
                   <Icons.Star className="w-3.5 h-3.5 text-emerald-400" />
-                  Iconify Vector Packs (200K+)
+                  Iconify Vector Packs (300K+)
                 </span>
                 <button
                   onClick={() => handleFilterClick('icons')}
                   className="text-[10px] font-bold text-emerald-400 hover:underline cursor-pointer flex items-center gap-1"
                 >
-                  Search 200K+ <Icons.ChevronRight className="w-3 h-3" />
+                  Search 300K+ <Icons.ChevronRight className="w-3 h-3" />
                 </button>
               </div>
               <div className="flex flex-col gap-2">
@@ -1564,11 +1564,22 @@ export const ElementsPanel = () => {
                     </div>
                     <div className="grid grid-cols-4 gap-1.5">
                       {pack.sampleIcons.map((iconName) => {
-                        const url = buildIconifySvgUrl(pack.prefix, iconName, '#ffffff');
+                        const url = buildIconifySvgUrl(
+                          pack.prefix,
+                          iconName,
+                          pack.isMultiColor ? undefined : '#ffffff'
+                        );
                         return (
                           <button
                             key={`${pack.prefix}:${iconName}`}
-                            onClick={() => internalAddImageLayer(url, `${pack.name} ${iconName}`, 200, 200)}
+                            onClick={async () => {
+                              const inlineUrl = await iconifyService.fetchIconifyInlineDataUrl(
+                                pack.prefix,
+                                iconName,
+                                pack.isMultiColor ? undefined : '#ffffff'
+                              );
+                              internalAddImageLayer(inlineUrl, `${pack.name} ${iconName}`, 200, 200);
+                            }}
                             className="aspect-square rounded-lg bg-black/30 hover:bg-white/10 border border-white/5 hover:border-accent flex items-center justify-center p-2 transition-all hover:scale-105 cursor-pointer"
                             title={`${pack.prefix}:${iconName}`}
                           >

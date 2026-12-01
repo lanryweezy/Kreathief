@@ -16,6 +16,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Layer, Gradient } from '../types';
 import { ArtboardDesignResult } from './aiDesignDirector';
 import { resolveHeroPhoto } from './visualAssetDirector';
+import { resolveContextualIconUrl } from './iconifyService';
 import { rankStylesForPrompt } from './designStyleDatabase';
 import { measureAndFitTextBlock } from './typographyFittingEngine';
 
@@ -816,6 +817,14 @@ export function compileParametricLayout(opts: CompileParametricLayoutOptions): A
         makeRect('Bottom Hairline Rule', pad, H - Math.round(pad * 0.7), innerW, 1.5, pal.accent, {
           opacity: 0.45,
           zIndex: 12,
+        })
+      );
+    } else if (recipe.accent === 'pill-badge-divider' || recipe.accent === 'callout-pointer-lines') {
+      const iconUrl = resolveContextualIconUrl(opts.prompt, opts.archetype, pal.accent);
+      layers.push(
+        makeImage('Contextual Iconify Emblem', iconUrl, W - pad - 56, Math.round(pad * 0.65), 48, 48, {
+          opacity: 0.9,
+          zIndex: 13,
         })
       );
     }

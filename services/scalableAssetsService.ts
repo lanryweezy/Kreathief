@@ -450,9 +450,86 @@ export interface IconifyCuratedPack {
   description: string;
   sampleIcons: string[];
   accentColor: string;
+  isMultiColor?: boolean;
 }
 
 export const ICONIFY_CURATED_PACKS: IconifyCuratedPack[] = [
+  {
+    prefix: 'fluent-color',
+    name: 'Fluent Color Glass',
+    description: 'Multi-tone glossy gradient studio icons',
+    accentColor: '#06b6d4',
+    isMultiColor: true,
+    sampleIcons: [
+      'trophy-24',
+      'star-24',
+      'heart-24',
+      'lightbulb-24',
+      'shield-checkmark-24',
+      'gift-24',
+      'megaphone-loud-24',
+      'coin-multiple-24',
+    ],
+  },
+  {
+    prefix: 'flat-color-icons',
+    name: 'Flat Color Business & SME',
+    description: 'Vibrant multi-color commerce, delivery & marketing icons',
+    accentColor: '#f59e0b',
+    isMultiColor: true,
+    sampleIcons: [
+      'shop',
+      'money-transfer',
+      'shipped',
+      'calendar',
+      'advertising',
+      'bullish',
+      'approval',
+      'graduation-cap',
+    ],
+  },
+  {
+    prefix: 'logos',
+    name: 'Full-Color Brand & Payment Logos',
+    description: 'Official multi-color social & payment marks for flyer footers',
+    accentColor: '#22c55e',
+    isMultiColor: true,
+    sampleIcons: [
+      'whatsapp-icon',
+      'instagram-icon',
+      'tiktok-icon',
+      'youtube-icon',
+      'spotify-icon',
+      'stripe',
+      'visa',
+      'mastercard',
+    ],
+  },
+  {
+    prefix: 'circle-flags',
+    name: 'Country & Remittance Flags',
+    description: 'Crisp circular flags for travel, FX & international campaigns',
+    accentColor: '#10b981',
+    isMultiColor: true,
+    sampleIcons: ['ng', 'gh', 'ke', 'za', 'gb', 'us', 'ca', 'fr'],
+  },
+  {
+    prefix: 'noto',
+    name: 'Full-Color Editorial Objects',
+    description: 'Rich multi-color vector food, celebration & lifestyle graphics',
+    accentColor: '#fb7185',
+    isMultiColor: true,
+    sampleIcons: [
+      'wrapped-gift',
+      'christmas-tree',
+      'party-popper',
+      'fire',
+      'sparkles',
+      'trophy',
+      'hamburger',
+      'clinking-glasses',
+    ],
+  },
   {
     prefix: 'solar',
     name: 'Solar Bold Duotone',
@@ -487,8 +564,8 @@ export const ICONIFY_CURATED_PACKS: IconifyCuratedPack[] = [
   },
   {
     prefix: 'simple-icons',
-    name: 'Social & Brand Marks',
-    description: 'Official crisp SVG social media & app logos',
+    name: 'Monochrome Brand Marks',
+    description: 'Crisp single-color SVG social media & app logos',
     accentColor: '#10b981',
     sampleIcons: ['tiktok', 'whatsapp', 'instagram', 'youtube', 'spotify', 'x', 'linkedin', 'figma'],
   },
@@ -514,22 +591,6 @@ export const ICONIFY_CURATED_PACKS: IconifyCuratedPack[] = [
     description: 'Ultra-crisp 2px product, SaaS & editorial icons',
     accentColor: '#ec4899',
     sampleIcons: ['zap', 'crown', 'sparkles', 'rocket', 'layers', 'compass', 'award', 'flame'],
-  },
-  {
-    prefix: 'fluent-color',
-    name: 'Fluent Color Glass',
-    description: 'Multi-tone glossy gradient studio icons',
-    accentColor: '#06b6d4',
-    sampleIcons: [
-      'trophy-24',
-      'star-24',
-      'heart-24',
-      'lightbulb-24',
-      'shield-checkmark-24',
-      'gift-24',
-      'megaphone-loud-24',
-      'coin-multiple-24',
-    ],
   },
   {
     prefix: 'mingcute',
@@ -565,9 +626,19 @@ export const ICONIFY_CURATED_PACKS: IconifyCuratedPack[] = [
   },
 ];
 
-export function buildIconifySvgUrl(prefix: string, iconName: string, color = '#ffffff'): string {
-  const encodedColor = encodeURIComponent(color);
-  return `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(iconName)}.svg?color=${encodedColor}`;
+export function buildIconifySvgUrl(prefix: string, iconName: string, color?: string): string {
+  const multiColor = [
+    'fluent-color',
+    'flat-color-icons',
+    'circle-flags',
+    'flag',
+    'logos',
+    'noto',
+    'twemoji',
+    'openmoji',
+  ].includes(prefix.toLowerCase());
+  const query = color && !multiColor ? `?color=${encodeURIComponent(color)}` : '';
+  return `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(iconName)}.svg${query}`;
 }
 
 export async function searchIconifyPack(
