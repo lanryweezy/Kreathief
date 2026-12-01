@@ -13,6 +13,7 @@ export interface BlogPost {
 }
 
 import { EXTRA_BLOG_POSTS } from './extraBlogPosts';
+import { COMPREHENSIVE_BLOG_POSTS } from './comprehensiveBlogPosts';
 
 const BASE_BLOG_POSTS: BlogPost[] = [
   {
@@ -600,4 +601,4 @@ Once your Brand Kit is active, you can apply your saved colors and typography pa
   },
 ];
 
-export const BLOG_POSTS: BlogPost[] = [...BASE_BLOG_POSTS, ...EXTRA_BLOG_POSTS];
+export const BLOG_POSTS: BlogPost[] = [...COMPREHENSIVE_BLOG_POSTS, ...BASE_BLOG_POSTS, ...EXTRA_BLOG_POSTS];
