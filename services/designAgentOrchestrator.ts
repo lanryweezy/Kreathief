@@ -549,6 +549,34 @@ async function polishVariantLayers(
     }
   }
 
+  // Normalize 16:9 letterboxed background images to full-bleed BEFORE inspection/QA
+  // and ensure variant.backgroundColor is always explicitly set so dark designs never inherit white.
+  const cw = canvasSize.width || 1080;
+  const ch = canvasSize.height || 1080;
+  variant.layers = (variant.layers || []).map((l: any, idx: number) => {
+    if (
+      l.type === 'image' &&
+      (idx === 0 || /background|backdrop|hero bg/i.test(l.name || '')) &&
+      (l.width || 0) >= cw * 0.85 &&
+      (l.height || 0) < ch * 0.95
+    ) {
+      return { ...l, x: 0, y: 0, width: cw, height: ch };
+    }
+    return l;
+  });
+  if (!(variant as any).backgroundColor) {
+    const bgShape = (variant.layers || []).find(
+      (l: any) =>
+        l.type !== 'text' &&
+        l.type !== 'image' &&
+        (l.width || 0) >= cw * 0.9 &&
+        (l.height || 0) >= ch * 0.9 &&
+        typeof (l.color || l.fill) === 'string' &&
+        (l.color || l.fill).startsWith('#')
+    ) as any;
+    (variant as any).backgroundColor = bgShape?.color || bgShape?.fill || '#0B0B0D';
+  }
+
   // ── STAGE 0.5 — Visual Understanding & Physical Typography Fitting (K04 & K05)
   // Inspect the primary visual asset so typography never obscures the primary focal subject
   // and every text block is physically measured and fitted to its font metrics.

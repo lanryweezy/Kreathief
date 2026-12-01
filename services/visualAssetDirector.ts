@@ -616,13 +616,6 @@ export function generateBespokeHeroAsset(
  */
 export function resolveHeroPhoto(archetype: string, promptText?: string): VisualHeroAsset {
   const pTrim = (promptText || '').trim();
-
-  // If a descriptive prompt is supplied, synthesize a fresh, bespoke AI asset
-  // directly tailored to the prompt's semantics rather than pulling static stock photos.
-  if (pTrim.length >= 3) {
-    return generateBespokeHeroAsset(pTrim, archetype);
-  }
-
   const pLower = pTrim.toLowerCase();
   const normalizedArch = ARCHETYPE_ALIASES[archetype] || archetype;
 

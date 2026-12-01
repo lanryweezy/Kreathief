@@ -323,12 +323,18 @@ export function measureAndFitTextBlock(opts: FitTextOptions): MeasuredTextLayout
     const orphan = hasSingleWordOrphan(wrapped.lines, fontFamily, fontSize, fontWeight, letterSpacing, width);
 
     if (!wrapped.hasOverflowingWord && !verticalOverflow && !orphan) {
+      // Reserve horizontal headroom when bold display webfonts may render wider than fallback canvas metrics
+      const metricBuffer =
+        !fontLoaded || fontSize >= 36
+          ? Math.ceil(wrapped.maxLineWidth * 1.12 + 16)
+          : Math.ceil(wrapped.maxLineWidth + 8);
+      const safeWidth = Math.min(maxAvailW, Math.max(width, metricBuffer));
       return {
         lines: wrapped.lines,
         fontSize,
         lineHeight,
         letterSpacing,
-        width: Math.max(width, Math.ceil(wrapped.maxLineWidth + 4)),
+        width: safeWidth,
         height: estHeight,
         maxLineWidth: Math.ceil(wrapped.maxLineWidth),
         overflowResolved,

@@ -18,8 +18,30 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
   const [showLogic, setShowLogic] = React.useState(false);
   const [pixelScore, setPixelScore] = React.useState<number | null>(null);
 
-  const previewLayers =
+  const rawPreviewLayers =
     variant.artboards && variant.artboards.length > 0 ? variant.artboards[0].layers : variant.layers || [];
+  const previewW = variant.width || 1080;
+  const previewH = variant.height || 1080;
+  const previewBg =
+    (variant.artboards && variant.artboards.length > 0 && (variant.artboards[0] as any).backgroundColor) ||
+    (variant as any).backgroundColor ||
+    '#0B0B0D';
+
+  const previewLayers = React.useMemo(
+    () =>
+      rawPreviewLayers.map((l: any, idx: number) => {
+        if (
+          l.type === 'image' &&
+          (idx === 0 || /background|backdrop|hero bg/i.test(l.name || '')) &&
+          (l.width || 0) >= previewW * 0.85 &&
+          (l.height || 0) < previewH * 0.95
+        ) {
+          return { ...l, x: 0, y: 0, width: previewW, height: previewH };
+        }
+        return l;
+      }),
+    [rawPreviewLayers, previewW, previewH]
+  );
   const quickLint = React.useMemo(
     () =>
       lintArtboardDesign({
@@ -27,12 +49,12 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
         name: variant.themeIdea || 'Draft',
         x: 0,
         y: 0,
-        width: variant.width || 1080,
-        height: variant.height || 1080,
-        backgroundColor: (variant as any).backgroundColor || '#0B0B0D',
+        width: previewW,
+        height: previewH,
+        backgroundColor: previewBg,
         layers: previewLayers,
       }),
-    [variant.id, variant.themeIdea, variant.width, variant.height, previewLayers]
+    [variant.id, variant.themeIdea, previewW, previewH, previewBg, previewLayers]
   );
   const displayScore = pixelScore ?? variant.performanceScore ?? quickLint.score;
 
@@ -49,27 +71,21 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
             onApply(variant.id);
           }
         }}
-        className="relative bg-white w-full overflow-hidden cursor-pointer group/preview"
-        style={{ aspectRatio: variant.width && variant.height ? `${variant.width}/${variant.height}` : '1 / 1' }}
+        className="relative bg-surface-dark-2 w-full overflow-hidden cursor-pointer group/preview"
+        style={{ aspectRatio: `${previewW}/${previewH}` }}
       >
         <div className="absolute inset-0 flex items-center justify-center p-2">
           <div
             className="shrink-0 relative overflow-hidden"
             style={{
-              width: variant.width || 1080,
-              height: variant.height || 1080,
-              transform: `scale(${Math.min(280 / (variant.width || 1080), 280 / (variant.height || 1080))})`,
+              width: previewW,
+              height: previewH,
+              backgroundColor: previewBg,
+              transform: `scale(${Math.min(280 / previewW, 280 / previewH)})`,
               transformOrigin: 'center',
             }}
           >
-            <StaticLayerRenderer
-              layers={
-                variant.artboards && variant.artboards.length > 0 ? variant.artboards[0].layers : variant.layers || []
-              }
-              scale={1}
-              width={variant.width || 1080}
-              height={variant.height || 1080}
-            />
+            <StaticLayerRenderer layers={previewLayers} scale={1} width={previewW} height={previewH} />
           </div>
         </div>
 

@@ -857,6 +857,22 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       activeArtboardId: nextActiveId,
       ...(variantBg ? { canvasBackgroundColor: variantBg } : {}),
     } as any);
+
+    // If a new artboard was appended beside existing work, pan the viewport to focus it immediately
+    if (addedBeside && typeof window !== 'undefined') {
+      const targetBoard = nextArtboards.find((a: any) => a.id === nextActiveId);
+      const currentZoom = (get() as any).zoom || 0.5;
+      if (targetBoard && (get() as any).setPanOffset) {
+        const vw = window.innerWidth * 0.6;
+        const vh = window.innerHeight * 0.8;
+        const centerX = (targetBoard.x || 0) + (targetBoard.width || 1080) / 2;
+        const centerY = (targetBoard.y || 0) + (targetBoard.height || 1080) / 2;
+        (get() as any).setPanOffset({
+          x: Math.round(vw / 2 - centerX * currentZoom),
+          y: Math.round(vh / 2 - centerY * currentZoom),
+        });
+      }
+    }
     if (state.endBatch) {
       state.endBatch();
     }
