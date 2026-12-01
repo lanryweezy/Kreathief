@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { agentRegistry } from './agentRegistry';
 import { polishDesignOutput } from '../utils/designPolish';
 import { buildCompositionForArchetype, getHexContrastRatio, pickHighContrastText } from './designCompositionEngine';
+import { PARAMETRIC_LAYOUT_GRAMMAR_PROMPT } from './parametricLayoutEngine';
 import { classifyDesignMovement, buildCompositionByStyleId, GraphicDesignStyleId } from './graphicDesignStyles';
 import { classifyStyleFromPrompt, getStyleById, DesignStyleEntry } from './designStyleDatabase';
 import { generateImageWithModel } from './imageGenService';
@@ -3063,7 +3064,9 @@ FIRST-PRINCIPLES ART DIRECTION (STUDIO-GRADE EDITORIAL STANDARD):
    - Corporate Hiring, Real Estate & SaaS Checklist: Clean off-white/brand-tinted card with a pill eyebrow ("WE'RE HIRING" / "OPEN POSITIONS" / "READINESS CHECK"), structured 2-column bulleted role/feature lists with checkmark icons or pill-header pricing/installment tables (BUY / PROFIT / DURATION or 300 SQM / 600 SQM), strikethrough vs promo price badges, optional QR/email pill footer, and modern desk/architectural cutout.
    - Podcast Cover & Conference Speaker Grid: For 1:1 podcast covers, pair an arched (warpStyle: "arc") or vertically stacked masthead with a host credit line ("WITH ..."), single or dual studio portrait cutouts, and playful paper-cut doodles or subtle repeating wordmark. For conferences, pair an extruded title with a featured keynote + row of circular speaker frames and a date/venue/QR footer.
 
-Every client must receive a unique, agency-grade composition reasoned specifically for their brief.`;
+Every client must receive a unique, agency-grade composition reasoned specifically for their brief.
+
+${PARAMETRIC_LAYOUT_GRAMMAR_PROMPT}`;
 
   try {
     const response = await callBackendGeminiAPI({

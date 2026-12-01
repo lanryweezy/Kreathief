@@ -11,6 +11,7 @@ import { resolveHeroPhoto } from './visualAssetDirector';
 import { estimateTextDimensions } from '../utils/designPolish';
 import { rankStylesForPrompt } from './designStyleDatabase';
 import { measureAndFitTextBlock } from './typographyFittingEngine';
+import { compileParametricLayout } from './parametricLayoutEngine';
 import { v4 as uuidv4 } from 'uuid';
 
 export interface CompositionOptions {
@@ -1664,15 +1665,7 @@ export function buildCompositionForArchetype(
     return buildGlassCardComposition({ archetype, width, height, prompt });
   }
 
-  // Curated style mappings matching each category's strongest visual format
-  const glassArchetypes = ['luxury', 'realEstate', 'editorial'];
-  const fullBleedArchetypes = ['event', 'cyberpunk', 'food', 'fashion'];
-
-  if (glassArchetypes.includes(archetype)) {
-    return buildGlassCardComposition({ archetype, width, height, prompt });
-  }
-  if (fullBleedArchetypes.includes(archetype)) {
-    return buildFullBleedAtmosphericComposition({ archetype, width, height, prompt });
-  }
-  return buildHeroSplitComposition({ archetype, width, height, prompt });
+  // Route default compositions through the 23,040-layout Combinatorial Parametric Layout Grammar
+  // so every brief receives a structurally distinct, collision-free, WCAG-verified layout.
+  return compileParametricLayout({ prompt, archetype, width, height });
 }

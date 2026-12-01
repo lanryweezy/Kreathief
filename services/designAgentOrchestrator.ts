@@ -28,6 +28,7 @@ import {
   processDesignBlueprint,
 } from './aiDesignDirector';
 import { resolveHeroPhoto } from './visualAssetDirector';
+import { selectDiverseLayoutRecipes, compileParametricLayout } from './parametricLayoutEngine';
 import { recommendPairingForStyle } from './typographyPairingEngine';
 import { solveDesignLayers } from '../utils/designSolver';
 import { runVisualCritiqueLoop } from './visualCriticService';
@@ -404,8 +405,11 @@ export function resolveDynamicCreativeDirections(intent: string, strategy?: any)
     });
   }
 
+  const archetypeForRecipes = classifyDesignIntent(intent);
+  const diverseRecipes = selectDiverseLayoutRecipes(intent, archetypeForRecipes, 1080, 1080, 3);
   const matchedStyles = rankStylesForPrompt(intent, 6).slice(0, 3);
   return matchedStyles.map((style, idx) => {
+    const recipe = diverseRecipes[idx] || diverseRecipes[0];
     const headlineFont = idx === 0 ? 'Kreathief023' : style.typography.headlineFont;
     const paletteHex = [
       style.palette.background,
@@ -419,8 +423,9 @@ export function resolveDynamicCreativeDirections(intent: string, strategy?: any)
       summary: `${style.name} (${style.tagline})`,
       brief: [
         `Creative Direction ${idx + 1} — ${style.name}: ${style.tagline} (${style.category}, ${style.era})`,
+        `- Parametric Layout Recipe (MANDATORY distinct skeleton): Macro-Grid "${recipe.macroGrid}", Typography "${recipe.typography}", Surface "${recipe.surface}", Accent "${recipe.accent}"`,
         `- What the user wants to see: ${style.description} Mood: ${style.mood.join(', ')}.`,
-        `- Spatial composition & layout: Intentional ${style.name} visual architecture with ${style.typography.textTransform} display typography (${style.typography.headlineWeight} weight) and expressive focal hierarchy.`,
+        `- Spatial composition & layout: Intentional ${style.name} visual architecture following the "${recipe.macroGrid}" macro-grid with ${style.typography.textTransform} display typography (${style.typography.headlineWeight} weight) and expressive focal hierarchy.`,
         `- AI image art direction: Bespoke AI-generated hero visual of "${intent}" in ${style.name} style (${style.mood.join(', ')}).`,
         `- Typography pairing: Headline "${headlineFont}", Body "${style.typography.bodyFont}"`,
         `- Direction palette (hex): ${paletteHex}`,
@@ -626,6 +631,32 @@ async function polishVariantLayers(
       );
       variant.layers = repair.layers;
       geometry = auditGeometry(variant.layers, canvasSize); // re-audit post-repair
+      // Self-healing Parametric Compiler Rescue: if raw LLM geometry is STILL severely broken (< 60/100)
+      // after constraint repair, recompile its copy + hero image through the collision-free Parametric Layout Engine.
+      if (geometry.score < 60) {
+        const textLayersSorted = variant.layers
+          .filter((l) => l.type === 'text' && (l as any).text)
+          .sort((a: any, b: any) => (b.fontSize || 0) - (a.fontSize || 0)) as any[];
+        const heroImg = variant.layers.find((l) => l.type === 'image' && (l as any).src) as any;
+        const rescued = compileParametricLayout({
+          prompt: intent,
+          archetype: classifyDesignIntent(intent),
+          width: canvasSize.width,
+          height: canvasSize.height,
+          heroImageUrl: heroImg?.src,
+          copy: {
+            headline: textLayersSorted[0]?.text,
+            subhead: textLayersSorted[1]?.text,
+          },
+        });
+        variant.layers = rescued.layers;
+        (variant as any).backgroundColor = rescued.backgroundColor;
+        geometry = auditGeometry(variant.layers, canvasSize);
+        variant.criticFeedback = [
+          ...(variant.criticFeedback || []),
+          `Parametric layout rescue applied (${rescued.title}) — geometry upgraded to ${geometry.score}/100`,
+        ];
+      }
       variant.criticFeedback = [
         ...(variant.criticFeedback || []),
         `Geometry judge: ${geometry.score}/100 after repair (${repair.acceptedCount} op(s) accepted${repair.rejectedCount ? `, ${repair.rejectedCount} rejected by constraints` : ''})`,
