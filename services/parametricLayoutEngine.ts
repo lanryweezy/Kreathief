@@ -57,6 +57,19 @@ export const MACRO_GRID_IDS = [
   'zine-cutout-collage',
   'blueprint-cutting-mat',
   'neoclassical-gothic-arch',
+  // Downloads Batch 3 commercial macro-grids (Afrobeats Festival, QSR Callout, Repeating Type Stack, Ransom Collage, Japanese Menu, etc.)
+  'afrobeats-doodle-festival',
+  'sticker-headline-food-bowl',
+  'editorial-brand-showcase-footer',
+  'mixed-media-ransom-collage',
+  'knockout-letter-photo-mask',
+  'scattered-type-object-poster',
+  'japanese-editorial-menu-grid',
+  'qsr-callout-pointer-poster',
+  'repeating-type-stack-food',
+  'center-stripe-product-stage',
+  'split-flank-tag-headline',
+  'chat-bubble-social-ad',
 ] as const;
 
 export type MacroGridId = (typeof MACRO_GRID_IDS)[number];
@@ -70,6 +83,8 @@ export const TYPOGRAPHY_TOPOLOGIES = [
   'minimal-tracked-caps',
   'number-hero-lockup',
   'asymmetric-corner-anchor',
+  'stacked-alternating-weights',
+  'sticker-pill-outline',
 ] as const;
 
 export type TypographyTopology = (typeof TYPOGRAPHY_TOPOLOGIES)[number];
@@ -81,6 +96,8 @@ export const SURFACE_TREATMENTS = [
   'color-block-solid',
   'radial-spotlight',
   'subtle-grain-tint',
+  'duotone-halftone-wash',
+  'paper-grain-kraft',
 ] as const;
 
 export type SurfaceTreatment = (typeof SURFACE_TREATMENTS)[number];
@@ -91,9 +108,23 @@ export const ACCENT_SYSTEMS = [
   'pill-badge-divider',
   'tonal-watermark',
   'clean-zero-ornament',
+  'callout-pointer-lines',
 ] as const;
 
 export type AccentSystem = (typeof ACCENT_SYSTEMS)[number];
+
+export const COLOR_HARMONY_MODES = [
+  'high-contrast-dark',
+  'vivid-color-field',
+  'editorial-light-paper',
+  'duotone-pop',
+  'monochrome-noir',
+] as const;
+
+export type ColorHarmonyMode = (typeof COLOR_HARMONY_MODES)[number];
+
+export const RHYTHM_PROFILES = ['ultra-minimal-breathing', 'balanced-editorial', 'dense-info-flyer'] as const;
+export type RhythmProfile = (typeof RHYTHM_PROFILES)[number];
 
 export const ASPECT_MODES = ['square', 'portrait', 'story', 'widescreen'] as const;
 export type AspectMode = (typeof ASPECT_MODES)[number];
@@ -103,13 +134,17 @@ export const TOTAL_PARAMETRIC_LAYOUT_COUNT =
   TYPOGRAPHY_TOPOLOGIES.length *
   SURFACE_TREATMENTS.length *
   ACCENT_SYSTEMS.length *
-  ASPECT_MODES.length; // 36 * 8 * 6 * 5 * 4 = 34,560
+  COLOR_HARMONY_MODES.length *
+  RHYTHM_PROFILES.length *
+  ASPECT_MODES.length; // 48 * 10 * 8 * 6 * 5 * 3 * 4 = 1,382,400
 
 export interface ParametricLayoutRecipe {
   macroGrid: MacroGridId;
   typography: TypographyTopology;
   surface: SurfaceTreatment;
   accent: AccentSystem;
+  colorHarmony: ColorHarmonyMode;
+  rhythm: RhythmProfile;
   aspectMode: AspectMode;
   recipeId: string;
 }
@@ -147,12 +182,14 @@ export interface CompileParametricLayoutOptions {
 }
 
 /** Compact grammar reference injected into LLM Creative Director prompts */
-export const PARAMETRIC_LAYOUT_GRAMMAR_PROMPT = `PARAMETRIC LAYOUT GRAMMAR (34,560+ collision-free combinations):
+export const PARAMETRIC_LAYOUT_GRAMMAR_PROMPT = `PARAMETRIC LAYOUT GRAMMAR (1,382,400+ collision-free combinations):
 Select a distinct structural macro-grid for each creative direction so no two variants repeat the same skeleton:
-- Macro-Grids (36): ${MACRO_GRID_IDS.join(', ')}
-- Typography Topologies (8): ${TYPOGRAPHY_TOPOLOGIES.join(', ')}
-- Surface Treatments (6): ${SURFACE_TREATMENTS.join(', ')}
-- Accent Systems (5): ${ACCENT_SYSTEMS.join(', ')}`;
+- Macro-Grids (48): ${MACRO_GRID_IDS.join(', ')}
+- Typography Topologies (10): ${TYPOGRAPHY_TOPOLOGIES.join(', ')}
+- Surface Treatments (8): ${SURFACE_TREATMENTS.join(', ')}
+- Accent Systems (6): ${ACCENT_SYSTEMS.join(', ')}
+- Color Harmony Modes (5): ${COLOR_HARMONY_MODES.join(', ')}
+- Visual Rhythm Profiles (3): ${RHYTHM_PROFILES.join(', ')}`;
 
 function hashString(input: string): number {
   let h = 2166136261;
@@ -437,13 +474,17 @@ export function selectDiverseLayoutRecipes(
     const typography = TYPOGRAPHY_TOPOLOGIES[(seed + i * 2) % TYPOGRAPHY_TOPOLOGIES.length];
     const surface = SURFACE_TREATMENTS[(seed + i * 5) % SURFACE_TREATMENTS.length];
     const accent = ACCENT_SYSTEMS[(seed + i * 3) % ACCENT_SYSTEMS.length];
+    const colorHarmony = COLOR_HARMONY_MODES[(seed + i * 2) % COLOR_HARMONY_MODES.length];
+    const rhythm = RHYTHM_PROFILES[(seed + i) % RHYTHM_PROFILES.length];
     recipes.push({
       macroGrid,
       typography,
       surface,
       accent,
+      colorHarmony,
+      rhythm,
       aspectMode,
-      recipeId: `${macroGrid}__${typography}__${surface}__${accent}__${aspectMode}`,
+      recipeId: `${macroGrid}__${typography}__${surface}__${accent}__${colorHarmony}__${rhythm}__${aspectMode}`,
     });
   }
   return recipes;
@@ -674,19 +715,23 @@ export function compileParametricLayout(opts: CompileParametricLayoutOptions): A
     typography: opts.recipe?.typography || autoRecipe.typography,
     surface: opts.recipe?.surface || autoRecipe.surface,
     accent: opts.recipe?.accent || autoRecipe.accent,
+    colorHarmony: opts.recipe?.colorHarmony || autoRecipe.colorHarmony,
+    rhythm: opts.recipe?.rhythm || autoRecipe.rhythm,
     aspectMode,
     recipeId: '',
   };
-  recipe.recipeId = `${recipe.macroGrid}__${recipe.typography}__${recipe.surface}__${recipe.accent}__${recipe.aspectMode}`;
+  recipe.recipeId = `${recipe.macroGrid}__${recipe.typography}__${recipe.surface}__${recipe.accent}__${recipe.colorHarmony}__${recipe.rhythm}__${recipe.aspectMode}`;
 
   const copy = buildSmartCopy(opts.prompt, opts.archetype, opts.copy);
   const pal = resolvePalette(opts.prompt, opts.palette);
   const heroPhoto = opts.heroImageUrl || resolveHeroPhoto(opts.archetype, opts.prompt).url;
 
-  // Light-mode override for minimal-alabaster-gallery
-  const isLightGallery = recipe.macroGrid === 'minimal-alabaster-gallery';
-  const canvasBg = isLightGallery ? '#faf8f4' : pal.bg;
-  const panelBg = isLightGallery ? '#ffffff' : pal.surface;
+  // Color harmony & polarity modulation across all 1.38M combinations
+  const isLightGallery =
+    recipe.macroGrid === 'minimal-alabaster-gallery' || recipe.colorHarmony === 'editorial-light-paper';
+  const isMonochromeNoir = recipe.colorHarmony === 'monochrome-noir';
+  const canvasBg = isLightGallery ? '#faf8f4' : isMonochromeNoir ? '#09090b' : pal.bg;
+  const panelBg = isLightGallery ? '#ffffff' : isMonochromeNoir ? '#18181b' : pal.surface;
   const inkPrimary = ensureContrast(isLightGallery ? '#0f172a' : pal.text, canvasBg, 5.0);
   const inkMuted = ensureContrast(isLightGallery ? '#475569' : pal.textMuted, canvasBg, 4.0);
   const ctaText = ensureContrast('#ffffff', pal.primary, 4.5);
@@ -696,7 +741,9 @@ export function compileParametricLayout(opts: CompileParametricLayoutOptions): A
       ? 'Playfair Display'
       : pal.headlineFont;
 
-  const pad = Math.round(Math.min(W, H) * 0.065);
+  const rhythmScale =
+    recipe.rhythm === 'ultra-minimal-breathing' ? 1.25 : recipe.rhythm === 'dense-info-flyer' ? 0.85 : 1.0;
+  const pad = Math.round(Math.min(W, H) * 0.065 * rhythmScale);
   const innerW = W - pad * 2;
   const layers: Layer[] = [];
 
@@ -2344,6 +2391,884 @@ export function compileParametricLayout(opts: CompileParametricLayoutOptions): A
             zIndex: 10,
             role: 'eyebrow',
             bgColorForContrast: gothicBg,
+          }
+        )
+      );
+      break;
+    }
+
+    case 'afrobeats-doodle-festival': {
+      // Inspired by SHALLIPOPI / We Lov Eya: cobalt field + orange cultural doodle overlay + jagged paper cutout + extruded artist name + trapezoid date bar + sponsor strip
+      const festBlue = '#0056b3';
+      const festOrange = '#f97316';
+      layers.push(makeRect('Festival Cobalt Ground', 0, 0, W, H, festBlue, { zIndex: 0 }));
+      layers.push(
+        makeImage('Festival Doodle Motif', culturalMotifSvg(W, H, festOrange), 0, 0, W, H, { opacity: 0.75, zIndex: 1 })
+      );
+      layers.push(
+        makeRect(
+          'Paper Cutout Backing',
+          Math.round(W * 0.14),
+          Math.round(H * 0.1),
+          Math.round(W * 0.72),
+          Math.round(H * 0.72),
+          '#ffffff',
+          {
+            cornerRadius: 26,
+            rotation: -2,
+            zIndex: 3,
+          }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Headliner Artist Cutout',
+          heroPhoto,
+          Math.round(W * 0.18),
+          Math.round(H * 0.13),
+          Math.round(W * 0.64),
+          Math.round(H * 0.64),
+          {
+            cornerRadius: 18,
+            zIndex: 4,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Headliner Name Shadow',
+          copy.headline.toUpperCase(),
+          pad + 6,
+          Math.round(H * 0.63) + 6,
+          innerW,
+          Math.round(H * 0.16),
+          Math.round(Math.min(W, H) * 0.115),
+          festOrange,
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            zIndex: 7,
+            role: 'headline',
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Headliner Name',
+          copy.headline.toUpperCase(),
+          pad,
+          Math.round(H * 0.63),
+          innerW,
+          Math.round(H * 0.16),
+          Math.round(Math.min(W, H) * 0.115),
+          '#ffffff',
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            zIndex: 8,
+            role: 'headline',
+          }
+        )
+      );
+      layers.push(
+        makeRect('Date Ribbon Bar', Math.round(W * 0.18), Math.round(H * 0.78), Math.round(W * 0.64), 56, festOrange, {
+          cornerRadius: 8,
+          zIndex: 8,
+        })
+      );
+      layers.push(
+        makeText(
+          'Event Date & Venue',
+          copy.eyebrow,
+          Math.round(W * 0.2),
+          Math.round(H * 0.793),
+          Math.round(W * 0.6),
+          34,
+          22,
+          '#ffffff',
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            letterSpacing: 2,
+            zIndex: 9,
+            role: 'eyebrow',
+            bgColorForContrast: festOrange,
+          }
+        )
+      );
+      layers.push(makeRect('Sponsor Logo Footer', 0, H - 64, W, 64, '#ffffff', { zIndex: 10 }));
+      layers.push(
+        makeText('Sponsor Credits', copy.specStrip, pad, H - 44, innerW, 26, 13, '#0f172a', pal.bodyFont, {
+          fontWeight: '800',
+          textAlign: 'center',
+          letterSpacing: 2.5,
+          zIndex: 11,
+          role: 'eyebrow',
+          bgColorForContrast: '#ffffff',
+        })
+      );
+      break;
+    }
+
+    case 'sticker-headline-food-bowl': {
+      // Inspired by Acai / Good Food Brighter Days: vivid lime/violet field + tilted pill-backed headline + bottom hero product + floating callout
+      const bgPop = pal.accent || '#d9f99d';
+      const pillDark = '#4c1d95';
+      layers.push(makeRect('Pop Color Field', 0, 0, W, H, bgPop, { zIndex: 0 }));
+      layers.push(
+        makeRect('Tilted Headline Pill', pad, Math.round(H * 0.08), innerW, Math.round(H * 0.26), pillDark, {
+          cornerRadius: 28,
+          rotation: -3,
+          stroke: { color: '#ffffff', width: 6 },
+          zIndex: 4,
+        })
+      );
+      layers.push(
+        makeText(
+          'Sticker Headline',
+          copy.headline.toUpperCase(),
+          pad + 24,
+          Math.round(H * 0.11),
+          innerW - 48,
+          Math.round(H * 0.2),
+          Math.round(Math.min(W, H) * 0.092),
+          '#ffffff',
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            rotation: -3,
+            zIndex: 6,
+            role: 'headline',
+            bgColorForContrast: pillDark,
+          }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Product Bowl Hero',
+          heroPhoto,
+          Math.round(W * 0.14),
+          Math.round(H * 0.42),
+          Math.round(W * 0.72),
+          Math.round(H * 0.56),
+          {
+            cornerRadius: 48,
+            zIndex: 5,
+          }
+        )
+      );
+      layers.push(
+        makeRect('Floating Energy Badge', W - pad - 240, Math.round(H * 0.78), 240, 56, '#ffffff', {
+          cornerRadius: 28,
+          zIndex: 9,
+        })
+      );
+      layers.push(
+        makeText(
+          'Badge Callout',
+          copy.cta,
+          W - pad - 228,
+          Math.round(H * 0.796),
+          216,
+          28,
+          15,
+          pillDark,
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            zIndex: 10,
+            role: 'cta',
+            bgColorForContrast: '#ffffff',
+          }
+        )
+      );
+      break;
+    }
+
+    case 'editorial-brand-showcase-footer': {
+      // Inspired by SOLACE / Bnx Krafts: sage/editorial full-bleed photo + centered wordmark + crisp alabaster 3-column metadata footer
+      const footerH = Math.round(H * 0.16);
+      layers.push(makeImage('Brand Showcase Photo', heroPhoto, 0, 0, W, H - footerH, { zIndex: 1 }));
+      layers.push(
+        makeText(
+          'Centered Brand Wordmark',
+          copy.headline.split(' ').slice(0, 2).join(' '),
+          pad,
+          Math.round(H * 0.1),
+          innerW,
+          Math.round(H * 0.16),
+          Math.round(Math.min(W, H) * 0.1),
+          '#f8fafc',
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            zIndex: 6,
+            role: 'headline',
+          }
+        )
+      );
+      layers.push(makeRect('Alabaster Footer Strip', 0, H - footerH, W, footerH, '#faf8f4', { zIndex: 8 }));
+      layers.push(
+        makeRect('Footer Hairline Rule', pad, H - footerH + 22, innerW, 1.5, '#0f172a', { opacity: 0.4, zIndex: 9 })
+      );
+      layers.push(
+        makeText(
+          'Brand Column',
+          `Brand:\n${copy.eyebrow}`,
+          pad,
+          H - footerH + 38,
+          Math.round(innerW * 0.32),
+          72,
+          16,
+          '#0f172a',
+          pal.bodyFont,
+          {
+            fontWeight: '700',
+            zIndex: 10,
+            role: 'body',
+            bgColorForContrast: '#faf8f4',
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Category Column',
+          `Focus:\n${copy.subhead.slice(0, 32)}`,
+          pad + Math.round(innerW * 0.34),
+          H - footerH + 38,
+          Math.round(innerW * 0.34),
+          72,
+          16,
+          '#0f172a',
+          pal.bodyFont,
+          {
+            fontWeight: '700',
+            zIndex: 10,
+            role: 'body',
+            bgColorForContrast: '#faf8f4',
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Studio Column',
+          `Edition:\n${copy.cta}`,
+          W - pad - Math.round(innerW * 0.28),
+          H - footerH + 38,
+          Math.round(innerW * 0.28),
+          72,
+          16,
+          '#0f172a',
+          pal.bodyFont,
+          {
+            fontWeight: '700',
+            textAlign: 'right',
+            zIndex: 10,
+            role: 'body',
+            bgColorForContrast: '#faf8f4',
+          }
+        )
+      );
+      break;
+    }
+
+    case 'mixed-media-ransom-collage': {
+      // Inspired by PLAY OUTSIDE THE RULES / BE BOLD: alternating color-blocked word strips + hero cutout
+      pushPhotoBackdropWithScrim('full');
+      const words = copy.headline.toUpperCase().split(/\s+/).filter(Boolean).slice(0, 4);
+      const stripColors = ['#09090b', '#facc15', '#f472b6', '#ffffff'];
+      words.forEach((word, idx) => {
+        const bg = stripColors[idx % stripColors.length];
+        const fg = ensureContrast('#ffffff', bg, 5.0);
+        const sy = Math.round(H * 0.14) + idx * Math.round(H * 0.145);
+        const sx = pad + (idx % 2 === 0 ? 0 : 28);
+        const sw = Math.min(innerW - 40, Math.max(240, word.length * 52 + 64));
+        layers.push(
+          makeRect(`Ransom Strip ${idx + 1}`, sx, sy, sw, Math.round(H * 0.115), bg, {
+            rotation: idx % 2 === 0 ? -3 : 2,
+            zIndex: 6 + idx,
+          })
+        );
+        layers.push(
+          makeText(
+            `Ransom Word ${idx + 1}`,
+            word,
+            sx + 18,
+            sy + 12,
+            sw - 36,
+            Math.round(H * 0.09),
+            Math.round(Math.min(W, H) * 0.068),
+            fg,
+            'Space Grotesk',
+            {
+              fontWeight: '900',
+              rotation: idx % 2 === 0 ? -3 : 2,
+              zIndex: 10 + idx,
+              role: 'headline',
+              bgColorForContrast: bg,
+            }
+          )
+        );
+      });
+      pushCta(pad, Math.round(H * 0.82), 280, 60);
+      break;
+    }
+
+    case 'knockout-letter-photo-mask':
+    case 'scattered-type-object-poster': {
+      // Inspired by BLOOMY & "This is my thinking and rotting COUCH"
+      const warmBg = recipe.macroGrid === 'knockout-letter-photo-mask' ? '#fef08a' : '#f5f0e6';
+      const ink = '#1e1b4b';
+      layers.push(makeRect('Warm Editorial Ground', 0, 0, W, H, warmBg, { zIndex: 0 }));
+      layers.push(
+        makeText(
+          'Top Display Line',
+          copy.eyebrow,
+          pad,
+          Math.round(H * 0.07),
+          innerW,
+          56,
+          Math.round(Math.min(W, H) * 0.055),
+          ink,
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            zIndex: 4,
+            role: 'eyebrow',
+            bgColorForContrast: warmBg,
+          }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Central Lifestyle Object',
+          heroPhoto,
+          Math.round(W * 0.16),
+          Math.round(H * 0.2),
+          Math.round(W * 0.68),
+          Math.round(H * 0.44),
+          {
+            cornerRadius: 36,
+            zIndex: 5,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Bottom Oversized Anchor',
+          copy.headline.toUpperCase(),
+          pad * 0.6,
+          Math.round(H * 0.68),
+          W - pad * 1.2,
+          Math.round(H * 0.24),
+          Math.round(Math.min(W, H) * 0.13),
+          '#991b1b',
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            zIndex: 7,
+            role: 'headline',
+            bgColorForContrast: warmBg,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Micro Caption',
+          copy.subhead.slice(0, 68),
+          pad,
+          Math.round(H * 0.91),
+          innerW,
+          30,
+          15,
+          ink,
+          pal.bodyFont,
+          {
+            fontWeight: '600',
+            textAlign: 'center',
+            zIndex: 8,
+            role: 'body',
+            bgColorForContrast: warmBg,
+          }
+        )
+      );
+      break;
+    }
+
+    case 'japanese-editorial-menu-grid': {
+      // Inspired by Kurokawa Delicious Noodles: stark white ground + giant red masthead + Swiss horizontal rule + overhead food hero
+      const paper = '#ffffff';
+      const crimson = '#b91c1c';
+      layers.push(makeRect('Crisp White Studio', 0, 0, W, H, paper, { zIndex: 0 }));
+      layers.push(
+        makeText(
+          'Red Masthead',
+          copy.headline,
+          pad,
+          Math.round(H * 0.05),
+          innerW,
+          Math.round(H * 0.22),
+          Math.round(Math.min(W, H) * 0.125),
+          crimson,
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            zIndex: 4,
+            role: 'headline',
+            bgColorForContrast: paper,
+          }
+        )
+      );
+      layers.push(makeRect('Swiss Divider Rule', pad, Math.round(H * 0.34), innerW, 2, '#0f172a', { zIndex: 5 }));
+      layers.push(
+        makeText(
+          'Left Spec Column',
+          copy.eyebrow,
+          pad,
+          Math.round(H * 0.365),
+          Math.round(innerW * 0.45),
+          32,
+          16,
+          '#0f172a',
+          pal.bodyFont,
+          {
+            fontWeight: '800',
+            zIndex: 6,
+            role: 'eyebrow',
+            bgColorForContrast: paper,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Right Spec Column',
+          copy.cta,
+          W - pad - Math.round(innerW * 0.45),
+          Math.round(H * 0.365),
+          Math.round(innerW * 0.45),
+          32,
+          16,
+          crimson,
+          pal.bodyFont,
+          {
+            fontWeight: '800',
+            textAlign: 'right',
+            zIndex: 6,
+            role: 'eyebrow',
+            bgColorForContrast: paper,
+          }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Overhead Bowl Hero',
+          heroPhoto,
+          Math.round(W * 0.18),
+          Math.round(H * 0.45),
+          Math.round(W * 0.64),
+          Math.round(H * 0.42),
+          {
+            cornerRadius: 999,
+            zIndex: 5,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Bottom Editorial Bar',
+          copy.specStrip,
+          pad,
+          Math.round(H * 0.91),
+          innerW,
+          28,
+          14,
+          '#334155',
+          pal.bodyFont,
+          {
+            fontWeight: '700',
+            textAlign: 'center',
+            letterSpacing: 3,
+            zIndex: 8,
+            role: 'eyebrow',
+            bgColorForContrast: paper,
+          }
+        )
+      );
+      break;
+    }
+
+    case 'qsr-callout-pointer-poster': {
+      // Inspired by TASTE & GO $4.25: off-white ground + colossal red display type behind hero + black price stamp + pointer callout lines
+      const qsrBg = '#fffbeb';
+      const qsrRed = '#dc2626';
+      layers.push(makeRect('QSR Cream Ground', 0, 0, W, H, qsrBg, { zIndex: 0 }));
+      layers.push(
+        makeText(
+          'Colossal QSR Type',
+          copy.headline.toUpperCase(),
+          pad * 0.5,
+          Math.round(H * 0.04),
+          W - pad,
+          Math.round(H * 0.38),
+          Math.round(Math.min(W, H) * 0.16),
+          qsrRed,
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            lineHeight: 0.9,
+            zIndex: 3,
+            role: 'headline',
+            bgColorForContrast: qsrBg,
+          }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Hero Food Stack',
+          heroPhoto,
+          Math.round(W * 0.16),
+          Math.round(H * 0.34),
+          Math.round(W * 0.68),
+          Math.round(H * 0.48),
+          {
+            cornerRadius: 32,
+            zIndex: 5,
+          }
+        )
+      );
+      layers.push(
+        makeRect('Black Price Stamp', Math.round(W * 0.12), Math.round(H * 0.42), 184, 184, '#09090b', {
+          cornerRadius: 92,
+          rotation: -8,
+          zIndex: 8,
+        })
+      );
+      layers.push(
+        makeText(
+          'Stamp Offer Text',
+          copy.cta,
+          Math.round(W * 0.135),
+          Math.round(H * 0.485),
+          154,
+          64,
+          24,
+          '#ffffff',
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            rotation: -8,
+            zIndex: 9,
+            role: 'cta',
+            bgColorForContrast: '#09090b',
+          }
+        )
+      );
+      layers.push(
+        makeRect('Callout Pointer Line', Math.round(W * 0.72), Math.round(H * 0.38), 90, 2, '#09090b', { zIndex: 8 })
+      );
+      layers.push(
+        makeText(
+          'Callout Label',
+          copy.eyebrow,
+          Math.round(W * 0.66),
+          Math.round(H * 0.33),
+          Math.round(W * 0.28),
+          34,
+          15,
+          '#09090b',
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'right',
+            zIndex: 9,
+            role: 'eyebrow',
+            bgColorForContrast: qsrBg,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Script Tagline',
+          copy.subhead.slice(0, 48),
+          pad,
+          Math.round(H * 0.86),
+          innerW,
+          56,
+          26,
+          '#09090b',
+          'Playfair Display',
+          {
+            fontWeight: '700',
+            textAlign: 'center',
+            zIndex: 9,
+            role: 'body',
+            bgColorForContrast: qsrBg,
+          }
+        )
+      );
+      break;
+    }
+
+    case 'repeating-type-stack-food': {
+      // Inspired by Tom Burguer / Grill House: hero word repeated 4x vertically behind centered product + combo price pill
+      const warmOrange = '#f97316';
+      const repeatWord = (copy.headline.split(' ')[0] || 'SIGNATURE').toUpperCase();
+      layers.push(makeRect('Vibrant Food Field', 0, 0, W, H, warmOrange, { zIndex: 0 }));
+      for (let r = 0; r < 4; r++) {
+        layers.push(
+          makeText(
+            `Repeating Stack ${r + 1}`,
+            repeatWord,
+            pad * 0.4,
+            Math.round(H * (0.08 + r * 0.19)),
+            W - pad * 0.8,
+            Math.round(H * 0.2),
+            Math.round(Math.min(W, H) * 0.145),
+            '#ffffff',
+            'Space Grotesk',
+            {
+              fontWeight: '900',
+              textAlign: 'center',
+              zIndex: 3,
+              role: 'headline',
+            }
+          )
+        );
+        (layers[layers.length - 1] as any).opacity = r === 0 ? 0.95 : 0.35;
+      }
+      layers.push(
+        makeImage(
+          'Centered Product Cutout',
+          heroPhoto,
+          Math.round(W * 0.18),
+          Math.round(H * 0.26),
+          Math.round(W * 0.64),
+          Math.round(H * 0.5),
+          {
+            cornerRadius: 28,
+            zIndex: 6,
+          }
+        )
+      );
+      layers.push(
+        makeRect('Combo Price Pill', W - pad - 260, Math.round(H * 0.52), 260, 88, '#7f1d1d', {
+          cornerRadius: 18,
+          zIndex: 9,
+        })
+      );
+      layers.push(
+        makeText(
+          'Combo Price Text',
+          copy.cta,
+          W - pad - 246,
+          Math.round(H * 0.548),
+          232,
+          40,
+          22,
+          '#ffffff',
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            zIndex: 10,
+            role: 'cta',
+            bgColorForContrast: '#7f1d1d',
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Bottom Brand Line',
+          copy.specStrip,
+          pad,
+          Math.round(H * 0.89),
+          innerW,
+          28,
+          15,
+          '#ffffff',
+          pal.bodyFont,
+          {
+            fontWeight: '800',
+            textAlign: 'center',
+            letterSpacing: 2,
+            zIndex: 10,
+            role: 'eyebrow',
+            bgColorForContrast: warmOrange,
+          }
+        )
+      );
+      break;
+    }
+
+    case 'center-stripe-product-stage':
+    case 'split-flank-tag-headline':
+    case 'chat-bubble-social-ad': {
+      // Inspired by Tom Burguer Triburguer, Grill House "NOTHING [TO] [HIDE]", and Chat-Bubble Social Ads
+      const stageBg = '#f8f5ef';
+      const accentDeep = '#7f1d1d';
+      layers.push(makeRect('Editorial Cream Ground', 0, 0, W, H, stageBg, { zIndex: 0 }));
+      if (recipe.macroGrid === 'center-stripe-product-stage') {
+        layers.push(
+          makeRect('Center Crimson Stripe', Math.round(W * 0.22), 0, Math.round(W * 0.56), H, accentDeep, { zIndex: 2 })
+        );
+      }
+      layers.push(
+        makeText(
+          'Top Stage Headline',
+          copy.headline.toUpperCase(),
+          pad,
+          Math.round(H * 0.08),
+          innerW,
+          Math.round(H * 0.18),
+          Math.round(Math.min(W, H) * 0.095),
+          recipe.macroGrid === 'center-stripe-product-stage' ? '#facc15' : accentDeep,
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            zIndex: 5,
+            role: 'headline',
+          }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Stage Hero Product',
+          heroPhoto,
+          Math.round(W * 0.16),
+          Math.round(H * 0.3),
+          Math.round(W * 0.68),
+          Math.round(H * 0.44),
+          {
+            cornerRadius: 28,
+            zIndex: 6,
+          }
+        )
+      );
+      if (recipe.macroGrid === 'chat-bubble-social-ad') {
+        layers.push(
+          makeRect('Chat Bubble Left', pad, Math.round(H * 0.34), Math.round(W * 0.38), 54, accentDeep, {
+            cornerRadius: 24,
+            zIndex: 9,
+          })
+        );
+        layers.push(
+          makeText(
+            'Chat Message Left',
+            copy.eyebrow,
+            pad + 18,
+            Math.round(H * 0.354),
+            Math.round(W * 0.34),
+            28,
+            15,
+            '#ffffff',
+            pal.bodyFont,
+            {
+              fontWeight: '700',
+              zIndex: 10,
+              role: 'eyebrow',
+              bgColorForContrast: accentDeep,
+            }
+          )
+        );
+        layers.push(
+          makeRect(
+            'Chat Bubble Right',
+            W - pad - Math.round(W * 0.4),
+            Math.round(H * 0.64),
+            Math.round(W * 0.4),
+            54,
+            accentDeep,
+            { cornerRadius: 24, zIndex: 9 }
+          )
+        );
+        layers.push(
+          makeText(
+            'Chat Message Right',
+            copy.cta,
+            W - pad - Math.round(W * 0.38),
+            Math.round(H * 0.654),
+            Math.round(W * 0.36),
+            28,
+            15,
+            '#ffffff',
+            pal.bodyFont,
+            {
+              fontWeight: '800',
+              textAlign: 'right',
+              zIndex: 10,
+              role: 'cta',
+              bgColorForContrast: accentDeep,
+            }
+          )
+        );
+      } else {
+        layers.push(
+          makeRect('Left Flank Pill', pad, Math.round(H * 0.48), 110, 42, accentDeep, { cornerRadius: 8, zIndex: 9 })
+        );
+        layers.push(
+          makeText('Left Flank Word', 'NEW', pad + 8, Math.round(H * 0.49), 94, 24, 16, '#ffffff', 'Space Grotesk', {
+            fontWeight: '900',
+            textAlign: 'center',
+            zIndex: 10,
+            role: 'eyebrow',
+            bgColorForContrast: accentDeep,
+          })
+        );
+        layers.push(
+          makeRect('Right Flank Pill', W - pad - 130, Math.round(H * 0.48), 130, 42, accentDeep, {
+            cornerRadius: 8,
+            zIndex: 9,
+          })
+        );
+        layers.push(
+          makeText(
+            'Right Flank Word',
+            'EDITION',
+            W - pad - 122,
+            Math.round(H * 0.49),
+            114,
+            24,
+            16,
+            '#ffffff',
+            'Space Grotesk',
+            {
+              fontWeight: '900',
+              textAlign: 'center',
+              zIndex: 10,
+              role: 'eyebrow',
+              bgColorForContrast: accentDeep,
+            }
+          )
+        );
+      }
+      layers.push(
+        makeText(
+          'Stage Tagline',
+          copy.subhead.slice(0, 64),
+          pad,
+          Math.round(H * 0.84),
+          innerW,
+          44,
+          18,
+          recipe.macroGrid === 'center-stripe-product-stage' ? '#ffffff' : '#0f172a',
+          pal.bodyFont,
+          {
+            fontWeight: '700',
+            textAlign: 'center',
+            zIndex: 8,
+            role: 'body',
           }
         )
       );
