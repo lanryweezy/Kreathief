@@ -44,6 +44,19 @@ export const MACRO_GRID_IDS = [
   'duotone-polaroid-stack',
   'ribbon-banner-flyer',
   'panoramic-cinema-split',
+  // Reference-calibrated studio macro-grids (Batch 1+2: Brutalism, Shuku, Fresh Energy, Cortis, Zine, Blueprint, Juice, Sky-Pair, Gothic)
+  'brutalist-neon-poster',
+  'brutalist-vertical-spine',
+  'monochrome-cutout-sandwich',
+  'cultural-motif-editorial',
+  'sky-horizon-font-pair',
+  'split-edge-product-frame',
+  'diagonal-ribbon-slice',
+  'macro-bottom-bleed-hero',
+  'duotone-halftone-streetwear',
+  'zine-cutout-collage',
+  'blueprint-cutting-mat',
+  'neoclassical-gothic-arch',
 ] as const;
 
 export type MacroGridId = (typeof MACRO_GRID_IDS)[number];
@@ -90,7 +103,7 @@ export const TOTAL_PARAMETRIC_LAYOUT_COUNT =
   TYPOGRAPHY_TOPOLOGIES.length *
   SURFACE_TREATMENTS.length *
   ACCENT_SYSTEMS.length *
-  ASPECT_MODES.length; // 24 * 8 * 6 * 5 * 4 = 23,040
+  ASPECT_MODES.length; // 36 * 8 * 6 * 5 * 4 = 34,560
 
 export interface ParametricLayoutRecipe {
   macroGrid: MacroGridId;
@@ -134,9 +147,9 @@ export interface CompileParametricLayoutOptions {
 }
 
 /** Compact grammar reference injected into LLM Creative Director prompts */
-export const PARAMETRIC_LAYOUT_GRAMMAR_PROMPT = `PARAMETRIC LAYOUT GRAMMAR (23,040+ collision-free combinations):
+export const PARAMETRIC_LAYOUT_GRAMMAR_PROMPT = `PARAMETRIC LAYOUT GRAMMAR (34,560+ collision-free combinations):
 Select a distinct structural macro-grid for each creative direction so no two variants repeat the same skeleton:
-- Macro-Grids (24): ${MACRO_GRID_IDS.join(', ')}
+- Macro-Grids (36): ${MACRO_GRID_IDS.join(', ')}
 - Typography Topologies (8): ${TYPOGRAPHY_TOPOLOGIES.join(', ')}
 - Surface Treatments (6): ${SURFACE_TREATMENTS.join(', ')}
 - Accent Systems (5): ${ACCENT_SYSTEMS.join(', ')}`;
@@ -202,57 +215,133 @@ function svgUri(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim())}`;
 }
 
+function culturalMotifSvg(w: number, h: number, strokeHex: string): string {
+  return svgUri(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+      <defs>
+        <pattern id="cmotif" width="120" height="120" patternUnits="userSpaceOnUse">
+          <circle cx="60" cy="60" r="40" fill="none" stroke="${strokeHex}" stroke-width="2" opacity="0.18"/>
+          <circle cx="60" cy="60" r="22" fill="none" stroke="${strokeHex}" stroke-width="2" stroke-dasharray="6 4" opacity="0.22"/>
+          <circle cx="60" cy="60" r="7" fill="${strokeHex}" opacity="0.2"/>
+          <path d="M60 12 L64 24 L60 28 L56 24 Z M60 108 L64 96 L60 92 L56 96 Z M12 60 L24 64 L28 60 L24 56 Z M108 60 L96 64 L92 60 L96 56 Z" fill="${strokeHex}" opacity="0.16"/>
+        </pattern>
+      </defs>
+      <rect width="${w}" height="${h}" fill="url(#cmotif)"/>
+    </svg>
+  `);
+}
+
+function blueprintGridSvg(w: number, h: number, lineHex: string): string {
+  return svgUri(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+      <defs>
+        <pattern id="bpMinor" width="24" height="24" patternUnits="userSpaceOnUse">
+          <path d="M 24 0 L 0 0 0 24" fill="none" stroke="${lineHex}" stroke-width="0.6" opacity="0.22"/>
+        </pattern>
+        <pattern id="bpMajor" width="120" height="120" patternUnits="userSpaceOnUse">
+          <rect width="120" height="120" fill="url(#bpMinor)"/>
+          <path d="M 120 0 L 0 0 0 120" fill="none" stroke="${lineHex}" stroke-width="1.4" opacity="0.45"/>
+        </pattern>
+      </defs>
+      <rect width="${w}" height="${h}" fill="url(#bpMajor)"/>
+      <rect x="28" y="28" width="${w - 56}" height="${h - 56}" fill="none" stroke="${lineHex}" stroke-width="2" opacity="0.65"/>
+    </svg>
+  `);
+}
+
+function halftoneBlockSvg(w: number, h: number, dotHex: string, tintHex: string): string {
+  return svgUri(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+      <defs>
+        <pattern id="hdots" width="16" height="16" patternUnits="userSpaceOnUse">
+          <circle cx="8" cy="8" r="3.4" fill="${dotHex}" opacity="0.55"/>
+        </pattern>
+      </defs>
+      <rect width="${w}" height="${h}" fill="${tintHex}" opacity="0.65"/>
+      <rect width="${w}" height="${h}" fill="url(#hdots)"/>
+    </svg>
+  `);
+}
+
+function barcodeSvg(inkHex: string): string {
+  const widths = [3, 1, 2, 4, 1, 2, 1, 3, 2, 1, 4, 2, 1, 3, 1, 2, 3, 1, 2, 4, 1, 2];
+  let x = 6;
+  const bars = widths
+    .map((bw, idx) => {
+      const rect = idx % 2 === 0 ? `<rect x="${x}" y="4" width="${bw * 3}" height="46" fill="${inkHex}"/>` : '';
+      x += bw * 3 + 3;
+      return rect;
+    })
+    .join('');
+  return svgUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="64" viewBox="0 0 200 64">${bars}<text x="100" y="61" text-anchor="middle" font-family="monospace" font-size="10" fill="${inkHex}" letter-spacing="3">0123456789</text></svg>`
+  );
+}
+
 /** Archetype-aware affinity pools so each category gets its highest-craft macro-grids first */
 const ARCHETYPE_GRID_AFFINITY: Record<string, MacroGridId[]> = {
   event: [
+    'brutalist-neon-poster',
     'editorial-depth-sandwich',
     'event-lineup-columns',
+    'brutalist-vertical-spine',
+    'zine-cutout-collage',
     'vertical-rail-poster',
     'diagonal-kinetic-slash',
     'ribbon-banner-flyer',
     'panoramic-cinema-split',
   ],
   fashion: [
+    'monochrome-cutout-sandwich',
+    'cultural-motif-editorial',
+    'duotone-halftone-streetwear',
     'magazine-masthead',
     'editorial-depth-sandwich',
+    'brutalist-vertical-spine',
+    'neoclassical-gothic-arch',
     'minimal-alabaster-gallery',
     'duotone-polaroid-stack',
-    'brutalist-type-hero',
-    'vertical-rail-poster',
   ],
   luxury: [
     'executive-framed-card',
+    'neoclassical-gothic-arch',
     'minimal-alabaster-gallery',
+    'cultural-motif-editorial',
     'center-pedestal-spotlight',
     'floating-glass-center',
     'magazine-masthead',
     'swiss-left-split',
   ],
   saas: [
-    'swiss-left-split',
     'bento-hero-plus-two',
     'bento-quad-grid',
+    'blueprint-cutting-mat',
+    'swiss-left-split',
     'card-break-editorial',
     'floating-glass-left',
     'swiss-right-split',
   ],
   ecommerce: [
+    'split-edge-product-frame',
+    'diagonal-ribbon-slice',
+    'macro-bottom-bleed-hero',
     'offer-burst-promo',
     'center-pedestal-spotlight',
     'top-hero-band',
     'bento-hero-plus-two',
     'ribbon-banner-flyer',
-    'swiss-right-split',
   ],
   food: [
+    'macro-bottom-bleed-hero',
+    'split-edge-product-frame',
+    'diagonal-ribbon-slice',
     'top-hero-band',
     'floating-glass-bottom',
     'ribbon-banner-flyer',
-    'duotone-polaroid-stack',
     'offer-burst-promo',
-    'editorial-depth-sandwich',
   ],
   realEstate: [
+    'sky-horizon-font-pair',
     'executive-framed-card',
     'top-hero-band',
     'floating-glass-bottom',
@@ -261,44 +350,46 @@ const ARCHETYPE_GRID_AFFINITY: Record<string, MacroGridId[]> = {
     'panoramic-cinema-split',
   ],
   fitness: [
+    'brutalist-neon-poster',
+    'monochrome-cutout-sandwich',
     'diagonal-kinetic-slash',
     'brutalist-type-hero',
     'vertical-rail-poster',
     'editorial-depth-sandwich',
-    'bottom-hero-band',
-    'ribbon-banner-flyer',
   ],
   education: [
+    'blueprint-cutting-mat',
     'swiss-left-split',
     'bento-quad-grid',
     'card-break-editorial',
     'quote-portrait-split',
     'top-hero-band',
-    'event-lineup-columns',
   ],
   africanMarket: [
-    'editorial-depth-sandwich',
+    'cultural-motif-editorial',
+    'monochrome-cutout-sandwich',
+    'brutalist-neon-poster',
     'offer-burst-promo',
     'event-lineup-columns',
     'executive-framed-card',
     'ribbon-banner-flyer',
-    'top-hero-band',
   ],
   cyberpunk: [
+    'duotone-halftone-streetwear',
+    'brutalist-neon-poster',
+    'blueprint-cutting-mat',
     'diagonal-kinetic-slash',
     'vertical-rail-poster',
-    'brutalist-type-hero',
-    'floating-glass-left',
-    'panoramic-cinema-split',
-    'editorial-depth-sandwich',
+    'neoclassical-gothic-arch',
   ],
   editorial: [
+    'cultural-motif-editorial',
+    'neoclassical-gothic-arch',
+    'sky-horizon-font-pair',
+    'brutalist-vertical-spine',
+    'zine-cutout-collage',
     'magazine-masthead',
     'minimal-alabaster-gallery',
-    'quote-portrait-split',
-    'brutalist-type-hero',
-    'swiss-right-split',
-    'duotone-polaroid-stack',
   ],
 };
 
@@ -1247,6 +1338,1018 @@ export function compileParametricLayout(opts: CompileParametricLayoutOptions): A
       break;
     }
 
+    case 'brutalist-neon-poster': {
+      // Inspired by Concrete Futures / Rave Deeper / Shape What's Next
+      const neonField = pal.accent || '#7CFF00';
+      const brutalInk = ensureContrast('#090a0f', neonField, 6.0);
+      layers.push(makeRect('Neon Solid Field', 0, 0, W, H, neonField, { zIndex: 0 }));
+      layers.push(
+        makeText(
+          'Top-Left Micro Anchor',
+          copy.eyebrow,
+          pad,
+          Math.round(pad * 0.7),
+          Math.round(innerW * 0.45),
+          26,
+          14,
+          brutalInk,
+          pal.bodyFont,
+          {
+            fontWeight: '800',
+            letterSpacing: 2,
+            role: 'eyebrow',
+            bgColorForContrast: neonField,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Top-Right Micro Anchor',
+          copy.specStrip.split('•')[0]?.trim() || 'EDITION 2026',
+          W - pad - Math.round(innerW * 0.45),
+          Math.round(pad * 0.7),
+          Math.round(innerW * 0.45),
+          26,
+          14,
+          brutalInk,
+          pal.bodyFont,
+          { fontWeight: '800', textAlign: 'right', letterSpacing: 2, role: 'eyebrow', bgColorForContrast: neonField }
+        )
+      );
+      layers.push(
+        makeText(
+          'Brutalist Condensed Headline',
+          copy.headline.toUpperCase(),
+          pad,
+          Math.round(H * 0.13),
+          innerW,
+          Math.round(H * 0.38),
+          Math.round(Math.min(W, H) * 0.135),
+          brutalInk,
+          'Space Grotesk',
+          { fontWeight: '900', lineHeight: 0.92, role: 'headline', bgColorForContrast: neonField }
+        )
+      );
+      layers.push(
+        makeImage('Brutalist Bottom Visual', heroPhoto, pad, Math.round(H * 0.54), innerW, Math.round(H * 0.38), {
+          zIndex: 5,
+        })
+      );
+      layers.push(
+        makeText(
+          'Bottom Caption',
+          copy.subhead.slice(0, 64),
+          pad,
+          Math.round(H * 0.935),
+          innerW,
+          28,
+          15,
+          brutalInk,
+          pal.bodyFont,
+          {
+            fontWeight: '700',
+            role: 'eyebrow',
+            bgColorForContrast: neonField,
+          }
+        )
+      );
+      break;
+    }
+
+    case 'brutalist-vertical-spine': {
+      // Inspired by ANTIGONE: giant 90-deg rotated masthead running full height down left spine
+      const spineBg = pal.primary || '#ff4d00';
+      const spineInk = ensureContrast('#090a0f', spineBg, 5.5);
+      layers.push(makeRect('Vertical Spine Field', 0, 0, W, H, spineBg, { zIndex: 0 }));
+      layers.push(
+        makeText(
+          'Full-Height Vertical Spine Title',
+          copy.headline.toUpperCase(),
+          -Math.round(H * 0.34),
+          Math.round(H * 0.42),
+          Math.round(H * 0.9),
+          Math.round(W * 0.34),
+          Math.round(Math.min(W, H) * 0.14),
+          spineInk,
+          'Space Grotesk',
+          { fontWeight: '900', rotation: -90, zIndex: 6, role: 'headline', bgColorForContrast: spineBg }
+        )
+      );
+      const rightX = Math.round(W * 0.52);
+      const rightW = W - rightX - pad;
+      layers.push(
+        makeText('Right Column Eyebrow', copy.eyebrow, rightX, pad, rightW, 30, 16, spineInk, pal.bodyFont, {
+          fontWeight: '800',
+          letterSpacing: 2.5,
+          role: 'eyebrow',
+          bgColorForContrast: spineBg,
+        })
+      );
+      layers.push(
+        makeImage(
+          'Right Column Framed Portrait',
+          heroPhoto,
+          rightX,
+          Math.round(H * 0.34),
+          rightW,
+          Math.round(H * 0.34),
+          {
+            zIndex: 5,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Right Column Subhead',
+          copy.subhead,
+          rightX,
+          Math.round(H * 0.72),
+          rightW,
+          120,
+          20,
+          spineInk,
+          pal.bodyFont,
+          {
+            fontWeight: '600',
+            role: 'body',
+            bgColorForContrast: spineBg,
+          }
+        )
+      );
+      break;
+    }
+
+    case 'monochrome-cutout-sandwich': {
+      // Inspired by FRESH ENERGY: solid bold color field + giant masthead behind hero cutout + side micro-anchors
+      const monoBg = pal.primary || '#587800';
+      const mastColor = ensureContrast(pal.accent || '#d9f99d', monoBg, 3.0);
+      const microColor = ensureContrast('#f8fafc', monoBg, 4.5);
+      layers.push(makeRect('Monochrome Color Field', 0, 0, W, H, monoBg, { zIndex: 0 }));
+      layers.push(
+        makeText(
+          'Oversized Depth Masthead',
+          copy.headline.toUpperCase(),
+          pad * 0.6,
+          Math.round(H * 0.05),
+          W - pad * 1.2,
+          Math.round(H * 0.42),
+          Math.round(Math.min(W, H) * 0.165),
+          mastColor,
+          'Space Grotesk',
+          { fontWeight: '900', textAlign: 'center', lineHeight: 0.9, zIndex: 4, role: 'headline' }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Foreground Hero Subject',
+          heroPhoto,
+          Math.round(W * 0.14),
+          Math.round(H * 0.28),
+          Math.round(W * 0.72),
+          Math.round(H * 0.72),
+          {
+            cornerRadius: 24,
+            zIndex: 6,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Mid-Left Micro Copy',
+          copy.eyebrow,
+          pad,
+          Math.round(H * 0.47),
+          Math.round(W * 0.28),
+          64,
+          15,
+          microColor,
+          pal.bodyFont,
+          {
+            fontWeight: '700',
+            letterSpacing: 2,
+            zIndex: 10,
+            role: 'eyebrow',
+            bgColorForContrast: monoBg,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Mid-Right Micro Copy',
+          copy.specStrip.split('•')[0]?.trim() || 'COLLECTION 2026',
+          W - pad - Math.round(W * 0.28),
+          Math.round(H * 0.47),
+          Math.round(W * 0.28),
+          64,
+          15,
+          microColor,
+          pal.bodyFont,
+          {
+            fontWeight: '700',
+            textAlign: 'right',
+            letterSpacing: 2,
+            zIndex: 10,
+            role: 'eyebrow',
+            bgColorForContrast: monoBg,
+          }
+        )
+      );
+      layers.push(
+        makeText('Corner Brand Mark', copy.cta, pad, H - pad - 24, 240, 28, 16, microColor, pal.bodyFont, {
+          fontWeight: '800',
+          letterSpacing: 3,
+          zIndex: 10,
+          role: 'eyebrow',
+          bgColorForContrast: monoBg,
+        })
+      );
+      break;
+    }
+
+    case 'cultural-motif-editorial': {
+      // Inspired by SHUKU: warm terracotta field + repeating cultural motif + giant serif interlocked with portrait + 3 corner notes
+      const terraBg = '#9a3412';
+      const ivoryInk = '#faf5ef';
+      layers.push(makeRect('Warm Heritage Backdrop', 0, 0, W, H, terraBg, { zIndex: 0 }));
+      layers.push(makeImage('Cultural Repeating Motif', culturalMotifSvg(W, H, '#fde68a'), 0, 0, W, H, { zIndex: 2 }));
+      layers.push(
+        makeText(
+          'Interlocked Heritage Masthead',
+          copy.headline.split(' ').slice(0, 2).join(' '),
+          pad * 0.5,
+          Math.round(H * 0.04),
+          W - pad,
+          Math.round(H * 0.28),
+          Math.round(Math.min(W, H) * 0.175),
+          ivoryInk,
+          'Playfair Display',
+          { fontWeight: '700', textAlign: 'center', zIndex: 4, role: 'headline' }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Portrait Focal Cutout',
+          heroPhoto,
+          Math.round(W * 0.22),
+          Math.round(H * 0.22),
+          Math.round(W * 0.56),
+          Math.round(H * 0.78),
+          {
+            cornerRadius: 28,
+            zIndex: 6,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Mid-Left Pull Quote',
+          copy.eyebrow,
+          pad,
+          Math.round(H * 0.39),
+          Math.round(W * 0.24),
+          72,
+          22,
+          ivoryInk,
+          pal.bodyFont,
+          {
+            fontWeight: '800',
+            zIndex: 10,
+            role: 'body',
+            bgColorForContrast: terraBg,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Bottom-Left Story Copy',
+          copy.subhead.slice(0, 72),
+          pad,
+          Math.round(H * 0.8),
+          Math.round(W * 0.34),
+          110,
+          20,
+          ivoryInk,
+          pal.bodyFont,
+          {
+            fontWeight: '600',
+            zIndex: 10,
+            role: 'body',
+            bgColorForContrast: terraBg,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Bottom-Right Tagline',
+          copy.cta,
+          W - pad - Math.round(W * 0.28),
+          Math.round(H * 0.82),
+          Math.round(W * 0.28),
+          80,
+          22,
+          '#fde68a',
+          'Playfair Display',
+          {
+            fontWeight: '700',
+            textAlign: 'right',
+            zIndex: 10,
+            role: 'body',
+            bgColorForContrast: terraBg,
+          }
+        )
+      );
+      break;
+    }
+
+    case 'sky-horizon-font-pair': {
+      // Inspired by AdarshxDesign: 3-column top micro-bar, open sky/gradient upper 62% with two-font contrast lockup, horizon image below
+      const skyBg = '#e0f2fe';
+      const skyInk = '#0f172a';
+      layers.push(makeRect('Open Sky Canvas', 0, 0, W, H, skyBg, { zIndex: 0 }));
+      layers.push(
+        makeImage('Horizon Visual Band', heroPhoto, 0, Math.round(H * 0.62), W, Math.round(H * 0.38), { zIndex: 2 })
+      );
+      layers.push(
+        makeText('Top Left Meta', '2026 EDITION', pad, Math.round(pad * 0.7), 220, 24, 14, skyInk, pal.bodyFont, {
+          fontWeight: '700',
+          role: 'eyebrow',
+          bgColorForContrast: skyBg,
+        })
+      );
+      layers.push(
+        makeText(
+          'Top Center Meta',
+          copy.eyebrow,
+          Math.round(W * 0.35),
+          Math.round(pad * 0.7),
+          Math.round(W * 0.3),
+          24,
+          14,
+          skyInk,
+          pal.bodyFont,
+          {
+            fontWeight: '700',
+            textAlign: 'center',
+            role: 'eyebrow',
+            bgColorForContrast: skyBg,
+          }
+        )
+      );
+      layers.push(
+        makeText('Top Right Meta', copy.cta, W - pad - 220, Math.round(pad * 0.7), 220, 24, 14, skyInk, pal.bodyFont, {
+          fontWeight: '700',
+          textAlign: 'right',
+          role: 'eyebrow',
+          bgColorForContrast: skyBg,
+        })
+      );
+      layers.push(
+        makeText(
+          'Paired Headline Lead',
+          copy.eyebrow.toLowerCase(),
+          pad,
+          Math.round(H * 0.22),
+          innerW,
+          56,
+          Math.round(Math.min(W, H) * 0.052),
+          skyInk,
+          'Inter',
+          {
+            fontWeight: '700',
+            textAlign: 'center',
+            role: 'eyebrow',
+            bgColorForContrast: skyBg,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Paired Display Hero',
+          copy.headline,
+          pad,
+          Math.round(H * 0.29),
+          innerW,
+          Math.round(H * 0.22),
+          Math.round(Math.min(W, H) * 0.115),
+          skyInk,
+          'Playfair Display',
+          {
+            fontWeight: '800',
+            textAlign: 'center',
+            role: 'headline',
+            bgColorForContrast: skyBg,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Subhead Note',
+          copy.subhead.slice(0, 68),
+          pad * 1.6,
+          Math.round(H * 0.51),
+          W - pad * 3.2,
+          52,
+          20,
+          '#334155',
+          'Inter',
+          {
+            fontWeight: '600',
+            textAlign: 'center',
+            role: 'body',
+            bgColorForContrast: skyBg,
+          }
+        )
+      );
+      break;
+    }
+
+    case 'split-edge-product-frame':
+    case 'diagonal-ribbon-slice':
+    case 'macro-bottom-bleed-hero': {
+      // Inspired by the "Juice For You" 9-grid commercial product study
+      const galleryBg = '#ffffff';
+      const brandInk = ensureContrast(pal.primary, galleryBg, 4.5);
+      layers.push(makeRect('Stark Studio Canvas', 0, 0, W, H, galleryBg, { zIndex: 0 }));
+
+      if (recipe.macroGrid === 'split-edge-product-frame') {
+        const edgeW = Math.round(W * 0.22);
+        layers.push(
+          makeImage(
+            'Left Edge Product',
+            heroPhoto,
+            -Math.round(edgeW * 0.35),
+            Math.round(H * 0.24),
+            edgeW,
+            Math.round(H * 0.52),
+            { cornerRadius: 24, zIndex: 4 }
+          )
+        );
+        layers.push(
+          makeImage(
+            'Right Edge Product',
+            heroPhoto,
+            W - Math.round(edgeW * 0.65),
+            Math.round(H * 0.24),
+            edgeW,
+            Math.round(H * 0.52),
+            { cornerRadius: 24, zIndex: 4 }
+          )
+        );
+        layers.push(
+          makeText('Top Micro Strip', copy.eyebrow, pad, Math.round(H * 0.1), innerW, 28, 16, '#0f172a', pal.bodyFont, {
+            fontWeight: '800',
+            textAlign: 'center',
+            letterSpacing: 3,
+            role: 'eyebrow',
+            bgColorForContrast: galleryBg,
+          })
+        );
+        layers.push(
+          makeText(
+            'Centered Framed Title',
+            copy.headline,
+            Math.round(W * 0.2),
+            Math.round(H * 0.32),
+            Math.round(W * 0.6),
+            Math.round(H * 0.32),
+            Math.round(Math.min(W, H) * 0.095),
+            brandInk,
+            'Playfair Display',
+            {
+              fontWeight: '800',
+              textAlign: 'center',
+              role: 'headline',
+              bgColorForContrast: galleryBg,
+            }
+          )
+        );
+        layers.push(
+          makeText(
+            'Bottom Caption',
+            copy.subhead.slice(0, 70),
+            Math.round(W * 0.18),
+            Math.round(H * 0.76),
+            Math.round(W * 0.64),
+            70,
+            20,
+            '#334155',
+            pal.bodyFont,
+            {
+              fontWeight: '500',
+              textAlign: 'center',
+              role: 'body',
+              bgColorForContrast: galleryBg,
+            }
+          )
+        );
+      } else if (recipe.macroGrid === 'diagonal-ribbon-slice') {
+        layers.push(
+          makeImage(
+            'Sliced Hero Visual',
+            heroPhoto,
+            Math.round(W * 0.16),
+            Math.round(H * 0.14),
+            Math.round(W * 0.68),
+            Math.round(H * 0.56),
+            { cornerRadius: 28, zIndex: 3 }
+          )
+        );
+        layers.push(
+          makeRect(
+            'Diagonal Ribbon Band',
+            -Math.round(W * 0.1),
+            Math.round(H * 0.36),
+            Math.round(W * 1.2),
+            Math.round(H * 0.16),
+            '#ffffff',
+            {
+              rotation: -28,
+              zIndex: 6,
+            }
+          )
+        );
+        layers.push(
+          makeText(
+            'Diagonal Ribbon Headline',
+            copy.headline,
+            pad,
+            Math.round(H * 0.39),
+            innerW,
+            96,
+            Math.round(Math.min(W, H) * 0.068),
+            brandInk,
+            'Playfair Display',
+            {
+              fontWeight: '900',
+              textAlign: 'center',
+              rotation: -28,
+              zIndex: 8,
+              role: 'headline',
+              bgColorForContrast: galleryBg,
+            }
+          )
+        );
+        layers.push(
+          makeText('Footer Label', copy.eyebrow, pad, Math.round(H * 0.8), innerW, 34, 18, brandInk, pal.bodyFont, {
+            fontWeight: '800',
+            textAlign: 'center',
+            letterSpacing: 3,
+            role: 'eyebrow',
+            bgColorForContrast: galleryBg,
+          })
+        );
+      } else {
+        layers.push(
+          makeText(
+            'Top Serif Hero',
+            copy.headline,
+            pad,
+            Math.round(H * 0.08),
+            innerW,
+            Math.round(H * 0.22),
+            Math.round(Math.min(W, H) * 0.095),
+            brandInk,
+            'Playfair Display',
+            {
+              fontWeight: '800',
+              textAlign: 'center',
+              role: 'headline',
+              bgColorForContrast: galleryBg,
+            }
+          )
+        );
+        layers.push(
+          makeText('Top Subhead', copy.eyebrow, pad, Math.round(H * 0.31), innerW, 32, 16, '#0f172a', pal.bodyFont, {
+            fontWeight: '800',
+            textAlign: 'center',
+            letterSpacing: 3,
+            role: 'eyebrow',
+            bgColorForContrast: galleryBg,
+          })
+        );
+        layers.push(
+          makeText(
+            'Micro Editorial Note',
+            copy.subhead.slice(0, 60),
+            pad * 1.6,
+            Math.round(H * 0.355),
+            W - pad * 3.2,
+            36,
+            15,
+            '#475569',
+            pal.bodyFont,
+            {
+              fontWeight: '500',
+              textAlign: 'center',
+              role: 'body',
+              bgColorForContrast: galleryBg,
+            }
+          )
+        );
+        layers.push(
+          makeImage(
+            'Macro Bottom Bleed Hero',
+            heroPhoto,
+            Math.round(W * 0.08),
+            Math.round(H * 0.42),
+            Math.round(W * 0.84),
+            Math.round(H * 0.62),
+            {
+              cornerRadius: 36,
+              zIndex: 5,
+            }
+          )
+        );
+      }
+      break;
+    }
+
+    case 'duotone-halftone-streetwear': {
+      // Inspired by CORTIS / MARTIN NITRAM: alabaster ground + cutout + translucent halftone blocks + vertical title + barcode + search pill
+      const lightBg = '#f1f5f9';
+      const ink = '#0f172a';
+      layers.push(makeRect('Alabaster Streetwear Ground', 0, 0, W, H, lightBg, { zIndex: 0 }));
+      layers.push(
+        makeImage(
+          'Hero Subject',
+          heroPhoto,
+          Math.round(W * 0.16),
+          Math.round(H * 0.12),
+          Math.round(W * 0.68),
+          Math.round(H * 0.76),
+          {
+            cornerRadius: 20,
+            zIndex: 4,
+          }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Duotone Halftone Overlay Top',
+          halftoneBlockSvg(420, 420, '#7c3aed', '#fde68a'),
+          Math.round(W * 0.42),
+          Math.round(H * 0.08),
+          Math.round(W * 0.48),
+          Math.round(H * 0.42),
+          {
+            opacity: 0.75,
+            zIndex: 6,
+          }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Duotone Halftone Overlay Bottom',
+          halftoneBlockSvg(320, 180, '#7c3aed', '#fdba74'),
+          Math.round(W * 0.12),
+          Math.round(H * 0.62),
+          Math.round(W * 0.38),
+          Math.round(H * 0.16),
+          {
+            opacity: 0.78,
+            zIndex: 6,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Vertical Top-Left Title',
+          copy.headline.split(' ')[0] || 'ARCHIVE',
+          -Math.round(H * 0.05),
+          Math.round(H * 0.16),
+          Math.round(H * 0.32),
+          68,
+          Math.round(Math.min(W, H) * 0.068),
+          '#312e81',
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            rotation: -90,
+            zIndex: 10,
+            role: 'headline',
+          }
+        )
+      );
+      layers.push(makeImage('Streetwear Barcode', barcodeSvg(ink), pad, Math.round(H * 0.8), 180, 56, { zIndex: 10 }));
+      layers.push(
+        makeText(
+          'Bottom-Left Wordmark',
+          copy.headline,
+          pad,
+          Math.round(H * 0.87),
+          Math.round(W * 0.48),
+          54,
+          Math.round(Math.min(W, H) * 0.048),
+          ink,
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            zIndex: 10,
+            role: 'headline',
+            bgColorForContrast: lightBg,
+          }
+        )
+      );
+      layers.push(
+        makeRect(
+          'UI Search Bar Pill',
+          Math.round(W * 0.54),
+          Math.round(H * 0.87),
+          Math.round(W * 0.38),
+          44,
+          '#ffffff',
+          {
+            cornerRadius: 22,
+            stroke: { color: ink, width: 2 },
+            zIndex: 10,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Search Pill Text',
+          copy.eyebrow,
+          Math.round(W * 0.57),
+          Math.round(H * 0.88),
+          Math.round(W * 0.32),
+          28,
+          14,
+          ink,
+          pal.bodyFont,
+          {
+            fontWeight: '700',
+            zIndex: 11,
+            role: 'eyebrow',
+            bgColorForContrast: '#ffffff',
+          }
+        )
+      );
+      break;
+    }
+
+    case 'zine-cutout-collage': {
+      // Inspired by WHO'S CALLING / SILLY GOOSE: vibrant cobalt halftone + white paper-cutout border + bold offset headline + barcode
+      const cobalt = '#1d4ed8';
+      layers.push(makeRect('Cobalt Zine Backdrop', 0, 0, W, H, cobalt, { zIndex: 0 }));
+      layers.push(
+        makeImage('Cobalt Halftone Texture', halftoneBlockSvg(W, H, '#0f172a', cobalt), 0, 0, W, H, {
+          opacity: 0.35,
+          zIndex: 1,
+        })
+      );
+      layers.push(
+        makeRect(
+          'Sticker Paper Backing',
+          Math.round(W * 0.15),
+          Math.round(H * 0.36),
+          Math.round(W * 0.7),
+          Math.round(H * 0.5),
+          '#ffffff',
+          {
+            cornerRadius: 12,
+            rotation: -3,
+            zIndex: 4,
+          }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Zine Cutout Hero',
+          heroPhoto,
+          Math.round(W * 0.18),
+          Math.round(H * 0.39),
+          Math.round(W * 0.64),
+          Math.round(H * 0.44),
+          {
+            rotation: -3,
+            zIndex: 5,
+          }
+        )
+      );
+      layers.push(
+        makeRect(
+          'Oval Sticker Pill',
+          Math.round(W * 0.1),
+          Math.round(H * 0.14),
+          Math.round(W * 0.8),
+          Math.round(H * 0.16),
+          '#facc15',
+          {
+            cornerRadius: 90,
+            rotation: 2,
+            zIndex: 7,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Zine Headline',
+          copy.headline.toUpperCase(),
+          Math.round(W * 0.13),
+          Math.round(H * 0.175),
+          Math.round(W * 0.74),
+          Math.round(H * 0.11),
+          Math.round(Math.min(W, H) * 0.082),
+          '#1e3a8a',
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            rotation: 2,
+            zIndex: 8,
+            role: 'headline',
+            bgColorForContrast: '#facc15',
+          }
+        )
+      );
+      layers.push(makeImage('Zine Barcode', barcodeSvg('#ffffff'), pad, Math.round(H * 0.88), 170, 52, { zIndex: 10 }));
+      layers.push(
+        makeText('Zine Tag', copy.cta, W - pad - 280, Math.round(H * 0.89), 280, 34, 18, '#facc15', pal.bodyFont, {
+          fontWeight: '900',
+          textAlign: 'right',
+          letterSpacing: 2,
+          zIndex: 10,
+          role: 'eyebrow',
+          bgColorForContrast: cobalt,
+        })
+      );
+      break;
+    }
+
+    case 'blueprint-cutting-mat': {
+      // Inspired by PORTFOLIO 2026: olive architectural cutting-mat grid + oversized display type + corner technical stamps
+      const matBg = '#36452c';
+      const gridLine = '#bef264';
+      layers.push(makeRect('Cutting Mat Ground', 0, 0, W, H, matBg, { zIndex: 0 }));
+      layers.push(makeImage('Blueprint Millimeter Grid', blueprintGridSvg(W, H, gridLine), 0, 0, W, H, { zIndex: 1 }));
+      layers.push(
+        makeText('Plate Stamp TL', 'PLATE 25', pad, Math.round(pad * 0.75), 180, 30, 16, gridLine, 'Space Grotesk', {
+          fontWeight: '800',
+          letterSpacing: 3,
+          zIndex: 8,
+          role: 'eyebrow',
+        })
+      );
+      layers.push(
+        makeRect('30x Sticker TR', W - pad - 96, Math.round(pad * 0.7), 86, 36, gridLine, { rotation: 8, zIndex: 8 })
+      );
+      layers.push(
+        makeText('30x Text', '30X', W - pad - 96, Math.round(pad * 0.76), 86, 26, 16, '#1a2e05', 'Space Grotesk', {
+          fontWeight: '900',
+          textAlign: 'center',
+          rotation: 8,
+          zIndex: 9,
+          role: 'eyebrow',
+        })
+      );
+      layers.push(
+        makeText(
+          'Blueprint Display Hero',
+          copy.headline,
+          pad,
+          Math.round(H * 0.2),
+          innerW,
+          Math.round(H * 0.34),
+          Math.round(Math.min(W, H) * 0.125),
+          '#ffffff',
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'center',
+            zIndex: 6,
+            role: 'headline',
+            bgColorForContrast: matBg,
+          }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Blueprint Inset Visual',
+          heroPhoto,
+          Math.round(W * 0.25),
+          Math.round(H * 0.56),
+          Math.round(W * 0.5),
+          Math.round(H * 0.26),
+          {
+            cornerRadius: 16,
+            zIndex: 5,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Director Credit BL',
+          copy.eyebrow,
+          pad,
+          Math.round(H * 0.85),
+          Math.round(W * 0.44),
+          34,
+          18,
+          gridLine,
+          'Space Grotesk',
+          {
+            fontWeight: '800',
+            zIndex: 8,
+            role: 'eyebrow',
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'As Built Stamp BR',
+          'AS BUILT // 2026',
+          W - pad - 260,
+          Math.round(H * 0.86),
+          260,
+          28,
+          16,
+          gridLine,
+          'Space Grotesk',
+          {
+            fontWeight: '900',
+            textAlign: 'right',
+            letterSpacing: 2,
+            zIndex: 8,
+            role: 'eyebrow',
+          }
+        )
+      );
+      break;
+    }
+
+    case 'neoclassical-gothic-arch': {
+      // Inspired by FORLORN / ITALIAN RENAISSANCE / SHADOWS: obsidian ground + classical gold arch frame + tall condensed serif behind portrait
+      const gothicBg = '#0c0b0e';
+      const goldInk = '#d4af37';
+      const creamInk = '#f5ecd7';
+      layers.push(makeRect('Obsidian Arch Backdrop', 0, 0, W, H, gothicBg, { zIndex: 0 }));
+      layers.push(
+        makeRect('Classical Arch Frame', pad * 0.8, pad * 0.8, W - pad * 1.6, H - pad * 1.6, 'transparent', {
+          stroke: { color: goldInk, width: 2 },
+          cornerRadius: 180,
+          opacity: 0.7,
+          zIndex: 3,
+        })
+      );
+      layers.push(
+        makeText(
+          'Gothic Masthead',
+          copy.headline.toUpperCase(),
+          pad,
+          Math.round(H * 0.08),
+          innerW,
+          Math.round(H * 0.28),
+          Math.round(Math.min(W, H) * 0.135),
+          creamInk,
+          'Playfair Display',
+          {
+            fontWeight: '800',
+            textAlign: 'center',
+            letterSpacing: 4,
+            zIndex: 4,
+            role: 'headline',
+            bgColorForContrast: gothicBg,
+          }
+        )
+      );
+      layers.push(
+        makeImage(
+          'Classical Subject',
+          heroPhoto,
+          Math.round(W * 0.18),
+          Math.round(H * 0.26),
+          Math.round(W * 0.64),
+          Math.round(H * 0.54),
+          {
+            cornerRadius: 140,
+            zIndex: 6,
+          }
+        )
+      );
+      layers.push(
+        makeText(
+          'Arch Micro Footer',
+          copy.specStrip,
+          pad * 1.4,
+          Math.round(H * 0.85),
+          W - pad * 2.8,
+          30,
+          14,
+          goldInk,
+          pal.bodyFont,
+          {
+            fontWeight: '700',
+            textAlign: 'center',
+            letterSpacing: 3.5,
+            zIndex: 10,
+            role: 'eyebrow',
+            bgColorForContrast: gothicBg,
+          }
+        )
+      );
+      break;
+    }
+
     case 'magazine-masthead':
     case 'vertical-rail-poster':
     case 'brutalist-type-hero':
@@ -1401,7 +2504,7 @@ export function compileParametricLayout(opts: CompileParametricLayoutOptions): A
 
   return {
     title: `${copy.headline.slice(0, 36)} — ${recipe.macroGrid}`,
-    description: `Parametric layout (${recipe.recipeId}) from 23,040-layout combinatorial grammar.`,
+    description: `Parametric layout (${recipe.recipeId}) from ${TOTAL_PARAMETRIC_LAYOUT_COUNT.toLocaleString()}-layout combinatorial grammar.`,
     width: W,
     height: H,
     backgroundColor: canvasBg,

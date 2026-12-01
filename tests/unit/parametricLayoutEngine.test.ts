@@ -6,11 +6,11 @@ import {
   compileParametricLayout,
 } from '../../services/parametricLayoutEngine';
 
-describe('Parametric Layout Grammar Engine (23,040+ Layout Space)', () => {
+describe('Parametric Layout Grammar Engine (34,560+ Layout Space)', () => {
   it('supports more than 10,000 unique combinatorial layout configurations', () => {
-    expect(MACRO_GRID_IDS.length).toBe(24);
+    expect(MACRO_GRID_IDS.length).toBe(36);
     expect(TOTAL_PARAMETRIC_LAYOUT_COUNT).toBeGreaterThanOrEqual(10000);
-    expect(TOTAL_PARAMETRIC_LAYOUT_COUNT).toBe(23040);
+    expect(TOTAL_PARAMETRIC_LAYOUT_COUNT).toBe(34560);
   });
 
   it('selects 3 structurally diverse layout recipes with distinct macro-grids', () => {
@@ -28,7 +28,7 @@ describe('Parametric Layout Grammar Engine (23,040+ Layout Space)', () => {
     expect(uniqueIds.size).toBe(3);
   });
 
-  it('compiles all 24 macro-grids across 4 aspect ratios cleanly without degenerate layers', () => {
+  it('compiles all 36 macro-grids across 4 aspect ratios cleanly without degenerate layers', () => {
     const sizes = [
       { width: 1080, height: 1080 },
       { width: 1080, height: 1350 },
