@@ -1,4 +1,5 @@
 import { CHRISTMAS_GRAPHIC_PACK } from './christmasAssetsPack';
+import { DANFO_GRAPHIC_PACK } from './danfoAssetsPack';
 
 export interface PremiumGraphicAsset {
   id: string;
@@ -17,6 +18,7 @@ export interface PremiumGraphicPack {
 }
 
 export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
+  DANFO_GRAPHIC_PACK,
   CHRISTMAS_GRAPHIC_PACK,
   // =========================================================================
   // 1. LASER GRADIENT (Iridescent / Holographic Y2K & Cyber Graphics)

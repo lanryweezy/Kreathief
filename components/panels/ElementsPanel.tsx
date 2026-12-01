@@ -28,6 +28,7 @@ import {
 } from '../../constants/studioAssetsLibrary';
 import { PREMIUM_GRAPHIC_PACKS, PremiumGraphicPack } from '../../constants/premiumGraphicPacks';
 import { CHRISTMAS_ASSETS } from '../../constants/christmasAssetsPack';
+import { DANFO_ASSETS } from '../../constants/danfoAssetsPack';
 import {
   FLUENT_3D_CATALOG,
   searchFluent3D,
@@ -64,6 +65,7 @@ type ShapeCategory =
 type FilterCategory =
   | 'all'
   | 'christmas'
+  | 'danfo'
   | 'packs'
   | 'fluent-3d'
   | 'promo-badges'
@@ -342,6 +344,7 @@ export const ElementsPanel = () => {
       query.trim() &&
       (filterCategory === 'all' ||
         filterCategory === 'christmas' ||
+        filterCategory === 'danfo' ||
         filterCategory === 'illustrations' ||
         filterCategory === 'stickers' ||
         filterCategory === 'packs')
@@ -647,6 +650,7 @@ export const ElementsPanel = () => {
     }
     if (
       filter === 'christmas' ||
+      filter === 'danfo' ||
       filter === 'packs' ||
       filter === 'fluent-3d' ||
       filter === 'promo-badges' ||
@@ -758,6 +762,7 @@ export const ElementsPanel = () => {
   const filterPills: { id: FilterCategory; label: string; icon: any }[] = [
     { id: 'all', label: 'All', icon: Icons.Grid },
     { id: 'christmas', label: 'Christmas', icon: Icons.Sparkles },
+    { id: 'danfo', label: 'Lagos Danfo', icon: Icons.Globe },
     { id: 'packs', label: 'Studio Packs', icon: Icons.Layers },
     { id: 'fluent-3d', label: '3D Vault', icon: Icons.Box },
     { id: 'promo-badges', label: 'Badges', icon: Icons.Zap },
@@ -914,6 +919,32 @@ export const ElementsPanel = () => {
                         key={item.id}
                         onClick={() => internalAddImageLayer(dataUrl, item.name, 260, 260)}
                         className="group aspect-square rounded-xl bg-surface-dark-3 border border-white/10 hover:border-red-400/70 flex items-center justify-center p-2 transition-all hover:scale-[1.06] cursor-pointer"
+                        title={item.name}
+                      >
+                        <img src={dataUrl} alt={item.name} className="w-full h-full object-contain" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : activeFilter === 'danfo' ? (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between pb-1 border-b border-white/10">
+                  <span className="text-xs font-bold text-amber-400">Lagos Danfo &amp; Street Culture</span>
+                  <span className="text-[10px] text-gray-500 font-mono">{DANFO_ASSETS.length} assets</span>
+                </div>
+                <p className="text-[10px] text-gray-400">
+                  Lagos Danfo buses, Keke Napep, Okada, route boards, classic slogans, Pidgin bubbles &amp; landmarks —
+                  click any asset to add to canvas.
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {DANFO_ASSETS.map((item) => {
+                    const dataUrl = svgToDataUrl(item.svgData);
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => internalAddImageLayer(dataUrl, item.name, 320, 220)}
+                        className="group aspect-[4/3] rounded-xl bg-surface-dark-3 border border-white/10 hover:border-amber-400/70 flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
                         title={item.name}
                       >
                         <img src={dataUrl} alt={item.name} className="w-full h-full object-contain" />
