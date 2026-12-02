@@ -111,9 +111,9 @@ export const BrandPanel = () => {
   const [newLogos, setNewLogos] = useState<string[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [confirmDeleteKitId, setConfirmDeleteKitId] = useState<string | null>(null);
-  const [kitFilter, setKitFilter] = useState<'all' | 'custom' | 'Streetwear & Luxury' | 'Fortune 50' | 'Top Startups'>(
-    'all'
-  );
+  const [kitFilter, setKitFilter] = useState<
+    'all' | 'custom' | 'African Leaders' | 'Streetwear & Luxury' | 'Fortune 50' | 'Top Startups'
+  >('all');
   const [kitSearch, setKitSearch] = useState('');
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -707,6 +707,7 @@ export const BrandPanel = () => {
                   { id: 'all', label: 'All' },
                   { id: 'custom', label: 'My Kits' },
                   { id: 'Streetwear & Luxury', label: 'Streetwear & Luxury' },
+                  { id: 'African Leaders', label: 'African Leaders' },
                   { id: 'Fortune 50', label: 'Fortune 50' },
                   { id: 'Top Startups', label: 'Top Startups' },
                 ] as const
@@ -926,6 +927,262 @@ export const BrandPanel = () => {
                       className="py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-bold text-gray-200 transition-colors"
                     >
                       3-Size Pack
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        (useStore.getState() as any).applyFullBrandKit?.(kit.id);
+                        addToast(`Full rebrand applied: ${kit.name} palette + typography`, 'success');
+                      }}
+                      className="py-1.5 px-2 rounded-lg bg-brand-600/25 hover:bg-brand-600/40 border border-brand-400/35 text-[10px] font-black text-brand-200 transition-colors cursor-pointer"
+                    >
+                      Full Rebrand
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const st = useStore.getState();
+                        st.saveToHistory?.();
+                        const bg = kit.colors[1] || '#0B0D14';
+                        const accent = kit.colors[0] || '#7C3AED';
+                        const headingFont = kit.fonts[0] || 'Space Grotesk';
+                        const bodyFont = kit.fonts[1] || 'Inter';
+                        const swatchW = Math.floor(
+                          (936 - (kit.colors.length - 1) * 16) / Math.max(1, kit.colors.length)
+                        );
+                        const sheetLayers: any[] = [
+                          {
+                            id: uuidv4(),
+                            type: 'rectangle',
+                            name: 'Accent Bar',
+                            x: 72,
+                            y: 72,
+                            width: 936,
+                            height: 6,
+                            color: accent,
+                            cornerRadius: 3,
+                            rotation: 0,
+                            opacity: 1,
+                            visible: true,
+                            locked: false,
+                          },
+                          {
+                            id: uuidv4(),
+                            type: 'text',
+                            name: 'Sheet Eyebrow',
+                            text: `BRAND IDENTITY GUIDELINES  •  ${(kit.category || 'CUSTOM').toUpperCase()}`,
+                            x: 72,
+                            y: 98,
+                            width: 936,
+                            height: 32,
+                            fontSize: 18,
+                            fontFamily: bodyFont,
+                            fontWeight: '700',
+                            letterSpacing: 5,
+                            color: accent,
+                            textAlign: 'left',
+                            rotation: 0,
+                            opacity: 1,
+                            visible: true,
+                            locked: false,
+                          },
+                          {
+                            id: uuidv4(),
+                            type: 'text',
+                            name: 'Brand Name',
+                            text: kit.name.toUpperCase(),
+                            x: 72,
+                            y: 138,
+                            width: 936,
+                            height: 96,
+                            fontSize: 78,
+                            fontFamily: headingFont,
+                            fontWeight: '900',
+                            letterSpacing: -2,
+                            color: '#FFFFFF',
+                            textAlign: 'left',
+                            rotation: 0,
+                            opacity: 1,
+                            visible: true,
+                            locked: false,
+                          },
+                          {
+                            id: uuidv4(),
+                            type: 'text',
+                            name: 'Palette Heading',
+                            text: 'COLOR SYSTEM',
+                            x: 72,
+                            y: 274,
+                            width: 936,
+                            height: 30,
+                            fontSize: 18,
+                            fontFamily: bodyFont,
+                            fontWeight: '800',
+                            letterSpacing: 4,
+                            color: '#9CA3AF',
+                            textAlign: 'left',
+                            rotation: 0,
+                            opacity: 1,
+                            visible: true,
+                            locked: false,
+                          },
+                          ...kit.colors.flatMap((hex, idx) => [
+                            {
+                              id: uuidv4(),
+                              type: 'rectangle',
+                              name: `Swatch ${idx + 1}`,
+                              x: 72 + idx * (swatchW + 16),
+                              y: 316,
+                              width: swatchW,
+                              height: 180,
+                              color: hex,
+                              cornerRadius: 14,
+                              stroke: { color: '#FFFFFF', width: 1, style: 'solid' },
+                              rotation: 0,
+                              opacity: 1,
+                              visible: true,
+                              locked: false,
+                            },
+                            {
+                              id: uuidv4(),
+                              type: 'text',
+                              name: `Hex ${idx + 1}`,
+                              text: hex.toUpperCase(),
+                              x: 72 + idx * (swatchW + 16),
+                              y: 508,
+                              width: swatchW,
+                              height: 28,
+                              fontSize: 18,
+                              fontFamily: 'Inter',
+                              fontWeight: '700',
+                              color: '#E5E7EB',
+                              textAlign: 'center',
+                              rotation: 0,
+                              opacity: 1,
+                              visible: true,
+                              locked: false,
+                            },
+                          ]),
+                          {
+                            id: uuidv4(),
+                            type: 'text',
+                            name: 'Type Heading',
+                            text: 'TYPOGRAPHY SPECIMEN',
+                            x: 72,
+                            y: 590,
+                            width: 936,
+                            height: 30,
+                            fontSize: 18,
+                            fontFamily: bodyFont,
+                            fontWeight: '800',
+                            letterSpacing: 4,
+                            color: '#9CA3AF',
+                            textAlign: 'left',
+                            rotation: 0,
+                            opacity: 1,
+                            visible: true,
+                            locked: false,
+                          },
+                          {
+                            id: uuidv4(),
+                            type: 'text',
+                            name: 'Heading Specimen',
+                            text: `Aa Bb Cc  —  ${headingFont}`,
+                            x: 72,
+                            y: 636,
+                            width: 936,
+                            height: 74,
+                            fontSize: 56,
+                            fontFamily: headingFont,
+                            fontWeight: '900',
+                            color: '#FFFFFF',
+                            textAlign: 'left',
+                            rotation: 0,
+                            opacity: 1,
+                            visible: true,
+                            locked: false,
+                          },
+                          {
+                            id: uuidv4(),
+                            type: 'text',
+                            name: 'Body Specimen',
+                            text: `Body Copy (${bodyFont}): Designed for high-contrast clarity across social, web, and print deliverables.`,
+                            x: 72,
+                            y: 734,
+                            width: 936,
+                            height: 70,
+                            fontSize: 24,
+                            fontFamily: bodyFont,
+                            fontWeight: '500',
+                            color: '#D1D5DB',
+                            textAlign: 'left',
+                            rotation: 0,
+                            opacity: 1,
+                            visible: true,
+                            locked: false,
+                          },
+                          {
+                            id: uuidv4(),
+                            type: 'rectangle',
+                            name: 'CTA Sample',
+                            x: 72,
+                            y: 860,
+                            width: 320,
+                            height: 70,
+                            color: accent,
+                            cornerRadius: 35,
+                            rotation: 0,
+                            opacity: 1,
+                            visible: true,
+                            locked: false,
+                          },
+                          {
+                            id: uuidv4(),
+                            type: 'text',
+                            name: 'CTA Sample Text',
+                            text: 'PRIMARY ACTION',
+                            x: 72,
+                            y: 882,
+                            width: 320,
+                            height: 30,
+                            fontSize: 20,
+                            fontFamily: headingFont,
+                            fontWeight: '900',
+                            letterSpacing: 2,
+                            color: '#FFFFFF',
+                            textAlign: 'center',
+                            rotation: 0,
+                            opacity: 1,
+                            visible: true,
+                            locked: false,
+                          },
+                        ];
+                        const maxX = Math.max(0, ...st.artboards.map((a: any) => (a.x || 0) + (a.width || 1080)));
+                        const newBoardId = `brand_sheet_${Date.now()}`;
+                        useStore.setState({
+                          artboards: [
+                            ...st.artboards,
+                            {
+                              id: newBoardId,
+                              name: `${kit.name} — Brand Guidelines`,
+                              x: maxX + 120,
+                              y: 0,
+                              width: 1080,
+                              height: 1080,
+                              backgroundColor: bg,
+                              layers: sheetLayers,
+                            },
+                          ],
+                          activeArtboardId: newBoardId,
+                          selectedLayerIds: [],
+                        });
+                        addToast(`Generated 1080x1080 Brand Style Sheet for ${kit.name}`, 'success');
+                      }}
+                      className="py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-bold text-gray-200 transition-colors cursor-pointer"
+                    >
+                      Brand Sheet
                     </button>
                   </div>
 

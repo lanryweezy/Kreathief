@@ -5,12 +5,110 @@ interface SeedBrandEntry {
   id: string;
   name: string;
   domain: string;
-  category: 'Fortune 50' | 'Top Startups' | 'Streetwear & Luxury';
+  category: 'African Leaders' | 'Fortune 50' | 'Top Startups' | 'Streetwear & Luxury';
   colors: string[];
   fonts: [string, string];
 }
 
 const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
+  // ── African Leaders ────────────────────────────────────────────────────────
+  {
+    id: 'brand-default-konga',
+    name: 'Konga',
+    domain: 'konga.com',
+    category: 'African Leaders',
+    colors: ['#ED017F', '#0B0D24', '#F472B6', '#FFFFFF', '#1E293B'],
+    fonts: ['Space Grotesk', 'Inter'],
+  },
+  {
+    id: 'brand-default-paystack',
+    name: 'Paystack',
+    domain: 'paystack.com',
+    category: 'African Leaders',
+    colors: ['#00C3F7', '#011B33', '#3BB75E', '#F8FAFC', '#0BA4DB'],
+    fonts: ['Plus Jakarta Sans', 'Inter'],
+  },
+  {
+    id: 'brand-default-flutterwave',
+    name: 'Flutterwave',
+    domain: 'flutterwave.com',
+    category: 'African Leaders',
+    colors: ['#F5A623', '#0A0E27', '#00AB4E', '#FB4E20', '#FFFFFF'],
+    fonts: ['Space Grotesk', 'DM Sans'],
+  },
+  {
+    id: 'brand-default-gtbank',
+    name: 'GTBank / GTCO',
+    domain: 'gtbank.com',
+    category: 'African Leaders',
+    colors: ['#DD4F05', '#1A1A1A', '#FFFFFF', '#F5F5F5', '#8C2D04'],
+    fonts: ['Montserrat', 'Inter'],
+  },
+  {
+    id: 'brand-default-accessbank',
+    name: 'Access Bank',
+    domain: 'accessbankplc.com',
+    category: 'African Leaders',
+    colors: ['#FF6B00', '#0033A0', '#00A859', '#FFFFFF', '#0F172A'],
+    fonts: ['Plus Jakarta Sans', 'Inter'],
+  },
+  {
+    id: 'brand-default-moniepoint',
+    name: 'Moniepoint',
+    domain: 'moniepoint.com',
+    category: 'African Leaders',
+    colors: ['#0361F0', '#0B1A3C', '#00C2FF', '#F1F5F9', '#FFFFFF'],
+    fonts: ['Space Grotesk', 'Inter'],
+  },
+  {
+    id: 'brand-default-kuda',
+    name: 'Kuda Bank',
+    domain: 'kuda.com',
+    category: 'African Leaders',
+    colors: ['#40196D', '#EFF1FF', '#48D38A', '#121212', '#FFFFFF'],
+    fonts: ['Plus Jakarta Sans', 'Inter'],
+  },
+  {
+    id: 'brand-default-mtn',
+    name: 'MTN',
+    domain: 'mtn.ng',
+    category: 'African Leaders',
+    colors: ['#FFCC00', '#000000', '#FFFFFF', '#00678F', '#1F2937'],
+    fonts: ['Space Grotesk', 'Inter'],
+  },
+  {
+    id: 'brand-default-jumia',
+    name: 'Jumia',
+    domain: 'jumia.com.ng',
+    category: 'African Leaders',
+    colors: ['#F68B1E', '#282828', '#FFFFFF', '#F5F5F5', '#111827'],
+    fonts: ['Montserrat', 'Roboto'],
+  },
+  {
+    id: 'brand-default-piggyvest',
+    name: 'PiggyVest',
+    domain: 'piggyvest.com',
+    category: 'African Leaders',
+    colors: ['#0D60D8', '#0C1825', '#39C277', '#F2F7F8', '#FFFFFF'],
+    fonts: ['Plus Jakarta Sans', 'DM Sans'],
+  },
+  {
+    id: 'brand-default-chowdeck',
+    name: 'Chowdeck',
+    domain: 'chowdeck.com',
+    category: 'African Leaders',
+    colors: ['#0C513F', '#FFC501', '#FF88D1', '#FFFFFF', '#082F25'],
+    fonts: ['Space Grotesk', 'Plus Jakarta Sans'],
+  },
+  {
+    id: 'brand-default-airpeace',
+    name: 'Air Peace',
+    domain: 'flyairpeace.com',
+    category: 'African Leaders',
+    colors: ['#003399', '#E31837', '#FFFFFF', '#F8FAFC', '#0A192F'],
+    fonts: ['Montserrat', 'Inter'],
+  },
+
   // ── Fortune 50 ─────────────────────────────────────────────────────────────
   {
     id: 'brand-default-apple',
