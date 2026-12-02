@@ -263,6 +263,66 @@ export async function generateLogoSafeAIScene(
   return finalCanvas.toDataURL('image/jpeg', 0.95);
 }
 
+const VISION_TIMEOUT_MS = 15_000;
+const ENUMS = {
+  substrate: ['fabric', 'cylindrical', 'flat', 'glass', 'paper', 'device'],
+  finish: ['dtg', 'screen_print', 'glossy', 'deboss'],
+  lighting: ['top-left', 'top-right', 'center', 'backlit'],
+} as const;
+const clampNum = (v: unknown, min: number, max: number, fb = 0) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fb;
+const isNormPt = (pt: any): pt is { x: number; y: number } =>
+  !!pt && Number.isFinite(pt.x) && Number.isFinite(pt.y) && pt.x >= 0 && pt.x <= 1 && pt.y >= 0 && pt.y <= 1;
+
+/** Validates vision SmartSurface JSON (markdown fences, 4 corners in [0,1], placement bounds, enums). */
+export function parseSmartSurfaceDetectionResponse(rawContent: string): SmartSurfaceDetectionResult | null {
+  if (!rawContent || typeof rawContent !== 'string') {
+    return null;
+  }
+  let parsed: any;
+  try {
+    parsed = JSON.parse(
+      rawContent
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim()
+    );
+  } catch {
+    return null;
+  }
+  const { normalizedCorners: c, placement: p } = parsed || {};
+  if (!c || !isNormPt(c.topLeft) || !isNormPt(c.topRight) || !isNormPt(c.bottomLeft) || !isNormPt(c.bottomRight)) {
+    return null;
+  }
+  if (!p || !Number.isFinite(p.top) || !Number.isFinite(p.left) || !Number.isFinite(p.width)) {
+    return null;
+  }
+  return {
+    surfaceName:
+      typeof parsed.surfaceName === 'string' && parsed.surfaceName.trim()
+        ? parsed.surfaceName.trim()
+        : 'Custom Product Surface',
+    substrateType: ENUMS.substrate.includes(parsed.substrateType) ? parsed.substrateType : 'fabric',
+    recommendedFinish: ENUMS.finish.includes(parsed.recommendedFinish) ? parsed.recommendedFinish : 'dtg',
+    lightingDirection: ENUMS.lighting.includes(parsed.lightingDirection) ? parsed.lightingDirection : 'center',
+    placement: {
+      top: clampNum(p.top, 0, 80, 28),
+      left: clampNum(p.left, 0, 80, 28),
+      width: clampNum(p.width, 10, 90, 42),
+      rotate: clampNum(p.rotate, -45, 45, 0),
+      skewX: clampNum(p.skewX, -30, 30, 0),
+      skewY: clampNum(p.skewY, -30, 30, 0),
+    },
+    normalizedCorners: {
+      topLeft: c.topLeft,
+      topRight: c.topRight,
+      bottomLeft: c.bottomLeft,
+      bottomRight: c.bottomRight,
+    },
+  };
+}
+
 /**
  * Analyzes any uploaded product photo via multimodal vision (/api/openrouter)
  * to detect 4 perspective corners, substrate type, lighting direction, and print finish.
@@ -270,11 +330,14 @@ export async function generateLogoSafeAIScene(
  */
 export async function detectSmartSurfaceFromPhoto(photoSrc: string): Promise<SmartSurfaceDetectionResult> {
   const dataUrl = await blobOrUrlToDataUrl(photoSrc);
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), VISION_TIMEOUT_MS) : null;
 
   try {
     const res = await authFetch('/api/openrouter', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller?.signal,
       body: JSON.stringify({
         model: 'google/gemini-3.8-flash',
         max_tokens: 512,
@@ -316,15 +379,17 @@ Place the 4 corners tightly around the primary printable/screen area of the prod
     if (res.ok) {
       const payload = await res.json();
       const rawContent = payload?.choices?.[0]?.message?.content;
-      if (typeof rawContent === 'string') {
-        const parsed = JSON.parse(rawContent);
-        if (parsed?.normalizedCorners?.topLeft && parsed?.placement) {
-          return parsed as SmartSurfaceDetectionResult;
-        }
+      const validated = typeof rawContent === 'string' ? parseSmartSurfaceDetectionResponse(rawContent) : null;
+      if (validated) {
+        return validated;
       }
     }
   } catch (err) {
     log.warn('[MockupSceneDirector] Vision surface detection failed, using local geometry fallback', err);
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
   }
 
   // Deterministic local luminance-variance + quadrant lighting gradient detector
