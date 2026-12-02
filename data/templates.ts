@@ -1,4 +1,5 @@
 import { CanvasSize, Artboard, Project } from '../types';
+import { MASTERPIECE_TEMPLATES } from './masterpieceTemplates';
 import { FLAGSHIP_STUDIO_TEMPLATES } from './flagshipTemplates';
 import { CURATED_PROMPT_TEMPLATES } from './curatedPromptTemplates';
 import { CURATED_PROMPT_TEMPLATES_BATCH_2 } from './curatedPromptTemplatesBatch2';
@@ -26,21 +27,21 @@ export interface TemplateState {
 export interface StarterTemplate {
   id: string;
   name: string;
-  category: 'Social' | 'Video' | 'Business' | 'Personal' | 'African Market' | 'Christmas';
+  category: 'Studio Masterpieces' | 'Social' | 'Video' | 'Business' | 'Personal' | 'African Market' | 'Christmas';
   description: string;
   size: CanvasSize;
   state: TemplateState;
 }
 
 /**
- * Curated Starter Templates (45 total):
- * - 10 seasonal Christmas & Holiday templates (6 corporate customer greetings,
- *   plus retail sale, carol service, gala story, and gift voucher)
- * - Top 5 flagship studio templates (AURA Magazine, Brand Identity & Style Sheet,
- *   Y2K Chrome Drop, 3-Slide Product Carousel, Viral YouTube Thumbnail)
+ * Curated Starter Templates (55 total):
+ * - 10 Studio Masterpiece templates with bespoke 1080px WebP studio photography
+ * - 10 seasonal Christmas & Holiday templates
+ * - Top 5 flagship studio templates
  * - 30 high-craft templates engineered from the curated prompt library.
  */
 export const STARTER_TEMPLATES: StarterTemplate[] = [
+  ...MASTERPIECE_TEMPLATES,
   ...CHRISTMAS_TEMPLATES,
   ...FLAGSHIP_STUDIO_TEMPLATES,
   ...CURATED_PROMPT_TEMPLATES,

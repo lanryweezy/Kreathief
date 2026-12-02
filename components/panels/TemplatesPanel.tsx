@@ -34,12 +34,18 @@ interface TemplatesPanelProps {
 
 const DESIGN_CATEGORIES = [
   { id: 'All', label: 'All Designs', icon: Icons.Grid, color: 'from-gray-700 to-gray-900' },
+  {
+    id: 'Studio Masterpieces',
+    label: 'Studio Masterpieces',
+    icon: Icons.Magic,
+    color: 'from-purple-600 to-fuchsia-600',
+  },
+  { id: 'African Market', label: 'African Market', icon: Icons.Globe, color: 'from-amber-500 to-orange-600' },
   { id: 'Christmas', label: 'Christmas & Holiday', icon: Icons.Sparkles, color: 'from-red-600 to-emerald-700' },
   { id: 'Social', label: 'Social Media', icon: Icons.Image, color: 'from-pink-500 to-rose-600' },
   { id: 'Business', label: 'Business', icon: Icons.Briefcase, color: 'from-blue-600 to-indigo-700' },
   { id: 'Video', label: 'Video & Thumbnails', icon: Icons.Monitor, color: 'from-red-500 to-orange-600' },
   { id: 'Personal', label: 'Personal', icon: Icons.User, color: 'from-green-500 to-emerald-600' },
-  { id: 'African Market', label: 'African Market', icon: Icons.Globe, color: 'from-amber-500 to-orange-600' },
 ];
 
 const THEMES = [
