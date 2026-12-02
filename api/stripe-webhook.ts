@@ -26,6 +26,19 @@ function getSupabase() {
   return createClient(url, key);
 }
 
+interface StripeFulfillmentTier {
+  credits: number;
+  targetPlan: 'pro' | 'team' | null;
+}
+
+const STRIPE_FULFILLMENT_TIERS: Record<string, StripeFulfillmentTier> = {
+  credit_pack: { credits: 1000, targetPlan: null },
+  pro_monthly: { credits: 500, targetPlan: 'pro' },
+  pro_annual: { credits: 6000, targetPlan: 'pro' },
+  team_monthly: { credits: 2000, targetPlan: 'team' },
+  team_annual: { credits: 24000, targetPlan: 'team' },
+};
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -65,72 +78,112 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
 
-        // Retrieve the userId we passed in the metadata during checkout
+        // Retrieve the userId and tier we passed in the metadata during checkout
         const userId = session.metadata?.userId;
+        const tierType = session.metadata?.type;
+        const tier = tierType && tierType in STRIPE_FULFILLMENT_TIERS ? STRIPE_FULFILLMENT_TIERS[tierType] : null;
 
-        if (userId && session.payment_status === 'paid') {
-          // If they bought the Credit Pack, verify non-zero paid amount before adding 1000 credits
-          if (session.metadata?.type === 'credit_pack') {
-            const minStripeAmount = Number(process.env.STRIPE_MIN_CREDIT_PACK_AMOUNT || 100);
-            const amountTotal = typeof session.amount_total === 'number' ? session.amount_total : 0;
-            if (amountTotal < minStripeAmount) {
-              console.error('Stripe credit pack amount below expected threshold', {
-                amountTotal,
-                minStripeAmount,
-                sessionId: session.id,
-                userId,
-              });
-              return res.status(400).json({ error: 'Invalid payment amount' });
-            }
-            // Idempotency guard: claim this event id and credit atomically in one RPC.
-            // Stripe retries deliveries, so the same event.id can arrive more than once;
-            // a duplicate claim returns 'duplicate' and credits nothing.
-            const { data: result, error } = await supabase.rpc('apply_paid_event_credits', {
-              p_idempotency_key: `stripe:${event.id}`,
-              p_provider: 'stripe',
-              p_event_type: event.type,
-              p_reference_id: session.id,
-              p_user_id: userId,
-              p_credits: 1000,
+        if (userId && session.payment_status === 'paid' && tier) {
+          // Verify non-zero paid amount before crediting or upgrading plan
+          const minStripeAmount = Number(process.env.STRIPE_MIN_CREDIT_PACK_AMOUNT || 100);
+          const amountTotal = typeof session.amount_total === 'number' ? session.amount_total : 0;
+          if (amountTotal < minStripeAmount) {
+            console.error('Stripe payment amount below expected threshold', {
+              amountTotal,
+              minStripeAmount,
+              sessionId: session.id,
+              userId,
+              tierType,
             });
+            return res.status(400).json({ error: 'Invalid payment amount' });
+          }
 
-            if (error) {
-              await recordWebhookAudit(supabase, {
-                provider: 'stripe',
-                eventId: event.id,
-                eventType: event.type,
-                referenceId: session.id,
-                userId,
-                credits: 1000,
-                status: 'failed',
-                errorMessage: error.message,
-                payload: { sessionId: session.id },
-              });
-              console.error('Stripe credit RPC failed:', error.message);
-              throw error;
+          if (tier.targetPlan) {
+            const subPatch: Record<string, unknown> = {
+              plan_id: tier.targetPlan,
+              status: 'active',
+            };
+            if (typeof session.customer === 'string' && session.customer) {
+              subPatch.stripe_customer_id = session.customer;
             }
+            const { error: subErr } = await supabase.from('user_subscriptions').update(subPatch).eq('user_id', userId);
+            if (subErr) {
+              console.error('Stripe subscription update failed:', subErr);
+            }
+          }
 
+          // Idempotency guard: claim this event id and credit atomically in one RPC.
+          // Stripe retries deliveries, so the same event.id can arrive more than once;
+          // a duplicate claim returns 'duplicate' and credits nothing.
+          const { data: result, error } = await supabase.rpc('apply_paid_event_credits', {
+            p_idempotency_key: `stripe:${event.id}`,
+            p_provider: 'stripe',
+            p_event_type: event.type,
+            p_reference_id: session.id,
+            p_user_id: userId,
+            p_credits: tier.credits,
+          });
+
+          if (error) {
             await recordWebhookAudit(supabase, {
               provider: 'stripe',
               eventId: event.id,
               eventType: event.type,
               referenceId: session.id,
               userId,
-              credits: 1000,
-              status: result === 'credited' ? 'credited' : 'duplicate',
-              payload: { sessionId: session.id },
+              credits: tier.credits,
+              status: 'failed',
+              errorMessage: error.message,
+              payload: { sessionId: session.id, tierType },
             });
+            console.error('Stripe credit RPC failed:', error.message);
+            throw error;
+          }
 
-            if (result === 'credited') {
-              console.log(`Successfully added 1000 credits to user ${userId}`);
-            } else {
-              console.log(`Skipping duplicate Stripe event ${event.id} for user ${userId}`);
-            }
+          await recordWebhookAudit(supabase, {
+            provider: 'stripe',
+            eventId: event.id,
+            eventType: event.type,
+            referenceId: session.id,
+            userId,
+            credits: tier.credits,
+            status: result === 'credited' ? 'credited' : 'duplicate',
+            payload: { sessionId: session.id, tierType },
+          });
+
+          if (result === 'credited') {
+            console.log(`Successfully added ${tier.credits} credits (${tierType}) to user ${userId}`);
+          } else {
+            console.log(`Skipping duplicate Stripe event ${event.id} for user ${userId}`);
           }
         }
         break;
       }
-      // Add other events here like 'customer.subscription.deleted'
+      case 'customer.subscription.deleted': {
+        const subscription = event.data.object as Stripe.Subscription;
+        const metaUserId = subscription.metadata?.userId;
+        const stripeCustomerId =
+          typeof subscription.customer === 'string' ? subscription.customer : subscription.customer?.id;
+
+        if (metaUserId) {
+          const { error: cancelErr } = await supabase
+            .from('user_subscriptions')
+            .update({ plan_id: 'free', status: 'canceled' })
+            .eq('user_id', metaUserId);
+          if (cancelErr) {
+            console.error('Stripe subscription cancellation update failed:', cancelErr);
+          }
+        } else if (stripeCustomerId) {
+          const { error: cancelErr } = await supabase
+            .from('user_subscriptions')
+            .update({ plan_id: 'free', status: 'canceled' })
+            .eq('stripe_customer_id', stripeCustomerId);
+          if (cancelErr) {
+            console.error('Stripe subscription cancellation update failed:', cancelErr);
+          }
+        }
+        break;
+      }
       default:
         console.log(`Unhandled event type ${event.type}`);
     }

@@ -7,7 +7,7 @@ const iconCache = new Map<string, { data: any[]; expiry: number }>();
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 
 export default async function handler(req: Request) {
-  const origin = process.env.VITE_FRONTEND_URL;
+  const origin = process.env.VITE_FRONTEND_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
   if (!origin) {
     return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500 });
   }

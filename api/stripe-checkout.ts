@@ -20,6 +20,120 @@ function getSupabase() {
   return createClient(url, key);
 }
 
+interface StripeTierSpec {
+  type: 'pro_monthly' | 'pro_annual' | 'team_monthly' | 'team_annual' | 'credit_pack';
+  envVar: string;
+  mode: 'subscription' | 'payment';
+  targetPlan: 'pro' | 'team' | null;
+  credits: number;
+}
+
+const STRIPE_TIER_CATALOG: StripeTierSpec[] = [
+  {
+    type: 'pro_monthly',
+    envVar: 'STRIPE_PRO_MONTHLY_PRICE_ID',
+    mode: 'subscription',
+    targetPlan: 'pro',
+    credits: 500,
+  },
+  {
+    type: 'pro_annual',
+    envVar: 'STRIPE_PRO_ANNUAL_PRICE_ID',
+    mode: 'subscription',
+    targetPlan: 'pro',
+    credits: 6000,
+  },
+  {
+    type: 'team_monthly',
+    envVar: 'STRIPE_TEAM_MONTHLY_PRICE_ID',
+    mode: 'subscription',
+    targetPlan: 'team',
+    credits: 2000,
+  },
+  {
+    type: 'team_annual',
+    envVar: 'STRIPE_TEAM_ANNUAL_PRICE_ID',
+    mode: 'subscription',
+    targetPlan: 'team',
+    credits: 24000,
+  },
+  {
+    type: 'credit_pack',
+    envVar: 'STRIPE_CREDIT_PACK_PRICE_ID',
+    mode: 'payment',
+    targetPlan: null,
+    credits: 1000,
+  },
+];
+
+const LOGICAL_KEY_MAP: Record<string, StripeTierSpec> = Object.fromEntries(
+  STRIPE_TIER_CATALOG.flatMap((spec) => [
+    [spec.type, spec],
+    [`price_${spec.type}`, spec],
+  ])
+);
+
+type ResolvedStripePrice =
+  | {
+      ok: true;
+      stripePriceId: string;
+      mode: 'subscription' | 'payment';
+      type: StripeTierSpec['type'];
+      targetPlan: 'pro' | 'team' | null;
+      credits: number;
+    }
+  | { ok: false; status: 400 | 503; error: string };
+
+function resolveStripePrice(requestedPriceId: string): ResolvedStripePrice {
+  const logicalSpec = LOGICAL_KEY_MAP[requestedPriceId];
+  if (logicalSpec) {
+    const envPriceId = process.env[logicalSpec.envVar]?.trim();
+    if (!envPriceId) {
+      console.error(`${logicalSpec.envVar} is not configured`);
+      return { ok: false, status: 503, error: 'Selected Stripe plan is not configured on the server' };
+    }
+    return {
+      ok: true,
+      stripePriceId: envPriceId,
+      mode: logicalSpec.mode,
+      type: logicalSpec.type,
+      targetPlan: logicalSpec.targetPlan,
+      credits: logicalSpec.credits,
+    };
+  }
+
+  for (const spec of STRIPE_TIER_CATALOG) {
+    const envPriceId = process.env[spec.envVar]?.trim();
+    if (envPriceId && envPriceId === requestedPriceId) {
+      return {
+        ok: true,
+        stripePriceId: envPriceId,
+        mode: spec.mode,
+        type: spec.type,
+        targetPlan: spec.targetPlan,
+        credits: spec.credits,
+      };
+    }
+  }
+
+  const allowedPriceIds = (process.env.STRIPE_ALLOWED_PRICE_IDS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (allowedPriceIds.includes(requestedPriceId)) {
+    return {
+      ok: true,
+      stripePriceId: requestedPriceId,
+      mode: 'payment',
+      type: 'credit_pack',
+      targetPlan: null,
+      credits: 1000,
+    };
+  }
+
+  return { ok: false, status: 400, error: 'Invalid priceId' };
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -60,16 +174,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: 'Missing priceId' });
     }
 
-    const allowedPriceIds = (process.env.STRIPE_ALLOWED_PRICE_IDS || process.env.STRIPE_CREDIT_PACK_PRICE_ID || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (allowedPriceIds.length > 0 && !allowedPriceIds.includes(priceId)) {
-      return res.status(400).json({ error: 'Invalid priceId' });
+    const resolved = resolveStripePrice(priceId.trim());
+    if (!resolved.ok) {
+      return res.status(resolved.status).json({ error: resolved.error });
     }
 
     // 2. Look up the user's Stripe Customer ID in Supabase
-    const { data: userData, error } = await supabase
+    const { data: userData } = await supabase
       .from('user_subscriptions')
       .select('stripe_customer_id')
       .eq('user_id', userId)
@@ -88,26 +199,43 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await supabase.from('user_subscriptions').update({ stripe_customer_id: customerId }).eq('user_id', userId);
     }
 
-    const frontendUrl = (process.env.VITE_FRONTEND_URL || 'https://kreathief.com').replace(/\/$/, '');
+    const frontendUrl = (
+      process.env.VITE_FRONTEND_URL ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://kreathief.com')
+    ).replace(/\/$/, '');
 
     // 4. Create the Stripe Checkout Session
-    const session = await stripe.checkout.sessions.create({
+    const sessionParams: Stripe.Checkout.SessionCreateParams = {
       customer: customerId,
       payment_method_types: ['card'],
       line_items: [
         {
-          price: priceId, // e.g. price_1Nxyz... (created in Stripe Dashboard)
+          price: resolved.stripePriceId,
           quantity: 1,
         },
       ],
-      mode: 'payment', // use 'subscription' if it's a recurring monthly plan
+      mode: resolved.mode,
       success_url: `${frontendUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${frontendUrl}/pricing`,
       metadata: {
         userId: userId,
-        type: 'credit_pack', // identifier for the webhook to know what to fulfill
+        type: resolved.type,
+        targetPlan: resolved.targetPlan || '',
+        credits: String(resolved.credits),
       },
-    });
+    };
+
+    if (resolved.mode === 'subscription') {
+      sessionParams.subscription_data = {
+        metadata: {
+          userId: userId,
+          type: resolved.type,
+          targetPlan: resolved.targetPlan || '',
+        },
+      };
+    }
+
+    const session = await stripe.checkout.sessions.create(sessionParams);
 
     return res.status(200).json({ url: session.url });
   } catch (error: any) {

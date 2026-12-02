@@ -41,7 +41,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // Authoritative server-side price & tier lookup (prevents client-side amount tampering)
     const tier = resolvePaystackTier(planTier, amount);
-    const frontendUrl = (process.env.VITE_FRONTEND_URL || 'https://kreathief.com').replace(/\/$/, '');
+    const frontendUrl = (
+      process.env.VITE_FRONTEND_URL ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://kreathief.com')
+    ).replace(/\/$/, '');
 
     // Initialize Paystack Transaction
     const response = await fetch('https://api.paystack.co/transaction/initialize', {
