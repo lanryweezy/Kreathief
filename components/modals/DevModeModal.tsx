@@ -278,11 +278,8 @@ export const DevModeModal: React.FC<DevModeModalProps> = ({ onClose }) => {
               <Icons.Code className="w-4 h-4 text-emerald-400" />
             </div>
             <div>
-              <h2 id="dev-mode-title" className="text-sm font-bold text-white flex items-center gap-2">
-                <span>Dev Mode Handoff Inspector</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-black uppercase tracking-wider">
-                  FREE FOREVER
-                </span>
+              <h2 id="dev-mode-title" className="text-sm font-bold text-white">
+                Dev Mode Handoff Inspector
               </h2>
               <p className="text-[11px] text-gray-400">
                 Inspect exact box coordinates, typography, CSS, Tailwind, React JSX, and Design Tokens.

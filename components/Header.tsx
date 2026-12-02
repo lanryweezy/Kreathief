@@ -13,10 +13,6 @@ import { useI18n, type SupportedLocale } from '../utils/i18n';
 
 const MagicPanel = React.lazy(() => import('./panels/MagicPanel'));
 const AssistantPanel = React.lazy(() => import('./panels/AssistantPanel'));
-const DevModeModal = React.lazy(() => import('./modals/DevModeModal').then((m) => ({ default: m.DevModeModal })));
-const BulkCreateModal = React.lazy(() =>
-  import('./modals/BulkCreateModal').then((m) => ({ default: m.BulkCreateModal }))
-);
 
 interface HeaderProps {
   onDownload: () => void;
@@ -107,8 +103,6 @@ export const Header: React.FC<HeaderProps> = ({
 
   const [isEditingTitle, setIsEditingTitle] = React.useState(false);
   const [avatarError, setAvatarError] = React.useState(false);
-  const [showDevMode, setShowDevMode] = React.useState(false);
-  const [showBulkCreate, setShowBulkCreate] = React.useState(false);
   // AI overlay state lives in the store so Command Palette / other surfaces can open it
   const setShowAIOverlay = s.setShowAIOverlay;
   const setAiTab = s.setAIOverlayTab;
@@ -282,17 +276,6 @@ export const Header: React.FC<HeaderProps> = ({
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setShowDevMode(true)}
-            className="hover:text-emerald-300 transition-colors"
-            title="Dev Mode: Free CSS, Tailwind, JSX & Design Tokens Inspector"
-            aria-label="Open Dev Mode Inspector"
-          >
-            <Icons.Code className="w-4 h-4" />
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="icon"
             onClick={() => setShowReviewPanel(!showReviewPanel)}
             className={showReviewPanel ? 'text-cyan-300 bg-cyan-500/15' : 'hover:text-cyan-300 transition-colors'}
             title="Client Review & AI Comments"
@@ -330,35 +313,7 @@ export const Header: React.FC<HeaderProps> = ({
             </Button>
 
             {showHeaderOverflow && (
-              <div className="absolute right-0 mt-2 w-60 rounded-xl bg-surface-dark-2 border border-white/10 shadow-2xl p-2 z-50 flex flex-col gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowDevMode(true);
-                    setShowHeaderOverflow(false);
-                  }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold text-gray-200 hover:bg-white/5 hover:text-white transition-colors"
-                >
-                  <span>Dev Mode (CSS / Tailwind)</span>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-black uppercase">
-                    FREE
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowBulkCreate(true);
-                    setShowHeaderOverflow(false);
-                  }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold text-gray-200 hover:bg-white/5 hover:text-white transition-colors"
-                >
-                  <span>Bulk Create (CSV Merge)</span>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-black uppercase">
-                    FREE
-                  </span>
-                </button>
-
+              <div className="absolute right-0 mt-2 w-52 rounded-xl bg-surface-dark-2 border border-white/10 shadow-2xl p-2 z-50 flex flex-col gap-1.5">
                 <button
                   type="button"
                   data-testid="cmyk-soft-proof-toggle"
@@ -443,22 +398,6 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {showPricingModal && <PricingModal onClose={() => setShowPricingModal(false)} />}
-      {showDevMode &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <React.Suspense fallback={null}>
-            <DevModeModal onClose={() => setShowDevMode(false)} />
-          </React.Suspense>,
-          document.body
-        )}
-      {showBulkCreate &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <React.Suspense fallback={null}>
-            <BulkCreateModal onClose={() => setShowBulkCreate(false)} />
-          </React.Suspense>,
-          document.body
-        )}
     </header>
   );
 };

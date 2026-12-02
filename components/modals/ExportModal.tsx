@@ -1,4 +1,5 @@
 import React, { useCallback, useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -21,6 +22,8 @@ import { StaticLayerRenderer } from '../StaticLayerRenderer';
 import { computeProjectVersionHash, formatShortVersionHash } from '../../utils/reviewUtils';
 import { canNativeShareFiles, shareOrDownloadBlob } from '../../utils/shareExport';
 import { EXPORT_PRESETS, type ExportFormatType, type ExportModalProps } from './export/exportPresets';
+
+const DevModeModal = React.lazy(() => import('./DevModeModal').then((m) => ({ default: m.DevModeModal })));
 
 export type { ExportFormatType };
 
@@ -90,6 +93,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const [exportScale, setExportScale] = useState<number>(1);
   const [dpi, setDpi] = useState<number>(150);
   const [exportProgress, setExportProgress] = useState(0);
+  const [showDevMode, setShowDevMode] = useState(false);
   // 🌸 Bloom: Ensure default export filenames strictly adhere to safe character limits and fallback gracefully
   const sanitizeFilename = (name: string) =>
     name
@@ -835,14 +839,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
           )}
 
           <div className="mt-auto p-5 bg-white/[0.04] border border-white/5 rounded-2xl relative z-10 backdrop-blur-md">
-            <div className="flex items-center justify-between mb-1.5">
-              <h4 className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">
-                All Pro Exports Free Forever
-              </h4>
-            </div>
+            <h4 className="text-[11px] font-bold text-brand-400 mb-1.5">Color &amp; Buffer Optimization</h4>
             <p className="text-[11px] text-muted-light leading-relaxed">
-              Export 4K PNG, Transparent Alpha, Editable Vector SVG, CMYK Print PDF (Bleed &amp; Crop Marks), Layered
-              PSD, MP4/GIF Motion, and Batch ZIP with zero watermarks.
+              Exports preserve lossless alpha channels, vector paths, and layer hierarchies for seamless handoff to
+              print and desktop suites.
             </p>
           </div>
         </div>
@@ -1053,16 +1053,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 </div>
               </div>
 
-              {/* Print Mode Toggle (PDF only) — Unlocked Free Forever */}
+              {/* Print Mode Toggle (PDF only) */}
               {format === 'pdf' && (
                 <div className="flex items-center justify-between p-4 bg-surface-dark-2 border border-gray-700 rounded-xl">
                   <div>
                     <h4 className="text-xs font-bold text-white mb-0.5 flex items-center gap-2">
                       <Icons.Printer className="w-4 h-4 text-brand-600" />
                       Professional Print (CMYK)
-                      <span className="bg-emerald-500/20 text-emerald-400 text-micro px-1.5 py-0.5 rounded font-black tracking-widest uppercase">
-                        FREE
-                      </span>
                     </h4>
                     <p className="text-micro text-muted-light italic">
                       True ICC CMYK conversion with bleed &amp; crop marks
@@ -1211,12 +1208,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   {/* Pro: Auto-Upscale low-res images */}
                   <div className="flex items-center justify-between p-3 bg-brand-600/5 border border-brand-600/20 rounded-xl">
                     <div>
-                      <h4 className="text-xs font-bold text-white mb-0.5 flex items-center gap-1.5">
-                        AI Auto-Upscale
-                        <span className="text-micro font-black bg-brand-600 text-white px-1.5 py-0.5 rounded-full uppercase tracking-widest">
-                          AI
-                        </span>
-                      </h4>
+                      <h4 className="text-xs font-bold text-white mb-0.5 flex items-center gap-1.5">AI Auto-Upscale</h4>
                       <p className="text-micro text-muted-light">
                         Silently enhances low-DPI images to 300+ DPI before export
                       </p>
@@ -1434,8 +1426,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 </button>
               </div>
 
-              {/* SVG Quick Actions */}
-              <div className="grid grid-cols-2 gap-2">
+              {/* SVG & Code Quick Actions */}
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   onClick={handleExportSelectedAsSvg}
                   disabled={isExporting || !selectedLayerIds || selectedLayerIds.length !== 1}
@@ -1461,6 +1453,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   <div className="flex flex-col items-start leading-tight">
                     <span>Copy SVG</span>
                     <span className="text-micro text-gray-400">(to clipboard)</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowDevMode(true)}
+                  className="py-2.5 rounded-xl border border-gray-700 bg-surface-dark-4 text-xs font-bold text-gray-300 hover:bg-surface-dark-5 hover:border-gray-500 transition-all flex items-center justify-center gap-1.5"
+                  title="Inspect CSS, Tailwind, React JSX, and Design Tokens"
+                >
+                  <Icons.Code className="w-3.5 h-3.5" />
+                  <div className="flex flex-col items-start leading-tight">
+                    <span>Code Handoff</span>
+                    <span className="text-micro text-gray-400">(CSS / Tailwind)</span>
                   </div>
                 </button>
               </div>
@@ -1581,6 +1585,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
           </div>
         </div>
       </div>
+      {showDevMode &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <React.Suspense fallback={null}>
+            <DevModeModal onClose={() => setShowDevMode(false)} />
+          </React.Suspense>,
+          document.body
+        )}
     </div>
   );
 };

@@ -232,6 +232,7 @@ export function getLogoUrl(
     format?: 'png' | 'svg';
     size?: number;
     greyscale?: boolean;
+    theme?: 'auto' | 'light' | 'dark';
     token?: string;
   } = {}
 ): string {
@@ -253,6 +254,9 @@ export function getLogoUrl(
     if (options.greyscale) {
       url += '&greyscale=true';
     }
+    if (options.theme && options.theme !== 'auto') {
+      url += `&theme=${options.theme}`;
+    }
     return url;
   }
 
@@ -261,6 +265,9 @@ export function getLogoUrl(
   let fallbackUrl = `https://img.logo.dev/${cleanDomain}?size=${size}&format=${format}`;
   if (options.greyscale) {
     fallbackUrl += '&greyscale=true';
+  }
+  if (options.theme && options.theme !== 'auto') {
+    fallbackUrl += `&theme=${options.theme}`;
   }
   return fallbackUrl;
 }

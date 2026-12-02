@@ -1219,7 +1219,7 @@ export const ElementsPanel = () => {
                     <div className="p-3.5 rounded-xl bg-surface-dark-3 border border-white/10 flex flex-col gap-3">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300">
-                          Branded QR Code Studio (Free)
+                          Branded QR Code Studio
                         </span>
                         {activeBrandKit && activeBrandKit.colors?.length >= 2 && (
                           <button
@@ -1403,7 +1403,7 @@ export const ElementsPanel = () => {
                     <div className="p-3.5 rounded-xl bg-surface-dark-3 border border-white/10 flex flex-col gap-3">
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">
-                          Vector Chart &amp; KPI Studio (Free)
+                          Vector Chart &amp; KPI Studio
                         </span>
                         {activeBrandKit && activeBrandKit.colors?.length >= 2 && (
                           <button

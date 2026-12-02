@@ -185,11 +185,8 @@ export const BulkCreateModal: React.FC<BulkCreateModalProps> = ({ onClose }) => 
               <Icons.Layers className="w-4 h-4 text-emerald-400" />
             </div>
             <div>
-              <h2 id="bulk-create-title" className="text-sm font-bold text-white flex items-center gap-2">
-                <span>Bulk Create / CSV Data Merge</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-black uppercase tracking-wider">
-                  FREE FOREVER
-                </span>
+              <h2 id="bulk-create-title" className="text-sm font-bold text-white">
+                Bulk Create / CSV Data Merge
               </h2>
               <p className="text-[11px] text-gray-400">
                 Turn 1 template into up to 50 personalized artboards using CSV rows or {'{{column}}'} placeholders.

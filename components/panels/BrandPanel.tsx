@@ -73,18 +73,14 @@ export const BrandPanel = () => {
   const [formDomainLogo, setFormDomainLogo] = useState('');
   const pdfInputRef = useRef<HTMLInputElement>(null);
 
-  const onAddLogoToCanvas = (url: string, meta?: { label?: string; aspect?: 'square' | 'wide' }) => {
-    const isWideBanner =
-      meta?.aspect === 'wide' ||
-      url.includes('viewBox%3D%220%200%20600%20180') ||
-      url.includes('viewBox%3D%220%200%20640%20180');
-    const width = isWideBanner ? 360 : 200;
-    const height = isWideBanner ? 108 : 200;
+  const onAddLogoToCanvas = (url: string, meta?: { label?: string }) => {
+    const width = 200;
+    const height = 200;
 
     addLayer({
       id: uuidv4(),
       type: 'image',
-      name: meta?.label || 'Brand Asset',
+      name: meta?.label || 'Brand Logo',
       src: url,
       x: canvasSize.width / 2 - width / 2,
       y: canvasSize.height / 2 - height / 2,
@@ -1244,35 +1240,51 @@ export const BrandPanel = () => {
                     </div>
                   </div>
 
-                  {/* Brand Assets */}
+                  {/* Brand Logos */}
                   {kit.logos && kit.logos.length > 0 && (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <label className="text-micro font-bold text-gray-500 uppercase">
-                          Assets ({kit.logos.length})
+                          Logos ({kit.logos.length})
                         </label>
                         <span className="text-[10px] text-gray-500">Click to place on canvas</span>
                       </div>
                       <div className="grid grid-cols-4 gap-2">
                         {kit.logos.map((logo, i) => {
-                          const slotLabels = ['Logo', 'Wordmark', 'Crest', 'Ribbon'];
-                          const assetLabel =
-                            i < slotLabels.length && kit.logos!.length >= 4 ? slotLabels[i] : `Asset ${i + 1}`;
+                          let assetLabel = i === 0 ? 'Primary' : `Logo ${i + 1}`;
+                          if (logo.includes('cdn.simpleicons.org') && logo.endsWith('/FFFFFF')) {
+                            assetLabel = 'White';
+                          } else if (logo.includes('cdn.simpleicons.org')) {
+                            assetLabel = 'Vector';
+                          } else if (logo.includes('theme=dark')) {
+                            assetLabel = 'Dark';
+                          } else if (logo.includes('greyscale=true')) {
+                            assetLabel = 'Mono';
+                          } else if (logo.includes('google.com/s2/favicons')) {
+                            assetLabel = 'Icon';
+                          }
+                          const isDarkSurface = assetLabel === 'Dark' || assetLabel === 'White';
                           return (
                             <button
                               key={i}
                               type="button"
-                              onClick={() => onAddLogoToCanvas(logo, { label: `${kit.name} ${assetLabel}` })}
-                              className="group relative aspect-square rounded-lg border border-gray-700/80 bg-white/[0.06] p-1.5 flex flex-col items-center justify-center hover:border-brand-500 hover:bg-white/[0.1] transition-all overflow-hidden"
-                              title={`Add ${kit.name} ${assetLabel} to canvas`}
-                              aria-label={`Add ${kit.name} ${assetLabel} to canvas`}
+                              onClick={() => onAddLogoToCanvas(logo, { label: `${kit.name} ${assetLabel} Logo` })}
+                              className="group relative aspect-square rounded-lg border border-gray-700/80 bg-neutral-900 flex flex-col overflow-hidden hover:border-brand-500 transition-all"
+                              title={`Add ${kit.name} ${assetLabel} Logo to canvas`}
+                              aria-label={`Add ${kit.name} ${assetLabel} Logo to canvas`}
                             >
-                              <img
-                                src={logo}
-                                alt={`${kit.name} ${assetLabel}`}
-                                className="max-w-full max-h-[75%] object-contain pointer-events-none"
-                              />
-                              <span className="mt-1 text-[9px] font-medium text-gray-400 group-hover:text-white truncate w-full text-center leading-none">
+                              <div
+                                className={`flex-1 w-full flex items-center justify-center p-2 overflow-hidden ${
+                                  isDarkSurface ? 'bg-neutral-900' : 'bg-white/90'
+                                }`}
+                              >
+                                <img
+                                  src={logo}
+                                  alt={`${kit.name} ${assetLabel} logo`}
+                                  className="max-w-full max-h-full object-contain pointer-events-none"
+                                />
+                              </div>
+                              <span className="w-full py-0.5 bg-neutral-900/95 text-[9px] font-medium text-gray-300 group-hover:text-white truncate text-center leading-tight">
                                 {assetLabel}
                               </span>
                             </button>

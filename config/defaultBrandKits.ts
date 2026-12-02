@@ -8,6 +8,7 @@ interface SeedBrandEntry {
   category: 'African Leaders' | 'Fortune 50' | 'Top Startups' | 'Streetwear & Luxury';
   colors: string[];
   fonts: [string, string];
+  simpleIconSlug?: string;
 }
 
 const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
@@ -117,6 +118,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#000000', '#F5F5F7', '#0071E3', '#1D1D1F', '#86868B'],
     fonts: ['Inter', 'Plus Jakarta Sans'],
+    simpleIconSlug: 'apple',
   },
   {
     id: 'brand-default-microsoft',
@@ -133,6 +135,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#4285F4', '#EA4335', '#FBBC05', '#34A853', '#202124'],
     fonts: ['Plus Jakarta Sans', 'Roboto'],
+    simpleIconSlug: 'google',
   },
   {
     id: 'brand-default-amazon',
@@ -149,6 +152,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#76B900', '#1A1A1A', '#FFFFFF', '#666666', '#000000'],
     fonts: ['Space Grotesk', 'Inter'],
+    simpleIconSlug: 'nvidia',
   },
   {
     id: 'brand-default-meta',
@@ -157,6 +161,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#0668E1', '#0081FB', '#1C2B33', '#F0F2F5', '#FFFFFF'],
     fonts: ['Plus Jakarta Sans', 'Inter'],
+    simpleIconSlug: 'meta',
   },
   {
     id: 'brand-default-tesla',
@@ -165,6 +170,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#E82127', '#171A20', '#393C41', '#F4F4F4', '#FFFFFF'],
     fonts: ['Space Grotesk', 'Montserrat'],
+    simpleIconSlug: 'tesla',
   },
   {
     id: 'brand-default-walmart',
@@ -181,6 +187,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#117ACA', '#0B2D4D', '#54595F', '#F5F7FA', '#FFFFFF'],
     fonts: ['Playfair Display', 'Inter'],
+    simpleIconSlug: 'chase',
   },
   {
     id: 'brand-default-visa',
@@ -189,6 +196,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#1A1F71', '#F7B600', '#2E3192', '#F5F6FA', '#FFFFFF'],
     fonts: ['Montserrat', 'Open Sans'],
+    simpleIconSlug: 'visa',
   },
   {
     id: 'brand-default-mastercard',
@@ -197,6 +205,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#EB001B', '#F79E1B', '#FF5F00', '#191919', '#FFFFFF'],
     fonts: ['DM Sans', 'Inter'],
+    simpleIconSlug: 'mastercard',
   },
   {
     id: 'brand-default-cocacola',
@@ -205,6 +214,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#F40009', '#1E1E1E', '#FFFFFF', '#F5F5F5', '#B50007'],
     fonts: ['Playfair Display', 'Montserrat'],
+    simpleIconSlug: 'cocacola',
   },
   {
     id: 'brand-default-nike',
@@ -213,6 +223,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#111111', '#FA5400', '#757575', '#F5F5F5', '#FFFFFF'],
     fonts: ['Oswald', 'Inter'],
+    simpleIconSlug: 'nike',
   },
   {
     id: 'brand-default-netflix',
@@ -221,6 +232,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#E50914', '#141414', '#000000', '#B3B3B3', '#FFFFFF'],
     fonts: ['Bebas Neue', 'Inter'],
+    simpleIconSlug: 'netflix',
   },
   {
     id: 'brand-default-disney',
@@ -237,6 +249,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#1428A0', '#000000', '#F7F7F7', '#555555', '#FFFFFF'],
     fonts: ['Space Grotesk', 'Inter'],
+    simpleIconSlug: 'samsung',
   },
   {
     id: 'brand-default-target',
@@ -245,6 +258,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Fortune 50',
     colors: ['#CC0000', '#333333', '#F7F7F7', '#FFFFFF', '#888888'],
     fonts: ['Plus Jakarta Sans', 'Inter'],
+    simpleIconSlug: 'target',
   },
   {
     id: 'brand-default-costco',
@@ -287,6 +301,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#D97757', '#141413', '#FAF9F5', '#E8E6DC', '#B0AEA5'],
     fonts: ['Playfair Display', 'Inter'],
+    simpleIconSlug: 'anthropic',
   },
   {
     id: 'brand-default-stripe',
@@ -295,6 +310,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#635BFF', '#0A2540', '#00D4B6', '#F6F9FC', '#FFFFFF'],
     fonts: ['Plus Jakarta Sans', 'Inter'],
+    simpleIconSlug: 'stripe',
   },
   {
     id: 'brand-default-linear',
@@ -303,6 +319,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#5E6AD2', '#08090A', '#F7F8F8', '#8A8F98', '#FFFFFF'],
     fonts: ['Inter', 'JetBrains Mono'],
+    simpleIconSlug: 'linear',
   },
   {
     id: 'brand-default-vercel',
@@ -311,6 +328,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#000000', '#FFFFFF', '#0070F3', '#666666', '#FAFAFA'],
     fonts: ['Inter', 'JetBrains Mono'],
+    simpleIconSlug: 'vercel',
   },
   {
     id: 'brand-default-figma',
@@ -319,6 +337,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#F24E1E', '#A259FF', '#1ABCFE', '#0ACF83', '#2C2C2C'],
     fonts: ['Plus Jakarta Sans', 'Inter'],
+    simpleIconSlug: 'figma',
   },
   {
     id: 'brand-default-notion',
@@ -327,6 +346,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#000000', '#FFFFFF', '#EB5757', '#F7F6F3', '#37352F'],
     fonts: ['Playfair Display', 'Inter'],
+    simpleIconSlug: 'notion',
   },
   {
     id: 'brand-default-airbnb',
@@ -335,6 +355,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#FF5A5F', '#00A699', '#FC642D', '#484848', '#FFFFFF'],
     fonts: ['Plus Jakarta Sans', 'DM Sans'],
+    simpleIconSlug: 'airbnb',
   },
   {
     id: 'brand-default-spotify',
@@ -343,6 +364,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#1DB954', '#191414', '#FFFFFF', '#B3B3B3', '#121212'],
     fonts: ['Montserrat', 'DM Sans'],
+    simpleIconSlug: 'spotify',
   },
   {
     id: 'brand-default-shopify',
@@ -351,6 +373,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#95BF47', '#008060', '#004C3F', '#F6F6F7', '#FFFFFF'],
     fonts: ['Inter', 'Plus Jakarta Sans'],
+    simpleIconSlug: 'shopify',
   },
   {
     id: 'brand-default-supabase',
@@ -359,6 +382,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#3ECF8E', '#1C1C1C', '#111827', '#EDEDED', '#FFFFFF'],
     fonts: ['Inter', 'JetBrains Mono'],
+    simpleIconSlug: 'supabase',
   },
   {
     id: 'brand-default-raycast',
@@ -367,6 +391,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#FF6363', '#101010', '#1C1C1C', '#FFFFFF', '#9B9B9B'],
     fonts: ['Inter', 'JetBrains Mono'],
+    simpleIconSlug: 'raycast',
   },
   {
     id: 'brand-default-discord',
@@ -375,6 +400,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#5865F2', '#57F287', '#FEE75C', '#23272A', '#FFFFFF'],
     fonts: ['Space Grotesk', 'Inter'],
+    simpleIconSlug: 'discord',
   },
   {
     id: 'brand-default-slack',
@@ -399,6 +425,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#20808D', '#191A1A', '#F3F3EE', '#FFFFFF', '#64748B'],
     fonts: ['Space Grotesk', 'Inter'],
+    simpleIconSlug: 'perplexity',
   },
   {
     id: 'brand-default-canva',
@@ -415,6 +442,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#FF3621', '#1B3139', '#00A972', '#F9F7F4', '#FFFFFF'],
     fonts: ['DM Sans', 'Inter'],
+    simpleIconSlug: 'databricks',
   },
   {
     id: 'brand-default-coinbase',
@@ -423,6 +451,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#0052FF', '#0A0B0D', '#FFFFFF', '#F5F8FF', '#5B616E'],
     fonts: ['Inter', 'Plus Jakarta Sans'],
+    simpleIconSlug: 'coinbase',
   },
   {
     id: 'brand-default-spacex',
@@ -431,6 +460,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Top Startups',
     colors: ['#005288', '#000000', '#A7A9AC', '#FFFFFF', '#141414'],
     fonts: ['Space Grotesk', 'Montserrat'],
+    simpleIconSlug: 'spacex',
   },
 
   // ── Streetwear & Luxury (Hypebeast Top 10) ─────────────────────────────────
@@ -449,6 +479,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Streetwear & Luxury',
     colors: ['#000000', '#FFFFFF', '#0051BA', '#767677', '#ECEFF1'],
     fonts: ['Space Grotesk', 'Inter'],
+    simpleIconSlug: 'adidas',
   },
   {
     id: 'brand-default-newbalance',
@@ -457,6 +488,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
     category: 'Streetwear & Luxury',
     colors: ['#CF0A2C', '#8C8E90', '#D8D6D0', '#1A1A1A', '#FFFFFF'],
     fonts: ['Oswald', 'Inter'],
+    simpleIconSlug: 'newbalance',
   },
   {
     id: 'brand-default-louisvuitton',
@@ -516,162 +548,51 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
   },
 ];
 
-function escapeXml(str: string): string {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
-
-function getContrastInk(hex: string): string {
-  const clean = (hex || '#000000').replace('#', '');
-  const full =
-    clean.length === 3
-      ? clean
-          .split('')
-          .map((c) => c + c)
-          .join('')
-      : clean.padEnd(6, '0').slice(0, 6);
-  const r = parseInt(full.slice(0, 2), 16) || 0;
-  const g = parseInt(full.slice(2, 4), 16) || 0;
-  const b = parseInt(full.slice(4, 6), 16) || 0;
-  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-  return brightness > 155 ? '#0B0D14' : '#FFFFFF';
-}
-
-function getBrandMonogram(name: string): string {
-  const tokens = name
-    .replace(/[^a-zA-Z0-9\s/-]/g, '')
-    .split(/[\s/-]+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
-  if (tokens.length >= 2) {
-    return `${tokens[0][0]}${tokens[1][0]}`.toUpperCase();
-  }
-  const word = tokens[0] || 'KR';
-  if (word.length === 1) {
-    return word.toUpperCase();
-  }
-  const rest = word.slice(1);
-  const consonant = rest.match(/[bcdfghjklmnpqrstvwxyz0-9]/i)?.[0] || rest[0];
-  return `${word[0]}${consonant}`.toUpperCase();
-}
-
-function svgToDataUri(svg: string): string {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-function buildWordmarkBadgeSvg(name: string, domain: string, colors: string[], fonts: string[]): string {
-  const primary = colors[0] || '#111827';
-  const secondary = colors[1] || '#0B0D14';
-  const accent = colors[2] || colors[1] || '#FFFFFF';
-  const ink = getContrastInk(primary);
-  const badgeBg = secondary.toLowerCase() === primary.toLowerCase() ? ink : secondary;
-  const badgeInk = getContrastInk(badgeBg);
-  const fontMain = escapeXml(fonts[0] || 'Inter');
-  const monogram = escapeXml(getBrandMonogram(name));
-  const titleText = escapeXml(name.toUpperCase());
-  const subText = escapeXml((domain || 'OFFICIAL BRAND').toUpperCase());
-  const titleSize = titleText.length > 14 ? 26 : titleText.length > 10 ? 32 : 38;
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 180" width="600" height="180">
-  <rect width="600" height="180" rx="28" fill="${escapeXml(primary)}"/>
-  <rect x="0" y="164" width="600" height="16" fill="${escapeXml(accent)}" opacity="0.9"/>
-  <rect x="28" y="34" width="112" height="112" rx="24" fill="${escapeXml(badgeBg)}"/>
-  <text x="84" y="105" text-anchor="middle" font-family="${fontMain}, system-ui, sans-serif" font-weight="800" font-size="44" letter-spacing="2" fill="${escapeXml(badgeInk)}">${monogram}</text>
-  <text x="166" y="88" font-family="${fontMain}, system-ui, sans-serif" font-weight="800" font-size="${titleSize}" letter-spacing="2" fill="${escapeXml(ink)}">${titleText}</text>
-  <text x="166" y="124" font-family="${fontMain}, system-ui, sans-serif" font-weight="600" font-size="14" letter-spacing="3.5" fill="${escapeXml(ink)}" opacity="0.78">${subText}</text>
-</svg>`;
-  return svgToDataUri(svg);
-}
-
-function buildMonogramCrestSvg(name: string, colors: string[], fonts: string[]): string {
-  const c0 = colors[0] || '#635BFF';
-  const c1 = colors[1] || '#0F1117';
-  const c2 = colors[2] || '#FFFFFF';
-  const bg = getContrastInk(c1) === '#FFFFFF' ? c1 : '#0F1117';
-  const ring = c0.toLowerCase() === bg.toLowerCase() ? c2 : c0;
-  const ink = getContrastInk(bg);
-  const fontMain = escapeXml(fonts[0] || 'Inter');
-  const monogram = escapeXml(getBrandMonogram(name));
-  const label = escapeXml(name.toUpperCase().slice(0, 18));
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
-  <rect width="400" height="400" rx="88" fill="${escapeXml(bg)}"/>
-  <rect x="18" y="18" width="364" height="364" rx="74" fill="none" stroke="${escapeXml(ring)}" stroke-width="8"/>
-  <rect x="34" y="34" width="332" height="332" rx="60" fill="none" stroke="${escapeXml(c2)}" stroke-width="2" opacity="0.45"/>
-  <text x="200" y="218" text-anchor="middle" font-family="${fontMain}, system-ui, sans-serif" font-weight="900" font-size="124" letter-spacing="6" fill="${escapeXml(ink)}">${monogram}</text>
-  <text x="200" y="294" text-anchor="middle" font-family="${fontMain}, system-ui, sans-serif" font-weight="700" font-size="18" letter-spacing="5" fill="${escapeXml(ring)}">${label}</text>
-  <circle cx="176" cy="330" r="6" fill="${escapeXml(c0)}"/>
-  <circle cx="200" cy="330" r="6" fill="${escapeXml(c2)}"/>
-  <circle cx="224" cy="330" r="6" fill="${escapeXml(colors[3] || c0)}"/>
-</svg>`;
-  return svgToDataUri(svg);
-}
-
-function buildPaletteRibbonSvg(name: string, domain: string, colors: string[], fonts: string[]): string {
-  const palette = [
-    colors[0] || '#111827',
-    colors[1] || '#374151',
-    colors[2] || '#6B7280',
-    colors[3] || '#D1D5DB',
-    colors[4] || '#F9FAFB',
-  ];
-  const fontHeading = fonts[0] || 'Inter';
-  const fontBody = fonts[1] || fontHeading;
-  const footerText = escapeXml(`${fontHeading} / ${fontBody}${domain ? `  |  ${domain}` : ''}`);
-  const titleText = escapeXml(name.toUpperCase());
-
-  const swatchBlocks = palette
-    .map((hex, idx) => `<rect x="${idx * 128}" y="0" width="128" height="84" fill="${escapeXml(hex)}"/>`)
-    .join('');
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180" width="640" height="180">
-  <rect width="640" height="180" rx="20" fill="#0E1016"/>
-  <clipPath id="topClip"><rect width="640" height="84" rx="20"/></clipPath>
-  <g clip-path="url(#topClip)">${swatchBlocks}</g>
-  <rect x="0" y="64" width="640" height="20" fill="#0E1016" opacity="0.08"/>
-  <text x="28" y="128" font-family="${escapeXml(fontHeading)}, system-ui, sans-serif" font-weight="800" font-size="24" letter-spacing="1.5" fill="#FFFFFF">${titleText}</text>
-  <text x="28" y="154" font-family="${escapeXml(fontBody)}, system-ui, sans-serif" font-weight="500" font-size="13" letter-spacing="0.8" fill="#9CA3AF">${footerText}</text>
-</svg>`;
-  return svgToDataUri(svg);
-}
-
 export function buildCompanyBrandAssets(params: {
   name: string;
   domain?: string;
   colors: string[];
-  fonts: string[];
+  fonts?: string[];
   primaryLogo?: string;
+  simpleIconSlug?: string;
 }): string[] {
-  const { name, domain = '', colors, fonts, primaryLogo } = params;
-  const wordmarkBanner = buildWordmarkBadgeSvg(name, domain, colors, fonts);
-  const monogramCrest = buildMonogramCrestSvg(name, colors, fonts);
-  const paletteRibbon = buildPaletteRibbonSvg(name, domain, colors, fonts);
-  const logoAsset = primaryLogo || (domain ? getLogoUrl(domain, { size: 512, format: 'png' }) : monogramCrest);
+  const { domain = '', colors, primaryLogo, simpleIconSlug } = params;
+  const cleanDomain = domain
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/.*$/, '')
+    .trim()
+    .toLowerCase();
 
-  if (!primaryLogo && !domain) {
-    const monoCrest = buildMonogramCrestSvg(
-      name,
-      [colors[1] || '#111827', colors[0] || '#FFFFFF', colors[2] || '#6B7280'],
-      fonts
-    );
-    return [monoCrest, wordmarkBanner, monogramCrest, paletteRibbon];
+  if (simpleIconSlug) {
+    const brandHex = (colors[0] || '#111111').replace('#', '') || '111111';
+    const lightLogo =
+      primaryLogo || (cleanDomain ? getLogoUrl(cleanDomain, { size: 512, format: 'png', theme: 'light' }) : '');
+    const darkLogo = cleanDomain ? getLogoUrl(cleanDomain, { size: 512, format: 'png', theme: 'dark' }) : '';
+    const brandVector = `https://cdn.simpleicons.org/${simpleIconSlug}/${brandHex}`;
+    const whiteVector = `https://cdn.simpleicons.org/${simpleIconSlug}/FFFFFF`;
+    return [lightLogo, darkLogo, brandVector, whiteVector].filter(Boolean);
   }
 
-  return [logoAsset, wordmarkBanner, monogramCrest, paletteRibbon];
+  if (cleanDomain) {
+    const lightLogo = primaryLogo || getLogoUrl(cleanDomain, { size: 512, format: 'png', theme: 'light' });
+    const darkLogo = getLogoUrl(cleanDomain, { size: 512, format: 'png', theme: 'dark' });
+    const monoLogo = getLogoUrl(cleanDomain, { size: 512, format: 'png', greyscale: true });
+    const iconMark = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(cleanDomain)}&sz=256`;
+    return [lightLogo, darkLogo, monoLogo, iconMark].filter(Boolean);
+  }
+
+  return primaryLogo ? [primaryLogo] : [];
 }
 
 export const DEFAULT_BRAND_KITS: BrandKit[] = SEED_BRAND_ENTRIES.map((entry) => {
-  const primaryUrl = getLogoUrl(entry.domain, { size: 512, format: 'png' });
+  const primaryUrl = getLogoUrl(entry.domain, { size: 512, format: 'png', theme: 'light' });
   const assets = buildCompanyBrandAssets({
     name: entry.name,
     domain: entry.domain,
     colors: entry.colors,
     fonts: entry.fonts,
     primaryLogo: primaryUrl,
+    simpleIconSlug: entry.simpleIconSlug,
   });
   return {
     id: entry.id,
@@ -693,7 +614,8 @@ export function mergeDefaultBrandKits(userKits?: BrandKit[]): BrandKit[] {
 
   const upgradedExisting = existing.map((k) => {
     const def = defaultMap.get(k.id);
-    if (def && (!k.logos || k.logos.length < 4)) {
+    const hasSyntheticSvg = Array.isArray(k.logos) && k.logos.some((u) => u.startsWith('data:image/svg+xml'));
+    if (def && (!k.logos || k.logos.length < 4 || hasSyntheticSvg)) {
       return {
         ...k,
         logos: def.logos,

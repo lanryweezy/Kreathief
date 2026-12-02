@@ -116,9 +116,8 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
         className="flex items-center gap-2 px-3 py-1.5 bg-surface-dark-3 border border-gray-700 rounded hover:border-brand-600 transition-all group"
       >
         <div className="flex flex-col items-start">
-          <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider leading-none mb-0.5 flex items-center gap-1.5">
-            <span>Magic Resize</span>
-            <span className="text-[8px] px-1 py-0.2 bg-emerald-500/20 text-emerald-400 rounded font-black">FREE</span>
+          <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider leading-none mb-0.5">
+            Canvas Size
           </span>
           <span className="text-xs text-white font-medium truncate max-w-[140px]">
             {currentSize?.name === 'Untitled' || !currentSize?.name
@@ -147,12 +146,11 @@ export const CanvasSizePicker: React.FC<CanvasSizePickerProps> = ({ currentSize,
             <button
               type="button"
               onClick={() => setActiveTab('pack')}
-              className={`py-1.5 px-2 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1 ${
+              className={`py-1.5 px-2 rounded-md text-[11px] font-bold transition-all flex items-center justify-center ${
                 activeTab === 'pack' ? 'bg-brand-600 text-white shadow' : 'text-gray-400 hover:text-white'
               }`}
             >
-              <span>Multi-Format Pack</span>
-              <span className="text-[8px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-black">FREE</span>
+              Multi-Format
             </button>
           </div>
 
