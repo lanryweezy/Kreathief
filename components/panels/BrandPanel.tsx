@@ -3,6 +3,7 @@ import { BrandKit } from '../../types';
 import { Icons, FONT_FAMILIES } from '../../constants';
 import * as photoService from '../../services/photoService';
 import { getLogoUrl } from '../../services/logoDevService';
+import { buildCompanyBrandAssets } from '../../config/defaultBrandKits';
 import { extractBrandKitFromPdf, extractBrandKitFromUrl } from '../../services/brandExtractorService';
 import { auditArtboardAgainstBrandKit, enforceBrandKitGuardrails } from '../../services/brandGuardrailsEngine';
 
@@ -72,16 +73,23 @@ export const BrandPanel = () => {
   const [formDomainLogo, setFormDomainLogo] = useState('');
   const pdfInputRef = useRef<HTMLInputElement>(null);
 
-  const onAddLogoToCanvas = (url: string) => {
+  const onAddLogoToCanvas = (url: string, meta?: { label?: string; aspect?: 'square' | 'wide' }) => {
+    const isWideBanner =
+      meta?.aspect === 'wide' ||
+      url.includes('viewBox%3D%220%200%20600%20180') ||
+      url.includes('viewBox%3D%220%200%20640%20180');
+    const width = isWideBanner ? 360 : 200;
+    const height = isWideBanner ? 108 : 200;
+
     addLayer({
       id: uuidv4(),
       type: 'image',
-      name: 'Brand Logo',
+      name: meta?.label || 'Brand Asset',
       src: url,
-      x: canvasSize.width / 2 - 100,
-      y: canvasSize.height / 2 - 100,
-      width: 200,
-      height: 200,
+      x: canvasSize.width / 2 - width / 2,
+      y: canvasSize.height / 2 - height / 2,
+      width,
+      height,
       rotation: 0,
       opacity: 1,
       locked: false,
@@ -204,6 +212,13 @@ export const BrandPanel = () => {
   };
 
   const commitExtractedBrandKit = (data: Awaited<ReturnType<typeof extractBrandKitFromUrl>>) => {
+    const assets = buildCompanyBrandAssets({
+      name: data.name,
+      domain: data.domain,
+      colors: data.colors,
+      fonts: data.fonts,
+      primaryLogo: data.logoUrl,
+    });
     const newKit: BrandKit = {
       id: `brand_${Date.now()}`,
       name: data.name,
@@ -211,8 +226,9 @@ export const BrandPanel = () => {
       category: 'Custom',
       colors: data.colors,
       fonts: data.fonts,
-      logos: data.logoUrl ? [data.logoUrl] : [],
-      primaryLogo: data.logoUrl,
+      logos: assets,
+      primaryLogo: assets[0],
+      secondaryLogo: assets[1],
       brandVoice: data.brandVoice,
       forbiddenWords: data.forbiddenWords,
       forbiddenColors: data.forbiddenColors,
@@ -1228,30 +1244,40 @@ export const BrandPanel = () => {
                     </div>
                   </div>
 
-                  {/* Logos */}
+                  {/* Brand Assets */}
                   {kit.logos && kit.logos.length > 0 && (
                     <div className="space-y-2">
-                      <label className="text-micro font-bold text-gray-500 uppercase">Assets</label>
+                      <div className="flex items-center justify-between">
+                        <label className="text-micro font-bold text-gray-500 uppercase">
+                          Assets ({kit.logos.length})
+                        </label>
+                        <span className="text-[10px] text-gray-500">Click to place on canvas</span>
+                      </div>
                       <div className="grid grid-cols-4 gap-2">
-                        {kit.logos.slice(0, 4).map((logo, i) => (
-                          <button
-                            key={i}
-                            onClick={() => onAddLogoToCanvas(logo)}
-                            className="aspect-square rounded border border-gray-700 bg-black/20 p-1 flex items-center justify-center hover:border-brand-600 transition-colors"
-                            aria-label="Add logo to canvas"
-                          >
-                            <img
-                              src={logo}
-                              alt="Brand logo"
-                              className="max-w-full max-h-full object-contain pointer-events-none"
-                            />
-                          </button>
-                        ))}
-                        {kit.logos.length > 4 && (
-                          <div className="aspect-square rounded border border-gray-700 bg-surface-dark-4 flex items-center justify-center text-micro text-gray-500">
-                            +{kit.logos.length - 4}
-                          </div>
-                        )}
+                        {kit.logos.map((logo, i) => {
+                          const slotLabels = ['Logo', 'Wordmark', 'Crest', 'Ribbon'];
+                          const assetLabel =
+                            i < slotLabels.length && kit.logos!.length >= 4 ? slotLabels[i] : `Asset ${i + 1}`;
+                          return (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => onAddLogoToCanvas(logo, { label: `${kit.name} ${assetLabel}` })}
+                              className="group relative aspect-square rounded-lg border border-gray-700/80 bg-white/[0.06] p-1.5 flex flex-col items-center justify-center hover:border-brand-500 hover:bg-white/[0.1] transition-all overflow-hidden"
+                              title={`Add ${kit.name} ${assetLabel} to canvas`}
+                              aria-label={`Add ${kit.name} ${assetLabel} to canvas`}
+                            >
+                              <img
+                                src={logo}
+                                alt={`${kit.name} ${assetLabel}`}
+                                className="max-w-full max-h-[75%] object-contain pointer-events-none"
+                              />
+                              <span className="mt-1 text-[9px] font-medium text-gray-400 group-hover:text-white truncate w-full text-center leading-none">
+                                {assetLabel}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}

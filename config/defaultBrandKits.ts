@@ -516,8 +516,163 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
   },
 ];
 
+function escapeXml(str: string): string {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function getContrastInk(hex: string): string {
+  const clean = (hex || '#000000').replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean.padEnd(6, '0').slice(0, 6);
+  const r = parseInt(full.slice(0, 2), 16) || 0;
+  const g = parseInt(full.slice(2, 4), 16) || 0;
+  const b = parseInt(full.slice(4, 6), 16) || 0;
+  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+  return brightness > 155 ? '#0B0D14' : '#FFFFFF';
+}
+
+function getBrandMonogram(name: string): string {
+  const tokens = name
+    .replace(/[^a-zA-Z0-9\s/-]/g, '')
+    .split(/[\s/-]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (tokens.length >= 2) {
+    return `${tokens[0][0]}${tokens[1][0]}`.toUpperCase();
+  }
+  const word = tokens[0] || 'KR';
+  if (word.length === 1) {
+    return word.toUpperCase();
+  }
+  const rest = word.slice(1);
+  const consonant = rest.match(/[bcdfghjklmnpqrstvwxyz0-9]/i)?.[0] || rest[0];
+  return `${word[0]}${consonant}`.toUpperCase();
+}
+
+function svgToDataUri(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function buildWordmarkBadgeSvg(name: string, domain: string, colors: string[], fonts: string[]): string {
+  const primary = colors[0] || '#111827';
+  const secondary = colors[1] || '#0B0D14';
+  const accent = colors[2] || colors[1] || '#FFFFFF';
+  const ink = getContrastInk(primary);
+  const badgeBg = secondary.toLowerCase() === primary.toLowerCase() ? ink : secondary;
+  const badgeInk = getContrastInk(badgeBg);
+  const fontMain = escapeXml(fonts[0] || 'Inter');
+  const monogram = escapeXml(getBrandMonogram(name));
+  const titleText = escapeXml(name.toUpperCase());
+  const subText = escapeXml((domain || 'OFFICIAL BRAND').toUpperCase());
+  const titleSize = titleText.length > 14 ? 26 : titleText.length > 10 ? 32 : 38;
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 180" width="600" height="180">
+  <rect width="600" height="180" rx="28" fill="${escapeXml(primary)}"/>
+  <rect x="0" y="164" width="600" height="16" fill="${escapeXml(accent)}" opacity="0.9"/>
+  <rect x="28" y="34" width="112" height="112" rx="24" fill="${escapeXml(badgeBg)}"/>
+  <text x="84" y="105" text-anchor="middle" font-family="${fontMain}, system-ui, sans-serif" font-weight="800" font-size="44" letter-spacing="2" fill="${escapeXml(badgeInk)}">${monogram}</text>
+  <text x="166" y="88" font-family="${fontMain}, system-ui, sans-serif" font-weight="800" font-size="${titleSize}" letter-spacing="2" fill="${escapeXml(ink)}">${titleText}</text>
+  <text x="166" y="124" font-family="${fontMain}, system-ui, sans-serif" font-weight="600" font-size="14" letter-spacing="3.5" fill="${escapeXml(ink)}" opacity="0.78">${subText}</text>
+</svg>`;
+  return svgToDataUri(svg);
+}
+
+function buildMonogramCrestSvg(name: string, colors: string[], fonts: string[]): string {
+  const c0 = colors[0] || '#635BFF';
+  const c1 = colors[1] || '#0F1117';
+  const c2 = colors[2] || '#FFFFFF';
+  const bg = getContrastInk(c1) === '#FFFFFF' ? c1 : '#0F1117';
+  const ring = c0.toLowerCase() === bg.toLowerCase() ? c2 : c0;
+  const ink = getContrastInk(bg);
+  const fontMain = escapeXml(fonts[0] || 'Inter');
+  const monogram = escapeXml(getBrandMonogram(name));
+  const label = escapeXml(name.toUpperCase().slice(0, 18));
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" rx="88" fill="${escapeXml(bg)}"/>
+  <rect x="18" y="18" width="364" height="364" rx="74" fill="none" stroke="${escapeXml(ring)}" stroke-width="8"/>
+  <rect x="34" y="34" width="332" height="332" rx="60" fill="none" stroke="${escapeXml(c2)}" stroke-width="2" opacity="0.45"/>
+  <text x="200" y="218" text-anchor="middle" font-family="${fontMain}, system-ui, sans-serif" font-weight="900" font-size="124" letter-spacing="6" fill="${escapeXml(ink)}">${monogram}</text>
+  <text x="200" y="294" text-anchor="middle" font-family="${fontMain}, system-ui, sans-serif" font-weight="700" font-size="18" letter-spacing="5" fill="${escapeXml(ring)}">${label}</text>
+  <circle cx="176" cy="330" r="6" fill="${escapeXml(c0)}"/>
+  <circle cx="200" cy="330" r="6" fill="${escapeXml(c2)}"/>
+  <circle cx="224" cy="330" r="6" fill="${escapeXml(colors[3] || c0)}"/>
+</svg>`;
+  return svgToDataUri(svg);
+}
+
+function buildPaletteRibbonSvg(name: string, domain: string, colors: string[], fonts: string[]): string {
+  const palette = [
+    colors[0] || '#111827',
+    colors[1] || '#374151',
+    colors[2] || '#6B7280',
+    colors[3] || '#D1D5DB',
+    colors[4] || '#F9FAFB',
+  ];
+  const fontHeading = fonts[0] || 'Inter';
+  const fontBody = fonts[1] || fontHeading;
+  const footerText = escapeXml(`${fontHeading} / ${fontBody}${domain ? `  |  ${domain}` : ''}`);
+  const titleText = escapeXml(name.toUpperCase());
+
+  const swatchBlocks = palette
+    .map((hex, idx) => `<rect x="${idx * 128}" y="0" width="128" height="84" fill="${escapeXml(hex)}"/>`)
+    .join('');
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180" width="640" height="180">
+  <rect width="640" height="180" rx="20" fill="#0E1016"/>
+  <clipPath id="topClip"><rect width="640" height="84" rx="20"/></clipPath>
+  <g clip-path="url(#topClip)">${swatchBlocks}</g>
+  <rect x="0" y="64" width="640" height="20" fill="#0E1016" opacity="0.08"/>
+  <text x="28" y="128" font-family="${escapeXml(fontHeading)}, system-ui, sans-serif" font-weight="800" font-size="24" letter-spacing="1.5" fill="#FFFFFF">${titleText}</text>
+  <text x="28" y="154" font-family="${escapeXml(fontBody)}, system-ui, sans-serif" font-weight="500" font-size="13" letter-spacing="0.8" fill="#9CA3AF">${footerText}</text>
+</svg>`;
+  return svgToDataUri(svg);
+}
+
+export function buildCompanyBrandAssets(params: {
+  name: string;
+  domain?: string;
+  colors: string[];
+  fonts: string[];
+  primaryLogo?: string;
+}): string[] {
+  const { name, domain = '', colors, fonts, primaryLogo } = params;
+  const wordmarkBanner = buildWordmarkBadgeSvg(name, domain, colors, fonts);
+  const monogramCrest = buildMonogramCrestSvg(name, colors, fonts);
+  const paletteRibbon = buildPaletteRibbonSvg(name, domain, colors, fonts);
+  const logoAsset = primaryLogo || (domain ? getLogoUrl(domain, { size: 512, format: 'png' }) : monogramCrest);
+
+  if (!primaryLogo && !domain) {
+    const monoCrest = buildMonogramCrestSvg(
+      name,
+      [colors[1] || '#111827', colors[0] || '#FFFFFF', colors[2] || '#6B7280'],
+      fonts
+    );
+    return [monoCrest, wordmarkBanner, monogramCrest, paletteRibbon];
+  }
+
+  return [logoAsset, wordmarkBanner, monogramCrest, paletteRibbon];
+}
+
 export const DEFAULT_BRAND_KITS: BrandKit[] = SEED_BRAND_ENTRIES.map((entry) => {
-  const logoUrl = getLogoUrl(entry.domain, { size: 256 });
+  const primaryUrl = getLogoUrl(entry.domain, { size: 512, format: 'png' });
+  const assets = buildCompanyBrandAssets({
+    name: entry.name,
+    domain: entry.domain,
+    colors: entry.colors,
+    fonts: entry.fonts,
+    primaryLogo: primaryUrl,
+  });
   return {
     id: entry.id,
     name: entry.name,
@@ -525,15 +680,31 @@ export const DEFAULT_BRAND_KITS: BrandKit[] = SEED_BRAND_ENTRIES.map((entry) => 
     category: entry.category,
     colors: entry.colors,
     fonts: entry.fonts,
-    logos: [logoUrl],
-    primaryLogo: logoUrl,
+    logos: assets,
+    primaryLogo: assets[0],
+    secondaryLogo: assets[1],
     isDefault: true,
   };
 });
 
 export function mergeDefaultBrandKits(userKits?: BrandKit[]): BrandKit[] {
   const existing = Array.isArray(userKits) ? userKits : [];
-  const existingIds = new Set(existing.map((k) => k.id));
+  const defaultMap = new Map(DEFAULT_BRAND_KITS.map((k) => [k.id, k]));
+
+  const upgradedExisting = existing.map((k) => {
+    const def = defaultMap.get(k.id);
+    if (def && (!k.logos || k.logos.length < 4)) {
+      return {
+        ...k,
+        logos: def.logos,
+        primaryLogo: def.primaryLogo,
+        secondaryLogo: def.secondaryLogo,
+      };
+    }
+    return k;
+  });
+
+  const existingIds = new Set(upgradedExisting.map((k) => k.id));
   const defaultsToAdd = DEFAULT_BRAND_KITS.filter((k) => !existingIds.has(k.id));
-  return [...existing, ...defaultsToAdd];
+  return [...upgradedExisting, ...defaultsToAdd];
 }
