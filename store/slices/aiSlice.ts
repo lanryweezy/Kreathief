@@ -906,16 +906,26 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     const { artboards, activeArtboardId, updateLayer, saveToHistory } = get();
     const artboard = artboards.find((a: any) => a.id === activeArtboardId);
     const layer = artboard?.layers.find((l: Layer) => l.id === id) as ImageLayer;
-    if (!layer || layer.type !== 'image') {
+    if (!layer || layer.type !== 'image' || !layer.src) {
       return;
     }
 
     set({ isGenerating: true });
-    // Basic stub - would map to Inpainting or Face Retouch model
-    set({ isGenerating: true });
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      get().addToast?.('Retouch applied', 'success');
+      const { aiModelsService } = await import('../../services/aiModelsService');
+      const retouchedUrl = await aiModelsService.editImageFlux2(
+        layer.src,
+        'Subtle studio portrait and surface retouching: balance lighting, soften minor blemishes, enhance clarity while preserving natural skin texture, identity, and exact composition.'
+      );
+      if (!retouchedUrl) {
+        throw new Error('Retouch model returned no image');
+      }
+      saveToHistory();
+      updateLayer(id, { src: retouchedUrl });
+      get().addToast?.('Studio retouch applied', 'success');
+    } catch (error) {
+      log.error('[AISlice] onRetouch failed', error);
+      get().addToast?.('Retouch failed. Please try again.', 'error');
     } finally {
       set({ isGenerating: false });
     }

@@ -635,14 +635,13 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         return a;
       });
 
+      if (typeof (get() as any).saveToHistory === 'function') {
+        (get() as any).saveToHistory();
+      }
       set({
         artboards: newArtboards,
         agentStatus: 'done',
       });
-      // Optionally trigger history save
-      if (typeof (get() as any).pushHistoryState === 'function') {
-        (get() as any).pushHistoryState();
-      }
     } catch (err: any) {
       log.error('[AgentSlice] Motion Director failed:', err);
       set({ agentStatus: 'error', agentError: err.message || 'Failed to apply motion sequence' });
@@ -855,6 +854,12 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
     set({
       artboards: nextArtboards,
       activeArtboardId: nextActiveId,
+      selectedLayerIds: [],
+      canvasSize: {
+        ...(get().canvasSize || { name: 'Custom' }),
+        width: variantSize.width,
+        height: variantSize.height,
+      },
       ...(variantBg ? { canvasBackgroundColor: variantBg } : {}),
     } as any);
 

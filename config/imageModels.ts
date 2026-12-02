@@ -166,32 +166,6 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
 
   // ─── Chinese Models ─────────────────────────────────────────────────────────
   {
-    id: 'seedream-5-5',
-    name: 'Seedream 5.5',
-    provider: 'ByteDance',
-    category: 'chinese',
-    falEndpoint: 'https://fal.run/fal-ai/bytedance/seedream/v5.5/text-to-image',
-    editEndpoint: 'https://fal.run/fal-ai/bytedance/seedream/v5.5/edit',
-    imageInputField: 'image_urls',
-    description: 'Image generation and multi-reference editing',
-    supportsAspectRatio: true,
-    outputType: 'image',
-    icon: CompanyLogos.ByteDanceLogo,
-    capabilities: { ...REFERENCE_CAPABLE, rasterToVector: true },
-  },
-  {
-    id: 'seedream-5-flash',
-    name: 'Seedream 5.0 Flash',
-    provider: 'ByteDance',
-    category: 'chinese',
-    falEndpoint: 'https://fal.run/fal-ai/bytedance/seedream/v5/flash/text-to-image',
-    description: 'Fast, economical generation and iterative editing',
-    supportsAspectRatio: true,
-    outputType: 'image',
-    icon: CompanyLogos.ByteDanceLogo,
-    capabilities: TEXT_ONLY,
-  },
-  {
     id: 'seedream-5-lite',
     name: 'Seedream 5.0 Lite',
     provider: 'ByteDance',
@@ -397,18 +371,6 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     capabilities: TEXT_ONLY,
   },
   {
-    id: 'recraft-v3-svg',
-    name: 'Recraft V3 (Native Vector)',
-    provider: 'Recraft',
-    category: 'vector',
-    falEndpoint: 'https://fal.run/fal-ai/recraft-v3/text-to-svg',
-    description: 'Generates pure, editable SVG vector paths natively',
-    supportsAspectRatio: true,
-    outputType: 'svg',
-    icon: CompanyLogos.RecraftLogo,
-    capabilities: VECTOR_ONLY,
-  },
-  {
     id: 'luma-photon',
     name: 'Luma Photon',
     provider: 'Luma AI',
@@ -495,18 +457,6 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     capabilities: { ...TEXT_ONLY, rasterToVector: true },
   },
   {
-    id: 'recraft-v4-1-vector',
-    name: 'Recraft V4.1 Vector',
-    provider: 'Recraft',
-    category: 'vector',
-    falEndpoint: 'https://fal.run/fal-ai/recraft/v4.1/vector',
-    description: 'Vector graphics and editable SVG design assets',
-    supportsAspectRatio: true,
-    outputType: 'svg',
-    icon: CompanyLogos.RecraftLogo,
-    capabilities: VECTOR_ONLY,
-  },
-  {
     id: 'recraft-v4',
     name: 'Recraft V4 Pro',
     provider: 'Recraft',
@@ -519,13 +469,13 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     capabilities: { ...TEXT_ONLY, rasterToVector: true },
   },
 
-  // ─── Vector — Editable SVG output ──────────────────────────────────────────
+  // ─── Vector — Editable SVG output (Recraft V4 Pro + Recraft Vectorize) ─────
   {
     id: 'recraft-vector',
-    name: 'Recraft V3 Vector',
+    name: 'Recraft V4 Vector (SVG)',
     provider: 'Recraft',
     category: 'vector',
-    falEndpoint: 'https://fal.run/fal-ai/recraft-v3/vector',
+    falEndpoint: 'https://fal.run/fal-ai/recraft/v4/pro/text-to-image',
     description: 'Generates editable SVG vectors — logos, icons, illustrations',
     supportsAspectRatio: false,
     outputType: 'svg',

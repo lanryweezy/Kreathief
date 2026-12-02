@@ -113,8 +113,8 @@ const ASPECT_RATIOS = [
   { label: '1:1', value: AspectRatio.SQUARE, icon: 'Square' },
   { label: '16:9', value: AspectRatio.LANDSCAPE, icon: 'LayoutCol' },
   { label: '9:16', value: AspectRatio.PORTRAIT, icon: 'LayoutRow' },
-  { label: '4:5', value: 'PORTRAIT_45' as any, icon: 'LayoutRow' },
-  { label: '4:3', value: 'LANDSCAPE_43' as any, icon: 'LayoutCol' },
+  { label: '4:5', value: '4:5' as any, icon: 'LayoutRow' },
+  { label: '4:3', value: '4:3' as any, icon: 'LayoutCol' },
 ];
 
 interface GenerationHistoryItem {
@@ -934,12 +934,14 @@ export const MagicPanel: React.FC<MagicPanelProps> = ({ onGenerate, uploadedImag
             variant="primary"
             className="w-full py-3 shadow-lg shadow-purple-900/20"
             onClick={async () => {
-              const finalPrompt = antiAiSlop
-                ? `${prompt} (Anti-AI-Slop: avoid flat vectors, uncurated purple/blue gradients, generic 3D icons, or generic digital illustrations. Use premium editorial contrast, high-fidelity real-world textures, and high-contrast professional design tokens.)`
-                : prompt;
-              useStore.getState().setPrompt(finalPrompt);
+              const antiSlopSuffix =
+                '(Anti-AI-Slop: avoid flat vectors, uncurated purple/blue gradients, generic 3D icons, or generic digital illustrations. Use premium editorial contrast, high-fidelity real-world textures, and high-contrast professional design tokens.)';
+              const cleanPrompt = prompt.replace(antiSlopSuffix, '').trim();
+              const finalPrompt = antiAiSlop ? `${cleanPrompt} ${antiSlopSuffix}` : cleanPrompt;
               if (mode === AppMode.GENERATE) {
+                useStore.getState().setPrompt(finalPrompt);
                 await useStore.getState().generateImage();
+                useStore.getState().setPrompt(cleanPrompt);
               } else if (mode === AppMode.MULTI_LAYER) {
                 try {
                   useStore.setState({ isGenerating: true });
@@ -950,7 +952,6 @@ export const MagicPanel: React.FC<MagicPanelProps> = ({ onGenerate, uploadedImag
                   const design = await generateMultiLayerDesign(finalPrompt, w, h);
                   if (design && design.layers.length > 0) {
                     useStore.getState().saveToHistory?.();
-                    // REPLACE all existing layers with the fresh AI artboard (not append)
                     useStore.setState((s: any) => ({
                       artboards: s.artboards.map((a: any) =>
                         a.id === s.activeArtboardId
@@ -961,7 +962,7 @@ export const MagicPanel: React.FC<MagicPanelProps> = ({ onGenerate, uploadedImag
                               backgroundGradient: design.backgroundGradient,
                               width: design.width || a.width,
                               height: design.height || a.height,
-                              layers: design.layers, // REPLACE — not append
+                              layers: design.layers,
                             }
                           : a
                       ),
@@ -981,18 +982,22 @@ export const MagicPanel: React.FC<MagicPanelProps> = ({ onGenerate, uploadedImag
                   addToast(getAIErrorMessage(e), 'error');
                 }
               } else if (mode === AppMode.EDIT && selectedLayerId) {
-                await useStore.getState().onRemix(selectedLayerId);
+                await useStore.getState().onRemix(selectedLayerId, finalPrompt);
               } else if (mode === AppMode.THEME) {
                 try {
                   const theme = await geminiService.generateDesignTheme(finalPrompt);
                   if (theme) {
-                    (useStore.getState() as any).applyDesignTheme?.(theme);
+                    const colors = [theme.primaryColor, theme.secondaryColor, theme.accentColor].filter(Boolean);
+                    if (colors.length > 0) {
+                      (useStore.getState() as any).applyBrandColors?.(colors);
+                    }
+                    addToast(`Applied theme: ${theme.name || 'Custom Palette'}`, 'success');
                   }
                 } catch (e) {
                   log.error('Theme generation failed', e);
+                  addToast(getAIErrorMessage(e), 'error');
                 }
-              }
-              if (onGenerate) {
+              } else if (onGenerate) {
                 onGenerate(negativePrompt);
               }
               analyticsService.trackGeneration(finalPrompt, mode);

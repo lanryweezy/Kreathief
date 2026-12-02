@@ -85,6 +85,7 @@ export default async function handler(req: any, res: any) {
 
   // Async Queue API for long-running video generation jobs (Kling, Luma, MiniMax, Wan)
   const allowedQueueModels = [
+    'fal-ai/kling-video/v3/pro',
     'fal-ai/kling-video/v2/master/text-to-video',
     'fal-ai/kling-video/v1.6/standard/text-to-video',
     'fal-ai/luma-dream-machine',
@@ -252,7 +253,9 @@ export default async function handler(req: any, res: any) {
         'seed',
         'style',
         'scale',
+        'scale_factor',
         'upscale_factor',
+        'apply_mask',
         'factor',
         'creativity',
         'resemblance',

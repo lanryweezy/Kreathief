@@ -491,7 +491,10 @@ export const ElementsPanel = () => {
 
       // AI Fallback for empty results
       if (results.length === 0 && q !== 'trending') {
-        const aiAsset = await AssetCacheService.generateMissingAsset(q, activeFilter === '3d' ? '3d' : 'illustration');
+        const aiAsset = await AssetCacheService.generateMissingAsset(
+          q,
+          filterCategory === '3d' ? '3d' : 'illustration'
+        );
         if (aiAsset) {
           results.push(aiAsset);
         }
@@ -584,7 +587,7 @@ export const ElementsPanel = () => {
         sepia: 0,
         hueRotate: 0,
         vignette: 0,
-        opacity: 100,
+        opacity: 1,
       },
       flipX: false,
       flipY: false,

@@ -311,19 +311,27 @@ export const aiModelsService = {
   },
 
   /**
-   * Recraft V3 - Text-to-Vector (SVG) generation
+   * Recraft V4 Pro + Recraft Vectorize — verified allowlisted SVG vector generation pipeline
    */
   async generateVectorRecraft(prompt: string) {
-    const endpoint = getImageModel('recraft-vector')?.falEndpoint ?? 'https://fal.run/fal-ai/recraft-v3/vector';
-    const data: FalResponse = await callFalAPI(
-      endpoint,
+    const rasterData: FalResponse = await callFalAPI(
+      'https://fal.run/fal-ai/recraft/v4/pro/text-to-image',
       {
-        prompt: prompt,
-        style: 'vector_art',
+        prompt: `${prompt}, clean flat minimalist vector graphic, sharp geometric edges, solid flat colors`,
+        image_size: 'square_hd',
       },
-      'Recraft Vector Generation failed'
+      'Recraft Vector base render failed'
     );
-    return data.vector_svg || data.images?.[0]?.url;
+    const rasterUrl = rasterData.images?.[0]?.url || rasterData.image?.url;
+    if (!rasterUrl) {
+      throw new Error('Recraft Vector base render returned no image');
+    }
+    const vecData: FalResponse = await callFalAPI(
+      'https://fal.run/fal-ai/recraft/vectorize',
+      { image_url: rasterUrl },
+      'Recraft Vectorize failed'
+    );
+    return vecData.vector_svg || vecData.image?.url || vecData.images?.[0]?.url || rasterUrl;
   },
 
   /**

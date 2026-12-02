@@ -58,7 +58,7 @@ const initialState: AIAssistantState = {
   conversationHistory: [],
   lastAnalysis: 0,
   autoSuggest: true,
-  position: { x: window.innerWidth - 420, y: 100 },
+  position: { x: typeof window !== 'undefined' ? window.innerWidth - 420 : 800, y: 100 },
   isMinimized: false,
   isSpatialPinMode: false,
   spatialPin: null,

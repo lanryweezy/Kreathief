@@ -2,17 +2,21 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import getRawBody from 'raw-body';
-import { PAYSTACK_TIERS, resolvePaystackTier } from './_paystackTiers';
-import { recordWebhookAudit } from './_webhookAudit';
+import { PAYSTACK_TIERS, resolvePaystackTier } from './_paystackTiers.js';
+import { recordWebhookAudit } from './_webhookAudit.js';
 
 export const config = {
   api: { bodyParser: false },
 };
 
-const supabase = createClient(
-  process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '',
-  process.env.SUPABASE_SERVICE_ROLE_KEY || ''
-);
+function getSupabase() {
+  const url = process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    throw new Error('Supabase server credentials not configured');
+  }
+  return createClient(url, key);
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
@@ -20,6 +24,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
+    const supabase = getSupabase();
     const secret = process.env.PAYSTACK_SECRET_KEY;
     if (!secret) {
       console.error('PAYSTACK_SECRET_KEY is not configured');
@@ -53,10 +58,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (userId && data.status === 'success') {
         const subPatch: Record<string, unknown> = { paystack_customer_id: customerCode };
         if (tier.targetPlan) {
-          subPatch.plan = tier.targetPlan;
+          subPatch.plan_id = tier.targetPlan;
           subPatch.status = 'active';
         }
-        await supabase.from('user_subscriptions').update(subPatch).eq('user_id', userId);
+        const { error: subErr } = await supabase.from('user_subscriptions').update(subPatch).eq('user_id', userId);
+        if (subErr) {
+          console.error('Paystack subscription update failed:', subErr);
+        }
 
         if (rawType && rawType in PAYSTACK_TIERS) {
           const expectedCurrency = (process.env.PAYSTACK_CURRENCY || 'NGN').toUpperCase();

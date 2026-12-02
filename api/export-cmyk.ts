@@ -1,9 +1,7 @@
 import sharp from 'sharp';
 import { PDFDocument } from 'pdf-lib';
-import { log } from '../utils/log';
 import { z } from 'zod';
-import { noStoreHeaders } from '../utils/cacheHeaders';
-import { requireAuth } from './_auth';
+import { requireAuth } from './_auth.js';
 import dns from 'dns';
 
 export const config = { runtime: 'nodejs' };
@@ -151,7 +149,7 @@ export default async function handler(req: any, res: any) {
       url.hostname = targetIp.includes(':') ? `[${targetIp}]` : targetIp;
       safeFetchUrl = url.toString();
     } catch (e: any) {
-      log.error('[ExportCMYK] URL validation/DNS resolution failed', e);
+      console.error('[ExportCMYK] URL validation/DNS resolution failed', e);
       return res.status(400).json({ error: 'Invalid or unresolvable image URL' });
     }
 
@@ -231,7 +229,7 @@ export default async function handler(req: any, res: any) {
 
     return res.status(200).send(pdfBuffer);
   } catch (error: any) {
-    log.error('CMYK Conversion Error', error, { body: req.body });
+    console.error('CMYK Conversion Error', error, { body: req.body });
     return res.status(500).json({ error: 'Internal Server Error' });
   }
 }

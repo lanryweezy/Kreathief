@@ -66,68 +66,25 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 }
 
 /**
- * Calls the Replicate Real-ESRGAN API to upscale an image.
+ * Calls Fal.ai Clarity Upscaler / AuraSR via aiModelsService (replaces broken Replicate placeholder).
  * Falls back gracefully on any error to avoid blocking PDF export.
  */
-async function upscaleViaReplicate(dataUrl: string, scale: 2 | 4 = 4): Promise<string | null> {
+async function upscaleViaReplicate(dataUrl: string, _scale: 2 | 4 = 4): Promise<string | null> {
   try {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-    const startUrl = new URL('/api/replicate', origin);
-    startUrl.searchParams.append('action', 'start');
-
-    const startRes = await authFetch(startUrl.toString(), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        image: dataUrl,
-        scale: scale,
-        face_enhance: false,
-      }),
-    });
-
-    if (!startRes.ok) {
-      if (startRes.status === 500) {
-        log.warn('[UpscaleService] Cloud upscale skipped (API key likely not configured on server)');
-        return null;
-      }
-      log.warn('[UpscaleService] Replicate API proxy returned non-OK status', { responseText: await startRes.text() });
+    const { aiModelsService } = await import('./aiModelsService');
+    const upscaledUrl = await aiModelsService.upscaleImage(dataUrl);
+    if (!upscaledUrl) {
       return null;
     }
-
-    const prediction = await startRes.json();
-    const predictionId: string = prediction.id;
-
-    // Poll for completion (max 30 seconds)
-    const maxAttempts = 15;
-    for (let i = 0; i < maxAttempts; i++) {
-      await new Promise((r) => setTimeout(r, 2000));
-      const pollUrl = new URL('/api/replicate', origin);
-      pollUrl.searchParams.append('action', 'poll');
-      pollUrl.searchParams.append('id', predictionId);
-
-      const pollRes = await authFetch(pollUrl.toString(), {
-        headers: { Accept: 'application/json' },
-      });
-
-      if (!pollRes.ok) continue;
-
-      const status = await pollRes.json();
-      if (status.status === 'succeeded' && status.output) {
-        // Download the upscaled image and convert to data URL
-        const imgRes = await fetch(status.output);
-        const blob = await imgRes.blob();
-        return await blobToDataUrl(blob);
-      }
-      if (status.status === 'failed' || status.status === 'canceled') {
-        log.warn('[UpscaleService] Replicate prediction failed', status.error);
-        return null;
-      }
+    if (upscaledUrl.startsWith('data:')) {
+      return upscaledUrl;
     }
-
-    log.warn('[UpscaleService] Replicate upscale timed out after 30s');
-    return null;
+    const imgRes = await fetch(upscaledUrl);
+    if (!imgRes.ok) {
+      return upscaledUrl;
+    }
+    const blob = await imgRes.blob();
+    return await blobToDataUrl(blob);
   } catch (err) {
     log.error('[UpscaleService] Unexpected error during upscale', err);
     return null;
@@ -162,7 +119,9 @@ async function upscaleClientSide(dataUrl: string, scale: number): Promise<string
           })();
 
     const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
-    if (!ctx) return null;
+    if (!ctx) {
+      return null;
+    }
 
     (ctx as any).imageSmoothingEnabled = true;
     (ctx as any).imageSmoothingQuality = 'high';

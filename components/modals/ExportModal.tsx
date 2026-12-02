@@ -458,7 +458,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
               { width: abWidth, height: abHeight },
               false,
               `${safeFilename}_print`,
-              ab.layers
+              ab.layers,
+              { colorProfile, bleed, cropMarks }
             );
           } else {
             await onExport(
@@ -761,7 +762,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       addToast('Select a shape layer to export as SVG', 'warning');
       return;
     }
-    await onExport('svg', 1, { width: currentSize.width, height: currentSize.height }, false, filename);
+    await onExport('svg', 1, { width: currentSize.width, height: currentSize.height }, false, filename, [layer]);
   };
 
   return (

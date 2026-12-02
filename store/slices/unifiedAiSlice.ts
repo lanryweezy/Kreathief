@@ -1035,9 +1035,11 @@ export function createUnifiedAISlice(
         await runA2UIActionBody();
       } finally {
         if (tracksGroupedUndo) {
-          set({ __batchDepth: Math.max(0, (get().__batchDepth || 1) - 1), __hasPendingBatchChange: false });
           if (mutatedCanvas) {
+            get().endBatch?.();
             replaceSurfaceInState(surfaceId, (surf) => (surf.hasMutations ? surf : { ...surf, hasMutations: true }));
+          } else {
+            set({ __batchDepth: Math.max(0, (get().__batchDepth || 1) - 1), __hasPendingBatchChange: false });
           }
         }
       }
@@ -1715,16 +1717,19 @@ export function createUnifiedAISlice(
           const curState = get();
           if (intentResult.decision === 'product_mockup') {
             curState.setActiveTab?.(NavTab.MOCKUP);
+            break;
           } else if (intentResult.decision === 'text_effects_agent') {
             curState.setActiveTab?.(NavTab.TEXT_AGENT);
+            break;
           } else if (intentResult.decision === 'video_generation') {
             curState.setActiveTab?.(NavTab.MOTION);
+            break;
           } else if (intentResult.decision === 'omnichannel_campaign' && activeLayerCount > 0) {
             curState.multiplyActiveArtboardCampaign();
             break;
           }
 
-          if (activeLayerCount > 0 && intentResult.decision !== 'video_generation') {
+          if (activeLayerCount > 0) {
             await curState.sendMessage(trimmed, options?.overridePin);
           } else {
             await curState.runAgenticWorkflow(finalPrompt);

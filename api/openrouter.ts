@@ -72,19 +72,6 @@ export default async function handler(req: any, res: any) {
     return res.status(429).json({ error: 'Rate limit exceeded. Try again later.' });
   }
 
-  const creditCheck = await checkAndDeductCredits(authUser?.id, 1);
-  if (!creditCheck.allowed) {
-    applyHeaders(res, {
-      'Access-Control-Expose-Headers': 'X-Credits-Remaining',
-      'X-Credits-Remaining': String(creditCheck.remaining ?? 0),
-      ...noStoreHeaders(),
-    });
-    return res.status(402).json({
-      error: 'Insufficient AI generation credits. Please upgrade your plan or purchase a credit pack.',
-      remaining: creditCheck.remaining ?? 0,
-    });
-  }
-
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const { model, messages, max_tokens: rawMaxTokens = 4096, temperature, stream = false, reasoning } = body;
@@ -136,12 +123,27 @@ export default async function handler(req: any, res: any) {
       return res.status(401).json({ error: 'OpenRouter API key not configured' });
     }
 
+    const creditCheck = await checkAndDeductCredits(authUser?.id, 1);
+    if (!creditCheck.allowed) {
+      applyHeaders(res, {
+        'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+        'X-Credits-Remaining': String(creditCheck.remaining ?? 0),
+        ...noStoreHeaders(),
+      });
+      return res.status(402).json({
+        error: 'Insufficient AI generation credits. Please upgrade your plan or purchase a credit pack.',
+        remaining: creditCheck.remaining ?? 0,
+      });
+    }
+
     const isGemini3 = typeof model === 'string' && model.startsWith('google/gemini-3');
     const isGemini4 = typeof model === 'string' && model.startsWith('google/gemini-4');
     const resolvedReasoning =
       reasoning ??
       (isGemini3 ? { effort: 'minimal', exclude: true } : isGemini4 ? { effort: 'low', exclude: true } : undefined);
 
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 55_000);
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -159,7 +161,9 @@ export default async function handler(req: any, res: any) {
         ...(body.response_format && { response_format: body.response_format }),
         ...(resolvedReasoning && { reasoning: resolvedReasoning }),
       }),
+      signal: controller.signal,
     });
+    clearTimeout(timeout);
 
     if (!response.ok) {
       const errorText = await response.text();

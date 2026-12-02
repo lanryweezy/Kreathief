@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { requireAuth } from './_auth';
-import { resolvePaystackTier } from './_paystackTiers';
+import { requireAuth } from './_auth.js';
+import { resolvePaystackTier } from './_paystackTiers.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {

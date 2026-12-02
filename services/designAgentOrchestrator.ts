@@ -101,7 +101,23 @@ export function sanitizeBlueprint(raw: unknown, canvasSize: { width: number; hei
   const H = canvasSize.height;
   const seenIds = new Set<string>();
 
+  const HERO_IMAGE_ALIASES = new Set(['hero-cutout', 'cutout', 'photo', 'product', 'illustration']);
+
   const layers: DesignBlueprintLayer[] = bp.layers
+    .map((l: any) => {
+      if (l && typeof l === 'object' && typeof l.type === 'string' && HERO_IMAGE_ALIASES.has(l.type)) {
+        return {
+          ...l,
+          type: 'generated-image',
+          role: l.role || 'hero-cutout',
+          properties: {
+            ...(l.properties || {}),
+            prompt: l.properties?.prompt || l.properties?.imagePrompt || l.prompt,
+          },
+        };
+      }
+      return l;
+    })
     .filter((l): l is DesignBlueprintLayer =>
       Boolean(
         l && typeof l === 'object' && typeof l.type === 'string' && VALID_BLUEPRINT_TYPES.has(l.type) && l.properties
@@ -568,9 +584,11 @@ async function polishVariantLayers(
   // and every text block is physically measured and fitted to its font metrics.
   let assetInspection: VisualAssetInspection | undefined;
   try {
-    const primaryImage = variant.layers.find((l) => l.type === 'image' && (l as any).src) as
-      | (Layer & { src?: string })
-      | undefined;
+    const primaryImage = (variant.layers.find(
+      (l) => l.type === 'image' && l.aiProvenance?.role === 'hero-cutout' && (l as any).src
+    ) ||
+      variant.layers.find((l) => l.type === 'image' && l.aiProvenance?.role !== 'background' && (l as any).src) ||
+      variant.layers.find((l) => l.type === 'image' && (l as any).src)) as (Layer & { src?: string }) | undefined;
 
     if (primaryImage?.src) {
       assetInspection = await inspectVisualAsset(primaryImage.src, canvasSize.width, canvasSize.height, {
@@ -612,13 +630,17 @@ async function polishVariantLayers(
       );
       variant.layers = repair.layers;
       geometry = auditGeometry(variant.layers, canvasSize); // re-audit post-repair
-      // Self-healing Parametric Compiler Rescue: if raw LLM geometry is STILL severely broken (< 60/100)
-      // after constraint repair, recompile its copy + hero image through the collision-free Parametric Layout Engine.
-      if (geometry.score < 60) {
+      // Self-healing Parametric Compiler Rescue: only trigger when geometry is severely broken (< 45/100)
+      // and ALWAYS prioritize the hero-cutout subject over the empty background layer.
+      if (geometry.score < 45) {
         const textLayersSorted = variant.layers
           .filter((l) => l.type === 'text' && (l as any).text)
           .sort((a: any, b: any) => (b.fontSize || 0) - (a.fontSize || 0)) as any[];
-        const heroImg = variant.layers.find((l) => l.type === 'image' && (l as any).src) as any;
+        const heroImg = (variant.layers.find(
+          (l) => l.type === 'image' && l.aiProvenance?.role === 'hero-cutout' && (l as any).src
+        ) ||
+          variant.layers.find((l) => l.type === 'image' && l.aiProvenance?.role !== 'background' && (l as any).src) ||
+          variant.layers.find((l) => l.type === 'image' && (l as any).src)) as any;
         const rescued = compileParametricLayout({
           prompt: intent,
           archetype: classifyDesignIntent(intent),

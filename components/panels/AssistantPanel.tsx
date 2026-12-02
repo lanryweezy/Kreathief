@@ -982,7 +982,16 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               <span className="text-red-500 font-bold text-xl">!</span>
             </div>
             <p className="text-xs text-red-400 font-bold uppercase">{agentError || 'Neural Link Severed'}</p>
-            <Button onClick={handleStartWorkflow} className="w-full bg-red-500 text-white">
+            <Button
+              onClick={() => {
+                if (agentIntent?.trim()) {
+                  submitUnifiedPrompt(agentIntent, { selectedStyleId });
+                } else {
+                  handleStartWorkflow();
+                }
+              }}
+              className="w-full bg-red-500 text-white"
+            >
               Retry Loop
             </Button>
           </div>
