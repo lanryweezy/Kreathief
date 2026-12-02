@@ -45,7 +45,7 @@ export type ReasoningModelRole = 'planning' | 'creative_chat' | 'fast_routing' |
 export const REASONING_MODEL_PORTFOLIO: Record<ReasoningModelRole, string> = {
   planning: 'google/gemini-2.5-pro',
   creative_chat: 'google/gemini-2.5-flash',
-  fast_routing: 'deepseek/deepseek-v4.1-flash',
+  fast_routing: 'google/gemini-2.5-flash',
   vision_critic: 'google/gemini-2.5-flash',
 };
 
