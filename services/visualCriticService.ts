@@ -221,12 +221,12 @@ export async function runVisualCritiqueLoop(
         ? `\n\nDESIGN INTENT GRAPH (judge against this — protected nodes must stay untouched):\n${options.intentContext.slice(0, 3500)}`
         : '';
       const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Visual critic pass timed out (2500ms plateau)')), 2500)
+        setTimeout(() => reject(new Error('Visual critic pass timed out (6000ms plateau)')), 6000)
       );
 
       const response = await Promise.race([
         callBackendGeminiAPI({
-          modelName: 'gemini-2.5-flash',
+          modelName: 'google/gemini-3.5-flash-lite',
           systemInstruction: CRITIC_SYSTEM_INSTRUCTION,
           generationConfig: {
             responseMimeType: 'application/json',

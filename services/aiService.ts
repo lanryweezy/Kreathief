@@ -139,7 +139,7 @@ export async function analyzeDesign(
     const designData = prepareDesignData(artboard, context, brandKit);
 
     const response = await callBackendGeminiAPI({
-      modelName: 'gemini-2.0-flash',
+      modelName: 'google/gemini-3.5-flash-lite',
       systemInstruction: `You are an expert design critic. Analyze this design and provide constructive feedback.
 Focus on: visual hierarchy, color harmony, typography, brand consistency, accessibility, layout, and overall effectiveness.
 Be specific, actionable, and encouraging. Rate 0-100 overall.`,
@@ -259,7 +259,7 @@ export async function getRealtimeSuggestions(
     const designData = prepareDesignData(artboard, context);
 
     const response = await callBackendGeminiAPI({
-      modelName: 'gemini-2.0-flash',
+      modelName: 'google/gemini-3.5-flash-lite',
       systemInstruction: `You are a real-time design assistant. Provide 1-3 quick, actionable suggestions based on the current design state.
 Focus on: immediate improvements, common mistakes, quick accessibility fixes, color/contrast issues.
 Be concise and specific.`,
@@ -610,7 +610,7 @@ export async function criticAgentReview(variants: AgentVariant[]): Promise<Agent
 
   try {
     const data = await callBackendGeminiAPI({
-      modelName: 'gemini-2.5-flash',
+      modelName: 'google/gemini-3.5-flash-lite',
       systemInstruction: `You are a strict QA Design Critic. Audit the design variants for alignment constraints, spacing overlaps, and contrast rules. Fix coordinates, widths, or colors directly. Provide a "criticFeedback" array explaining fixes. Return identical schema with improved values.`,
       generationConfig: {
         responseMimeType: 'application/json',
@@ -671,7 +671,7 @@ export async function performanceAgentScore(variants: AgentVariant[]): Promise<A
 
   try {
     const data = await callBackendGeminiAPI({
-      modelName: 'gemini-2.5-flash',
+      modelName: 'google/gemini-3.5-flash-lite',
       systemInstruction: `You are a Growth Marketing AI. Analyze design variants on reading flow, CTA visibility, whitespace usage, and emotional impact. Assign a score 0-100 with reasoning. Return [{ id, score, reasoning }].`,
       generationConfig: {
         responseMimeType: 'application/json',
@@ -982,7 +982,7 @@ export async function researchAgentStrategy(intent: string, brandKit?: any): Pro
       .join('\n');
 
     const data = await callBackendGeminiAPI({
-      modelName: 'gemini-2.5-flash',
+      modelName: 'google/gemini-3.8-flash',
       systemInstruction: `You are a World-Class Creative Strategist and Executive Art Director (ex Pentagram / Wieden+Kennedy / Collins).
 Your job is NOT to pick from a rigid 3-template menu. Instead, deeply analyze the user's prompt to understand WHAT THE USER TRULY WANTS TO SEE — emotionally, culturally, compositionally, and visually.
 

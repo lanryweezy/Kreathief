@@ -46,7 +46,7 @@ export const REASONING_MODEL_PORTFOLIO: Record<ReasoningModelRole, string> = {
   planning: 'google/gemini-4-hydrogen',
   creative_chat: 'google/gemini-3.8-flash',
   fast_routing: 'google/gemini-3.5-flash-lite',
-  vision_critic: 'google/gemini-3.8-flash',
+  vision_critic: 'google/gemini-3.5-flash-lite',
 };
 
 export const selectReasoningModelForRole = (role: ReasoningModelRole, preferredModel?: string): string => {

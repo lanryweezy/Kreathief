@@ -71,9 +71,13 @@ OUTPUT JSON FORMAT:
 }
 `;
 
-export async function planSemanticDesign(prompt: string, width: number, height: number): Promise<{ blueprint: SemanticDesignBlueprint; layers: Layer[] }> {
+export async function planSemanticDesign(
+  prompt: string,
+  width: number,
+  height: number
+): Promise<{ blueprint: SemanticDesignBlueprint; layers: Layer[] }> {
   log.info('[SemanticPlanner] Starting Planner Loop for prompt:', prompt);
-  
+
   let currentBlueprint: SemanticDesignBlueprint | null = null;
   let attempts = 0;
   const MAX_ATTEMPTS = 3;
@@ -81,12 +85,12 @@ export async function planSemanticDesign(prompt: string, width: number, height: 
 
   while (attempts < MAX_ATTEMPTS) {
     attempts++;
-    
+
     // 1. Plan
     const userMessage = `Create a semantic design AST for this brief:\n"${prompt}"\nCanvas: ${width}x${height}px\n${criticFeedback ? 'CRITIC FEEDBACK TO FIX:\n' + criticFeedback : ''}`;
-    
+
     const response = await callBackendGeminiAPI({
-      modelName: 'gemini-2.5-flash',
+      modelName: 'google/gemini-3.8-flash',
       systemInstruction: PLANNER_SYSTEM_PROMPT,
       contents: [{ role: 'user', parts: [{ text: userMessage }] }],
       generationConfig: {
@@ -130,25 +134,29 @@ export async function planSemanticDesign(prompt: string, width: number, height: 
         },
       },
     });
-    
+
     let rawText = '';
     const resAny = response as any;
-    if (typeof response === 'string') rawText = response;
-    else if (resAny?.candidates?.[0]?.content?.parts?.[0]?.text) rawText = resAny.candidates[0].content.parts[0].text;
-    else if (resAny?.choices?.[0]?.message?.content) rawText = resAny.choices[0].message.content;
+    if (typeof response === 'string') {
+      rawText = response;
+    } else if (resAny?.candidates?.[0]?.content?.parts?.[0]?.text) {
+      rawText = resAny.candidates[0].content.parts[0].text;
+    } else if (resAny?.choices?.[0]?.message?.content) {
+      rawText = resAny.choices[0].message.content;
+    }
 
     // 🤖 Astra: Passed 'null' fallback string to safeParseJSON to ensure error catching logic executes cleanly on empty responses.
     const blueprint = safeParseJSON<SemanticDesignBlueprint | null>(rawText || 'null', null);
     if (!blueprint || !blueprint.root) {
       throw new Error('Failed to parse planner output');
     }
-    
+
     currentBlueprint = blueprint;
 
     // 2. Critique
     const criticMessage = `Evaluate this AST:\n${JSON.stringify(blueprint, null, 2)}`;
     const criticResponse = await callBackendGeminiAPI({
-      modelName: 'gemini-2.5-flash',
+      modelName: 'google/gemini-3.5-flash-lite',
       systemInstruction: CRITIC_SYSTEM_PROMPT,
       contents: [{ role: 'user', parts: [{ text: criticMessage }] }],
       generationConfig: {
@@ -164,16 +172,23 @@ export async function planSemanticDesign(prompt: string, width: number, height: 
         },
       },
     });
-    
+
     let criticRaw = '';
     const critAny = criticResponse as any;
-    if (typeof criticResponse === 'string') criticRaw = criticResponse;
-    else if (critAny?.candidates?.[0]?.content?.parts?.[0]?.text) criticRaw = critAny.candidates[0].content.parts[0].text;
-    else if (critAny?.choices?.[0]?.message?.content) criticRaw = critAny.choices[0].message.content;
+    if (typeof criticResponse === 'string') {
+      criticRaw = criticResponse;
+    } else if (critAny?.candidates?.[0]?.content?.parts?.[0]?.text) {
+      criticRaw = critAny.candidates[0].content.parts[0].text;
+    } else if (critAny?.choices?.[0]?.message?.content) {
+      criticRaw = critAny.choices[0].message.content;
+    }
 
     // 🤖 Astra: Passed 'null' fallback string to safeParseJSON to ensure error catching logic executes cleanly on empty responses.
-    const critique = safeParseJSON<{ score: number, feedback: string, passed: boolean } | null>(criticRaw || 'null', null);
-    
+    const critique = safeParseJSON<{ score: number; feedback: string; passed: boolean } | null>(
+      criticRaw || 'null',
+      null
+    );
+
     if (critique?.passed) {
       log.info(`[SemanticPlanner] Critic passed on attempt ${attempts} with score ${critique.score}`);
       break;
@@ -190,6 +205,6 @@ export async function planSemanticDesign(prompt: string, width: number, height: 
   // 3. Solve Layout
   const solver = new LayoutSolver();
   const layers = solver.solve(currentBlueprint);
-  
+
   return { blueprint: currentBlueprint, layers };
 }
