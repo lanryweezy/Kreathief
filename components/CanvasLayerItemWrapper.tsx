@@ -46,7 +46,7 @@ class LayerErrorBoundary extends React.Component<
   }
 }
 
-interface CanvasLayerItemWrapperProps {
+export interface CanvasLayerItemWrapperProps {
   layer: Layer;
   allLayers: Layer[];
   layerMap?: Map<string, Layer>;
@@ -74,206 +74,207 @@ interface CanvasLayerItemWrapperProps {
   children?: React.ReactNode;
 }
 
-export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = React.memo(
-  (props) => {
-    const l = props.layer;
+export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = React.memo((props) => {
+  const l = props.layer;
 
-    const {
-      allLayers,
-      layerMap,
-      maskLayerOverride,
-      selectedLayerId,
-      selectedLayerIds,
-      hoveredLayerId,
-      setLayerRef,
-      handleMouseDownLayer,
-      handleResizeStart,
-      handleRotateStart,
-      handleContextMenu,
-      handleTextDoubleClick,
-      handleDropShape,
-      onDoubleClickLayer,
-      editingTextId,
-      textEditRef,
-      finishEditingText,
-      editingPathId,
-      onUpdatePath,
-      zoom,
-      isInteracting,
-      previewAnimation,
-    } = props;
+  const {
+    allLayers,
+    layerMap,
+    maskLayerOverride,
+    selectedLayerId,
+    selectedLayerIds,
+    hoveredLayerId,
+    setLayerRef,
+    handleMouseDownLayer,
+    handleResizeStart,
+    handleRotateStart,
+    handleContextMenu,
+    handleTextDoubleClick,
+    handleDropShape,
+    onDoubleClickLayer,
+    editingTextId,
+    textEditRef,
+    finishEditingText,
+    editingPathId,
+    onUpdatePath,
+    zoom,
+    isInteracting,
+    previewAnimation,
+  } = props;
 
-    // Advanced Masking: Use O(1) lookup from precomputed layerMap
-    const resolvedLayerMap = useMemo(() => {
-      if (layerMap) {
-        return layerMap;
+  // Advanced Masking: Use O(1) lookup from precomputed layerMap
+  const resolvedLayerMap = useMemo(() => {
+    if (layerMap) {
+      return layerMap;
+    }
+    if (!allLayers) {
+      return null;
+    }
+    const map = new Map<string, Layer>();
+    for (const ml of allLayers) {
+      map.set(ml.id, ml);
+    }
+    return map;
+  }, [layerMap, allLayers]);
+
+  const effectiveMaskLayer =
+    maskLayerOverride ||
+    (l.maskLayerId && resolvedLayerMap ? resolvedLayerMap.get(l.maskLayerId) || null : null) ||
+    null;
+
+  const { maskPath } = useLayerMask(effectiveMaskLayer);
+  const { processedUrl, isProcessing: isFiltering } = useProcessedImage(l.type === 'image' ? (l as ImageLayer) : null);
+
+  const isSelected = selectedLayerId === l.id || (selectedLayerIds || []).includes(l.id);
+
+  // Dynamic Masking Style
+  const maskStyle: React.CSSProperties = maskPath
+    ? {
+        clipPath: maskPath,
+        WebkitClipPath: maskPath,
       }
-      if (!allLayers) {
-        return null;
-      }
-      const map = new Map<string, Layer>();
-      for (const ml of allLayers) {
-        map.set(ml.id, ml);
-      }
-      return map;
-    }, [layerMap, allLayers]);
+    : {};
 
-    const effectiveMaskLayer =
-      maskLayerOverride ||
-      (l.maskLayerId && resolvedLayerMap ? resolvedLayerMap.get(l.maskLayerId) || null : null) ||
-      null;
+  const commonProps = {
+    isSelected,
+    isHovered: hoveredLayerId === l.id,
+    onPointerDown: handleMouseDownLayer,
+    onResize: handleResizeStart,
+    onRotate: handleRotateStart,
+    onContextMenu: handleContextMenu,
+    previewAnimation: previewAnimation,
+    maskPath: maskStyle.clipPath as string,
+    zoom: zoom,
+    isInteracting,
+  };
 
-    const { maskPath } = useLayerMask(effectiveMaskLayer);
-    const { processedUrl, isProcessing: isFiltering } = useProcessedImage(
-      l.type === 'image' ? (l as ImageLayer) : null
-    );
+  const handleDoubleClick = (_e: React.MouseEvent, layer: any) => {
+    if (onDoubleClickLayer) {
+      onDoubleClickLayer(layer);
+    }
+  };
 
-    const isSelected = selectedLayerId === l.id || (selectedLayerIds || []).includes(l.id);
-
-    // Dynamic Masking Style
-    const maskStyle: React.CSSProperties = maskPath
-      ? {
-          clipPath: maskPath,
-          WebkitClipPath: maskPath,
-        }
-      : {};
-
-    const commonProps = {
-      isSelected,
-      isHovered: hoveredLayerId === l.id,
-      onPointerDown: handleMouseDownLayer,
-      onResize: handleResizeStart,
-      onRotate: handleRotateStart,
-      onContextMenu: handleContextMenu,
-      previewAnimation: previewAnimation,
-      maskPath: maskStyle.clipPath as string,
-      zoom: zoom,
-      isInteracting,
-    };
-
-    const handleDoubleClick = (_e: React.MouseEvent, layer: any) => {
-      if (onDoubleClickLayer) {
-        onDoubleClickLayer(layer);
-      }
-    };
-
-    const renderItem = () => {
-      if (l.type === 'image') {
-        // NOTE: no block-level wrapper here — an in-flow wrapper div pushes each
-        // subsequent image layer below the artboard (clipped by overflow-hidden),
-        // so only one image would ever be visible at a time.
-        return (
-          <>
-            {isFiltering && (
-              <div
-                className="absolute z-[101] flex items-center justify-center bg-black/10 backdrop-blur-[1px] rounded-lg animate-pulse pointer-events-none"
-                style={{
-                  left: l.x,
-                  top: l.y,
-                  width: (l as ImageLayer).width,
-                  height: (l as ImageLayer).height,
-                }}
-              >
-                <Icons.Magic className="w-5 h-5 text-white/40 animate-spin" />
-              </div>
-            )}
-            <ImageLayerItem
-              ref={(el) => setLayerRef(l.id, el)}
-              layer={l as ImageLayer}
-              {...commonProps}
-              optimizedSrc={processedUrl}
-            />
-          </>
-        );
-      }
-
-      if (l.type === 'text') {
-        return (
-          <TextLayerItem
-            ref={(el) => setLayerRef(l.id, el)}
-            layer={l as TextLayer}
-            {...commonProps}
-            onDrop={handleDropShape}
-            onDoubleClick={handleTextDoubleClick as any}
-            isEditing={editingTextId === l.id}
-            textEditRef={textEditRef}
-            onFinishEditing={finishEditingText}
-          />
-        );
-      }
-
-      if (l.type === 'adjustment') {
-        return <AdjustmentLayerItem ref={(el) => setLayerRef(l.id, el)} layer={l as any} {...commonProps} />;
-      }
-
-      if (l.type === 'group') {
-        return (
-          <GroupLayerItem ref={(el) => setLayerRef(l.id, el)} layer={l} {...commonProps}>
-            {props.children}
-          </GroupLayerItem>
-        );
-      }
-
-      // Default: Shape Layer
+  const renderItem = () => {
+    if (l.type === 'image') {
+      // NOTE: no block-level wrapper here — an in-flow wrapper div pushes each
+      // subsequent image layer below the artboard (clipped by overflow-hidden),
+      // so only one image would ever be visible at a time.
       return (
-        <ShapeLayerItem
+        <>
+          {isFiltering && (
+            <div
+              className="absolute z-[101] flex items-center justify-center bg-black/10 backdrop-blur-[1px] rounded-lg animate-pulse pointer-events-none"
+              style={{
+                left: l.x,
+                top: l.y,
+                width: (l as ImageLayer).width,
+                height: (l as ImageLayer).height,
+              }}
+            >
+              <Icons.Magic className="w-5 h-5 text-white/40 animate-spin" />
+            </div>
+          )}
+          <ImageLayerItem
+            ref={(el) => setLayerRef(l.id, el)}
+            layer={l as ImageLayer}
+            {...commonProps}
+            optimizedSrc={processedUrl}
+          />
+        </>
+      );
+    }
+
+    if (l.type === 'text') {
+      return (
+        <TextLayerItem
           ref={(el) => setLayerRef(l.id, el)}
-          layer={l as ShapeLayer}
+          layer={l as TextLayer}
           {...commonProps}
           onDrop={handleDropShape}
-          onDoubleClick={handleDoubleClick}
-          editingPathId={editingPathId}
-          onUpdatePath={onUpdatePath}
+          onDoubleClick={handleTextDoubleClick as any}
+          isEditing={editingTextId === l.id}
+          textEditRef={textEditRef}
+          onFinishEditing={finishEditingText}
         />
       );
-    };
-
-    return <LayerErrorBoundary layerId={l.id}>{renderItem()}</LayerErrorBoundary>;
-  },
-  (prev, next) => {
-    // High-performance comparison
-    if (prev.layer !== next.layer) {
-      return false;
-    }
-    if (prev.zoom !== next.zoom) {
-      return false;
-    }
-    if (prev.hoveredLayerId !== next.hoveredLayerId) {
-      return false;
-    }
-    if (prev.editingTextId !== next.editingTextId) {
-      return false;
-    }
-    if (prev.editingPathId !== next.editingPathId) {
-      return false;
-    }
-    if (prev.maskLayerOverride !== next.maskLayerOverride) {
-      return false;
-    }
-    if (prev.previewAnimation !== next.previewAnimation) {
-      return false;
-    }
-    if (prev.isInteracting !== next.isInteracting) {
-      return false;
     }
 
-    // Selection check: only re-render if THIS layer's selection status changes
-    const prevSelected =
-      prev.selectedLayerId === prev.layer.id || (prev.selectedLayerIds || []).includes(prev.layer.id);
-    const nextSelected =
-      next.selectedLayerId === next.layer.id || (next.selectedLayerIds || []).includes(next.layer.id);
-    if (prevSelected !== nextSelected) {
-      return false;
+    if (l.type === 'adjustment') {
+      return <AdjustmentLayerItem ref={(el) => setLayerRef(l.id, el)} layer={l as any} {...commonProps} />;
     }
 
-    // Masking check: if this layer has a mask, we must re-render if allLayers changes
-    // (since the mask might be a sibling that was modified)
-    if (prev.layer.maskLayerId && prev.allLayers !== next.allLayers) {
-      return false;
+    if (l.type === 'group') {
+      return (
+        <GroupLayerItem ref={(el) => setLayerRef(l.id, el)} layer={l} {...commonProps}>
+          {props.children}
+        </GroupLayerItem>
+      );
     }
 
-    return true;
+    // Default: Shape Layer
+    return (
+      <ShapeLayerItem
+        ref={(el) => setLayerRef(l.id, el)}
+        layer={l as ShapeLayer}
+        {...commonProps}
+        onDrop={handleDropShape}
+        onDoubleClick={handleDoubleClick}
+        editingPathId={editingPathId}
+        onUpdatePath={onUpdatePath}
+      />
+    );
+  };
+
+  return <LayerErrorBoundary layerId={l.id}>{renderItem()}</LayerErrorBoundary>;
+}, areCanvasLayerWrapperPropsEqual);
+
+export function areCanvasLayerWrapperPropsEqual(
+  prev: CanvasLayerItemWrapperProps,
+  next: CanvasLayerItemWrapperProps
+): boolean {
+  // High-performance comparison
+  if (prev.layer !== next.layer) {
+    return false;
   }
-);
+  if (prev.zoom !== next.zoom) {
+    return false;
+  }
+  // Optimization: Compare per-layer boolean status rather than global IDs so pointer hover
+  // and text/path edit transitions only re-render the 1-2 affected layers (O(1)) instead of
+  // every layer on the artboard (O(N) -> ~90-96% fewer layer re-renders on 20-50 layer designs).
+  if ((prev.hoveredLayerId === prev.layer.id) !== (next.hoveredLayerId === next.layer.id)) {
+    return false;
+  }
+  if ((prev.editingTextId === prev.layer.id) !== (next.editingTextId === next.layer.id)) {
+    return false;
+  }
+  if ((prev.editingPathId === prev.layer.id) !== (next.editingPathId === next.layer.id)) {
+    return false;
+  }
+  if (prev.maskLayerOverride !== next.maskLayerOverride) {
+    return false;
+  }
+  if (prev.previewAnimation !== next.previewAnimation) {
+    return false;
+  }
+  if (prev.isInteracting !== next.isInteracting) {
+    return false;
+  }
+
+  // Selection check: only re-render if THIS layer's selection status changes
+  const prevSelected = prev.selectedLayerId === prev.layer.id || (prev.selectedLayerIds || []).includes(prev.layer.id);
+  const nextSelected = next.selectedLayerId === next.layer.id || (next.selectedLayerIds || []).includes(next.layer.id);
+  if (prevSelected !== nextSelected) {
+    return false;
+  }
+
+  // Masking check: if this layer has a mask, we must re-render if allLayers changes
+  // (since the mask might be a sibling that was modified)
+  if (prev.layer.maskLayerId && prev.allLayers !== next.allLayers) {
+    return false;
+  }
+
+  return true;
+}
 
 CanvasLayerItemWrapper.displayName = 'CanvasLayerItemWrapper';
