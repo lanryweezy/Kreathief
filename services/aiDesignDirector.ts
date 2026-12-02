@@ -20,9 +20,7 @@ import {
   getImageModel,
 } from '../config/imageModels';
 import { vectorTracer } from './vectorTracer';
-import { removeBackground as freepikRemoveBackground } from './freepikService';
 import { aiModelsService } from './aiModelsService';
-import { resolveHeroPhoto } from './visualAssetDirector';
 import { inspectVisualAsset } from './visualAssetInspector';
 import { fitAndMeasureTypographyLayers, recomposeLayersAroundAsset } from './typographyFittingEngine';
 import { ARTBOARD_SCHEMA } from './aiDirector/directorSchemas';
@@ -2869,20 +2867,11 @@ Goal: Production-ready, highly polished multi-layer artboard with at least 10 di
       });
     }
   } catch (err) {
-    log.warn(
-      '[aiDesignDirector] Structured API call failed or timed out, utilizing intelligent archetype generation',
-      err
-    );
+    log.error('[aiDesignDirector] Structured AI layout call failed', err);
+    throw new Error('AI layout director failed to generate a design. Please retry.');
   }
 
-  // Fallback to high-aesthetic photographic composition engine using semantic classifier
-  try {
-    return polishDesignOutput(buildCompositionForArchetype(archetype, width, height, prompt));
-  } catch (compErr) {
-    log.warn('[aiDesignDirector] Photographic composition failed, falling back to shape archetype', compErr);
-    const fallbackFn = FALLBACK_ARCHETYPES[archetype] || FALLBACK_ARCHETYPES.editorial;
-    return polishDesignOutput(fallbackFn(width, height, prompt));
-  }
+  throw new Error('AI layout director returned no valid layers. Please retry.');
 };
 /**
  * ============================================
@@ -3297,13 +3286,7 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
                 finalUrl = briaCutout;
               }
             } catch (rmErr) {
-              log.warn('[AssetRouter] Bria RMBG 2.0 failed on cutout, trying Freepik fallback', rmErr);
-              try {
-                const transparent = await freepikRemoveBackground(imageUrl);
-                if (transparent) {
-                  finalUrl = transparent;
-                }
-              } catch {}
+              log.warn('[AssetRouter] Bria RMBG 2.0 failed on cutout, keeping Fal hero render', rmErr);
             }
           }
           ASSET_ROLE_TELEMETRY['hero-cutout'].successes++;
@@ -3311,9 +3294,9 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
           return finalUrl;
         }
       } catch (e) {
-        log.warn('[AssetRouter] Qwen-Image-2.1 cutout failed, trying Bria RMBG 2.0 / Freepik fallback', e);
+        log.warn('[AssetRouter] Primary cutout model failed, retrying with Fal failover + Bria RMBG 2.0', e);
         ASSET_ROLE_TELEMETRY['hero-cutout'].fallbacks++;
-        // Safety-net fallback: generate with default model then remove background
+        // Failover: generate with Fal default/schnell then remove background with Bria RMBG 2.0
         const fallbackUrl = await generateImageWithModel(cutoutPrompt, { aspectRatio });
         if (fallbackUrl) {
           try {
@@ -3321,13 +3304,6 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
             if (briaCutout) {
               ASSET_PROMPT_CACHE.set(cacheKey, briaCutout);
               return briaCutout;
-            }
-          } catch {}
-          try {
-            const transparent = await freepikRemoveBackground(fallbackUrl);
-            if (transparent) {
-              ASSET_PROMPT_CACHE.set(cacheKey, transparent);
-              return transparent;
             }
           } catch {}
           ASSET_PROMPT_CACHE.set(cacheKey, fallbackUrl);
@@ -3410,15 +3386,15 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
       throw new Error('Image generation returned empty result');
     }
 
-    // Only apply Freepik background removal when not handled by native transparency
+    // Apply Fal Bria RMBG 2.0 when background removal is requested
     if (props.removeBackground) {
       try {
-        const transparentUrl = await freepikRemoveBackground(imageUrl);
+        const transparentUrl = await aiModelsService.removeBackgroundBria(imageUrl);
         if (transparentUrl) {
           return transparentUrl;
         }
       } catch (bgErr) {
-        log.warn('[AssetRouter] Background removal failed, using original image:', bgErr);
+        log.warn('[AssetRouter] Bria RMBG 2.0 background removal failed, keeping Fal image:', bgErr);
       }
     }
     return imageUrl;
@@ -3569,15 +3545,8 @@ export const convertBlueprintLayerToCanvasLayer = (blueprintLayer: DesignBluepri
       };
 
     case 'generated-image': {
-      // Vector accent layers return a whole SVG document (data URL or raw markup), not a path
-      // 'd' string. Feeding that into a `path` layer's pathData produced an unrenderable layer,
-      // so SVG output is carried as an image layer: it always renders, scales losslessly, and
-      // stays swappable. (Per-node path editing needs viewBox-aware extraction - future work.)
+      // Never silently swap a canned Unsplash stock photo into an AI generation.
       let resolvedSrc = imageUrl || props.imageUrl || '';
-      if (!resolvedSrc && (props.prompt || blueprintLayer.name)) {
-        const fallback = resolveHeroPhoto('editorial', props.prompt || blueprintLayer.name);
-        resolvedSrc = fallback.url;
-      }
       if (resolvedSrc.trim().startsWith('<svg')) {
         resolvedSrc = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(resolvedSrc)))}`;
       }

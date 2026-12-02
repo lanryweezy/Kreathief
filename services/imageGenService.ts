@@ -1,11 +1,10 @@
 /**
  * Unified image generation entry point.
  *
- * Routing (single backend — Fal; see geminiService for why Gemini image output is unreachable):
- *   - Recraft vector models  → SVG data URL via aiModelsService
- *   - Reference image + a model whose capabilities allow it → native conditioning (/edit route)
- *   - Fal-hosted models      → /api/fal proxy
- *   - Anything else          → Freepik fallback (geminiService.generateImage)
+ * Routing (single backend — Fal; zero stock-photo or Freepik fallbacks):
+ *   - Recraft vector models  -> SVG data URL via aiModelsService
+ *   - Reference image + a model whose capabilities allow it -> native conditioning (/edit route)
+ *   - Fal-hosted models      -> /api/fal proxy (with 1-hop failover to fal-ai/flux/schnell)
  *
  * Generation is conditioned on a GenerationContext (prompt + brand kit + style reference +
  * campaign goal + canvas size), never a bare prompt, so new inputs don't touch call sites.
@@ -19,10 +18,11 @@ import {
 } from '../config/imageModels';
 import { aiModelsService } from './aiModelsService';
 import { analyticsService } from './analyticsService';
-import * as geminiService from './geminiService';
-import { resolveHeroPhoto } from './visualAssetDirector';
 import { AspectRatio, GenerationQuality, GenerationContext, ReferenceAppliedMode, StyleReference } from '../types';
 import { log } from '../utils/log';
+
+const FAL_PRIMARY_DEFAULT_ENDPOINT = 'https://fal.run/fal-ai/flux/dev';
+const FAL_FAST_FAILOVER_ENDPOINT = 'https://fal.run/fal-ai/flux/schnell';
 
 const svgToDataUrl = (svg: string): string => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
 
@@ -192,17 +192,10 @@ export interface GenerateImageOptions {
   onReferenceApplied?: (mode: ReferenceAppliedMode) => void;
 }
 
-export function generateProceduralArtwork(prompt: string, _options: GenerateImageOptions = {}): string {
-  // Never emit placeholder geometric triangles or raw prompt debug watermarks;
-  // resolve a real high-resolution curated photograph matched to the prompt.
-  return resolveHeroPhoto('editorial', prompt).url;
-}
-
 export async function generateImageWithModel(prompt: string, options: GenerateImageOptions = {}): Promise<string> {
   const {
     modelId,
     aspectRatio = AspectRatio.SQUARE,
-    quality = 'standard',
     allowFallback = true,
     styleReference,
     onReferenceApplied,
@@ -262,10 +255,10 @@ export async function generateImageWithModel(prompt: string, options: GenerateIm
           }
         }
       } catch (e) {
-        log.warn('[imageGenService] raster->trace vector fallback failed, using procedural', e);
+        log.warn('[imageGenService] raster->trace vector fallback failed', e);
       }
     }
-    return generateProceduralArtwork(prompt, options);
+    throw new Error('Vector SVG generation failed on Fal.ai. Please retry.');
   }
 
   if (useNativeReference) {
@@ -298,34 +291,41 @@ export async function generateImageWithModel(prompt: string, options: GenerateIm
 
   onReferenceApplied?.(styleReference ? fallbackMode : 'none');
 
-  if (model?.falEndpoint) {
-    try {
-      const imageUrl = await aiModelsService.generateImageFromEndpoint(model.falEndpoint, prompt, {
-        ...buildSizePayload(model, aspectRatio, 'generate'),
-        // Models with a native alpha channel only emit RGBA when asked for PNG.
-        ...(model.capabilities.nativeTransparency ? { output_format: 'png' } : {}),
-      });
-      if (imageUrl) {
-        return imageUrl;
-      }
-      throw new Error('No image returned from model');
-    } catch (e) {
-      if (!allowFallback) {
-        throw e;
-      }
-      log.warn('[imageGenService] Model generation failed, falling back to Freepik', {
-        model: model.id,
-        error: e,
-      });
+  const primaryEndpoint = model?.falEndpoint || FAL_PRIMARY_DEFAULT_ENDPOINT;
+  try {
+    const imageUrl = await aiModelsService.generateImageFromEndpoint(primaryEndpoint, prompt, {
+      ...buildSizePayload(model, aspectRatio, 'generate'),
+      // Models with a native alpha channel only emit RGBA when asked for PNG.
+      ...(model?.capabilities.nativeTransparency ? { output_format: 'png' } : {}),
+    });
+    if (imageUrl) {
+      return imageUrl;
     }
+    throw new Error('No image returned from Fal.ai model');
+  } catch (primaryError) {
+    if (!allowFallback || primaryEndpoint === FAL_FAST_FAILOVER_ENDPOINT) {
+      throw primaryError;
+    }
+    log.warn('[imageGenService] Primary Fal model failed, retrying with fal-ai/flux/schnell', {
+      model: model?.id || 'flux-dev-default',
+      error: primaryError,
+    });
   }
 
-  // Freepik fallback leg
+  // Single fast Fal.ai failover (replaces broken Freepik leg and silent stock/SVG placeholders)
   try {
-    return await geminiService.generateImage(prompt, aspectRatio, quality);
-  } catch (e) {
-    log.warn('[imageGenService] Cloud generators unavailable, generating procedural visual artwork', e);
-    return generateProceduralArtwork(prompt, options);
+    const failoverUrl = await aiModelsService.generateImageFromEndpoint(
+      FAL_FAST_FAILOVER_ENDPOINT,
+      prompt,
+      buildSizePayload(undefined, aspectRatio, 'generate')
+    );
+    if (failoverUrl) {
+      return failoverUrl;
+    }
+    throw new Error('No image returned from Fal.ai failover');
+  } catch (failoverError) {
+    log.error('[imageGenService] Fal.ai image generation failed after failover', failoverError);
+    throw new Error('Image generation failed on Fal.ai. Please retry.');
   }
 }
 

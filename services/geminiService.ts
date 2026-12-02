@@ -581,28 +581,10 @@ export const editImage = async (
 };
 
 export const removeBackground = async (base64Image: string): Promise<string> => {
-  try {
-    return await editImage(
-      base64Image,
-      'Extract the main subject of this image and place it on a transparent background. Isolate the subject perfectly.'
-    );
-  } catch (error) {
-    log.error('Remove BG failed — trying Freepik fallback', error);
-
-    // Freepik fallback for background removal
-    if (freepikService.isConfigured()) {
-      try {
-        const result = await freepikService.removeBackground(base64Image);
-        if (result) {
-          return result;
-        }
-      } catch (fpError) {
-        log.error('Freepik BG removal fallback also failed:', fpError);
-      }
-    }
-
-    throw error;
-  }
+  return await editImage(
+    base64Image,
+    'Extract the main subject of this image and place it on a transparent background. Isolate the subject perfectly.'
+  );
 };
 
 export const rewriteTextTone = async (text: string, instruction: string): Promise<string> => {

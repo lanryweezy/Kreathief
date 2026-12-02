@@ -4,9 +4,7 @@ import { requireAuth } from './_auth';
 import { checkAndDeductCredits } from './_credits';
 import { checkRateLimitAsync } from './_rateLimit';
 
-export const config = {
-  runtime: 'edge',
-};
+export const maxDuration = 60;
 
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -15,7 +13,7 @@ const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
 
 let lastCleanup = Date.now();
 
-export default async function handler(req: Request) {
+async function handler(req: Request): Promise<Response> {
   const now = Date.now();
 
   // Periodic cleanup of expired rate limit entries to prevent memory leaks
@@ -218,4 +216,12 @@ export default async function handler(req: Request) {
       headers: { 'Content-Type': 'application/json', ...noStoreHeaders() },
     });
   }
+}
+
+export async function POST(req: Request): Promise<Response> {
+  return handler(req);
+}
+
+export async function OPTIONS(req: Request): Promise<Response> {
+  return handler(req);
 }

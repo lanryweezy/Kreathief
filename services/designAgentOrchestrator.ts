@@ -15,10 +15,9 @@
  * Output is `AgentVariant[]`, consumed unchanged by the agentSlice
  * critic / performance / applyAgentVariant stages.
  */
-import { Layer, AspectRatio } from '../types';
+import { Layer } from '../types';
 import { log } from '../utils/log';
 import { v4 as uuidv4 } from 'uuid';
-import { generateImageWithModel } from './imageGenService';
 import {
   DesignBlueprint,
   DesignBlueprintLayer,
@@ -27,7 +26,6 @@ import {
   generateDesignBlueprint,
   processDesignBlueprint,
 } from './aiDesignDirector';
-import { resolveHeroPhoto } from './visualAssetDirector';
 import { selectDiverseLayoutRecipes, compileParametricLayout } from './parametricLayoutEngine';
 import { recommendPairingForStyle } from './typographyPairingEngine';
 import { solveDesignLayers } from '../utils/designSolver';
@@ -42,7 +40,7 @@ import {
 import { runRepair } from './repairEngine';
 import { auditGeometry, GeometryAudit } from '../utils/geometryJudge';
 import { applyDesignCommand, extractProtectedRoles, planDesignCommand } from './semanticTransformation';
-import { AgentVariant, creativeAgentDraft } from './aiService';
+import { AgentVariant } from './aiService';
 import { evaluateVariantOnKDAB } from './kdabBenchmarkService';
 import { rankStylesForPrompt } from './designStyleDatabase';
 import { inspectVisualAsset, VisualAssetInspection } from './visualAssetInspector';
@@ -179,23 +177,6 @@ export function sanitizeBlueprint(raw: unknown, canvasSize: { width: number; hei
     layers,
     metadata: bp.metadata,
   };
-}
-
-/**
- * Free-plan asset policy: never fire paid image generation. Swap each
- * `generated-image` role for a curated stock hero matched to the layer's
- * prompt, and strip the prompt so processDesignBlueprint skips generation.
- */
-function substituteStockAssets(blueprint: DesignBlueprint, intent: string): void {
-  const archetype = classifyDesignIntent(intent);
-  for (const layer of blueprint.layers) {
-    if (layer.type !== 'generated-image') {
-      continue;
-    }
-    const photo = resolveHeroPhoto(archetype, layer.properties.prompt || intent);
-    layer.properties.imageUrl = photo.url;
-    layer.name = `${layer.name} — ${photo.alt}`;
-  }
 }
 
 /** Convert a processed blueprint into an AgentVariant with provenance stamped. */
@@ -879,48 +860,41 @@ export async function draftAgentVariants(
     log.info(`[AgentOrchestrator] Generated ${blueprintVariants.length} bespoke AI blueprint variants`);
   }
 
-  // Only top up from procedural frameworks if fewer than 3 AI blueprints succeeded
-  // (e.g., offline test environment or transient model timeout).
   let variants: AgentVariant[] = [...blueprintVariants];
-  if (variants.length < 3) {
-    if (variants.length === 0) {
-      options.onProgress?.('fallback', 'Blueprint planner unavailable — synthesizing AI-assisted studio layouts.');
+  if (variants.length === 0) {
+    // Retry once on the primary direction instead of silently substituting canned offline templates.
+    options.onProgress?.('planning', 'Retrying AI blueprint generation...');
+    try {
+      const retryDirection = dynamicDirections[0];
+      const retryRaw = await generateDesignBlueprint(
+        intent,
+        canvasSize.width,
+        canvasSize.height,
+        strategyContext,
+        retryDirection?.brief
+      );
+      const retrySanitized = sanitizeBlueprint(retryRaw, canvasSize);
+      if (retrySanitized) {
+        const retryProcessed = await processDesignBlueprint(retrySanitized, {
+          onProgress: (current, total, layerName) =>
+            options.onProgress?.(
+              'assets',
+              `${retryDirection?.summary || 'AI Direction'}: Rendering AI asset "${layerName}" (${current}/${total})...`,
+              current,
+              total
+            ),
+        });
+        variants = [
+          blueprintToVariant(retrySanitized, retryProcessed.layers, retryProcessed.generatedAssets, intent, canvasSize),
+        ];
+      }
+    } catch (retryErr) {
+      log.error('[AgentOrchestrator] AI blueprint retry failed', retryErr);
     }
-    const procedural = await creativeAgentDraft(intent, canvasSize, 3, strategy, undefined, options.variationSeed);
-    const needed = 3 - variants.length;
-    const filler = procedural.slice(0, needed).map((v) => ({ ...v }));
+  }
 
-    // Generate live AI images for any procedural fallback variants using the
-    // AI-decided creative direction image prompts so every variant reflects
-    // the bespoke direction rather than static stock selection.
-    const aspectRatio: AspectRatio =
-      canvasSize.width > canvasSize.height
-        ? AspectRatio.LANDSCAPE
-        : canvasSize.width === canvasSize.height
-          ? AspectRatio.SQUARE
-          : AspectRatio.PORTRAIT;
-
-    await Promise.allSettled(
-      filler.map(async (variant, idx) => {
-        const hasImageLayer = variant.layers.some((l) => l.type === 'image');
-        if (!hasImageLayer) {
-          return;
-        }
-        try {
-          const directionForVariant = dynamicDirections[idx % dynamicDirections.length];
-          const generatedUrl = await generateImageWithModel(directionForVariant.imagePrompt, { aspectRatio });
-          if (generatedUrl) {
-            variant.layers = variant.layers.map((l) =>
-              l.type === 'image' ? ({ ...l, src: generatedUrl } as Layer) : l
-            );
-          }
-        } catch (genErr) {
-          log.warn(`[AgentOrchestrator] Live image variation ${idx + 1} skipped`, String(genErr));
-        }
-      })
-    );
-
-    variants = [...variants, ...filler];
+  if (variants.length === 0) {
+    throw new Error('AI design generation is temporarily unavailable. Please retry in a moment.');
   }
 
   await polishAll(variants, intent, canvasSize, options);
