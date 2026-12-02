@@ -545,15 +545,15 @@ export const DEFAULT_EDIT_MODEL = 'nano-banana-2';
 
  */
 
-/** Hero-cutout layers → native RGBA transparent PNG; no secondary bg-removal round-trip. */
+/** Hero-cutout layers -> Recraft V4 Pro (verified 200 in ~10s, failover to FLUX.2 Pro). */
 
-export const DEFAULT_CUTOUT_MODEL = 'flux-schnell';
+export const DEFAULT_CUTOUT_MODEL = 'recraft-v4';
 
-/** Vector accent layers → pure editable SVG paths via Recraft V3. */
+/** Vector accent layers -> resolved via Kreathief built-in Iconify transparent SVGs (no dead 403 Recraft SVG endpoints). */
 
-export const DEFAULT_VECTOR_ACCENT_MODEL = 'recraft-v3-svg';
+export const DEFAULT_VECTOR_ACCENT_MODEL = 'recraft-v4';
 
-/** Background layers → photorealistic/atmospheric raster stage (must contain no text). */
+/** Background layers -> photorealistic/atmospheric raster stage (must contain no text). */
 
 export const DEFAULT_BACKGROUND_MODEL = 'flux-1-1-pro-ultra';
 

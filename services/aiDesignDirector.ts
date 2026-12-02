@@ -22,6 +22,7 @@ import {
 import { vectorTracer } from './vectorTracer';
 import { aiModelsService } from './aiModelsService';
 import { inspectVisualAsset } from './visualAssetInspector';
+import { resolveContextualIconUrl, fetchIconifyInlineDataUrl } from './iconifyService';
 import { fitAndMeasureTypographyLayers, recomposeLayersAroundAsset } from './typographyFittingEngine';
 import { ARTBOARD_SCHEMA } from './aiDirector/directorSchemas';
 
@@ -2785,7 +2786,7 @@ Return ONLY valid JSON, no markdown, no explanation:
 }`;
 
     const response = await callBackendGeminiAPI({
-      modelName: 'gemini-2.5-flash',
+      modelName: 'anthropic/claude-sonnet-5.5',
       systemInstruction,
       contents: [
         {
@@ -3000,6 +3001,9 @@ HARD RULES:
 8. Typography hierarchy MUST have extreme scale contrast (8x–14x ratio between masthead and corner micro-anchors) — vary font size, weight (pair 800-900 with 300-400 or italic), color, and tracking.
 9. zIndex ordering & Editorial Depth Sandwich: background(1) -> subtle texture/motif/watermark overlay(2, opacity 0.12-0.25) -> background vector/3D accents(3) -> oversized display masthead behind subject(4, 150-280px) -> transparent hero-cutout(6) -> foreground overlapping title/micro-copy with hairline 1px rules(8-10) -> foreground accents/stickers/badges(11) -> cta(13+).
 10. Intentional editorial overlap + asymmetric breathing room: tuck mastheads behind the hero subject's crown/hair, overlap titles cleanly across dark garment silhouettes, anchor micro-copy to corners with 1px horizontal rules, and NEVER clutter the center with generic rounded-rect cards unless UI/SaaS is requested.
+11. VERBATIM COPY LOCK (CRITICAL): Every brand name, product name, discount percentage (e.g. "45% OFF"), price (e.g. "N95,000"), date, venue, URL, and CTA supplied in the user brief MUST appear VERBATIM in the text layers. NEVER substitute generic filler CTAs ("CLAIM ACCESS", "DISCOVER MORE", "RESERVE PIECE", "EXPLORE EDITION") when the user provided a real CTA (e.g. "Shop Now on Konga.com", "Order Now").
+12. HERO SUBJECT GUARANTEE: Whenever the brief names a physical subject (cars, laptops, wig & gown, burger, person, bottle), ALWAYS include a prominent "hero-cutout" layer at zIndex 6+ sized at least 42% of the canvas width/height, NEVER occluded by opaque shapes or solid background cards.
+13. BADGE & ICON CLEARANCE: Place any small "vector-accent" badge or emblem in a clean corner or above the eyebrow — NEVER on top of headline or subheadline text.
 
 CANVAS SIZE REFERENCE:
 - Social post (square): 1080x1080
@@ -3059,7 +3063,7 @@ ${PARAMETRIC_LAYOUT_GRAMMAR_PROMPT}`;
 
   try {
     const response = await callBackendGeminiAPI({
-      modelName: 'gemini-2.5-flash',
+      modelName: 'anthropic/claude-sonnet-5.5',
       systemInstruction,
       contents: [{ role: 'user', parts: [{ text: userMessage }] }],
       generationConfig: {
@@ -3314,35 +3318,24 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
       return '';
     }
 
-    // ── Vector Accent: Recraft V3 → native SVG paths ──────────────────────
+    // ── Vector Accent: Instant transparent Iconify SVG (zero 403 Fal calls, zero white boxes) ──
     if (layer.role === 'vector-accent') {
-      log.info(`[AssetRouter] vector-accent → Recraft V3 SVG`, { name: layer.name });
-      const vectorPrompt = `${prompt} — flat minimalist vector style, clean geometric shapes, single-weight lines, no background, transparent background, suitable for SVG export.`;
+      log.info(`[AssetRouter] vector-accent -> Kreathief Iconify SVG`, { name: layer.name });
       try {
-        const svgUrl = await generateImageWithModel(vectorPrompt, {
-          modelId: DEFAULT_VECTOR_ACCENT_MODEL,
-          aspectRatio,
-        });
-        if (svgUrl) {
+        const archetype = classifyDesignIntent(prompt);
+        const accentHex = typeof props.color === 'string' && props.color.startsWith('#') ? props.color : '#facc15';
+        const iconUrl = resolveContextualIconUrl(`${layer.name || ''} ${prompt}`, archetype, accentHex);
+        const match = iconUrl.match(/api\.iconify\.design\/([^/]+)\/([^.?]+)\.svg/i);
+        const resolvedSvg = match
+          ? await fetchIconifyInlineDataUrl(decodeURIComponent(match[1]), decodeURIComponent(match[2]), accentHex)
+          : iconUrl;
+        if (resolvedSvg) {
           ASSET_ROLE_TELEMETRY['vector-accent'].successes++;
-          ASSET_PROMPT_CACHE.set(cacheKey, svgUrl);
-          return svgUrl;
+          ASSET_PROMPT_CACHE.set(cacheKey, resolvedSvg);
+          return resolvedSvg;
         }
       } catch (e) {
-        log.warn('[AssetRouter] Recraft SVG failed, falling back to simplified icon prompt', e);
-        ASSET_ROLE_TELEMETRY['vector-accent'].fallbacks++;
-        try {
-          const cleanIconUrl = await generateImageWithModel(
-            `${prompt.slice(0, 100)} — flat vector icon, isolated on white`,
-            {
-              aspectRatio,
-            }
-          );
-          if (cleanIconUrl) {
-            ASSET_PROMPT_CACHE.set(cacheKey, cleanIconUrl);
-            return cleanIconUrl;
-          }
-        } catch {}
+        log.warn('[AssetRouter] Iconify vector-accent resolution failed', e);
       }
       ASSET_ROLE_TELEMETRY['vector-accent'].failures++;
       return '';

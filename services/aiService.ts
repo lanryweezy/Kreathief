@@ -359,7 +359,7 @@ Return copy for 3 distinct variations:
 CRITICAL RULE: The subtitle MUST NEVER equal or repeat the headline. Do NOT use emojis. Return ONLY JSON array of 3 objects with these keys.${variationDirective}`;
 
     const data = await callBackendGeminiAPI({
-      modelName: 'gemini-2.5-flash',
+      modelName: 'anthropic/claude-haiku-5.5',
       systemInstruction: copyPrompt,
       generationConfig: {
         responseMimeType: 'application/json',
@@ -514,7 +514,7 @@ export async function creativeAgentRefine(
   };
 
   const data = await callBackendGeminiAPI({
-    modelName: 'gemini-2.5-flash',
+    modelName: 'anthropic/claude-haiku-5.5',
     systemInstruction: `You are a Senior Design Refinement Engine. You are given TARGET layers (to be improved) and CONTEXT layers (to be respected). Based on the user's intent, generate ${variantCount} improved versions of the TARGET layers. Canvas size is ${canvasSize.width}x${canvasSize.height}.
 Rules: Only return modified TARGET layers. Align visually with CONTEXT layers. You can change positions, colors, text, sizes.`,
     generationConfig: {
@@ -610,7 +610,7 @@ export async function criticAgentReview(variants: AgentVariant[]): Promise<Agent
 
   try {
     const data = await callBackendGeminiAPI({
-      modelName: 'google/gemini-3.5-flash-lite',
+      modelName: 'anthropic/claude-haiku-5.5',
       systemInstruction: `You are a strict QA Design Critic. Audit the design variants for alignment constraints, spacing overlaps, and contrast rules. Fix coordinates, widths, or colors directly. Provide a "criticFeedback" array explaining fixes. Return identical schema with improved values.`,
       generationConfig: {
         responseMimeType: 'application/json',
@@ -671,7 +671,7 @@ export async function performanceAgentScore(variants: AgentVariant[]): Promise<A
 
   try {
     const data = await callBackendGeminiAPI({
-      modelName: 'google/gemini-3.5-flash-lite',
+      modelName: 'anthropic/claude-haiku-5.5',
       systemInstruction: `You are a Growth Marketing AI. Analyze design variants on reading flow, CTA visibility, whitespace usage, and emotional impact. Assign a score 0-100 with reasoning. Return [{ id, score, reasoning }].`,
       generationConfig: {
         responseMimeType: 'application/json',
@@ -982,7 +982,7 @@ export async function researchAgentStrategy(intent: string, brandKit?: any): Pro
       .join('\n');
 
     const data = await callBackendGeminiAPI({
-      modelName: 'google/gemini-3.8-flash',
+      modelName: 'anthropic/claude-sonnet-5.5',
       systemInstruction: `You are a World-Class Creative Strategist and Executive Art Director (ex Pentagram / Wieden+Kennedy / Collins).
 Your job is NOT to pick from a rigid 3-template menu. Instead, deeply analyze the user's prompt to understand WHAT THE USER TRULY WANTS TO SEE — emotionally, culturally, compositionally, and visually.
 

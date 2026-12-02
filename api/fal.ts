@@ -1,11 +1,11 @@
-import { log } from '../utils/log';
-import { cacheHeaders, noStoreHeaders } from '../utils/cacheHeaders';
-import { requireAuth } from './_auth';
-import { checkAndDeductCredits, getEndpointCreditCost } from './_credits';
-import { checkRateLimitAsync } from './_rateLimit';
+import { noStoreHeaders } from '../utils/cacheHeaders.js';
+import { requireAuth } from './_auth.js';
+import { checkAndDeductCredits, getEndpointCreditCost } from './_credits.js';
+import { checkRateLimitAsync } from './_rateLimit.js';
 
 export const config = {
-  runtime: 'edge',
+  runtime: 'nodejs',
+  maxDuration: 60,
 };
 
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
@@ -15,15 +15,19 @@ const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
 
 let lastCleanup = Date.now();
 
-export default async function handler(req: Request) {
-  const origin = process.env.VITE_FRONTEND_URL;
+function applyHeaders(res: any, headers: Record<string, string>) {
+  for (const [k, v] of Object.entries(headers)) {
+    res.setHeader(k, v);
+  }
+}
+
+export default async function handler(req: any, res: any) {
+  const origin = process.env.VITE_FRONTEND_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
   if (!origin) {
-    return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500 });
+    return res.status(500).json({ error: 'Server misconfigured' });
   }
 
   const now = Date.now();
-
-  // Periodic cleanup of expired rate limit entries to prevent memory leaks
   if (now - lastCleanup > CLEANUP_INTERVAL_MS) {
     for (const [ip, state] of rateLimitMap.entries()) {
       if (now > state.resetTime) {
@@ -33,15 +37,12 @@ export default async function handler(req: Request) {
     lastCleanup = now;
   }
 
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+
   if (req.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 200,
-      headers: {
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      },
-    });
+    return res.status(200).end();
   }
 
   let authUser: { id: string; email?: string; role?: string };
@@ -49,61 +50,37 @@ export default async function handler(req: Request) {
     authUser = await requireAuth(req);
   } catch (error) {
     if (error instanceof Response) {
-      return error;
+      const text = await error.text();
+      res.setHeader('Content-Type', error.headers.get('Content-Type') || 'application/json');
+      return res.status(error.status).send(text);
     }
-    return new Response(JSON.stringify({ error: 'Internal server error' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 
   if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
-        ...noStoreHeaders(),
-      },
-    });
+    applyHeaders(res, noStoreHeaders());
+    return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const clientIp = req.headers.get('x-forwarded-for') || 'unknown';
+  const forwardedFor = req.headers?.['x-forwarded-for'];
+  const clientIp = (Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor) || 'unknown';
   const rateLimitKey = `fal:${authUser?.id || clientIp}`;
   if (!(await checkRateLimitAsync(rateLimitKey, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
-    return new Response(JSON.stringify({ error: 'Too many requests' }), {
-      status: 429,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
-      },
-    });
+    return res.status(429).json({ error: 'Too many requests' });
   }
 
   let payload: any = {};
   try {
-    payload = await req.json();
-  } catch (err) {
-    return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
-      status: 400,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
-      },
-    });
+    payload = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+  } catch {
+    return res.status(400).json({ error: 'Invalid JSON body' });
   }
 
   const { endpoint, body, mode, queueModel, requestId } = payload;
   const apiKey = process.env.FAL_KEY;
 
   if (!apiKey) {
-    return new Response(JSON.stringify({ error: 'FAL API key not configured on server' }), {
-      status: 500,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
-      },
-    });
+    return res.status(500).json({ error: 'FAL API key not configured on server' });
   }
 
   // Async Queue API for long-running video generation jobs (Kling, Luma, MiniMax, Wan)
@@ -117,30 +94,21 @@ export default async function handler(req: Request) {
 
   if (mode === 'queue_submit' || mode === 'queue_status' || mode === 'queue_result') {
     if (!queueModel || !allowedQueueModels.includes(queueModel)) {
-      return new Response(JSON.stringify({ error: 'Queue model not allowed' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin },
-      });
+      return res.status(403).json({ error: 'Queue model not allowed' });
     }
 
     if (mode === 'queue_submit') {
       const creditCheck = await checkAndDeductCredits(authUser?.id, 5);
       if (!creditCheck.allowed) {
-        return new Response(
-          JSON.stringify({
-            error: 'Insufficient AI credits for video generation (5 credits required).',
-            remaining: creditCheck.remaining ?? 0,
-          }),
-          {
-            status: 402,
-            headers: {
-              'Content-Type': 'application/json',
-              'Access-Control-Allow-Origin': origin,
-              'X-Credits-Remaining': String(creditCheck.remaining ?? 0),
-              ...noStoreHeaders(),
-            },
-          }
-        );
+        applyHeaders(res, {
+          'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+          'X-Credits-Remaining': String(creditCheck.remaining ?? 0),
+          ...noStoreHeaders(),
+        });
+        return res.status(402).json({
+          error: 'Insufficient AI credits for video generation (5 credits required).',
+          remaining: creditCheck.remaining ?? 0,
+        });
       }
 
       const safeQueueBody: Record<string, unknown> = {};
@@ -162,22 +130,15 @@ export default async function handler(req: Request) {
       });
 
       const submitData = await submitRes.json().catch(() => ({}));
-      return new Response(JSON.stringify(submitData), {
-        status: submitRes.ok ? 200 : submitRes.status,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': origin,
-          ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
-          ...noStoreHeaders(),
-        },
+      applyHeaders(res, {
+        ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
+        ...noStoreHeaders(),
       });
+      return res.status(submitRes.ok ? 200 : submitRes.status).json(submitData);
     }
 
     if (typeof requestId !== 'string' || !/^[a-zA-Z0-9_-]{8,80}$/.test(requestId)) {
-      return new Response(JSON.stringify({ error: 'Invalid requestId' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin },
-      });
+      return res.status(400).json({ error: 'Invalid requestId' });
     }
 
     const queueUrl =
@@ -190,14 +151,8 @@ export default async function handler(req: Request) {
       headers: { Authorization: `Key ${apiKey}`, Accept: 'application/json' },
     });
     const pollData = await pollRes.json().catch(() => ({}));
-    return new Response(JSON.stringify(pollData), {
-      status: pollRes.ok ? 200 : pollRes.status,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
-        ...noStoreHeaders(),
-      },
-    });
+    applyHeaders(res, noStoreHeaders());
+    return res.status(pollRes.ok ? 200 : pollRes.status).json(pollData);
   }
 
   const allowedEndpoints = [
@@ -223,11 +178,8 @@ export default async function handler(req: Request) {
     'https://fal.run/fal-ai/nano-banana-2-1/edit',
     'https://fal.run/fal-ai/nano-banana-pro',
     'https://fal.run/fal-ai/nano-banana-pro/edit',
-    // Chinese models
+    // Seedream / Qwen / Ideogram (dead 403 seedream v5.5 & v5/flash pruned)
     'https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image',
-    'https://fal.run/fal-ai/bytedance/seedream/v5/flash/text-to-image',
-    'https://fal.run/fal-ai/bytedance/seedream/v5.5/text-to-image',
-    'https://fal.run/fal-ai/bytedance/seedream/v5.5/edit',
     'https://fal.run/fal-ai/bytedance/seedream/v4.5/text-to-image',
     'https://fal.run/fal-ai/bytedance/seedream/v4.5/edit',
     'https://fal.run/fal-ai/qwen-image',
@@ -236,7 +188,6 @@ export default async function handler(req: Request) {
     'https://fal.run/fal-ai/qwen-image-2-1/edit',
     'https://fal.run/fal-ai/qwen-image-layered',
     'https://fal.run/fal-ai/ideogram/v3',
-
     'https://fal.run/fal-ai/ideogram/v4',
     // OpenAI & Luma
     'https://fal.run/fal-ai/gpt-image-2',
@@ -245,12 +196,9 @@ export default async function handler(req: Request) {
     'https://fal.run/fal-ai/gpt-image-2-6-sunburst/edit',
     'https://fal.run/fal-ai/gpt-image-2-6-flare',
     'https://fal.run/fal-ai/luma/photon',
-    // Recraft
+    // Recraft (verified active raster endpoints; dead 403 SVG endpoints pruned)
     'https://fal.run/fal-ai/recraft/vectorize',
-    'https://fal.run/fal-ai/recraft-v3/vector',
-    'https://fal.run/fal-ai/recraft-v3/text-to-svg',
     'https://fal.run/fal-ai/recraft/v4/pro/text-to-image',
-    'https://fal.run/fal-ai/recraft/v4.1/vector',
     'https://fal.run/fal-ai/recraft/v4.1/pro/text-to-image',
     // Bria, SAM & utilities
     'https://fal.run/fal-ai/bria/background/remove',
@@ -267,56 +215,37 @@ export default async function handler(req: Request) {
   ];
 
   if (!allowedEndpoints.includes(endpoint)) {
-    return new Response(JSON.stringify({ error: 'Endpoint not allowed' }), {
-      status: 403,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
-      },
-    });
+    return res.status(403).json({ error: 'Endpoint not allowed' });
   }
 
   const creditCheck = await checkAndDeductCredits(authUser?.id, getEndpointCreditCost(endpoint));
   if (!creditCheck.allowed) {
-    return new Response(
-      JSON.stringify({
-        error: 'Insufficient AI generation credits. Please upgrade your plan or purchase a credit pack.',
-        remaining: creditCheck.remaining ?? 0,
-      }),
-      {
-        status: 402,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': origin,
-          'X-Credits-Remaining': String(creditCheck.remaining ?? 0),
-          ...noStoreHeaders(),
-        },
-      }
-    );
+    applyHeaders(res, {
+      'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+      'X-Credits-Remaining': String(creditCheck.remaining ?? 0),
+      ...noStoreHeaders(),
+    });
+    return res.status(402).json({
+      error: 'Insufficient AI generation credits. Please upgrade your plan or purchase a credit pack.',
+      remaining: creditCheck.remaining ?? 0,
+    });
   }
 
   try {
-    // Validate body — only allow safe fields to prevent SSRF via webhook_url
     const safeBody: any = {};
     if (body && typeof body === 'object') {
       const allowedFields = [
         'prompt',
         'image_url',
-        // Array form required by the /edit routes (nano-banana, seedream). Media input
-        // only — the allowlist exists to block webhook_url-style SSRF vectors, not images.
         'image_urls',
         'mask_url',
         'image',
         'image_size',
-        // Sizing vocabulary of the Nano Banana family, which ignores image_size
-        // (see ImageGenModel.sizeField). Stripping these would silently discard the
-        // user's chosen aspect ratio.
         'aspect_ratio',
         'resolution',
         'num_images',
         'guidance_scale',
         'num_inference_steps',
-        // How far an image-to-image result may drift from the reference.
         'strength',
         'width',
         'height',
@@ -328,9 +257,7 @@ export default async function handler(req: Request) {
         'creativity',
         'resemblance',
         'detail',
-        // Qwen-Image-2.1 transparent output format flag ("png" → RGBA channel active)
         'output_format',
-        // Qwen-Image-Layered multi-layer RGBA decomposition count (3-8 layers)
         'num_layers',
       ];
 
@@ -348,7 +275,7 @@ export default async function handler(req: Request) {
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60_000);
+    const timeout = setTimeout(() => controller.abort(), 58_000);
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
@@ -362,54 +289,30 @@ export default async function handler(req: Request) {
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
-      // An upstream 4xx means our request shape was wrong for this model (typically the
-      // wrong image field name), not an outage. Collapsing it into a 500 hid the reason and
-      // made the client retry an error that can never succeed, so the status and Fal's
-      // validation message are forwarded. Fal echoes back request-schema details only —
-      // the API key is server-side and never appears in its response body.
       const isClientError = response.status >= 400 && response.status < 500;
-      log.warn('Fal.ai rejected request', {
+      console.warn('[Fal API] Rejected request', {
         endpoint,
         status: response.status,
         fields: Object.keys(safeBody).sort(),
         detail: errText.slice(0, 500),
       });
 
-      return new Response(
-        JSON.stringify({
-          error: `Fal.ai API ${response.status}`,
-          detail: errText.slice(0, 500),
-        }),
-        {
-          status: isClientError ? response.status : 502,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': origin,
-            ...noStoreHeaders(),
-          },
-        }
-      );
+      applyHeaders(res, noStoreHeaders());
+      return res.status(isClientError ? response.status : 502).json({
+        error: `Fal.ai API ${response.status}`,
+        detail: errText.slice(0, 500),
+      });
     }
-    const data = await response.json();
 
-    return new Response(JSON.stringify(data), {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Expose-Headers': 'X-Credits-Remaining',
-        ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
-        ...noStoreHeaders(),
-      },
+    const data = await response.json();
+    applyHeaders(res, {
+      'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+      ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
+      ...noStoreHeaders(),
     });
+    return res.status(200).json(data);
   } catch (error: any) {
-    log.error('API Route Error', error, { endpoint: payload?.endpoint });
-    return new Response(JSON.stringify({ error: 'Internal server error' }), {
-      status: 500,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
-      },
-    });
+    console.error('[Fal API] Route Error', error, { endpoint: payload?.endpoint });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }

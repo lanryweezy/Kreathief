@@ -43,9 +43,9 @@ export const geminiSchemaToJsonSchema = (schema: any): any => {
 export type ReasoningModelRole = 'planning' | 'creative_chat' | 'fast_routing' | 'vision_critic';
 
 export const REASONING_MODEL_PORTFOLIO: Record<ReasoningModelRole, string> = {
-  planning: 'google/gemini-4-hydrogen',
-  creative_chat: 'google/gemini-3.8-flash',
-  fast_routing: 'google/gemini-3.5-flash-lite',
+  planning: 'anthropic/claude-sonnet-5.5',
+  creative_chat: 'anthropic/claude-haiku-5.5',
+  fast_routing: 'anthropic/claude-haiku-5.5',
   vision_critic: 'google/gemini-3.5-flash-lite',
 };
 
@@ -53,7 +53,7 @@ export const selectReasoningModelForRole = (role: ReasoningModelRole, preferredM
   if (preferredModel && preferredModel.trim().length > 0) {
     return preferredModel.trim();
   }
-  return REASONING_MODEL_PORTFOLIO[role] || 'google/gemini-3.8-flash';
+  return REASONING_MODEL_PORTFOLIO[role] || 'anthropic/claude-sonnet-5.5';
 };
 
 export const buildOpenRouterPayload = (payload: any) => {

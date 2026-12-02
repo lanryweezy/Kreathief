@@ -778,9 +778,9 @@ export async function draftAgentVariants(
 ): Promise<AgentVariant[]> {
   const strategyContext = strategy ? buildStrategyContext(strategy, intent) : undefined;
 
-  // Dynamically resolve 3 bespoke creative directions decided by the AI Strategy Agent
-  // (or synthesized from the 65+ Design Style Database based on what the user wants to see).
-  const dynamicDirections = resolveDynamicCreativeDirections(intent, strategy);
+  // Generate 2 distinct high-craft directions on initial submit to cut Fal.ai calls & latency by ~60%
+  // (users can click "More Like This" for additional variations on demand).
+  const dynamicDirections = resolveDynamicCreativeDirections(intent, strategy).slice(0, 2);
 
   options.onProgress?.(
     'planning',

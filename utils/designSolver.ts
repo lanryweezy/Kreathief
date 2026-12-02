@@ -27,13 +27,23 @@ const CONTRAST_TARGET = 4.5; // WCAG AA for body text
 // ─── Color math ──────────────────────────────────────────────────────────────
 
 function parseColor(color?: string): { r: number; g: number; b: number } | null {
-  if (!color || typeof color !== 'string') return null;
+  if (!color || typeof color !== 'string') {
+    return null;
+  }
   const c = color.trim().toLowerCase();
-  if (c === 'transparent' || c === 'none') return null;
+  if (c === 'transparent' || c === 'none') {
+    return null;
+  }
   const hex = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
   if (hex) {
     const s = hex[1];
-    const full = s.length === 3 ? s.split('').map((ch) => ch + ch).join('') : s;
+    const full =
+      s.length === 3
+        ? s
+            .split('')
+            .map((ch) => ch + ch)
+            .join('')
+        : s;
     return {
       r: parseInt(full.slice(0, 2), 16),
       g: parseInt(full.slice(2, 4), 16),
@@ -63,59 +73,71 @@ function contrastRatio(a: { r: number; g: number; b: number }, b: { r: number; g
 
 /** Midpoint stop color of a gradient, used as its effective backdrop color. */
 function gradientMidColor(grad?: Gradient): string | undefined {
-  if (!grad || !Array.isArray(grad.colors) || grad.colors.length === 0) return undefined;
+  if (!grad || !Array.isArray(grad.colors) || grad.colors.length === 0) {
+    return undefined;
+  }
   const sorted = [...grad.colors].sort((x, y) => x.position - y.position);
   return sorted[Math.floor((sorted.length - 1) / 2)]?.color;
 }
 
 function layerBaseColor(layer: Layer): string | undefined {
   const anyLayer = layer as any;
-  if (anyLayer.gradient) return gradientMidColor(anyLayer.gradient);
-  if (anyLayer.backgroundGradient) return gradientMidColor(anyLayer.backgroundGradient);
-  if (typeof anyLayer.fill === 'string') return anyLayer.fill;
-  if (typeof anyLayer.color === 'string' && layer.type !== 'text') return anyLayer.color;
-  if (typeof anyLayer.backgroundColor === 'string') return anyLayer.backgroundColor;
+  if (anyLayer.gradient) {
+    return gradientMidColor(anyLayer.gradient);
+  }
+  if (anyLayer.backgroundGradient) {
+    return gradientMidColor(anyLayer.backgroundGradient);
+  }
+  if (typeof anyLayer.fill === 'string') {
+    return anyLayer.fill;
+  }
+  if (typeof anyLayer.color === 'string' && layer.type !== 'text') {
+    return anyLayer.color;
+  }
+  if (typeof anyLayer.backgroundColor === 'string') {
+    return anyLayer.backgroundColor;
+  }
   return undefined;
 }
 
-const isShape = (t: string) =>
-  !['text', 'image', 'adjustment', 'group'].includes(t);
+const isShape = (t: string) => !['text', 'image', 'adjustment', 'group'].includes(t);
 
 /**
  * Find the effective backdrop for a layer: the color of the nearest
  * lower-z layer that covers the target's center point; falls back to the
  * canvas background color.
  */
-function findBackdropColor(
-  ordered: Layer[],
-  index: number,
-  canvasBg: string
-): { r: number; g: number; b: number } {
+function findBackdropColor(ordered: Layer[], index: number, canvasBg: string): { r: number; g: number; b: number } {
   const target = ordered[index];
   const cx = target.x + target.width / 2;
   const cy = target.y + target.height / 2;
 
   for (let i = index - 1; i >= 0; i--) {
     const cand = ordered[i];
-    if (cand.visible === false) continue;
-    if (!isShape(cand.type)) continue;
+    if (cand.visible === false) {
+      continue;
+    }
+    if (!isShape(cand.type)) {
+      continue;
+    }
     if (cx >= cand.x && cx <= cand.x + cand.width && cy >= cand.y && cy <= cand.y + cand.height) {
       const parsed = parseColor(layerBaseColor(cand));
-      if (parsed) return parsed;
+      if (parsed) {
+        return parsed;
+      }
     }
   }
   return parseColor(canvasBg) || { r: 255, g: 255, b: 255 };
 }
 
-function bestTextColor(
-  backdrop: { r: number; g: number; b: number },
-  candidates: string[]
-): string | null {
+function bestTextColor(backdrop: { r: number; g: number; b: number }, candidates: string[]): string | null {
   let best: string | null = null;
   let bestRatio = 0;
   for (const cand of candidates) {
     const parsed = parseColor(cand);
-    if (!parsed) continue;
+    if (!parsed) {
+      continue;
+    }
     const ratio = contrastRatio(parsed, backdrop);
     if (ratio > bestRatio) {
       bestRatio = ratio;
@@ -186,6 +208,69 @@ export function solveDesignLayers(
       }
     }
   });
+
+  // 4. Hard badge/icon vs headline collision guard: never allow a small vector-accent
+  // or badge layer to cover primary headline/subheadline text.
+  const textBoxes = layers.filter(
+    (l) => l.type === 'text' && typeof (l as any).fontSize === 'number' && (l as any).fontSize >= 28
+  );
+  const SAFE_MARGIN = 32;
+  for (const layer of layers) {
+    const anyLayer = layer as any;
+    const role = String(anyLayer.aiProvenance?.role || anyLayer.name || '').toLowerCase();
+    const isSmallBadgeOrIcon =
+      layer.type !== 'text' &&
+      anyLayer.width <= W * 0.24 &&
+      anyLayer.height <= H * 0.24 &&
+      (role.includes('vector') ||
+        role.includes('badge') ||
+        role.includes('icon') ||
+        role.includes('crest') ||
+        role.includes('seal') ||
+        role.includes('emblem'));
+    if (!isSmallBadgeOrIcon) {
+      continue;
+    }
+
+    const overlapsHeadline = textBoxes.some((t) => {
+      const tb = t as any;
+      return (
+        anyLayer.x < tb.x + tb.width &&
+        anyLayer.x + anyLayer.width > tb.x &&
+        anyLayer.y < tb.y + tb.height &&
+        anyLayer.y + anyLayer.height > tb.y
+      );
+    });
+
+    if (overlapsHeadline) {
+      const candidates = [
+        { x: W - anyLayer.width - SAFE_MARGIN, y: SAFE_MARGIN },
+        { x: SAFE_MARGIN, y: SAFE_MARGIN },
+        { x: W - anyLayer.width - SAFE_MARGIN, y: H - anyLayer.height - SAFE_MARGIN },
+        { x: SAFE_MARGIN, y: H - anyLayer.height - SAFE_MARGIN },
+      ];
+      const clearSpot =
+        candidates.find(
+          (pos) =>
+            !textBoxes.some((t) => {
+              const tb = t as any;
+              return (
+                pos.x < tb.x + tb.width &&
+                pos.x + anyLayer.width > tb.x &&
+                pos.y < tb.y + tb.height &&
+                pos.y + anyLayer.height > tb.y
+              );
+            })
+        ) || candidates[0];
+
+      anyLayer.x = Math.max(0, Math.min(clearSpot.x, W - anyLayer.width));
+      anyLayer.y = Math.max(0, Math.min(clearSpot.y, H - anyLayer.height));
+      fixes.push({
+        layerId: layer.id,
+        message: `${layer.name || 'Badge'} moved to clear safe corner to prevent headline overlap`,
+      });
+    }
+  }
 
   return { layers, fixes };
 }

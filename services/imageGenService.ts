@@ -21,8 +21,8 @@ import { analyticsService } from './analyticsService';
 import { AspectRatio, GenerationQuality, GenerationContext, ReferenceAppliedMode, StyleReference } from '../types';
 import { log } from '../utils/log';
 
-const FAL_PRIMARY_DEFAULT_ENDPOINT = 'https://fal.run/fal-ai/flux/dev';
-const FAL_FAST_FAILOVER_ENDPOINT = 'https://fal.run/fal-ai/flux/schnell';
+const FAL_PRIMARY_DEFAULT_ENDPOINT = 'https://fal.run/fal-ai/recraft/v4/pro/text-to-image';
+const FAL_FAST_FAILOVER_ENDPOINT = 'https://fal.run/fal-ai/flux-2-pro';
 
 const svgToDataUrl = (svg: string): string => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
 
