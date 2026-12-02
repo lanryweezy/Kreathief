@@ -4,7 +4,10 @@ import { requireAuth } from './_auth';
 import { checkAndDeductCredits } from './_credits';
 import { checkRateLimitAsync } from './_rateLimit';
 
-export const maxDuration = 60;
+export const config = {
+  runtime: 'nodejs',
+  maxDuration: 60,
+};
 
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -13,10 +16,15 @@ const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
 
 let lastCleanup = Date.now();
 
-async function handler(req: Request): Promise<Response> {
+function applyHeaders(res: any, headers: Record<string, string>) {
+  for (const [k, v] of Object.entries(headers)) {
+    res.setHeader(k, v);
+  }
+}
+
+export default async function handler(req: any, res: any) {
   const now = Date.now();
 
-  // Periodic cleanup of expired rate limit entries to prevent memory leaks
   if (now - lastCleanup > CLEANUP_INTERVAL_MS) {
     for (const [ip, state] of rateLimitMap.entries()) {
       if (now > state.resetTime) {
@@ -26,21 +34,17 @@ async function handler(req: Request): Promise<Response> {
     lastCleanup = now;
   }
 
-  // Properly secure CORS: Require VITE_FRONTEND_URL in production, fallback to VERCEL_URL. Never echo origin header blindly.
   const origin = process.env.VITE_FRONTEND_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
   if (!origin) {
-    return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500 });
+    return res.status(500).json({ error: 'Server misconfigured' });
   }
 
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+
   if (req.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 200,
-      headers: {
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      },
-    });
+    return res.status(200).end();
   }
 
   let authUser: { id: string; email?: string; role?: string };
@@ -48,60 +52,48 @@ async function handler(req: Request): Promise<Response> {
     authUser = await requireAuth(req);
   } catch (error) {
     if (error instanceof Response) {
-      return error;
+      const text = await error.text();
+      res.setHeader('Content-Type', error.headers.get('Content-Type') || 'application/json');
+      return res.status(error.status).send(text);
     }
-    return new Response(JSON.stringify({ error: 'Internal server error' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 
   if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { 'Content-Type': 'application/json', ...noStoreHeaders() },
-    });
+    applyHeaders(res, noStoreHeaders());
+    return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const clientIp = req.headers.get('x-forwarded-for') || 'unknown';
+  const forwardedFor = req.headers?.['x-forwarded-for'];
+  const clientIp = (Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor) || 'unknown';
   const rateLimitKey = `openrouter:${authUser?.id || clientIp}`;
 
   if (!(await checkRateLimitAsync(rateLimitKey, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
-    return new Response(JSON.stringify({ error: 'Rate limit exceeded. Try again later.' }), {
-      status: 429,
-      headers: { 'Content-Type': 'application/json', ...noStoreHeaders() },
-    });
+    applyHeaders(res, noStoreHeaders());
+    return res.status(429).json({ error: 'Rate limit exceeded. Try again later.' });
   }
 
   const creditCheck = await checkAndDeductCredits(authUser?.id, 1);
   if (!creditCheck.allowed) {
-    return new Response(
-      JSON.stringify({
-        error: 'Insufficient AI generation credits. Please upgrade your plan or purchase a credit pack.',
-        remaining: creditCheck.remaining ?? 0,
-      }),
-      {
-        status: 402,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': origin,
-          'X-Credits-Remaining': String(creditCheck.remaining ?? 0),
-          ...noStoreHeaders(),
-        },
-      }
-    );
+    applyHeaders(res, {
+      'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+      'X-Credits-Remaining': String(creditCheck.remaining ?? 0),
+      ...noStoreHeaders(),
+    });
+    return res.status(402).json({
+      error: 'Insufficient AI generation credits. Please upgrade your plan or purchase a credit pack.',
+      remaining: creditCheck.remaining ?? 0,
+    });
   }
 
   try {
-    const body = await req.json();
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const { model, messages, max_tokens: rawMaxTokens = 4096, temperature, stream = false, reasoning } = body;
     const max_tokens = Math.min(Math.max(1, Number(rawMaxTokens) || 4096), 8192);
 
     if (!model || !messages) {
-      return new Response(JSON.stringify({ error: 'Missing required fields: model, messages' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json', ...noStoreHeaders() },
-      });
+      applyHeaders(res, noStoreHeaders());
+      return res.status(400).json({ error: 'Missing required fields: model, messages' });
     }
 
     const ALLOWED_MODELS = [
@@ -135,18 +127,14 @@ async function handler(req: Request): Promise<Response> {
     ];
 
     if (!ALLOWED_MODELS.includes(model)) {
-      return new Response(JSON.stringify({ error: 'Model not allowed' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json', ...noStoreHeaders() },
-      });
+      applyHeaders(res, noStoreHeaders());
+      return res.status(403).json({ error: 'Model not allowed' });
     }
 
     const apiKey = process.env.OPENROUTER_API_KEY;
     if (!apiKey) {
-      return new Response(JSON.stringify({ error: 'OpenRouter API key not configured' }), {
-        status: 401,
-        headers: { 'Content-Type': 'application/json', ...noStoreHeaders() },
-      });
+      applyHeaders(res, noStoreHeaders());
+      return res.status(401).json({ error: 'OpenRouter API key not configured' });
     }
 
     const isGemini3 = typeof model === 'string' && model.startsWith('google/gemini-3');
@@ -177,51 +165,44 @@ async function handler(req: Request): Promise<Response> {
     if (!response.ok) {
       const errorText = await response.text();
       log.error('[OpenRouter API] Error', { status: response.status, error: errorText });
-      return new Response(JSON.stringify({ error: `AI model error: ${response.status}` }), {
-        status: response.status,
-        headers: { 'Content-Type': 'application/json', ...noStoreHeaders() },
-      });
+      applyHeaders(res, noStoreHeaders());
+      return res.status(response.status).json({ error: `AI model error: ${response.status}` });
     }
 
     if (stream && response.body) {
-      return new Response(response.body, {
-        status: 200,
-        headers: {
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-cache, no-transform',
-          Connection: 'keep-alive',
-          'Access-Control-Allow-Origin': origin,
-          'Access-Control-Expose-Headers': 'X-Credits-Remaining',
-          ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
-        },
+      applyHeaders(res, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+        ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
       });
+      res.status(200);
+      const reader = response.body.getReader();
+      try {
+        let chunk = await reader.read();
+        while (!chunk.done) {
+          if (chunk.value) {
+            res.write(Buffer.from(chunk.value));
+          }
+          chunk = await reader.read();
+        }
+      } finally {
+        res.end();
+      }
+      return;
     }
 
     const data = await response.json();
-
-    return new Response(JSON.stringify(data), {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Expose-Headers': 'X-Credits-Remaining',
-        ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
-        ...noStoreHeaders(),
-      },
+    applyHeaders(res, {
+      'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+      ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
+      ...noStoreHeaders(),
     });
+    return res.status(200).json(data);
   } catch (error: unknown) {
     log.error('[OpenRouter API] Handler failed', error);
-    return new Response(JSON.stringify({ error: 'Internal server error' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json', ...noStoreHeaders() },
-    });
+    applyHeaders(res, noStoreHeaders());
+    return res.status(500).json({ error: 'Internal server error' });
   }
-}
-
-export async function POST(req: Request): Promise<Response> {
-  return handler(req);
-}
-
-export async function OPTIONS(req: Request): Promise<Response> {
-  return handler(req);
 }
