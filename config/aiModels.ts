@@ -11,11 +11,11 @@ export interface AIModel {
 export const AI_MODELS: AIModel[] = [
   // Fast models — quick generation, lower cost
   {
-    id: 'google/gemini-2.5-flash',
-    name: 'Gemini 2.5 Flash',
+    id: 'google/gemini-3.8-flash',
+    name: 'Gemini 3.8 Flash',
     provider: 'Google',
     category: 'fast',
-    maxTokens: 8192,
+    maxTokens: 16384,
     supportsImages: true,
     icon: 'FAST',
   },
@@ -49,8 +49,8 @@ export const AI_MODELS: AIModel[] = [
     icon: 'PRO',
   },
   {
-    id: 'google/gemini-2.5-pro',
-    name: 'Gemini 2.5 Pro',
+    id: 'google/gemini-4-hydrogen',
+    name: 'Gemini 4 Hydrogen',
     provider: 'Google',
     category: 'quality',
     maxTokens: 65536,
@@ -78,8 +78,8 @@ export const AI_MODELS: AIModel[] = [
     icon: 'MAX',
   },
   {
-    id: 'google/gemini-2.5-pro-preview',
-    name: 'Gemini 2.5 Pro Preview',
+    id: 'google/gemini-4-neon',
+    name: 'Gemini 4 Neon',
     provider: 'Google',
     category: 'creative',
     maxTokens: 65536,
@@ -97,7 +97,7 @@ export const AI_MODELS: AIModel[] = [
   },
 ];
 
-export const DEFAULT_MODEL = 'google/gemini-2.5-flash';
+export const DEFAULT_MODEL = 'google/gemini-3.8-flash';
 
 export const MODEL_CATEGORIES = {
   fast: { label: 'Fast', description: 'Quick generation' },

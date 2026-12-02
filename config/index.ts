@@ -50,7 +50,7 @@ export const config = {
   ai: {
     gemini: {
       // API Key is now handled securely on the server side via Vercel Functions
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       maxRetries: 3,
       timeout: 30000,
     },

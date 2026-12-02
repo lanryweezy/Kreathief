@@ -107,6 +107,17 @@ export default async function handler(req: Request) {
     }
 
     const ALLOWED_MODELS = [
+      'google/gemini-4-neon',
+      'google/gemini-4-hydrogen',
+      'google/gemini-4-carbon',
+      'google/gemini-4-argon',
+      'google/gemini-3.8-flash',
+      'google/gemini-3.7-flash',
+      'google/gemini-3.6-flash',
+      'google/gemini-3.5-flash',
+      'google/gemini-3.5-flash-lite',
+      'google/gemini-3.1-pro-preview',
+      'google/gemini-3-flash-preview',
       'google/gemini-2.5-flash',
       'google/gemini-2.5-pro',
       'google/gemini-2.5-pro-preview',

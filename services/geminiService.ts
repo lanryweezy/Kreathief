@@ -43,17 +43,17 @@ export const geminiSchemaToJsonSchema = (schema: any): any => {
 export type ReasoningModelRole = 'planning' | 'creative_chat' | 'fast_routing' | 'vision_critic';
 
 export const REASONING_MODEL_PORTFOLIO: Record<ReasoningModelRole, string> = {
-  planning: 'google/gemini-2.5-pro',
-  creative_chat: 'google/gemini-2.5-flash',
-  fast_routing: 'google/gemini-2.5-flash',
-  vision_critic: 'google/gemini-2.5-flash',
+  planning: 'google/gemini-4-hydrogen',
+  creative_chat: 'google/gemini-3.8-flash',
+  fast_routing: 'google/gemini-3.5-flash-lite',
+  vision_critic: 'google/gemini-3.8-flash',
 };
 
 export const selectReasoningModelForRole = (role: ReasoningModelRole, preferredModel?: string): string => {
   if (preferredModel && preferredModel.trim().length > 0) {
     return preferredModel.trim();
   }
-  return REASONING_MODEL_PORTFOLIO[role] || 'google/gemini-2.5-flash';
+  return REASONING_MODEL_PORTFOLIO[role] || 'google/gemini-3.8-flash';
 };
 
 export const buildOpenRouterPayload = (payload: any) => {
@@ -108,10 +108,17 @@ export const buildOpenRouterPayload = (payload: any) => {
   // Map Gemini/internal model names to OpenRouter equivalents.
   // Full OpenRouter IDs (containing '/') are passed through as-is.
   const modelMap: Record<string, string> = {
-    'gemini-2.5-flash': 'google/gemini-2.5-flash',
-    'gemini-2.5-flash-preview': 'google/gemini-2.5-flash',
-    'gemini-2.5-pro': 'google/gemini-2.5-pro',
-    'gemini-2.5-pro-preview': 'google/gemini-2.5-pro-preview',
+    'gemini-4-neon': 'google/gemini-4-neon',
+    'gemini-4-hydrogen': 'google/gemini-4-hydrogen',
+    'gemini-3.8-flash': 'google/gemini-3.8-flash',
+    'gemini-3.5-flash': 'google/gemini-3.5-flash',
+    'gemini-3.5-flash-lite': 'google/gemini-3.5-flash-lite',
+    'gemini-3.1-pro': 'google/gemini-3.1-pro-preview',
+    'gemini-3-flash': 'google/gemini-3-flash-preview',
+    'gemini-2.5-flash': 'google/gemini-3.8-flash',
+    'gemini-2.5-flash-preview': 'google/gemini-3.8-flash',
+    'gemini-2.5-pro': 'google/gemini-4-hydrogen',
+    'gemini-2.5-pro-preview': 'google/gemini-4-hydrogen',
     'claude-sonnet-4': 'anthropic/claude-sonnet-4',
     'claude-opus-4': 'anthropic/claude-opus-4',
     'claude-sonnet-5.5': 'anthropic/claude-sonnet-5.5',
@@ -133,13 +140,13 @@ export const buildOpenRouterPayload = (payload: any) => {
         // Lazily import store to avoid circular deps — safe because this is always called at runtime
         // eslint-disable-next-line @typescript-eslint/no-var-requires
         const { useStore } = require('../store/useStore');
-        return useStore.getState().selectedAiModel || 'google/gemini-2.5-flash';
+        return useStore.getState().selectedAiModel || 'google/gemini-3.8-flash';
       } catch {
-        return 'google/gemini-2.5-flash';
+        return 'google/gemini-3.8-flash';
       }
     })();
   // If the model already looks like an OpenRouter path (contains '/'), use it directly.
-  const model = rawModel.includes('/') ? rawModel : (modelMap[rawModel] ?? 'google/gemini-2.5-flash');
+  const model = rawModel.includes('/') ? rawModel : (modelMap[rawModel] ?? 'google/gemini-3.8-flash');
 
   const max_tokens = payload.generationConfig?.maxOutputTokens ?? 8192;
   const isJSON = payload.generationConfig?.responseMimeType === 'application/json';
@@ -389,9 +396,9 @@ export const callBackendGeminiAPI = async (payload: any) => {
     return await executeRequest(model);
   } catch (err: any) {
     const status = err?.status;
-    if (model !== 'google/gemini-2.5-flash' && (status === 400 || status === 403 || status === 404)) {
-      log.warn(`[GeminiService] Model "${model}" unavailable (${status}), falling back to google/gemini-2.5-flash`);
-      return await executeRequest('google/gemini-2.5-flash');
+    if (model !== 'google/gemini-3.8-flash' && (status === 400 || status === 403 || status === 404)) {
+      log.warn(`[GeminiService] Model "${model}" unavailable (${status}), falling back to google/gemini-3.8-flash`);
+      return await executeRequest('google/gemini-3.8-flash');
     }
     throw err;
   }
@@ -471,9 +478,9 @@ export const callBackendGeminiAPIStream = async (
     return await executeStream(model);
   } catch (err: any) {
     const status = err?.status;
-    if (model !== 'google/gemini-2.5-flash' && (status === 400 || status === 403 || status === 404)) {
+    if (model !== 'google/gemini-3.8-flash' && (status === 400 || status === 403 || status === 404)) {
       callbacks?.onStatus?.('Switching to fast fallback model...');
-      return await executeStream('google/gemini-2.5-flash');
+      return await executeStream('google/gemini-3.8-flash');
     }
     throw err;
   }
