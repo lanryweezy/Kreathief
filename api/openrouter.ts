@@ -1,8 +1,7 @@
-import { log } from '../utils/log';
-import { noStoreHeaders } from '../utils/cacheHeaders';
-import { requireAuth } from './_auth';
-import { checkAndDeductCredits } from './_credits';
-import { checkRateLimitAsync } from './_rateLimit';
+import { noStoreHeaders } from '../utils/cacheHeaders.js';
+import { requireAuth } from './_auth.js';
+import { checkAndDeductCredits } from './_credits.js';
+import { checkRateLimitAsync } from './_rateLimit.js';
 
 export const config = {
   runtime: 'nodejs',
@@ -164,7 +163,7 @@ export default async function handler(req: any, res: any) {
 
     if (!response.ok) {
       const errorText = await response.text();
-      log.error('[OpenRouter API] Error', { status: response.status, error: errorText });
+      console.error('[OpenRouter API] Error', { status: response.status, error: errorText });
       applyHeaders(res, noStoreHeaders());
       return res.status(response.status).json({ error: `AI model error: ${response.status}` });
     }
@@ -201,7 +200,7 @@ export default async function handler(req: any, res: any) {
     });
     return res.status(200).json(data);
   } catch (error: unknown) {
-    log.error('[OpenRouter API] Handler failed', error);
+    console.error('[OpenRouter API] Handler failed', error);
     applyHeaders(res, noStoreHeaders());
     return res.status(500).json({ error: 'Internal server error' });
   }
