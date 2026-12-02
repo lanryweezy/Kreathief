@@ -31,25 +31,57 @@ import { generateBeatSyncedDelays, analyzeAudioBeatSync } from '../../utils/moti
 import { extractPathFromLayer } from '../../utils/motion/motionPath';
 import { AI_CREDIT_COSTS, formatCreditCost } from '../../config/creditCosts';
 import { aiModelsService } from '../../services/aiModelsService';
+import {
+  buildRoleChoreography,
+  classifyLayerRole,
+  type MotionChoreographyPreset,
+} from '../../services/aiMotionDirector';
 
-const PAGE_ANIMATIONS = [
-  {
-    id: 'streetwear',
-    label: 'Streetwear Drop',
-    icon: Icons.Zap,
-    desc: 'Punchy kinetic zoom + staggered impact for Reels & ads',
-  },
-  {
-    id: 'luxury',
-    label: 'Luxury Editorial',
-    icon: Icons.Sparkles,
-    desc: 'Cinematic slow float & fade for fashion & launches',
-  },
-  { id: 'sleek', label: 'Sleek', icon: Icons.ArrowRight, desc: 'Smooth horizontal slides with staggered delays' },
-  { id: 'party', label: 'Party', icon: Icons.Activity, desc: 'Bouncy, energetic pop-ins' },
-  { id: 'corporate', label: 'Corporate', icon: Icons.Eye, desc: 'Professional, subtle fade-ins' },
-  { id: 'playful', label: 'Playful', icon: Icons.RefreshCw, desc: 'Rotating and scaling in' },
-];
+const PAGE_ANIMATIONS: Array<{ id: MotionChoreographyPreset; label: string; icon: any; desc: string; badge?: string }> =
+  [
+    {
+      id: 'ad_hook',
+      label: 'Viral Ad Hook (0-3s)',
+      icon: Icons.Zap,
+      desc: 'Instant hero snap, kinetic headline slam, pulsing CTA',
+      badge: 'PRO',
+    },
+    {
+      id: 'luxury',
+      label: 'Luxury Editorial',
+      icon: Icons.Sparkles,
+      desc: 'Cinematic backdrop fade, floating hero, smooth serif glide',
+      badge: 'PRO',
+    },
+    {
+      id: 'concert_hype',
+      label: 'Concert & Nightlife Hype',
+      icon: Icons.Activity,
+      desc: 'High-energy kinetic zoom, badge pop, rapid beat stagger',
+    },
+    {
+      id: 'fintech_clean',
+      label: 'Apple / Fintech Launch',
+      icon: Icons.ArrowRight,
+      desc: 'Precision vertical glide with clean executive pacing',
+    },
+    {
+      id: 'qsr_promo',
+      label: 'Food & Promo Burst',
+      icon: Icons.Zap,
+      desc: 'Bouncy hero pop, pulsing price badge, bold CTA entrance',
+    },
+    {
+      id: 'streetwear',
+      label: 'Streetwear Drop',
+      icon: Icons.Maximize,
+      desc: 'Punchy kinetic zoom + sharp staggered impact',
+    },
+    { id: 'sleek', label: 'Sleek', icon: Icons.ArrowRight, desc: 'Smooth directional slides with staggered delays' },
+    { id: 'party', label: 'Party', icon: Icons.Activity, desc: 'Bouncy, energetic pop-ins' },
+    { id: 'corporate', label: 'Corporate', icon: Icons.Eye, desc: 'Professional, subtle fade-ins' },
+    { id: 'playful', label: 'Playful', icon: Icons.RefreshCw, desc: 'Rotating and scaling in' },
+  ];
 
 const VIRAL_MOTION_PRESETS: Array<{ id: string; label: string; prompt: string }> = [
   {
@@ -178,80 +210,45 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
   };
 
   if (!selectedLayer) {
-    const applyPageAnimation = (type: string) => {
+    const applyPageAnimation = (type: MotionChoreographyPreset) => {
       if (!activeArtboard) {
         return;
       }
 
-      const layers = activeArtboard.layers;
-      layers.forEach((layer, idx) => {
-        let animSettings: AnimationSettings = {
+      const st = useStore.getState();
+      st.saveToHistory?.();
+      const W = activeArtboard.width || 1080;
+      const H = activeArtboard.height || 1080;
+      const choreography = buildRoleChoreography(activeArtboard.layers, W, H, type);
+
+      activeArtboard.layers.forEach((layer) => {
+        const animSettings = choreography.get(layer.id) || {
           type: 'none',
           duration: 0,
           delay: 0,
           easing: 'linear',
           iterationCount: 1,
         };
-        const staggerDelay = idx * 0.15;
-
-        switch (type) {
-          case 'sleek':
-            animSettings = {
-              type: 'slide',
-              direction: 'right',
-              duration: 0.8,
-              delay: staggerDelay,
-              easing: 'ease-out',
-              iterationCount: 1,
-            };
-            break;
-          case 'streetwear':
-            animSettings = {
-              type: 'zoom',
-              duration: 0.45,
-              delay: idx * 0.1,
-              easing: 'ease-out',
-              iterationCount: 1,
-            };
-            break;
-          case 'luxury':
-            animSettings = {
-              type: 'float',
-              duration: 1.4,
-              delay: idx * 0.2,
-              easing: 'ease-in-out',
-              iterationCount: 'infinite',
-            };
-            break;
-          case 'party':
-            animSettings = { type: 'bounce', duration: 0.6, delay: staggerDelay, easing: 'bounce', iterationCount: 1 };
-            break;
-          case 'corporate':
-            animSettings = {
-              type: 'fade',
-              duration: 1.2,
-              delay: staggerDelay,
-              easing: 'ease-in-out',
-              iterationCount: 1,
-            };
-            break;
-          case 'playful':
-            animSettings = {
-              type: 'rotate',
-              duration: 0.9,
-              delay: staggerDelay,
-              easing: 'ease-out',
-              iterationCount: 1,
-            };
-            break;
-          case 'none':
-          default:
-            animSettings = { type: 'none', duration: 0, delay: 0, easing: 'linear', iterationCount: 1 };
-        }
-
         onUpdateLayer(layer.id, { animation: animSettings });
       });
+
+      if (type !== 'none') {
+        const firstAnimated = Array.from(choreography.values()).find((a) => a.type !== 'none');
+        if (firstAnimated) {
+          onPreviewMotion?.(firstAnimated);
+        }
+        st.addToast?.(
+          `Applied "${PAGE_ANIMATIONS.find((p) => p.id === type)?.label || type}" 3-plane choreography`,
+          'success'
+        );
+      }
     };
+
+    const timelineLayers = activeArtboard?.layers || [];
+    const maxTimelineSec = Math.max(
+      2.5,
+      ...timelineLayers.map((l) => (l.animation?.delay || 0) + (l.animation?.duration || 0))
+    );
 
     return (
       <div className="flex flex-col h-full bg-surface-dark-2 overflow-hidden">
@@ -265,22 +262,98 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
             </p>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {PAGE_ANIMATIONS.map((pa) => (
               <button
                 key={pa.id}
                 onClick={() => applyPageAnimation(pa.id)}
-                className="w-full flex items-center gap-3.5 p-3 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/5 hover:border-brand-500/50 rounded-xl transition-all group"
+                className="w-full flex items-center gap-3 p-2.5 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/5 hover:border-brand-500/50 rounded-xl transition-all group cursor-pointer"
               >
-                <div className="w-9 h-9 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-brand-500/20 group-hover:text-brand-400">
+                <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-brand-500/20 group-hover:text-brand-400 shrink-0">
                   <pa.icon className="w-4 h-4" />
                 </div>
-                <div className="flex-1 text-left">
-                  <div className="text-xs font-bold text-white">{pa.label}</div>
-                  <div className="text-[10px] text-gray-400">{pa.desc}</div>
+                <div className="flex-1 text-left min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-white truncate">{pa.label}</span>
+                    {pa.badge && (
+                      <span className="px-1.5 py-0.5 text-[8px] font-black uppercase rounded bg-brand-500/25 text-brand-300 border border-brand-400/30">
+                        {pa.badge}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[10px] text-gray-400 truncate">{pa.desc}</div>
                 </div>
               </button>
             ))}
+
+            {/* Interactive Multi-Track Choreography Timeline */}
+            {timelineLayers.length > 0 && (
+              <div className="mt-3 p-3 rounded-xl bg-black/30 border border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-gray-300">
+                    Layer Timeline (0s - {maxTimelineSec.toFixed(1)}s)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const first = timelineLayers.find((l) => l.animation && l.animation.type !== 'none')?.animation;
+                      if (first) {
+                        onPreviewMotion?.(first);
+                      }
+                    }}
+                    className="px-2 py-0.5 rounded bg-brand-600/30 hover:bg-brand-600/50 text-[9px] font-bold text-brand-200 border border-brand-400/30 cursor-pointer"
+                  >
+                    Play Preview
+                  </button>
+                </div>
+                <div className="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar pr-1">
+                  {timelineLayers.slice(0, 10).map((layer) => {
+                    const role = classifyLayerRole(
+                      layer,
+                      activeArtboard?.width || 1080,
+                      activeArtboard?.height || 1080
+                    );
+                    const delay = layer.animation?.delay || 0;
+                    const dur = layer.animation?.duration || 0;
+                    const leftPct = Math.min(92, (delay / maxTimelineSec) * 100);
+                    const widthPct = Math.max(dur > 0 ? 8 : 0, Math.min(100 - leftPct, (dur / maxTimelineSec) * 100));
+                    const barColor =
+                      role === 'hero-image'
+                        ? 'bg-purple-500'
+                        : role === 'cta'
+                          ? 'bg-emerald-500'
+                          : role === 'headline' || role === 'macro-text'
+                            ? 'bg-brand-500'
+                            : 'bg-sky-500/70';
+                    return (
+                      <button
+                        key={layer.id}
+                        type="button"
+                        onClick={() => useStore.getState().setSelectedLayerIds?.([layer.id])}
+                        className="w-full text-left group cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between text-[9px] text-gray-400 group-hover:text-white mb-0.5">
+                          <span className="truncate max-w-[140px] font-medium">{layer.name || layer.type}</span>
+                          <span className="font-mono text-[8px] text-gray-500">
+                            {layer.animation?.type && layer.animation.type !== 'none'
+                              ? `${layer.animation.type} ${delay}s+${dur}s`
+                              : 'static'}
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-white/5 relative overflow-hidden">
+                          {widthPct > 0 && (
+                            <div
+                              className={`h-full rounded-full ${barColor} transition-all`}
+                              style={{ marginLeft: `${leftPct}%`, width: `${widthPct}%` }}
+                            />
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <button
               onClick={() => applyPageAnimation('none')}
@@ -344,7 +417,13 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                   return;
                 }
                 const st = useStore.getState();
-                const heroImg = activeArtboard.layers.find((l) => l.type === 'image' && (l as any).src) as any;
+                const heroImg = (activeArtboard.layers.find(
+                  (l) => l.type === 'image' && l.aiProvenance?.role === 'hero-cutout' && (l as any).src
+                ) ||
+                  activeArtboard.layers.find(
+                    (l) => l.type === 'image' && l.aiProvenance?.role !== 'background' && (l as any).src
+                  ) ||
+                  activeArtboard.layers.find((l) => l.type === 'image' && (l as any).src)) as any;
                 if (!heroImg) {
                   st.addToast?.('Add an image layer on the canvas first to generate an AI Video Reel.', 'warning');
                   return;
@@ -672,8 +751,8 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
       </div>
     </div>
   );
-  MotionPanel.displayName = 'MotionPanel';
 });
+MotionPanel.displayName = 'MotionPanel';
 export default function MotionPanelWrapped(props: React.ComponentProps<typeof MotionPanel>) {
   return (
     <PanelErrorBoundary panelName="Motion">
