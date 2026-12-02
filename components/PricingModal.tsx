@@ -115,6 +115,15 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
           </div>
         </div>
 
+        {/* Free Non-AI Guarantee Banner */}
+        <div className="mx-8 mt-4 px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2.5 text-xs text-emerald-300">
+          <Icons.Check className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>
+            Every non-AI pro tool (CMYK Print PDF, SVG, Transparent PNG, Magic Resize, Brand Kits, Custom Fonts, Dev
+            Mode &amp; Bulk CSV) is 100% FREE forever. Upgrade only for more AI credits &amp; team sync.
+          </span>
+        </div>
+
         {/* Monthly vs Annual Toggle */}
         <div className="flex justify-center pt-6 pb-2">
           <div className="bg-surface-dark-1 border border-white/10 rounded-full p-1 flex items-center text-xs">

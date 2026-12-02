@@ -835,10 +835,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
           )}
 
           <div className="mt-auto p-5 bg-white/[0.04] border border-white/5 rounded-2xl relative z-10 backdrop-blur-md">
-            <h4 className="text-[11px] font-bold text-brand-400 mb-1.5">Color & Buffer Optimization</h4>
+            <div className="flex items-center justify-between mb-1.5">
+              <h4 className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">
+                All Pro Exports Free Forever
+              </h4>
+            </div>
             <p className="text-[11px] text-muted-light leading-relaxed">
-              Exports preserve lossless alpha channels, vector paths, and layer hierarchies for seamless handoff to
-              print and desktop suites.
+              Export 4K PNG, Transparent Alpha, Editable Vector SVG, CMYK Print PDF (Bleed &amp; Crop Marks), Layered
+              PSD, MP4/GIF Motion, and Batch ZIP with zero watermarks.
             </p>
           </div>
         </div>
@@ -1049,32 +1053,24 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 </div>
               </div>
 
-              {/* Print Mode Toggle (PDF only) */}
+              {/* Print Mode Toggle (PDF only) — Unlocked Free Forever */}
               {format === 'pdf' && (
                 <div className="flex items-center justify-between p-4 bg-surface-dark-2 border border-gray-700 rounded-xl">
                   <div>
                     <h4 className="text-xs font-bold text-white mb-0.5 flex items-center gap-2">
                       <Icons.Printer className="w-4 h-4 text-brand-600" />
                       Professional Print (CMYK)
-                      {(!user || user.plan === 'free') && (
-                        <span className="bg-yellow-500/20 text-yellow-500 text-micro px-1.5 py-0.5 rounded font-black tracking-widest uppercase">
-                          PRO
-                        </span>
-                      )}
+                      <span className="bg-emerald-500/20 text-emerald-400 text-micro px-1.5 py-0.5 rounded font-black tracking-widest uppercase">
+                        FREE
+                      </span>
                     </h4>
                     <p className="text-micro text-muted-light italic">
-                      True ICC CMYK conversion with bleed & crop marks
+                      True ICC CMYK conversion with bleed &amp; crop marks
                     </p>
                   </div>
                   <Toggle
                     checked={isPrintMode}
-                    onChange={(checked) => {
-                      if (!user || user.plan === 'free') {
-                        addToast('True CMYK Export is a Pro Feature.', 'warning');
-                        return;
-                      }
-                      setIsPrintMode(checked);
-                    }}
+                    onChange={(checked) => setIsPrintMode(checked)}
                     ariaLabel="Toggle Professional Print Mode (CMYK)"
                   />
                 </div>
@@ -1218,7 +1214,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       <h4 className="text-xs font-bold text-white mb-0.5 flex items-center gap-1.5">
                         AI Auto-Upscale
                         <span className="text-micro font-black bg-brand-600 text-white px-1.5 py-0.5 rounded-full uppercase tracking-widest">
-                          Pro
+                          AI
                         </span>
                       </h4>
                       <p className="text-micro text-muted-light">

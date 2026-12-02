@@ -50,6 +50,8 @@ import { generateLayerId } from '../../utils/layers/layerUtils';
 import { log } from '../../utils/log';
 import { fuzzyMatch } from '../../utils/search';
 import { getRecentShapes, saveRecentShape } from './elements/elementsHelpers';
+import { buildQrSvg, formatQrPayload, QrMode, QrStyle } from '../../utils/qrGenerator';
+import { buildChartSvg, parseChartDataInput, ChartType } from '../../utils/chartSvgGenerator';
 
 type ShapeCategory =
   | 'all'
@@ -69,6 +71,8 @@ type FilterCategory =
   | 'packs'
   | 'fluent-3d'
   | 'promo-badges'
+  | 'qr-codes'
+  | 'charts'
   | 'frames'
   | '3d'
   | '3d-type'
@@ -142,6 +146,12 @@ const FramePreviewThumb = ({ frame }: { frame: FramePreset }) => {
 export const ElementsPanel = () => {
   const addLayer = useStore((state) => state.addLayer);
   const canvasSize = useStore((state) => state.canvasSize);
+  const brandKits = useStore((state) => state.brandKits);
+  const activeBrandKitId = useStore((state) => state.activeBrandKitId);
+  const activeBrandKit = useMemo(
+    () => brandKits.find((k) => k.id === activeBrandKitId) || brandKits[0] || null,
+    [brandKits, activeBrandKitId]
+  );
 
   const [activeFilter, setActiveFilter] = useState<FilterCategory>('all');
   const [selectedCategory, setSelectedCategory] = useState<ShapeCategory>('all');
@@ -151,6 +161,27 @@ export const ElementsPanel = () => {
   const [badgeText, setBadgeText] = useState('50% OFF');
   const [badgeShape, setBadgeShape] = useState<PromoBadgeShape>('starburst');
   const [badgePaletteId, setBadgePaletteId] = useState(PROMO_BADGE_PALETTES[0].id);
+
+  // Branded Vector QR Code Studio state
+  const [qrMode, setQrMode] = useState<QrMode>('url');
+  const [qrText, setQrText] = useState('https://kreathief.com');
+  const [qrWhatsappNumber, setQrWhatsappNumber] = useState('+2348000000000');
+  const [qrWhatsappMessage, setQrWhatsappMessage] = useState('Hi, I want to place an order');
+  const [qrWifiSsid, setQrWifiSsid] = useState('StudioGuestWiFi');
+  const [qrWifiPassword, setQrWifiPassword] = useState('');
+  const [qrEmailAddress, setQrEmailAddress] = useState('hello@kreathief.com');
+  const [qrEmailSubject, setQrEmailSubject] = useState('Design Inquiry');
+  const [qrFgColor, setQrFgColor] = useState('#0B0D14');
+  const [qrBgColor, setQrBgColor] = useState('#FFFFFF');
+  const [qrStyle, setQrStyle] = useState<QrStyle>('rounded');
+  const [qrCaption, setQrCaption] = useState('SCAN ME');
+
+  // Vector Chart & KPI Studio state
+  const [chartType, setChartType] = useState<ChartType>('bar');
+  const [chartTitle, setChartTitle] = useState('Quarterly Revenue Growth');
+  const [chartDataRaw, setChartDataRaw] = useState('Q1: 42\nQ2: 68\nQ3: 84\nQ4: 112');
+  const [chartTheme, setChartTheme] = useState<'dark' | 'light'>('dark');
+  const [chartPalette, setChartPalette] = useState<string[]>(['#7C3AED', '#06B6D4', '#10B981', '#F59E0B', '#EC4899']);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedCategory, setExpandedCategory] = useState<FilterCategory | null>(null);
 
@@ -657,6 +688,8 @@ export const ElementsPanel = () => {
       filter === 'packs' ||
       filter === 'fluent-3d' ||
       filter === 'promo-badges' ||
+      filter === 'qr-codes' ||
+      filter === 'charts' ||
       filter === 'frames' ||
       filter === '3d-type' ||
       filter === 'gradients' ||
@@ -769,6 +802,8 @@ export const ElementsPanel = () => {
     { id: 'packs', label: 'Studio Packs', icon: Icons.Layers },
     { id: 'fluent-3d', label: '3D Vault', icon: Icons.Box },
     { id: 'promo-badges', label: 'Badges', icon: Icons.Zap },
+    { id: 'qr-codes', label: 'QR Codes', icon: Icons.Grid },
+    { id: 'charts', label: 'Charts', icon: Icons.Layout },
     { id: 'frames', label: 'Frames', icon: Icons.Image },
     { id: '3d-type', label: '3D Type', icon: Icons.Type },
     { id: '3d', label: '3D Search', icon: Icons.Box },
@@ -1153,6 +1188,312 @@ export const ElementsPanel = () => {
                         className="w-full py-2 px-3 rounded-lg bg-accent hover:bg-accent/90 text-white text-xs font-bold transition-all cursor-pointer"
                       >
                         Add Badge to Canvas
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()
+            ) : activeFilter === 'qr-codes' ? (
+              (() => {
+                const payload = formatQrPayload(qrMode, {
+                  text: qrText,
+                  whatsappNumber: qrWhatsappNumber,
+                  whatsappMessage: qrWhatsappMessage,
+                  wifiSsid: qrWifiSsid,
+                  wifiPassword: qrWifiPassword,
+                  emailAddress: qrEmailAddress,
+                  emailSubject: qrEmailSubject,
+                });
+                const liveQrSvg = buildQrSvg({
+                  data: payload,
+                  fgColor: qrFgColor,
+                  bgColor: qrBgColor,
+                  style: qrStyle,
+                  caption: qrCaption,
+                  ecc: 'M',
+                });
+                const liveQrUrl = svgToDataUrl(liveQrSvg);
+                const hasCaption = Boolean(qrCaption.trim());
+                return (
+                  <div className="flex flex-col gap-3">
+                    <div className="p-3.5 rounded-xl bg-surface-dark-3 border border-white/10 flex flex-col gap-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300">
+                          Branded QR Code Studio (Free)
+                        </span>
+                        {activeBrandKit && activeBrandKit.colors?.length >= 2 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQrFgColor(activeBrandKit.colors[0] || '#0B0D14');
+                              setQrBgColor('#FFFFFF');
+                            }}
+                            className="text-[9px] font-bold px-2 py-0.5 rounded bg-brand-600/20 text-brand-300 hover:bg-brand-600/35"
+                          >
+                            Sync Brand Color
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="w-full h-36 rounded-xl bg-black/40 border border-white/10 flex items-center justify-center p-2.5">
+                        <img
+                          src={liveQrUrl}
+                          alt="Live Vector QR Preview"
+                          className="max-w-full max-h-full object-contain"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-5 gap-1">
+                        {(
+                          [
+                            { id: 'url', label: 'URL' },
+                            { id: 'whatsapp', label: 'WhatsApp' },
+                            { id: 'wifi', label: 'Wi-Fi' },
+                            { id: 'email', label: 'Email' },
+                            { id: 'text', label: 'Text' },
+                          ] as const
+                        ).map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setQrMode(m.id)}
+                            className={`py-1 rounded-lg text-[9px] font-bold transition-all cursor-pointer ${
+                              qrMode === m.id
+                                ? 'bg-emerald-500 text-black'
+                                : 'bg-white/5 text-gray-400 hover:text-white'
+                            }`}
+                          >
+                            {m.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {qrMode === 'whatsapp' ? (
+                        <div className="space-y-2">
+                          <input
+                            type="text"
+                            value={qrWhatsappNumber}
+                            onChange={(e) => setQrWhatsappNumber(e.target.value)}
+                            placeholder="WhatsApp number (+23480...)"
+                            className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400"
+                          />
+                          <input
+                            type="text"
+                            value={qrWhatsappMessage}
+                            onChange={(e) => setQrWhatsappMessage(e.target.value)}
+                            placeholder="Prefilled message (optional)"
+                            className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400"
+                          />
+                        </div>
+                      ) : qrMode === 'wifi' ? (
+                        <div className="space-y-2">
+                          <input
+                            type="text"
+                            value={qrWifiSsid}
+                            onChange={(e) => setQrWifiSsid(e.target.value)}
+                            placeholder="Wi-Fi Network Name (SSID)"
+                            className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400"
+                          />
+                          <input
+                            type="text"
+                            value={qrWifiPassword}
+                            onChange={(e) => setQrWifiPassword(e.target.value)}
+                            placeholder="Password (leave blank if open)"
+                            className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400"
+                          />
+                        </div>
+                      ) : qrMode === 'email' ? (
+                        <div className="space-y-2">
+                          <input
+                            type="email"
+                            value={qrEmailAddress}
+                            onChange={(e) => setQrEmailAddress(e.target.value)}
+                            placeholder="recipient@domain.com"
+                            className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400"
+                          />
+                          <input
+                            type="text"
+                            value={qrEmailSubject}
+                            onChange={(e) => setQrEmailSubject(e.target.value)}
+                            placeholder="Email subject"
+                            className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400"
+                          />
+                        </div>
+                      ) : (
+                        <input
+                          type="text"
+                          value={qrText}
+                          onChange={(e) => setQrText(e.target.value)}
+                          placeholder={qrMode === 'url' ? 'https://yourbrand.com' : 'Enter any text payload'}
+                          className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-emerald-400"
+                        />
+                      )}
+
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {(['square', 'rounded', 'dots'] as const).map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => setQrStyle(st)}
+                            className={`py-1 rounded-lg text-[10px] font-bold capitalize cursor-pointer ${
+                              qrStyle === st ? 'bg-brand-600 text-white' : 'bg-white/5 text-gray-400 hover:text-white'
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <label className="flex items-center gap-1.5 text-[10px] text-gray-300 flex-1 bg-black/30 px-2 py-1 rounded-lg border border-white/10">
+                          <input
+                            type="color"
+                            value={qrFgColor}
+                            onChange={(e) => setQrFgColor(e.target.value)}
+                            className="w-4 h-4 rounded cursor-pointer bg-transparent border-0"
+                          />
+                          <span>Code Ink</span>
+                        </label>
+                        <label className="flex items-center gap-1.5 text-[10px] text-gray-300 flex-1 bg-black/30 px-2 py-1 rounded-lg border border-white/10">
+                          <input
+                            type="color"
+                            value={qrBgColor}
+                            onChange={(e) => setQrBgColor(e.target.value)}
+                            className="w-4 h-4 rounded cursor-pointer bg-transparent border-0"
+                          />
+                          <span>Card BG</span>
+                        </label>
+                      </div>
+
+                      <input
+                        type="text"
+                        maxLength={20}
+                        value={qrCaption}
+                        onChange={(e) => setQrCaption(e.target.value)}
+                        placeholder="Bottom badge caption (e.g. SCAN ME)"
+                        className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs font-semibold text-white focus:outline-none focus:border-emerald-400"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          internalAddImageLayer(liveQrUrl, `QR: ${qrMode.toUpperCase()}`, 320, hasCaption ? 364 : 320)
+                        }
+                        className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all cursor-pointer"
+                      >
+                        Add Vector QR to Canvas
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()
+            ) : activeFilter === 'charts' ? (
+              (() => {
+                const parsedPoints = parseChartDataInput(chartDataRaw);
+                const liveChartSvg = buildChartSvg({
+                  type: chartType,
+                  title: chartTitle,
+                  data: parsedPoints,
+                  colors: chartPalette,
+                  theme: chartTheme,
+                });
+                const liveChartUrl = svgToDataUrl(liveChartSvg);
+                return (
+                  <div className="flex flex-col gap-3">
+                    <div className="p-3.5 rounded-xl bg-surface-dark-3 border border-white/10 flex flex-col gap-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">
+                          Vector Chart &amp; KPI Studio (Free)
+                        </span>
+                        {activeBrandKit && activeBrandKit.colors?.length >= 2 && (
+                          <button
+                            type="button"
+                            onClick={() => setChartPalette(activeBrandKit.colors)}
+                            className="text-[9px] font-bold px-2 py-0.5 rounded bg-brand-600/20 text-brand-300 hover:bg-brand-600/35"
+                          >
+                            Sync Brand Colors
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="w-full h-36 rounded-xl bg-black/40 border border-white/10 flex items-center justify-center p-2">
+                        <img
+                          src={liveChartUrl}
+                          alt="Live Vector Chart Preview"
+                          className="max-w-full max-h-full object-contain rounded"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-5 gap-1">
+                        {(
+                          [
+                            { id: 'bar', label: 'Bar' },
+                            { id: 'horizontal-bar', label: 'H-Bar' },
+                            { id: 'donut', label: 'Donut' },
+                            { id: 'line', label: 'Line' },
+                            { id: 'kpi-ring', label: 'KPI %' },
+                          ] as const
+                        ).map((ct) => (
+                          <button
+                            key={ct.id}
+                            type="button"
+                            onClick={() => setChartType(ct.id)}
+                            className={`py-1 rounded-lg text-[9px] font-bold transition-all cursor-pointer ${
+                              chartType === ct.id
+                                ? 'bg-cyan-500 text-black'
+                                : 'bg-white/5 text-gray-400 hover:text-white'
+                            }`}
+                          >
+                            {ct.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <input
+                        type="text"
+                        value={chartTitle}
+                        onChange={(e) => setChartTitle(e.target.value)}
+                        placeholder="Chart headline..."
+                        className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-cyan-400"
+                      />
+
+                      <div>
+                        <span className="text-[9px] text-gray-400 uppercase font-bold block mb-1">
+                          Data Rows (Label: Value per line)
+                        </span>
+                        <textarea
+                          value={chartDataRaw}
+                          onChange={(e) => setChartDataRaw(e.target.value)}
+                          rows={4}
+                          className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-xs font-mono text-gray-200 focus:outline-none focus:border-cyan-400 resize-none"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(['dark', 'light'] as const).map((th) => (
+                          <button
+                            key={th}
+                            type="button"
+                            onClick={() => setChartTheme(th)}
+                            className={`py-1 rounded-lg text-[10px] font-bold capitalize cursor-pointer ${
+                              chartTheme === th
+                                ? 'bg-brand-600 text-white'
+                                : 'bg-white/5 text-gray-400 hover:text-white'
+                            }`}
+                          >
+                            {th} Card
+                          </button>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          internalAddImageLayer(liveChartUrl, `Chart: ${chartTitle || chartType}`, 540, 360)
+                        }
+                        className="w-full py-2 px-3 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-all cursor-pointer"
+                      >
+                        Add Vector Chart to Canvas
                       </button>
                     </div>
                   </div>

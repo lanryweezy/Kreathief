@@ -6,7 +6,7 @@ const faqs = [
   {
     question: 'Is Kreathief really free to use?',
     answer:
-      'Yes! Our free plan includes 50 AI generations per month, basic vector tools, and standard exports. No credit card required. Upgrade to Pro when you need unlimited AI generations and advanced features.',
+      'Yes! Every non-AI pro design tool — SVG & 4K Transparent exports, CMYK Print PDFs with bleed & crop marks, Magic Smart Resize, unlimited Brand Kits, Custom Fonts, Dev Mode (CSS/Tailwind/React/Tokens), Bulk CSV Merge, Branded QR Codes, Charts, 3D Mockups, and commercial rights — is 100% free forever with 50 AI generations per month. Paid plans only cover higher AI generation quotas, cloud storage, and team sync.',
   },
   {
     question: 'Can I use Kreathief for commercial projects?',
@@ -16,7 +16,7 @@ const faqs = [
   {
     question: 'What export formats do you support?',
     answer:
-      'We support all industry-standard formats: SVG, PNG, JPG, WEBP, and PDF. Pro users get access to high-resolution exports up to 8K and print-ready CMYK color spaces.',
+      'We support all industry-standard formats completely free: SVG vectors, 4K Transparent PNG, JPG, WEBP, Layered PSD, MP4/GIF motion exports, Batch ZIP, and print-ready CMYK PDFs with bleed and crop marks.',
   },
   {
     question: 'Does Kreathief work offline?',
