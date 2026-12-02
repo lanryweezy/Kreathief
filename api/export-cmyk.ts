@@ -3,6 +3,8 @@ import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
 import { requireAuth } from './_auth.js';
 import dns from 'dns';
+import http from 'http';
+import https from 'https';
 
 export const config = { runtime: 'nodejs' };
 
@@ -144,44 +146,82 @@ export default async function handler(req: any, res: any) {
         }
       }
 
-      // Re-assign the URL's hostname to the validated target IP to prevent DNS rebinding attacks (TOCTOU).
       const targetIp = lookup[0].address;
-      url.hostname = targetIp.includes(':') ? `[${targetIp}]` : targetIp;
-      safeFetchUrl = url.toString();
+      const targetFamily = lookup[0].family || (targetIp.includes(':') ? 6 : 4);
+      safeFetchUrl = `${targetIp}|${targetFamily}`;
     } catch (e: any) {
       console.error('[ExportCMYK] URL validation/DNS resolution failed', e);
       return res.status(400).json({ error: 'Invalid or unresolvable image URL' });
     }
 
-    // 1. Fetch the high-res RGB image with timeout protection
-    const controller = new AbortController();
-    const fetchTimeout = setTimeout(() => controller.abort(), 30000);
-    let imageResponse: Response;
-    try {
-      imageResponse = await fetch(safeFetchUrl, {
-        signal: controller.signal,
-        headers: {
-          Host: originalHostname,
-        },
-        // Prevent fetch from silently following redirects, which could bypass IP validation (SSRF)
-        redirect: 'error',
-      });
-    } finally {
-      clearTimeout(fetchTimeout);
-    }
-    if (!imageResponse.ok) {
-      throw new Error(`Failed to fetch image: ${imageResponse.statusText}`);
-    }
+    // 1. Fetch high-res RGB image pinned to validated IP while preserving HTTPS TLS SNI (servername)
+    const [pinnedIp, pinnedFamilyStr] = safeFetchUrl.split('|');
+    const pinnedFamily = Number(pinnedFamilyStr) || 4;
     const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
-    const contentLength = Number(imageResponse.headers.get('content-length') || '0');
-    if (contentLength > MAX_IMAGE_BYTES) {
-      return res.status(413).json({ error: 'Image exceeds 20 MB limit' });
+    const parsedTarget = new URL(imageUrl);
+
+    const imageBuffer = await new Promise<Buffer>((resolve, reject) => {
+      const isHttps = parsedTarget.protocol === 'https:';
+      const requester = isHttps ? https : http;
+      const reqOptions: https.RequestOptions = {
+        protocol: parsedTarget.protocol,
+        hostname: originalHostname,
+        port: parsedTarget.port || (isHttps ? 443 : 80),
+        path: `${parsedTarget.pathname}${parsedTarget.search}`,
+        method: 'GET',
+        headers: { Host: originalHostname },
+        ...(isHttps ? { servername: originalHostname } : {}),
+        lookup: (_host, _opts, cb) => cb(null, pinnedIp, pinnedFamily),
+      };
+
+      const request = requester.request(reqOptions, (response) => {
+        const status = response.statusCode || 0;
+        if (status >= 300 && status < 400) {
+          response.resume();
+          reject(new Error('Redirects are blocked for SSRF protection'));
+          return;
+        }
+        if (status < 200 || status >= 300) {
+          response.resume();
+          reject(new Error(`Failed to fetch image: HTTP ${status}`));
+          return;
+        }
+        const contentLength = Number(response.headers['content-length'] || '0');
+        if (contentLength > MAX_IMAGE_BYTES) {
+          response.resume();
+          reject(new Error('IMAGE_TOO_LARGE'));
+          return;
+        }
+        const chunks: Buffer[] = [];
+        let total = 0;
+        response.on('data', (chunk: Buffer) => {
+          total += chunk.length;
+          if (total > MAX_IMAGE_BYTES) {
+            request.destroy();
+            reject(new Error('IMAGE_TOO_LARGE'));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        response.on('end', () => resolve(Buffer.concat(chunks)));
+        response.on('error', reject);
+      });
+      request.setTimeout(30000, () => {
+        request.destroy(new Error('Image fetch timed out'));
+      });
+      request.on('error', reject);
+      request.end();
+    }).catch((err: Error) => {
+      if (err.message === 'IMAGE_TOO_LARGE') {
+        res.status(413).json({ error: 'Image exceeds 20 MB limit' });
+        return null;
+      }
+      throw err;
+    });
+
+    if (!imageBuffer) {
+      return;
     }
-    const arrayBuffer = await imageResponse.arrayBuffer();
-    if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
-      return res.status(413).json({ error: 'Image exceeds 20 MB limit' });
-    }
-    const imageBuffer = Buffer.from(arrayBuffer);
 
     // 2. Convert to CMYK using Sharp (limitInputPixels guards against decompression bombs)
     // We convert it to a CMYK JPEG, which is natively supported by pdf-lib

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { registerSelectedAiModelGetter } from '../services/geminiService';
 import { createUISlice, UISlice } from './slices/uiSlice';
 import { createCanvasSlice, CanvasSlice } from './slices/canvasSlice';
 import { createDrawingSlice, DrawingSlice } from './slices/drawingSlice';
@@ -172,6 +173,8 @@ export const useStore = create<StoreState>()((set, get, store) => ({
 }));
 
 export const useKreathiefStore = useStore;
+
+registerSelectedAiModelGetter(() => useStore.getState().selectedAiModel);
 
 if (typeof window !== 'undefined' && (import.meta.env.DEV || import.meta.env.VITE_QA_BYPASS === 'true')) {
   (window as any).__KREATHIEF_STORE__ = useStore;

@@ -11,6 +11,24 @@ export interface AIModel {
 export const AI_MODELS: AIModel[] = [
   // Fast models — quick generation, lower cost
   {
+    id: 'anthropic/claude-haiku-5.5',
+    name: 'Claude Haiku 5.5',
+    provider: 'Anthropic',
+    category: 'fast',
+    maxTokens: 16384,
+    supportsImages: true,
+    icon: 'FAST',
+  },
+  {
+    id: 'google/gemini-3.5-flash-lite',
+    name: 'Gemini 3.5 Flash Lite',
+    provider: 'Google',
+    category: 'fast',
+    maxTokens: 16384,
+    supportsImages: true,
+    icon: 'FAST',
+  },
+  {
     id: 'google/gemini-3.8-flash',
     name: 'Gemini 3.8 Flash',
     provider: 'Google',
@@ -28,23 +46,14 @@ export const AI_MODELS: AIModel[] = [
     supportsImages: true,
     icon: 'FAST',
   },
-  {
-    id: 'meta-llama/llama-4-scout',
-    name: 'Llama 4 Scout',
-    provider: 'Meta',
-    category: 'fast',
-    maxTokens: 16384,
-    supportsImages: true,
-    icon: 'FAST',
-  },
 
   // Quality models — balanced speed and quality
   {
-    id: 'openai/gpt-4o',
-    name: 'GPT-4o',
-    provider: 'OpenAI',
+    id: 'anthropic/claude-sonnet-5.5',
+    name: 'Claude Sonnet 5.5',
+    provider: 'Anthropic',
     category: 'quality',
-    maxTokens: 16384,
+    maxTokens: 32000,
     supportsImages: true,
     icon: 'PRO',
   },
@@ -58,9 +67,9 @@ export const AI_MODELS: AIModel[] = [
     icon: 'PRO',
   },
   {
-    id: 'anthropic/claude-sonnet-4',
-    name: 'Claude Sonnet 4',
-    provider: 'Anthropic',
+    id: 'openai/gpt-4o',
+    name: 'GPT-4o',
+    provider: 'OpenAI',
     category: 'quality',
     maxTokens: 16384,
     supportsImages: true,
@@ -68,15 +77,6 @@ export const AI_MODELS: AIModel[] = [
   },
 
   // Creative models — best for design tasks
-  {
-    id: 'openai/o3',
-    name: 'o3',
-    provider: 'OpenAI',
-    category: 'creative',
-    maxTokens: 100000,
-    supportsImages: true,
-    icon: 'MAX',
-  },
   {
     id: 'google/gemini-4-neon',
     name: 'Gemini 4 Neon',
@@ -95,9 +95,18 @@ export const AI_MODELS: AIModel[] = [
     supportsImages: true,
     icon: 'MAX',
   },
+  {
+    id: 'openai/o3',
+    name: 'o3',
+    provider: 'OpenAI',
+    category: 'creative',
+    maxTokens: 100000,
+    supportsImages: true,
+    icon: 'MAX',
+  },
 ];
 
-export const DEFAULT_MODEL = 'google/gemini-3.8-flash';
+export const DEFAULT_MODEL = 'anthropic/claude-sonnet-5.5';
 
 export const MODEL_CATEGORIES = {
   fast: { label: 'Fast', description: 'Quick generation' },

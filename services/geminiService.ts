@@ -42,6 +42,12 @@ export const geminiSchemaToJsonSchema = (schema: any): any => {
 
 export type ReasoningModelRole = 'planning' | 'creative_chat' | 'fast_routing' | 'vision_critic';
 
+let selectedModelGetter: (() => string | undefined) | null = null;
+
+export const registerSelectedAiModelGetter = (getter: () => string | undefined): void => {
+  selectedModelGetter = getter;
+};
+
 export const REASONING_MODEL_PORTFOLIO: Record<ReasoningModelRole, string> = {
   planning: 'anthropic/claude-sonnet-5.5',
   creative_chat: 'anthropic/claude-haiku-5.5',
@@ -133,20 +139,9 @@ export const buildOpenRouterPayload = (payload: any) => {
     o3: 'openai/o3',
     'llama-4-scout': 'meta-llama/llama-4-scout',
   };
-  const rawModel =
-    payload.modelName ||
-    (() => {
-      try {
-        // Lazily import store to avoid circular deps — safe because this is always called at runtime
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const { useStore } = require('../store/useStore');
-        return useStore.getState().selectedAiModel || 'google/gemini-3.8-flash';
-      } catch {
-        return 'google/gemini-3.8-flash';
-      }
-    })();
+  const rawModel = payload.modelName || selectedModelGetter?.() || 'anthropic/claude-sonnet-5.5';
   // If the model already looks like an OpenRouter path (contains '/'), use it directly.
-  const model = rawModel.includes('/') ? rawModel : (modelMap[rawModel] ?? 'google/gemini-3.8-flash');
+  const model = rawModel.includes('/') ? rawModel : (modelMap[rawModel] ?? 'anthropic/claude-sonnet-5.5');
 
   const max_tokens = payload.generationConfig?.maxOutputTokens ?? 8192;
   const isJSON = payload.generationConfig?.responseMimeType === 'application/json';

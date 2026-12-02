@@ -994,7 +994,24 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
       const activeComposite = aiSceneResult || generatedPreview;
       const result = await generateScenePack(previewImage, activeMockupId, activeComposite, placement);
       if (result && result.slides.length > 0) {
-        result.slides.forEach((slide, idx) => {
+        for (let idx = 0; idx < result.slides.length; idx++) {
+          const slide = result.slides[idx];
+          let persistentSrc = slide.blobUrl;
+          if (slide.blobUrl.startsWith('blob:')) {
+            try {
+              const resp = await fetch(slide.blobUrl);
+              const blob = await resp.blob();
+              persistentSrc = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(String(reader.result || slide.blobUrl));
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+              });
+              URL.revokeObjectURL(slide.blobUrl);
+            } catch {
+              // Keep original URL if conversion fails
+            }
+          }
           const aspect = (slide.width || 1000) / Math.max(1, slide.height || 1000);
           const maxDim = 500;
           const w = aspect >= 1 ? maxDim : Math.round(maxDim * aspect);
@@ -1003,7 +1020,7 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
             id: uuidv4(),
             type: 'image',
             name: slide.label,
-            src: slide.blobUrl,
+            src: persistentSrc,
             x: 50 + idx * (w + 24),
             y: 50,
             width: w,
@@ -1027,7 +1044,7 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
               vignette: 0,
             },
           });
-        });
+        }
         addToast(`3-Slide Lookbook Pack added for ${result.mockupName}.`, 'success');
       }
     } catch (e) {
