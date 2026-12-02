@@ -25,6 +25,254 @@ import { BADGE_PRESETS, BadgeConfig, generateBadgeLayers } from '../../services/
 // Flatten relevant fonts for "All" tab
 const ALL_FONTS = FONT_FAMILIES;
 
+interface StudioTextLockup {
+  id: string;
+  label: string;
+  previewText: string;
+  tag: string;
+  bgClass: string;
+  previewStyle: React.CSSProperties;
+  layerProps: Partial<TextLayer>;
+}
+
+const STUDIO_TEXT_LOCKUPS: StudioTextLockup[] = [
+  {
+    id: 'lockup-luxury-gold',
+    label: 'Luxury Gold Serif',
+    previewText: 'MAISON',
+    tag: 'LUXURY',
+    bgClass: 'bg-gradient-to-br from-[#0e0c0a] to-[#1c1710] border-[#D4AF37]/30',
+    previewStyle: { fontFamily: 'Playfair Display, serif', color: '#D4AF37', letterSpacing: '0.18em', fontWeight: 700 },
+    layerProps: {
+      text: 'MAISON NOIR',
+      fontFamily: 'Playfair Display',
+      fontSize: 84,
+      fontWeight: '700',
+      color: '#D4AF37',
+      letterSpacing: 10,
+      textTransform: 'uppercase',
+    },
+  },
+  {
+    id: 'lockup-detty-neon',
+    label: 'Detty Neon Club',
+    previewText: 'DETTY DEC',
+    tag: 'NIGHTLIFE',
+    bgClass: 'bg-gradient-to-br from-[#05080d] to-[#0b1f16] border-[#00FF88]/30',
+    previewStyle: {
+      fontFamily: 'Space Grotesk, sans-serif',
+      color: '#00FF88',
+      fontWeight: 900,
+      textShadow: '0 0 18px rgba(0,255,136,0.65)',
+      letterSpacing: '-0.04em',
+    },
+    layerProps: {
+      text: 'DETTY DEC FEST',
+      fontFamily: 'Space Grotesk',
+      fontSize: 96,
+      fontWeight: '900',
+      color: '#00FF88',
+      letterSpacing: -3,
+      textTransform: 'uppercase',
+    },
+  },
+  {
+    id: 'lockup-konga-sale',
+    label: 'Mega Flash Offer',
+    previewText: '45% OFF',
+    tag: 'PROMO',
+    bgClass: 'bg-gradient-to-br from-[#14071e] to-[#2e0520] border-[#ED017F]/40',
+    previewStyle: {
+      fontFamily: 'Space Grotesk, sans-serif',
+      color: '#FF3B9A',
+      fontWeight: 900,
+      letterSpacing: '-0.04em',
+    },
+    layerProps: {
+      text: 'UP TO 45% OFF',
+      fontFamily: 'Space Grotesk',
+      fontSize: 96,
+      fontWeight: '900',
+      color: '#ED017F',
+      letterSpacing: -3,
+      textTransform: 'uppercase',
+    },
+  },
+  {
+    id: 'lockup-3d-echo',
+    label: '3D Extruded Pop',
+    previewText: 'JUMBO',
+    tag: '3D ECHO',
+    bgClass: 'bg-gradient-to-br from-[#2d0a0a] to-[#450a0a] border-amber-400/30',
+    previewStyle: {
+      fontFamily: 'Space Grotesk, sans-serif',
+      color: '#FFFBEB',
+      fontWeight: 900,
+      textShadow: '3px 3px 0px #DC2626, 6px 6px 0px #7F1D1D',
+    },
+    layerProps: {
+      text: 'JUMBO SMASH',
+      fontFamily: 'Space Grotesk',
+      fontSize: 92,
+      fontWeight: '900',
+      color: '#FFFBEB',
+      styleType: 'echo',
+      depth: 10,
+      depthColor: '#DC2626',
+      textTransform: 'uppercase',
+    },
+  },
+  {
+    id: 'lockup-chrome-y2k',
+    label: 'Chrome Velocity',
+    previewText: 'VELOCITY',
+    tag: 'AUTO',
+    bgClass: 'bg-gradient-to-br from-[#0b0d12] to-[#1f2430] border-white/20',
+    previewStyle: {
+      fontFamily: 'Oswald, sans-serif',
+      color: '#F8FAFC',
+      fontWeight: 700,
+      letterSpacing: '0.08em',
+      textShadow: '0 2px 12px rgba(255,255,255,0.25)',
+    },
+    layerProps: {
+      text: 'VELOCITY',
+      fontFamily: 'Oswald',
+      fontSize: 108,
+      fontWeight: '700',
+      color: '#F8FAFC',
+      letterSpacing: 6,
+      textTransform: 'uppercase',
+    },
+  },
+  {
+    id: 'lockup-editorial-italic',
+    label: 'Editorial Vogue',
+    previewText: 'Aura 2026',
+    tag: 'EDITORIAL',
+    bgClass: 'bg-gradient-to-br from-[#121116] to-[#231f2e] border-white/15',
+    previewStyle: { fontFamily: 'Playfair Display, serif', fontStyle: 'italic', color: '#FAF7F0', fontWeight: 700 },
+    layerProps: {
+      text: 'Aura Collection',
+      fontFamily: 'Playfair Display',
+      fontSize: 82,
+      fontWeight: '700',
+      fontStyle: 'italic',
+      color: '#FAF7F0',
+    },
+  },
+  {
+    id: 'lockup-call-to-bar',
+    label: 'Judicial Crest',
+    previewText: 'ESQ. 2026',
+    tag: 'CEREMONIAL',
+    bgClass: 'bg-gradient-to-br from-[#0a0a0c] to-[#1a1610] border-[#D4AF37]/35',
+    previewStyle: { fontFamily: 'Cinzel, serif', color: '#E6C66A', fontWeight: 700, letterSpacing: '0.14em' },
+    layerProps: {
+      text: 'THE BARRISTER SUITE',
+      fontFamily: 'Cinzel',
+      fontSize: 72,
+      fontWeight: '700',
+      color: '#D4AF37',
+      letterSpacing: 6,
+      textTransform: 'uppercase',
+    },
+  },
+  {
+    id: 'lockup-fintech-clean',
+    label: 'Fintech Crisp',
+    previewText: 'ZERO FX',
+    tag: 'FINTECH',
+    bgClass: 'bg-gradient-to-br from-[#041410] to-[#0a2920] border-emerald-400/30',
+    previewStyle: {
+      fontFamily: 'Plus Jakarta Sans, sans-serif',
+      color: '#34D399',
+      fontWeight: 800,
+      letterSpacing: '-0.03em',
+    },
+    layerProps: {
+      text: 'ZERO FX FEES.',
+      fontFamily: 'Plus Jakarta Sans',
+      fontSize: 84,
+      fontWeight: '800',
+      color: '#34D399',
+      letterSpacing: -2,
+    },
+  },
+  {
+    id: 'lockup-naira-price',
+    label: 'Price Callout',
+    previewText: 'N95,000',
+    tag: 'PRICING',
+    bgClass: 'bg-gradient-to-br from-[#181204] to-[#2a1f06] border-amber-400/40',
+    previewStyle: {
+      fontFamily: 'Space Grotesk, sans-serif',
+      color: '#FACC15',
+      fontWeight: 900,
+      letterSpacing: '-0.02em',
+    },
+    layerProps: {
+      text: 'N95,000',
+      fontFamily: 'Space Grotesk',
+      fontSize: 88,
+      fontWeight: '900',
+      color: '#FACC15',
+      letterSpacing: -2,
+    },
+  },
+  {
+    id: 'lockup-brutalist-stamp',
+    label: 'Brutalist Stamp',
+    previewText: 'SOLD OUT',
+    tag: 'STREET',
+    bgClass: 'bg-gradient-to-br from-[#190808] to-[#2c0d0d] border-red-500/40',
+    previewStyle: {
+      fontFamily: 'Anton, sans-serif',
+      color: '#EF4444',
+      letterSpacing: '0.06em',
+      transform: 'rotate(-4deg)',
+    },
+    layerProps: {
+      text: 'LIMITED DROP',
+      fontFamily: 'Anton',
+      fontSize: 86,
+      fontWeight: '700',
+      color: '#EF4444',
+      rotation: -5,
+      letterSpacing: 4,
+      textTransform: 'uppercase',
+    },
+  },
+  {
+    id: 'lockup-script-sig',
+    label: 'Luxury Script',
+    previewText: 'Signature',
+    tag: 'SCRIPT',
+    bgClass: 'bg-gradient-to-br from-[#14121a] to-[#241e2e] border-purple-400/25',
+    previewStyle: { fontFamily: 'Great Vibes, cursive', color: '#F5E6CA', fontSize: '24px' },
+    layerProps: { text: 'Handcrafted', fontFamily: 'Great Vibes', fontSize: 84, fontWeight: '400', color: '#F5E6CA' },
+  },
+  {
+    id: 'lockup-curved-arc',
+    label: 'Arched Vintage',
+    previewText: 'EST. 2026',
+    tag: 'ARC WARP',
+    bgClass: 'bg-gradient-to-br from-[#0e1524] to-[#17253d] border-sky-400/30',
+    previewStyle: { fontFamily: 'Bebas Neue, sans-serif', color: '#E0F2FE', letterSpacing: '0.16em', fontWeight: 700 },
+    layerProps: {
+      text: 'ESTABLISHED 2026',
+      fontFamily: 'Bebas Neue',
+      fontSize: 78,
+      fontWeight: '700',
+      color: '#E0F2FE',
+      letterSpacing: 8,
+      warpStyle: 'arc',
+      curve: 35,
+      textTransform: 'uppercase',
+    },
+  },
+];
+
 const FontPreviewItem = ({
   font,
   text = 'Hamburgevons',
@@ -402,19 +650,19 @@ export const TextPanel: React.FC = () => {
         )}
 
         <div
-          className="flex flex-nowrap overflow-x-auto no-scrollbar gap-1 mb-5 bg-surface-dark-2 p-1.5 rounded-xl border border-white/5"
+          className="grid grid-cols-3 gap-1 mb-4 bg-surface-dark-3 p-1.5 rounded-xl border border-white/10"
           role="tablist"
         >
-          {(['add', 'pairings', 'badges', 'styles', 'gradient', 'effects', 'path', 'find', 'spacing'] as const).map(
+          {(['add', 'styles', 'effects', 'pairings', 'badges', 'gradient', 'path', 'spacing', 'find'] as const).map(
             (tab) => (
               <button
                 key={tab}
                 role="tab"
                 aria-selected={activeTextTab === tab}
                 onClick={() => setActiveTextTab(tab)}
-                className={`flex-1 min-w-[70px] px-2.5 py-1.5 rounded-lg text-[11px] font-bold capitalize transition-all duration-150 ${
+                className={`px-2 py-1.5 rounded-lg text-[10px] font-bold capitalize transition-all duration-150 cursor-pointer ${
                   activeTextTab === tab
-                    ? 'bg-brand-600 text-white shadow-[0_2px_10px_rgba(139,92,246,0.3)] border border-brand-500/30'
+                    ? 'bg-brand-600 text-white shadow-[0_2px_10px_rgba(139,92,246,0.35)] border border-brand-400/40'
                     : 'text-gray-400 hover:text-white hover:bg-white/5'
                 }`}
               >
@@ -427,28 +675,70 @@ export const TextPanel: React.FC = () => {
         {/* Add Text Tab */}
         {activeTextTab === 'add' && (
           <>
-            <div className="flex flex-col gap-2 mb-4">
+            <div className="grid grid-cols-3 gap-1.5 mb-4">
               <button
                 data-testid="add-heading-btn"
-                onClick={() => handleAddText({ text: 'Heading', fontSize: 62, fontWeight: '800', width: 420 })}
-                className="w-full py-4 bg-surface-dark-4 hover:bg-surface-dark-5 border border-gray-700 hover:border-gray-500 rounded-xl text-left px-4 transition-colors"
+                onClick={() => handleAddText({ text: 'Heading', fontSize: 68, fontWeight: '900', width: 460 })}
+                className="py-2.5 px-2 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/10 hover:border-brand-500/60 rounded-xl text-center transition-all cursor-pointer"
               >
-                <span className="text-3xl font-extrabold text-white leading-none">Add a heading</span>
+                <span className="block text-sm font-black text-white leading-tight">Heading</span>
+                <span className="block text-[9px] text-gray-500 mt-0.5">68px</span>
               </button>
               <button
                 data-testid="add-subheading-btn"
-                onClick={() => handleAddText({ text: 'Subheading', fontSize: 38, fontWeight: '600' })}
-                className="w-full py-3 bg-surface-dark-4 hover:bg-surface-dark-5 border border-gray-700 hover:border-gray-500 rounded-xl text-left px-4 transition-colors"
+                onClick={() => handleAddText({ text: 'Subheading', fontSize: 38, fontWeight: '700' })}
+                className="py-2.5 px-2 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/10 hover:border-brand-500/60 rounded-xl text-center transition-all cursor-pointer"
               >
-                <span className="text-xl font-bold text-gray-200 leading-none">Add a subheading</span>
+                <span className="block text-xs font-bold text-gray-200 leading-tight">Subhead</span>
+                <span className="block text-[9px] text-gray-500 mt-0.5">38px</span>
               </button>
               <button
                 data-testid="add-body-text-btn"
-                onClick={() => handleAddText({ text: 'Body text', fontSize: 24, fontWeight: '400' })}
-                className="w-full py-2.5 bg-surface-dark-4 hover:bg-surface-dark-5 border border-gray-700 hover:border-gray-500 rounded-xl text-left px-4 transition-colors"
+                onClick={() => handleAddText({ text: 'Body text', fontSize: 22, fontWeight: '400' })}
+                className="py-2.5 px-2 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/10 hover:border-brand-500/60 rounded-xl text-center transition-all cursor-pointer"
               >
-                <span className="text-sm font-medium text-gray-300 leading-none">Add a little bit of body text</span>
+                <span className="block text-xs font-medium text-gray-300 leading-tight">Body</span>
+                <span className="block text-[9px] text-gray-500 mt-0.5">22px</span>
               </button>
+            </div>
+
+            {/* Studio Typography Lockups — 12 agency-grade visual presets */}
+            <div className="mb-5">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-gray-300">
+                  Studio Text Lockups
+                </span>
+                <span className="text-[9px] font-bold text-brand-300 px-1.5 py-0.5 rounded bg-brand-500/15 border border-brand-400/25">
+                  12 PRO
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {STUDIO_TEXT_LOCKUPS.map((lockup) => (
+                  <button
+                    key={lockup.id}
+                    type="button"
+                    onClick={() => {
+                      if (lockup.layerProps.fontFamily) {
+                        loadFont(lockup.layerProps.fontFamily);
+                      }
+                      handleAddText(lockup.layerProps);
+                      addToast(`Added "${lockup.label}" typography lockup`, 'success');
+                    }}
+                    className={`p-2.5 rounded-xl border ${lockup.bgClass} hover:scale-[1.02] hover:border-brand-400 transition-all text-left group cursor-pointer overflow-hidden`}
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-[8px] font-black uppercase tracking-wider text-gray-400">{lockup.tag}</span>
+                      <Icons.Plus className="w-3 h-3 text-gray-500 group-hover:text-white transition-colors" />
+                    </div>
+                    <div className="h-9 flex items-center justify-center overflow-hidden">
+                      <span className="text-base truncate" style={lockup.previewStyle}>
+                        {lockup.previewText}
+                      </span>
+                    </div>
+                    <div className="text-[9px] text-gray-400 truncate mt-1 text-center font-medium">{lockup.label}</div>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Featured Badges Callout */}
