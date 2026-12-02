@@ -96,8 +96,8 @@ export default async function handler(req: Request) {
 
   try {
     const body = await req.json();
-    const { model, messages, max_tokens: rawMaxTokens = 4096, temperature, stream = false } = body;
-    const max_tokens = Math.min(Math.max(1, Number(rawMaxTokens) || 4096), 4096);
+    const { model, messages, max_tokens: rawMaxTokens = 4096, temperature, stream = false, reasoning } = body;
+    const max_tokens = Math.min(Math.max(1, Number(rawMaxTokens) || 4096), 8192);
 
     if (!model || !messages) {
       return new Response(JSON.stringify({ error: 'Missing required fields: model, messages' }), {
@@ -151,6 +151,12 @@ export default async function handler(req: Request) {
       });
     }
 
+    const isGemini3 = typeof model === 'string' && model.startsWith('google/gemini-3');
+    const isGemini4 = typeof model === 'string' && model.startsWith('google/gemini-4');
+    const resolvedReasoning =
+      reasoning ??
+      (isGemini3 ? { effort: 'minimal', exclude: true } : isGemini4 ? { effort: 'low', exclude: true } : undefined);
+
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -166,6 +172,7 @@ export default async function handler(req: Request) {
         ...(stream ? { stream: true } : {}),
         ...(typeof temperature === 'number' && temperature >= 0 && temperature <= 2 && { temperature }),
         ...(body.response_format && { response_format: body.response_format }),
+        ...(resolvedReasoning && { reasoning: resolvedReasoning }),
       }),
     });
 
