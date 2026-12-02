@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import { Icons } from '../../constants';
 import { BrushType } from '../../types';
 import { useStore } from '../../store/useStore';
@@ -6,6 +7,89 @@ import { useShallow } from 'zustand/react/shallow';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PanelHeader } from './PanelHeader';
+
+interface StudioBrushPreset {
+  id: string;
+  label: string;
+  tag: string;
+  brushType: BrushType;
+  size: number;
+  opacity: number;
+  smoothing: number;
+  jitter: number;
+  color?: string;
+  symmetry?: 'none' | 'horizontal' | 'vertical' | 'radial';
+  symmetryCount?: number;
+}
+
+const STUDIO_BRUSH_PRESETS: StudioBrushPreset[] = [
+  {
+    id: 'ink',
+    label: 'Pro Ink Fineliner',
+    tag: 'CLEAN',
+    brushType: BrushType.BASIC,
+    size: 4,
+    opacity: 1,
+    smoothing: 85,
+    jitter: 0,
+  },
+  {
+    id: 'gold_callig',
+    label: 'Gold Calligraphy',
+    tag: 'LUXURY',
+    brushType: BrushType.CALLIGRAPHY,
+    size: 16,
+    opacity: 1,
+    smoothing: 75,
+    jitter: 0,
+    color: '#D4AF37',
+  },
+  {
+    id: 'neon_cyber',
+    label: 'Cyber Neon Glow',
+    tag: 'GLOW',
+    brushType: BrushType.NEON,
+    size: 12,
+    opacity: 1,
+    smoothing: 65,
+    jitter: 0,
+    color: '#00FF88',
+  },
+  {
+    id: 'mandala',
+    label: 'Mandala 12-Way',
+    tag: 'SYMMETRY',
+    brushType: BrushType.BASIC,
+    size: 5,
+    opacity: 1,
+    smoothing: 80,
+    jitter: 0,
+    symmetry: 'radial',
+    symmetryCount: 12,
+    color: '#7C3AED',
+  },
+  {
+    id: 'street_spray',
+    label: 'Street Splatter',
+    tag: 'GRAFFITI',
+    brushType: BrushType.SPLATTER,
+    size: 28,
+    opacity: 0.9,
+    smoothing: 30,
+    jitter: 35,
+    color: '#ED017F',
+  },
+  {
+    id: 'sketch',
+    label: 'Studio Pencil',
+    tag: 'SKETCH',
+    brushType: BrushType.PENCIL,
+    size: 3,
+    opacity: 0.8,
+    smoothing: 90,
+    jitter: 5,
+  },
+];
 
 interface DrawPanelProps {
   brushColor: string;
@@ -65,6 +149,11 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
     setSymmetryMode,
     symmetryCount,
     setSymmetryCount,
+    selectedLayerIds,
+    isShapeBuilderActive,
+    setIsShapeBuilderActive,
+    brandKits,
+    activeBrandKitId,
   } = useStore(
     useShallow((state) => ({
       selectedCustomBrushId: state.selectedCustomBrushId,
@@ -79,23 +168,132 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
       setSymmetryMode: state.setSymmetryMode,
       symmetryCount: state.symmetryCount,
       setSymmetryCount: state.setSymmetryCount,
+      selectedLayerIds: state.selectedLayerIds || [],
+      isShapeBuilderActive: state.isShapeBuilderActive,
+      setIsShapeBuilderActive: state.setIsShapeBuilderActive,
+      brandKits: state.brandKits || [],
+      activeBrandKitId: state.activeBrandKitId,
     }))
   );
 
+  const activeBrandKit = brandKits.find((k) => k.id === activeBrandKitId);
+
   const colors = [
-    '#000000',
-    '#ffffff',
-    '#ff0000',
-    '#00ff00',
-    '#0000ff',
-    '#ffff00',
-    '#ff00ff',
-    '#00ffff',
-    '#7c3aed',
-    '#00c4cc',
-    '#ff9900',
-    '#ff66b2',
+    '#09090B',
+    '#FFFFFF',
+    '#D4AF37',
+    '#DC2626',
+    '#ED017F',
+    '#00FF88',
+    '#38BDF8',
+    '#7C3AED',
+    '#F59E0B',
+    '#10B981',
+    '#64748B',
+    '#1E293B',
   ];
+
+  const activateBrushTool = (type: BrushType) => {
+    setBrushType(type);
+    setSelectedCustomBrushId(null);
+    if (!isDrawing) {
+      setIsDrawing(true);
+    }
+  };
+
+  const applyStudioPreset = (preset: StudioBrushPreset) => {
+    setBrushType(preset.brushType);
+    setBrushSize(preset.size);
+    setBrushOpacity(preset.opacity);
+    setBrushSmoothing?.(preset.smoothing);
+    setBrushJitter?.(preset.jitter);
+    if (preset.color) {
+      handleColorChange(preset.color);
+    }
+    setSymmetryMode?.(preset.symmetry || 'none');
+    if (preset.symmetryCount) {
+      setSymmetryCount?.(preset.symmetryCount);
+    }
+    setSelectedCustomBrushId(null);
+    if (!isDrawing) {
+      setIsDrawing(true);
+    }
+    useStore.getState().addToast?.(`Activated "${preset.label}" studio brush`, 'success');
+  };
+
+  const insertVectorShape = (shapeKind: 'rect' | 'circle' | 'star' | 'pill' | 'line' | 'diamond') => {
+    const st = useStore.getState();
+    const board = st.artboards.find((a) => a.id === st.activeArtboardId) || st.artboards[0];
+    const cx = Math.round((board?.width || 1080) / 2);
+    const cy = Math.round((board?.height || 1080) / 2);
+    const fill = brushColor === '#000000' ? '#7C3AED' : brushColor;
+    const base = {
+      id: uuidv4(),
+      rotation: shapeKind === 'diamond' ? 45 : 0,
+      opacity: 1,
+      locked: false,
+      visible: true,
+      color: fill,
+      blendMode: 'normal' as const,
+    };
+
+    if (shapeKind === 'circle') {
+      st.addLayer({
+        ...base,
+        type: 'circle',
+        name: 'Vector Circle',
+        x: cx - 120,
+        y: cy - 120,
+        width: 240,
+        height: 240,
+        cornerRadius: 120,
+      } as any);
+    } else if (shapeKind === 'star') {
+      st.addLayer({
+        ...base,
+        type: 'star',
+        name: 'Vector Star Badge',
+        x: cx - 120,
+        y: cy - 120,
+        width: 240,
+        height: 240,
+        cornerRadius: 0,
+      } as any);
+    } else if (shapeKind === 'pill') {
+      st.addLayer({
+        ...base,
+        type: 'rectangle',
+        name: 'CTA Pill Shape',
+        x: cx - 170,
+        y: cy - 36,
+        width: 340,
+        height: 72,
+        cornerRadius: 36,
+      } as any);
+    } else if (shapeKind === 'line') {
+      st.addLayer({
+        ...base,
+        type: 'rectangle',
+        name: 'Hairline Rule',
+        x: cx - 240,
+        y: cy - 2,
+        width: 480,
+        height: 4,
+        cornerRadius: 2,
+      } as any);
+    } else {
+      st.addLayer({
+        ...base,
+        type: 'rectangle',
+        name: shapeKind === 'diamond' ? 'Vector Diamond' : 'Vector Card',
+        x: cx - 140,
+        y: cy - 100,
+        width: shapeKind === 'diamond' ? 200 : 280,
+        height: 200,
+        cornerRadius: shapeKind === 'diamond' ? 8 : 20,
+      } as any);
+    }
+  };
 
   const handleColorChange = (color: string) => {
     setBrushColor(color);
@@ -254,6 +452,36 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
           </div>
         </div>
 
+        {/* 1-Click Pro Studio Brush Presets */}
+        <div className="mb-5">
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-[10px] font-black text-gray-300 uppercase tracking-widest">
+              Pro Studio Brush Presets
+            </label>
+            <span className="text-[9px] font-bold text-brand-300 px-1.5 py-0.5 rounded bg-brand-500/15 border border-brand-400/25">
+              1-CLICK
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {STUDIO_BRUSH_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyStudioPreset(preset)}
+                className="p-2 rounded-xl bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/10 hover:border-brand-500/60 text-left transition-all cursor-pointer group"
+              >
+                <div className="flex items-center justify-between mb-0.5">
+                  <span className="text-[8px] font-black uppercase tracking-wider text-brand-400">{preset.tag}</span>
+                  <span className="text-[8px] font-mono text-gray-500">{preset.size}px</span>
+                </div>
+                <div className="text-[11px] font-bold text-white truncate group-hover:text-brand-200">
+                  {preset.label}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Brush Types with Previews */}
         <div className="mb-6">
           <label className="text-xs font-bold text-gray-400 mb-3 block uppercase tracking-wider">
@@ -273,15 +501,8 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
             ].map((type) => (
               <button
                 key={type.id}
-                onClick={() => {
-                  if (!isDrawing) {
-                    setConfirmDialog({ brushType: type.id });
-                  } else {
-                    setBrushType(type.id);
-                    setSelectedCustomBrushId(null);
-                  }
-                }}
-                className={`relative min-h-[44px] p-2 rounded-lg border transition-all overflow-hidden flex flex-col justify-end items-start ${brushType === type.id && !selectedCustomBrushId ? 'bg-brand-600/20 border-brand-600 text-white ring-1 ring-brand-600' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:bg-[#2a2b2c]'}`}
+                onClick={() => activateBrushTool(type.id)}
+                className={`relative min-h-[44px] p-2 rounded-lg border transition-all overflow-hidden flex flex-col justify-end items-start cursor-pointer ${brushType === type.id && !selectedCustomBrushId ? 'bg-brand-600/20 border-brand-600 text-white ring-1 ring-brand-600' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:bg-[#2a2b2c]'}`}
               >
                 <DynamicBrushPreview type={type.id} />
                 <span className="text-[10px] font-bold relative z-10">{type.name}</span>
@@ -289,29 +510,106 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
             ))}
           </div>
 
-          <label className="text-xs font-bold text-gray-400 mb-3 block uppercase tracking-wider">Vector Tools</label>
-          <div className="grid grid-cols-2 gap-2">
-            {[{ id: BrushType.VECTOR_PENCIL, name: 'Vector Pen', icon: Icons.Pen }].map((type) => (
+          <label className="text-xs font-bold text-gray-400 mb-2.5 block uppercase tracking-wider">
+            Vector Pen &amp; Path Studio
+          </label>
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            <button
+              type="button"
+              onClick={() => activateBrushTool(BrushType.VECTOR_PENCIL)}
+              className={`relative min-h-[44px] p-2 rounded-lg border transition-all overflow-hidden flex flex-col justify-end items-start cursor-pointer ${brushType === BrushType.VECTOR_PENCIL && !selectedCustomBrushId ? 'bg-brand-600/20 border-brand-600 text-white ring-1 ring-brand-600' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:bg-[#2a2b2c]'}`}
+            >
+              <DynamicBrushPreview type={BrushType.VECTOR_PENCIL} />
+              <div className="flex items-center gap-1.5 relative z-10">
+                <Icons.Pen className="w-3 h-3 text-brand-400" />
+                <span className="text-[10px] font-bold">Bezier Pen</span>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsShapeBuilderActive?.(!isShapeBuilderActive);
+                useStore
+                  .getState()
+                  .addToast?.(
+                    !isShapeBuilderActive
+                      ? 'Shape Builder active — drag across overlapping shapes'
+                      : 'Shape Builder off',
+                    'info'
+                  );
+              }}
+              className={`min-h-[44px] p-2 rounded-lg border transition-all flex flex-col justify-end items-start cursor-pointer ${isShapeBuilderActive ? 'bg-brand-600/25 border-brand-500 text-white ring-1 ring-brand-500' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500'}`}
+            >
+              <div className="flex items-center gap-1.5">
+                <Icons.Shapes className="w-3 h-3 text-emerald-400" />
+                <span className="text-[10px] font-bold">Shape Builder</span>
+              </div>
+            </button>
+          </div>
+
+          {/* 1-Click Parametric Vector Shapes */}
+          <div className="grid grid-cols-3 gap-1.5 mb-3">
+            {[
+              { id: 'rect', label: 'Card' },
+              { id: 'circle', label: 'Circle' },
+              { id: 'pill', label: 'CTA Pill' },
+              { id: 'star', label: 'Star Seal' },
+              { id: 'diamond', label: 'Diamond' },
+              { id: 'line', label: '1px Rule' },
+            ].map((s) => (
               <button
-                key={type.id}
-                onClick={() => {
-                  if (!isDrawing) {
-                    setConfirmDialog({ brushType: type.id });
-                  } else {
-                    setBrushType(type.id);
-                    setSelectedCustomBrushId(null);
-                  }
-                }}
-                className={`relative min-h-[44px] p-2 rounded-lg border transition-all overflow-hidden flex flex-col justify-end items-start ${brushType === type.id && !selectedCustomBrushId ? 'bg-brand-600/20 border-brand-600 text-white ring-1 ring-brand-600' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:bg-[#2a2b2c]'}`}
+                key={s.id}
+                type="button"
+                onClick={() => insertVectorShape(s.id as any)}
+                className="py-1.5 px-2 rounded-lg bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/10 hover:border-brand-500/50 text-[10px] font-bold text-gray-200 transition-colors cursor-pointer"
               >
-                <DynamicBrushPreview type={type.id} />
-                <div className="flex items-center gap-1.5 relative z-10">
-                  <type.icon className="w-3 h-3 text-brand-600" />
-                  <span className="text-[10px] font-bold">{type.name}</span>
-                </div>
+                + {s.label}
               </button>
             ))}
           </div>
+
+          {/* Illustrator-Style Boolean Path Operations */}
+          <div className="p-2.5 rounded-xl bg-black/25 border border-white/10">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[9px] font-black uppercase tracking-wider text-gray-400">Boolean Path Ops</span>
+              <span className="text-[9px] font-mono text-gray-500">
+                {selectedLayerIds.length >= 2 ? `${selectedLayerIds.length} selected` : 'Select 2+ shapes'}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {(['union', 'subtract', 'intersect', 'exclude'] as const).map((op) => (
+                <button
+                  key={op}
+                  type="button"
+                  disabled={selectedLayerIds.length < 2}
+                  onClick={() => (useStore.getState() as any).handleBooleanOperation?.(op)}
+                  className="py-1.5 px-1 rounded-md bg-surface-dark-3 hover:bg-brand-600/30 disabled:opacity-40 border border-white/10 hover:border-brand-400/50 text-[9px] font-bold capitalize text-gray-200 transition-all cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {op}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {activeBrandKit && activeBrandKit.colors.length > 0 && (
+            <div className="mt-3 p-2.5 rounded-xl bg-black/20 border border-white/10">
+              <span className="block text-[9px] font-black uppercase tracking-wider text-gray-400 mb-1.5">
+                {activeBrandKit.name} Ink Swatches
+              </span>
+              <div className="flex gap-1.5 flex-wrap">
+                {activeBrandKit.colors.map((c, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleColorChange(c)}
+                    className={`w-6 h-6 rounded-md border transition-transform hover:scale-110 cursor-pointer ${brushColor.toLowerCase() === c.toLowerCase() ? 'border-white ring-2 ring-brand-500' : 'border-white/20'}`}
+                    style={{ backgroundColor: c }}
+                    title={c}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="space-y-6">
