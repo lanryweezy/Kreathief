@@ -56,16 +56,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const paidAmount = Number(data.amount);
 
       if (userId && data.status === 'success') {
-        const subPatch: Record<string, unknown> = { paystack_customer_id: customerCode };
-        if (tier.targetPlan) {
-          subPatch.plan_id = tier.targetPlan;
-          subPatch.status = 'active';
-        }
-        const { error: subErr } = await supabase.from('user_subscriptions').update(subPatch).eq('user_id', userId);
-        if (subErr) {
-          console.error('Paystack subscription update failed:', subErr);
-        }
-
         if (rawType && rawType in PAYSTACK_TIERS) {
           const expectedCurrency = (process.env.PAYSTACK_CURRENCY || 'NGN').toUpperCase();
           const paidCurrency = String(data.currency || '').toUpperCase();
@@ -73,7 +63,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             console.error('Paystack currency mismatch', { paidCurrency, expectedCurrency, userId, tier: tier.id });
             return res.status(400).json({ error: 'Invalid payment currency' });
           }
-          if (!Number.isFinite(paidAmount) || paidAmount < tier.amountKobo) {
+          if (!Number.isInteger(paidAmount) || paidAmount < tier.amountKobo) {
             console.error('Paystack amount below expected threshold', {
               paidAmount,
               expectedAmount: tier.amountKobo,
@@ -83,7 +73,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(400).json({ error: 'Invalid payment amount' });
           }
 
-          const referenceId = String(data.id ?? data.reference ?? '');
+          const referenceId = String(data.id ?? data.reference ?? '').trim();
+          if (!referenceId) {
+            console.error('Paystack webhook missing payment reference', { userId, tier: tier.id });
+            return res.status(400).json({ error: 'Missing payment reference' });
+          }
+
           const { data: result, error } = await supabase.rpc('apply_paid_event_credits', {
             p_idempotency_key: `paystack:charge.success:${referenceId}`,
             p_provider: 'paystack',
@@ -121,6 +116,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           });
 
           if (result === 'credited') {
+            const subPatch: Record<string, unknown> = { paystack_customer_id: customerCode };
+            if (tier.targetPlan) {
+              subPatch.plan_id = tier.targetPlan;
+              subPatch.plan = tier.targetPlan;
+              subPatch.status = 'active';
+            }
+            const { error: subErr } = await supabase.from('user_subscriptions').update(subPatch).eq('user_id', userId);
+            if (subErr) {
+              console.error('Paystack subscription update failed:', subErr);
+            }
             console.log(`Added ${tier.credits} credits (${tier.id}) to user ${userId} via Paystack`);
           } else {
             console.log(`Skipping duplicate Paystack charge ${referenceId} for user ${userId}`);
