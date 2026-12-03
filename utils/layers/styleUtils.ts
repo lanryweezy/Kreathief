@@ -1,37 +1,39 @@
 import { Layer, CanvasFilters } from '../../types';
 
 /**
- * Builds a CSS filter string from a CanvasFilters or LayerFilters object
+ * Builds a CSS/Canvas filter string from a CanvasFilters or partial filter object.
+ * Single source of truth shared across CanvasRenderer, LayerItems, exportWorker, and exportService.
  */
-export const buildFilterString = (filters: CanvasFilters | undefined | null): string => {
-  if (!filters) {
+export const buildFilterString = (filters: Partial<CanvasFilters> | undefined | null): string => {
+  if (!filters || typeof filters !== 'object') {
     return 'none';
   }
   const parts: string[] = [];
+  const ext = filters as Record<string, unknown>;
 
-  if (filters.brightness !== 100) {
+  if (typeof filters.brightness === 'number' && filters.brightness !== 100) {
     parts.push(`brightness(${filters.brightness}%)`);
   }
-  if (filters.contrast !== 100) {
+  if (typeof filters.contrast === 'number' && filters.contrast !== 100) {
     parts.push(`contrast(${filters.contrast}%)`);
   }
-  if (filters.saturation !== 100) {
+  if (typeof filters.saturation === 'number' && filters.saturation !== 100) {
     parts.push(`saturate(${filters.saturation}%)`);
   }
-  if (filters.grayscale !== 0) {
+  if (typeof filters.grayscale === 'number' && filters.grayscale > 0) {
     parts.push(`grayscale(${filters.grayscale}%)`);
   }
-  if (filters.sepia !== 0) {
+  if (typeof filters.sepia === 'number' && filters.sepia > 0) {
     parts.push(`sepia(${filters.sepia}%)`);
   }
-  if (filters.blur !== 0) {
+  if (typeof filters.blur === 'number' && filters.blur > 0) {
     parts.push(`blur(${filters.blur}px)`);
   }
-  if (filters.hueRotate !== 0) {
+  if (typeof filters.hueRotate === 'number' && filters.hueRotate !== 0) {
     parts.push(`hue-rotate(${filters.hueRotate}deg)`);
   }
-  if ((filters as any).invert && (filters as any).invert !== 0) {
-    parts.push(`invert(${(filters as any).invert}%)`);
+  if (typeof ext.invert === 'number' && ext.invert > 0) {
+    parts.push(`invert(${ext.invert}%)`);
   }
 
   return parts.join(' ') || 'none';

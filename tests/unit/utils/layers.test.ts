@@ -47,6 +47,11 @@ describe('layers module', () => {
       expect(result).toContain('blur(5px)');
       expect(result).toContain('hue-rotate(90deg)');
     });
+
+    it('should handle invert and partial filter objects without undefined tokens', () => {
+      const result = buildFilterString({ blur: 5, invert: 100 } as unknown as CanvasFilters);
+      expect(result).toBe('blur(5px) invert(100%)');
+    });
   });
 
   describe('layer type guards', () => {

@@ -13,6 +13,7 @@ import { canvas as canvasTokens, content, surface } from '../lib/tokens';
 import { hexToRgba } from '../lib/utils';
 import { resolveTextLines } from '../utils/textRendering';
 import { getShapeDefinition } from '../utils/layers/shapeRegistry';
+import { buildFilterString } from '../utils/layers/styleUtils';
 import { buildVariableStrokeOutline, profileWidthFn } from '../utils/variableStroke';
 import { cleanPathData, type CleanOptions } from '../geometry/simplify';
 import { type ExportOptions, resolveExportNodeType } from './export/exportTypes';
@@ -200,42 +201,6 @@ function resolveVectorPoints(layer: any): VectorPoint[] | undefined {
     handleIn: p.handleIn,
     handleOut: p.handleOut,
   }));
-}
-
-/**
- * Bridges the editor Layer model (from types.ts) to the canonical DesignNode format.
- * Ensures 100% WYSIWYG fidelity for shapes, colors, images, text, gradients, shadows, and strokes.
- */
-function buildCanvasFilterString(filters: any): string {
-  if (!filters || typeof filters !== 'object') {
-    return 'none';
-  }
-  const parts: string[] = [];
-  if (typeof filters.brightness === 'number' && filters.brightness !== 100) {
-    parts.push(`brightness(${filters.brightness}%)`);
-  }
-  if (typeof filters.contrast === 'number' && filters.contrast !== 100) {
-    parts.push(`contrast(${filters.contrast}%)`);
-  }
-  if (typeof filters.saturation === 'number' && filters.saturation !== 100) {
-    parts.push(`saturate(${filters.saturation}%)`);
-  }
-  if (typeof filters.grayscale === 'number' && filters.grayscale > 0) {
-    parts.push(`grayscale(${filters.grayscale}%)`);
-  }
-  if (typeof filters.sepia === 'number' && filters.sepia > 0) {
-    parts.push(`sepia(${filters.sepia}%)`);
-  }
-  if (typeof filters.hueRotate === 'number' && filters.hueRotate !== 0) {
-    parts.push(`hue-rotate(${filters.hueRotate}deg)`);
-  }
-  if (typeof filters.blur === 'number' && filters.blur > 0) {
-    parts.push(`blur(${filters.blur}px)`);
-  }
-  if (typeof filters.opacity === 'number' && filters.opacity < 1) {
-    parts.push(`opacity(${filters.opacity})`);
-  }
-  return parts.length > 0 ? parts.join(' ') : 'none';
 }
 
 /**
@@ -1165,8 +1130,9 @@ export async function exportToCanvas(
         ctx.translate(-(x + node.width / 2), -(y + node.height / 2));
       }
 
+      // Consolidate Canvas Editor (LayerItems/CanvasRenderer) & Export Service onto shared buildFilterString
       if (node.filters) {
-        const fStr = buildCanvasFilterString(node.filters);
+        const fStr = buildFilterString(node.filters);
         if (fStr !== 'none') {
           ctx.filter = fStr;
         }
@@ -1185,7 +1151,12 @@ export async function exportToCanvas(
             ctx.shadowColor = hexToRgba(p.color ?? content.inverse, p.opacity ?? 0.25);
           }
           if ((effect.type as any) === 'blur') {
-            ctx.filter = `blur(${(effect as any).params.radius ?? 4}px)`;
+            const blurToken = `blur(${(effect as any).params.radius ?? 4}px)`;
+            if (!ctx.filter || ctx.filter === 'none') {
+              ctx.filter = blurToken;
+            } else if (!ctx.filter.includes('blur(')) {
+              ctx.filter = `${ctx.filter} ${blurToken}`;
+            }
           }
           if ((effect.type as any) === 'glow') {
             const p = (effect as any).params;

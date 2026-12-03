@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { exportDesignToImage, exportToSVG, downloadBlob, cleanSvgMarkup } from './exportService';
+import { exportDesignToImage, exportToCanvas, exportToSVG, downloadBlob, cleanSvgMarkup } from './exportService';
+import { buildFilterString } from '../utils/layers/styleUtils';
 
 describe('exportDesignToImage', () => {
   beforeEach(() => {
@@ -350,6 +351,72 @@ describe('exportToSVG', () => {
     expect(cleaned).not.toContain('<defs></defs>');
     expect(cleaned).not.toContain('<g id="empty-group">');
     expect(cleaned).toContain('<rect x="0" y="0" width="100" height="100" fill="white" />');
+  });
+});
+
+describe('exportToCanvas filter consistency', () => {
+  it('applies identical filter string as Canvas Editor without dropping invert or clobbering on blur', async () => {
+    const filters = {
+      brightness: 120,
+      contrast: 85,
+      saturation: 100,
+      grayscale: 0,
+      sepia: 0,
+      blur: 5,
+      hueRotate: 45,
+      opacity: 1,
+      vignette: 0,
+      invert: 100,
+    };
+    let drawnFilter = '';
+    const fakeCtx: Record<string, unknown> = {
+      filter: 'none',
+      save: vi.fn(),
+      restore: vi.fn(),
+      scale: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      transform: vi.fn(),
+      setTransform: vi.fn(),
+      setLineDash: vi.fn(),
+      clearRect: vi.fn(),
+      drawImage: vi.fn(),
+      fillRect: vi.fn(() => {
+        if (drawnFilter === '' || String(fakeCtx.filter) !== 'none') {
+          drawnFilter = String(fakeCtx.filter);
+        }
+      }),
+    };
+    const fakeCanvas = {
+      width: 100,
+      height: 100,
+      getContext: () => fakeCtx,
+      toBlob: (cb: (b: Blob) => void) => cb(new Blob(['ok'], { type: 'image/png' })),
+    } as unknown as HTMLCanvasElement;
+
+    const origCreateElement = document.createElement.bind(document);
+    const spy = vi
+      .spyOn(document, 'createElement')
+      .mockImplementation(((tag: string) =>
+        tag === 'canvas' ? fakeCanvas : origCreateElement(tag)) as typeof document.createElement);
+
+    try {
+      const layer = {
+        id: 'rect-filter',
+        type: 'rectangle',
+        x: 0,
+        y: 0,
+        width: 50,
+        height: 50,
+        color: '#ff0000',
+        filters,
+      };
+      const blob = await exportToCanvas(fakeCanvas, [layer], { width: 100, height: 100 });
+      expect(blob).toBeInstanceOf(Blob);
+      expect(drawnFilter).toBe(buildFilterString(filters));
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
