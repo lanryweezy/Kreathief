@@ -1,6 +1,6 @@
 import { log } from '../utils/log';
 import { requireAuth } from './_auth';
-import { checkRateLimit } from './_rateLimit';
+import { checkRateLimitAsync } from './_rateLimit';
 
 export const config = {
   runtime: 'edge',
@@ -44,7 +44,9 @@ export default async function handler(req: Request) {
 
   const clientIp =
     req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-  if (!checkRateLimit(`logo-search:${authUser.id}:${clientIp}`, 30, 60000)) {
+  // Stitch: Complete distributed rate-limit migration to match all other api/_rateLimit routes
+  // (e.g. api/brand-extract.ts); sync checkRateLimit in api/_rateLimit.ts is legacy fallback only.
+  if (!(await checkRateLimitAsync(`logo-search:${authUser.id}:${clientIp}`, 30, 60000))) {
     return new Response(JSON.stringify({ error: 'Too many requests' }), {
       status: 429,
       headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin },
