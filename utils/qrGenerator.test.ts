@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatQrPayload, buildQrSvg, type QrMode, type QrStyle } from './qrGenerator';
+import { formatQrPayload, registerQrPayloadFormatter, buildQrSvg, type QrMode, type QrStyle } from './qrGenerator';
 
 describe('utils/qrGenerator', () => {
   describe('formatQrPayload', () => {
@@ -31,6 +31,20 @@ describe('utils/qrGenerator', () => {
       const payload = formatQrPayload(mode, input);
 
       expect(payload).toBe(expected);
+    });
+
+    it('supports registering custom QR payload formatters and disposing them cleanly', () => {
+      const dispose = registerQrPayloadFormatter(
+        'sms',
+        (fields) => `sms:${fields.phone || ''}?body=${encodeURIComponent(fields.body || '')}`
+      );
+
+      expect(formatQrPayload('sms', { text: 'fallback', phone: '+2348031234567', body: 'Hello' })).toBe(
+        'sms:+2348031234567?body=Hello'
+      );
+
+      dispose();
+      expect(formatQrPayload('sms', { text: 'fallback', phone: '+2348031234567' })).toBe('fallback');
     });
   });
 

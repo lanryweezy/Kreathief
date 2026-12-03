@@ -13,44 +13,54 @@ function escapeXml(str: string): string {
     .replace(/'/g, '&apos;');
 }
 
-export function formatQrPayload(
-  mode: QrMode,
-  fields: {
-    text: string;
-    whatsappNumber?: string;
-    whatsappMessage?: string;
-    wifiSsid?: string;
-    wifiPassword?: string;
-    emailAddress?: string;
-    emailSubject?: string;
-  }
-): string {
-  switch (mode) {
-    case 'whatsapp': {
-      const digits = (fields.whatsappNumber || '').replace(/[^\d]/g, '');
-      const base = `https://wa.me/${digits || '2348000000000'}`;
-      return fields.whatsappMessage?.trim()
-        ? `${base}?text=${encodeURIComponent(fields.whatsappMessage.trim())}`
-        : base;
-    }
-    case 'wifi': {
-      const ssid = (fields.wifiSsid || 'GuestWiFi').replace(/[;:,\\]/g, '');
-      const pass = (fields.wifiPassword || '').replace(/[;:,\\]/g, '');
-      return `WIFI:T:${pass ? 'WPA' : 'nopass'};S:${ssid};P:${pass};;`;
-    }
-    case 'email': {
-      const addr = (fields.emailAddress || 'hello@kreathief.com').trim();
-      return fields.emailSubject?.trim()
-        ? `mailto:${addr}?subject=${encodeURIComponent(fields.emailSubject.trim())}`
+export interface QrPayloadFields {
+  text: string;
+  whatsappNumber?: string;
+  whatsappMessage?: string;
+  wifiSsid?: string;
+  wifiPassword?: string;
+  emailAddress?: string;
+  emailSubject?: string;
+  [key: string]: string | undefined;
+}
+
+/**
+ * Extensibility Point: QrPayloadFormatter Strategy Registry.
+ * Replaces the 5-case switch with a Map strategy; register custom QR types (vCard, SMS, payment URI)
+ * via registerQrPayloadFormatter(mode, fn) without editing core dispatch (falls back to 'text').
+ */
+export type QrPayloadFormatter = (fields: QrPayloadFields) => string;
+
+const qrPayloadFormatters = new Map<string, QrPayloadFormatter>(
+  Object.entries<QrPayloadFormatter>({
+    whatsapp: (f) => {
+      const base = `https://wa.me/${(f.whatsappNumber || '').replace(/[^\d]/g, '') || '2348000000000'}`;
+      return f.whatsappMessage?.trim() ? `${base}?text=${encodeURIComponent(f.whatsappMessage.trim())}` : base;
+    },
+    wifi: (f) =>
+      `WIFI:T:${(f.wifiPassword || '').replace(/[;:,\\]/g, '') ? 'WPA' : 'nopass'};S:${(f.wifiSsid || 'GuestWiFi').replace(/[;:,\\]/g, '')};P:${(f.wifiPassword || '').replace(/[;:,\\]/g, '')};;`,
+    email: (f) => {
+      const addr = (f.emailAddress || 'hello@kreathief.com').trim();
+      return f.emailSubject?.trim()
+        ? `mailto:${addr}?subject=${encodeURIComponent(f.emailSubject.trim())}`
         : `mailto:${addr}`;
-    }
-    case 'url': {
-      const raw = (fields.text || '').trim() || 'https://kreathief.com';
+    },
+    url: (f) => {
+      const raw = (f.text || '').trim() || 'https://kreathief.com';
       return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-    }
-    default:
-      return (fields.text || '').trim() || 'https://kreathief.com';
-  }
+    },
+    text: (f) => (f.text || '').trim() || 'https://kreathief.com',
+  })
+);
+
+export function registerQrPayloadFormatter(mode: string, formatter: QrPayloadFormatter): () => void {
+  const prev = qrPayloadFormatters.get(mode);
+  qrPayloadFormatters.set(mode, formatter);
+  return () => void (prev ? qrPayloadFormatters.set(mode, prev) : qrPayloadFormatters.delete(mode));
+}
+
+export function formatQrPayload(mode: QrMode | (string & NonNullable<unknown>), fields: QrPayloadFields): string {
+  return (qrPayloadFormatters.get(mode) ?? qrPayloadFormatters.get('text')!)(fields);
 }
 
 export function buildQrSvg(options: {
