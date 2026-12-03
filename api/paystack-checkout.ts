@@ -2,6 +2,24 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { requireAuth } from './_auth.js';
 import { resolvePaystackTier } from './_paystackTiers.js';
 
+const PAYSTACK_TIMEOUT_MS = 15_000;
+
+function parsePaystackAuthUrl(payload: unknown): string | null {
+  if (!payload || typeof payload !== 'object') {
+    return null;
+  }
+  const rec = payload as { status?: unknown; data?: { authorization_url?: unknown } };
+  const rawUrl = rec.status === true ? rec.data?.authorization_url : null;
+  if (typeof rawUrl !== 'string') {
+    return null;
+  }
+  try {
+    return new URL(rawUrl).protocol === 'https:' ? rawUrl : null;
+  } catch {
+    return null;
+  }
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -46,7 +64,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://kreathief.com')
     ).replace(/\/$/, '');
 
-    // Initialize Paystack Transaction
+    // Initialize Paystack Transaction (bounded timeout; non-idempotent POST so no auto-retry)
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PAYSTACK_TIMEOUT_MS);
     const response = await fetch('https://api.paystack.co/transaction/initialize', {
       method: 'POST',
       headers: {
@@ -76,16 +96,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ],
         },
       }),
-    });
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timer));
 
-    const data = await response.json();
-
-    if (!data.status) {
-      throw new Error(data.message || 'Paystack initialization failed');
+    if (response.status === 429) {
+      const retryAfter = response.headers.get('retry-after') || response.headers.get('x-ratelimit-reset');
+      if (retryAfter) {
+        res.setHeader('Retry-After', retryAfter);
+      }
+      console.error('[PaystackCheckout] Rate limited', { userId, tier: tier.id, retryAfter });
+      return res.status(429).json({ error: 'Payment provider rate limit exceeded. Please try again shortly.' });
     }
 
-    return res.status(200).json({ url: data.data.authorization_url, tier: tier.id });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      console.error('[PaystackCheckout] Upstream error', { status: response.status, userId, tier: tier.id });
+      return res.status(502).json({ error: 'Payment provider unavailable. Please try again.' });
+    }
+
+    const authUrl = parsePaystackAuthUrl(data);
+    if (!authUrl) {
+      console.error('[PaystackCheckout] Invalid initialize response', { userId, tier: tier.id });
+      return res.status(502).json({ error: 'Payment provider returned an invalid checkout URL.' });
+    }
+
+    return res.status(200).json({ url: authUrl, tier: tier.id });
   } catch (error: any) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      console.error('[PaystackCheckout] Request timed out');
+      return res.status(504).json({ error: 'Payment provider timed out. Please try again.' });
+    }
     console.error('Paystack Checkout Error:', error);
     return res.status(500).json({ error: 'Failed to initialize checkout' });
   }
