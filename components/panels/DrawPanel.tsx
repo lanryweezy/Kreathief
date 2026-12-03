@@ -5,7 +5,6 @@ import { BrushType } from '../../types';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
-import { motion, AnimatePresence } from 'framer-motion';
 import { PanelHeader } from './PanelHeader';
 
 interface StudioBrushPreset {
@@ -134,7 +133,6 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
   useEffect(() => {
     localStorage.setItem('kreathief_draw_recent_colors', JSON.stringify(recentColors));
   }, [recentColors]);
-  const [confirmDialog, setConfirmDialog] = useState<{ brushType: BrushType } | null>(null);
 
   const {
     selectedCustomBrushId,
@@ -193,6 +191,7 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
     '#1E293B',
   ];
 
+  // Brushes activate directly in one click (dead confirmDialog modal state removed).
   const activateBrushTool = (type: BrushType) => {
     setBrushType(type);
     setSelectedCustomBrushId(null);
@@ -792,57 +791,6 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Confirmation Dialog for Switching Drawing Mode */}
-      <AnimatePresence>
-        {confirmDialog && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-modal flex items-center justify-center p-6"
-            onClick={() => setConfirmDialog(null)}
-          >
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              className="relative bg-surface-dark-2 border border-white/10 rounded-2xl p-6 w-full max-w-[280px] shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-full bg-purple-500/10 flex items-center justify-center">
-                  <Icons.Brush className="w-5 h-5 text-brand-600" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-white">Start Drawing?</h4>
-                  <p className="text-[11px] text-gray-400">This will activate drawing mode.</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setConfirmDialog(null)}
-                  className="flex-1 py-2.5 text-xs font-bold text-gray-400 hover:text-white hover:bg-white/5 rounded-xl transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={() => {
-                    setBrushType(confirmDialog.brushType);
-                    setSelectedCustomBrushId(null);
-                    setIsDrawing(true);
-                    setConfirmDialog(null);
-                  }}
-                  className="flex-1 py-2.5 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-xl transition-all"
-                >
-                  Start
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 };
