@@ -66,8 +66,12 @@ async function provisionFreeSubscriptionRow(
         first && typeof first.ai_credits_balance === 'number' ? first.ai_credits_balance : initialRemaining;
       return { allowed: true, remaining, plan: first?.plan_id || 'free' };
     }
-  } catch {
-    // Non-fatal: fall through to return initialRemaining
+  } catch (err) {
+    console.warn('[Credits] credits.provision.error', {
+      event: 'credits.provision.error',
+      userId,
+      errorMessage: err instanceof Error ? err.message : String(err),
+    });
   }
   return { allowed: true, remaining: initialRemaining, plan: 'free' };
 }
@@ -92,7 +96,12 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
     .replace(/\/$/, '');
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
+  const startedAt = Date.now();
+  const logErr = (event: string, extra?: Record<string, unknown>) =>
+    console.error(`[Credits] ${event}`, { event, userId, cost, failMode: isProd ? 'closed' : 'open', ...extra });
+
   if (!supabaseUrl || !serviceKey) {
+    logErr('credits.config.missing', { hasUrl: Boolean(supabaseUrl), hasServiceKey: Boolean(serviceKey) });
     return { allowed: !isProd, remaining: null };
   }
 
@@ -140,7 +149,7 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
     // Fallback path only if the RPC migration has not yet been applied (HTTP 404)
     if (rpcRes.status !== 404) {
       clearTimeout(timer);
-      const isProd = process.env.VERCEL_ENV === 'production';
+      logErr('credits.rpc.failed', { status: rpcRes.status, durationMs: Date.now() - startedAt });
       return { allowed: !isProd, remaining: null };
     }
 
@@ -164,7 +173,7 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
         // Table not yet provisioned in Supabase schema — fail open so AI routes remain usable
         return { allowed: true, remaining: null };
       }
-      const isProd = process.env.VERCEL_ENV === 'production';
+      logErr('credits.fallback.lookup_failed', { status: getRes.status, durationMs: Date.now() - startedAt });
       return { allowed: !isProd, remaining: null };
     }
 
@@ -189,7 +198,7 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
 
     const nextBalance = balance - cost;
     const patchUrl = `${supabaseUrl}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}`;
-    await fetch(patchUrl, {
+    const patchRes = await fetch(patchUrl, {
       method: 'PATCH',
       headers: {
         apikey: serviceKey,
@@ -201,11 +210,22 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
       signal: controller.signal,
     });
 
+    if (!patchRes.ok) {
+      logErr('credits.fallback.update_failed', { status: patchRes.status, durationMs: Date.now() - startedAt });
+    }
+
     clearTimeout(timer);
     return { allowed: true, remaining: nextBalance, plan: row.plan_id };
-  } catch {
+  } catch (err) {
     clearTimeout(timer);
-    const isProd = process.env.VERCEL_ENV === 'production';
+    const errorName = err instanceof Error ? err.name : 'UnknownError';
+    const errorMessage = err instanceof Error ? err.message : String(err);
+    logErr('credits.check.error', {
+      timedOut: errorName === 'AbortError',
+      errorName,
+      errorMessage,
+      durationMs: Date.now() - startedAt,
+    });
     return { allowed: !isProd, remaining: null };
   }
 }
