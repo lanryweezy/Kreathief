@@ -8,6 +8,7 @@ interface RateLimitEntry {
 
 const rateLimits = new Map<string, RateLimitEntry>();
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
+const REDIS_TIMEOUT_MS = 1500;
 let lastCleanup = Date.now();
 
 function cleanup(now: number) {
@@ -62,9 +63,11 @@ export async function checkRateLimitAsync(key: string, limit = 20, windowMs = 60
   }
 
   const redisKey = `rl:${key}`;
+  // Bound both /pipeline and /pexpire under one shared deadline and release the timer in finally
+  // so stalled Redis sockets or aborted requests cannot hang Edge routes or leak timers.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REDIS_TIMEOUT_MS);
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1500);
     const resp = await fetch(`${redis.url}/pipeline`, {
       method: 'POST',
       headers: {
@@ -77,7 +80,6 @@ export async function checkRateLimitAsync(key: string, limit = 20, windowMs = 60
       ]),
       signal: controller.signal,
     });
-    clearTimeout(timer);
 
     if (!resp.ok) {
       return checkRateLimit(key, limit, windowMs);
@@ -91,12 +93,27 @@ export async function checkRateLimitAsync(key: string, limit = 20, windowMs = 60
       await fetch(`${redis.url}/pexpire/${encodeURIComponent(redisKey)}/${windowMs}`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${redis.token}` },
-      }).catch(() => {});
+        signal: controller.signal,
+      }).catch((err) => {
+        console.warn('[RateLimit] Redis pexpire failed', {
+          event: 'ratelimit.redis.pexpire_failed',
+          key,
+          errorMessage: err instanceof Error ? err.message : String(err),
+        });
+      });
     }
 
     return count <= limit;
-  } catch {
+  } catch (err) {
+    console.warn('[RateLimit] Redis rate limit failed; falling back to in-memory', {
+      event: 'ratelimit.redis.fallback',
+      key,
+      timedOut: err instanceof Error && err.name === 'AbortError',
+      errorMessage: err instanceof Error ? err.message : String(err),
+    });
     return checkRateLimit(key, limit, windowMs);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
