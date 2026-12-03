@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Icons } from '../constants';
 import { geoService, GeoLocationInfo } from '../services/geoService';
 import { billingService } from '../services/billingService';
@@ -19,6 +19,22 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
   );
   const [isLoading, setIsLoading] = useState(false);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      previouslyFocused?.focus?.();
+    };
+  }, [onClose]);
 
   useEffect(() => {
     geoService.detectAsync().then((info) => {
@@ -65,13 +81,22 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
       onClick={onClose}
     >
       <div
-        className="bg-surface-dark-2 border border-white/10 rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col relative my-8"
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pricing-modal-title"
+        className="bg-surface-dark-2 border border-white/10 rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col relative my-8 outline-none"
         onClick={(e) => e.stopPropagation()}
       >
+        <h2 id="pricing-modal-title" className="sr-only">
+          Plans and Pricing
+        </h2>
         <button
+          type="button"
           onClick={onClose}
           aria-label="Close pricing modal"
-          className="absolute top-4 right-4 text-gray-400 hover:text-white z-10 p-2 rounded-lg hover:bg-white/5 transition-colors"
+          className="absolute top-4 right-4 text-gray-400 hover:text-white z-10 p-2 rounded-lg hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <Icons.X className="w-4 h-4" />
         </button>
@@ -93,10 +118,16 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
           </div>
 
           {/* Payment Gateway Toggle */}
-          <div className="flex items-center bg-surface-dark-0 border border-white/10 rounded-lg p-1 text-xs">
+          <div
+            role="group"
+            aria-label="Payment gateway"
+            className="flex items-center bg-surface-dark-0 border border-white/10 rounded-lg p-1 text-xs"
+          >
             <button
+              type="button"
+              aria-pressed={selectedProvider === 'stripe'}
               onClick={() => setSelectedProvider('stripe')}
-              className={`px-3 py-1 rounded-md font-medium transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1 rounded-md font-medium transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 selectedProvider === 'stripe' ? 'bg-brand-600 text-white shadow' : 'text-gray-400 hover:text-white'
               }`}
             >
@@ -104,8 +135,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
               <span className="text-[10px] opacity-75">(Card / Apple Pay)</span>
             </button>
             <button
+              type="button"
+              aria-pressed={selectedProvider === 'paystack'}
               onClick={() => setSelectedProvider('paystack')}
-              className={`px-3 py-1 rounded-md font-medium transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1 rounded-md font-medium transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 selectedProvider === 'paystack' ? 'bg-emerald-600 text-white shadow' : 'text-gray-400 hover:text-white'
               }`}
             >
@@ -126,18 +159,26 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
 
         {/* Monthly vs Annual Toggle */}
         <div className="flex justify-center pt-6 pb-2">
-          <div className="bg-surface-dark-1 border border-white/10 rounded-full p-1 flex items-center text-xs">
+          <div
+            role="group"
+            aria-label="Billing cycle"
+            className="bg-surface-dark-1 border border-white/10 rounded-full p-1 flex items-center text-xs"
+          >
             <button
+              type="button"
+              aria-pressed={billingCycle === 'monthly'}
               onClick={() => setBillingCycle('monthly')}
-              className={`px-4 py-1.5 rounded-full font-semibold transition-all ${
+              className={`px-4 py-1.5 rounded-full font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 billingCycle === 'monthly' ? 'bg-white/15 text-white' : 'text-gray-400 hover:text-white'
               }`}
             >
               Monthly billing
             </button>
             <button
+              type="button"
+              aria-pressed={billingCycle === 'annual'}
               onClick={() => setBillingCycle('annual')}
-              className={`px-4 py-1.5 rounded-full font-semibold transition-all flex items-center gap-1.5 ${
+              className={`px-4 py-1.5 rounded-full font-semibold transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 billingCycle === 'annual'
                   ? 'bg-brand-600 text-white shadow-glow-brand'
                   : 'text-gray-400 hover:text-white'
@@ -192,7 +233,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
               </h3>
               <p className="text-gray-400 text-sm">{PLANS.pro.description}</p>
             </div>
-            <div className="mb-8">
+            <div className="mb-8" aria-live="polite" aria-atomic="true">
               <span className="text-3xl font-extrabold text-white tracking-tight">{priceDisplay}</span>
               <span className="text-gray-400 text-xs ml-1.5">{cycleLabel}</span>
             </div>
@@ -208,9 +249,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
             </ul>
 
             <button
+              type="button"
               onClick={handleCheckout}
               disabled={isLoading}
-              className={`w-full py-3.5 text-white rounded-lg font-semibold text-sm shadow-lg transition-all flex items-center justify-center gap-2 ${
+              className={`w-full py-3.5 text-white rounded-lg font-semibold text-sm shadow-lg transition-all flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 selectedProvider === 'paystack'
                   ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-950/40'
                   : 'bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 shadow-purple-950/40'
