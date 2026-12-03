@@ -10,6 +10,7 @@ export const config = {
 
 const MAX_HTML_CHARS = 350_000;
 const FETCH_TIMEOUT_MS = 6000;
+const MAX_REDIRECTS = 3;
 
 export default async function handler(req: Request) {
   const origin =
@@ -68,54 +69,66 @@ export default async function handler(req: Request) {
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    const jsonHeaders = {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': origin,
+      ...noStoreHeaders(),
+    };
+    const fail = (msg: string, status: number) =>
+      new Response(JSON.stringify({ error: msg }), { status, headers: jsonHeaders });
 
     try {
-      const upstream = await fetch(check.normalizedUrl, {
-        method: 'GET',
-        redirect: 'follow',
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; KreathiefBrandBot/1.0)',
-          Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
-        },
-        signal: controller.signal,
-      });
-
-      clearTimeout(timer);
-
-      if (!upstream.ok) {
-        return new Response(JSON.stringify({ error: `Website returned HTTP ${upstream.status}` }), {
-          status: 502,
-          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin, ...noStoreHeaders() },
+      // Security: Never use redirect: 'follow' on user-supplied URLs — post-fetch checks run
+      // AFTER the server has already connected to private/metadata redirect targets (SSRF).
+      // Validate every redirect hop before issuing the next fetch.
+      let currentUrl = check.normalizedUrl;
+      let upstream: Response | null = null;
+      for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+        upstream = await fetch(currentUrl, {
+          method: 'GET',
+          redirect: 'manual',
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; KreathiefBrandBot/1.0)',
+            Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+          },
+          signal: controller.signal,
         });
+        if (upstream.status >= 300 && upstream.status < 400) {
+          const location = upstream.headers.get('location');
+          if (!location) {
+            break;
+          }
+          if (hop === MAX_REDIRECTS) {
+            return fail('Too many redirects.', 400);
+          }
+          let resolvedNext: string;
+          try {
+            resolvedNext = new URL(location, currentUrl).toString();
+          } catch {
+            return fail('Invalid redirect target.', 400);
+          }
+          const hopCheck = isSafePublicBrandUrl(resolvedNext);
+          if (!hopCheck.safe || !hopCheck.normalizedUrl) {
+            return fail('Redirect target is not permitted.', 400);
+          }
+          currentUrl = hopCheck.normalizedUrl;
+          continue;
+        }
+        break;
       }
 
-      const finalCheck = isSafePublicBrandUrl(upstream.url || check.normalizedUrl);
-      if (!finalCheck.safe) {
-        return new Response(JSON.stringify({ error: 'Redirect target is not permitted.' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin, ...noStoreHeaders() },
-        });
+      if (!upstream || !upstream.ok) {
+        return fail(`Website returned HTTP ${upstream?.status ?? 502}`, 502);
       }
 
       const rawHtml = await upstream.text();
-      const boundedHtml = rawHtml.slice(0, MAX_HTML_CHARS);
-      const extracted = parseBrandTokensFromHtml(boundedHtml, upstream.url || check.normalizedUrl);
-
-      return new Response(JSON.stringify(extracted), {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': origin,
-          ...noStoreHeaders(),
-        },
-      });
+      const extracted = parseBrandTokensFromHtml(rawHtml.slice(0, MAX_HTML_CHARS), currentUrl);
+      return new Response(JSON.stringify(extracted), { status: 200, headers: jsonHeaders });
     } catch (fetchErr: any) {
-      clearTimeout(timer);
       log.warn('[api/brand-extract] Upstream fetch failed', fetchErr);
-      return new Response(JSON.stringify({ error: 'Could not reach website for brand extraction.' }), {
-        status: 502,
-        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin, ...noStoreHeaders() },
-      });
+      return fail('Could not reach website for brand extraction.', 502);
+    } finally {
+      clearTimeout(timer);
     }
   } catch (err) {
     log.error('[api/brand-extract] Handler error', err);
