@@ -6,6 +6,7 @@ export type FunnelStage =
   | 'guest_editor_entered'
   | 'first_ai_or_explode'
   | 'first_export'
+  | 'upgrade_viewed'
   | 'upgrade_clicked'
   | 'upgrade_completed';
 
@@ -28,7 +29,8 @@ export type AnalyticsEvent =
   | 'magic_resize'
   | 'agent_chat'
   | 'perf_metric'
-  | 'funnel_step';
+  | 'funnel_step'
+  | 'upgrade_error';
 
 export interface AnalyticsProvider {
   id: string;
@@ -111,7 +113,9 @@ class AnalyticsService {
     }
 
     if (!alreadyRecorded) {
-      this.track('funnel_step', { stage, ...metadata });
+      const device =
+        metadata?.device ?? (typeof window !== 'undefined' && window.innerWidth < 768 ? 'mobile' : 'desktop');
+      this.track('funnel_step', { stage, device, ...metadata });
     }
   }
 

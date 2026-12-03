@@ -5,6 +5,7 @@ import { billingService } from '../services/billingService';
 import { useStore } from '../store/useStore';
 import { PLANS } from '../config/plans';
 import { analyticsService } from '../services/analyticsService';
+import { getErrorDetails } from '../utils/errorMessages';
 
 interface PricingModalProps {
   onClose: () => void;
@@ -20,6 +21,14 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
   const dialogRef = useRef<HTMLDivElement>(null);
+  const hasTrackedViewRef = useRef(false);
+
+  useEffect(() => {
+    if (!hasTrackedViewRef.current) {
+      hasTrackedViewRef.current = true;
+      analyticsService.trackFunnelStep('upgrade_viewed', { provider: selectedProvider, billingCycle });
+    }
+  }, [selectedProvider, billingCycle]);
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -60,6 +69,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
       }
     } catch (err: any) {
       console.error('[PricingModal] Checkout error:', err);
+      analyticsService.track?.('upgrade_error', {
+        provider: selectedProvider,
+        billingCycle,
+        device: typeof window !== 'undefined' && window.innerWidth < 768 ? 'mobile' : 'desktop',
+        code: getErrorDetails(err).code,
+      });
       addToast?.(err.message || 'Failed to initialize checkout. Please try again.', 'error');
       setIsLoading(false);
     }

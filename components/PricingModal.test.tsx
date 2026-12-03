@@ -1,8 +1,10 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { PricingModal } from './PricingModal';
 import { PLANS } from '../config/plans';
+import { analyticsService } from '../services/analyticsService';
+import { billingService } from '../services/billingService';
 
 vi.mock('../services/geoService', () => ({
   geoService: {
@@ -24,11 +26,23 @@ vi.mock('../services/geoService', () => ({
 
 vi.mock('../services/analyticsService', () => ({
   analyticsService: {
+    track: vi.fn(),
     trackFunnelStep: vi.fn(),
   },
 }));
 
+vi.mock('../services/billingService', () => ({
+  billingService: {
+    createStripeCheckout: vi.fn(),
+    createPaystackCheckout: vi.fn(),
+    redirectToCheckout: vi.fn(),
+  },
+}));
+
 describe('PricingModal accessibility and interaction', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
   it('renders an accessible modal dialog and dismisses on Escape', async () => {
     const onClose = vi.fn();
     render(<PricingModal onClose={onClose} />);
@@ -69,5 +83,50 @@ describe('PricingModal accessibility and interaction', () => {
     expect(annualBtn).toHaveAttribute('aria-pressed', 'true');
     expect(monthlyBtn).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText(`NGN ${PLANS.pro.annualPriceNgn.toLocaleString()}`)).toBeInTheDocument();
+  });
+
+  it('tracks upgrade_viewed once on mount and does not re-fire when toggling options', async () => {
+    render(<PricingModal onClose={vi.fn()} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const gatewayGroup = screen.getByRole('group', { name: 'Payment gateway' });
+    fireEvent.click(within(gatewayGroup).getByRole('button', { name: /Paystack/i }));
+
+    expect(analyticsService.trackFunnelStep).toHaveBeenCalledTimes(1);
+    expect(analyticsService.trackFunnelStep).toHaveBeenCalledWith('upgrade_viewed', {
+      provider: 'stripe',
+      billingCycle: 'monthly',
+    });
+  });
+
+  it('tracks upgrade_clicked and non-PII upgrade_error when checkout initialization fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(billingService.createStripeCheckout).mockRejectedValueOnce(new Error('Network request failed for user'));
+
+    render(<PricingModal onClose={vi.fn()} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const cta = screen.getByRole('button', { name: /Upgrade to Studio Pro with Stripe/i });
+    await act(async () => {
+      fireEvent.click(cta);
+      await Promise.resolve();
+    });
+
+    expect(analyticsService.trackFunnelStep).toHaveBeenCalledWith('upgrade_clicked', {
+      provider: 'stripe',
+      billingCycle: 'monthly',
+    });
+    expect(analyticsService.track).toHaveBeenCalledWith('upgrade_error', {
+      provider: 'stripe',
+      billingCycle: 'monthly',
+      device: expect.stringMatching(/^(mobile|desktop)$/),
+      code: 'NETWORK_ERROR',
+    });
+    const serialized = JSON.stringify(vi.mocked(analyticsService.track).mock.calls);
+    expect(serialized).not.toContain('Network request failed');
   });
 });

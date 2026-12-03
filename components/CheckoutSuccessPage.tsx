@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icons } from '../constants';
 import { useStore } from '../store/useStore';
+import { analyticsService } from '../services/analyticsService';
 
 export const CheckoutSuccessPage: React.FC = () => {
   const navigate = useNavigate();
@@ -45,6 +46,15 @@ export const CheckoutSuccessPage: React.FC = () => {
       window.clearTimeout(timer);
     };
   }, []);
+
+  useEffect(() => {
+    if (reference) {
+      analyticsService.trackFunnelStep('upgrade_completed', {
+        provider: provider === 'stripe' ? 'stripe' : 'paystack',
+        tier,
+      });
+    }
+  }, [provider, reference, tier]);
 
   return (
     <div className="min-h-dvh bg-[#08080d] text-white flex items-center justify-center p-4 sm:p-6">
