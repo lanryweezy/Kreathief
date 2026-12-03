@@ -24,13 +24,48 @@ interface ErrorDetails {
   recoverable: boolean;
 }
 
+/** Extract normalized text from Error instances, strings, or structured API error objects. */
+function extractErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return `${error.name} ${error.message}`.toLowerCase();
+  }
+  if (typeof error === 'object' && error !== null) {
+    const rec = error as Record<string, unknown>;
+    const nested = rec.error && typeof rec.error === 'object' ? (rec.error as Record<string, unknown>) : null;
+    const fields = [
+      rec.name,
+      rec.message,
+      rec.error,
+      rec.code,
+      rec.status,
+      rec.statusCode,
+      nested?.message,
+      nested?.code,
+    ];
+    const text = fields.filter((v): v is string | number => typeof v === 'string' || typeof v === 'number').join(' ');
+    if (text) {
+      return text.toLowerCase();
+    }
+  }
+  return String(error).toLowerCase();
+}
+
 /**
  * Parse error and return user-friendly message with actionable suggestions
  */
 export function getErrorDetails(error: Error | unknown): ErrorDetails {
-  const errorMessage = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  const errorMessage = extractErrorMessage(error);
 
-  // Quota/Size errors
+  // Credit exhaustion and storage quota errors
+  if (/\b402\b|insufficient credits|out of credits/.test(errorMessage)) {
+    return {
+      code: ErrorCode.QUOTA_EXCEEDED,
+      message: 'Not enough credits',
+      suggestion: 'Upgrade your plan or add more credits to continue.',
+      recoverable: true,
+    };
+  }
+
   if (errorMessage.includes('quota') || errorMessage.includes('storage')) {
     return {
       code: ErrorCode.QUOTA_EXCEEDED,
@@ -40,7 +75,7 @@ export function getErrorDetails(error: Error | unknown): ErrorDetails {
     };
   }
 
-  if (errorMessage.includes('too large') || errorMessage.includes('size')) {
+  if (/too large|max size|file size|payload|\b413\b/.test(errorMessage)) {
     return {
       code: ErrorCode.FILE_TOO_LARGE,
       message: 'File size too large',
@@ -49,17 +84,7 @@ export function getErrorDetails(error: Error | unknown): ErrorDetails {
     };
   }
 
-  // Network errors
-  if (errorMessage.includes('network') || errorMessage.includes('fetch') || errorMessage.includes('connection')) {
-    return {
-      code: ErrorCode.NETWORK_ERROR,
-      message: 'Network connection error',
-      suggestion: 'Check your internet connection and try again.',
-      recoverable: true,
-    };
-  }
-
-  if (errorMessage.includes('timeout') || errorMessage.includes('timed out')) {
+  if (/timeout|timed out|abort|\b504\b/.test(errorMessage)) {
     return {
       code: ErrorCode.TIMEOUT,
       message: 'Operation timed out',
@@ -74,16 +99,6 @@ export function getErrorDetails(error: Error | unknown): ErrorDetails {
       code: ErrorCode.MEMORY_ERROR,
       message: 'Not enough memory',
       suggestion: 'Try closing other tabs, reducing canvas size, or using fewer layers.',
-      recoverable: true,
-    };
-  }
-
-  // Permission errors
-  if (errorMessage.includes('permission') || errorMessage.includes('denied') || errorMessage.includes('blocked')) {
-    return {
-      code: ErrorCode.PERMISSION_DENIED,
-      message: 'Permission denied',
-      suggestion: 'Please grant the necessary permissions in your browser settings.',
       recoverable: true,
     };
   }
@@ -109,11 +124,7 @@ export function getErrorDetails(error: Error | unknown): ErrorDetails {
   }
 
   // Rate limit errors
-  if (
-    errorMessage.includes('429') ||
-    errorMessage.includes('too many requests') ||
-    errorMessage.includes('rate limit')
-  ) {
+  if (/\b429\b|too many requests|rate limit/.test(errorMessage)) {
     return {
       code: ErrorCode.RATE_LIMIT,
       message: 'Too many requests',
@@ -123,11 +134,30 @@ export function getErrorDetails(error: Error | unknown): ErrorDetails {
   }
 
   // Content policy errors
-  if (errorMessage.includes('safety') || errorMessage.includes('content policy') || errorMessage.includes('nsfw')) {
+  if (/safety|content policy|nsfw|moderation/.test(errorMessage)) {
     return {
       code: ErrorCode.CONTENT_POLICY,
       message: 'Content policy violation',
       suggestion: 'Your request was blocked by the safety filter. Try modifying your prompt or image.',
+      recoverable: true,
+    };
+  }
+
+  // Network and permission checks follow policy/rate-limit/timeout so safety blocks, 429s, and aborts match first
+  if (/network|fetch|connection|offline|\b50[23]\b/.test(errorMessage)) {
+    return {
+      code: ErrorCode.NETWORK_ERROR,
+      message: 'Network connection error',
+      suggestion: 'Check your internet connection and try again.',
+      recoverable: true,
+    };
+  }
+
+  if (errorMessage.includes('permission') || errorMessage.includes('denied') || errorMessage.includes('blocked')) {
+    return {
+      code: ErrorCode.PERMISSION_DENIED,
+      message: 'Permission denied',
+      suggestion: 'Please grant the necessary permissions in your browser settings.',
       recoverable: true,
     };
   }
