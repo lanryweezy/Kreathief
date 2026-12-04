@@ -142,6 +142,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     modalRef.current?.focus();
   }, []);
 
+  const hasTrackedOpenRef = useRef(false);
+  useEffect(() => {
+    if (!hasTrackedOpenRef.current) {
+      hasTrackedOpenRef.current = true;
+      analyticsService.trackFunnelStep('export_modal_viewed', { format });
+    }
+  }, [format]);
+
   // Batch export state
   const [batchMode, setBatchMode] = useState(false);
   const [selectedArtboardIds, setSelectedArtboardIds] = useState<string[]>([]);

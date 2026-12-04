@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { authService } from './authService';
 import { supabase } from '../lib/supabase/client';
+import { analyticsService } from './analyticsService';
 
 // Mock Supabase client
 vi.mock('../lib/supabase/client', () => {
@@ -100,15 +101,23 @@ describe('AuthService', () => {
       expect(result.error).toContain('Invalid credentials');
     });
 
-    it('should handle network errors', async () => {
+    it('should handle network errors and emit safe analytics error code without raw error text', async () => {
       import.meta.env.VITE_QA_BYPASS = 'false';
+      const trackSpy = vi.spyOn(analyticsService, 'track');
 
-      vi.mocked(supabase.auth.signInWithPassword).mockRejectedValue(new Error('Network error'));
+      vi.mocked(supabase.auth.signInWithPassword).mockRejectedValue(new Error('Network error for user@secret.com'));
 
       const result = await authService.signIn('test@example.com', 'password');
 
       expect(result.user).toBeNull();
       expect(result.error).toBe('Network connection error');
+      expect(trackSpy).toHaveBeenCalledWith('auth_signin', {
+        success: false,
+        method: 'email',
+        code: 'NETWORK_ERROR',
+      });
+      expect(JSON.stringify(trackSpy.mock.calls)).not.toContain('user@secret.com');
+      trackSpy.mockRestore();
     });
   });
 

@@ -13,6 +13,7 @@ import { BlogPreview, Footer } from './landing/BlogAndFooter';
 import { FinalCTA } from './landing/FinalCTA';
 import { SEO } from './SEO';
 import { Icons } from '../constants';
+import { analyticsService } from '../services/analyticsService';
 
 interface LandingPageProps {
   onGetStarted: () => void;
@@ -24,6 +25,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const sentinelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    analyticsService.trackFunnelStep('landing_view', { slug: 'home' });
+  }, []);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;

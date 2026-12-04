@@ -5,7 +5,9 @@ export type FunnelStage =
   | 'landing_view'
   | 'guest_editor_entered'
   | 'first_ai_or_explode'
+  | 'export_modal_viewed'
   | 'first_export'
+  | 'auth_viewed'
   | 'upgrade_viewed'
   | 'upgrade_clicked'
   | 'upgrade_completed';

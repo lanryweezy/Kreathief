@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Icons } from '../constants';
 import { User } from '../types';
 import { authService } from '../services/authService';
+import { analyticsService } from '../services/analyticsService';
 import { Input } from './Input';
 import { Button } from './Button';
 import { getErrorDetails } from '../utils/errorMessages';
@@ -15,6 +16,7 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,6 +24,14 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
   const [resetEmailSent, setResetEmailSent] = useState(false);
   const [confirmationPendingEmail, setConfirmationPendingEmail] = useState<string | null>(null);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
+  const hasTrackedViewRef = useRef(false);
+
+  useEffect(() => {
+    if (!hasTrackedViewRef.current) {
+      hasTrackedViewRef.current = true;
+      analyticsService.trackFunnelStep('auth_viewed', { mode: isSignUp ? 'signup' : 'signin' });
+    }
+  }, [isSignUp]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -300,7 +310,9 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
                       <Icons.Bot className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-light group-focus-within:text-accent transition-colors z-10" />
                       <Input
                         id="auth-name"
+                        name="name"
                         type="text"
+                        autoComplete="name"
                         value={name}
                         onChange={(e) => {
                           setName(e.target.value);
@@ -327,7 +339,12 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
                     </span>
                     <Input
                       id="auth-email"
+                      name="email"
                       type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      spellCheck={false}
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);
@@ -363,17 +380,28 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
                       <Icons.Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-light group-focus-within:text-brand-600 transition-colors z-10" />
                       <Input
                         id="auth-password"
-                        type="password"
+                        name="password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete={isSignUp ? 'new-password' : 'current-password'}
                         value={password}
                         onChange={(e) => {
                           setPassword(e.target.value);
                           setError(null);
                         }}
-                        className="pl-12"
+                        className="pl-12 pr-12"
                         placeholder="••••••••"
                         required
                         minLength={8}
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        aria-pressed={showPassword}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-muted-light hover:text-white transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                      >
+                        {showPassword ? <Icons.EyeOff className="w-4 h-4" /> : <Icons.Eye className="w-4 h-4" />}
+                      </button>
                     </div>
                     {isSignUp && (
                       <p className="mt-2 text-[9px] text-muted-light font-medium ml-1 uppercase tracking-wider">

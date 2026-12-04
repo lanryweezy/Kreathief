@@ -154,7 +154,7 @@ export class AuthService {
 
       if (error) {
         logger.error('Sign up failed', { error: error.message });
-        analyticsService.track('auth_signup', { success: false, method: 'email', error: error.message });
+        analyticsService.track('auth_signup', { success: false, method: 'email', code: getErrorDetails(error).code });
         return { user: null, error: error.message };
       }
 
@@ -197,7 +197,7 @@ export class AuthService {
       analyticsService.track('auth_signup', {
         success: false,
         method: 'email',
-        error: err instanceof Error ? err.message : String(err),
+        code: getErrorDetails(err).code,
       });
       return { user: null, error: getErrorDetails(err).message };
     }
@@ -234,7 +234,7 @@ export class AuthService {
       if (error) {
         log.error('[AuthService] Sign in failed', error, { email });
         logSecurityEvent('LOGIN_ATTEMPT', 'anonymous', { email, success: false, error: error.message });
-        analyticsService.track('auth_signin', { success: false, method: 'email', error: error.message });
+        analyticsService.track('auth_signin', { success: false, method: 'email', code: getErrorDetails(error).code });
         return { user: null, error: error.message };
       }
 
@@ -261,7 +261,7 @@ export class AuthService {
       analyticsService.track('auth_signin', {
         success: false,
         method: 'email',
-        error: err instanceof Error ? err.message : String(err),
+        code: getErrorDetails(err).code,
       });
       return { user: null, error: getErrorDetails(err).message };
     }
@@ -281,7 +281,7 @@ export class AuthService {
 
       if (error) {
         logger.error('Google sign in failed', { error: error.message });
-        analyticsService.track('auth_signin', { success: false, method: 'google', error: error.message });
+        analyticsService.track('auth_signin', { success: false, method: 'google', code: getErrorDetails(error).code });
         return { user: null, error: error.message };
       }
 
@@ -293,7 +293,7 @@ export class AuthService {
       analyticsService.track('auth_signin', {
         success: false,
         method: 'google',
-        error: err instanceof Error ? err.message : String(err),
+        code: getErrorDetails(err).code,
       });
       return { user: null, error: getErrorDetails(err).message };
     }
@@ -317,7 +317,7 @@ export class AuthService {
       log.error('[AuthService] Sign out error', err);
       analyticsService.track('auth_signout', {
         success: false,
-        error: err instanceof Error ? err.message : String(err),
+        code: getErrorDetails(err).code,
       });
     }
   }
