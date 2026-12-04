@@ -581,6 +581,132 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     });
   }, [viewportRef, viewportSize.width, viewportSize.height, onZoomChange]);
 
+  const handleZoomTo100 = useCallback(() => {
+    const st = useStore.getState();
+    const currentBoards = st.artboards || [];
+    const targetBoard = currentBoards.find((b) => b.id === st.activeArtboardId) || currentBoards[0];
+    if (!targetBoard) {
+      return;
+    }
+    const vw = viewportRef.current?.clientWidth || viewportSize.width || window.innerWidth;
+    const vh = viewportRef.current?.clientHeight || viewportSize.height || window.innerHeight;
+    let centerX = targetBoard.x + targetBoard.width / 2;
+    let centerY = targetBoard.y + targetBoard.height / 2;
+
+    const selIds = st.selectedLayerIds || [];
+    if (selIds.length > 0) {
+      const worldSelected: Layer[] = [];
+      for (const ab of currentBoards) {
+        for (const l of ab.layers || []) {
+          if (selIds.includes(l.id)) {
+            worldSelected.push({ ...l, x: l.x + ab.x, y: l.y + ab.y });
+          }
+        }
+      }
+      const box = getUnionBoundingBox(worldSelected);
+      if (box) {
+        centerX = box.x + box.width / 2;
+        centerY = box.y + box.height / 2;
+      }
+    }
+
+    onZoomChange(1);
+    st.setPanOffset({
+      x: vw / 2 - centerX,
+      y: vh / 2 - centerY,
+    });
+  }, [viewportRef, viewportSize.width, viewportSize.height, onZoomChange]);
+
+  const handleZoomToSelection = useCallback(() => {
+    const st = useStore.getState();
+    const currentBoards = st.artboards || [];
+    const selIds = st.selectedLayerIds || [];
+    const worldSelected: Layer[] = [];
+    if (selIds.length > 0) {
+      for (const ab of currentBoards) {
+        for (const l of ab.layers || []) {
+          if (selIds.includes(l.id)) {
+            worldSelected.push({ ...l, x: l.x + ab.x, y: l.y + ab.y });
+          }
+        }
+      }
+    }
+
+    const box = getUnionBoundingBox(worldSelected);
+    const fallbackBoard = currentBoards.find((b) => b.id === st.activeArtboardId) || currentBoards[0];
+    const targetRect =
+      box ||
+      (fallbackBoard
+        ? { x: fallbackBoard.x, y: fallbackBoard.y, width: fallbackBoard.width, height: fallbackBoard.height }
+        : null);
+    if (!targetRect) {
+      return;
+    }
+
+    const vw = viewportRef.current?.clientWidth || viewportSize.width || window.innerWidth;
+    const vh = viewportRef.current?.clientHeight || viewportSize.height || window.innerHeight;
+    const padW = Math.max(80, Math.min(140, vw * 0.15));
+    const padH = Math.max(80, Math.min(180, vh * 0.18));
+    const targetW = Math.max(1, targetRect.width);
+    const targetH = Math.max(1, targetRect.height);
+    const fitZoom = Math.max(0.1, Math.min(4, Math.min((vw - padW) / targetW, (vh - padH) / targetH)));
+    const centerX = targetRect.x + targetW / 2;
+    const centerY = targetRect.y + targetH / 2;
+
+    onZoomChange(fitZoom);
+    st.setPanOffset({
+      x: vw / 2 - centerX * fitZoom,
+      y: vh / 2 - centerY * fitZoom,
+    });
+  }, [viewportRef, viewportSize.width, viewportSize.height, onZoomChange]);
+
+  // Universal Figma-style viewport zoom shortcuts: Shift+0 (100%), Shift+1 (Fit All), Shift+2 (Zoom to Selection), Ctrl/Cmd+0 (100%)
+  useEffect(() => {
+    const handleZoomKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey) {
+        return;
+      }
+      if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          Boolean(target.closest?.('[contenteditable="true"]')))
+      ) {
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.code === 'Digit0' || e.key === '0')) {
+        e.preventDefault();
+        handleZoomTo100();
+        return;
+      }
+
+      if (!e.shiftKey || e.ctrlKey || e.metaKey) {
+        return;
+      }
+
+      if (e.code === 'Digit0' || e.key === ')' || e.key === '0') {
+        e.preventDefault();
+        handleZoomTo100();
+      } else if (e.code === 'Digit1' || e.key === '!' || e.key === '1') {
+        e.preventDefault();
+        handleFitAllArtboards();
+      } else if (e.code === 'Digit2' || e.key === '@' || e.key === '2') {
+        e.preventDefault();
+        handleZoomToSelection();
+      }
+    };
+
+    window.addEventListener('keydown', handleZoomKeyDown);
+    return () => window.removeEventListener('keydown', handleZoomKeyDown);
+  }, [handleZoomTo100, handleFitAllArtboards, handleZoomToSelection]);
+
   // NOTE: pointInBox from geometry/bounding could replace DOM-event-based hit-testing
   // in handleMouseDownLayer for coordinate-based selection (e.g. for canvas-rendered layers).
   // Currently hit-testing relies on DOM events on layer elements.
@@ -1448,6 +1574,14 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
               <ReviewCommentPinsOverlay artboards={artboards} activeArtboardId={activeArtboardId} zoom={zoom} />
             </CanvasProvider>
           </div>
+
+          {(isSpacePressed || isPanning) && (
+            <div
+              data-testid="hand-pan-overlay"
+              className="absolute inset-0 z-[120]"
+              style={{ cursor: isPanning ? 'grabbing' : 'grab' }}
+            />
+          )}
 
           <CursorOverlay />
 

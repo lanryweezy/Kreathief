@@ -28,6 +28,29 @@ interface UseCanvasInteractionsProps {
   setIsInteracting?: (val: boolean) => void;
 }
 
+export const MIN_CANVAS_ZOOM = 0.08;
+export const MAX_CANVAS_ZOOM = 10;
+
+/**
+ * Computes proportional exponential wheel/trackpad pinch zoom so fine trackpad gestures
+ * feel silky smooth while notched mouse wheels step cleanly (~25% per click).
+ */
+export function computeWheelZoom(
+  currentZoom: number,
+  deltaY: number,
+  deltaMode: number = 0,
+  minZoom: number = MIN_CANVAS_ZOOM,
+  maxZoom: number = MAX_CANVAS_ZOOM
+): number {
+  const modeScale = deltaMode === 1 ? 16 : deltaMode === 2 ? 100 : 1;
+  const clampedDelta = Math.max(-120, Math.min(120, deltaY * modeScale));
+  if (clampedDelta === 0) {
+    return currentZoom;
+  }
+  const factor = Math.exp(-clampedDelta * 0.0022);
+  return Math.max(minZoom, Math.min(maxZoom, currentZoom * factor));
+}
+
 function isLockedLayerElement(target: HTMLElement | null, artboards: Artboard[]): boolean {
   const layerEl = target?.closest?.('[data-layer-id]') as HTMLElement | null;
   if (!layerEl) {
@@ -100,6 +123,8 @@ export const useCanvasInteractions = ({
     setIsPanning: _setIsPanning,
     isSpacePressed,
     setIsSpacePressed,
+    isPanningRef,
+    isSpacePressedRef,
     startPanning,
     updatePanning,
     stopPanning,
@@ -170,8 +195,6 @@ export const useCanvasInteractions = ({
   isSmartMaskModeRef.current = isSmartMaskMode;
 
   // Use refs for values that change frequently but shouldn't re-register listeners
-  const isPanningRef = useRef(isPanning);
-  isPanningRef.current = isPanning;
   const isDrawingRef = useRef(isDrawing);
   isDrawingRef.current = isDrawing;
   const transformStateRef = useRef(transformState);
@@ -182,7 +205,8 @@ export const useCanvasInteractions = ({
   // ORCHESTRATION LOGIC
   const handleMouseDownContainer = useCallback(
     (e: React.MouseEvent) => {
-      if (isSpacePressed) {
+      if (isSpacePressedRef.current) {
+        e.preventDefault();
         startPanning(e);
       } else if (isDrawing) {
         handleDrawingMouseDown(e);
@@ -190,7 +214,7 @@ export const useCanvasInteractions = ({
         startSelection(e);
       }
     },
-    [isSpacePressed, isDrawing, startPanning, startSelection, handleDrawingMouseDown]
+    [isSpacePressedRef, isDrawing, startPanning, startSelection, handleDrawingMouseDown]
   );
 
   const handleMouseDownLayer = useCallback(
@@ -206,12 +230,12 @@ export const useCanvasInteractions = ({
         return;
       }
 
-      if (isSpacePressed || isDrawing || layer.locked) {
+      if (isSpacePressedRef.current || isDrawing || layer.locked) {
         return;
       }
       startDragging(e, layer);
     },
-    [isSpacePressed, isDrawing, startDragging]
+    [isSpacePressedRef, isDrawing, startDragging]
   );
 
   const handleMouseMoveInternal = useCallback(
@@ -400,10 +424,9 @@ export const useCanvasInteractions = ({
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
 
-        const zoomFactor = 1.05;
-        const currentZoom = (useStore.getState() as any).zoom || 1;
+        const currentZoom = zoomRef.current || (useStore.getState() as any).zoom || 1;
         const currentPan = panOffsetRef.current;
-        const newZoom = e.deltaY > 0 ? Math.max(0.1, currentZoom / zoomFactor) : Math.min(10, currentZoom * zoomFactor);
+        const newZoom = computeWheelZoom(currentZoom, e.deltaY, e.deltaMode);
 
         if (newZoom !== currentZoom && viewportRef.current) {
           const rect = viewportRef.current.getBoundingClientRect();
@@ -416,26 +439,25 @@ export const useCanvasInteractions = ({
           const newPanX = mouseX - worldX * newZoom;
           const newPanY = mouseY - worldY * newZoom;
 
-          // Sync the ref immediately so rapid wheel events (before the next
-          // React render) chain from the freshest pan value
+          // Sync both refs immediately so rapid trackpad/wheel events before the
+          // next React render chain smoothly from the freshest zoom and pan values.
+          zoomRef.current = newZoom;
           panOffsetRef.current = { x: newPanX, y: newPanY };
           onZoomChangeValue(newZoom);
           useStore.getState().setPanOffset({ x: newPanX, y: newPanY });
         }
       } else {
         e.preventDefault();
-        const scrollSpeed = 0.8;
-        if (e.shiftKey) {
-          useStore.getState().setPanOffset((prev: { x: number; y: number }) => ({
-            x: prev.x - e.deltaY * scrollSpeed,
-            y: prev.y - e.deltaX * scrollSpeed,
-          }));
-        } else {
-          useStore.getState().setPanOffset((prev: { x: number; y: number }) => ({
-            x: prev.x - e.deltaX * scrollSpeed,
-            y: prev.y - e.deltaY * scrollSpeed,
-          }));
-        }
+        const modeScale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1;
+        const scrollSpeed = 0.8 * modeScale;
+        const dx = e.shiftKey ? -e.deltaY * scrollSpeed : -e.deltaX * scrollSpeed;
+        const dy = e.shiftKey ? -e.deltaX * scrollSpeed : -e.deltaY * scrollSpeed;
+        const nextPan = {
+          x: panOffsetRef.current.x + dx,
+          y: panOffsetRef.current.y + dy,
+        };
+        panOffsetRef.current = nextPan;
+        useStore.getState().setPanOffset(nextPan);
       }
     };
 
@@ -443,12 +465,12 @@ export const useCanvasInteractions = ({
     return () => {
       el.removeEventListener('wheel', handleWheel);
     };
-  }, [viewportRef, onZoomChangeValue]);
+  }, [viewportRef, onZoomChangeValue, panOffsetRef]);
 
   const handleMouseDownCombined = useCallback(
     (e: React.MouseEvent) => {
-      // Middle mouse button (button 1) always pans
-      if (e.button === 1) {
+      // Middle mouse button (button 1) or Spacebar Hand-Pan tool always pans anywhere on the canvas
+      if (e.button === 1 || (isSpacePressedRef.current && e.button === 0)) {
         e.preventDefault();
         startPanning(e);
         return;
@@ -488,11 +510,11 @@ export const useCanvasInteractions = ({
         }
       }
 
-      if (isCanvasBg || isArtboardBg || isLockedBackgroundLayer || isDrawingRef.current || isSpacePressed) {
+      if (isCanvasBg || isArtboardBg || isLockedBackgroundLayer || isDrawingRef.current || isSpacePressedRef.current) {
         handleMouseDownContainer(e);
       }
     },
-    [handleMouseDownContainer, startPanning, viewportRef, isSpacePressed, artboards, activeArtboard?.id]
+    [handleMouseDownContainer, startPanning, viewportRef, isSpacePressedRef, artboards, activeArtboard?.id]
   );
 
   return {
