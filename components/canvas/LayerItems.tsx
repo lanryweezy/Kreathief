@@ -492,70 +492,6 @@ export const ImageLayerItem = React.memo(
       const crop = imgLayer.crop || { x: 0, y: 0, width: naturalWidth, height: naturalHeight };
       const imgScale = imgLayer.width / crop.width;
 
-      // Image reposition mode: drag to move image within crop bounds
-      const [repositioning, setRepositioning] = React.useState(false);
-      const repositionStart = React.useRef({ x: 0, y: 0, cropX: 0, cropY: 0 });
-
-      // Exit reposition mode on Escape key
-      React.useEffect(() => {
-        if (!repositioning) {
-          return;
-        }
-        const handleEsc = (e: KeyboardEvent) => {
-          if (e.key === 'Escape') {
-            setRepositioning(false);
-          }
-        };
-        window.addEventListener('keydown', handleEsc);
-        return () => window.removeEventListener('keydown', handleEsc);
-      }, [repositioning]);
-
-      const handleImageRepositionStart = React.useCallback(
-        (e: React.PointerEvent) => {
-          e.stopPropagation();
-          e.currentTarget.setPointerCapture(e.pointerId);
-          setRepositioning(true);
-          repositionStart.current = { x: e.clientX, y: e.clientY, cropX: crop.x, cropY: crop.y };
-        },
-        [crop.x, crop.y]
-      );
-
-      const handleImageRepositionMove = React.useCallback(
-        (e: React.PointerEvent) => {
-          if (!repositioning) {
-            return;
-          }
-          const dx = (e.clientX - repositionStart.current.x) / (zoom || 1);
-          const dy = (e.clientY - repositionStart.current.y) / (zoom || 1);
-          const newCropX = Math.max(0, Math.min(naturalWidth - crop.width, repositionStart.current.cropX + dx));
-          const newCropY = Math.max(0, Math.min(naturalHeight - crop.height, repositionStart.current.cropY + dy));
-          // Direct DOM update for performance during drag
-          const imgEl = (e.currentTarget as HTMLElement).querySelector('img');
-          if (imgEl) {
-            imgEl.style.transform = `translate(${-newCropX * imgScale}px, ${-newCropY * imgScale}px) scale(${scaleX}, ${scaleY})`;
-          }
-        },
-        [repositioning, naturalWidth, naturalHeight, crop.width, crop.height, imgScale, scaleX, scaleY, zoom]
-      );
-
-      const handleImageRepositionEnd = React.useCallback(
-        (e: React.PointerEvent) => {
-          if (!repositioning) {
-            return;
-          }
-          setRepositioning(false);
-          const dx = (e.clientX - repositionStart.current.x) / (zoom || 1);
-          const dy = (e.clientY - repositionStart.current.y) / (zoom || 1);
-          const newCropX = Math.max(0, Math.min(naturalWidth - crop.width, repositionStart.current.cropX + dx));
-          const newCropY = Math.max(0, Math.min(naturalHeight - crop.height, repositionStart.current.cropY + dy));
-          // Persist the new crop position
-          if (onDoubleClick) {
-            onDoubleClick(e, { ...imgLayer, crop: { ...crop, x: newCropX, y: newCropY } });
-          }
-        },
-        [repositioning, naturalWidth, naturalHeight, crop, imgLayer, scaleX, scaleY, zoom, onDoubleClick]
-      );
-
       const maskWrapperStyle = React.useMemo(
         () => ({
           borderRadius: `${imgLayer.cornerRadius || 0}px`,
@@ -609,8 +545,15 @@ export const ImageLayerItem = React.memo(
             if (onDoubleClick?.(e, imgLayer) === true) {
               return;
             }
-            e.stopPropagation();
-            setRepositioning(true);
+            if (!imgLayer.locked) {
+              e.stopPropagation();
+              const st = useStore.getState();
+              if (st.isCropMode && st.croppingLayerId === imgLayer.id) {
+                st.applyCrop();
+              } else {
+                st.onCrop(imgLayer.id);
+              }
+            }
           }}
           onContextMenu={(e) => onContextMenu(e, imgLayer.id)}
           className="absolute cursor-move group image-layer-item"
@@ -652,13 +595,10 @@ export const ImageLayerItem = React.memo(
                 fxScope
               ),
             }}
-            onPointerDown={repositioning ? handleImageRepositionStart : undefined}
-            onPointerMove={repositioning ? handleImageRepositionMove : undefined}
-            onPointerUp={repositioning ? handleImageRepositionEnd : undefined}
           >
             <img
               src={optimizedSrc || imgLayer.src}
-              className={`pointer-events-none block ${repositioning ? 'cursor-grab' : ''}`}
+              className="pointer-events-none block"
               alt=""
               style={imgStyle}
               draggable={false}
@@ -703,12 +643,9 @@ export const ImageLayerItem = React.memo(
                 <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
               </div>
             )}
-            {repositioning && (
-              <div className="absolute inset-0 border-2 border-dashed border-white/50 pointer-events-none z-10" />
-            )}
           </div>
 
-          {isSelected && <SelectionHandles layer={imgLayer} onResize={onResize} onRotate={onRotate} />}
+          {isSelected && <SelectionHandles layer={imgLayer} zoom={zoom} onResize={onResize} onRotate={onRotate} />}
         </div>
       );
     }

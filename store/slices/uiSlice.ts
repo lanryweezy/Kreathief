@@ -4,6 +4,7 @@ import { NavTab, AppMode, DesignComment, Toast, ToastType, ImageLayer, Generated
 import { v4 as uuidv4 } from 'uuid';
 import { storageService } from '../../services/storageService';
 import { DEFAULT_MODEL } from '../../config/aiModels';
+import { computeRotatedAppliedCropGeometry } from '../../utils/cropGeometry';
 
 export interface UISlice {
   activeTab: NavTab;
@@ -396,27 +397,43 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
         break;
       }
     }
-    if (!layer || layer.type !== 'image') {
+    if (!layer || layer.type !== 'image' || layer.locked) {
       return;
     }
-    const img = new Image();
-    img.src = layer.src;
-    await new Promise((resolve) => {
-      img.onload = resolve;
-      img.onerror = resolve;
-    });
-    const naturalWidth = img.width || (layer as ImageLayer).width;
-    const naturalHeight = img.height || (layer as ImageLayer).height;
-    if (!(layer as ImageLayer).naturalWidth) {
-      set((state) => ({
-        artboards: state.artboards.map((a: any) => ({
+    const imgLayer = layer as ImageLayer;
+    let naturalWidth = imgLayer.naturalWidth || 0;
+    let naturalHeight = imgLayer.naturalHeight || 0;
+
+    if (!naturalWidth || !naturalHeight) {
+      const img = new Image();
+      img.src = imgLayer.src;
+      if (!img.complete) {
+        await new Promise((resolve) => {
+          const timer = setTimeout(resolve, 1500);
+          img.onload = () => {
+            clearTimeout(timer);
+            resolve(undefined);
+          };
+          img.onerror = () => {
+            clearTimeout(timer);
+            resolve(undefined);
+          };
+        });
+      }
+      naturalWidth = img.naturalWidth || img.width || imgLayer.width;
+      naturalHeight = img.naturalHeight || img.height || imgLayer.height;
+      set((s) => ({
+        artboards: s.artboards.map((a: any) => ({
           ...a,
           layers: a.layers.map((l: any) => (l.id === id ? { ...l, naturalWidth, naturalHeight } : l)),
         })),
       }));
     }
-    const initialCropArea = (layer as ImageLayer).crop || { x: 0, y: 0, width: naturalWidth, height: naturalHeight };
-    set({ isCropMode: true, croppingLayerId: id, cropArea: initialCropArea });
+
+    const initialCropArea = imgLayer.crop
+      ? { ...imgLayer.crop }
+      : { x: 0, y: 0, width: naturalWidth, height: naturalHeight };
+    set({ isCropMode: true, croppingLayerId: id, cropArea: initialCropArea, cropAspectRatio: null });
   },
 
   setIsCropMode: (isCropMode) => set({ isCropMode }),
@@ -439,9 +456,6 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
       return;
     }
     saveToHistory?.();
-    const naturalWidth = layer.naturalWidth || layer.width;
-    const previousCropWidth = layer.crop?.width || naturalWidth;
-    const canvasScale = layer.width / previousCropWidth;
     set((state) => ({
       artboards: state.artboards.map((a: any) => ({
         ...a,
@@ -450,24 +464,24 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
             return l;
           }
           const il = l as ImageLayer;
-          const oldCropX = il.crop?.x || 0;
-          const oldCropY = il.crop?.y || 0;
+          const applied = computeRotatedAppliedCropGeometry(il, cropArea);
           return {
             ...il,
-            crop: { ...cropArea },
-            x: il.x + (cropArea.x - oldCropX) * canvasScale,
-            y: il.y + (cropArea.y - oldCropY) * canvasScale,
-            width: cropArea.width * canvasScale,
-            height: cropArea.height * canvasScale,
+            crop: applied.crop,
+            x: applied.x,
+            y: applied.y,
+            width: applied.width,
+            height: applied.height,
           };
         }),
       })),
       isCropMode: false,
       croppingLayerId: null,
+      cropAspectRatio: null,
     }));
   },
 
-  cancelCrop: () => set({ isCropMode: false, croppingLayerId: null }),
+  cancelCrop: () => set({ isCropMode: false, croppingLayerId: null, cropAspectRatio: null }),
   setCropAspectRatio: (cropAspectRatio) => set({ cropAspectRatio }),
   setIsLassoMode: (isLassoMode) => set({ isLassoMode, lassoPoints: [] }),
   setLassoPoints: (lassoPoints) => set({ lassoPoints }),

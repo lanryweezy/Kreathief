@@ -853,6 +853,23 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         return true;
       }
 
+      // Double-clicking an unlocked image layer toggles Pro Crop Mode cleanly
+      if (layer.type === 'image' && !layer.locked) {
+        e.stopPropagation();
+        const st = useStore.getState();
+        const remoteLock = isLayerSoftLockedByOther(st.layerLocks, layer.id, st.user?.id);
+        if (remoteLock) {
+          st.addToast?.(`Locked by ${remoteLock.userName} (${remoteLock.action})`, 'warning');
+          return true;
+        }
+        if (st.isCropMode && st.croppingLayerId === layer.id) {
+          st.applyCrop();
+        } else {
+          st.onCrop(layer.id);
+        }
+        return true;
+      }
+
       // Double-clicking a Smart Photo Clipping Frame opens quick file picker to fill the frame
       if ((layer as any).isFrame) {
         e.stopPropagation();
