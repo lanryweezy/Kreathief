@@ -172,17 +172,17 @@ export function duplicateSubtree(
 /**
  * Reorders a node within its siblings.
  */
-export function reorderSiblingNode(
-  graph: SceneGraph,
-  nodeId: string,
-  newSiblingIndex: number
-): Layer[] {
+export function reorderSiblingNode(graph: SceneGraph, nodeId: string, newSiblingIndex: number): Layer[] {
   const node = graph.nodeMap.get(nodeId);
-  if (!node) return flattenSceneGraph(graph);
+  if (!node) {
+    return flattenSceneGraph(graph);
+  }
 
   const siblings = node.parent ? node.parent.children : graph.roots;
   const currentIdx = siblings.indexOf(node);
-  if (currentIdx === -1) return flattenSceneGraph(graph);
+  if (currentIdx === -1) {
+    return flattenSceneGraph(graph);
+  }
 
   siblings.splice(currentIdx, 1);
   const targetIdx = Math.max(0, Math.min(newSiblingIndex, siblings.length));
@@ -247,14 +247,16 @@ export function groupLayersWithSceneGraph(
   groupName?: string
 ): { newLayers: Layer[]; groupId: string } {
   const selectedSet = new Set(selectedIds);
-  if (selectedSet.size === 0) return { newLayers: layers, groupId: '' };
+  if (selectedSet.size === 0) {
+    return { newLayers: layers, groupId: '' };
+  }
 
   const graph = buildSceneGraph(layers);
-  const selectedNodes = selectedIds
-    .map((id) => graph.nodeMap.get(id))
-    .filter((n): n is SceneNode => !!n);
+  const selectedNodes = selectedIds.map((id) => graph.nodeMap.get(id)).filter((n): n is SceneNode => !!n);
 
-  if (selectedNodes.length === 0) return { newLayers: layers, groupId: '' };
+  if (selectedNodes.length === 0) {
+    return { newLayers: layers, groupId: '' };
+  }
 
   const newGroupId = `group_${uuidv4()}`;
 
@@ -281,7 +283,7 @@ export function groupLayersWithSceneGraph(
 
   const groupLayer: Layer = {
     id: newGroupId,
-    type: 'shape',
+    type: 'group',
     name: groupName || `Group`,
     x: minX === Infinity ? 0 : minX,
     y: minY === Infinity ? 0 : minY,
@@ -315,7 +317,9 @@ export function groupLayersWithSceneGraph(
 export function ungroupLayerWithSceneGraph(layers: Layer[], groupLayerId: string): Layer[] {
   const graph = buildSceneGraph(layers);
   const groupNode = graph.nodeMap.get(groupLayerId);
-  if (!groupNode) return layers;
+  if (!groupNode) {
+    return layers;
+  }
 
   const parentId = groupNode.parent ? groupNode.parent.id : null;
   const children = [...groupNode.children];

@@ -5,6 +5,7 @@ import type { StoreState } from '../../useStore';
 import { Layer, TextLayer, ShapeLayer, Artboard, AutoLayoutSettings } from '../../../types';
 
 import { applyAutoLayout } from './utils';
+import { recalculateAncestorGroupBounds } from '../../../utils/groupSelection';
 
 import { isLayerSoftLockedByOther } from '../collaborationSlice';
 
@@ -231,7 +232,8 @@ export const createBaseLayerSlice: StateCreator<StoreState, [], [], Partial<Laye
         return l;
       });
 
-      const newLayers = applyAutoLayout(rawLayers);
+      const autoLayoutLayers = applyAutoLayout(rawLayers);
+      const newLayers = recalculateAncestorGroupBounds(autoLayoutLayers, Object.keys(updates));
 
       return {
         artboards: state.artboards.map((a: Artboard) =>

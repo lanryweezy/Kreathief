@@ -299,12 +299,14 @@ interface LayerItemProps {
   previewAnimation?: AnimationSettings;
   maskPath?: string;
   onDrop?: (e: React.DragEvent, id: string) => void;
-  onDoubleClick?: (e: React.MouseEvent, layer: any) => void;
+  onDoubleClick?: (e: React.MouseEvent, layer: any) => boolean | void;
   editingPathId?: string | null;
   onUpdatePath?: (id: string, updates: any) => void;
   zoom?: number;
   isInteracting?: boolean;
+  isGroupContextActive?: boolean;
   optimizedSrc?: string | null;
+  children?: React.ReactNode;
   // Text specific
   isEditing?: boolean;
   textEditRef?: React.RefObject<HTMLDivElement>;
@@ -315,6 +317,12 @@ interface LayerItemProps {
  * Custom equality check for Dirty Rectangle Tracking
  */
 const layerPropsAreEqual = (prevProps: LayerItemProps, nextProps: LayerItemProps) => {
+  if (prevProps.children !== nextProps.children) {
+    return false;
+  }
+  if (prevProps.isGroupContextActive !== nextProps.isGroupContextActive) {
+    return false;
+  }
   if (prevProps.isSelected !== nextProps.isSelected) {
     return false;
   }
@@ -394,7 +402,9 @@ export const GroupLayerItem = React.memo(
         layer,
         isSelected,
         isHovered,
+        isGroupContextActive,
         onPointerDown,
+        onDoubleClick,
         onResize,
         onRotate,
         onContextMenu,
@@ -414,22 +424,34 @@ export const GroupLayerItem = React.memo(
           className={`absolute ${isHovered && !isSelected && !isInteracting ? 'ring-1 ring-brand-400' : ''}`}
           style={{
             ...getLayerStyle(layer),
+            ...animStyle,
             clipPath: maskPath,
             WebkitClipPath: maskPath,
-            pointerEvents: 'none', // Groups typically pass clicks through to children
+            pointerEvents: 'none', // Groups pass hits to their visible children
           }}
           onPointerDown={(e) => {
-            // Re-enable pointer events on the wrapper if you need to select the group as a whole
             onPointerDown(e, layer);
+          }}
+          onDoubleClick={(e) => {
+            onDoubleClick?.(e, layer);
           }}
           onContextMenu={(e) => onContextMenu(e, layer.id)}
           data-layer-id={layer.id}
           data-type="group"
+          data-group-context={isGroupContextActive ? 'true' : undefined}
         >
+          {/* Subtle dashed context frame while editing a child drilled inside this group */}
+          {isGroupContextActive && !isSelected && (
+            <div
+              data-testid={`group-context-outline-${layer.id}`}
+              className="absolute inset-0 border border-dashed border-brand-400/70 pointer-events-none z-40"
+            />
+          )}
+
           {/* Render nested children */}
           <div className="relative w-full h-full pointer-events-none">{children}</div>
 
-          <SelectionHandles layer={layer} onResize={onResize} onRotate={onRotate} />
+          {isSelected && <SelectionHandles layer={layer} zoom={zoom} onResize={onResize} onRotate={onRotate} />}
         </div>
       );
     }
@@ -584,6 +606,9 @@ export const ImageLayerItem = React.memo(
           aria-label={imgLayer.name || 'Image layer'}
           onPointerDown={(e) => onPointerDown(e, imgLayer)}
           onDoubleClick={(e) => {
+            if (onDoubleClick?.(e, imgLayer) === true) {
+              return;
+            }
             e.stopPropagation();
             setRepositioning(true);
           }}
@@ -863,12 +888,14 @@ export const ShapeLayerItem = React.memo(
           onPointerDown={(e) => onPointerDown(e, shapeLayer)}
           onContextMenu={(e) => onContextMenu(e, shapeLayer.id)}
           onDoubleClick={(e) => {
+            if (onDoubleClick?.(e, shapeLayer) === true) {
+              return;
+            }
             if (!shapeLayer.locked && hasClippedPhoto) {
               e.stopPropagation();
               useStore.getState().setMaskCropLayerId(shapeLayer.id);
               return;
             }
-            onDoubleClick?.(e, shapeLayer);
           }}
           onDragOver={(e) => {
             e.preventDefault();

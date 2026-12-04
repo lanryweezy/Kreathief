@@ -10,7 +10,7 @@ export interface CanvasContextValue {
   handleResizeStart: (e: React.MouseEvent, layer: any, handle: ResizeHandle) => void;
   handleRotateStart: (e: React.MouseEvent, layer: any) => void;
   handleContextMenu: (e: React.MouseEvent, layerId: string) => void;
-  handleTextDoubleClick: (e: React.MouseEvent, layer: any) => void;
+  handleTextDoubleClick: (e: React.MouseEvent, layer: any) => boolean | void;
   handleDropShape: (e: React.DragEvent, layerId: string) => void;
   onDoubleClickLayer?: (layer: any) => void;
   editingTextId: string | null;

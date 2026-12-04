@@ -40,6 +40,7 @@ import { getCanvasCursor } from '../utils/cursors';
 import { haptics } from '../utils/haptics';
 import { computeFitRectViewport, computeStepZoom, computeZoomAroundPoint } from '../utils/viewportZoom';
 import { getRotatedResizeCursor } from '../utils/transformGeometry';
+import { isGroupLayer, resolveDoubleClickTarget, getCommonParentGroup } from '../utils/groupSelection';
 
 interface CanvasProps {
   zoom: number;
@@ -804,26 +805,9 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   }, [contextMenu]);
 
   const handleTextDoubleClick = useCallback(
-    (e: React.MouseEvent, layer: Layer) => {
-      if (layer.type === 'text') {
-        e.stopPropagation();
-        const st = useStore.getState();
-        const remoteLock = isLayerSoftLockedByOther(st.layerLocks, layer.id, st.user?.id);
-        if (remoteLock) {
-          st.addToast?.(`Locked by ${remoteLock.userName} (${remoteLock.action})`, 'warning');
-          return;
-        }
-        const localLock = collaborationService.broadcastLayerLock(layer.id, 'editing');
-        if (localLock) {
-          st.acquireLayerLock?.(localLock);
-          activeTextLockIdRef.current = layer.id;
-        }
-        setEditingTextId(layer.id);
-        setTimeout(() => textEditRef.current?.focus(), 0);
-        return;
-      }
-      // Double-clicking a Group drills straight into the child layer under the cursor
-      if ((layer.type === 'group' || layer.isGroup) && viewportRef.current) {
+    (e: React.MouseEvent, layer: Layer): boolean => {
+      // 1) Direct double-click on a Group shell drills into the child layer under the cursor
+      if (isGroupLayer(layer) && viewportRef.current) {
         e.stopPropagation();
         const rect = viewportRef.current.getBoundingClientRect();
         const worldX = (e.clientX - rect.left - panOffset.x) / zoom - (activeArtboard?.x || 0);
@@ -841,9 +825,39 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
           );
         if (child) {
           select(child.id);
+          return true;
         }
-        return;
+        return false;
       }
+
+      // 2) Figma-style progressive drill-down: double-clicking a layer inside a group
+      //    steps 1 level deeper into the hierarchy before invoking native text/image edit
+      const dblResolution = resolveDoubleClickTarget(layer, activeArtboardLayers, selectedLayerIds);
+      if (dblResolution.action === 'drill') {
+        e.stopPropagation();
+        select(dblResolution.targetLayer.id);
+        return true;
+      }
+
+      // 3) Native double-click actions once standalone or drilled all the way into target
+      if (layer.type === 'text') {
+        e.stopPropagation();
+        const st = useStore.getState();
+        const remoteLock = isLayerSoftLockedByOther(st.layerLocks, layer.id, st.user?.id);
+        if (remoteLock) {
+          st.addToast?.(`Locked by ${remoteLock.userName} (${remoteLock.action})`, 'warning');
+          return true;
+        }
+        const localLock = collaborationService.broadcastLayerLock(layer.id, 'editing');
+        if (localLock) {
+          st.acquireLayerLock?.(localLock);
+          activeTextLockIdRef.current = layer.id;
+        }
+        setEditingTextId(layer.id);
+        setTimeout(() => textEditRef.current?.focus(), 0);
+        return true;
+      }
+
       // Double-clicking a Smart Photo Clipping Frame opens quick file picker to fill the frame
       if ((layer as any).isFrame) {
         e.stopPropagation();
@@ -865,9 +879,12 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
           reader.readAsDataURL(file);
         };
         picker.click();
+        return true;
       }
+
+      return false;
     },
-    [panOffset.x, panOffset.y, zoom, activeArtboard, activeArtboardLayers, select]
+    [panOffset.x, panOffset.y, zoom, activeArtboard, activeArtboardLayers, selectedLayerIds, select]
   );
 
   const finishEditingText = useCallback(() => {
@@ -1369,16 +1386,11 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       setPendingCommentPin(null);
       clearSpatialPin();
 
-      if (selectedLayerIds.length === 1) {
-        const selected = activeArtboardLayers.find((l) => l.id === selectedLayerIds[0]);
-        if (selected?.groupId) {
-          const parentGroup = activeArtboardLayers.find((l) => l.id === selected.groupId);
-          if (parentGroup) {
-            e.preventDefault();
-            select(parentGroup.id);
-            return;
-          }
-        }
+      const parentGroup = getCommonParentGroup(selectedLayerIds, activeArtboardLayers);
+      if (parentGroup) {
+        e.preventDefault();
+        select(parentGroup.id);
+        return;
       }
       if (selectedLayerIds.length > 0) {
         e.preventDefault();

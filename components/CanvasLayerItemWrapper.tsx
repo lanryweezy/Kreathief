@@ -15,6 +15,7 @@ import {
 } from './canvas/LayerItems';
 import { useLayerMask, useProcessedImage } from '../hooks/useLayerWorker';
 import { Icons } from '../constants';
+import { isGroupLayer, isDescendantOf } from '../utils/groupSelection';
 
 // Resilience: Layer-level Error Boundary to isolate rendering failures
 class LayerErrorBoundary extends React.Component<
@@ -60,7 +61,7 @@ export interface CanvasLayerItemWrapperProps {
   handleResizeStart: (e: React.MouseEvent, layer: Layer, handle: any) => void;
   handleRotateStart: (e: React.MouseEvent, layer: Layer) => void;
   handleContextMenu: (e: React.MouseEvent, layerId: string) => void;
-  handleTextDoubleClick: (e: React.MouseEvent, layer: TextLayer) => void;
+  handleTextDoubleClick: (e: React.MouseEvent, layer: any) => boolean | void;
   handleDropShape: (e: React.DragEvent, layerId: string) => void;
   onDoubleClickLayer?: (layer: Layer) => void;
   editingTextId: string | null;
@@ -126,6 +127,9 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
   const { processedUrl, isProcessing: isFiltering } = useProcessedImage(l.type === 'image' ? (l as ImageLayer) : null);
 
   const isSelected = selectedLayerId === l.id || (selectedLayerIds || []).includes(l.id);
+  const isGroup = isGroupLayer(l);
+  const isGroupContextActive =
+    isGroup && !isSelected && (selectedLayerIds || []).some((sid) => isDescendantOf(sid, l.id, allLayers || []));
 
   // Dynamic Masking Style
   const maskStyle: React.CSSProperties = maskPath
@@ -148,10 +152,15 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
     isInteracting,
   };
 
-  const handleDoubleClick = (_e: React.MouseEvent, layer: any) => {
+  const handleUnifiedDoubleClick = (e: React.MouseEvent, layer: any): boolean => {
+    const consumed = handleTextDoubleClick?.(e, layer);
+    if (consumed === true) {
+      return true;
+    }
     if (onDoubleClickLayer) {
       onDoubleClickLayer(layer);
     }
+    return false;
   };
 
   const renderItem = () => {
@@ -178,6 +187,7 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
             ref={(el) => setLayerRef(l.id, el)}
             layer={l as ImageLayer}
             {...commonProps}
+            onDoubleClick={handleUnifiedDoubleClick}
             optimizedSrc={processedUrl}
           />
         </>
@@ -203,9 +213,15 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
       return <AdjustmentLayerItem ref={(el) => setLayerRef(l.id, el)} layer={l as any} {...commonProps} />;
     }
 
-    if (l.type === 'group') {
+    if (isGroup) {
       return (
-        <GroupLayerItem ref={(el) => setLayerRef(l.id, el)} layer={l} {...commonProps}>
+        <GroupLayerItem
+          ref={(el) => setLayerRef(l.id, el)}
+          layer={l}
+          {...commonProps}
+          isGroupContextActive={isGroupContextActive}
+          onDoubleClick={handleUnifiedDoubleClick}
+        >
           {props.children}
         </GroupLayerItem>
       );
@@ -218,7 +234,7 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
         layer={l as ShapeLayer}
         {...commonProps}
         onDrop={handleDropShape}
-        onDoubleClick={handleDoubleClick}
+        onDoubleClick={handleUnifiedDoubleClick}
         editingPathId={editingPathId}
         onUpdatePath={onUpdatePath}
       />
@@ -266,6 +282,16 @@ export function areCanvasLayerWrapperPropsEqual(
   const nextSelected = next.selectedLayerId === next.layer.id || (next.selectedLayerIds || []).includes(next.layer.id);
   if (prevSelected !== nextSelected) {
     return false;
+  }
+
+  // Group children check: never block child re-renders or active group context highlights
+  if (prev.children !== next.children) {
+    return false;
+  }
+  if (isGroupLayer(prev.layer) || isGroupLayer(next.layer)) {
+    if (prev.selectedLayerIds !== next.selectedLayerIds || prev.allLayers !== next.allLayers) {
+      return false;
+    }
   }
 
   // Masking check: if this layer has a mask, we must re-render if allLayers changes

@@ -18,7 +18,7 @@ interface CanvasLayerRendererProps {
   handleResizeStart: (e: React.MouseEvent, layer: Layer, handle: any) => void;
   handleRotateStart: (e: React.MouseEvent, layer: Layer) => void;
   handleContextMenu: (e: React.MouseEvent, layerId: string) => void;
-  handleTextDoubleClick: (e: React.MouseEvent, layer: TextLayer) => void;
+  handleTextDoubleClick: (e: React.MouseEvent, layer: any) => boolean | void;
   handleDropShape: (e: React.DragEvent, layerId: string) => void;
   onDoubleClickLayer?: (layer: Layer) => void;
   editingTextId: string | null;

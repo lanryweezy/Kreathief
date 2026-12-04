@@ -29,7 +29,7 @@ interface CanvasRendererProps {
   handleResizeStart: (e: React.MouseEvent, layer: Layer, handle: ResizeHandle) => void;
   handleRotateStart: (e: React.MouseEvent, layer: Layer) => void;
   handleContextMenu: (e: React.MouseEvent, layerId: string) => void;
-  handleTextDoubleClick: (e: React.MouseEvent, layer: Layer) => void;
+  handleTextDoubleClick: (e: React.MouseEvent, layer: any) => boolean | void;
   handleDropShape: (e: React.DragEvent, layerId: string) => void;
   onDoubleClickLayer?: (layer: Layer) => void;
   editingTextId: string | null;
@@ -85,7 +85,7 @@ interface ArtboardItemProps {
   handleResizeStart: (e: React.MouseEvent, layer: Layer, handle: ResizeHandle) => void;
   handleRotateStart: (e: React.MouseEvent, layer: Layer) => void;
   handleContextMenu: (e: React.MouseEvent, layerId: string) => void;
-  handleTextDoubleClick: (e: React.MouseEvent, layer: Layer) => void;
+  handleTextDoubleClick: (e: React.MouseEvent, layer: any) => boolean | void;
   handleDropShape: (e: React.DragEvent, layerId: string) => void;
   onDoubleClickLayer?: (layer: Layer) => void;
   editingTextId: string | null;

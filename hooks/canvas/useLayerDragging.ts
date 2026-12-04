@@ -15,6 +15,7 @@ import {
   clearDuplicateStep,
 } from '../../utils/layerClone';
 import { applyAutoLayout } from '../../store/slices/layer/utils';
+import { resolveClickTargetLayer } from '../../utils/groupSelection';
 
 interface UseLayerDraggingProps {
   layers: Layer[];
@@ -157,29 +158,14 @@ export const useLayerDragging = ({
         return;
       }
 
-      // Group-First Selection: If shift is NOT held and the target group isn't already selected,
-      // select the top-most group. If the group IS already selected, allow selecting children.
-      let targetToSelect = layer;
-      const findTopMostGroup = (l: Layer): Layer => {
-        if (!l.groupId) {
-          return l;
-        }
-        const parent = layersRef.current.find((p) => p.id === l.groupId);
-        if (parent) {
-          // If the parent group is NOT selected, we should select it first
-          const isParentSelected = selectedLayerIds.includes(parent.id);
-          if (!isParentSelected) {
-            return findTopMostGroup(parent);
-          }
-        }
-        return l;
-      };
-
+      // Figma-style group selection:
+      // - Normal click selects top-most group (or stays at current entered group depth when
+      //   clicking a sibling inside an already-entered group) without ripping children out on drag.
+      // - Cmd/Ctrl + Click deep-selects the exact nested leaf layer immediately.
       const isCmdOrCtrl = 'metaKey' in e ? e.metaKey || e.ctrlKey : false;
-
-      if (!isShift && !isCmdOrCtrl) {
-        targetToSelect = findTopMostGroup(layer);
-      }
+      const targetToSelect = resolveClickTargetLayer(layer, layersRef.current, selectedLayerIds, {
+        deepSelect: isCmdOrCtrl,
+      });
 
       if ('touches' in e) {
         longPressTimerRef.current = setTimeout(() => {

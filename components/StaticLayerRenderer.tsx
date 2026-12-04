@@ -30,7 +30,7 @@ export const StaticLayerRenderer: React.FC<StaticLayerRendererProps> = ({
       }}
     >
       {layers.map((l, idx) => {
-        if (l.visible === false) {
+        if (l.visible === false || l.type === 'group' || (l as any).isGroup) {
           return null;
         }
 
