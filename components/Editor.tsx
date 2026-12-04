@@ -50,6 +50,8 @@ import { MobileContextMenu } from './MobileContextMenu';
 import { MobileTransformController } from './MobileTransformController';
 import { useCollaboration } from '../hooks/useCollaboration';
 import { MlModelProgressToast } from './ui/MlModelProgressToast';
+import { computeStepZoom, computeZoomAroundPoint, computeFitRectViewport } from '../utils/viewportZoom';
+import { getUnionBoundingBox } from '../utils/distanceGuides';
 
 interface EditorProps {
   initialProject?: Project;
@@ -459,9 +461,30 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
             <div className="hidden md:flex absolute bottom-4 right-4 z-[90] items-center bg-surface-dark-3/90 backdrop-blur-md rounded-xl p-1 border border-white/10 shadow-2xl">
               <div className="flex items-center px-1 gap-0.5">
                 <button
-                  onClick={() => useStore.getState().setZoom(Math.max(0.1, Number((zoom / 1.25).toFixed(2))))}
+                  onClick={() => {
+                    const state = useStore.getState();
+                    const viewportEl =
+                      (canvasContainerRef.current?.querySelector('.canvas-container') as HTMLElement | null) ||
+                      canvasContainerRef.current;
+                    const vw = viewportEl?.clientWidth || window.innerWidth;
+                    const vh = viewportEl?.clientHeight || window.innerHeight;
+                    const currentZoom = state.zoom || zoom || 1;
+                    const nextZoom = computeStepZoom(currentZoom, 'out');
+                    if (nextZoom === currentZoom) {
+                      return;
+                    }
+                    const nextPan = computeZoomAroundPoint(
+                      currentZoom,
+                      nextZoom,
+                      state.panOffset || { x: 0, y: 0 },
+                      vw / 2,
+                      vh / 2
+                    );
+                    state.setZoom(nextZoom);
+                    state.setPanOffset(nextPan);
+                  }}
                   className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white transition-colors flex items-center justify-center"
-                  title="Zoom Out"
+                  title="Zoom Out (Ctrl+-)"
                   aria-label="Zoom Out"
                 >
                   <Icons.Minus className="w-3.5 h-3.5" />
@@ -473,26 +496,81 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                   defaultValue={Math.round(zoom * 100) + '%'}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
-                      const val = parseInt((e.target as HTMLInputElement).value.replace('%', ''));
+                      const val = parseInt((e.target as HTMLInputElement).value.replace('%', ''), 10);
                       if (!isNaN(val)) {
-                        useStore.getState().setZoom(Math.max(0.1, Math.min(10, val / 100)));
+                        const state = useStore.getState();
+                        const viewportEl =
+                          (canvasContainerRef.current?.querySelector('.canvas-container') as HTMLElement | null) ||
+                          canvasContainerRef.current;
+                        const vw = viewportEl?.clientWidth || window.innerWidth;
+                        const vh = viewportEl?.clientHeight || window.innerHeight;
+                        const currentZoom = state.zoom || zoom || 1;
+                        const nextZoom = Math.max(0.08, Math.min(10, val / 100));
+                        const nextPan = computeZoomAroundPoint(
+                          currentZoom,
+                          nextZoom,
+                          state.panOffset || { x: 0, y: 0 },
+                          vw / 2,
+                          vh / 2
+                        );
+                        state.setZoom(nextZoom);
+                        state.setPanOffset(nextPan);
                       }
                       e.currentTarget.blur();
                     }
                   }}
                   onBlur={(e) => {
-                    const val = parseInt(e.target.value.replace('%', ''));
+                    const val = parseInt(e.target.value.replace('%', ''), 10);
                     if (!isNaN(val)) {
-                      useStore.getState().setZoom(Math.max(0.1, Math.min(10, val / 100)));
+                      const state = useStore.getState();
+                      const currentZoom = state.zoom || zoom || 1;
+                      const nextZoom = Math.max(0.08, Math.min(10, val / 100));
+                      if (Math.abs(nextZoom - currentZoom) > 0.001) {
+                        const viewportEl =
+                          (canvasContainerRef.current?.querySelector('.canvas-container') as HTMLElement | null) ||
+                          canvasContainerRef.current;
+                        const vw = viewportEl?.clientWidth || window.innerWidth;
+                        const vh = viewportEl?.clientHeight || window.innerHeight;
+                        const nextPan = computeZoomAroundPoint(
+                          currentZoom,
+                          nextZoom,
+                          state.panOffset || { x: 0, y: 0 },
+                          vw / 2,
+                          vh / 2
+                        );
+                        state.setZoom(nextZoom);
+                        state.setPanOffset(nextPan);
+                      }
                     }
                   }}
                   className="px-1 py-1 w-[46px] text-center text-[11px] font-bold text-gray-300 font-mono bg-transparent border border-transparent rounded outline-none focus:border-brand-500 focus:bg-white/5 focus-visible:ring-2 focus-visible:ring-brand-500 hover:bg-white/5 transition-colors"
-                  title="Zoom Level"
+                  title="Zoom Level (Ctrl+0 for 100%)"
                 />
                 <button
-                  onClick={() => useStore.getState().setZoom(Math.min(10, Number((zoom * 1.25).toFixed(2))))}
+                  onClick={() => {
+                    const state = useStore.getState();
+                    const viewportEl =
+                      (canvasContainerRef.current?.querySelector('.canvas-container') as HTMLElement | null) ||
+                      canvasContainerRef.current;
+                    const vw = viewportEl?.clientWidth || window.innerWidth;
+                    const vh = viewportEl?.clientHeight || window.innerHeight;
+                    const currentZoom = state.zoom || zoom || 1;
+                    const nextZoom = computeStepZoom(currentZoom, 'in');
+                    if (nextZoom === currentZoom) {
+                      return;
+                    }
+                    const nextPan = computeZoomAroundPoint(
+                      currentZoom,
+                      nextZoom,
+                      state.panOffset || { x: 0, y: 0 },
+                      vw / 2,
+                      vh / 2
+                    );
+                    state.setZoom(nextZoom);
+                    state.setPanOffset(nextPan);
+                  }}
                   className="p-2 hover:bg-white/10 rounded-lg text-gray-400 hover:text-white transition-colors flex items-center justify-center"
-                  title="Zoom In"
+                  title="Zoom In (Ctrl++)"
                   aria-label="Zoom In"
                 >
                   <Icons.Plus className="w-3.5 h-3.5" />
@@ -519,62 +597,61 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                       maxX = Math.max(maxX, a.x + a.width);
                       maxY = Math.max(maxY, a.y + a.height);
                     });
-                    const containerWidth = canvasContainerRef.current?.clientWidth || window.innerWidth;
-                    const vw = containerWidth * 0.85;
-                    const vh = window.innerHeight * 0.85;
-                    const contentW = maxX - minX;
-                    const contentH = maxY - minY;
-                    const newZoom = Math.min(vw / contentW, vh / contentH, 5);
-                    state.setZoom(newZoom);
-                    const centerX = (minX + maxX) / 2;
-                    const centerY = (minY + maxY) / 2;
-                    state.setPanOffset({
-                      x: vw / 2 - centerX * newZoom + containerWidth * 0.075,
-                      y: vh / 2 - centerY * newZoom + 20,
-                    });
+                    const viewportEl =
+                      (canvasContainerRef.current?.querySelector('.canvas-container') as HTMLElement | null) ||
+                      canvasContainerRef.current;
+                    const vw = viewportEl?.clientWidth || window.innerWidth;
+                    const vh = viewportEl?.clientHeight || window.innerHeight;
+                    const { zoom: fitZoom, pan } = computeFitRectViewport(
+                      { x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) },
+                      vw,
+                      vh,
+                      96,
+                      140,
+                      0.08,
+                      1
+                    );
+                    state.setZoom(fitZoom);
+                    state.setPanOffset(pan);
                   }}
                   className="px-2.5 py-1.5 text-[10px] font-bold text-gray-400 hover:bg-white/10 hover:text-white rounded-lg transition-colors"
-                  title="Fit to Screen"
+                  title="Fit All to Screen (Shift+1)"
                 >
                   Fit
                 </button>
-                {selectedLayerIds.length === 1 &&
-                  (() => {
-                    const state = useStore.getState();
-                    let layer: any = null;
-                    for (const ab of state.artboards || []) {
-                      layer = ab.layers?.find((l: any) => l.id === selectedLayerIds[0]);
-                      if (layer) {
-                        break;
+                {selectedLayerIds.length > 0 && (
+                  <button
+                    onClick={() => {
+                      const state = useStore.getState();
+                      const worldSelected: Layer[] = [];
+                      for (const ab of state.artboards || []) {
+                        for (const l of ab.layers || []) {
+                          if (selectedLayerIds.includes(l.id)) {
+                            worldSelected.push({ ...l, x: l.x + ab.x, y: l.y + ab.y });
+                          }
+                        }
                       }
-                    }
-                    if (!layer) {
-                      return null;
-                    }
-                    return (
-                      <button
-                        onClick={() => {
-                          const containerWidth = canvasContainerRef.current?.clientWidth || window.innerWidth;
-                          const vw = containerWidth * 0.85;
-                          const vh = window.innerHeight * 0.85;
-                          const lw = layer.width || 100;
-                          const lh = layer.height || 100;
-                          const newZoom = Math.min(vw / lw, vh / lh, 10);
-                          useStore.getState().setZoom(newZoom);
-                          const cx = (layer.x || 0) + lw / 2;
-                          const cy = (layer.y || 0) + lh / 2;
-                          useStore.getState().setPanOffset({
-                            x: vw / 2 - cx * newZoom + containerWidth * 0.075,
-                            y: vh / 2 - cy * newZoom + 20,
-                          });
-                        }}
-                        className="px-2.5 py-1.5 text-[10px] font-bold text-gray-400 hover:bg-white/10 hover:text-white rounded-lg transition-colors"
-                        title="Zoom to Selection"
-                      >
-                        Sel
-                      </button>
-                    );
-                  })()}
+                      const box = getUnionBoundingBox(worldSelected);
+                      if (!box) {
+                        return;
+                      }
+                      const viewportEl =
+                        (canvasContainerRef.current?.querySelector('.canvas-container') as HTMLElement | null) ||
+                        canvasContainerRef.current;
+                      const vw = viewportEl?.clientWidth || window.innerWidth;
+                      const vh = viewportEl?.clientHeight || window.innerHeight;
+                      const padW = Math.max(80, Math.min(140, vw * 0.15));
+                      const padH = Math.max(80, Math.min(180, vh * 0.18));
+                      const { zoom: fitZoom, pan } = computeFitRectViewport(box, vw, vh, padW, padH, 0.1, 4);
+                      state.setZoom(fitZoom);
+                      state.setPanOffset(pan);
+                    }}
+                    className="px-2.5 py-1.5 text-[10px] font-bold text-gray-400 hover:bg-white/10 hover:text-white rounded-lg transition-colors"
+                    title="Zoom to Selection (Shift+2)"
+                  >
+                    Sel
+                  </button>
+                )}
               </div>
 
               <div className="w-px h-5 bg-white/10 mx-1.5" />

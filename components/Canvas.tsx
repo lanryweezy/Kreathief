@@ -38,6 +38,7 @@ import { useSmartInteraction } from '../hooks/useSmartInteraction';
 import { boundingBox, pointInBox } from '../geometry/bounding';
 import { getCanvasCursor } from '../utils/cursors';
 import { haptics } from '../utils/haptics';
+import { computeFitRectViewport, computeStepZoom, computeZoomAroundPoint } from '../utils/viewportZoom';
 
 interface CanvasProps {
   zoom: number;
@@ -552,6 +553,28 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     [viewportRef, viewportSize.width, viewportSize.height, zoom]
   );
 
+  const [zoomHudLabel, setZoomHudLabel] = useState<string | null>(null);
+  const zoomHudTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flashZoomHud = useCallback((label: string) => {
+    setZoomHudLabel(label);
+    if (zoomHudTimerRef.current) {
+      clearTimeout(zoomHudTimerRef.current);
+    }
+    zoomHudTimerRef.current = setTimeout(() => {
+      setZoomHudLabel(null);
+      zoomHudTimerRef.current = null;
+    }, 900);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (zoomHudTimerRef.current) {
+        clearTimeout(zoomHudTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleFitAllArtboards = useCallback(() => {
     const currentBoards = useStore.getState().artboards || [];
     if (currentBoards.length === 0) {
@@ -567,19 +590,21 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       maxX = Math.max(maxX, ab.x + ab.width);
       maxY = Math.max(maxY, ab.y + ab.height);
     }
-    const totalW = Math.max(1, maxX - minX);
-    const totalH = Math.max(1, maxY - minY);
     const vw = viewportRef.current?.clientWidth || viewportSize.width || window.innerWidth;
     const vh = viewportRef.current?.clientHeight || viewportSize.height || window.innerHeight;
-    const fitZoom = Math.max(0.08, Math.min(1, Math.min((vw - 96) / totalW, (vh - 140) / totalH)));
-    const centerX = minX + totalW / 2;
-    const centerY = minY + totalH / 2;
+    const { zoom: fitZoom, pan } = computeFitRectViewport(
+      { x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) },
+      vw,
+      vh,
+      96,
+      140,
+      0.08,
+      1
+    );
     onZoomChange(fitZoom);
-    useStore.getState().setPanOffset({
-      x: vw / 2 - centerX * fitZoom,
-      y: vh / 2 - centerY * fitZoom,
-    });
-  }, [viewportRef, viewportSize.width, viewportSize.height, onZoomChange]);
+    useStore.getState().setPanOffset(pan);
+    flashZoomHud(`Fit All · ${Math.round(fitZoom * 100)}%`);
+  }, [viewportRef, viewportSize.width, viewportSize.height, onZoomChange, flashZoomHud]);
 
   const handleZoomTo100 = useCallback(() => {
     const st = useStore.getState();
@@ -615,7 +640,8 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       x: vw / 2 - centerX,
       y: vh / 2 - centerY,
     });
-  }, [viewportRef, viewportSize.width, viewportSize.height, onZoomChange]);
+    flashZoomHud('100%');
+  }, [viewportRef, viewportSize.width, viewportSize.height, onZoomChange, flashZoomHud]);
 
   const handleZoomToSelection = useCallback(() => {
     const st = useStore.getState();
@@ -647,20 +673,34 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     const vh = viewportRef.current?.clientHeight || viewportSize.height || window.innerHeight;
     const padW = Math.max(80, Math.min(140, vw * 0.15));
     const padH = Math.max(80, Math.min(180, vh * 0.18));
-    const targetW = Math.max(1, targetRect.width);
-    const targetH = Math.max(1, targetRect.height);
-    const fitZoom = Math.max(0.1, Math.min(4, Math.min((vw - padW) / targetW, (vh - padH) / targetH)));
-    const centerX = targetRect.x + targetW / 2;
-    const centerY = targetRect.y + targetH / 2;
+    const { zoom: fitZoom, pan } = computeFitRectViewport(targetRect, vw, vh, padW, padH, 0.1, 4);
 
     onZoomChange(fitZoom);
-    st.setPanOffset({
-      x: vw / 2 - centerX * fitZoom,
-      y: vh / 2 - centerY * fitZoom,
-    });
-  }, [viewportRef, viewportSize.width, viewportSize.height, onZoomChange]);
+    st.setPanOffset(pan);
+    flashZoomHud(`${box ? 'Selection' : 'Artboard'} · ${Math.round(fitZoom * 100)}%`);
+  }, [viewportRef, viewportSize.width, viewportSize.height, onZoomChange, flashZoomHud]);
 
-  // Universal Figma-style viewport zoom shortcuts: Shift+0 (100%), Shift+1 (Fit All), Shift+2 (Zoom to Selection), Ctrl/Cmd+0 (100%)
+  const handleStepZoom = useCallback(
+    (direction: 'in' | 'out') => {
+      const st = useStore.getState();
+      const currentZoom = (st as any).zoom || zoom || 1;
+      const nextZoom = computeStepZoom(currentZoom, direction);
+      if (nextZoom === currentZoom) {
+        return;
+      }
+      const vw = viewportRef.current?.clientWidth || viewportSize.width || window.innerWidth;
+      const vh = viewportRef.current?.clientHeight || viewportSize.height || window.innerHeight;
+      const currentPan = (st as any).panOffset || { x: 0, y: 0 };
+      const nextPan = computeZoomAroundPoint(currentZoom, nextZoom, currentPan, vw / 2, vh / 2);
+      onZoomChange(nextZoom);
+      st.setPanOffset(nextPan);
+      flashZoomHud(`${Math.round(nextZoom * 100)}%`);
+    },
+    [viewportRef, viewportSize.width, viewportSize.height, zoom, onZoomChange, flashZoomHud]
+  );
+
+  // Universal Figma-style viewport zoom shortcuts: Shift+0 (100%), Shift+1 (Fit All), Shift+2 (Zoom to Selection),
+  // Ctrl/Cmd+0 (100%), and Ctrl/Cmd +/- (viewport-centered step zoom).
   useEffect(() => {
     const handleZoomKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey) {
@@ -681,13 +721,26 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         return;
       }
 
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.code === 'Digit0' || e.key === '0')) {
-        e.preventDefault();
-        handleZoomTo100();
+      if (e.ctrlKey || e.metaKey) {
+        if (!e.shiftKey && (e.code === 'Digit0' || e.key === '0')) {
+          e.preventDefault();
+          handleZoomTo100();
+          return;
+        }
+        if (e.code === 'Equal' || e.code === 'NumpadAdd' || e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          handleStepZoom('in');
+          return;
+        }
+        if (e.code === 'Minus' || e.code === 'NumpadSubtract' || e.key === '-' || e.key === '_') {
+          e.preventDefault();
+          handleStepZoom('out');
+          return;
+        }
         return;
       }
 
-      if (!e.shiftKey || e.ctrlKey || e.metaKey) {
+      if (!e.shiftKey) {
         return;
       }
 
@@ -705,7 +758,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
 
     window.addEventListener('keydown', handleZoomKeyDown);
     return () => window.removeEventListener('keydown', handleZoomKeyDown);
-  }, [handleZoomTo100, handleFitAllArtboards, handleZoomToSelection]);
+  }, [handleZoomTo100, handleFitAllArtboards, handleZoomToSelection, handleStepZoom]);
 
   // NOTE: pointInBox from geometry/bounding could replace DOM-event-based hit-testing
   // in handleMouseDownLayer for coordinate-based selection (e.g. for canvas-rendered layers).
@@ -1581,6 +1634,15 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
               className="absolute inset-0 z-[120]"
               style={{ cursor: isPanning ? 'grabbing' : 'grab' }}
             />
+          )}
+
+          {zoomHudLabel && (
+            <div
+              data-testid="canvas-zoom-hud"
+              className="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2 z-[125] px-3 py-1 rounded-full bg-[#10111a]/90 border border-white/15 text-[11px] font-mono font-bold text-white shadow-xl backdrop-blur-md"
+            >
+              {zoomHudLabel}
+            </div>
           )}
 
           <CursorOverlay />

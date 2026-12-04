@@ -6,6 +6,7 @@ import { useLayerDragging } from '../../hooks/canvas/useLayerDragging';
 import { useLayerTransformation } from '../../hooks/canvas/useLayerTransformation';
 import { useDrawingMode } from '../../hooks/canvas/useDrawingMode';
 import { useStore } from '../../store/useStore';
+import { computeZoomAroundPoint } from '../../utils/viewportZoom';
 
 interface UseCanvasInteractionsProps {
   zoom: number;
@@ -129,7 +130,7 @@ export const useCanvasInteractions = ({
     updatePanning,
     stopPanning,
     panOffsetRef,
-  } = useCanvasPanning();
+  } = useCanvasPanning(viewportRef);
 
   const { selectionBox, startSelection, updateSelection, finalizeSelection, cancelSelection, selectionBoxRef } =
     useCanvasSelection({
@@ -421,7 +422,7 @@ export const useCanvasInteractions = ({
     }
 
     const handleWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || e.metaKey) {
+      if (e.ctrlKey || e.metaKey || e.altKey) {
         e.preventDefault();
 
         const currentZoom = zoomRef.current || (useStore.getState() as any).zoom || 1;
@@ -432,19 +433,14 @@ export const useCanvasInteractions = ({
           const rect = viewportRef.current.getBoundingClientRect();
           const mouseX = e.clientX - rect.left;
           const mouseY = e.clientY - rect.top;
-
-          const worldX = (mouseX - currentPan.x) / currentZoom;
-          const worldY = (mouseY - currentPan.y) / currentZoom;
-
-          const newPanX = mouseX - worldX * newZoom;
-          const newPanY = mouseY - worldY * newZoom;
+          const nextPan = computeZoomAroundPoint(currentZoom, newZoom, currentPan, mouseX, mouseY);
 
           // Sync both refs immediately so rapid trackpad/wheel events before the
           // next React render chain smoothly from the freshest zoom and pan values.
           zoomRef.current = newZoom;
-          panOffsetRef.current = { x: newPanX, y: newPanY };
+          panOffsetRef.current = nextPan;
           onZoomChangeValue(newZoom);
-          useStore.getState().setPanOffset({ x: newPanX, y: newPanY });
+          useStore.getState().setPanOffset(nextPan);
         }
       } else {
         e.preventDefault();

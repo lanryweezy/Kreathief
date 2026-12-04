@@ -8,6 +8,7 @@ import {
   MIN_CANVAS_ZOOM,
   MAX_CANVAS_ZOOM,
 } from '../../components/canvas/useCanvasInteractions';
+import { computeZoomAroundPoint, computeStepZoom, computeFitRectViewport } from '../../utils/viewportZoom';
 import { useStore } from '../../store/useStore';
 
 vi.mock('../../utils/geometry-wasm', () => ({
@@ -111,6 +112,57 @@ describe('Improvement #2: Spacebar Hand-Pan tool & smooth proportional cursor-an
         window.dispatchEvent(new Event('blur'));
       });
       expect(result.current.isSpacePressed).toBe(false);
+    });
+
+    it('prevents default on Space keyup when Hand-Pan was active so focused buttons never accidentally click', () => {
+      const { result } = renderHook(() => useCanvasPanning());
+
+      // Pressing and releasing Space while active -> keyup must call preventDefault()
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', cancelable: true }));
+      });
+      expect(result.current.isSpacePressed).toBe(true);
+
+      const upWhileActive = new KeyboardEvent('keyup', { key: ' ', code: 'Space', cancelable: true });
+      act(() => {
+        window.dispatchEvent(upWhileActive);
+      });
+      expect(upWhileActive.defaultPrevented).toBe(true);
+      expect(result.current.isSpacePressed).toBe(false);
+
+      // Releasing Space when Hand-Pan was NOT active must not hijack normal keyup
+      const upWhileInactive = new KeyboardEvent('keyup', { key: ' ', code: 'Space', cancelable: true });
+      act(() => {
+        window.dispatchEvent(upWhileInactive);
+      });
+      expect(upWhileInactive.defaultPrevented).toBe(false);
+    });
+
+    it('does not snap panOffsetRef back to stale store state when a React re-render happens mid-pan', () => {
+      const viewportRef = makeViewportRef();
+      const { result } = renderHook(() => useCanvasPanning(viewportRef));
+
+      // Press Space, start panning, move +80/+40 BEFORE releasing Space
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', cancelable: true }));
+        result.current.startPanning({ clientX: 100, clientY: 100 } as any);
+        result.current.updatePanning({ clientX: 180, clientY: 140 } as any);
+      });
+
+      // Release Space mid-drag -> triggers React re-render while store panOffset is still (0, 0)
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space', cancelable: true }));
+      });
+      expect(result.current.isSpacePressed).toBe(false);
+      expect(result.current.isPanning).toBe(true);
+      expect(result.current.panOffsetRef.current).toEqual({ x: 80, y: 40 });
+
+      // Continue panning another +30/+15 and release mouse -> must commit full (110, 55), not (30, 15)
+      act(() => {
+        result.current.updatePanning({ clientX: 210, clientY: 155 } as any);
+        result.current.stopPanning();
+      });
+      expect((useStore.getState() as any).panOffset).toEqual({ x: 110, y: 55 });
     });
 
     it('ignores Spacebar when typing inside input, textarea, contentEditable, or an open dialog', () => {
@@ -297,6 +349,85 @@ describe('Improvement #2: Spacebar Hand-Pan tool & smooth proportional cursor-an
       const worldYAfter = (200 - finalPan.y) / finalZoom;
       expect(worldXAfter).toBeCloseTo(300, 4);
       expect(worldYAfter).toBeCloseTo(200, 4);
+    });
+
+    it('supports Alt+wheel zoom anchored tightly under the cursor', () => {
+      const viewportRef = makeViewportRef();
+      const onZoomChangeValue = vi.fn((z: number) => {
+        useStore.setState({ zoom: z } as any);
+      });
+
+      renderHook(() =>
+        useCanvasInteractions({
+          zoom: 1,
+          onZoomChangeValue,
+          activeArtboard: artboard,
+          artboards: [artboard],
+          layers: [sampleLayer],
+          selectedLayerIds: [],
+          onUpdateLayers: vi.fn(),
+          onSelectLayer: vi.fn(),
+          onMultiSelectLayer: vi.fn(),
+          setSelectedLayerIds: vi.fn(),
+          isDrawing: false,
+          viewportRef,
+        })
+      );
+
+      act(() => {
+        viewportRef.current!.dispatchEvent(
+          new WheelEvent('wheel', { deltaY: -100, altKey: true, clientX: 420, clientY: 260, cancelable: true })
+        );
+      });
+
+      expect(onZoomChangeValue).toHaveBeenCalledTimes(1);
+      const nextZoom = onZoomChangeValue.mock.calls[0][0];
+      const nextPan = (useStore.getState() as any).panOffset;
+      expect(nextZoom).toBeGreaterThan(1.2);
+      expect((420 - nextPan.x) / nextZoom).toBeCloseTo(420, 4);
+      expect((260 - nextPan.y) / nextZoom).toBeCloseTo(260, 4);
+    });
+  });
+
+  describe('viewportZoom pure helpers', () => {
+    it('steps cleanly across preset zoom stops and clamps at min/max', () => {
+      expect(computeStepZoom(1, 'in')).toBe(1.25);
+      expect(computeStepZoom(1, 'out')).toBe(0.75);
+      expect(computeStepZoom(0.99, 'in')).toBe(1.25);
+      expect(computeStepZoom(0.76, 'out')).toBe(0.67);
+      expect(computeStepZoom(0.82, 'in')).toBe(1);
+      expect(computeStepZoom(10, 'in')).toBe(10);
+      expect(computeStepZoom(0.1, 'out', 0.08, 10)).toBe(0.08);
+    });
+
+    it('keeps anchor world coordinate invariant in computeZoomAroundPoint', () => {
+      const pan0 = { x: 120, y: -40 };
+      const z0 = 1.5;
+      const anchorX = 500;
+      const anchorY = 350;
+      const worldX0 = (anchorX - pan0.x) / z0;
+      const worldY0 = (anchorY - pan0.y) / z0;
+
+      const pan1 = computeZoomAroundPoint(z0, 2.5, pan0, anchorX, anchorY);
+      expect((anchorX - pan1.x) / 2.5).toBeCloseTo(worldX0, 6);
+      expect((anchorY - pan1.y) / 2.5).toBeCloseTo(worldY0, 6);
+    });
+
+    it('fits and centers a world-space rect cleanly inside the viewport with padding', () => {
+      const { zoom, pan } = computeFitRectViewport(
+        { x: 200, y: 100, width: 800, height: 600 },
+        1000,
+        800,
+        100,
+        100,
+        0.08,
+        4
+      );
+      // Available space: 900x700 -> min(900/800, 700/600) = 1.125
+      expect(zoom).toBeCloseTo(1.125, 6);
+      // Center of rect is (600, 400); mapped to viewport center (500, 400)
+      expect(600 * zoom + pan.x).toBeCloseTo(500, 6);
+      expect(400 * zoom + pan.y).toBeCloseTo(400, 6);
     });
   });
 });
