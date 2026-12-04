@@ -1,9 +1,17 @@
 import { Icons } from '../../constants';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { VectorPath, VectorPoint, Layer, ShapeLayer } from '../../types';
+import { VectorPath, VectorPoint, ShapeLayer } from '../../types';
 import { PenToolbar } from '../toolbar/PenToolbar';
 import { GRID_SIZE } from '../canvas/CanvasConstants';
 import { useStore } from '../../store/useStore';
+import {
+  isPenShortcutBlockedTarget,
+  constrainPointTo45Deg,
+  constrainHandleTo45Deg,
+  isWithinCloseRadius,
+  buildRubberBandPathD,
+  updatePointHandle,
+} from '../../utils/penGeometry';
 
 interface PathEditorOverlayProps {
   path: VectorPath;
@@ -49,6 +57,8 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
     const [isDragging, setIsDragging] = useState(false);
     const [activeTool, setActiveTool] = useState<EditorTool>('select');
     const [penPreviewPoint, setPenPreviewPoint] = useState<{ x: number; y: number } | null>(null);
+    const [isHoveringCloseTarget, setIsHoveringCloseTarget] = useState(false);
+    const [previewAngleDeg, setPreviewAngleDeg] = useState<number | null>(null);
     const [isDrawingCurve, setIsDrawingCurve] = useState(false);
     const [showPenToolbar, setShowPenToolbar] = useState(true);
     const [penOptions, setPenOptions] = useState<PenToolOptions>({
@@ -64,17 +74,22 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
     });
     const [snapTarget, setSnapTarget] = useState<{ x: number; y: number } | null>(null);
     const svgRef = useRef<SVGSVGElement>(null);
+    const lastRawPreviewRef = useRef<{ x: number; y: number } | null>(null);
 
     // Get all path endpoints from other layers for snapping
     const getAllPathEndpoints = useCallback(() => {
       const { artboards, activeArtboardId } = useStore.getState();
       const artboard = artboards.find((a) => a.id === activeArtboardId);
-      if (!artboard) return [];
+      if (!artboard) {
+        return [];
+      }
 
       const endpoints: { x: number; y: number; layerId: string; isStart: boolean }[] = [];
 
       for (const layer of artboard.layers) {
-        if (layer.id === layerId) continue;
+        if (layer.id === layerId) {
+          continue;
+        }
         if (layer.type === 'path' || (layer as ShapeLayer).vectorPath || (layer as ShapeLayer).pathData) {
           const shapeLayer = layer as ShapeLayer;
           if (shapeLayer.vectorPath && shapeLayer.vectorPath.points.length > 0) {
@@ -101,7 +116,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
     }, []);
 
     // Scale factor for crisp visuals at any zoom
-    const s = 1 / zoom;
+    const s = 1 / Math.max(0.08, zoom || 1);
     const pointRadius = 5 * s;
     const handleRadius = 3.5 * s;
     const strokeW = 1.5 * s;
@@ -119,20 +134,49 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
       [penOptions.snapToGrid]
     );
 
-    // Keyboard shortcuts
+    // Input-safe keyboard shortcuts (strictly ignored when typing inside inputs/contentEditable or dialogs)
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.defaultPrevented || isPenShortcutBlockedTarget(e.target)) {
+          return;
+        }
+
+        // Live Shift preview update without requiring mouse movement
+        if ((e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && activeTool === 'pen') {
+          const raw = lastRawPreviewRef.current;
+          const lastPt = path.points[path.points.length - 1];
+          if (raw && lastPt && !isHoveringCloseTarget) {
+            const constrained = constrainPointTo45Deg(lastPt, raw);
+            setPenPreviewPoint({ x: snapCoord(constrained.x), y: snapCoord(constrained.y) });
+            setPreviewAngleDeg(constrained.angleDeg);
+          }
+          return;
+        }
+
         if (e.key === 'Escape') {
+          e.preventDefault();
           if (activeTool !== 'select') {
             setActiveTool('select');
             setPenPreviewPoint(null);
+            setIsHoveringCloseTarget(false);
+            setPreviewAngleDeg(null);
             return;
           }
           onClose?.();
           return;
         }
+
+        if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          onClose?.();
+          return;
+        }
+
         if (
           e.key === 'Backspace' &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
           activeTool === 'pen' &&
           path.points.length > 0 &&
           selectedPointIndices.length === 0
@@ -141,17 +185,42 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           onUpdate({ ...path, points: path.points.slice(0, -1) });
           return;
         }
-        if ((e.key === 'Delete' || e.key === 'Backspace') && selectedPointIndices.length > 0) {
+
+        if (
+          (e.key === 'Delete' || e.key === 'Backspace') &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          selectedPointIndices.length > 0
+        ) {
           e.preventDefault();
           const newPoints = path.points.filter((_, i) => !selectedPointIndices.includes(i));
           if (newPoints.length >= 2) {
             onUpdate({ ...path, points: newPoints });
             onSelectPoint([]);
           }
+          return;
         }
-        // T to toggle smooth/corner
+
+        // Ignore single-letter tool shortcuts whenever Ctrl/Cmd/Alt modifiers are held
+        if (e.ctrlKey || e.metaKey || e.altKey) {
+          return;
+        }
+
+        // V to switch to Select mode
+        if (e.key === 'v' || e.key === 'V') {
+          e.preventDefault();
+          setActiveTool('select');
+          setPenPreviewPoint(null);
+          setIsHoveringCloseTarget(false);
+          setPreviewAngleDeg(null);
+          return;
+        }
+
+        // T to toggle smooth/corner on selected anchors
         if (e.key === 't' || e.key === 'T') {
           if (selectedPointIndices.length > 0) {
+            e.preventDefault();
             const newPoints = [...path.points];
             selectedPointIndices.forEach((idx) => {
               const pt = newPoints[idx];
@@ -167,32 +236,121 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
             });
             onUpdate({ ...path, points: newPoints });
           }
+          return;
         }
+
         // P to toggle pen tool
         if (e.key === 'p' || e.key === 'P') {
+          e.preventDefault();
           setActiveTool((prev) => (prev === 'pen' ? 'select' : 'pen'));
           setPenPreviewPoint(null);
+          setIsHoveringCloseTarget(false);
+          setPreviewAngleDeg(null);
+          return;
         }
+
         // A to toggle add point mode
         if (e.key === 'a' || e.key === 'A') {
-          if (!e.ctrlKey && !e.metaKey) {
-            setActiveTool((prev) => (prev === 'add' ? 'select' : 'add'));
-          }
+          e.preventDefault();
+          setActiveTool((prev) => (prev === 'add' ? 'select' : 'add'));
+          return;
         }
+
         // C to close/open path while pen is active
-        if ((e.key === 'c' || e.key === 'C') && activeTool === 'pen' && path.points.length > 2) {
+        if ((e.key === 'c' || e.key === 'C') && activeTool === 'pen' && path.points.length >= 2) {
+          e.preventDefault();
           onUpdate({ ...path, isClosed: !path.isClosed });
+          return;
         }
+
         // G to toggle grid snap
         if (e.key === 'g' || e.key === 'G') {
+          e.preventDefault();
           setPenOptions((prev) => ({ ...prev, snapToGrid: !prev.snapToGrid }));
         }
       };
-      window.addEventListener('keydown', handleKeyDown);
-      return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [path, selectedPointIndices, onSelectPoint, onUpdate, onClose, activeTool]);
 
-    // PEN TOOL: Click + drag to create curves
+      const handleKeyUp = (e: KeyboardEvent) => {
+        if ((e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && activeTool === 'pen') {
+          const raw = lastRawPreviewRef.current;
+          if (raw && !isHoveringCloseTarget) {
+            setPenPreviewPoint({ x: snapCoord(raw.x), y: snapCoord(raw.y) });
+            setPreviewAngleDeg(null);
+          }
+        }
+      };
+
+      window.addEventListener('keydown', handleKeyDown);
+      window.addEventListener('keyup', handleKeyUp);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown);
+        window.removeEventListener('keyup', handleKeyUp);
+      };
+    }, [path, selectedPointIndices, onSelectPoint, onUpdate, onClose, activeTool, isHoveringCloseTarget, snapCoord]);
+
+    // PEN TOOL: Close path cleanly on start anchor (zero duplicate point, optional drag to curve closing tangent)
+    const closePathOnFirstAnchor = useCallback(
+      (e: React.MouseEvent) => {
+        if (activeTool !== 'pen' || path.points.length < 2 || path.isClosed) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const origFirst = path.points[0]!;
+        const closedPoints = [...path.points];
+        onUpdate({ ...path, points: closedPoints, isClosed: true });
+        onSelectPoint([0]);
+        setPenPreviewPoint(null);
+        setIsHoveringCloseTarget(false);
+        setPreviewAngleDeg(null);
+        setIsDrawingCurve(true);
+
+        const handleMouseMove = (moveEvent: MouseEvent) => {
+          const dxRaw = (moveEvent.clientX - startX) / zoom;
+          const dyRaw = (moveEvent.clientY - startY) / zoom;
+          const vec = moveEvent.shiftKey ? constrainHandleTo45Deg(dxRaw, dyRaw) : { x: dxRaw, y: dyRaw };
+          const dx = snapCoord(vec.x);
+          const dy = snapCoord(vec.y);
+
+          if (Math.abs(dx) > 1 * s || Math.abs(dy) > 1 * s) {
+            const nextPoints = [...closedPoints];
+            if (moveEvent.altKey) {
+              // Alt while closing breaks handleIn independently into a cusp without disturbing handleOut
+              nextPoints[0] = {
+                ...origFirst,
+                type: 'corner',
+                handleIn: { x: -dx || 0, y: -dy || 0 },
+                handleOut: origFirst.handleOut ? { ...origFirst.handleOut } : undefined,
+              };
+            } else {
+              nextPoints[0] = {
+                ...origFirst,
+                type: 'smooth',
+                handleOut: { x: dx || 0, y: dy || 0 },
+                handleIn: { x: -dx || 0, y: -dy || 0 },
+              };
+            }
+            onUpdate({ ...path, points: nextPoints, isClosed: true });
+          }
+        };
+
+        const handleMouseUp = () => {
+          setIsDrawingCurve(false);
+          setActiveTool('select');
+          document.removeEventListener('mousemove', handleMouseMove);
+          document.removeEventListener('mouseup', handleMouseUp);
+        };
+
+        document.addEventListener('mousemove', handleMouseMove);
+        document.addEventListener('mouseup', handleMouseUp);
+      },
+      [activeTool, path, zoom, s, snapCoord, onUpdate, onSelectPoint]
+    );
+
+    // PEN TOOL: Click + drag to place anchor / pull Bezier handles (Shift = 45-deg lock, Alt = break handle cusp)
     const handlePenMouseDown = useCallback(
       (e: React.MouseEvent) => {
         if (activeTool !== 'pen') {
@@ -204,39 +362,69 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         const svg = svgRef.current;
         const interceptDiv = e.currentTarget as HTMLElement;
         const rect = (svg ?? interceptDiv).getBoundingClientRect();
-        // rect.left = panX in screen pixels; rawX = screen offset from transform origin / zoom
         const rawX = (e.clientX - rect.left) / zoom;
         const rawY = (e.clientY - rect.top) / zoom;
-        let clickX = snapCoord(rawX);
-        let clickY = snapCoord(rawY);
 
-        const SNAP_DIST = 5 / zoom;
+        // 1) Clicking near the start anchor closes the path cleanly — NEVER append a duplicate point
+        if (
+          !path.isClosed &&
+          path.points.length >= 2 &&
+          isWithinCloseRadius({ x: rawX, y: rawY }, path.points[0]!, zoom)
+        ) {
+          closePathOnFirstAnchor(e);
+          return;
+        }
 
-        // First check current path points
-        for (const pt of path.points) {
-          const dx = rawX - pt.x;
-          const dy = rawY - pt.y;
-          if (Math.sqrt(dx * dx + dy * dy) < SNAP_DIST) {
-            clickX = pt.x;
-            clickY = pt.y;
-            setSnapTarget({ x: pt.x, y: pt.y });
-            break;
+        // 2) Clicking directly on the last placed anchor retracts its outgoing handle to start a sharp straight segment
+        if (path.points.length >= 1) {
+          const lastIdx = path.points.length - 1;
+          const lastPt = path.points[lastIdx]!;
+          if (isWithinCloseRadius({ x: rawX, y: rawY }, lastPt, zoom, 8) && lastPt.handleOut) {
+            const updated = [...path.points];
+            updated[lastIdx] = {
+              ...lastPt,
+              type: 'corner',
+              handleOut: undefined,
+            };
+            onUpdate({ ...path, points: updated });
+            onSelectPoint([lastIdx]);
+            return;
           }
         }
 
-        // If not snapped to current path, check other paths
-        if (clickX === snapCoord(rawX) && clickY === snapCoord(rawY)) {
+        // 3) Shift constrains the newly placed segment to exact 45-degree increments from the previous anchor
+        let targetX = rawX;
+        let targetY = rawY;
+        if (e.shiftKey && path.points.length > 0) {
+          const prevPt = path.points[path.points.length - 1]!;
+          const constrained = constrainPointTo45Deg(prevPt, { x: rawX, y: rawY });
+          targetX = constrained.x;
+          targetY = constrained.y;
+        }
+
+        let clickX = snapCoord(targetX);
+        let clickY = snapCoord(targetY);
+
+        const SNAP_DIST = 5 / zoom;
+        let snappedToExternal = false;
+
+        // Snap to endpoints of other vector paths when not Shift-constrained
+        if (!e.shiftKey) {
           const endpoints = getAllPathEndpoints();
           for (const ep of endpoints) {
             const dx = rawX - ep.x;
             const dy = rawY - ep.y;
-            if (Math.sqrt(dx * dx + dy * dy) < SNAP_DIST) {
+            if (Math.hypot(dx, dy) < SNAP_DIST) {
               clickX = ep.x;
               clickY = ep.y;
+              snappedToExternal = true;
               setSnapTarget({ x: ep.x, y: ep.y });
               break;
             }
           }
+        }
+        if (!snappedToExternal) {
+          setSnapTarget(null);
         }
 
         const startX = e.clientX;
@@ -255,22 +443,34 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         onSelectPoint([newIdx]);
         setIsDrawingCurve(true);
 
+        let frozenHandleIn: { x: number; y: number } | undefined;
+
         const handleMouseMove = (moveEvent: MouseEvent) => {
           const dxRaw = (moveEvent.clientX - startX) / zoom;
           const dyRaw = (moveEvent.clientY - startY) / zoom;
-          // Handles also snapped for "pixel perfect" geometry
-          const dx = snapCoord(dxRaw);
-          const dy = snapCoord(dyRaw);
+          const vec = moveEvent.shiftKey ? constrainHandleTo45Deg(dxRaw, dyRaw) : { x: dxRaw, y: dyRaw };
+          const dx = snapCoord(vec.x);
+          const dy = snapCoord(vec.y);
 
           if (Math.abs(dx) > 1 * s || Math.abs(dy) > 1 * s) {
-            // Create symmetric handles
             const updatedPoints = [...newPoints];
-            updatedPoints[newIdx] = {
-              ...updatedPoints[newIdx]!,
-              type: 'smooth',
-              handleOut: { x: dx, y: dy },
-              handleIn: { x: -dx, y: -dy },
-            };
+            if (moveEvent.altKey) {
+              // Alt mid-pull breaks the outgoing handle independently into a sharp cusp while keeping handleIn intact
+              updatedPoints[newIdx] = {
+                ...updatedPoints[newIdx]!,
+                type: 'corner',
+                handleIn: frozenHandleIn,
+                handleOut: { x: dx || 0, y: dy || 0 },
+              };
+            } else {
+              frozenHandleIn = { x: -dx || 0, y: -dy || 0 };
+              updatedPoints[newIdx] = {
+                ...updatedPoints[newIdx]!,
+                type: 'smooth',
+                handleOut: { x: dx || 0, y: dy || 0 },
+                handleIn: frozenHandleIn,
+              };
+            }
             onUpdate({ ...path, points: updatedPoints });
           }
         };
@@ -284,69 +484,63 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         document.addEventListener('mousemove', handleMouseMove);
         document.addEventListener('mouseup', handleMouseUp);
       },
-      [activeTool, path, zoom, onUpdate, onSelectPoint, s, snapCoord, getAllPathEndpoints]
+      [activeTool, path, zoom, onUpdate, onSelectPoint, s, snapCoord, getAllPathEndpoints, closePathOnFirstAnchor]
     );
 
-    // PEN TOOL: Close path by clicking first point
-    const handlePenCloseClick = useCallback(
-      (e: React.MouseEvent) => {
-        if (activeTool !== 'pen') {
-          return;
-        }
-        e.preventDefault();
-        e.stopPropagation();
-        onUpdate({ ...path, isClosed: true });
-        setActiveTool('select');
-      },
-      [activeTool, path, onUpdate]
-    );
-
-    // PEN TOOL: Preview line on mouse move
+    // PEN TOOL: Live rubber-band preview on mouse move (Shift = 45-deg lock, hover start anchor = close ring)
     const handlePenPreviewMove = useCallback(
       (e: React.MouseEvent) => {
-        if (activeTool !== 'pen' || path.points.length === 0) {
+        if (activeTool !== 'pen' || path.points.length === 0 || path.isClosed) {
           setPenPreviewPoint(null);
+          setIsHoveringCloseTarget(false);
+          setPreviewAngleDeg(null);
           setSnapTarget(null);
+          lastRawPreviewRef.current = null;
           return;
         }
         const svg = svgRef.current;
-        if (!svg) {
-          return;
-        }
-        const rect = svg.getBoundingClientRect();
+        const targetEl = svg ?? (e.currentTarget as HTMLElement);
+        const rect = targetEl.getBoundingClientRect();
         const rawX = (e.clientX - rect.left) / zoom;
         const rawY = (e.clientY - rect.top) / zoom;
+        lastRawPreviewRef.current = { x: rawX, y: rawY };
+
+        // 1) Check close-path snap ring on first anchor
+        if (path.points.length >= 2 && isWithinCloseRadius({ x: rawX, y: rawY }, path.points[0]!, zoom)) {
+          const first = path.points[0]!;
+          setIsHoveringCloseTarget(true);
+          setPreviewAngleDeg(null);
+          setSnapTarget(null);
+          setPenPreviewPoint({ x: first.x, y: first.y });
+          return;
+        }
+        setIsHoveringCloseTarget(false);
+
+        // 2) Shift constrains rubber-band preview cleanly to 45-degree increments
+        if (e.shiftKey) {
+          const lastPt = path.points[path.points.length - 1]!;
+          const constrained = constrainPointTo45Deg(lastPt, { x: rawX, y: rawY });
+          setSnapTarget(null);
+          setPreviewAngleDeg(constrained.angleDeg);
+          setPenPreviewPoint({ x: snapCoord(constrained.x), y: snapCoord(constrained.y) });
+          return;
+        }
+
+        setPreviewAngleDeg(null);
         let px = snapCoord(rawX);
         let py = snapCoord(rawY);
         let foundSnap = false;
         const SNAP_DIST = 5 / zoom;
 
-        // First check current path points
-        for (const pt of path.points) {
-          const dx = rawX - pt.x;
-          const dy = rawY - pt.y;
-          if (Math.sqrt(dx * dx + dy * dy) < SNAP_DIST) {
-            px = pt.x;
-            py = pt.y;
+        // Check other path endpoints for snapping
+        const endpoints = getAllPathEndpoints();
+        for (const ep of endpoints) {
+          if (Math.hypot(rawX - ep.x, rawY - ep.y) < SNAP_DIST) {
+            px = ep.x;
+            py = ep.y;
+            setSnapTarget({ x: ep.x, y: ep.y });
             foundSnap = true;
-            setSnapTarget({ x: pt.x, y: pt.y });
             break;
-          }
-        }
-
-        // If not snapped to current path, check other paths
-        if (!foundSnap) {
-          const endpoints = getAllPathEndpoints();
-          for (const ep of endpoints) {
-            const dx = rawX - ep.x;
-            const dy = rawY - ep.y;
-            if (Math.sqrt(dx * dx + dy * dy) < SNAP_DIST) {
-              px = ep.x;
-              py = ep.y;
-              setSnapTarget({ x: ep.x, y: ep.y });
-              foundSnap = true;
-              break;
-            }
           }
         }
 
@@ -356,7 +550,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
 
         setPenPreviewPoint({ x: px, y: py });
       },
-      [activeTool, path.points, zoom, snapCoord, getAllPathEndpoints]
+      [activeTool, path.points, path.isClosed, zoom, snapCoord, getAllPathEndpoints]
     );
 
     // REMOVE POINT TOOL: click to delete
@@ -381,15 +575,28 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
     // ==================================
     const handlePointMouseDown = useCallback(
       (e: React.MouseEvent, index: number) => {
-        // In convert anchor mode, toggle between smooth and corner
-        if (penOptions.convertAnchorMode) {
+        // In pen mode, clicking (or Alt+dragging) the first anchor closes the path cleanly (no duplicate point)
+        if (
+          activeTool === 'pen' &&
+          !penOptions.convertAnchorMode &&
+          index === 0 &&
+          path.points.length >= 2 &&
+          !path.isClosed
+        ) {
+          closePathOnFirstAnchor(e);
+          return;
+        }
+
+        // Convert anchor mode (or Alt+Click in select/pen mode): toggle smooth <-> corner cleanly
+        if (penOptions.convertAnchorMode || (e.altKey && (activeTool === 'select' || activeTool === 'pen'))) {
           e.preventDefault();
           e.stopPropagation();
           const pt = path.points[index];
-          if (!pt) return;
+          if (!pt) {
+            return;
+          }
 
           const newType: PointMode = pt.type === 'corner' ? 'smooth' : pt.type === 'smooth' ? 'symmetric' : 'corner';
-
           const newPoints = [...path.points];
           const newPt = { ...pt, type: newType };
 
@@ -410,16 +617,25 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           return;
         }
 
-        // In remove mode, handle differently
         if (activeTool === 'remove') {
           handleRemovePointClick(e, index);
           return;
         }
-        // In pen mode, check if clicking first point to close path
-        if (activeTool === 'pen' && index === 0 && path.points.length > 2) {
-          handlePenCloseClick(e);
+
+        // In pen mode, clicking the last anchor retracts its outgoing handle to turn a sharp corner
+        if (activeTool === 'pen' && index === path.points.length - 1 && path.points[index]?.handleOut) {
+          e.preventDefault();
+          e.stopPropagation();
+          const updated = [...path.points];
+          updated[index] = {
+            ...updated[index]!,
+            type: 'corner',
+            handleOut: undefined,
+          };
+          onUpdate({ ...path, points: updated });
           return;
         }
+
         if (activeTool !== 'select') {
           return;
         }
@@ -428,7 +644,6 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         e.stopPropagation();
         setIsDragging(true);
 
-        // Multi-select with shift
         if (e.shiftKey) {
           const newSel = selectedPointIndices.includes(index)
             ? selectedPointIndices.filter((i) => i !== index)
@@ -446,14 +661,15 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         const handleMouseMove = (moveEvent: MouseEvent) => {
           const dxRaw = (moveEvent.clientX - startX) / zoom;
           const dyRaw = (moveEvent.clientY - startY) / zoom;
+          const delta = moveEvent.shiftKey ? constrainHandleTo45Deg(dxRaw, dyRaw) : { x: dxRaw, y: dyRaw };
 
           const newPoints = path.points.map((p, i) => {
             if (indicesToMove.includes(i)) {
               const orig = pointsBefore[i]!;
               return {
                 ...p,
-                x: snapCoord(orig.x + dxRaw),
-                y: snapCoord(orig.y + dyRaw),
+                x: snapCoord(orig.x + delta.x),
+                y: snapCoord(orig.y + delta.y),
               };
             }
             return p;
@@ -477,14 +693,15 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         onSelectPoint,
         onUpdate,
         activeTool,
+        penOptions.convertAnchorMode,
         handleRemovePointClick,
-        handlePenCloseClick,
+        closePathOnFirstAnchor,
         snapCoord,
       ]
     );
 
     // ==================================
-    // HANDLE DRAGGING (Bezier curves)
+    // HANDLE DRAGGING (Bezier curves — Alt breaks into sharp cusp, Shift locks 45 deg)
     // ==================================
     const handleHandleMouseDown = useCallback(
       (e: React.MouseEvent, pointIndex: number, handleType: 'in' | 'out') => {
@@ -494,54 +711,30 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
 
         const startX = e.clientX;
         const startY = e.clientY;
-        const point = path.points[pointIndex]!;
-        const origHandle = handleType === 'in' ? point.handleIn : point.handleOut;
+        const origPoint = path.points[pointIndex]!;
+        const origHandle = handleType === 'in' ? origPoint.handleIn : origPoint.handleOut;
         const origX = origHandle?.x ?? 0;
         const origY = origHandle?.y ?? 0;
+        const startedWithAlt = e.altKey;
 
         const handleMouseMove = (moveEvent: MouseEvent) => {
           const dxRaw = (moveEvent.clientX - startX) / zoom;
           const dyRaw = (moveEvent.clientY - startY) / zoom;
-          const newHandle = {
-            x: snapCoord(origX + dxRaw),
-            y: snapCoord(origY + dyRaw),
-          };
+          const breakTangent = Boolean(moveEvent.altKey || startedWithAlt);
+
+          const updatedPoint = updatePointHandle(
+            origPoint,
+            handleType,
+            { x: origX + dxRaw, y: origY + dyRaw },
+            {
+              breakTangent,
+              constrain45: moveEvent.shiftKey,
+              snapFn: snapCoord,
+            }
+          );
 
           const newPoints = [...path.points];
-          const pt = { ...newPoints[pointIndex]! };
-
-          if (handleType === 'in') {
-            pt.handleIn = newHandle;
-            // For symmetric points, mirror the out handle
-            if (pt.type === 'symmetric') {
-              pt.handleOut = { x: -newHandle.x, y: -newHandle.y };
-            } else if (pt.type === 'smooth' && pt.handleOut) {
-              const dist = Math.sqrt(pt.handleOut.x ** 2 + pt.handleOut.y ** 2);
-              const len = Math.sqrt(newHandle.x ** 2 + newHandle.y ** 2);
-              if (len > 0) {
-                pt.handleOut = {
-                  x: (-newHandle.x / len) * dist,
-                  y: (-newHandle.y / len) * dist,
-                };
-              }
-            }
-          } else {
-            pt.handleOut = newHandle;
-            if (pt.type === 'symmetric') {
-              pt.handleIn = { x: -newHandle.x, y: -newHandle.y };
-            } else if (pt.type === 'smooth' && pt.handleIn) {
-              const dist = Math.sqrt(pt.handleIn.x ** 2 + pt.handleIn.y ** 2);
-              const len = Math.sqrt(newHandle.x ** 2 + newHandle.y ** 2);
-              if (len > 0) {
-                pt.handleIn = {
-                  x: (-newHandle.x / len) * dist,
-                  y: (-newHandle.y / len) * dist,
-                };
-              }
-            }
-          }
-
-          newPoints[pointIndex] = pt;
+          newPoints[pointIndex] = updatedPoint;
           onUpdate({ ...path, points: newPoints });
         };
 
@@ -574,7 +767,6 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           newPt.handleIn = undefined;
           newPt.handleOut = undefined;
         } else if ((newType === 'smooth' || newType === 'symmetric') && !pt.handleIn && !pt.handleOut) {
-          // Auto-generate handles
           const prev = path.points[(index - 1 + path.points.length) % path.points.length]!;
           const next = path.points[(index + 1) % path.points.length]!;
           const dx = (next.x - prev.x) * 0.25;
@@ -611,8 +803,8 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
 
         const newPoint: VectorPoint = {
           id: `pt_${Date.now()}`,
-          x: clickX,
-          y: clickY,
+          x: snapCoord(clickX),
+          y: snapCoord(clickY),
           type: 'corner',
         };
 
@@ -621,7 +813,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         onUpdate({ ...path, points: newPoints });
         onSelectPoint([segIndex + 1]);
       },
-      [path, zoom, onUpdate, onSelectPoint, isDragging, activeTool]
+      [path, zoom, onUpdate, onSelectPoint, isDragging, activeTool, snapCoord]
     );
 
     // ==================================
@@ -714,7 +906,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         }
       }
 
-      if (path.isClosed && pts.length > 2) {
+      if (path.isClosed && pts.length >= 2) {
         const last = pts[pts.length - 1]!;
         const first = pts[0]!;
         const cp1x = last.x + (last.handleOut?.x ?? 0);
@@ -732,9 +924,11 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
 
     const pathD = buildPathD();
 
-    // Get the cursor style based on active tool
     const getCursorStyle = (): string => {
       if (penOptions.convertAnchorMode) {
+        return 'pointer';
+      }
+      if (activeTool === 'pen' && isHoveringCloseTarget) {
         return 'pointer';
       }
       switch (activeTool) {
@@ -751,8 +945,9 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
 
     return (
       <>
-        {/* Full-screen click-away layer */}
+        {/* Full-screen click-away / pen placement layer */}
         <div
+          data-testid="pen-click-surface"
           className="absolute inset-0 z-[90] pointer-events-auto"
           style={{ cursor: getCursorStyle() }}
           onMouseDown={(e) => {
@@ -779,8 +974,8 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
               <stop offset="100%" stopColor="#3b82f6" />
             </linearGradient>
             <linearGradient id="penPreviewGrad" x1="0%" y1="0%" x2="100%">
-              <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.8" />
-              <stop offset="100%" stopColor="#a855f7" stopOpacity="0.3" />
+              <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.9" />
+              <stop offset="100%" stopColor="#a855f7" stopOpacity="0.45" />
             </linearGradient>
             <filter id="pointGlow" x="-50%" y="-50%" width="200%" height="200%">
               <feGaussianBlur in="SourceAlpha" stdDeviation={2 * s} result="blur" />
@@ -809,104 +1004,104 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
             stroke="#a855f7"
             strokeWidth={strokeW}
             strokeDasharray={`${4 * s} ${3 * s}`}
-            opacity={0.6}
+            opacity={0.7}
             style={{ pointerEvents: 'none' }}
           />
 
-          {/* Pen tool: Preview line from last point to cursor */}
-          {activeTool === 'pen' && penPreviewPoint && path.points.length > 0 && !isDrawingCurve && (
-            <>
-              {(() => {
-                const lastPt = path.points[path.points.length - 1]!;
-                const cp1x = lastPt.x + (lastPt.handleOut?.x ?? 0);
-                const cp1y = lastPt.y + (lastPt.handleOut?.y ?? 0);
-                const previewD = lastPt.handleOut
-                  ? `M ${lastPt.x} ${lastPt.y} C ${cp1x} ${cp1y}, ${penPreviewPoint.x} ${penPreviewPoint.y}, ${penPreviewPoint.x} ${penPreviewPoint.y}`
-                  : `M ${lastPt.x} ${lastPt.y} L ${penPreviewPoint.x} ${penPreviewPoint.y}`;
-                return (
-                  <path
-                    d={previewD}
-                    fill="none"
-                    stroke="url(#penPreviewGrad)"
-                    strokeWidth={strokeW}
-                    strokeDasharray={`${3 * s} ${3 * s}`}
-                    opacity={0.6}
+          {/* Pen tool: Live curved rubber-band preview from last anchor to cursor (or start close anchor) */}
+          {activeTool === 'pen' &&
+            (penOptions.showPreview || isHoveringCloseTarget) &&
+            penPreviewPoint &&
+            path.points.length > 0 &&
+            !path.isClosed &&
+            !isDrawingCurve && (
+              <>
+                {(() => {
+                  const lastPt = path.points[path.points.length - 1]!;
+                  const closingPt = isHoveringCloseTarget ? path.points[0]! : null;
+                  const previewD = buildRubberBandPathD(lastPt, penPreviewPoint, closingPt);
+                  return (
+                    <path
+                      data-testid="pen-rubber-band"
+                      d={previewD}
+                      fill="none"
+                      stroke={isHoveringCloseTarget || previewAngleDeg !== null ? '#22d3ee' : 'url(#penPreviewGrad)'}
+                      strokeWidth={isHoveringCloseTarget ? strokeW * 1.4 : strokeW}
+                      strokeDasharray={isHoveringCloseTarget ? undefined : `${3 * s} ${3 * s}`}
+                      opacity={isHoveringCloseTarget ? 0.95 : 0.75}
+                      style={{ pointerEvents: 'none' }}
+                    />
+                  );
+                })()}
+
+                {/* Preview cursor dot */}
+                {!isHoveringCloseTarget && (
+                  <circle
+                    cx={penPreviewPoint.x}
+                    cy={penPreviewPoint.y}
+                    r={pointRadius * 0.7}
+                    fill="#22d3ee"
+                    opacity={0.65}
+                    filter="url(#penGlow)"
                     style={{ pointerEvents: 'none' }}
                   />
-                );
-              })()}
-              {/* Preview cursor dot */}
-              <circle
-                cx={penPreviewPoint.x}
-                cy={penPreviewPoint.y}
-                r={pointRadius * 0.7}
-                fill="#22d3ee"
-                opacity={0.5}
-                filter="url(#penGlow)"
-                style={{ pointerEvents: 'none' }}
-              >
-                <animate
-                  attributeName="r"
-                  values={`${pointRadius * 0.5};${pointRadius * 0.9};${pointRadius * 0.5}`}
-                  dur="1.5s"
-                  repeatCount="indefinite"
-                />
-              </circle>
-              {/* Close indicator near first point */}
-              {path.points.length > 2 &&
-                !path.isClosed &&
-                (() => {
-                  const first = path.points[0]!;
-                  const dist = Math.sqrt((penPreviewPoint.x - first.x) ** 2 + (penPreviewPoint.y - first.y) ** 2);
-                  if (dist < 15 * s) {
-                    return (
-                      <circle
-                        cx={first.x}
-                        cy={first.y}
-                        r={pointRadius * 2.2}
-                        fill="none"
-                        stroke="#22d3ee"
-                        strokeWidth={strokeW * 2}
-                        opacity={0.8}
-                        style={{ pointerEvents: 'none' }}
-                      >
-                        <animate
-                          attributeName="r"
-                          values={`${pointRadius * 1.8};${pointRadius * 2.5};${pointRadius * 1.8}`}
-                          dur="0.8s"
-                          repeatCount="indefinite"
-                        />
-                        <animate attributeName="opacity" values="0.8;0.3;0.8" dur="0.8s" repeatCount="indefinite" />
-                      </circle>
-                    );
-                  }
-                  return null;
-                })()}
-              {/* Snap indicator for other path endpoints */}
-              {snapTarget && (
-                <g style={{ pointerEvents: 'none' }}>
-                  <circle
-                    cx={snapTarget.x}
-                    cy={snapTarget.y}
-                    r={pointRadius * 2.5}
-                    fill="none"
-                    stroke="#fbbf24"
-                    strokeWidth={strokeW * 1.5}
-                    opacity={0.9}
+                )}
+
+                {/* Subtle 45-degree Shift angle readout next to preview cursor */}
+                {previewAngleDeg !== null && !isHoveringCloseTarget && (
+                  <text
+                    data-testid="pen-angle-badge"
+                    x={penPreviewPoint.x + 12 * s}
+                    y={penPreviewPoint.y - 8 * s}
+                    fontSize={10 * s}
+                    fill="#22d3ee"
+                    fontFamily="monospace"
+                    fontWeight={700}
+                    style={{ pointerEvents: 'none' }}
                   >
-                    <animate
-                      attributeName="r"
-                      values={`${pointRadius * 2};${pointRadius * 3};${pointRadius * 2}`}
-                      dur="0.6s"
-                      repeatCount="indefinite"
+                    {previewAngleDeg}°
+                  </text>
+                )}
+
+                {/* Prominent closed-ring indicator when hovering the start anchor */}
+                {isHoveringCloseTarget && path.points.length >= 2 && (
+                  <g data-testid="pen-close-ring" style={{ pointerEvents: 'none' }}>
+                    <circle
+                      cx={path.points[0]!.x}
+                      cy={path.points[0]!.y}
+                      r={pointRadius * 2.4}
+                      fill="rgba(34, 211, 238, 0.16)"
+                      stroke="#22d3ee"
+                      strokeWidth={strokeW * 1.8}
                     />
-                    <animate attributeName="opacity" values="0.9;0.4;0.9" dur="0.6s" repeatCount="indefinite" />
-                  </circle>
-                  <circle cx={snapTarget.x} cy={snapTarget.y} r={pointRadius * 0.5} fill="#fbbf24" opacity={0.8} />
-                </g>
-              )}
-            </>
-          )}
+                    <circle
+                      cx={path.points[0]!.x + pointRadius * 2.2}
+                      cy={path.points[0]!.y - pointRadius * 2.2}
+                      r={pointRadius * 0.75}
+                      fill="#0f172a"
+                      stroke="#22d3ee"
+                      strokeWidth={strokeW * 1.2}
+                    />
+                  </g>
+                )}
+
+                {/* Snap indicator for other path endpoints */}
+                {snapTarget && (
+                  <g style={{ pointerEvents: 'none' }}>
+                    <circle
+                      cx={snapTarget.x}
+                      cy={snapTarget.y}
+                      r={pointRadius * 2.5}
+                      fill="none"
+                      stroke="#fbbf24"
+                      strokeWidth={strokeW * 1.5}
+                      opacity={0.9}
+                    />
+                    <circle cx={snapTarget.x} cy={snapTarget.y} r={pointRadius * 0.5} fill="#fbbf24" opacity={0.8} />
+                  </g>
+                )}
+              </>
+            )}
 
           {/* Invisible hit targets for path segments */}
           {path.points.map((pt, i) => {
@@ -926,7 +1121,6 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
 
             return (
               <g key={`seg-${i}`}>
-                {/* Hover highlight */}
                 {hoveredSegment === i && (
                   <path
                     d={segD}
@@ -937,7 +1131,6 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                     style={{ pointerEvents: 'none' }}
                   />
                 )}
-                {/* Hit area */}
                 <path
                   d={segD}
                   fill="none"
@@ -951,7 +1144,6 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                   onMouseLeave={() => setHoveredSegment(null)}
                   onClick={(e) => handlePathClick(e, i - 1)}
                 />
-                {/* Midpoint indicator on hover */}
                 {hoveredSegment === i && (
                   <circle
                     cx={(prev.x + pt.x) / 2}
@@ -987,10 +1179,12 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                       y2={pt.y + pt.handleIn.y}
                       stroke="url(#handleGrad)"
                       strokeWidth={s}
-                      opacity={0.7}
+                      opacity={0.75}
                       style={{ pointerEvents: 'none' }}
                     />
                     <circle
+                      data-handle-type="in"
+                      data-point-index={i}
                       cx={pt.x + pt.handleIn.x}
                       cy={pt.y + pt.handleIn.y}
                       r={handleRadius}
@@ -1011,10 +1205,12 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                       y2={pt.y + pt.handleOut.y}
                       stroke="url(#handleGrad)"
                       strokeWidth={s}
-                      opacity={0.7}
+                      opacity={0.75}
                       style={{ pointerEvents: 'none' }}
                     />
                     <circle
+                      data-handle-type="out"
+                      data-point-index={i}
                       cx={pt.x + pt.handleOut.x}
                       cy={pt.y + pt.handleOut.y}
                       r={handleRadius}
@@ -1035,11 +1231,10 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
             const isSelected = selectedPointIndices.includes(i);
             const isHovered = hoveredPointIndex === i;
             const isCorner = pt.type === 'corner' || !pt.type;
-            const isFirstInPen = activeTool === 'pen' && i === 0 && path.points.length > 2 && !path.isClosed;
+            const isFirstInPen = activeTool === 'pen' && i === 0 && path.points.length >= 2 && !path.isClosed;
 
             return (
               <g key={`pt-${i}`}>
-                {/* Glow ring for selected */}
                 {isSelected && (
                   <circle
                     cx={pt.x}
@@ -1050,19 +1245,10 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                     strokeWidth={s * 0.5}
                     opacity={0.4}
                     style={{ pointerEvents: 'none' }}
-                  >
-                    <animate
-                      attributeName="r"
-                      values={`${pointRadius * 1.6};${pointRadius * 2.0};${pointRadius * 1.6}`}
-                      dur="2s"
-                      repeatCount="indefinite"
-                    />
-                    <animate attributeName="opacity" values="0.4;0.15;0.4" dur="2s" repeatCount="indefinite" />
-                  </circle>
+                  />
                 )}
 
-                {/* Close-path ring for pen tool */}
-                {isFirstInPen && (
+                {isFirstInPen && !isHoveringCloseTarget && (
                   <circle
                     cx={pt.x}
                     cy={pt.y}
@@ -1071,14 +1257,14 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                     stroke="#22d3ee"
                     strokeWidth={strokeW}
                     strokeDasharray={`${2 * s} ${2 * s}`}
-                    opacity={0.5}
+                    opacity={0.55}
                     style={{ pointerEvents: 'none' }}
                   />
                 )}
 
-                {/* Main point shape */}
                 {isCorner ? (
                   <rect
+                    data-anchor-index={i}
                     x={pt.x - pointRadius * 0.8}
                     y={pt.y - pointRadius * 0.8}
                     width={pointRadius * 1.6}
@@ -1090,20 +1276,27 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                     filter={isSelected ? 'url(#pointGlow)' : undefined}
                     style={{
                       pointerEvents: 'all',
-                      cursor:
-                        activeTool === 'remove'
-                          ? 'not-allowed'
-                          : activeTool === 'pen' && i === 0
-                            ? 'pointer'
-                            : 'pointer',
+                      cursor: activeTool === 'remove' ? 'not-allowed' : 'pointer',
                     }}
                     onMouseDown={(e) => handlePointMouseDown(e, i)}
                     onDoubleClick={(e) => handlePointDoubleClick(e, i)}
-                    onMouseEnter={() => setHoveredPointIndex(i)}
-                    onMouseLeave={() => setHoveredPointIndex(null)}
+                    onMouseEnter={() => {
+                      setHoveredPointIndex(i);
+                      if (isFirstInPen) {
+                        setIsHoveringCloseTarget(true);
+                        setPenPreviewPoint({ x: pt.x, y: pt.y });
+                      }
+                    }}
+                    onMouseLeave={() => {
+                      setHoveredPointIndex(null);
+                      if (i === 0) {
+                        setIsHoveringCloseTarget(false);
+                      }
+                    }}
                   />
                 ) : (
                   <circle
+                    data-anchor-index={i}
                     cx={pt.x}
                     cy={pt.y}
                     r={pointRadius}
@@ -1117,12 +1310,22 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                     }}
                     onMouseDown={(e) => handlePointMouseDown(e, i)}
                     onDoubleClick={(e) => handlePointDoubleClick(e, i)}
-                    onMouseEnter={() => setHoveredPointIndex(i)}
-                    onMouseLeave={() => setHoveredPointIndex(null)}
+                    onMouseEnter={() => {
+                      setHoveredPointIndex(i);
+                      if (isFirstInPen) {
+                        setIsHoveringCloseTarget(true);
+                        setPenPreviewPoint({ x: pt.x, y: pt.y });
+                      }
+                    }}
+                    onMouseLeave={() => {
+                      setHoveredPointIndex(null);
+                      if (i === 0) {
+                        setIsHoveringCloseTarget(false);
+                      }
+                    }}
                   />
                 )}
 
-                {/* Point index label for selected */}
                 {isSelected && (
                   <text
                     x={pt.x}
@@ -1161,26 +1364,30 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                 boxShadow: '0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(168,85,247,0.1) inset',
               }}
             >
-              {/* Tool Mode Buttons */}
               <ToolbarBtn
-                icon={<Icons.MousePointer2 className="w-4 h-4" />} label="Select (V)"
+                icon={<Icons.MousePointer2 className="w-4 h-4" />}
+                label="Select (V)"
                 active={activeTool === 'select'}
                 onClick={() => {
                   setActiveTool('select');
                   setPenPreviewPoint(null);
+                  setIsHoveringCloseTarget(false);
                 }}
               />
               <ToolbarBtn
-                icon={<Icons.PenTool className="w-4 h-4" />} label="Pen Tool (P)"
+                icon={<Icons.PenTool className="w-4 h-4" />}
+                label="Pen Tool (P)"
                 active={activeTool === 'pen'}
                 onClick={() => {
                   setActiveTool(activeTool === 'pen' ? 'select' : 'pen');
                   setPenPreviewPoint(null);
+                  setIsHoveringCloseTarget(false);
                 }}
                 accent={activeTool === 'pen'}
               />
               <ToolbarBtn
-                icon={<Icons.Minus className="w-4 h-4" />} label="Remove Point"
+                icon={<Icons.Minus className="w-4 h-4" />}
+                label="Remove Point"
                 active={activeTool === 'remove'}
                 onClick={() => setActiveTool(activeTool === 'remove' ? 'select' : 'remove')}
                 danger={activeTool === 'remove'}
@@ -1188,9 +1395,9 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
 
               <div className="w-px h-5 bg-gray-700 mx-1" />
 
-              {/* Point Type Buttons */}
               <ToolbarBtn
-                icon={<Icons.Square className="w-4 h-4" />} label="Corner"
+                icon={<Icons.Square className="w-4 h-4" />}
+                label="Corner"
                 active={
                   selectedPointIndices.length > 0 &&
                   selectedPointIndices.every((i) => path.points[i]?.type === 'corner' || !path.points[i]?.type)
@@ -1198,7 +1405,8 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                 onClick={() => setPointType('corner')}
               />
               <ToolbarBtn
-                icon={<Icons.Circle className="w-4 h-4" />} label="Smooth"
+                icon={<Icons.Circle className="w-4 h-4" />}
+                label="Smooth"
                 active={
                   selectedPointIndices.length > 0 &&
                   selectedPointIndices.every((i) => path.points[i]?.type === 'smooth')
@@ -1206,7 +1414,8 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                 onClick={() => setPointType('smooth')}
               />
               <ToolbarBtn
-                icon={<Icons.CircleDot className="w-4 h-4" />} label="Symmetric"
+                icon={<Icons.CircleDot className="w-4 h-4" />}
+                label="Symmetric"
                 active={
                   selectedPointIndices.length > 0 &&
                   selectedPointIndices.every((i) => path.points[i]?.type === 'symmetric')
@@ -1216,29 +1425,26 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
 
               <div className="w-px h-5 bg-gray-700 mx-1" />
 
-              {/* Path Actions */}
               <ToolbarBtn
-                icon={path.isClosed ? <Icons.Unlock className="w-4 h-4"/> : <Icons.Lock className="w-4 h-4"/>}
+                icon={path.isClosed ? <Icons.Unlock className="w-4 h-4" /> : <Icons.Lock className="w-4 h-4" />}
                 label={path.isClosed ? 'Open Path' : 'Close Path'}
                 active={path.isClosed}
                 onClick={toggleClosed}
               />
-              <ToolbarBtn icon={<Icons.RefreshCw className="w-4 h-4"/>} label="Reverse" onClick={reversePath} />
+              <ToolbarBtn icon={<Icons.RefreshCw className="w-4 h-4" />} label="Reverse" onClick={reversePath} />
 
               <div className="w-px h-5 bg-gray-700 mx-1" />
 
-              {/* Delete */}
               <ToolbarBtn
-                icon={<Icons.Trash className="w-4 h-4" />} label="Delete Points"
+                icon={<Icons.Trash className="w-4 h-4" />}
+                label="Delete Points"
                 onClick={deleteSelectedPoints}
                 disabled={selectedPointIndices.length === 0}
                 danger
               />
 
-              {/* Done */}
-              <ToolbarBtn icon={<Icons.Check className="w-4 h-4"/>} label="Done" onClick={() => onClose?.()} accent />
+              <ToolbarBtn icon={<Icons.Check className="w-4 h-4" />} label="Done" onClick={() => onClose?.()} accent />
 
-              {/* Info badge */}
               <div
                 className="ml-1 px-2 py-0.5 rounded-md text-[8px] font-bold"
                 style={{
@@ -1265,9 +1471,6 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
   }
 );
 
-// ==================================
-// Mini Toolbar Button
-// ==================================
 interface ToolbarBtnProps {
   icon: React.ReactNode;
   label: string;
@@ -1332,7 +1535,6 @@ const ToolbarBtn: React.FC<ToolbarBtnProps> = ({
     }}
   >
     {icon}
-    {/* Tooltip */}
     <span
       className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs text-white px-2 py-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
       style={{ background: '#1a1a2e', border: '1px solid #333', fontSize: '10px' }}
