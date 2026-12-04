@@ -10,15 +10,32 @@ interface CmykSoftProofBannerProps {
   canvasBackgroundColor: string;
 }
 
+function asStandardProfile(name: string | null): StandardCmykProfileId {
+  if (name === 'SWOP' || name === 'GRACoL' || name === 'FOGRA39') {
+    return name;
+  }
+  return 'FOGRA39';
+}
+
 export const CmykSoftProofBanner: React.FC<CmykSoftProofBannerProps> = React.memo(
   ({ artboard, canvasBackgroundColor }) => {
     const cmykSoftProof = useStore((s) => s.cmykSoftProof);
-    const [selectedProfile, setSelectedProfile] = useState<StandardCmykProfileId>('FOGRA39');
+    const [selectedProfile, setSelectedProfile] = useState<StandardCmykProfileId>(() =>
+      asStandardProfile(colorManagement.getActiveProfileName())
+    );
     const [engineStatus, setEngineStatus] = useState(() => colorManagement.getStatus());
 
     useEffect(() => {
       const unsubscribe = colorManagement.subscribe(() => {
-        setEngineStatus(colorManagement.getStatus());
+        const nextStatus = colorManagement.getStatus();
+        setEngineStatus(nextStatus);
+        if (
+          nextStatus.profileName === 'FOGRA39' ||
+          nextStatus.profileName === 'SWOP' ||
+          nextStatus.profileName === 'GRACoL'
+        ) {
+          setSelectedProfile(nextStatus.profileName);
+        }
       });
       if (cmykSoftProof) {
         void colorManagement.loadStandardProfile(selectedProfile);

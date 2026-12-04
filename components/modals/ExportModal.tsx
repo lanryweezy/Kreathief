@@ -115,7 +115,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
 
   // CMYK Print export options
   const [isPrintMode, setIsPrintMode] = useState(false);
-  const [colorProfile, setColorProfile] = useState<ColorProfile>('FOGRA39');
+  const [colorProfile, setColorProfile] = useState<ColorProfile>(
+    () => (colorManagement.getActiveProfileName() as ColorProfile) || 'FOGRA39'
+  );
   const [bleed, setBleed] = useState<number>(9); // 1/8 inch default
   const [cropMarks, setCropMarks] = useState(true);
   const [autoUpscale, setAutoUpscale] = useState(true); // Pro: silently upscale low-DPI images

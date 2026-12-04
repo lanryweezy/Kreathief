@@ -1,11 +1,12 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Icons } from '../../constants';
 import { FeaturePageData } from '../../data/featuresData';
 import { useStore } from '../../store/useStore';
 import { Layer, CanvasSize } from '../../types';
 import { validateUploadFile } from '../../utils/uploadValidation';
 import { parsePsdToLayers } from '../../services/psdService';
-import { hexToRGB, rgbToCMYK, isWithinCMYKGamut, getClosestCMYKSafeColor } from '../../utils/colorUtils';
+import { hexToRGB, rgbToHex, rgbToCMYK, isWithinCMYKGamut, getClosestCMYKSafeColor } from '../../utils/colorUtils';
+import { colorManagement, type StandardCmykProfileId } from '../../services/colorManagement';
 import { Button } from '../Button';
 
 interface ToolWorkbenchProps {
@@ -41,6 +42,11 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
   // CMYK workbench state
   const [selectedPrintId, setSelectedPrintId] = useState<string>('card');
   const [testHex, setTestHex] = useState<string>('#8B5CF6');
+  const [cmykProfile, setCmykProfile] = useState<StandardCmykProfileId>(() => {
+    const active = colorManagement.getActiveProfileName();
+    return active === 'SWOP' || active === 'GRACoL' || active === 'FOGRA39' ? active : 'FOGRA39';
+  });
+  const [iccStatus, setIccStatus] = useState(() => colorManagement.getStatus());
 
   // Prompt / Brand workbench state
   const [brandUrl, setBrandUrl] = useState<string>('');
@@ -48,6 +54,17 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
 
   const isPsdTool = feature.slug === 'psd-editor-online' || feature.editorToolParam === 'psd';
   const isCmykTool = feature.slug === 'cmyk-print-pdf' || feature.editorToolParam === 'cmyk-pdf';
+
+  useEffect(() => {
+    if (!isCmykTool) {
+      return;
+    }
+    const unsubscribe = colorManagement.subscribe(() => {
+      setIccStatus(colorManagement.getStatus());
+    });
+    void colorManagement.loadStandardProfile(cmykProfile);
+    return unsubscribe;
+  }, [isCmykTool, cmykProfile]);
   const isPromptTool =
     feature.slug === 'ai-brand-poster-maker' ||
     feature.slug === 'ai-image-generator' ||
@@ -156,12 +173,15 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
     onLaunchEditor();
   };
 
-  // Compute live CMYK metrics when on CMYK tool
+  // Compute live CMYK metrics when on CMYK tool (using LittleCMS2 WASM ICC when loaded)
   const safeHex = /^#[0-9a-fA-F]{6}$/.test(testHex) ? testHex : '#8B5CF6';
   const rgb = hexToRGB(safeHex);
-  const cmyk = rgbToCMYK(rgb.r, rgb.g, rgb.b);
-  const inGamut = isWithinCMYKGamut(safeHex);
-  const closestCmykHex = getClosestCMYKSafeColor(safeHex);
+  const iccCheck = colorManagement.isIccActive() ? colorManagement.checkGamutRgb(rgb.r, rgb.g, rgb.b) : null;
+  const cmyk = iccCheck ? iccCheck.cmyk : rgbToCMYK(rgb.r, rgb.g, rgb.b);
+  const inGamut = iccCheck ? iccCheck.inGamut : isWithinCMYKGamut(safeHex);
+  const closestCmykHex = iccCheck
+    ? rgbToHex(iccCheck.proofedRgb.r, iccCheck.proofedRgb.g, iccCheck.proofedRgb.b)
+    : getClosestCMYKSafeColor(safeHex);
 
   return (
     <div
@@ -262,10 +282,29 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
           </div>
 
           <div className="rounded-lg bg-surface-dark-2 border border-hairline p-3.5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor="cmyk-hex-input" className="text-micro font-semibold text-content-secondary">
-                Test Brand Hex for CMYK Gamut
-              </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <label htmlFor="cmyk-hex-input" className="text-micro font-semibold text-content-secondary">
+                  Test Brand Hex for CMYK Gamut
+                </label>
+                <select
+                  aria-label="Test CMYK ICC profile"
+                  value={cmykProfile}
+                  onChange={(e) => setCmykProfile(e.target.value as StandardCmykProfileId)}
+                  className="px-2 py-0.5 rounded bg-surface-dark-3 border border-hairline text-[10px] font-semibold text-content-primary outline-none focus:border-brand-500"
+                >
+                  <option value="FOGRA39">FOGRA39</option>
+                  <option value="SWOP">SWOP</option>
+                  <option value="GRACoL">GRACoL</option>
+                </select>
+                <span className="px-1.5 py-0.5 rounded bg-surface-dark-3 text-[9px] font-mono text-content-secondary">
+                  {iccStatus.isLoading
+                    ? 'Loading ICC...'
+                    : iccStatus.engine === 'lcms2-wasm'
+                      ? 'LittleCMS2 ICC'
+                      : 'Approx'}
+                </span>
+              </div>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
@@ -285,9 +324,10 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-micro">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-micro">
               <span className="font-mono text-content-secondary">
                 C:{cmyk.c}% M:{cmyk.m}% Y:{cmyk.y}% K:{cmyk.k}%
+                {iccCheck ? ` · TAC:${iccCheck.tac}% · dE:${iccCheck.deltaE.toFixed(1)}` : ''}
               </span>
               <span
                 data-testid="cmyk-gamut-status"

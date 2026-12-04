@@ -9,7 +9,7 @@ import {
   STANDARD_ICC_PROFILES,
   type StandardCmykProfileId,
 } from './colorManagement';
-import { auditArtboardCmykGamut } from '../utils/cmykSoftProof';
+import { auditArtboardCmykGamut, buildCmykSafeLayerPatches } from '../utils/cmykSoftProof';
 import { rgbToHex } from '../utils/colorUtils';
 import { colorManagement } from './colorManagement';
 
@@ -329,5 +329,127 @@ describe('ColorManagementService LittleCMS2 WASM engine', () => {
       version: null,
       error: null,
     });
+  });
+
+  it('preserves neutral white, mid-gray, and realistic press black in fitted feColorMatrix across all profiles', async () => {
+    const svc = new ColorManagementService();
+    const applyMatrix = (nums: number[], r: number, g: number, b: number) =>
+      [0, 1, 2].map((ch) => {
+        const offset = ch * 5;
+        return Math.round(
+          Math.max(0, Math.min(1, nums[offset] * r + nums[offset + 1] * g + nums[offset + 2] * b + nums[offset + 4])) *
+            255
+        );
+      });
+
+    try {
+      for (const id of ['FOGRA39', 'SWOP', 'GRACoL'] as const) {
+        await svc.setCmykProfileFromBytes(id, readIccBytes(id));
+        const nums = svc.getSoftProofColorMatrix().trim().split(/\s+/).map(Number);
+
+        const white = applyMatrix(nums, 1, 1, 1);
+        expect(white[0]).toBeGreaterThanOrEqual(254);
+        expect(white[1]).toBeGreaterThanOrEqual(254);
+        expect(white[2]).toBeGreaterThanOrEqual(254);
+
+        const gray = applyMatrix(nums, 0.5, 0.5, 0.5);
+        expect(Math.max(...gray) - Math.min(...gray)).toBeLessThanOrEqual(2);
+
+        const black = applyMatrix(nums, 0, 0, 0);
+        for (const ch of black) {
+          expect(ch).toBeGreaterThanOrEqual(20);
+          expect(ch).toBeLessThanOrEqual(40);
+        }
+        expect(Math.max(...black) - Math.min(...black)).toBeLessThanOrEqual(2);
+      }
+    } finally {
+      svc.dispose();
+    }
+  });
+
+  it('audits and patches ShapeLayer gradient stops, TextLayer gradients, and TextLayer strokes under LittleCMS2', async () => {
+    await colorManagement.setCmykProfileFromBytes('FOGRA39', readIccBytes('FOGRA39'));
+
+    const shapeLayer = {
+      id: 'shape-grad-1',
+      name: 'Gradient Shape',
+      type: 'rectangle' as const,
+      x: 0,
+      y: 0,
+      width: 120,
+      height: 80,
+      rotation: 0,
+      opacity: 1,
+      color: '#445566',
+      cornerRadius: 0,
+      gradient: {
+        enabled: true,
+        type: 'linear' as const,
+        colors: [
+          { color: '#00ff00', position: 0 },
+          { color: '#0000ff', position: 1 },
+        ],
+      },
+    };
+
+    const textLayer = {
+      id: 'text-grad-1',
+      name: 'Neon Headline',
+      type: 'text' as const,
+      text: 'SALE',
+      fontSize: 32,
+      fontWeight: '700',
+      fontStyle: 'normal' as const,
+      textDecoration: 'none',
+      color: '#334455',
+      fontFamily: 'Inter',
+      textAlign: 'left' as const,
+      letterSpacing: 0,
+      lineHeight: 1.2,
+      textTransform: 'none' as const,
+      x: 10,
+      y: 10,
+      width: 100,
+      height: 40,
+      rotation: 0,
+      opacity: 1,
+      gradient: {
+        enabled: true,
+        startColor: '#00ffff',
+        endColor: '#445566',
+        angle: 90,
+      },
+      stroke: {
+        enabled: true,
+        width: 2,
+        color: '#00ff00',
+      },
+    };
+
+    const artboard = {
+      id: 'ab-grad',
+      name: 'Print',
+      x: 0,
+      y: 0,
+      width: 800,
+      height: 600,
+      backgroundColor: '#ffffff',
+      layers: [shapeLayer, textLayer],
+    };
+
+    const report = auditArtboardCmykGamut(artboard, '#ffffff');
+    const props = report.findings.map((f) => f.property);
+    expect(props).toContain('gradient-stop');
+    expect(props).toContain('gradient-start');
+    expect(props).toContain('stroke');
+
+    const patches = buildCmykSafeLayerPatches(report, [shapeLayer, textLayer]);
+    const shapePatch = patches.find((p) => p.id === 'shape-grad-1')?.changes as any;
+    expect(shapePatch.gradient.colors[0].color).not.toBe('#00ff00');
+    expect(shapePatch.gradient.colors[1].color).not.toBe('#0000ff');
+
+    const textPatch = patches.find((p) => p.id === 'text-grad-1')?.changes as any;
+    expect(textPatch.gradient.startColor).not.toBe('#00ffff');
+    expect(textPatch.stroke.color).not.toBe('#00ff00');
   });
 });

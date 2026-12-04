@@ -78,8 +78,10 @@ function computeRedmeanDeltaE(r1: number, g1: number, b1: number, r2: number, g2
 }
 
 /**
- * Fits an SVG 4x5 feColorMatrix via least-squares regression over 125 uniformly sampled sRGB cube points
+ * Fits a neutral-constrained SVG 4x5 feColorMatrix over 125 uniformly sampled sRGB cube points
  * transformed through the active LittleCMS2 proofing transform.
+ * Fixes offset to the press black point p0 and constrains row sums to (p1 - p0) so paper white
+ * and neutral grays remain color-neutral while chromatic primaries match per-profile gamut shifts.
  */
 function fitSoftProofColorMatrix(lcms: LcmsModule, proofTransform: number): string {
   const steps = [0, 64, 128, 192, 255];
@@ -97,56 +99,47 @@ function fitSoftProofColorMatrix(lcms: LcmsModule, proofTransform: number): stri
   }
 
   const rgbOut = lcms.cmsDoTransform(proofTransform, rgbIn, sampleCount);
-  const xtX = [
-    [0, 0, 0, 0],
-    [0, 0, 0, 0],
-    [0, 0, 0, 0],
-    [0, 0, 0, 0],
-  ];
-  const xtY = [
-    [0, 0, 0],
-    [0, 0, 0],
-    [0, 0, 0],
-    [0, 0, 0],
-  ];
+  const p0 = [rgbOut[0] / 255, rgbOut[1] / 255, rgbOut[2] / 255];
+  const whiteOffset = (sampleCount - 1) * 3;
+  const p1 = [rgbOut[whiteOffset] / 255, rgbOut[whiteOffset + 1] / 255, rgbOut[whiteOffset + 2] / 255];
+
+  let a00 = 0;
+  let a01 = 0;
+  let a11 = 0;
+  const b0 = [0, 0, 0];
+  const b1 = [0, 0, 0];
 
   for (let i = 0; i < sampleCount; i++) {
-    const x = [rgbIn[i * 3] / 255, rgbIn[i * 3 + 1] / 255, rgbIn[i * 3 + 2] / 255, 1];
-    const y = [rgbOut[i * 3] / 255, rgbOut[i * 3 + 1] / 255, rgbOut[i * 3 + 2] / 255];
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        xtX[r][c] += x[r] * x[c];
-      }
-      for (let k = 0; k < 3; k++) {
-        xtY[r][k] += x[r] * y[k];
-      }
+    const r = rgbIn[i * 3] / 255;
+    const g = rgbIn[i * 3 + 1] / 255;
+    const b = rgbIn[i * 3 + 2] / 255;
+    const u0 = r - b;
+    const u1 = g - b;
+    a00 += u0 * u0;
+    a01 += u0 * u1;
+    a11 += u1 * u1;
+
+    for (let ch = 0; ch < 3; ch++) {
+      const span = p1[ch] - p0[ch];
+      const target = rgbOut[i * 3 + ch] / 255 - p0[ch] - span * b;
+      b0[ch] += u0 * target;
+      b1[ch] += u1 * target;
     }
   }
 
-  const aug = xtX.map((row, r) => [...row, ...xtY[r]]);
-  for (let i = 0; i < 4; i++) {
-    const pivot = aug[i][i];
-    if (Math.abs(pivot) < 1e-10) {
-      return DEFAULT_SOFT_PROOF_COLOR_MATRIX;
-    }
-    for (let j = i; j < 7; j++) {
-      aug[i][j] /= pivot;
-    }
-    for (let r = 0; r < 4; r++) {
-      if (r === i) {
-        continue;
-      }
-      const factor = aug[r][i];
-      for (let j = i; j < 7; j++) {
-        aug[r][j] -= factor * aug[i][j];
-      }
-    }
+  const det = a00 * a11 - a01 * a01;
+  if (Math.abs(det) < 1e-10) {
+    return DEFAULT_SOFT_PROOF_COLOR_MATRIX;
   }
 
   const fmt = (n: number) => Number(n.toFixed(4)).toString();
-  const rows = [0, 1, 2].map(
-    (ch) => `${fmt(aug[0][4 + ch])} ${fmt(aug[1][4 + ch])} ${fmt(aug[2][4 + ch])} 0 ${fmt(aug[3][4 + ch])}`
-  );
+  const rows = [0, 1, 2].map((ch) => {
+    const span = p1[ch] - p0[ch];
+    const w0 = (a11 * b0[ch] - a01 * b1[ch]) / det;
+    const w1 = (a00 * b1[ch] - a01 * b0[ch]) / det;
+    const w2 = span - w0 - w1;
+    return `${fmt(w0)} ${fmt(w1)} ${fmt(w2)} 0 ${fmt(p0[ch])}`;
+  });
   return `${rows[0]} ${rows[1]} ${rows[2]} 0 0 0 1 0`;
 }
 
