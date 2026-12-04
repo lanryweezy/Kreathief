@@ -557,6 +557,7 @@ describe('exportToPrintPDF server CMYK separation', () => {
           'X-CMYK-Profile': 'FOGRA39',
           'X-CMYK-Engine': 'sharp-lcms2',
           'X-CMYK-Max-TAC': '292',
+          'X-CMYK-Avg-Ink': '0,96,72,7',
         },
       })
     );
@@ -576,6 +577,7 @@ describe('exportToPrintPDF server CMYK separation', () => {
       profile: 'FOGRA39',
       engine: 'sharp-lcms2',
       maxTac: 292,
+      avgInk: { c: 0, m: 96, y: 72, k: 7 },
       dpi: 72,
       trimSizePt: { width: 100, height: 100 },
     });
@@ -599,8 +601,15 @@ describe('exportToPrintPDF server CMYK separation', () => {
     expect(loadedDoc.getSubject()).toBe('ColorProfile:FOGRA39;Quality:print;Colorspace:DeviceCMYK;Engine:LittleCMS2');
 
     const page = loadedDoc.getPage(0);
+    expect(page.getCropBox()).toEqual({ x: 0, y: 0, width: 154, height: 154 });
     expect(page.getTrimBox()).toEqual({ x: 27, y: 27, width: 100, height: 100 });
     expect(page.getBleedBox()).toEqual({ x: 18, y: 18, width: 118, height: 118 });
+
+    const infoRef = loadedDoc.context.trailerInfo.Info;
+    const infoDict = infoRef ? loadedDoc.context.lookup(infoRef) : null;
+    expect(String((infoDict as any)?.get(PDFName.of('Trapped')))).toBe('/False');
+    expect(String((infoDict as any)?.get(PDFName.of('GTS_PDFXVersion')))).toBe('(PDF/X-1a:2001)');
+    expect(String((infoDict as any)?.get(PDFName.of('GTS_PDFXConformance')))).toBe('(PDF/X-1a:2001)');
 
     const intents = loadedDoc.catalog.lookup(PDFName.of('OutputIntents'));
     const intentsStr = intents ? intents.toString() : '';

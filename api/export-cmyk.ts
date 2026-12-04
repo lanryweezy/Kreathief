@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
+import { PDFDocument, PDFDict, PDFName, PDFString } from 'pdf-lib';
 import { z } from 'zod';
 import { requireAuth } from './_auth.js';
 import { checkRateLimitAsync } from './_rateLimit.js';
@@ -141,7 +141,7 @@ export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader(
     'Access-Control-Expose-Headers',
-    'X-CMYK-Profile, X-CMYK-Engine, X-CMYK-Max-TAC, X-CMYK-Quality, X-CMYK-Profile-Source'
+    'X-CMYK-Profile, X-CMYK-Engine, X-CMYK-Max-TAC, X-CMYK-Avg-Ink, X-CMYK-Dimensions, X-CMYK-Quality, X-CMYK-Profile-Source'
   );
 
   if (req.method === 'OPTIONS') {
@@ -334,6 +334,17 @@ export default async function handler(req: any, res: any) {
       return;
     }
 
+    // Validate image header & pixel bounds cleanly as 400 before running LittleCMS2 separation
+    let srcMeta: sharp.Metadata;
+    try {
+      srcMeta = await sharp(imageBuffer, { limitInputPixels: 40_000_000 }).metadata();
+    } catch {
+      return res.status(400).json({ error: 'Unsupported or corrupted image data' });
+    }
+    if (!srcMeta.width || !srcMeta.height) {
+      return res.status(400).json({ error: 'Unsupported or corrupted image data' });
+    }
+
     // 2. Convert to ICC-separated CMYK using Sharp + LittleCMS2 (limitInputPixels guards against decompression bombs).
     // Flatten alpha onto paper white before separation since CMYK JPEG has no alpha channel.
     const resolved = resolveCmykIccProfile(profile);
@@ -363,20 +374,40 @@ export default async function handler(req: any, res: any) {
       .raw()
       .toBuffer({ resolveWithObject: true });
 
+    const pixelCount = Math.floor(tacSample.length / 4);
     let maxSum = 0;
+    let sumC = 0;
+    let sumM = 0;
+    let sumY = 0;
+    let sumK = 0;
     for (let i = 0; i + 3 < tacSample.length; i += 4) {
-      const sum = tacSample[i] + tacSample[i + 1] + tacSample[i + 2] + tacSample[i + 3];
+      const c = tacSample[i];
+      const m = tacSample[i + 1];
+      const y = tacSample[i + 2];
+      const k = tacSample[i + 3];
+      sumC += c;
+      sumM += m;
+      sumY += y;
+      sumK += k;
+      const sum = c + m + y + k;
       if (sum > maxSum) {
         maxSum = sum;
       }
     }
     const maxTac = Math.round((maxSum / 255) * 100);
+    const denom = pixelCount > 0 ? pixelCount * 255 : 1;
+    const avgC = Math.round((sumC / denom) * 100);
+    const avgM = Math.round((sumM / denom) * 100);
+    const avgY = Math.round((sumY / denom) * 100);
+    const avgK = Math.round((sumK / denom) * 100);
 
     res.setHeader('X-CMYK-Profile', resolved.id);
     res.setHeader('X-CMYK-Engine', 'sharp-lcms2');
     res.setHeader('X-CMYK-Profile-Source', resolved.usedIccFile ? 'icc-file' : 'builtin-fallback');
     res.setHeader('X-CMYK-Quality', String(usedQuality));
     res.setHeader('X-CMYK-Max-TAC', String(maxTac));
+    res.setHeader('X-CMYK-Avg-Ink', `${avgC},${avgM},${avgY},${avgK}`);
+    res.setHeader('X-CMYK-Dimensions', `${srcMeta.width}x${srcMeta.height}`);
     res.setHeader('Cache-Control', 'no-store');
 
     if (output === 'jpeg') {
@@ -394,11 +425,20 @@ export default async function handler(req: any, res: any) {
     // 3. Create Print-Ready PDF with PDF/X geometry boxes and OutputIntents
     const pdfDoc = await PDFDocument.create();
 
-    // Set PDF/X-compliant metadata to indicate CMYK intent
+    // Set PDF/X-1a compliant metadata to indicate CMYK intent
     pdfDoc.setTitle('Kreathief Print Export');
     pdfDoc.setAuthor('Kreathief');
     pdfDoc.setCreator('Kreathief Print Engine');
     pdfDoc.setSubject(`ColorProfile:${resolved.id};Colorspace:DeviceCMYK;Engine:LittleCMS2`);
+    const infoRef = pdfDoc.context.trailerInfo.Info;
+    if (infoRef) {
+      const infoDict = pdfDoc.context.lookup(infoRef);
+      if (infoDict instanceof PDFDict) {
+        infoDict.set(PDFName.of('Trapped'), PDFName.of('False'));
+        infoDict.set(PDFName.of('GTS_PDFXVersion'), PDFString.of('PDF/X-1a:2001'));
+        infoDict.set(PDFName.of('GTS_PDFXConformance'), PDFString.of('PDF/X-1a:2001'));
+      }
+    }
     attachPdfXOutputIntent(pdfDoc, resolved.id);
 
     // Embed the CMYK JPEG
@@ -412,6 +452,7 @@ export default async function handler(req: any, res: any) {
     const mediaH = Math.round((trimH + bleed * 2) * 100) / 100;
     const page = pdfDoc.addPage([mediaW, mediaH]);
     page.setMediaBox(0, 0, mediaW, mediaH);
+    page.setCropBox(0, 0, mediaW, mediaH);
     page.setBleedBox(0, 0, mediaW, mediaH);
     page.setTrimBox(bleed, bleed, trimW, trimH);
 

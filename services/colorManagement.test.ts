@@ -452,4 +452,95 @@ describe('ColorManagementService LittleCMS2 WASM engine', () => {
     expect(textPatch.gradient.startColor).not.toBe('#00ffff');
     expect(textPatch.stroke.color).not.toBe('#00ff00');
   });
+
+  it('loadCachedProfileOnly activates from CacheStorage without network fetch and returns false if uncached', async () => {
+    const fograBytes = readIccBytes('FOGRA39');
+    const store = new Map<string, Uint8Array>();
+    const origCaches = (globalThis as any).caches;
+    const origFetch = globalThis.fetch;
+
+    (globalThis as any).caches = {
+      open: vi.fn().mockResolvedValue({
+        match: vi.fn(async (key: RequestInfo | URL) => {
+          const hit = store.get(String(key));
+          if (!hit) {
+            return undefined;
+          }
+          const copy = new Uint8Array(hit.byteLength);
+          copy.set(hit);
+          return new Response(copy.buffer, { status: 200 });
+        }),
+        put: vi.fn(),
+      }),
+    };
+    const fetchSpy = vi.fn(() => Promise.reject(new Error('Should never fetch')));
+    globalThis.fetch = fetchSpy as typeof fetch;
+
+    const svc = new ColorManagementService();
+    try {
+      expect(await svc.loadCachedProfileOnly('FOGRA39')).toBe(false);
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      store.set(STANDARD_ICC_PROFILES.FOGRA39.url, fograBytes);
+      expect(await svc.loadCachedProfileOnly('FOGRA39')).toBe(true);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(svc.getStatus().engine).toBe('lcms2-wasm');
+      expect(svc.getStatus().profileName).toBe('FOGRA39');
+    } finally {
+      (globalThis as any).caches = origCaches;
+      globalThis.fetch = origFetch;
+      svc.dispose();
+    }
+  });
+
+  it('transformRgbBatchToCmyk matches single-pixel transformRgbToCmyk identically across multi-pixel input', async () => {
+    const svc = new ColorManagementService();
+    try {
+      await svc.setCmykProfileFromBytes('FOGRA39', readIccBytes('FOGRA39'));
+      const pixels: Array<[number, number, number]> = [
+        [220, 40, 60],
+        [0, 255, 0],
+        [30, 120, 200],
+      ];
+      const packed = new Uint8Array(pixels.flat());
+      const batchOut = svc.transformRgbBatchToCmyk(packed, pixels.length);
+      expect(batchOut.length).toBe(pixels.length * 4);
+
+      pixels.forEach(([r, g, b], idx) => {
+        const single = svc.transformRgbToCmyk(r, g, b);
+        const batchPct = {
+          c: Math.round((batchOut[idx * 4] / 255) * 100),
+          m: Math.round((batchOut[idx * 4 + 1] / 255) * 100),
+          y: Math.round((batchOut[idx * 4 + 2] / 255) * 100),
+          k: Math.round((batchOut[idx * 4 + 3] / 255) * 100),
+        };
+        expect(batchPct).toEqual(single);
+      });
+    } finally {
+      svc.dispose();
+    }
+  });
+
+  it('estimateImageInkCoverage ignores transparent pixels and matches FOGRA39 ink coverage metrics', async () => {
+    const svc = new ColorManagementService();
+    try {
+      await svc.setCmykProfileFromBytes('FOGRA39', readIccBytes('FOGRA39'));
+      const single = svc.transformRgbToCmyk(220, 40, 60);
+
+      // 2 pixels: saturated red opaque + black fully transparent (ignored)
+      const rgba = new Uint8ClampedArray([220, 40, 60, 255, 0, 0, 0, 0]);
+      const report = svc.estimateImageInkCoverage(rgba, 2, 1);
+
+      expect(report.engine).toBe('lcms2-wasm');
+      expect(report.profileName).toBe('FOGRA39');
+      expect(report.tacLimit).toBe(300);
+      expect(Math.abs(report.avgInk.c - single.c)).toBeLessThanOrEqual(2);
+      expect(Math.abs(report.avgInk.m - single.m)).toBeLessThanOrEqual(2);
+      expect(Math.abs(report.avgInk.y - single.y)).toBeLessThanOrEqual(2);
+      expect(Math.abs(report.avgInk.k - single.k)).toBeLessThanOrEqual(2);
+      expect(report.maxTac).toBeLessThanOrEqual(305);
+    } finally {
+      svc.dispose();
+    }
+  });
 });

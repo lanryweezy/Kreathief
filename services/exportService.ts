@@ -25,8 +25,10 @@ const resolveNodeType = resolveExportNodeType;
 const MAX_SERVER_CMYK_PNG_BYTES = 3_200_000;
 const SERVER_CMYK_TIMEOUT_MS = 25_000;
 
+type AvgInkBreakdown = { c: number; m: number; y: number; k: number };
+
 type ServerCmykSeparationOutcome =
-  | { ok: true; jpegBytes: Uint8Array; profile: string; maxTac?: number }
+  | { ok: true; jpegBytes: Uint8Array; profile: string; maxTac?: number; avgInk?: AvgInkBreakdown }
   | { ok: false; reason: string };
 
 function normalizeServerCmykProfile(colorProfile?: ColorProfile): 'FOGRA39' | 'SWOP' | 'GRACoL' | 'cmyk' | null {
@@ -165,12 +167,21 @@ async function convertRasterToServerCmykJpeg(
 
     const rawMaxTac = response.headers.get('X-CMYK-Max-TAC');
     const parsedMaxTac = rawMaxTac ? Number(rawMaxTac) : NaN;
+    const rawAvgInk = response.headers.get('X-CMYK-Avg-Ink');
+    let avgInk: AvgInkBreakdown | undefined;
+    if (rawAvgInk) {
+      const parts = rawAvgInk.split(',').map((v) => Number(v.trim()));
+      if (parts.length === 4 && parts.every((n) => Number.isFinite(n))) {
+        avgInk = { c: parts[0], m: parts[1], y: parts[2], k: parts[3] };
+      }
+    }
 
     return {
       ok: true,
       jpegBytes: new Uint8Array(arrayBuf),
       profile: response.headers.get('X-CMYK-Profile') || profile,
       maxTac: Number.isFinite(parsedMaxTac) ? parsedMaxTac : undefined,
+      avgInk,
     };
   } catch (err: any) {
     const isTimeout = err?.name === 'AbortError';
@@ -181,6 +192,76 @@ async function convertRasterToServerCmykJpeg(
     };
   } finally {
     clearTimeout(timeoutId);
+  }
+}
+
+async function tryLocalWasmSoftProofPng(
+  pngBytes: Uint8Array,
+  profile: 'FOGRA39' | 'SWOP' | 'GRACoL'
+): Promise<{ pngBytes: Uint8Array; maxTac: number; avgInk: AvgInkBreakdown } | null> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') {
+    return null;
+  }
+  try {
+    const { colorManagement } = await import('./colorManagement');
+    const ready = await colorManagement.loadCachedProfileOnly(profile);
+    if (!ready) {
+      return null;
+    }
+
+    const url = URL.createObjectURL(new Blob([pngBytes as unknown as BlobPart], { type: 'image/png' }));
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const imageEl = new Image();
+        imageEl.onload = () => resolve(imageEl);
+        imageEl.onerror = () => reject(new Error('Failed to decode PNG for offline soft-proofing'));
+        imageEl.src = url;
+      });
+
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (!w || !h) {
+        return null;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx || typeof ctx.getImageData !== 'function' || typeof ctx.putImageData !== 'function') {
+        return null;
+      }
+
+      ctx.drawImage(img, 0, 0, w, h);
+      const imageData = ctx.getImageData(0, 0, w, h);
+      const coverage = colorManagement.estimateImageInkCoverage(imageData.data, w, h);
+      const proofed = colorManagement.softProofImageData(imageData.data, w, h);
+
+      if (typeof ImageData !== 'undefined') {
+        ctx.putImageData(new ImageData(new Uint8ClampedArray(proofed), w, h), 0, 0);
+      } else if (typeof ctx.createImageData === 'function') {
+        const outData = ctx.createImageData(w, h);
+        outData.data.set(proofed);
+        ctx.putImageData(outData, 0, 0);
+      } else {
+        return null;
+      }
+
+      const outBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
+      if (!outBlob || outBlob.size === 0) {
+        return null;
+      }
+      return {
+        pngBytes: new Uint8Array(await outBlob.arrayBuffer()),
+        maxTac: coverage.maxTac,
+        avgInk: coverage.avgInk,
+      };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch (err) {
+    log.warn('Offline LittleCMS2 WASM soft-proof fallback skipped', { err, profile });
+    return null;
   }
 }
 
@@ -1885,8 +1966,9 @@ export type ColorProfile = 'srgb' | 'cmyk' | 'p3' | 'FOGRA39' | 'GRACoL' | 'SWOP
 export interface PrintPDFExportResult {
   colorSpace: 'DeviceCMYK' | 'DeviceRGB';
   profile: string;
-  engine: 'sharp-lcms2' | 'client-rgb';
+  engine: 'sharp-lcms2' | 'lcms2-wasm-softproof' | 'client-rgb';
   maxTac?: number;
+  avgInk?: { c: number; m: number; y: number; k: number };
   fallbackReason?: string;
   dpi?: number;
   trimSizePt?: { width: number; height: number };
@@ -2434,7 +2516,7 @@ export async function exportToPrintPDF(
   // artboard background, WebP/SVG/PNG image, custom font, gradient, and effect is
   // guaranteed to appear identically in the exported PDF (pdf.worker cannot embed WebP/SVG
   // or render custom web fonts/gradients).
-  const { PDFDocument, PDFName, PDFString, StandardFonts, cmyk, rgb } = await import('pdf-lib');
+  const { PDFDocument, PDFDict, PDFName, PDFString, StandardFonts, cmyk, rgb } = await import('pdf-lib');
   const hasBleed = Boolean(extOpts.bleed);
   const hasCropMarks = Boolean(extOpts.cropMarks);
   const effectiveDpi =
@@ -2457,6 +2539,7 @@ export async function exportToPrintPDF(
   pdfDoc.setSubject(`ColorProfile:${extOpts.colorProfile || 'sRGB'};Quality:print`);
   const page = pdfDoc.addPage([pageW, pageH]);
   page.setMediaBox(0, 0, pageW, pageH);
+  page.setCropBox(0, 0, pageW, pageH);
   page.setBleedBox(
     cropMarginPt,
     cropMarginPt,
@@ -2527,6 +2610,7 @@ export async function exportToPrintPDF(
   }
 
   let cmykOutcome: ServerCmykSeparationOutcome | null = null;
+  let localSoftProofResult: { pngBytes: Uint8Array; maxTac: number; avgInk: AvgInkBreakdown } | null = null;
 
   if (rasterBytes) {
     let uploadBytes: Uint8Array = rasterBytes;
@@ -2565,6 +2649,15 @@ export async function exportToPrintPDF(
     cmykOutcome = await convertRasterToServerCmykJpeg(uploadBytes, uploadMime, extOpts.colorProfile);
     if (cmykOutcome?.ok) {
       pdfDoc.setSubject(`ColorProfile:${cmykOutcome.profile};Quality:print;Colorspace:DeviceCMYK;Engine:LittleCMS2`);
+      const infoRef = pdfDoc.context.trailerInfo.Info;
+      if (infoRef) {
+        const infoDict = pdfDoc.context.lookup(infoRef);
+        if (infoDict instanceof PDFDict) {
+          infoDict.set(PDFName.of('Trapped'), PDFName.of('False'));
+          infoDict.set(PDFName.of('GTS_PDFXVersion'), PDFString.of('PDF/X-1a:2001'));
+          infoDict.set(PDFName.of('GTS_PDFXConformance'), PDFString.of('PDF/X-1a:2001'));
+        }
+      }
       const intentMeta = getClientPdfXOutputIntentMetadata(cmykOutcome.profile);
       const intentDict = pdfDoc.context.obj({
         Type: 'OutputIntent',
@@ -2575,10 +2668,21 @@ export async function exportToPrintPDF(
         Info: PDFString.of(intentMeta.info),
       });
       pdfDoc.catalog.set(PDFName.of('OutputIntents'), pdfDoc.context.obj([intentDict]));
+    } else if (cmykOutcome && !cmykOutcome.ok) {
+      const stdProfile = normalizeServerCmykProfile(extOpts.colorProfile);
+      if (stdProfile === 'FOGRA39' || stdProfile === 'SWOP' || stdProfile === 'GRACoL') {
+        localSoftProofResult = await tryLocalWasmSoftProofPng(rasterBytes, stdProfile);
+        if (localSoftProofResult) {
+          pdfDoc.setSubject(
+            `ColorProfile:${stdProfile};Quality:print;Colorspace:DeviceRGB;Engine:LittleCMS2-SoftProof`
+          );
+        }
+      }
     }
+
     const embeddedImage = cmykOutcome?.ok
       ? await pdfDoc.embedJpg(cmykOutcome.jpegBytes)
-      : await pdfDoc.embedPng(rasterBytes);
+      : await pdfDoc.embedPng(localSoftProofResult ? localSoftProofResult.pngBytes : rasterBytes);
     const drawW = Math.round((trimW + bleedPt * 2) * 100) / 100;
     const drawH = Math.round((trimH + bleedPt * 2) * 100) / 100;
     const drawX = offsetPt - bleedPt;
@@ -2600,17 +2704,29 @@ export async function exportToPrintPDF(
           profile: cmykOutcome.profile,
           engine: 'sharp-lcms2',
           maxTac: cmykOutcome.maxTac,
+          ...(cmykOutcome.avgInk ? { avgInk: cmykOutcome.avgInk } : {}),
           dpi: effectiveDpi,
           trimSizePt,
         }
-      : {
-          colorSpace: 'DeviceRGB',
-          profile: String(extOpts.colorProfile || 'sRGB'),
-          engine: 'client-rgb',
-          dpi: effectiveDpi,
-          trimSizePt,
-          ...(cmykOutcome && !cmykOutcome.ok ? { fallbackReason: cmykOutcome.reason } : {}),
-        };
+      : localSoftProofResult
+        ? {
+            colorSpace: 'DeviceRGB',
+            profile: String(extOpts.colorProfile || 'sRGB'),
+            engine: 'lcms2-wasm-softproof',
+            maxTac: localSoftProofResult.maxTac,
+            avgInk: localSoftProofResult.avgInk,
+            dpi: effectiveDpi,
+            trimSizePt,
+            ...(cmykOutcome && !cmykOutcome.ok ? { fallbackReason: cmykOutcome.reason } : {}),
+          }
+        : {
+            colorSpace: 'DeviceRGB',
+            profile: String(extOpts.colorProfile || 'sRGB'),
+            engine: 'client-rgb',
+            dpi: effectiveDpi,
+            trimSizePt,
+            ...(cmykOutcome && !cmykOutcome.ok ? { fallbackReason: cmykOutcome.reason } : {}),
+          };
 
   if (hasCropMarks) {
     const markLen = 12;

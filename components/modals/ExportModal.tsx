@@ -451,6 +451,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         if (capturedResult?.colorSpace === 'DeviceCMYK') {
           const tacSuffix = capturedResult.maxTac ? ` (max TAC ${capturedResult.maxTac}%)` : '';
           addToast(`Print-ready PDF exported with ${capturedResult.profile} CMYK separation${tacSuffix}!`, 'success');
+        } else if (capturedResult?.engine === 'lcms2-wasm-softproof') {
+          addToast(
+            `Print PDF exported with local ${capturedResult.profile} gamut proofing (${capturedResult.fallbackReason}).`,
+            'warning'
+          );
         } else if (capturedResult?.fallbackReason) {
           addToast(`Print PDF exported in sRGB fallback (${capturedResult.fallbackReason}).`, 'warning');
         } else {

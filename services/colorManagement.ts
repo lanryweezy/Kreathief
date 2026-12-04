@@ -54,6 +54,15 @@ export interface GamutCheckResult {
   profileName: string;
 }
 
+export interface ImageInkCoverageReport {
+  maxTac: number;
+  avgInk: CMYK;
+  overLimitPct: number;
+  tacLimit: number;
+  profileName: string;
+  engine: 'lcms2-wasm' | 'math-fallback';
+}
+
 function clampByte(v: number): number {
   if (!Number.isFinite(v)) {
     return 0;
@@ -378,6 +387,29 @@ export class ColorManagementService {
   public async loadStandardProfile(id: StandardCmykProfileId): Promise<boolean> {
     const spec = STANDARD_ICC_PROFILES[id];
     return this.setCmykProfile(spec.name, spec.url);
+  }
+
+  /**
+   * Activate a standard ICC profile ONLY if it is already present in memory or persistent CacheStorage.
+   * Never issues a network request; intended for fast offline fallback paths.
+   */
+  public async loadCachedProfileOnly(id: StandardCmykProfileId): Promise<boolean> {
+    const spec = STANDARD_ICC_PROFILES[id];
+    if (this.activeCmykProfile?.name === spec.name && this.isIccActive()) {
+      return true;
+    }
+
+    let bytes = this.profileBufferCache.get(spec.url) || null;
+    if (!bytes) {
+      bytes = await readProfileFromPersistentCache(spec.url);
+      if (bytes) {
+        this.profileBufferCache.set(spec.url, bytes);
+      }
+    }
+    if (!bytes) {
+      return false;
+    }
+    return this.setCmykProfileFromBytes(spec.name, bytes);
   }
 
   /**
@@ -737,6 +769,119 @@ export class ColorManagementService {
     }
 
     return result;
+  }
+
+  /**
+   * Batch transforms packed RGB triplets (0..255) to packed CMYK bytes (0..255) in one WASM call.
+   */
+  public transformRgbBatchToCmyk(rgbBytes: Uint8Array, pixelCount: number): Uint8Array {
+    const count = Math.min(Math.max(0, Math.floor(pixelCount)), Math.floor(rgbBytes.length / 3));
+    if (count === 0) {
+      return new Uint8Array(0);
+    }
+
+    if (this.lcms && this.rgbToCmykTransform && this.activeCmykProfile) {
+      const out = this.lcms.cmsDoTransform(this.rgbToCmykTransform, rgbBytes.subarray(0, count * 3), count);
+      return out instanceof Uint8Array ? out : new Uint8Array(out);
+    }
+
+    const fallback = new Uint8Array(count * 4);
+    for (let p = 0; p < count; p++) {
+      const i = p * 3;
+      const o = p * 4;
+      const cmyk = this.fallbackRgbToCmyk(rgbBytes[i], rgbBytes[i + 1], rgbBytes[i + 2]);
+      fallback[o] = Math.round((cmyk.c / 100) * 255);
+      fallback[o + 1] = Math.round((cmyk.m / 100) * 255);
+      fallback[o + 2] = Math.round((cmyk.y / 100) * 255);
+      fallback[o + 3] = Math.round((cmyk.k / 100) * 255);
+    }
+    return fallback;
+  }
+
+  /**
+   * Computes max TAC%, average per-channel ink%, and % of non-transparent pixels exceeding the press ink limit.
+   * Semi-transparent pixels are composited onto paper white before separation.
+   */
+  public estimateImageInkCoverage(rgbaData: Uint8ClampedArray, width: number, height: number): ImageInkCoverageReport {
+    const pixelCount = Math.min(Math.max(0, Math.floor(width * height)), Math.floor(rgbaData.length / 4));
+    const profileName = this.activeCmykProfile?.name || 'CMYK';
+    const profileKey = profileName.toUpperCase() as StandardCmykProfileId;
+    const tacLimit = STANDARD_ICC_PROFILES[profileKey]?.tacLimit ?? 300;
+    const engine: 'lcms2-wasm' | 'math-fallback' = this.isIccActive() ? 'lcms2-wasm' : 'math-fallback';
+
+    if (pixelCount === 0) {
+      return { maxTac: 0, avgInk: { c: 0, m: 0, y: 0, k: 0 }, overLimitPct: 0, tacLimit, profileName, engine };
+    }
+
+    const rgbScratch = new Uint8Array(pixelCount * 3);
+    let opaqueCount = 0;
+    for (let p = 0; p < pixelCount; p++) {
+      const s = p * 4;
+      const alpha = rgbaData[s + 3];
+      if (alpha === 0) {
+        continue;
+      }
+      const d = opaqueCount * 3;
+      if (alpha === 255) {
+        rgbScratch[d] = rgbaData[s];
+        rgbScratch[d + 1] = rgbaData[s + 1];
+        rgbScratch[d + 2] = rgbaData[s + 2];
+      } else {
+        const invA = 1 - alpha / 255;
+        const aNorm = alpha / 255;
+        rgbScratch[d] = Math.round(rgbaData[s] * aNorm + 255 * invA);
+        rgbScratch[d + 1] = Math.round(rgbaData[s + 1] * aNorm + 255 * invA);
+        rgbScratch[d + 2] = Math.round(rgbaData[s + 2] * aNorm + 255 * invA);
+      }
+      opaqueCount++;
+    }
+
+    if (opaqueCount === 0) {
+      return { maxTac: 0, avgInk: { c: 0, m: 0, y: 0, k: 0 }, overLimitPct: 0, tacLimit, profileName, engine };
+    }
+
+    const cmykBytes = this.transformRgbBatchToCmyk(rgbScratch.subarray(0, opaqueCount * 3), opaqueCount);
+    const tacByteThreshold = (tacLimit / 100) * 255;
+    let maxSum = 0;
+    let sumC = 0;
+    let sumM = 0;
+    let sumY = 0;
+    let sumK = 0;
+    let overLimitCount = 0;
+
+    for (let p = 0; p < opaqueCount; p++) {
+      const o = p * 4;
+      const c = cmykBytes[o];
+      const m = cmykBytes[o + 1];
+      const y = cmykBytes[o + 2];
+      const k = cmykBytes[o + 3];
+      sumC += c;
+      sumM += m;
+      sumY += y;
+      sumK += k;
+      const sum = c + m + y + k;
+      if (sum > maxSum) {
+        maxSum = sum;
+      }
+      if (sum > tacByteThreshold) {
+        overLimitCount++;
+      }
+    }
+
+    const denom = opaqueCount * 255;
+    return {
+      maxTac: Math.round((maxSum / 255) * 100),
+      avgInk: {
+        c: Math.round((sumC / denom) * 100),
+        m: Math.round((sumM / denom) * 100),
+        y: Math.round((sumY / denom) * 100),
+        k: Math.round((sumK / denom) * 100),
+      },
+      overLimitPct: Math.round((overLimitCount / opaqueCount) * 1000) / 10,
+      tacLimit,
+      profileName,
+      engine,
+    };
   }
 
   private fallbackRgbToCmyk(r: number, g: number, b: number): CMYK {

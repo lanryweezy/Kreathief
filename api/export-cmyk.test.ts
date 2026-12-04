@@ -91,6 +91,10 @@ describe('api/export-cmyk LittleCMS2 ICC separation', () => {
     expect(res.getHeaders()['x-cmyk-quality']).toBe('96');
     expect(res.getHeaders()['cache-control']).toBe('no-store');
     expect(res.getHeaders()['access-control-expose-headers']).toContain('X-CMYK-Max-TAC');
+    expect(res.getHeaders()['access-control-expose-headers']).toContain('X-CMYK-Avg-Ink');
+    expect(res.getHeaders()['access-control-expose-headers']).toContain('X-CMYK-Dimensions');
+    expect(res.getHeaders()['x-cmyk-avg-ink']).toMatch(/^\d+,\d+,\d+,\d+$/);
+    expect(res.getHeaders()['x-cmyk-dimensions']).toBe('16x16');
 
     const maxTac = Number(res.getHeaders()['x-cmyk-max-tac']);
     expect(Number.isFinite(maxTac)).toBe(true);
@@ -177,8 +181,15 @@ describe('api/export-cmyk LittleCMS2 ICC separation', () => {
 
     const loadedDoc = await PDFDocument.load(pdfBuffer);
     const page = loadedDoc.getPage(0);
+    expect(page.getCropBox()).toEqual({ x: 0, y: 0, width: 42, height: 42 });
     expect(page.getTrimBox()).toEqual({ x: 9, y: 9, width: 24, height: 24 });
     expect(page.getBleedBox()).toEqual({ x: 0, y: 0, width: 42, height: 42 });
+
+    const infoRef = loadedDoc.context.trailerInfo.Info;
+    const infoDict = infoRef ? loadedDoc.context.lookup(infoRef) : null;
+    expect(String((infoDict as any)?.get(PDFName.of('Trapped')))).toBe('/False');
+    expect(String((infoDict as any)?.get(PDFName.of('GTS_PDFXVersion')))).toBe('(PDF/X-1a:2001)');
+    expect(String((infoDict as any)?.get(PDFName.of('GTS_PDFXConformance')))).toBe('(PDF/X-1a:2001)');
 
     const intents = loadedDoc.catalog.lookup(PDFName.of('OutputIntents'));
     const intentsStr = intents ? intents.toString() : '';
@@ -257,7 +268,7 @@ describe('api/export-cmyk LittleCMS2 ICC separation', () => {
     expect(k).toBeLessThanOrEqual(5);
   });
 
-  it('does not log raw base64 imageDataUrl payload when conversion errors occur', async () => {
+  it('rejects corrupted image payloads as 400 without logging raw base64', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const secretPayload = 'dGhpcy1pcy1ub3QtYS12YWxpZC1wbmctcGF5bG9hZC1mb3Itc2hhcnA=';
     const req = {
@@ -273,7 +284,8 @@ describe('api/export-cmyk LittleCMS2 ICC separation', () => {
 
     try {
       await handler(req, res);
-      expect(res.getStatus()).toBe(500);
+      expect(res.getStatus()).toBe(400);
+      expect(res.getBody()).toEqual({ error: 'Unsupported or corrupted image data' });
       const serializedLogs = errorSpy.mock.calls.map((args) => JSON.stringify(args)).join('\n');
       expect(serializedLogs).not.toContain(secretPayload);
     } finally {
