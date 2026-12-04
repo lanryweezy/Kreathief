@@ -195,9 +195,8 @@ export const useCanvasInteractions = ({
   });
 
   // 5. Drawing Hook
-  const { handleDrawingMouseDown, handleDrawingMouseMove, handleDrawingMouseUp, isDrawingInternalRef } = useDrawingMode(
-    { zoom, isDrawing, panOffset }
-  );
+  const { handleDrawingMouseDown, handleDrawingMouseMove, handleDrawingMouseUp, cancelDrawing, isDrawingInternalRef } =
+    useDrawingMode({ zoom, isDrawing, panOffset });
 
   // 6. Smart Mask Mode
   const isSmartMaskMode = useStore((state) => state.isSmartMaskMode);
@@ -359,12 +358,25 @@ export const useCanvasInteractions = ({
       cancelTransformation();
       cancelled = true;
     }
+    if (isDrawingInternalRef.current) {
+      cancelDrawing();
+      cancelled = true;
+    }
     if (isPanningRef.current) {
       stopPanning();
       cancelled = true;
     }
     return cancelled;
-  }, [cancelSelection, cancelDragging, cancelTransformation, stopPanning, selectionBoxRef, dragStateRef]);
+  }, [
+    cancelSelection,
+    cancelDragging,
+    cancelTransformation,
+    cancelDrawing,
+    stopPanning,
+    selectionBoxRef,
+    dragStateRef,
+    isDrawingInternalRef,
+  ]);
 
   // Global Event Listeners — always process the newest pointer event in rAF and flush
   // any pending move right before pointerup so fast flicks/marquees never drop final coordinates.

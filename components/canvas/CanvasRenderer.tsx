@@ -219,7 +219,7 @@ const ArtboardItem = React.memo(
       return Array.from(byLayer.values());
     }, [cmykSoftProof, isExporting, artboard, canvasBackgroundColor, cmykEngineVersion]);
 
-    const { cachedUrl, cachedLayerIds } = useBitmapCache(artboard.layers, selectedLayerIds, zoom, isInteracting);
+    const { cachedSegments, cachedLayerIds } = useBitmapCache(artboard.layers, selectedLayerIds, zoom, isInteracting);
 
     const effectiveLayers = React.useMemo(() => {
       const layers = artboard.layers || [];
@@ -369,14 +369,23 @@ const ArtboardItem = React.memo(
             opacity: activeArtboardId === artboard.id ? canvasFilters.opacity : 1,
           }}
         >
-          {/* Render Cached Bitmap Layer below active DOM layers */}
-          {cachedUrl && (
+          {/* Render Cached Bitmap Segments at their exact padded bounds and z-order */}
+          {cachedSegments.map((seg) => (
             <img
-              src={cachedUrl}
-              alt="Cached static layers"
-              className="absolute inset-0 w-full h-full pointer-events-none z-[1]"
+              key={seg.id}
+              src={seg.url}
+              alt="Cached static brush strokes"
+              data-testid="bitmap-cache-segment"
+              className="absolute pointer-events-none select-none"
+              style={{
+                left: seg.x,
+                top: seg.y,
+                width: seg.width,
+                height: seg.height,
+                zIndex: seg.zIndex,
+              }}
             />
-          )}
+          ))}
 
           {/* Artboard Texture Overlay Layer */}
           {artboard.textureOverlay &&
@@ -413,7 +422,7 @@ const ArtboardItem = React.memo(
               data-testid={`virtualized-artboard-${artboard.id}`}
               className="absolute inset-0 flex flex-col items-center justify-center bg-black/5 pointer-events-none select-none"
             >
-              {!cachedUrl && (
+              {cachedSegments.length === 0 && (
                 <span className="text-xs font-bold text-gray-500/70 uppercase tracking-widest">
                   {artboard.layers.length} layers (offscreen)
                 </span>
@@ -489,7 +498,8 @@ const ArtboardItem = React.memo(
               {(isDrawing || isRefining) && !isVectorPenMode && (
                 <canvas
                   ref={isRefining ? refineCanvasRef : drawingCanvasRef}
-                  className="absolute inset-0 z-[70] cursor-crosshair touch-none"
+                  data-testid={isRefining ? 'refine-canvas' : 'drawing-canvas'}
+                  className="absolute inset-0 z-[70] cursor-none touch-none"
                   width={artboard.width}
                   height={artboard.height}
                   onPointerDown={isRefining ? handleRefineMouseDown : handleDrawingMouseDown}

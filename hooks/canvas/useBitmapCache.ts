@@ -1,24 +1,121 @@
 import { useState, useEffect, useRef } from 'react';
-import { Layer, ShapeLayer } from '../../types';
+import { Layer } from '../../types';
+import { getBrushConfig } from '../../services/brushEngine';
+import { computeContiguousBitmapSegments, BitmapSegmentPlan } from '../../utils/drawingGeometry';
+
+export interface CachedBitmapSegment {
+  id: string;
+  url: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  zIndex: number;
+  layerIds: string[];
+}
+
+function buildSegmentSvg(plan: BitmapSegmentPlan): string {
+  const svgContent = plan.layers
+    .map((shapeLayer) => {
+      const config = getBrushConfig(shapeLayer.brushType || 'basic');
+      const strokeWidth = Math.max(1, (shapeLayer.stroke?.width ?? 1) * config.strokeWidthMultiplier);
+      const opacity = Math.max(0, Math.min(1, (shapeLayer.opacity ?? 1) * config.opacity));
+      const dashAttr = config.dashArray ? ` stroke-dasharray="${config.dashArray}"` : '';
+      const tx = (shapeLayer.x ?? 0) - plan.x;
+      const ty = (shapeLayer.y ?? 0) - plan.y;
+      return `<path d="${shapeLayer.pathData}" fill="none" stroke="${shapeLayer.color}" stroke-width="${strokeWidth}" stroke-linecap="${config.lineCap}" stroke-linejoin="${config.lineJoin}"${dashAttr} opacity="${opacity}" transform="translate(${tx}, ${ty})" />`;
+    })
+    .join('');
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${plan.width}" height="${plan.height}" viewBox="0 0 ${plan.width} ${plan.height}">${svgContent}</svg>`;
+}
+
+function rasterizeSegmentPlan(plan: BitmapSegmentPlan, rasterScale: number): Promise<CachedBitmapSegment> {
+  return new Promise((resolve) => {
+    const svgString = buildSegmentSvg(plan);
+    const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+    const svgUrl = URL.createObjectURL(svgBlob);
+
+    const finalize = (url: string) => {
+      resolve({
+        id: plan.id,
+        url,
+        x: plan.x,
+        y: plan.y,
+        width: plan.width,
+        height: plan.height,
+        zIndex: plan.zIndex,
+        layerIds: plan.layerIds,
+      });
+    };
+
+    let canRasterizeOffscreen = false;
+    if (typeof Image !== 'undefined' && typeof OffscreenCanvas !== 'undefined') {
+      try {
+        canRasterizeOffscreen = Boolean(new OffscreenCanvas(1, 1).getContext('2d'));
+      } catch {
+        canRasterizeOffscreen = false;
+      }
+    }
+
+    if (!canRasterizeOffscreen) {
+      finalize(svgUrl);
+      return;
+    }
+
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const pixelW = Math.max(1, Math.round(plan.width * rasterScale));
+        const pixelH = Math.max(1, Math.round(plan.height * rasterScale));
+        const canvas = new OffscreenCanvas(pixelW, pixelH);
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.scale(rasterScale, rasterScale);
+          ctx.drawImage(img, 0, 0, plan.width, plan.height);
+          canvas
+            .convertToBlob({ type: 'image/webp', quality: 0.95 })
+            .then((webpBlob) => {
+              const webpUrl = URL.createObjectURL(webpBlob);
+              URL.revokeObjectURL(svgUrl);
+              finalize(webpUrl);
+            })
+            .catch(() => finalize(svgUrl));
+          return;
+        }
+      } catch {
+        // Fallback to direct SVG blob URL
+      }
+      finalize(svgUrl);
+    };
+    img.onerror = () => finalize(svgUrl);
+    img.src = svgUrl;
+  });
+}
 
 export const useBitmapCache = (layers: Layer[], selectedLayerIds: string[], zoom: number, isInteracting?: boolean) => {
-  const [cachedUrl, setCachedUrl] = useState<string | null>(null);
-  const cachedUrlRef = useRef<string | null>(null);
+  const [cachedSegments, setCachedSegments] = useState<CachedBitmapSegment[]>([]);
   const [cachedLayerIds, setCachedLayerIds] = useState<Set<string>>(new Set());
+  const activeUrlsRef = useRef<string[]>([]);
   const cacheTimeoutRef = useRef<number | null>(null);
 
-  const updateCachedUrl = (nextUrl: string | null) => {
-    if (cachedUrlRef.current && cachedUrlRef.current !== nextUrl) {
-      URL.revokeObjectURL(cachedUrlRef.current);
+  const replaceSegments = (nextSegments: CachedBitmapSegment[], nextIds: Set<string>) => {
+    const nextUrlSet = new Set(nextSegments.map((s) => s.url));
+    for (const oldUrl of activeUrlsRef.current) {
+      if (!nextUrlSet.has(oldUrl)) {
+        URL.revokeObjectURL(oldUrl);
+      }
     }
-    cachedUrlRef.current = nextUrl;
-    setCachedUrl(nextUrl);
+    activeUrlsRef.current = nextSegments.map((s) => s.url);
+    setCachedSegments(nextSegments);
+    setCachedLayerIds(nextIds);
   };
 
   useEffect(() => {
-    // Debounce cache generation
+    let cancelled = false;
     if (cacheTimeoutRef.current) {
       clearTimeout(cacheTimeoutRef.current);
+      cacheTimeoutRef.current = null;
     }
 
     if (isInteracting) {
@@ -26,115 +123,54 @@ export const useBitmapCache = (layers: Layer[], selectedLayerIds: string[], zoom
     }
 
     cacheTimeoutRef.current = window.setTimeout(() => {
-      // Find all static drawing paths
-      const cacheableLayers = layers.filter((l) => {
-        if (l.type !== 'path' || !(l as ShapeLayer).brushType) {
-          return false;
-        }
-        if (selectedLayerIds.includes(l.id)) {
-          return false;
-        }
-        if (l.visible === false) {
-          return false;
-        }
-        if (l.animation && (l.animation as any).type !== 'none' && (l.animation as any).enabled !== false) {
-          return false;
-        }
-        return true;
-      });
+      const plans = computeContiguousBitmapSegments(layers, selectedLayerIds, 1);
 
-      if (cacheableLayers.length === 0) {
-        if (cachedUrl) {
-          URL.revokeObjectURL(cachedUrl);
-          setCachedUrl(null);
-          setCachedLayerIds(new Set());
+      if (plans.length === 0) {
+        if (activeUrlsRef.current.length > 0) {
+          replaceSegments([], new Set());
         }
         return;
       }
 
-      // Check if cache needs update by comparing layer IDs
-      const newCacheIds = new Set(cacheableLayers.map((l) => l.id));
-
-      const generateCache = async () => {
-        // Find bounding box
-        let minX = Infinity;
-        let minY = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-
-        cacheableLayers.forEach((l) => {
-          minX = Math.min(minX, l.x);
-          minY = Math.min(minY, l.y);
-          maxX = Math.max(maxX, l.x + l.width);
-          maxY = Math.max(maxY, l.y + l.height);
-        });
-
-        if (minX === Infinity) {
-          return;
-        }
-
-        const width = maxX - minX;
-        const height = maxY - minY;
-
-        if (width <= 0 || height <= 0) {
-          return;
-        }
-
-        // Create an SVG string of all strokes
-        const svgContent = cacheableLayers
-          .map((layer) => {
-            const shapeLayer = layer as ShapeLayer;
-            const style = `opacity: ${shapeLayer.opacity ?? 1}`;
-            return `<path d="${shapeLayer.pathData}" fill="none" stroke="${shapeLayer.color}" stroke-width="${shapeLayer.stroke?.width ?? 1}" stroke-linecap="round" stroke-linejoin="round" style="${style}" transform="translate(${shapeLayer.x - minX}, ${shapeLayer.y - minY})" />`;
-          })
-          .join('');
-
-        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${svgContent}</svg>`;
-        const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-
-        const img = new Image();
-        img.onload = () => {
-          try {
-            const canvas = new OffscreenCanvas(width, height);
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-              ctx.drawImage(img, 0, 0);
-              canvas.convertToBlob({ type: 'image/webp', quality: 1 }).then((webpBlob) => {
-                const newCachedUrl = URL.createObjectURL(webpBlob);
-                updateCachedUrl(newCachedUrl);
-                setCachedLayerIds(newCacheIds);
-                URL.revokeObjectURL(url);
-              });
-            }
-          } catch (e) {
-            // Fallback for browsers without OffscreenCanvas support
-            updateCachedUrl(url);
-            setCachedLayerIds(newCacheIds);
+      const rasterScale = Math.min(2, Math.max(1, Number.isFinite(zoom) ? zoom : 1));
+      Promise.all(plans.map((plan) => rasterizeSegmentPlan(plan, rasterScale))).then((builtSegments) => {
+        if (cancelled) {
+          for (const seg of builtSegments) {
+            URL.revokeObjectURL(seg.url);
           }
-        };
-        img.src = url;
-      };
-
-      generateCache();
+          return;
+        }
+        const ids = new Set<string>();
+        for (const seg of builtSegments) {
+          for (const lid of seg.layerIds) {
+            ids.add(lid);
+          }
+        }
+        replaceSegments(builtSegments, ids);
+      });
     }, 500);
 
     return () => {
+      cancelled = true;
       if (cacheTimeoutRef.current) {
         clearTimeout(cacheTimeoutRef.current);
+        cacheTimeoutRef.current = null;
       }
     };
   }, [layers, selectedLayerIds, isInteracting, zoom]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (cachedUrlRef.current) {
-        URL.revokeObjectURL(cachedUrlRef.current);
-        cachedUrlRef.current = null;
+      for (const oldUrl of activeUrlsRef.current) {
+        URL.revokeObjectURL(oldUrl);
       }
+      activeUrlsRef.current = [];
     };
   }, []);
 
-  return { cachedUrl, cachedLayerIds };
+  return {
+    cachedSegments,
+    cachedUrl: cachedSegments[0]?.url || null,
+    cachedLayerIds,
+  };
 };

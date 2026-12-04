@@ -296,6 +296,13 @@ export default defineConfig(({ mode }) => {
             ) {
               return 'chunk-ai-director';
             }
+            if (
+              id.includes('/components/canvas/') ||
+              id.includes('/hooks/canvas/') ||
+              id.includes('/components/VectorEditor/')
+            ) {
+              return 'chunk-canvas-engine';
+            }
             return undefined;
           },
         },

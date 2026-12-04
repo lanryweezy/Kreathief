@@ -33,6 +33,11 @@ export class StrokeSmoother {
     }
 
     const smoothFactor = this.smoothing;
+    if (smoothFactor <= 0) {
+      this.lastOutput = newPoint;
+      this.smoothedPointsHistory.push(newPoint);
+      return newPoint;
+    }
     const lastPoint = this.points[this.points.length - 2];
     const secondLastPoint = this.points[this.points.length - 3];
 

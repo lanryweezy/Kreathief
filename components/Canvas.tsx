@@ -33,7 +33,7 @@ import { PathEditorOverlay } from './VectorEditor/PathEditorOverlay';
 import { VectorPath } from '../types';
 import { VectorUtils } from '../utils/vectorUtils';
 import { generateLayerId } from '../utils/layers/layerUtils';
-import { BrushFilters } from '../services/brushEngine';
+import { BrushFilters, getBrushConfig } from '../services/brushEngine';
 import { useSmartInteraction } from '../hooks/useSmartInteraction';
 import { boundingBox, pointInBox } from '../geometry/bounding';
 import { getCanvasCursor } from '../utils/cursors';
@@ -41,6 +41,7 @@ import { haptics } from '../utils/haptics';
 import { computeFitRectViewport, computeStepZoom, computeZoomAroundPoint } from '../utils/viewportZoom';
 import { getRotatedResizeCursor } from '../utils/transformGeometry';
 import { isGroupLayer, resolveDoubleClickTarget, getCommonParentGroup } from '../utils/groupSelection';
+import { stepBrushSize } from '../utils/drawingGeometry';
 
 interface CanvasProps {
   zoom: number;
@@ -968,6 +969,79 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     [selectedLayerIds, allLayers]
   );
   const isRefining = refineBrushMode !== 'none' && selectedSingleLayer?.type === 'image';
+  const showBrushRingMode = (isDrawing && brushType !== 'vector_pencil') || isRefining;
+  const [brushCursorPos, setBrushCursorPos] = useState<{ x: number; y: number } | null>(null);
+
+  // Track live pointer coordinates for the zoom-accurate brush-size ring cursor
+  useEffect(() => {
+    if (!showBrushRingMode) {
+      setBrushCursorPos(null);
+      return;
+    }
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = viewportRef.current?.getBoundingClientRect();
+      if (!rect) {
+        return;
+      }
+      if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+        setBrushCursorPos({ x: e.clientX, y: e.clientY });
+      } else {
+        setBrushCursorPos(null);
+      }
+    };
+    const onWindowBlur = () => setBrushCursorPos(null);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('blur', onWindowBlur);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('blur', onWindowBlur);
+    };
+  }, [showBrushRingMode]);
+
+  // Live [ and ] bracket shortcuts to resize the active brush or refine tool
+  useEffect(() => {
+    if (!showBrushRingMode) {
+      return;
+    }
+    const onBrushBracketKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          Boolean(target.closest?.('[contenteditable="true"]')))
+      ) {
+        return;
+      }
+      const isDecrease = e.key === '[' || e.code === 'BracketLeft';
+      const isIncrease = e.key === ']' || e.code === 'BracketRight';
+      if (!isDecrease && !isIncrease) {
+        return;
+      }
+      e.preventDefault();
+      const st = useStore.getState();
+      const direction = isIncrease ? 'increase' : 'decrease';
+      if (isRefining) {
+        const nextSize = stepBrushSize(st.refineBrushSize || 20, direction, 2, 200);
+        st.setRefineBrushSize?.(nextSize);
+        flashZoomHud(`Refine · ${nextSize}px`);
+      } else {
+        const nextSize = stepBrushSize(st.brushSize || 5, direction, 1, 300);
+        st.setBrushSize(nextSize);
+        flashZoomHud(`Brush · ${nextSize}px`);
+      }
+    };
+    window.addEventListener('keydown', onBrushBracketKeyDown);
+    return () => window.removeEventListener('keydown', onBrushBracketKeyDown);
+  }, [showBrushRingMode, isRefining, flashZoomHud]);
 
   const refineStateRef = useRef<{
     active: boolean;
@@ -1745,6 +1819,46 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
               </div>
             </>
           )}
+
+          {showBrushRingMode &&
+            brushCursorPos &&
+            !isSpacePressed &&
+            !isPanning &&
+            (() => {
+              const cfg = brushType === 'eraser' ? { strokeWidthMultiplier: 1 } : getBrushConfig(brushType || 'basic');
+              const activeBaseSize = isRefining
+                ? refineBrushSize || 20
+                : Math.max(1, (brushSize || 5) * cfg.strokeWidthMultiplier);
+              const diameter = Math.max(6, Math.round(activeBaseSize * zoom));
+              const isEraserRing = !isRefining && brushType === 'eraser';
+              return (
+                <div
+                  data-testid="brush-size-ring"
+                  className="pointer-events-none fixed z-[135] rounded-full flex items-center justify-center"
+                  style={{
+                    left: brushCursorPos.x,
+                    top: brushCursorPos.y,
+                    width: diameter,
+                    height: diameter,
+                    transform: 'translate(-50%, -50%)',
+                    border: isEraserRing ? '1.5px dashed rgba(244, 63, 94, 0.9)' : '1px solid rgba(0, 0, 0, 0.72)',
+                    boxShadow: isEraserRing
+                      ? '0 0 0 1px rgba(255, 255, 255, 0.85)'
+                      : 'inset 0 0 0 1px rgba(255, 255, 255, 0.92)',
+                  }}
+                >
+                  {diameter >= 14 && (
+                    <span
+                      className="w-[2px] h-[2px] rounded-full"
+                      style={{
+                        backgroundColor: isEraserRing ? 'rgba(244, 63, 94, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+                        boxShadow: '0 0 0 1px rgba(0, 0, 0, 0.7)',
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })()}
 
           {zoomHudLabel && !isAltCloneActive && !transformHud && (
             <div
