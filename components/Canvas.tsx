@@ -1143,25 +1143,76 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     }
   }, [onlineUsers, selectedLayerIds, selectedLayers, activeArtboard]);
 
-  // Escape key handler to dismiss spatial/comment pin or exit pin modes
+  // Progressive Escape hierarchy: text edit -> context menu -> pin modes -> parent group -> clear selection
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (isCommentPinMode) {
-          setCommentPinMode(false);
-        } else {
-          setPendingCommentPin(null);
+      if (e.key !== 'Escape' || e.defaultPrevented) {
+        return;
+      }
+      if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        return;
+      }
+
+      if (editingTextId) {
+        e.preventDefault();
+        finishEditingText();
+        return;
+      }
+      if (contextMenu) {
+        e.preventDefault();
+        setContextMenu(null);
+        return;
+      }
+      if (isCommentPinMode) {
+        e.preventDefault();
+        setCommentPinMode(false);
+        return;
+      }
+      if (isSpatialPinMode) {
+        e.preventDefault();
+        setSpatialPinMode(false);
+        return;
+      }
+      setPendingCommentPin(null);
+      clearSpatialPin();
+
+      if (selectedLayerIds.length === 1) {
+        const selected = activeArtboardLayers.find((l) => l.id === selectedLayerIds[0]);
+        if (selected?.groupId) {
+          const parentGroup = activeArtboardLayers.find((l) => l.id === selected.groupId);
+          if (parentGroup) {
+            e.preventDefault();
+            select(parentGroup.id);
+            return;
+          }
         }
-        if (isSpatialPinMode) {
-          setSpatialPinMode(false);
-        } else {
-          clearSpatialPin();
-        }
+      }
+      if (selectedLayerIds.length > 0) {
+        e.preventDefault();
+        clearSelection();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isCommentPinMode, setCommentPinMode, setPendingCommentPin, isSpatialPinMode, setSpatialPinMode, clearSpatialPin]);
+  }, [
+    editingTextId,
+    finishEditingText,
+    contextMenu,
+    isCommentPinMode,
+    setCommentPinMode,
+    setPendingCommentPin,
+    isSpatialPinMode,
+    setSpatialPinMode,
+    clearSpatialPin,
+    selectedLayerIds,
+    activeArtboardLayers,
+    select,
+    clearSelection,
+  ]);
 
   const handleCanvasPointerMove = useCallback(
     (e: React.PointerEvent) => {
@@ -1382,7 +1433,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
 
               {showGoldenRatio && <GoldenRatioOverlay width={canvasSize.width} height={canvasSize.height} />}
 
-              {selectionBox && <SelectionMarquee box={selectionBox} />}
+              {selectionBox && <SelectionMarquee box={selectionBox} zoom={zoom} />}
 
               {activeArtboard && <SpatialPinOverlay artboard={activeArtboard} zoom={zoom} />}
 

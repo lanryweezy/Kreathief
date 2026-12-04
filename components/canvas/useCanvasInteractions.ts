@@ -28,6 +28,31 @@ interface UseCanvasInteractionsProps {
   setIsInteracting?: (val: boolean) => void;
 }
 
+function isLockedLayerElement(target: HTMLElement | null, artboards: Artboard[]): boolean {
+  const layerEl = target?.closest?.('[data-layer-id]') as HTMLElement | null;
+  if (!layerEl) {
+    return false;
+  }
+  const layerId = layerEl.getAttribute('data-layer-id');
+  if (!layerId) {
+    return false;
+  }
+  for (const ab of artboards) {
+    const abLayers = ab.layers || [];
+    let current = abLayers.find((l) => l.id === layerId);
+    while (current) {
+      if (current.locked) {
+        return true;
+      }
+      if (!current.groupId) {
+        break;
+      }
+      current = abLayers.find((l) => l.id === current?.groupId);
+    }
+  }
+  return false;
+}
+
 export const useCanvasInteractions = ({
   zoom,
   onZoomChangeValue,
@@ -83,6 +108,7 @@ export const useCanvasInteractions = ({
 
   const { selectionBox, startSelection, updateSelection, finalizeSelection, selectionBoxRef } = useCanvasSelection({
     artboards,
+    selectedLayerIds,
     onSelectLayer,
     setSelectedLayerIds,
     zoom,
@@ -204,14 +230,16 @@ export const useCanvasInteractions = ({
 
           // Smart mask inference placeholder
           const currentLayers = layersRef.current || [];
-          const hoveredImage = [...currentLayers].reverse().find(
-            (l) =>
-              l.type === 'image' &&
-              worldX >= l.x &&
-              worldX <= l.x + l.width &&
-              worldY >= l.y &&
-              worldY <= l.y + l.height
-          );
+          const hoveredImage = [...currentLayers]
+            .reverse()
+            .find(
+              (l) =>
+                l.type === 'image' &&
+                worldX >= l.x &&
+                worldX <= l.x + l.width &&
+                worldY >= l.y &&
+                worldY <= l.y + l.height
+            );
 
           if (hoveredImage) {
             const path = `M ${hoveredImage.x} ${hoveredImage.y} h ${hoveredImage.width} v ${hoveredImage.height} h ${-hoveredImage.width} Z`;
@@ -219,7 +247,6 @@ export const useCanvasInteractions = ({
           } else {
             useStore.getState().setHoveredMaskBoundary?.(null);
           }
-
         }
         return;
       }
@@ -286,7 +313,9 @@ export const useCanvasInteractions = ({
   useEffect(() => {
     let rafId: number | null = null;
     const onPointerMove = (e: PointerEvent) => {
-      if (rafId !== null) return;
+      if (rafId !== null) {
+        return;
+      }
       rafId = requestAnimationFrame(() => {
         handleMouseMoveInternal(e as any);
         rafId = null;
@@ -307,7 +336,9 @@ export const useCanvasInteractions = ({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
-      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+      }
     };
   }, [handleMouseMoveInternal, handleMouseUpInternal]);
 
@@ -377,17 +408,46 @@ export const useCanvasInteractions = ({
         startPanning(e);
         return;
       }
-      
-      const target = e.target as HTMLElement;
-      // Allow selection/drawing on canvas background or artboard background
-      const isCanvasBg = target === viewportRef.current;
-      const isArtboardBg = target.classList.contains('design-artboard');
-      
-      if (isCanvasBg || isArtboardBg || isDrawingRef.current || isSpacePressed || e.button === 1) {
+
+      // Right-click opens context menu without starting marquee or clearing selection
+      if (e.button === 2) {
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      if (!target) {
+        return;
+      }
+
+      // Never hijack clicks on interactive canvas chrome or overlays
+      if (
+        target.closest?.(
+          'button, input, textarea, select, [data-context-menu], [data-testid="floating-layer-toolbar"], [data-testid="cmyk-soft-proof-banner"]'
+        )
+      ) {
+        return;
+      }
+
+      // Recognize empty viewport workspace, stage wrapper, artboard shell, artboard content background,
+      // and locked background layers so users can deselect and marquee right over locked backdrops.
+      const isCanvasBg = target === viewportRef.current || target.getAttribute?.('data-testid') === 'canvas-stage';
+      const isArtboardBg =
+        target.classList.contains('design-artboard') || target.hasAttribute?.('data-artboard-content');
+      const isLockedBackgroundLayer = !e.shiftKey && isLockedLayerElement(target, artboards);
+
+      if (isArtboardBg) {
+        const clickedArtboardId =
+          target.getAttribute?.('data-artboard-content') || target.getAttribute?.('data-artboard-id');
+        if (clickedArtboardId && clickedArtboardId !== activeArtboard?.id) {
+          useStore.getState().setActiveArtboardId?.(clickedArtboardId);
+        }
+      }
+
+      if (isCanvasBg || isArtboardBg || isLockedBackgroundLayer || isDrawingRef.current || isSpacePressed) {
         handleMouseDownContainer(e);
       }
     },
-    [handleMouseDownContainer, startPanning, viewportRef, isSpacePressed]
+    [handleMouseDownContainer, startPanning, viewportRef, isSpacePressed, artboards, activeArtboard?.id]
   );
 
   return {

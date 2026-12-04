@@ -22,6 +22,8 @@ interface UseLayerDraggingProps {
   triggerHaptic: (pattern?: number | number[]) => void;
 }
 
+export const DRAG_DEAD_ZONE_PX = 3;
+
 export const useLayerDragging = ({
   layers,
   selectedLayerIds,
@@ -37,8 +39,13 @@ export const useLayerDragging = ({
 }: UseLayerDraggingProps) => {
   const [dragState, setDragState] = useState<{
     isDragging: boolean;
+    hasMoved: boolean;
     startX: number;
     startY: number;
+    clickedTargetId: string;
+    wasAlreadySelected: boolean;
+    wasShiftClick: boolean;
+    wasMultiSelection: boolean;
     isAltClone?: boolean;
     initialPositions: Record<string, { x: number; y: number }>;
   } | null>(null);
@@ -47,8 +54,11 @@ export const useLayerDragging = ({
 
   const dragStateRef = useRef(dragState);
   const layersRef = useRef(layers);
+  layersRef.current = layers;
   const activeArtboardRef = useRef(activeArtboard);
+  activeArtboardRef.current = activeArtboard;
   const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
   const staticLayersRef = useRef<Layer[]>([]);
   const dragUpdateBuffer = useRef<Record<string, Partial<Layer>>>({});
   const bulkDragPreviewRef = useRef<Record<string, Partial<Layer>>>({});
@@ -220,20 +230,19 @@ export const useLayerDragging = ({
 
       staticLayersRef.current = staticLayers;
 
-      activeLockIdsRef.current = idsToMove;
-      for (const lockId of idsToMove) {
-        const localLock = collaborationService.broadcastLayerLock(lockId, 'dragging');
-        if (localLock) {
-          storeState.acquireLayerLock?.(localLock);
-        }
-      }
-
-      setDragState({
+      const nextDragState = {
         isDragging: true,
+        hasMoved: false,
         startX: clientX,
         startY: clientY,
+        clickedTargetId: targetToSelect.id,
+        wasAlreadySelected: isAlreadySelected,
+        wasShiftClick: isShift,
+        wasMultiSelection: selectedLayerIds.length > 1,
         initialPositions,
-      });
+      };
+      dragStateRef.current = nextDragState;
+      setDragState(nextDragState);
     },
     [selectedLayerIds, onMultiSelectLayer, onSelectLayer, onInteractionStart, onContextMenu, triggerHaptic]
   );
@@ -243,6 +252,25 @@ export const useLayerDragging = ({
       const currentDragState = dragStateRef.current;
       const currentActiveArtboard = activeArtboardRef.current;
       if (currentDragState?.isDragging && currentActiveArtboard) {
+        // Screen-space dead-zone: ignore minor <3px pointer jitter on click so layers
+        // never drift or pollute Undo history when users simply click to select.
+        if (!currentDragState.hasMoved) {
+          const screenDist = Math.hypot(e.clientX - currentDragState.startX, e.clientY - currentDragState.startY);
+          if (screenDist < DRAG_DEAD_ZONE_PX) {
+            return;
+          }
+          currentDragState.hasMoved = true;
+          const storeState = useStore.getState();
+          const lockIds = Object.keys(currentDragState.initialPositions);
+          activeLockIdsRef.current = lockIds;
+          for (const lockId of lockIds) {
+            const localLock = collaborationService.broadcastLayerLock(lockId, 'dragging');
+            if (localLock) {
+              storeState.acquireLayerLock?.(localLock);
+            }
+          }
+        }
+
         let dx = (e.clientX - currentDragState.startX) / zoomRef.current;
         let dy = (e.clientY - currentDragState.startY) / zoomRef.current;
 
@@ -359,9 +387,20 @@ export const useLayerDragging = ({
   );
 
   const finalizeDragging = useCallback(() => {
+    const currentDragState = dragStateRef.current;
     const finalUpdates = { ...bulkDragPreviewRef.current };
     const movedIds = Object.keys(finalUpdates);
-    if (movedIds.length > 0) {
+
+    if (currentDragState && !currentDragState.hasMoved) {
+      // Clicking one member of a multi-selection without dragging narrows selection to that layer.
+      if (
+        currentDragState.wasAlreadySelected &&
+        !currentDragState.wasShiftClick &&
+        currentDragState.wasMultiSelection
+      ) {
+        onSelectLayer(currentDragState.clickedTargetId);
+      }
+    } else if (movedIds.length > 0) {
       onUpdateLayers(finalUpdates);
       bulkDragPreviewRef.current = {};
       for (const [id, data] of Object.entries(finalUpdates)) {
@@ -388,9 +427,10 @@ export const useLayerDragging = ({
       clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
     }
+    dragStateRef.current = null;
     setDragState(null);
     setSnapLines([]);
-  }, [onUpdateLayers]);
+  }, [onUpdateLayers, onSelectLayer]);
 
   return {
     dragState,
