@@ -172,20 +172,27 @@ export const useCanvasInteractions = ({
   });
 
   // 4. Transformation Hook
-  const { transformState, handleResizeStart, handleRotateStart, updateTransformation, finalizeTransformation } =
-    useLayerTransformation({
-      layers,
-      selectedLayerIds,
-      zoom,
-      onUpdateLayers: (updates) => {
-        setInteractionPreviewUpdates({});
-        onUpdateLayers(updates);
-      },
-      onPreviewLayers: setInteractionPreviewUpdates,
-      panOffset,
-      viewportRef,
-      activeArtboard,
-    });
+  const {
+    transformState,
+    transformHud,
+    handleResizeStart,
+    handleRotateStart,
+    updateTransformation,
+    finalizeTransformation,
+    cancelTransformation,
+  } = useLayerTransformation({
+    layers,
+    selectedLayerIds,
+    zoom,
+    onUpdateLayers: (updates) => {
+      setInteractionPreviewUpdates({});
+      onUpdateLayers(updates);
+    },
+    onPreviewLayers: setInteractionPreviewUpdates,
+    panOffset,
+    viewportRef,
+    activeArtboard,
+  });
 
   // 5. Drawing Hook
   const { handleDrawingMouseDown, handleDrawingMouseMove, handleDrawingMouseUp, isDrawingInternalRef } = useDrawingMode(
@@ -348,12 +355,16 @@ export const useCanvasInteractions = ({
       cancelDragging();
       cancelled = true;
     }
+    if (transformStateRef.current) {
+      cancelTransformation();
+      cancelled = true;
+    }
     if (isPanningRef.current) {
       stopPanning();
       cancelled = true;
     }
     return cancelled;
-  }, [cancelSelection, cancelDragging, stopPanning, selectionBoxRef, dragStateRef]);
+  }, [cancelSelection, cancelDragging, cancelTransformation, stopPanning, selectionBoxRef, dragStateRef]);
 
   // Global Event Listeners — always process the newest pointer event in rAF and flush
   // any pending move right before pointerup so fast flicks/marquees never drop final coordinates.
@@ -526,6 +537,7 @@ export const useCanvasInteractions = ({
     handleMouseDownLayer,
     handleResizeStart,
     handleRotateStart,
+    transformHud,
     handleDrawingMouseDown,
     handleDrawingMouseMove,
     handleDrawingMouseUp,

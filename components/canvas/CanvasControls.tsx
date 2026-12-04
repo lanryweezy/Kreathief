@@ -1,5 +1,5 @@
-import React from 'react';
-import { Layer } from '../../types';
+import React, { useMemo } from 'react';
+import { Artboard, Layer } from '../../types';
 import { MultiSelectionHandles } from './MultiSelectionHandles';
 import { AlignmentPalette } from './AlignmentPalette';
 import { FloatingLayerToolbar } from './FloatingLayerToolbar';
@@ -8,6 +8,8 @@ import { ContextMenu } from '../ContextMenu';
 interface CanvasControlsProps {
   selectedLayerIds: string[];
   selectedLayers: Layer[];
+  activeArtboard?: Artboard;
+  interactionPreviewUpdates?: Record<string, Partial<Layer>>;
   zoom: number;
   handleResizeStart: (e: React.MouseEvent, layer: Layer, handle: any) => void;
   handleRotateStart: (e: React.MouseEvent, layer: Layer) => void;
@@ -16,13 +18,44 @@ interface CanvasControlsProps {
 }
 
 export const CanvasControls: React.FC<CanvasControlsProps> = React.memo(
-  ({ selectedLayerIds, selectedLayers, zoom, handleResizeStart, handleRotateStart, contextMenu, setContextMenu }) => {
+  ({
+    selectedLayerIds,
+    selectedLayers,
+    activeArtboard,
+    interactionPreviewUpdates,
+    zoom,
+    handleResizeStart,
+    handleRotateStart,
+    contextMenu,
+    setContextMenu,
+  }) => {
+    const effectiveSelectedLayers = useMemo(() => {
+      if (!interactionPreviewUpdates || Object.keys(interactionPreviewUpdates).length === 0) {
+        return selectedLayers;
+      }
+      return selectedLayers.map((l) =>
+        interactionPreviewUpdates[l.id] ? ({ ...l, ...interactionPreviewUpdates[l.id] } as Layer) : l
+      );
+    }, [selectedLayers, interactionPreviewUpdates]);
+
+    const artboardOffset = useMemo(
+      () => ({
+        x: activeArtboard?.x || 0,
+        y: activeArtboard?.y || 0,
+      }),
+      [activeArtboard?.x, activeArtboard?.y]
+    );
+
     return (
       <>
         {/* Floating Contextual Toolbar above any active selection */}
-        {selectedLayerIds.length > 0 && selectedLayers.length > 0 && (
+        {selectedLayerIds.length > 0 && effectiveSelectedLayers.length > 0 && (
           <div className="absolute inset-0 pointer-events-none z-[82]">
-            <FloatingLayerToolbar selectedLayerIds={selectedLayerIds} selectedLayers={selectedLayers} zoom={zoom} />
+            <FloatingLayerToolbar
+              selectedLayerIds={selectedLayerIds}
+              selectedLayers={effectiveSelectedLayers}
+              zoom={zoom}
+            />
           </div>
         )}
 
@@ -30,12 +63,13 @@ export const CanvasControls: React.FC<CanvasControlsProps> = React.memo(
         {selectedLayerIds.length > 1 && (
           <div className="absolute inset-0 pointer-events-none z-[80]">
             <MultiSelectionHandles
-              layers={selectedLayers}
+              layers={effectiveSelectedLayers}
               zoom={zoom}
+              artboardOffset={artboardOffset}
               onResize={handleResizeStart}
               onRotate={handleRotateStart}
             />
-            <AlignmentPalette selectedLayerIds={selectedLayerIds} layers={selectedLayers} zoom={zoom} />
+            <AlignmentPalette selectedLayerIds={selectedLayerIds} layers={effectiveSelectedLayers} zoom={zoom} />
           </div>
         )}
 

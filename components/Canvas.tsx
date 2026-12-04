@@ -39,6 +39,7 @@ import { boundingBox, pointInBox } from '../geometry/bounding';
 import { getCanvasCursor } from '../utils/cursors';
 import { haptics } from '../utils/haptics';
 import { computeFitRectViewport, computeStepZoom, computeZoomAroundPoint } from '../utils/viewportZoom';
+import { getRotatedResizeCursor } from '../utils/transformGeometry';
 
 interface CanvasProps {
   zoom: number;
@@ -352,6 +353,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     selectionBox,
     handleResizeStart,
     handleRotateStart,
+    transformHud,
     interactionPreviewUpdates,
     cancelActiveInteraction,
   } = useCanvasInteractions({
@@ -1629,6 +1631,8 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
               <CanvasControls
                 selectedLayerIds={selectedLayerIds}
                 selectedLayers={selectedLayers}
+                activeArtboard={activeArtboard}
+                interactionPreviewUpdates={interactionPreviewUpdates}
                 zoom={zoom}
                 handleResizeStart={handleResizeStart}
                 handleRotateStart={handleRotateStart}
@@ -1686,7 +1690,51 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
             </>
           )}
 
-          {zoomHudLabel && !isAltCloneActive && (
+          {transformHud && !isSpacePressed && !isPanning && (
+            <>
+              <div
+                data-testid="transform-cursor-overlay"
+                className="absolute inset-0 z-[119]"
+                style={{
+                  cursor:
+                    transformHud.type === 'rotate'
+                      ? 'grabbing'
+                      : getRotatedResizeCursor(transformHud.handle || 'se', transformHud.rotation || 0),
+                }}
+              />
+              <div
+                data-testid="canvas-transform-hud"
+                className={`pointer-events-none fixed z-[140] px-2.5 py-1 rounded-lg bg-[#10111a]/95 text-[11px] font-mono font-bold text-white shadow-2xl backdrop-blur-md border whitespace-nowrap flex items-center gap-2 ${
+                  transformHud.snapped ? 'border-brand-500 shadow-brand-500/20' : 'border-white/15'
+                }`}
+                style={{
+                  left: Math.min(
+                    (typeof window !== 'undefined' ? window.innerWidth : 1200) - 180,
+                    Math.max(12, transformHud.clientX + 16)
+                  ),
+                  top: Math.min(
+                    (typeof window !== 'undefined' ? window.innerHeight : 800) - 44,
+                    Math.max(12, transformHud.clientY + 18)
+                  ),
+                }}
+              >
+                {transformHud.type === 'rotate' ? (
+                  <span>{Math.round(transformHud.rotation ?? 0)}°</span>
+                ) : (
+                  <>
+                    <span>
+                      {transformHud.width} × {transformHud.height}
+                    </span>
+                    <span className="text-[10px] font-medium text-gray-400">
+                      X {transformHud.x} Y {transformHud.y}
+                    </span>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+
+          {zoomHudLabel && !isAltCloneActive && !transformHud && (
             <div
               data-testid="canvas-zoom-hud"
               className="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2 z-[125] px-3 py-1 rounded-full bg-[#10111a]/90 border border-white/15 text-[11px] font-mono font-bold text-white shadow-xl backdrop-blur-md"
