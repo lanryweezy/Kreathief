@@ -13,6 +13,7 @@ import { useBitmapCache } from '../../hooks/canvas/useBitmapCache';
 import { Icons } from '../../constants';
 import { MaskPanCropOverlay } from './MaskPanCropOverlay';
 import { auditArtboardCmykGamut } from '../../utils/cmykSoftProof';
+import { colorManagement } from '../../services/colorManagement';
 
 const noop = () => {};
 
@@ -174,6 +175,13 @@ const ArtboardItem = React.memo(
     const isExporting = useStore((state) => state.isExporting);
     const hoveredMaskBoundary = useStore((state) => state.hoveredMaskBoundary);
     const cmykSoftProof = useStore((state) => state.cmykSoftProof);
+    const [cmykEngineVersion, setCmykEngineVersion] = React.useState(0);
+    React.useEffect(() => {
+      if (!cmykSoftProof) {
+        return;
+      }
+      return colorManagement.subscribe(() => setCmykEngineVersion((v) => v + 1));
+    }, [cmykSoftProof]);
     const maskCropLayerId = useStore((state) => state.maskCropLayerId);
     const duplicateArtboard = useStore((state) => state.duplicateArtboard);
     const deleteArtboard = useStore((state) => state.deleteArtboard);
@@ -206,7 +214,7 @@ const ArtboardItem = React.memo(
         }
       }
       return Array.from(byLayer.values());
-    }, [cmykSoftProof, isExporting, artboard, canvasBackgroundColor]);
+    }, [cmykSoftProof, isExporting, artboard, canvasBackgroundColor, cmykEngineVersion]);
 
     const { cachedUrl, cachedLayerIds } = useBitmapCache(artboard.layers, selectedLayerIds, zoom, isInteracting);
 

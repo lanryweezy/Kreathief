@@ -9,6 +9,7 @@ import {
   estimateInkCoverage,
   getInkCoverageWarning,
 } from './colorUtils';
+import { colorManagement } from '../services/colorManagement';
 
 export interface CmykGamutFinding {
   layerId: string;
@@ -76,6 +77,34 @@ function inspectColorValue(
   colorStr: string
 ): CmykGamutFinding | null {
   const rgbVal = parseColor(colorStr);
+
+  if (colorManagement.isIccActive()) {
+    const check = colorManagement.checkGamutRgb(rgbVal.r, rgbVal.g, rgbVal.b);
+    if (check.inGamut) {
+      return null;
+    }
+
+    const safeHex = rgbToHex(check.proofedRgb.r, check.proofedRgb.g, check.proofedRgb.b);
+    const reasons: string[] = [];
+    if (check.deltaE >= 8) {
+      reasons.push(`Out of ${check.profileName} ICC gamut (shift ${check.deltaE.toFixed(1)})`);
+    }
+    if (check.tac > check.tacLimit) {
+      reasons.push(`High ink coverage (${check.tac}% TAC > ${check.tacLimit}%)`);
+    }
+
+    return {
+      layerId,
+      layerName,
+      property,
+      hex: colorStr,
+      safeHex,
+      severity: check.severity || 'warning',
+      tac: check.tac,
+      reason: reasons.join('; '),
+    };
+  }
+
   const cmyk = rgbToCMYK(rgbVal.r, rgbVal.g, rgbVal.b);
   const tac = estimateInkCoverage(cmyk);
   const tacWarn = getInkCoverageWarning(tac);

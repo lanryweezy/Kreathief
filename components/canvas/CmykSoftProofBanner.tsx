@@ -1,8 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Artboard } from '../../types';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { auditArtboardCmykGamut, buildCmykSafeLayerPatches } from '../../utils/cmykSoftProof';
+import { colorManagement, type StandardCmykProfileId } from '../../services/colorManagement';
 
 interface CmykSoftProofBannerProps {
   artboard: Artboard | undefined;
@@ -12,10 +13,22 @@ interface CmykSoftProofBannerProps {
 export const CmykSoftProofBanner: React.FC<CmykSoftProofBannerProps> = React.memo(
   ({ artboard, canvasBackgroundColor }) => {
     const cmykSoftProof = useStore((s) => s.cmykSoftProof);
+    const [selectedProfile, setSelectedProfile] = useState<StandardCmykProfileId>('FOGRA39');
+    const [engineStatus, setEngineStatus] = useState(() => colorManagement.getStatus());
+
+    useEffect(() => {
+      const unsubscribe = colorManagement.subscribe(() => {
+        setEngineStatus(colorManagement.getStatus());
+      });
+      if (cmykSoftProof) {
+        void colorManagement.loadStandardProfile(selectedProfile);
+      }
+      return unsubscribe;
+    }, [cmykSoftProof, selectedProfile]);
 
     const report = useMemo(
       () => (cmykSoftProof ? auditArtboardCmykGamut(artboard, canvasBackgroundColor) : null),
-      [cmykSoftProof, artboard, canvasBackgroundColor]
+      [cmykSoftProof, artboard, canvasBackgroundColor, engineStatus.engine, engineStatus.profileName]
     );
 
     if (!cmykSoftProof || !report) {
@@ -60,7 +73,30 @@ export const CmykSoftProofBanner: React.FC<CmykSoftProofBannerProps> = React.mem
           <span
             className={`w-2 h-2 rounded-full ${totalFindings === 0 ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`}
           />
-          <span className="font-bold text-white uppercase tracking-wider text-[10px]">FOGRA39 CMYK Soft-Proof</span>
+          <select
+            aria-label="Soft-proof CMYK profile"
+            value={selectedProfile}
+            onChange={(e) => setSelectedProfile(e.target.value as StandardCmykProfileId)}
+            className="bg-white/10 text-white font-bold uppercase tracking-wider text-[10px] rounded-md px-1.5 py-0.5 outline-none border border-white/10 focus:border-amber-400"
+          >
+            <option value="FOGRA39" className="bg-surface-dark-3 text-white">
+              FOGRA39
+            </option>
+            <option value="SWOP" className="bg-surface-dark-3 text-white">
+              SWOP
+            </option>
+            <option value="GRACoL" className="bg-surface-dark-3 text-white">
+              GRACoL
+            </option>
+          </select>
+          <span className="font-bold text-white uppercase tracking-wider text-[10px]">CMYK Soft-Proof</span>
+          <span className="px-1.5 py-0.5 rounded bg-white/10 text-[9px] font-mono text-gray-300">
+            {engineStatus.isLoading
+              ? 'Loading ICC...'
+              : engineStatus.engine === 'lcms2-wasm'
+                ? 'LittleCMS2 ICC'
+                : 'Approx'}
+          </span>
         </div>
 
         <span className={`text-[11px] font-medium ${totalFindings === 0 ? 'text-emerald-300' : 'text-amber-200'}`}>

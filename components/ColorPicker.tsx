@@ -19,6 +19,7 @@ import {
 import { haptics } from '../utils/haptics';
 import { extractDominantColors } from '../utils/colorExtractor';
 import { ImageLayer } from '../types';
+import { colorManagement } from '../services/colorManagement';
 
 interface ColorPickerProps {
   value: string;
@@ -71,6 +72,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
     const [activeTab, setActiveTab] = useState<'picker' | 'harmony' | 'palette' | 'gradient' | 'contrast'>('picker');
     const [cmykMode, setCmykMode] = useState(false);
     const [cmykValues, setCmykValues] = useState({ c: 0, m: 0, y: 0, k: 0 });
+    const [iccStatus, setIccStatus] = useState(() => colorManagement.getStatus());
     const [isCopied, setIsCopied] = useState(false);
     const [photoColors, setPhotoColors] = useState<string[]>([]);
     const addToast = useStore((state) => state.addToast);
@@ -123,6 +125,20 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
       };
     }, [isOpen, imageLayers.length]);
 
+    // Subscribe to LittleCMS2 WASM engine updates while picker is open
+    useEffect(() => {
+      if (!isOpen) {
+        return;
+      }
+      const unsubscribe = colorManagement.subscribe(() => {
+        setIccStatus(colorManagement.getStatus());
+      });
+      if (cmykMode && !colorManagement.isIccActive()) {
+        void colorManagement.loadStandardProfile('FOGRA39');
+      }
+      return unsubscribe;
+    }, [isOpen, cmykMode]);
+
     // CMYK Readout and gamut warning
     const cmyk = useMemo(() => {
       if (value === 'transparent') {
@@ -130,14 +146,37 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
       }
       try {
         const rgb = parseColor(value);
+        if (colorManagement.isIccActive()) {
+          const check = colorManagement.checkGamutRgb(rgb.r, rgb.g, rgb.b);
+          return {
+            ...check.cmyk,
+            gamutWarning: check.severity,
+            withinGamut: check.inGamut,
+            profileName: check.profileName,
+          };
+        }
         const cmykData = rgbToCMYK(rgb.r, rgb.g, rgb.b);
         const gamutWarning = getCMYKGamutWarning(value);
         const withinGamut = isWithinCMYKGamut(value);
-        return { ...cmykData, gamutWarning, withinGamut };
+        return { ...cmykData, gamutWarning, withinGamut, profileName: null as string | null };
       } catch {
         return null;
       }
-    }, [value]);
+    }, [value, iccStatus.engine, iccStatus.profileName]);
+
+    const applyCmykChannel = (channel: 'c' | 'm' | 'y' | 'k', rawVal: string) => {
+      const next = {
+        ...cmykValues,
+        [channel]: Math.max(0, Math.min(100, parseInt(rawVal, 10) || 0)),
+      };
+      setCmykValues(next);
+      const rgbOut = colorManagement.isIccActive()
+        ? colorManagement.transformCmykToRgb(next.c, next.m, next.y, next.k)
+        : cmykToRgb(next.c, next.m, next.y, next.k);
+      const hex = rgbToHex(rgbOut.r, rgbOut.g, rgbOut.b);
+      onChange(hex);
+      setHexInput(hex);
+    };
 
     // Sync CMYK values when color changes
     useEffect(() => {
@@ -385,17 +424,24 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
                   <>
                     <div className="flex flex-col gap-2 mb-4">
                       <div className="flex items-center justify-between">
-                        <button
-                          type="button"
-                          aria-label="Toggle CMYK mode"
-                          aria-pressed={cmykMode}
-                          onClick={() => setCmykMode(!cmykMode)}
-                          className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded transition-colors ${
-                            cmykMode ? 'bg-brand-600/20 text-brand-600' : 'bg-black/40 text-gray-500 hover:text-white'
-                          }`}
-                        >
-                          {cmykMode ? '✓ CMYK Mode' : 'CMYK Mode'}
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            aria-label="Toggle CMYK mode"
+                            aria-pressed={cmykMode}
+                            onClick={() => setCmykMode(!cmykMode)}
+                            className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded transition-colors ${
+                              cmykMode ? 'bg-brand-600/20 text-brand-600' : 'bg-black/40 text-gray-500 hover:text-white'
+                            }`}
+                          >
+                            {cmykMode ? '✓ CMYK Mode' : 'CMYK Mode'}
+                          </button>
+                          {cmyk.profileName && (
+                            <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-mono text-gray-300">
+                              {cmyk.profileName}
+                            </span>
+                          )}
+                        </div>
 
                         {!cmyk.withinGamut && (
                           <div
@@ -425,7 +471,14 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
                           <button
                             type="button"
                             onClick={() => {
-                              const safe = getClosestCMYKSafeColor(value);
+                              let safe: string;
+                              if (colorManagement.isIccActive()) {
+                                const parsed = parseColor(value);
+                                const proofed = colorManagement.softProofRgb(parsed.r, parsed.g, parsed.b);
+                                safe = rgbToHex(proofed.r, proofed.g, proofed.b);
+                              } else {
+                                safe = getClosestCMYKSafeColor(value);
+                              }
                               onChange(safe);
                               setHexInput(safe);
                               haptics.success();
@@ -456,17 +509,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
                             max="100"
                             value={cmykValues.c}
                             aria-label="Cyan value"
-                            onChange={(e) => {
-                              const newCmyk = {
-                                ...cmykValues,
-                                c: Math.max(0, Math.min(100, parseInt(e.target.value) || 0)),
-                              };
-                              setCmykValues(newCmyk);
-                              const rgb = cmykToRgb(newCmyk.c, newCmyk.m, newCmyk.y, newCmyk.k);
-                              const hex = rgbToHex(rgb.r, rgb.g, rgb.b);
-                              onChange(hex);
-                              setHexInput(hex);
-                            }}
+                            onChange={(e) => applyCmykChannel('c', e.target.value)}
                             className="w-full bg-surface-dark-3 border border-cyan-500/30 rounded p-1.5 text-xs text-cyan-400 font-mono font-bold text-center focus:border-cyan-500 outline-none"
                           />
                         </div>
@@ -484,17 +527,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
                             max="100"
                             value={cmykValues.m}
                             aria-label="Magenta value"
-                            onChange={(e) => {
-                              const newCmyk = {
-                                ...cmykValues,
-                                m: Math.max(0, Math.min(100, parseInt(e.target.value) || 0)),
-                              };
-                              setCmykValues(newCmyk);
-                              const rgb = cmykToRgb(newCmyk.c, newCmyk.m, newCmyk.y, newCmyk.k);
-                              const hex = rgbToHex(rgb.r, rgb.g, rgb.b);
-                              onChange(hex);
-                              setHexInput(hex);
-                            }}
+                            onChange={(e) => applyCmykChannel('m', e.target.value)}
                             className="w-full bg-surface-dark-3 border border-pink-500/30 rounded p-1.5 text-xs text-pink-400 font-mono font-bold text-center focus:border-pink-500 outline-none"
                           />
                         </div>
@@ -512,17 +545,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
                             max="100"
                             value={cmykValues.y}
                             aria-label="Yellow value"
-                            onChange={(e) => {
-                              const newCmyk = {
-                                ...cmykValues,
-                                y: Math.max(0, Math.min(100, parseInt(e.target.value) || 0)),
-                              };
-                              setCmykValues(newCmyk);
-                              const rgb = cmykToRgb(newCmyk.c, newCmyk.m, newCmyk.y, newCmyk.k);
-                              const hex = rgbToHex(rgb.r, rgb.g, rgb.b);
-                              onChange(hex);
-                              setHexInput(hex);
-                            }}
+                            onChange={(e) => applyCmykChannel('y', e.target.value)}
                             className="w-full bg-surface-dark-3 border border-yellow-500/30 rounded p-1.5 text-xs text-yellow-400 font-mono font-bold text-center focus:border-yellow-500 outline-none"
                           />
                         </div>
@@ -540,17 +563,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
                             max="100"
                             value={cmykValues.k}
                             aria-label="Black value"
-                            onChange={(e) => {
-                              const newCmyk = {
-                                ...cmykValues,
-                                k: Math.max(0, Math.min(100, parseInt(e.target.value) || 0)),
-                              };
-                              setCmykValues(newCmyk);
-                              const rgb = cmykToRgb(newCmyk.c, newCmyk.m, newCmyk.y, newCmyk.k);
-                              const hex = rgbToHex(rgb.r, rgb.g, rgb.b);
-                              onChange(hex);
-                              setHexInput(hex);
-                            }}
+                            onChange={(e) => applyCmykChannel('k', e.target.value)}
                             className="w-full bg-surface-dark-3 border border-white/30 rounded p-1.5 text-xs text-white font-mono font-bold text-center focus:border-white outline-none"
                           />
                         </div>
