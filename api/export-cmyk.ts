@@ -124,6 +124,7 @@ const ExportCmykSchema = z
     profile: z.enum(['FOGRA39', 'SWOP', 'GRACoL', 'cmyk', 'CMYK']).default('FOGRA39'),
     output: z.enum(['pdf', 'jpeg']).default('pdf'),
     bleed: z.number().min(0).max(500).default(0),
+    dpi: z.number().min(72).max(1200).default(72),
   })
   .refine((d) => Boolean(d.imageUrl || d.imageDataUrl), {
     message: 'Either imageUrl or imageDataUrl is required',
@@ -177,7 +178,7 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'Invalid request', details: parsed.error.issues[0].message });
     }
 
-    const { imageUrl, imageDataUrl, profile, output, bleed } = parsed.data;
+    const { imageUrl, imageDataUrl, profile, output, bleed, dpi } = parsed.data;
 
     let imageBuffer: Buffer | null = null;
 
@@ -403,20 +404,23 @@ export default async function handler(req: any, res: any) {
     // Embed the CMYK JPEG
     const image = await pdfDoc.embedJpg(cmykJpegBuffer);
 
-    // Create page matching image dimensions + bleed and assign PDF/X boxes
-    const mediaW = width + bleed * 2;
-    const mediaH = height + bleed * 2;
+    // Create page matching physical dimensions in PDF points (72 pt/in) + bleed and assign PDF/X boxes
+    const pdfScale = 72 / dpi;
+    const trimW = Math.round(width * pdfScale * 100) / 100;
+    const trimH = Math.round(height * pdfScale * 100) / 100;
+    const mediaW = Math.round((trimW + bleed * 2) * 100) / 100;
+    const mediaH = Math.round((trimH + bleed * 2) * 100) / 100;
     const page = pdfDoc.addPage([mediaW, mediaH]);
     page.setMediaBox(0, 0, mediaW, mediaH);
     page.setBleedBox(0, 0, mediaW, mediaH);
-    page.setTrimBox(bleed, bleed, width, height);
+    page.setTrimBox(bleed, bleed, trimW, trimH);
 
-    // Draw the CMYK image centered within the bleed area
+    // Draw the CMYK image centered within the bleed area at full pixel resolution
     page.drawImage(image, {
       x: bleed,
       y: bleed,
-      width: width,
-      height: height,
+      width: trimW,
+      height: trimH,
     });
 
     // 4. Serialize PDF to bytes
@@ -436,6 +440,7 @@ export default async function handler(req: any, res: any) {
       profile: req.body?.profile,
       output: req.body?.output,
       bleed: req.body?.bleed,
+      dpi: req.body?.dpi,
     });
     return res.status(500).json({ error: 'Internal Server Error' });
   }

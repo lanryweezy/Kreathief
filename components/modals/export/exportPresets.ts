@@ -1,5 +1,5 @@
 import type { Layer } from '../../../types';
-import type { ColorProfile } from '../../../services/exportService';
+import type { ColorProfile, PrintPDFExportResult } from '../../../services/exportService';
 
 export type ExportFormatType = 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'psd' | 'mp4' | 'webm';
 
@@ -7,6 +7,9 @@ export interface ExportPrintOptions {
   colorProfile: ColorProfile;
   bleed: number;
   cropMarks: boolean;
+  targetDPI?: number;
+  isPro?: boolean;
+  onResult?: (result: PrintPDFExportResult) => void;
 }
 
 export interface ExportModalProps {

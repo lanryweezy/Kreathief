@@ -450,7 +450,10 @@ function base64ToUint8Array(b64: string): Uint8Array {
   return bytes;
 }
 
-async function runPrintPdfWithCapturedBlob<T>(fn: () => Promise<T>): Promise<{ blob: Blob; result: T }> {
+async function runPrintPdfWithCapturedBlob<T>(
+  fn: () => Promise<T>,
+  onToBlob?: (cb: (b: Blob) => void, mimeType?: string) => void
+): Promise<{ blob: Blob; result: T }> {
   const pngBytes = base64ToUint8Array(PNG_1X1_B64);
   const fakeCtx: Record<string, unknown> = {
     filter: 'none',
@@ -490,7 +493,13 @@ async function runPrintPdfWithCapturedBlob<T>(fn: () => Promise<T>): Promise<{ b
     width: 100,
     height: 100,
     getContext: () => fakeCtx,
-    toBlob: (cb: (b: Blob) => void) => cb(new Blob([pngBytes as unknown as BlobPart], { type: 'image/png' })),
+    toBlob: (cb: (b: Blob) => void, mimeType?: string) => {
+      if (onToBlob) {
+        onToBlob(cb, mimeType);
+        return;
+      }
+      cb(new Blob([pngBytes as unknown as BlobPart], { type: 'image/png' }));
+    },
   } as unknown as HTMLCanvasElement;
 
   const origCreateElement = document.createElement.bind(document);
@@ -567,6 +576,8 @@ describe('exportToPrintPDF server CMYK separation', () => {
       profile: 'FOGRA39',
       engine: 'sharp-lcms2',
       maxTac: 292,
+      dpi: 72,
+      trimSizePt: { width: 100, height: 100 },
     });
     expect(onResult).toHaveBeenCalledWith(result);
 
@@ -620,6 +631,8 @@ describe('exportToPrintPDF server CMYK separation', () => {
       colorSpace: 'DeviceRGB',
       profile: 'SWOP',
       engine: 'client-rgb',
+      dpi: 72,
+      trimSizePt: { width: 100, height: 100 },
       fallbackReason: 'server CMYK service unavailable',
     });
 
@@ -652,6 +665,8 @@ describe('exportToPrintPDF server CMYK separation', () => {
       colorSpace: 'DeviceRGB',
       profile: 'GRACoL',
       engine: 'client-rgb',
+      dpi: 72,
+      trimSizePt: { width: 100, height: 100 },
       fallbackReason: 'sign in required for server CMYK',
     });
     expect(pdfBlob.type).toBe('application/pdf');
@@ -668,6 +683,8 @@ describe('exportToPrintPDF server CMYK separation', () => {
       colorSpace: 'DeviceRGB',
       profile: 'sRGB',
       engine: 'client-rgb',
+      dpi: 72,
+      trimSizePt: { width: 100, height: 100 },
     });
     expect(authFetch).not.toHaveBeenCalled();
     expect(pdfBlob.type).toBe('application/pdf');
@@ -677,6 +694,78 @@ describe('exportToPrintPDF server CMYK separation', () => {
 
     const loadedDoc = await PDFDocument.load(pdfBytes);
     expect(loadedDoc.getSubject()).toBe('ColorProfile:sRGB;Quality:print');
+  });
+
+  it('scales 300 DPI A4 pixel dimensions back to physical TrimBox and BleedBox PDF points', async () => {
+    const cmykBytes = base64ToUint8Array(CMYK_JPG_1X1_B64);
+    vi.mocked(authFetch).mockResolvedValueOnce(
+      new Response(cmykBytes as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'X-CMYK-Profile': 'FOGRA39',
+          'X-CMYK-Engine': 'sharp-lcms2',
+          'X-CMYK-Max-TAC': '288',
+        },
+      })
+    );
+
+    const { blob: pdfBlob, result } = await runPrintPdfWithCapturedBlob(() =>
+      exportToPrintPDF(2479, 3508, TEST_PRINT_LAYERS, 'a4-300dpi', {
+        colorProfile: 'FOGRA39',
+        targetDPI: 300,
+        bleed: 9,
+        cropMarks: true,
+      })
+    );
+
+    expect(result.dpi).toBe(300);
+    expect(result.trimSizePt).toEqual({ width: 594.96, height: 841.92 });
+
+    const loadedDoc = await PDFDocument.load(await pdfBlob.arrayBuffer());
+    const page = loadedDoc.getPage(0);
+    expect(page.getTrimBox()).toEqual({ x: 27, y: 27, width: 594.96, height: 841.92 });
+    expect(page.getBleedBox()).toEqual({ x: 18, y: 18, width: 612.96, height: 859.92 });
+  });
+
+  it('auto-transcodes >3 MB PNG rasters to JPEG so high-res designs still get server CMYK separation', async () => {
+    const cmykBytes = base64ToUint8Array(CMYK_JPG_1X1_B64);
+    const validPngHead = base64ToUint8Array(PNG_1X1_B64);
+    const oversizedPngBytes = new Uint8Array(3_100_000);
+    oversizedPngBytes.set(validPngHead, 0);
+
+    vi.mocked(authFetch).mockResolvedValueOnce(
+      new Response(cmykBytes as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'X-CMYK-Profile': 'FOGRA39',
+          'X-CMYK-Engine': 'sharp-lcms2',
+          'X-CMYK-Max-TAC': '285',
+        },
+      })
+    );
+
+    const { result } = await runPrintPdfWithCapturedBlob(
+      () =>
+        exportToPrintPDF(2479, 3508, TEST_PRINT_LAYERS, 'a4-heavy-png', {
+          colorProfile: 'FOGRA39',
+          targetDPI: 300,
+        }),
+      (cb, mimeType) => {
+        if (mimeType === 'image/jpeg') {
+          cb(new Blob([cmykBytes as unknown as BlobPart], { type: 'image/jpeg' }));
+        } else {
+          cb(new Blob([oversizedPngBytes as unknown as BlobPart], { type: 'image/png' }));
+        }
+      }
+    );
+
+    expect(result.colorSpace).toBe('DeviceCMYK');
+    expect(authFetch).toHaveBeenCalledTimes(1);
+    const [, init] = vi.mocked(authFetch).mock.calls[0];
+    const parsedBody = JSON.parse(String(init?.body));
+    expect(parsedBody.imageDataUrl).toMatch(/^data:image\/jpeg;base64,/);
   });
 });
 

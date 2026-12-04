@@ -1888,6 +1888,8 @@ export interface PrintPDFExportResult {
   engine: 'sharp-lcms2' | 'client-rgb';
   maxTac?: number;
   fallbackReason?: string;
+  dpi?: number;
+  trimSizePt?: { width: number; height: number };
 }
 
 export interface PDFExportOptions {
@@ -2435,11 +2437,18 @@ export async function exportToPrintPDF(
   const { PDFDocument, PDFName, PDFString, StandardFonts, cmyk, rgb } = await import('pdf-lib');
   const hasBleed = Boolean(extOpts.bleed);
   const hasCropMarks = Boolean(extOpts.cropMarks);
+  const effectiveDpi =
+    typeof extOpts.targetDPI === 'number' && Number.isFinite(extOpts.targetDPI) && extOpts.targetDPI > 72
+      ? extOpts.targetDPI
+      : 72;
+  const pdfScale = 72 / effectiveDpi;
+  const trimW = Math.round(width * pdfScale * 100) / 100;
+  const trimH = Math.round(height * pdfScale * 100) / 100;
   const bleedPt = hasBleed ? (typeof extOpts.bleed === 'number' ? extOpts.bleed : 8.5) : 0;
   const cropMarginPt = hasCropMarks ? 18 : 0;
   const offsetPt = bleedPt + cropMarginPt;
-  const pageW = width + offsetPt * 2;
-  const pageH = height + offsetPt * 2;
+  const pageW = Math.round((trimW + offsetPt * 2) * 100) / 100;
+  const pageH = Math.round((trimH + offsetPt * 2) * 100) / 100;
 
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(safeFilename);
@@ -2448,8 +2457,13 @@ export async function exportToPrintPDF(
   pdfDoc.setSubject(`ColorProfile:${extOpts.colorProfile || 'sRGB'};Quality:print`);
   const page = pdfDoc.addPage([pageW, pageH]);
   page.setMediaBox(0, 0, pageW, pageH);
-  page.setBleedBox(cropMarginPt, cropMarginPt, width + bleedPt * 2, height + bleedPt * 2);
-  page.setTrimBox(offsetPt, offsetPt, width, height);
+  page.setBleedBox(
+    cropMarginPt,
+    cropMarginPt,
+    Math.round((trimW + bleedPt * 2) * 100) / 100,
+    Math.round((trimH + bleedPt * 2) * 100) / 100
+  );
+  page.setTrimBox(offsetPt, offsetPt, trimW, trimH);
   const bgHex = extOpts.backgroundColor || '#ffffff';
   let rasterBytes: Uint8Array | null = null;
 
@@ -2565,8 +2579,8 @@ export async function exportToPrintPDF(
     const embeddedImage = cmykOutcome?.ok
       ? await pdfDoc.embedJpg(cmykOutcome.jpegBytes)
       : await pdfDoc.embedPng(rasterBytes);
-    const drawW = width + bleedPt * 2;
-    const drawH = height + bleedPt * 2;
+    const drawW = Math.round((trimW + bleedPt * 2) * 100) / 100;
+    const drawH = Math.round((trimH + bleedPt * 2) * 100) / 100;
     const drawX = offsetPt - bleedPt;
     const drawTopY = offsetPt - bleedPt;
     page.drawImage(embeddedImage, {
@@ -2578,6 +2592,7 @@ export async function exportToPrintPDF(
   }
 
   const isCmykPdf = Boolean(cmykOutcome?.ok);
+  const trimSizePt = { width: trimW, height: trimH };
   const result: PrintPDFExportResult =
     isCmykPdf && cmykOutcome?.ok
       ? {
@@ -2585,11 +2600,15 @@ export async function exportToPrintPDF(
           profile: cmykOutcome.profile,
           engine: 'sharp-lcms2',
           maxTac: cmykOutcome.maxTac,
+          dpi: effectiveDpi,
+          trimSizePt,
         }
       : {
           colorSpace: 'DeviceRGB',
           profile: String(extOpts.colorProfile || 'sRGB'),
           engine: 'client-rgb',
+          dpi: effectiveDpi,
+          trimSizePt,
           ...(cmykOutcome && !cmykOutcome.ok ? { fallbackReason: cmykOutcome.reason } : {}),
         };
 
@@ -2597,9 +2616,9 @@ export async function exportToPrintPDF(
     const markLen = 12;
     const gap = 3;
     const left = offsetPt;
-    const right = offsetPt + width;
+    const right = offsetPt + trimW;
     const topY = pageH - offsetPt;
-    const bottomY = pageH - (offsetPt + height);
+    const bottomY = pageH - (offsetPt + trimH);
     const markColor = isCmykPdf ? cmyk(1, 1, 1, 1) : rgb(0, 0, 0);
     const footerTextColor = isCmykPdf ? cmyk(0, 0, 0, 0.85) : rgb(80 / 255, 80 / 255, 80 / 255);
 
@@ -2658,7 +2677,7 @@ export async function exportToPrintPDF(
 
     const footerFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
     page.drawText(
-      `${safeFilename} | ${width}x${height}pt${hasBleed ? ` | ${bleedPt}pt Bleed` : ''} | ${result.profile} ${isCmykPdf ? 'CMYK' : 'RGB'} | Kreathief Print`,
+      `${safeFilename} | ${trimW}x${trimH}pt${effectiveDpi > 72 ? ` @ ${effectiveDpi} DPI` : ''}${hasBleed ? ` | ${bleedPt}pt Bleed` : ''} | ${result.profile} ${isCmykPdf ? 'CMYK' : 'RGB'} | Kreathief Print`,
       {
         x: left,
         y: 5,

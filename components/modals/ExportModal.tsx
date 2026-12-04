@@ -398,6 +398,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
           colorProfile,
           bleed,
           cropMarks,
+          targetDPI: Math.round(dpi * exportScale),
           isPro: autoUpscale,
           onResult: (res: PrintPDFExportResult) => {
             printResult = res;
@@ -456,6 +457,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     cancelExportRef.current = false;
     setCanCancel(true);
     let successCount = 0;
+    let cmykSuccessCount = 0;
+    let rgbFallbackCount = 0;
+    let lastFallbackReason: string | undefined;
     const failedArtboards: string[] = [];
 
     try {
@@ -491,7 +495,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
               false,
               `${safeFilename}_print`,
               ab.layers,
-              { colorProfile, bleed, cropMarks }
+              {
+                colorProfile,
+                bleed,
+                cropMarks,
+                targetDPI: dpi,
+                isPro: autoUpscale,
+                onResult: (res) => {
+                  if (res.colorSpace === 'DeviceCMYK') {
+                    cmykSuccessCount++;
+                  } else if (res.fallbackReason) {
+                    rgbFallbackCount++;
+                    lastFallbackReason = res.fallbackReason;
+                  }
+                },
+              }
             );
           } else {
             await onExport(
@@ -516,12 +534,25 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         }
       }
 
-      const message = isPrintMode
-        ? `${successCount} print-ready PDF${successCount !== 1 ? 's' : ''} exported!`
-        : `${successCount} artboard${successCount !== 1 ? 's' : ''} exported as ${format.toUpperCase()}!`;
+      let message = `${successCount} artboard${successCount !== 1 ? 's' : ''} exported as ${format.toUpperCase()}!`;
+      let toastType: 'success' | 'warning' = 'success';
+
+      if (isPrintMode && format === 'pdf') {
+        if (rgbFallbackCount > 0 && cmykSuccessCount === 0) {
+          message = `${successCount} print PDF${successCount !== 1 ? 's' : ''} exported in sRGB fallback${lastFallbackReason ? ` (${lastFallbackReason})` : ''}.`;
+          toastType = 'warning';
+        } else if (rgbFallbackCount > 0) {
+          message = `${cmykSuccessCount} CMYK and ${rgbFallbackCount} sRGB fallback print PDF(s) exported${lastFallbackReason ? ` (${lastFallbackReason})` : ''}.`;
+          toastType = 'warning';
+        } else if (cmykSuccessCount > 0) {
+          message = `${cmykSuccessCount} print-ready CMYK PDF${cmykSuccessCount !== 1 ? 's' : ''} (${colorProfile}) exported!`;
+        } else {
+          message = `${successCount} print PDF${successCount !== 1 ? 's' : ''} exported with sRGB profile.`;
+        }
+      }
 
       setExportStage(message);
-      addToast(message, 'success');
+      addToast(message, toastType);
 
       if (failedArtboards.length > 0) {
         addToast(`${failedArtboards.length} failed: ${failedArtboards.join(', ')}`, 'warning');

@@ -186,6 +186,40 @@ describe('api/export-cmyk LittleCMS2 ICC separation', () => {
     expect(intentsStr).toContain('CGATS TR 006');
   });
 
+  it('scales PDF TrimBox and BleedBox physically at 72 pt/in when dpi is 300', async () => {
+    const pngBuffer = await sharp({
+      create: {
+        width: 300,
+        height: 300,
+        channels: 4,
+        background: { r: 30, g: 120, b: 200, alpha: 1 },
+      },
+    })
+      .png()
+      .toBuffer();
+
+    const req = {
+      method: 'POST',
+      headers: {},
+      body: {
+        imageDataUrl: `data:image/png;base64,${pngBuffer.toString('base64')}`,
+        profile: 'FOGRA39',
+        output: 'pdf',
+        bleed: 9,
+        dpi: 300,
+      },
+    };
+    const res = createMockRes();
+
+    await handler(req, res);
+
+    expect(res.getStatus()).toBe(200);
+    const loadedDoc = await PDFDocument.load(res.getBody() as Buffer);
+    const page = loadedDoc.getPage(0);
+    expect(page.getTrimBox()).toEqual({ x: 9, y: 9, width: 72, height: 72 });
+    expect(page.getBleedBox()).toEqual({ x: 0, y: 0, width: 90, height: 90 });
+  });
+
   it('flattens transparent PNG regions onto paper white instead of black', async () => {
     const transparentPng = await sharp({
       create: {
