@@ -67,9 +67,13 @@ describe('api/logo-search distributed rate limiting', () => {
 
     expect(checkRateLimitAsync).toHaveBeenCalledWith('logo-search:user-1:203.0.113.5', 30, 60000);
     expect(res.status).toBe(200);
-    expect(fetchMock).toHaveBeenCalledWith('https://api.logo.dev/search?q=acme', {
-      headers: { Authorization: 'Bearer test-logo-secret' },
-    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.logo.dev/search?q=acme',
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer test-logo-secret' },
+        signal: expect.any(AbortSignal),
+      })
+    );
     expect(body).toEqual(upstreamPayload);
   });
 

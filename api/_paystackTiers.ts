@@ -3,7 +3,7 @@
  * Never trust raw client prices — map every checkout & webhook request through this catalog.
  */
 
-export type PaystackTierId = 'credit_pack' | 'pro_monthly' | 'pro_annual' | 'team_monthly';
+export type PaystackTierId = 'credit_pack' | 'pro_monthly' | 'pro_annual' | 'team_monthly' | 'team_annual';
 
 export interface PaystackTierConfig {
   id: PaystackTierId;
@@ -40,6 +40,13 @@ export const PAYSTACK_TIERS: Record<PaystackTierId, PaystackTierConfig> = {
     label: 'Team Studio Monthly',
     amountKobo: Number(process.env.PAYSTACK_TEAM_MONTHLY_AMOUNT || 7350000),
     credits: 2000,
+    targetPlan: 'team',
+  },
+  team_annual: {
+    id: 'team_annual',
+    label: 'Team Studio Annual',
+    amountKobo: Number(process.env.PAYSTACK_TEAM_ANNUAL_AMOUNT || 70200000),
+    credits: 24000,
     targetPlan: 'team',
   },
 };

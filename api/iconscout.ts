@@ -1,33 +1,20 @@
 import { log } from '../utils/log';
 import { cacheHeaders } from '../utils/cacheHeaders';
 import { requireAuth } from './_auth';
+import { fetchWithTimeout } from './_fetch';
+import { checkRateLimitAsync } from './_rateLimit';
 
 export const config = {
   runtime: 'edge',
 };
 
-const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 30;
-const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
-
-let lastCleanup = Date.now();
 
 export default async function handler(req: Request) {
   const origin = process.env.VITE_FRONTEND_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
   if (!origin) {
     return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500 });
-  }
-
-  const now = Date.now();
-
-  if (now - lastCleanup > CLEANUP_INTERVAL_MS) {
-    for (const [ip, state] of rateLimitMap.entries()) {
-      if (now > state.resetTime) {
-        rateLimitMap.delete(ip);
-      }
-    }
-    lastCleanup = now;
   }
 
   if (req.method === 'OPTIONS') {
@@ -54,25 +41,14 @@ export default async function handler(req: Request) {
   }
 
   const clientIp = req.headers.get('x-forwarded-for') || 'unknown';
-  const rateLimitState = rateLimitMap.get(clientIp);
-
-  if (rateLimitState) {
-    if (now > rateLimitState.resetTime) {
-      rateLimitMap.set(clientIp, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
-    } else {
-      if (rateLimitState.count >= MAX_REQUESTS_PER_WINDOW) {
-        return new Response(JSON.stringify({ error: 'Too many requests' }), {
-          status: 429,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': origin,
-          },
-        });
-      }
-      rateLimitState.count++;
-    }
-  } else {
-    rateLimitMap.set(clientIp, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
+  if (!(await checkRateLimitAsync(`iconscout:${clientIp}`, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
+    return new Response(JSON.stringify({ error: 'Too many requests' }), {
+      status: 429,
+      headers: {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': origin,
+      },
+    });
   }
 
   const clientId = process.env.ICONSCOUT_CLIENT_ID;
@@ -99,7 +75,7 @@ export default async function handler(req: Request) {
       const type = url.searchParams.get('product_type') || 'icon';
       const page = url.searchParams.get('page') || '1';
 
-      const response = await fetch(
+      const response = await fetchWithTimeout(
         `${BASE_URL}/search?query=${encodeURIComponent(query)}&product_type=${encodeURIComponent(type)}&page=${encodeURIComponent(page)}&per_page=20`,
         {
           headers: {
@@ -107,7 +83,8 @@ export default async function handler(req: Request) {
             'Client-Secret': secretKey,
             Accept: 'application/json',
           },
-        }
+        },
+        10_000
       );
 
       if (!response.ok) {
@@ -136,13 +113,17 @@ export default async function handler(req: Request) {
         });
       }
 
-      const response = await fetch(`${BASE_URL}/items/${encodeURIComponent(uuid)}`, {
-        headers: {
-          'Client-ID': clientId,
-          'Client-Secret': secretKey,
-          Accept: 'application/json',
+      const response = await fetchWithTimeout(
+        `${BASE_URL}/items/${encodeURIComponent(uuid)}`,
+        {
+          headers: {
+            'Client-ID': clientId,
+            'Client-Secret': secretKey,
+            Accept: 'application/json',
+          },
         },
-      });
+        10_000
+      );
 
       if (!response.ok) {
         throw new Error('IconScout details fetch failed');

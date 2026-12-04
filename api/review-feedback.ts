@@ -1,6 +1,7 @@
 import { corsHeaders, getOrigin, handleOptions } from './_cors';
 import { dispatchDesignerNotification } from './_notifications';
 import { checkRateLimitAsync } from './_rateLimit';
+import { fetchWithTimeout } from './_fetch';
 import { buildShortReviewUrl, isShareExpired, isValidShortSlug } from '../utils/reviewUtils';
 
 export const config = {
@@ -80,7 +81,7 @@ function mapApprovalRow(shareRow: any) {
 }
 
 async function fetchShareBySlug(admin: { url: string; serviceKey: string }, slug: string) {
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `${admin.url}/rest/v1/review_shares?slug=eq.${encodeURIComponent(slug)}&select=slug,project_id,project_name,notify_email,notify_webhook_url,version_hash,expires_at,approval_status,approved_by,approved_at,approved_version_hash,approval_note&limit=1`,
     {
       method: 'GET',
@@ -89,7 +90,8 @@ async function fetchShareBySlug(admin: { url: string; serviceKey: string }, slug
         Authorization: `Bearer ${admin.serviceKey}`,
         Accept: 'application/json',
       },
-    }
+    },
+    8_000
   );
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
@@ -113,25 +115,29 @@ async function recordReviewEvent(
   }
 ) {
   try {
-    await fetch(`${admin.url}/rest/v1/review_events`, {
-      method: 'POST',
-      headers: {
-        apikey: admin.serviceKey,
-        Authorization: `Bearer ${admin.serviceKey}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
+    await fetchWithTimeout(
+      `${admin.url}/rest/v1/review_events`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: admin.serviceKey,
+          Authorization: `Bearer ${admin.serviceKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({
+          share_slug: event.shareSlug || null,
+          project_id: event.projectId,
+          event_type: event.eventType,
+          actor_name: event.actorName,
+          version_hash: event.versionHash || null,
+          payload: event.payload,
+          email_sent: event.emailSent,
+          webhook_sent: event.webhookSent,
+        }),
       },
-      body: JSON.stringify({
-        share_slug: event.shareSlug || null,
-        project_id: event.projectId,
-        event_type: event.eventType,
-        actor_name: event.actorName,
-        version_hash: event.versionHash || null,
-        payload: event.payload,
-        email_sent: event.emailSent,
-        webhook_sent: event.webhookSent,
-      }),
-    });
+      8_000
+    );
   } catch {
     // Non-blocking audit log write
   }
@@ -185,14 +191,18 @@ export default async function handler(req: Request) {
       ? `share_slug=eq.${encodeURIComponent(slug)}`
       : `project_id=eq.${encodeURIComponent(projectId)}`;
 
-    const res = await fetch(`${admin.url}/rest/v1/review_comments?${filterQuery}&order=created_at.asc&select=*`, {
-      method: 'GET',
-      headers: {
-        apikey: admin.serviceKey,
-        Authorization: `Bearer ${admin.serviceKey}`,
-        Accept: 'application/json',
+    const res = await fetchWithTimeout(
+      `${admin.url}/rest/v1/review_comments?${filterQuery}&order=created_at.asc&select=*`,
+      {
+        method: 'GET',
+        headers: {
+          apikey: admin.serviceKey,
+          Authorization: `Bearer ${admin.serviceKey}`,
+          Accept: 'application/json',
+        },
       },
-    });
+      8_000
+    );
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
@@ -274,30 +284,34 @@ export default async function handler(req: Request) {
     const y = Number.isFinite(Number(body?.y)) ? Number(body.y) : 0;
     const pinNumber = Number.isFinite(Number(body?.pinNumber)) ? Math.max(1, Math.round(Number(body.pinNumber))) : 1;
 
-    const insertRes = await fetch(`${admin.url}/rest/v1/review_comments`, {
-      method: 'POST',
-      headers: {
-        apikey: admin.serviceKey,
-        Authorization: `Bearer ${admin.serviceKey}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=representation',
+    const insertRes = await fetchWithTimeout(
+      `${admin.url}/rest/v1/review_comments`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: admin.serviceKey,
+          Authorization: `Bearer ${admin.serviceKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+        },
+        body: JSON.stringify({
+          project_id: resolvedProjectId,
+          share_slug: shareSlug || null,
+          artboard_id: typeof body?.artboardId === 'string' ? body.artboardId : null,
+          pin_number: pinNumber,
+          x,
+          y,
+          layer_id: typeof body?.layerId === 'string' ? body.layerId : null,
+          author_name: authorName,
+          author_id: authorId,
+          author_avatar: typeof body?.authorAvatar === 'string' ? body.authorAvatar : null,
+          content,
+          resolved: false,
+          resolved_by_ai: false,
+        }),
       },
-      body: JSON.stringify({
-        project_id: resolvedProjectId,
-        share_slug: shareSlug || null,
-        artboard_id: typeof body?.artboardId === 'string' ? body.artboardId : null,
-        pin_number: pinNumber,
-        x,
-        y,
-        layer_id: typeof body?.layerId === 'string' ? body.layerId : null,
-        author_name: authorName,
-        author_id: authorId,
-        author_avatar: typeof body?.authorAvatar === 'string' ? body.authorAvatar : null,
-        content,
-        resolved: false,
-        resolved_by_ai: false,
-      }),
-    });
+      8_000
+    );
 
     if (!insertRes.ok) {
       const errText = await insertRes.text().catch(() => '');
@@ -352,20 +366,24 @@ export default async function handler(req: Request) {
       ? `id=eq.${encodeURIComponent(commentId)}&share_slug=eq.${encodeURIComponent(shareSlug)}`
       : `id=eq.${encodeURIComponent(commentId)}&project_id=eq.${encodeURIComponent(resolvedProjectId)}`;
 
-    const patchRes = await fetch(`${admin.url}/rest/v1/review_comments?${scopeQuery}`, {
-      method: 'PATCH',
-      headers: {
-        apikey: admin.serviceKey,
-        Authorization: `Bearer ${admin.serviceKey}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
+    const patchRes = await fetchWithTimeout(
+      `${admin.url}/rest/v1/review_comments?${scopeQuery}`,
+      {
+        method: 'PATCH',
+        headers: {
+          apikey: admin.serviceKey,
+          Authorization: `Bearer ${admin.serviceKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({
+          resolved: body?.resolved !== false,
+          resolved_by_ai: Boolean(body?.resolvedByAi),
+          updated_at: new Date().toISOString(),
+        }),
       },
-      body: JSON.stringify({
-        resolved: body?.resolved !== false,
-        resolved_by_ai: Boolean(body?.resolvedByAi),
-        updated_at: new Date().toISOString(),
-      }),
-    });
+      8_000
+    );
 
     if (!patchRes.ok) {
       const errText = await patchRes.text().catch(() => '');
@@ -396,23 +414,27 @@ export default async function handler(req: Request) {
     const nowIso = new Date().toISOString();
 
     if (shareSlug) {
-      const patchRes = await fetch(`${admin.url}/rest/v1/review_shares?slug=eq.${encodeURIComponent(shareSlug)}`, {
-        method: 'PATCH',
-        headers: {
-          apikey: admin.serviceKey,
-          Authorization: `Bearer ${admin.serviceKey}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=minimal',
+      const patchRes = await fetchWithTimeout(
+        `${admin.url}/rest/v1/review_shares?slug=eq.${encodeURIComponent(shareSlug)}`,
+        {
+          method: 'PATCH',
+          headers: {
+            apikey: admin.serviceKey,
+            Authorization: `Bearer ${admin.serviceKey}`,
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal',
+          },
+          body: JSON.stringify({
+            approval_status: decision,
+            approved_by: clientName,
+            approved_at: nowIso,
+            approved_version_hash: versionHash,
+            approval_note: note || null,
+            updated_at: nowIso,
+          }),
         },
-        body: JSON.stringify({
-          approval_status: decision,
-          approved_by: clientName,
-          approved_at: nowIso,
-          approved_version_hash: versionHash,
-          approval_note: note || null,
-          updated_at: nowIso,
-        }),
-      });
+        8_000
+      );
       if (!patchRes.ok) {
         const errText = await patchRes.text().catch(() => '');
         if (isMissingTableStatus(patchRes.status, errText)) {

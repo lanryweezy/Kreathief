@@ -2,18 +2,15 @@ import sharp from 'sharp';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
 import { requireAuth } from './_auth.js';
+import { checkRateLimitAsync } from './_rateLimit.js';
 import dns from 'dns';
 import http from 'http';
 import https from 'https';
 
 export const config = { runtime: 'nodejs' };
 
-const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 10;
-const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
-
-let lastCleanup = Date.now();
 
 // Schema validation for request body
 const ExportCmykSchema = z.object({
@@ -26,17 +23,6 @@ export default async function handler(req: any, res: any) {
     process.env.VITE_FRONTEND_URL ||
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : req.headers['origin'] || '*');
 
-  const now = Date.now();
-
-  // Periodic cleanup of expired rate limit entries to prevent memory leaks
-  if (now - lastCleanup > CLEANUP_INTERVAL_MS) {
-    for (const [ip, state] of rateLimitMap.entries()) {
-      if (now > state.resetTime) {
-        rateLimitMap.delete(ip);
-      }
-    }
-    lastCleanup = now;
-  }
   // CORS Headers
   res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -60,20 +46,10 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const clientIp = req.headers['x-forwarded-for'] || 'unknown';
-  const rateLimitState = rateLimitMap.get(clientIp);
-
-  if (rateLimitState) {
-    if (now > rateLimitState.resetTime) {
-      rateLimitMap.set(clientIp, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
-    } else {
-      if (rateLimitState.count >= MAX_REQUESTS_PER_WINDOW) {
-        return res.status(429).json({ error: 'Too many requests. Please try again later.' });
-      }
-      rateLimitState.count++;
-    }
-  } else {
-    rateLimitMap.set(clientIp, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
+  const forwardedFor = req.headers?.['x-forwarded-for'];
+  const clientIp = (Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor) || 'unknown';
+  if (!(await checkRateLimitAsync(`export-cmyk:${clientIp}`, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
+    return res.status(429).json({ error: 'Too many requests. Please try again later.' });
   }
 
   try {

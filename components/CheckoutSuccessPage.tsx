@@ -20,6 +20,7 @@ export const CheckoutSuccessPage: React.FC = () => {
     pro_monthly: 'Studio Pro (Monthly)',
     pro_annual: 'Studio Pro (Annual)',
     team_monthly: 'Team Studio (Monthly)',
+    team_annual: 'Team Studio (Annual)',
   };
   const tierLabel = tierLabelMap[tier] || 'Studio Upgrade';
 

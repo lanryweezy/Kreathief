@@ -98,20 +98,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(400).json({ error: 'Invalid payment amount' });
           }
 
-          if (tier.targetPlan) {
-            const subPatch: Record<string, unknown> = {
-              plan_id: tier.targetPlan,
-              status: 'active',
-            };
-            if (typeof session.customer === 'string' && session.customer) {
-              subPatch.stripe_customer_id = session.customer;
-            }
-            const { error: subErr } = await supabase.from('user_subscriptions').update(subPatch).eq('user_id', userId);
-            if (subErr) {
-              console.error('Stripe subscription update failed:', subErr);
-            }
-          }
-
           // Idempotency guard: claim this event id and credit atomically in one RPC.
           // Stripe retries deliveries, so the same event.id can arrive more than once;
           // a duplicate claim returns 'duplicate' and credits nothing.
@@ -152,6 +138,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           });
 
           if (result === 'credited') {
+            if (tier.targetPlan) {
+              const subPatch: Record<string, unknown> = {
+                plan_id: tier.targetPlan,
+                plan: tier.targetPlan,
+                status: 'active',
+              };
+              if (typeof session.customer === 'string' && session.customer) {
+                subPatch.stripe_customer_id = session.customer;
+              }
+              const { error: subErr } = await supabase
+                .from('user_subscriptions')
+                .update(subPatch)
+                .eq('user_id', userId);
+              if (subErr) {
+                console.error('Stripe subscription update failed:', subErr);
+              }
+            }
             console.log(`Successfully added ${tier.credits} credits (${tierType}) to user ${userId}`);
           } else {
             console.log(`Skipping duplicate Stripe event ${event.id} for user ${userId}`);
@@ -168,7 +171,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (metaUserId) {
           const { error: cancelErr } = await supabase
             .from('user_subscriptions')
-            .update({ plan_id: 'free', status: 'canceled' })
+            .update({ plan_id: 'free', plan: 'free', status: 'canceled' })
             .eq('user_id', metaUserId);
           if (cancelErr) {
             console.error('Stripe subscription cancellation update failed:', cancelErr);
@@ -176,11 +179,57 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         } else if (stripeCustomerId) {
           const { error: cancelErr } = await supabase
             .from('user_subscriptions')
-            .update({ plan_id: 'free', status: 'canceled' })
+            .update({ plan_id: 'free', plan: 'free', status: 'canceled' })
             .eq('stripe_customer_id', stripeCustomerId);
           if (cancelErr) {
             console.error('Stripe subscription cancellation update failed:', cancelErr);
           }
+        }
+        break;
+      }
+      case 'invoice.payment_failed': {
+        const invoice = event.data.object as Stripe.Invoice;
+        const stripeCustomerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
+        if (stripeCustomerId) {
+          const { error: pastDueErr } = await supabase
+            .from('user_subscriptions')
+            .update({ status: 'past_due' })
+            .eq('stripe_customer_id', stripeCustomerId);
+          if (pastDueErr) {
+            console.error('Stripe invoice.payment_failed update failed:', pastDueErr);
+          }
+          await recordWebhookAudit(supabase, {
+            provider: 'stripe',
+            eventId: event.id,
+            eventType: event.type,
+            referenceId: invoice.id,
+            status: pastDueErr ? 'failed' : 'received',
+            errorMessage: pastDueErr?.message || null,
+            payload: { stripeCustomerId, invoiceId: invoice.id },
+          });
+        }
+        break;
+      }
+      case 'charge.refunded': {
+        const charge = event.data.object as Stripe.Charge;
+        const stripeCustomerId = typeof charge.customer === 'string' ? charge.customer : charge.customer?.id;
+        if (charge.refunded === true && stripeCustomerId) {
+          const { error: refundErr } = await supabase
+            .from('user_subscriptions')
+            .update({ plan_id: 'free', plan: 'free', status: 'canceled' })
+            .eq('stripe_customer_id', stripeCustomerId);
+          if (refundErr) {
+            console.error('Stripe charge.refunded update failed:', refundErr);
+          }
+          await recordWebhookAudit(supabase, {
+            provider: 'stripe',
+            eventId: event.id,
+            eventType: event.type,
+            referenceId: charge.id,
+            status: refundErr ? 'failed' : 'received',
+            errorMessage: refundErr?.message || null,
+            payload: { stripeCustomerId, chargeId: charge.id, amountRefunded: charge.amount_refunded },
+          });
         }
         break;
       }

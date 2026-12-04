@@ -1,6 +1,7 @@
 import { noStoreHeaders } from '../utils/cacheHeaders.js';
 import { requireAuth } from './_auth.js';
 import { checkAndDeductCredits, getEndpointCreditCost } from './_credits.js';
+import { fetchWithTimeout } from './_fetch.js';
 import { checkRateLimitAsync } from './_rateLimit.js';
 
 export const config = {
@@ -8,12 +9,8 @@ export const config = {
   maxDuration: 60,
 };
 
-const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 20;
-const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
-
-let lastCleanup = Date.now();
 
 function applyHeaders(res: any, headers: Record<string, string>) {
   for (const [k, v] of Object.entries(headers)) {
@@ -25,16 +22,6 @@ export default async function handler(req: any, res: any) {
   const origin = process.env.VITE_FRONTEND_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
   if (!origin) {
     return res.status(500).json({ error: 'Server misconfigured' });
-  }
-
-  const now = Date.now();
-  if (now - lastCleanup > CLEANUP_INTERVAL_MS) {
-    for (const [ip, state] of rateLimitMap.entries()) {
-      if (now > state.resetTime) {
-        rateLimitMap.delete(ip);
-      }
-    }
-    lastCleanup = now;
   }
 
   res.setHeader('Access-Control-Allow-Origin', origin);
@@ -121,14 +108,18 @@ export default async function handler(req: any, res: any) {
         }
       }
 
-      const submitRes = await fetch(`https://queue.fal.run/${queueModel}`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Key ${apiKey}`,
-          'Content-Type': 'application/json',
+      const submitRes = await fetchWithTimeout(
+        `https://queue.fal.run/${queueModel}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Key ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(safeQueueBody),
         },
-        body: JSON.stringify(safeQueueBody),
-      });
+        20_000
+      );
 
       const submitData = await submitRes.json().catch(() => ({}));
       applyHeaders(res, {
@@ -147,10 +138,14 @@ export default async function handler(req: any, res: any) {
         ? `https://queue.fal.run/${queueModel}/requests/${requestId}/status`
         : `https://queue.fal.run/${queueModel}/requests/${requestId}`;
 
-    const pollRes = await fetch(queueUrl, {
-      method: 'GET',
-      headers: { Authorization: `Key ${apiKey}`, Accept: 'application/json' },
-    });
+    const pollRes = await fetchWithTimeout(
+      queueUrl,
+      {
+        method: 'GET',
+        headers: { Authorization: `Key ${apiKey}`, Accept: 'application/json' },
+      },
+      15_000
+    );
     const pollData = await pollRes.json().catch(() => ({}));
     applyHeaders(res, noStoreHeaders());
     return res.status(pollRes.ok ? 200 : pollRes.status).json(pollData);

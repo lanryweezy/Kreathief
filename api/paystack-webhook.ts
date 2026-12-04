@@ -18,6 +18,40 @@ function getSupabase() {
   return createClient(url, key);
 }
 
+async function updatePaystackSubscriptionStatus(
+  supabase: any,
+  data: Record<string, any>,
+  patch: Record<string, unknown>,
+  eventType: string
+) {
+  const customerCode = data?.customer?.customer_code;
+  const userId = data?.metadata?.userId;
+  const refId = String(data?.id ?? data?.subscription_code ?? data?.reference ?? eventType);
+  const query = customerCode
+    ? supabase.from('user_subscriptions').update(patch).eq('paystack_customer_id', customerCode)
+    : userId
+      ? supabase.from('user_subscriptions').update(patch).eq('user_id', userId)
+      : null;
+  if (!query) {
+    return;
+  }
+
+  const { error: updateErr } = await query;
+  if (updateErr) {
+    console.error(`Paystack ${eventType} subscription update failed:`, updateErr);
+  }
+  await recordWebhookAudit(supabase, {
+    provider: 'paystack',
+    eventId: `${eventType}:${refId}`,
+    eventType,
+    referenceId: refId,
+    userId: userId || null,
+    status: updateErr ? 'failed' : 'received',
+    errorMessage: updateErr?.message || null,
+    payload: { customerCode, subscriptionCode: data?.subscription_code },
+  });
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -132,6 +166,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
         }
       }
+    } else if (event.event === 'subscription.disable') {
+      await updatePaystackSubscriptionStatus(
+        supabase,
+        event.data || {},
+        { plan_id: 'free', plan: 'free', status: 'canceled' },
+        'subscription.disable'
+      );
+    } else if (event.event === 'invoice.payment_failed') {
+      await updatePaystackSubscriptionStatus(
+        supabase,
+        event.data || {},
+        { status: 'past_due' },
+        'invoice.payment_failed'
+      );
     }
 
     return res.status(200).json({ received: true });

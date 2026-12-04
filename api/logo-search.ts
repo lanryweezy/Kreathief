@@ -1,5 +1,6 @@
 import { log } from '../utils/log';
 import { requireAuth } from './_auth';
+import { fetchWithTimeout } from './_fetch';
 import { checkRateLimitAsync } from './_rateLimit';
 
 export const config = {
@@ -77,11 +78,15 @@ export default async function handler(req: Request) {
   }
 
   try {
-    const response = await fetch(`https://api.logo.dev/search?q=${encodeURIComponent(query)}`, {
-      headers: {
-        Authorization: `Bearer ${secretKey}`,
+    const response = await fetchWithTimeout(
+      `https://api.logo.dev/search?q=${encodeURIComponent(query)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+        },
       },
-    });
+      10_000
+    );
 
     if (!response.ok) {
       log.warn('[api/logo-search] Logo.dev upstream error', { status: response.status });

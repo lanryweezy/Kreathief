@@ -2,19 +2,15 @@ import { log } from '../utils/log';
 import { cacheHeaders, noStoreHeaders } from '../utils/cacheHeaders';
 import { requireAuth } from './_auth';
 import { checkAndDeductCredits } from './_credits';
+import { fetchWithTimeout } from './_fetch';
 import { checkRateLimitAsync } from './_rateLimit';
 
 export const config = {
   runtime: 'edge',
 };
 
-const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 30;
-
-const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
-
-let lastCleanup = Date.now();
 
 export default async function handler(req: Request) {
   // Properly secure CORS: Require VITE_FRONTEND_URL in production, fallback to VERCEL_URL. Never echo origin header blindly.
@@ -22,18 +18,6 @@ export default async function handler(req: Request) {
 
   if (!origin) {
     return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500 });
-  }
-
-  const now = Date.now();
-
-  // Periodic cleanup of expired rate limit entries to prevent memory leaks
-  if (now - lastCleanup > CLEANUP_INTERVAL_MS) {
-    for (const [ip, state] of rateLimitMap.entries()) {
-      if (now > state.resetTime) {
-        rateLimitMap.delete(ip);
-      }
-    }
-    lastCleanup = now;
   }
 
   if (req.method === 'OPTIONS') {
@@ -118,21 +102,25 @@ export default async function handler(req: Request) {
         });
       }
 
-      const response = await fetch(`${BASE_URL}/predictions`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Token ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          version: 'a3d6ea1a94e8e4b3b9c375ba2f32c8e21a7b3d2f4e5a6b7c8d9e0f1a2b3c4d5', // Real-ESRGAN v3
-          input: {
-            image,
-            scale: safeScale,
-            face_enhance: !!face_enhance,
+      const response = await fetchWithTimeout(
+        `${BASE_URL}/predictions`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Token ${apiKey}`,
+            'Content-Type': 'application/json',
           },
-        }),
-      });
+          body: JSON.stringify({
+            version: 'a3d6ea1a94e8e4b3b9c375ba2f32c8e21a7b3d2f4e5a6b7c8d9e0f1a2b3c4d5', // Real-ESRGAN v3
+            input: {
+              image,
+              scale: safeScale,
+              face_enhance: !!face_enhance,
+            },
+          }),
+        },
+        20_000
+      );
 
       if (!response.ok) {
         throw new Error('Replicate Start failed');
@@ -160,12 +148,16 @@ export default async function handler(req: Request) {
         });
       }
 
-      const response = await fetch(`${BASE_URL}/predictions/${encodeURIComponent(id)}`, {
-        headers: {
-          Authorization: `Token ${apiKey}`,
-          Accept: 'application/json',
+      const response = await fetchWithTimeout(
+        `${BASE_URL}/predictions/${encodeURIComponent(id)}`,
+        {
+          headers: {
+            Authorization: `Token ${apiKey}`,
+            Accept: 'application/json',
+          },
         },
-      });
+        20_000
+      );
 
       if (!response.ok) {
         throw new Error('Replicate poll fetch failed');

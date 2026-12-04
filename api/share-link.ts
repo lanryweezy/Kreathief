@@ -1,5 +1,6 @@
 import { requireAuth } from './_auth';
 import { corsHeaders, getOrigin, handleOptions } from './_cors';
+import { fetchWithTimeout } from './_fetch';
 import { checkRateLimitAsync } from './_rateLimit';
 import {
   buildShortReviewUrl,
@@ -71,14 +72,18 @@ function jsonResponse(payload: unknown, status: number, origin: string): Respons
 }
 
 async function fetchShareRow(admin: { url: string; serviceKey: string }, slug: string) {
-  const res = await fetch(`${admin.url}/rest/v1/review_shares?slug=eq.${encodeURIComponent(slug)}&select=*&limit=1`, {
-    method: 'GET',
-    headers: {
-      apikey: admin.serviceKey,
-      Authorization: `Bearer ${admin.serviceKey}`,
-      Accept: 'application/json',
+  const res = await fetchWithTimeout(
+    `${admin.url}/rest/v1/review_shares?slug=eq.${encodeURIComponent(slug)}&select=*&limit=1`,
+    {
+      method: 'GET',
+      headers: {
+        apikey: admin.serviceKey,
+        Authorization: `Bearer ${admin.serviceKey}`,
+        Accept: 'application/json',
+      },
     },
-  });
+    8_000
+  );
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
     return { row: null, status: res.status, errText };
@@ -89,16 +94,20 @@ async function fetchShareRow(admin: { url: string; serviceKey: string }, slug: s
 
 async function incrementShareViews(admin: { url: string; serviceKey: string }, slug: string, currentCount: number) {
   try {
-    await fetch(`${admin.url}/rest/v1/review_shares?slug=eq.${encodeURIComponent(slug)}`, {
-      method: 'PATCH',
-      headers: {
-        apikey: admin.serviceKey,
-        Authorization: `Bearer ${admin.serviceKey}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
+    await fetchWithTimeout(
+      `${admin.url}/rest/v1/review_shares?slug=eq.${encodeURIComponent(slug)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          apikey: admin.serviceKey,
+          Authorization: `Bearer ${admin.serviceKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({ view_count: Math.max(0, Number(currentCount || 0)) + 1 }),
       },
-      body: JSON.stringify({ view_count: Math.max(0, Number(currentCount || 0)) + 1 }),
-    });
+      8_000
+    );
   } catch {
     // Non-critical view counter update
   }
@@ -341,29 +350,33 @@ export default async function handler(req: Request) {
       : await computeProjectVersionHash(state);
 
   const slug = generateShortSlug(8);
-  const insertRes = await fetch(`${admin.url}/rest/v1/review_shares`, {
-    method: 'POST',
-    headers: {
-      apikey: admin.serviceKey,
-      Authorization: `Bearer ${admin.serviceKey}`,
-      'Content-Type': 'application/json',
-      Prefer: 'return=representation',
+  const insertRes = await fetchWithTimeout(
+    `${admin.url}/rest/v1/review_shares`,
+    {
+      method: 'POST',
+      headers: {
+        apikey: admin.serviceKey,
+        Authorization: `Bearer ${admin.serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: JSON.stringify({
+        slug,
+        project_id: projectId,
+        project_name: projectName,
+        owner_user_id: authUser?.id || null,
+        owner_email: authUser?.email || null,
+        notify_email: notifyEmail,
+        notify_webhook_url: normalizedWebhookUrl,
+        mode,
+        snapshot_json: state,
+        version_hash: versionHash,
+        password_hash: passwordHash,
+        expires_at: expiresAt,
+      }),
     },
-    body: JSON.stringify({
-      slug,
-      project_id: projectId,
-      project_name: projectName,
-      owner_user_id: authUser?.id || null,
-      owner_email: authUser?.email || null,
-      notify_email: notifyEmail,
-      notify_webhook_url: normalizedWebhookUrl,
-      mode,
-      snapshot_json: state,
-      version_hash: versionHash,
-      password_hash: passwordHash,
-      expires_at: expiresAt,
-    }),
-  });
+    8_000
+  );
 
   if (!insertRes.ok) {
     const errText = await insertRes.text().catch(() => '');
