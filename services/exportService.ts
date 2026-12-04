@@ -213,8 +213,30 @@ async function tryLocalWasmSoftProofPng(
     try {
       const img = await new Promise<HTMLImageElement>((resolve, reject) => {
         const imageEl = new Image();
-        imageEl.onload = () => resolve(imageEl);
-        imageEl.onerror = () => reject(new Error('Failed to decode PNG for offline soft-proofing'));
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          reject(new Error('Timed out decoding PNG for offline soft-proofing'));
+        }, 5_000);
+        imageEl.onload = () => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          clearTimeout(timer);
+          resolve(imageEl);
+        };
+        imageEl.onerror = () => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error('Failed to decode PNG for offline soft-proofing'));
+        };
         imageEl.src = url;
       });
 

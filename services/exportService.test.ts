@@ -488,6 +488,17 @@ async function runPrintPdfWithCapturedBlob<T>(
     clip: vi.fn(),
     createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
     createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+    getImageData: vi.fn((_x: number, _y: number, w: number, h: number) => ({
+      width: w,
+      height: h,
+      data: new Uint8ClampedArray(w * h * 4).fill(180),
+    })),
+    createImageData: vi.fn((w: number, h: number) => ({
+      width: w,
+      height: h,
+      data: new Uint8ClampedArray(w * h * 4),
+    })),
+    putImageData: vi.fn(),
   };
   const fakeCanvas = {
     width: 100,
@@ -775,6 +786,76 @@ describe('exportToPrintPDF server CMYK separation', () => {
     const [, init] = vi.mocked(authFetch).mock.calls[0];
     const parsedBody = JSON.parse(String(init?.body));
     expect(parsedBody.imageDataUrl).toMatch(/^data:image\/jpeg;base64,/);
+  });
+
+  it('uses local LittleCMS2 WASM gamut proofing fallback when server CMYK fails offline and cached ICC exists', async () => {
+    vi.mocked(authFetch).mockRejectedValueOnce(new Error('Network offline'));
+
+    const { colorManagement } = await import('./colorManagement');
+    const loadSpy = vi.spyOn(colorManagement, 'loadCachedProfileOnly').mockResolvedValueOnce(true);
+    const inkSpy = vi.spyOn(colorManagement, 'estimateImageInkCoverage').mockReturnValueOnce({
+      maxTac: 242,
+      avgInk: { c: 15, m: 40, y: 55, k: 12 },
+      overLimitPct: 0,
+      tacLimit: 300,
+      profileName: 'FOGRA39',
+      engine: 'lcms2-wasm',
+    });
+    const proofSpy = vi
+      .spyOn(colorManagement, 'softProofImageData')
+      .mockImplementationOnce((rgba) => new Uint8ClampedArray(rgba));
+
+    const origImage = globalThis.Image;
+    class MockImage {
+      public naturalWidth = 2;
+      public naturalHeight = 2;
+      public width = 2;
+      public height = 2;
+      public onload: (() => void) | null = null;
+      public onerror: (() => void) | null = null;
+      private _src = '';
+      public get src() {
+        return this._src;
+      }
+      public set src(value: string) {
+        this._src = value;
+        queueMicrotask(() => {
+          this.onload?.();
+        });
+      }
+    }
+    (globalThis as any).Image = MockImage;
+
+    try {
+      const { blob: pdfBlob, result } = await runPrintPdfWithCapturedBlob(() =>
+        exportToPrintPDF(100, 100, TEST_PRINT_LAYERS, 'flyer-offline-softproof', {
+          colorProfile: 'FOGRA39',
+        })
+      );
+
+      expect(result).toEqual({
+        colorSpace: 'DeviceRGB',
+        profile: 'FOGRA39',
+        engine: 'lcms2-wasm-softproof',
+        maxTac: 242,
+        avgInk: { c: 15, m: 40, y: 55, k: 12 },
+        dpi: 72,
+        trimSizePt: { width: 100, height: 100 },
+        fallbackReason: 'server CMYK service unavailable',
+      });
+      expect(loadSpy).toHaveBeenCalledWith('FOGRA39');
+      expect(inkSpy).toHaveBeenCalledTimes(1);
+      expect(proofSpy).toHaveBeenCalledTimes(1);
+
+      const loadedDoc = await PDFDocument.load(await pdfBlob.arrayBuffer());
+      expect(loadedDoc.getSubject()).toContain('Engine:LittleCMS2-SoftProof');
+      expect(loadedDoc.getSubject()).toContain('ColorProfile:FOGRA39');
+    } finally {
+      (globalThis as any).Image = origImage;
+      loadSpy.mockRestore();
+      inkSpy.mockRestore();
+      proofSpy.mockRestore();
+    }
   });
 });
 

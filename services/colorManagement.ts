@@ -33,6 +33,7 @@ export const DEFAULT_SOFT_PROOF_COLOR_MATRIX =
 
 const ICC_CACHE_STORAGE_NAME = 'kreathief-icc-v1';
 const MAX_GAMUT_CACHE_SIZE = 4096;
+export const WASM_BATCH_MAX_PIXELS = 65_536;
 
 export interface ColorEngineStatus {
   engine: 'lcms2-wasm' | 'math-fallback';
@@ -740,6 +741,7 @@ export class ColorManagementService {
 
   /**
    * Batch soft-proofs an RGBA ImageData buffer through LittleCMS2 while preserving alpha bytes verbatim.
+   * Processes in fixed-size WASM strips to bound Emscripten heap usage on high-resolution print canvases.
    */
   public softProofImageData(rgbaData: Uint8ClampedArray, width: number, height: number): Uint8ClampedArray {
     const pixelCount = Math.min(Math.max(0, Math.floor(width * height)), Math.floor(rgbaData.length / 4));
@@ -749,30 +751,38 @@ export class ColorManagementService {
       return result;
     }
 
-    const rgbIn = new Uint8Array(pixelCount * 3);
-    for (let p = 0; p < pixelCount; p++) {
-      const srcIdx = p * 4;
-      const dstIdx = p * 3;
-      rgbIn[dstIdx] = rgbaData[srcIdx];
-      rgbIn[dstIdx + 1] = rgbaData[srcIdx + 1];
-      rgbIn[dstIdx + 2] = rgbaData[srcIdx + 2];
-    }
+    const chunkCap = Math.min(pixelCount, WASM_BATCH_MAX_PIXELS);
+    const rgbChunk = new Uint8Array(chunkCap * 3);
 
-    const rgbOut = this.lcms.cmsDoTransform(this.proofingTransform, rgbIn, pixelCount);
-    for (let p = 0; p < pixelCount; p++) {
-      const rgbaIdx = p * 4;
-      const rgbIdx = p * 3;
-      result[rgbaIdx] = rgbOut[rgbIdx];
-      result[rgbaIdx + 1] = rgbOut[rgbIdx + 1];
-      result[rgbaIdx + 2] = rgbOut[rgbIdx + 2];
-      result[rgbaIdx + 3] = rgbaData[rgbaIdx + 3];
+    for (let offset = 0; offset < pixelCount; offset += chunkCap) {
+      const chunkLen = Math.min(chunkCap, pixelCount - offset);
+      const baseRgba = offset * 4;
+      for (let p = 0; p < chunkLen; p++) {
+        const srcIdx = baseRgba + p * 4;
+        const dstIdx = p * 3;
+        rgbChunk[dstIdx] = rgbaData[srcIdx];
+        rgbChunk[dstIdx + 1] = rgbaData[srcIdx + 1];
+        rgbChunk[dstIdx + 2] = rgbaData[srcIdx + 2];
+      }
+
+      const inSlice = chunkLen === chunkCap ? rgbChunk : rgbChunk.subarray(0, chunkLen * 3);
+      const rgbOut = this.lcms.cmsDoTransform(this.proofingTransform, inSlice, chunkLen);
+
+      for (let p = 0; p < chunkLen; p++) {
+        const rgbaIdx = baseRgba + p * 4;
+        const rgbIdx = p * 3;
+        result[rgbaIdx] = rgbOut[rgbIdx];
+        result[rgbaIdx + 1] = rgbOut[rgbIdx + 1];
+        result[rgbaIdx + 2] = rgbOut[rgbIdx + 2];
+        result[rgbaIdx + 3] = rgbaData[rgbaIdx + 3];
+      }
     }
 
     return result;
   }
 
   /**
-   * Batch transforms packed RGB triplets (0..255) to packed CMYK bytes (0..255) in one WASM call.
+   * Batch transforms packed RGB triplets (0..255) to packed CMYK bytes (0..255) in chunked WASM calls.
    */
   public transformRgbBatchToCmyk(rgbBytes: Uint8Array, pixelCount: number): Uint8Array {
     const count = Math.min(Math.max(0, Math.floor(pixelCount)), Math.floor(rgbBytes.length / 3));
@@ -781,8 +791,19 @@ export class ColorManagementService {
     }
 
     if (this.lcms && this.rgbToCmykTransform && this.activeCmykProfile) {
-      const out = this.lcms.cmsDoTransform(this.rgbToCmykTransform, rgbBytes.subarray(0, count * 3), count);
-      return out instanceof Uint8Array ? out : new Uint8Array(out);
+      if (count <= WASM_BATCH_MAX_PIXELS) {
+        const out = this.lcms.cmsDoTransform(this.rgbToCmykTransform, rgbBytes.subarray(0, count * 3), count);
+        return out instanceof Uint8Array ? out : new Uint8Array(out);
+      }
+
+      const outAll = new Uint8Array(count * 4);
+      for (let offset = 0; offset < count; offset += WASM_BATCH_MAX_PIXELS) {
+        const chunkLen = Math.min(WASM_BATCH_MAX_PIXELS, count - offset);
+        const chunkIn = rgbBytes.subarray(offset * 3, (offset + chunkLen) * 3);
+        const chunkOut = this.lcms.cmsDoTransform(this.rgbToCmykTransform, chunkIn, chunkLen);
+        outAll.set(chunkOut, offset * 4);
+      }
+      return outAll;
     }
 
     const fallback = new Uint8Array(count * 4);
@@ -800,7 +821,7 @@ export class ColorManagementService {
 
   /**
    * Computes max TAC%, average per-channel ink%, and % of non-transparent pixels exceeding the press ink limit.
-   * Semi-transparent pixels are composited onto paper white before separation.
+   * Semi-transparent pixels are composited onto paper white before separation and streamed in fixed-size chunks.
    */
   public estimateImageInkCoverage(rgbaData: Uint8ClampedArray, width: number, height: number): ImageInkCoverageReport {
     const pixelCount = Math.min(Math.max(0, Math.floor(width * height)), Math.floor(rgbaData.length / 4));
@@ -813,35 +834,11 @@ export class ColorManagementService {
       return { maxTac: 0, avgInk: { c: 0, m: 0, y: 0, k: 0 }, overLimitPct: 0, tacLimit, profileName, engine };
     }
 
-    const rgbScratch = new Uint8Array(pixelCount * 3);
-    let opaqueCount = 0;
-    for (let p = 0; p < pixelCount; p++) {
-      const s = p * 4;
-      const alpha = rgbaData[s + 3];
-      if (alpha === 0) {
-        continue;
-      }
-      const d = opaqueCount * 3;
-      if (alpha === 255) {
-        rgbScratch[d] = rgbaData[s];
-        rgbScratch[d + 1] = rgbaData[s + 1];
-        rgbScratch[d + 2] = rgbaData[s + 2];
-      } else {
-        const invA = 1 - alpha / 255;
-        const aNorm = alpha / 255;
-        rgbScratch[d] = Math.round(rgbaData[s] * aNorm + 255 * invA);
-        rgbScratch[d + 1] = Math.round(rgbaData[s + 1] * aNorm + 255 * invA);
-        rgbScratch[d + 2] = Math.round(rgbaData[s + 2] * aNorm + 255 * invA);
-      }
-      opaqueCount++;
-    }
-
-    if (opaqueCount === 0) {
-      return { maxTac: 0, avgInk: { c: 0, m: 0, y: 0, k: 0 }, overLimitPct: 0, tacLimit, profileName, engine };
-    }
-
-    const cmykBytes = this.transformRgbBatchToCmyk(rgbScratch.subarray(0, opaqueCount * 3), opaqueCount);
+    const chunkCap = Math.min(pixelCount, WASM_BATCH_MAX_PIXELS);
+    const rgbChunk = new Uint8Array(chunkCap * 3);
     const tacByteThreshold = (tacLimit / 100) * 255;
+    let opaqueCount = 0;
+    let chunkOpaque = 0;
     let maxSum = 0;
     let sumC = 0;
     let sumM = 0;
@@ -849,23 +846,62 @@ export class ColorManagementService {
     let sumK = 0;
     let overLimitCount = 0;
 
-    for (let p = 0; p < opaqueCount; p++) {
-      const o = p * 4;
-      const c = cmykBytes[o];
-      const m = cmykBytes[o + 1];
-      const y = cmykBytes[o + 2];
-      const k = cmykBytes[o + 3];
-      sumC += c;
-      sumM += m;
-      sumY += y;
-      sumK += k;
-      const sum = c + m + y + k;
-      if (sum > maxSum) {
-        maxSum = sum;
+    const flushChunk = () => {
+      if (chunkOpaque === 0) {
+        return;
       }
-      if (sum > tacByteThreshold) {
-        overLimitCount++;
+      const inSlice = chunkOpaque === chunkCap ? rgbChunk : rgbChunk.subarray(0, chunkOpaque * 3);
+      const cmykBytes = this.transformRgbBatchToCmyk(inSlice, chunkOpaque);
+      for (let q = 0; q < chunkOpaque; q++) {
+        const o = q * 4;
+        const c = cmykBytes[o];
+        const m = cmykBytes[o + 1];
+        const y = cmykBytes[o + 2];
+        const k = cmykBytes[o + 3];
+        sumC += c;
+        sumM += m;
+        sumY += y;
+        sumK += k;
+        const sum = c + m + y + k;
+        if (sum > maxSum) {
+          maxSum = sum;
+        }
+        if (sum > tacByteThreshold) {
+          overLimitCount++;
+        }
       }
+      chunkOpaque = 0;
+    };
+
+    for (let p = 0; p < pixelCount; p++) {
+      const s = p * 4;
+      const alpha = rgbaData[s + 3];
+      if (alpha === 0) {
+        continue;
+      }
+      const d = chunkOpaque * 3;
+      if (alpha === 255) {
+        rgbChunk[d] = rgbaData[s];
+        rgbChunk[d + 1] = rgbaData[s + 1];
+        rgbChunk[d + 2] = rgbaData[s + 2];
+      } else {
+        const invA = 1 - alpha / 255;
+        const aNorm = alpha / 255;
+        rgbChunk[d] = Math.round(rgbaData[s] * aNorm + 255 * invA);
+        rgbChunk[d + 1] = Math.round(rgbaData[s + 1] * aNorm + 255 * invA);
+        rgbChunk[d + 2] = Math.round(rgbaData[s + 2] * aNorm + 255 * invA);
+      }
+      opaqueCount++;
+      chunkOpaque++;
+      if (chunkOpaque === chunkCap) {
+        flushChunk();
+      }
+    }
+
+    flushChunk();
+
+    if (opaqueCount === 0) {
+      return { maxTac: 0, avgInk: { c: 0, m: 0, y: 0, k: 0 }, overLimitPct: 0, tacLimit, profileName, engine };
     }
 
     const denom = opaqueCount * 255;

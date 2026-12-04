@@ -16,7 +16,8 @@ const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 10;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_RESPONSE_BYTES = 4_100_000;
-const CMYK_JPEG_QUALITY_LADDER = [96, 90, 84] as const;
+const MAX_PDF_RESPONSE_BYTES = 4_350_000;
+const CMYK_JPEG_QUALITY_LADDER = [96, 90, 84, 76] as const;
 
 export type CmykProfileId = 'FOGRA39' | 'SWOP' | 'GRACoL' | 'cmyk';
 
@@ -367,6 +368,11 @@ export default async function handler(req: any, res: any) {
     if (!cmykJpegBuffer) {
       return res.status(500).json({ error: 'CMYK conversion failed' });
     }
+    if (cmykJpegBuffer.length > MAX_RESPONSE_BYTES) {
+      return res.status(413).json({
+        error: 'Separated CMYK output exceeds 4.1 MB serverless response limit; reduce DPI or dimensions.',
+      });
+    }
 
     const { data: tacSample } = await sharp(cmykJpegBuffer)
       .resize(256, 256, { fit: 'inside', withoutEnlargement: true })
@@ -467,6 +473,12 @@ export default async function handler(req: any, res: any) {
     // 4. Serialize PDF to bytes
     const pdfBytes = await pdfDoc.save();
     const pdfBuffer = Buffer.from(pdfBytes);
+
+    if (pdfBuffer.length > MAX_PDF_RESPONSE_BYTES) {
+      return res.status(413).json({
+        error: 'Print PDF exceeds serverless response limit; reduce DPI or dimensions.',
+      });
+    }
 
     // Send back the PDF as a binary response
     res.setHeader('Content-Type', 'application/pdf');

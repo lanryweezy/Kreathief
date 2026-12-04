@@ -7,6 +7,7 @@ import {
   ColorManagementService,
   DEFAULT_SOFT_PROOF_COLOR_MATRIX,
   STANDARD_ICC_PROFILES,
+  WASM_BATCH_MAX_PIXELS,
   type StandardCmykProfileId,
 } from './colorManagement';
 import { auditArtboardCmykGamut, buildCmykSafeLayerPatches } from '../utils/cmykSoftProof';
@@ -539,6 +540,86 @@ describe('ColorManagementService LittleCMS2 WASM engine', () => {
       expect(Math.abs(report.avgInk.y - single.y)).toBeLessThanOrEqual(2);
       expect(Math.abs(report.avgInk.k - single.k)).toBeLessThanOrEqual(2);
       expect(report.maxTac).toBeLessThanOrEqual(305);
+    } finally {
+      svc.dispose();
+    }
+  });
+
+  it('chunks buffers larger than WASM_BATCH_MAX_PIXELS across strip boundaries consistently', async () => {
+    const svc = new ColorManagementService();
+    try {
+      await svc.setCmykProfileFromBytes('FOGRA39', readIccBytes('FOGRA39'));
+
+      const width = 700;
+      const height = 100;
+      const totalPixels = width * height;
+      expect(totalPixels).toBeGreaterThan(WASM_BATCH_MAX_PIXELS);
+
+      const rgba = new Uint8ClampedArray(totalPixels * 4);
+      const rgb = new Uint8Array(totalPixels * 3);
+      const boundarySamples: Array<{ idx: number; r: number; g: number; b: number; a: number }> = [
+        { idx: 0, r: 220, g: 40, b: 60, a: 255 },
+        { idx: WASM_BATCH_MAX_PIXELS - 1, r: 15, g: 185, b: 95, a: 200 },
+        { idx: WASM_BATCH_MAX_PIXELS, r: 30, g: 120, b: 225, a: 128 },
+        { idx: totalPixels - 1, r: 245, g: 210, b: 35, a: 250 },
+      ];
+
+      for (let p = 0; p < totalPixels; p++) {
+        rgba[p * 4] = 40;
+        rgba[p * 4 + 1] = 80;
+        rgba[p * 4 + 2] = 160;
+        rgba[p * 4 + 3] = 255;
+        rgb[p * 3] = 40;
+        rgb[p * 3 + 1] = 80;
+        rgb[p * 3 + 2] = 160;
+      }
+
+      // Mark one fully transparent pixel across the boundary to confirm it is ignored in coverage
+      rgba[10 * 4 + 3] = 0;
+
+      for (const s of boundarySamples) {
+        rgba[s.idx * 4] = s.r;
+        rgba[s.idx * 4 + 1] = s.g;
+        rgba[s.idx * 4 + 2] = s.b;
+        rgba[s.idx * 4 + 3] = s.a;
+        rgb[s.idx * 3] = s.r;
+        rgb[s.idx * 3 + 1] = s.g;
+        rgb[s.idx * 3 + 2] = s.b;
+      }
+
+      const proofed = svc.softProofImageData(rgba, width, height);
+      expect(proofed.length).toBe(rgba.length);
+      expect(proofed[10 * 4 + 3]).toBe(0);
+
+      const batchCmyk = svc.transformRgbBatchToCmyk(rgb, totalPixels);
+      expect(batchCmyk.length).toBe(totalPixels * 4);
+
+      for (const s of boundarySamples) {
+        const expectedProof = svc.softProofRgb(s.r, s.g, s.b);
+        expect(proofed[s.idx * 4]).toBe(expectedProof.r);
+        expect(proofed[s.idx * 4 + 1]).toBe(expectedProof.g);
+        expect(proofed[s.idx * 4 + 2]).toBe(expectedProof.b);
+        expect(proofed[s.idx * 4 + 3]).toBe(s.a);
+
+        const expectedCmyk = svc.transformRgbToCmyk(s.r, s.g, s.b);
+        const gotCmyk = {
+          c: Math.round((batchCmyk[s.idx * 4] / 255) * 100),
+          m: Math.round((batchCmyk[s.idx * 4 + 1] / 255) * 100),
+          y: Math.round((batchCmyk[s.idx * 4 + 2] / 255) * 100),
+          k: Math.round((batchCmyk[s.idx * 4 + 3] / 255) * 100),
+        };
+        expect(Math.abs(gotCmyk.c - expectedCmyk.c)).toBeLessThanOrEqual(1);
+        expect(Math.abs(gotCmyk.m - expectedCmyk.m)).toBeLessThanOrEqual(1);
+        expect(Math.abs(gotCmyk.y - expectedCmyk.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(gotCmyk.k - expectedCmyk.k)).toBeLessThanOrEqual(1);
+      }
+
+      const coverage = svc.estimateImageInkCoverage(rgba, width, height);
+      expect(coverage.engine).toBe('lcms2-wasm');
+      expect(coverage.maxTac).toBeGreaterThan(0);
+      expect(coverage.maxTac).toBeLessThanOrEqual(305);
+      expect(coverage.avgInk.c).toBeGreaterThanOrEqual(0);
+      expect(coverage.avgInk.c).toBeLessThanOrEqual(100);
     } finally {
       svc.dispose();
     }

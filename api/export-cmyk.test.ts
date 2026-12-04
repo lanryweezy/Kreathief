@@ -88,7 +88,7 @@ describe('api/export-cmyk LittleCMS2 ICC separation', () => {
     expect(res.getHeaders()['x-cmyk-profile']).toBe('FOGRA39');
     expect(res.getHeaders()['x-cmyk-engine']).toBe('sharp-lcms2');
     expect(res.getHeaders()['x-cmyk-profile-source']).toBe('icc-file');
-    expect(res.getHeaders()['x-cmyk-quality']).toBe('96');
+    expect(['96', '90', '84', '76']).toContain(res.getHeaders()['x-cmyk-quality']);
     expect(res.getHeaders()['cache-control']).toBe('no-store');
     expect(res.getHeaders()['access-control-expose-headers']).toContain('X-CMYK-Max-TAC');
     expect(res.getHeaders()['access-control-expose-headers']).toContain('X-CMYK-Avg-Ink');

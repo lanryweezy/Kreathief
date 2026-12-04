@@ -449,11 +449,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       if (isPrintMode && format === 'pdf') {
         const capturedResult = printResult as PrintPDFExportResult | null;
         if (capturedResult?.colorSpace === 'DeviceCMYK') {
-          const tacSuffix = capturedResult.maxTac ? ` (max TAC ${capturedResult.maxTac}%)` : '';
-          addToast(`Print-ready PDF exported with ${capturedResult.profile} CMYK separation${tacSuffix}!`, 'success');
+          const avgSuffix = capturedResult.avgInk
+            ? `, avg C${capturedResult.avgInk.c}/M${capturedResult.avgInk.m}/Y${capturedResult.avgInk.y}/K${capturedResult.avgInk.k}%`
+            : '';
+          const inkSuffix = capturedResult.maxTac
+            ? ` (max TAC ${capturedResult.maxTac}%${avgSuffix})`
+            : avgSuffix
+              ? ` (${avgSuffix.slice(2)})`
+              : '';
+          addToast(`Print-ready PDF exported with ${capturedResult.profile} CMYK separation${inkSuffix}!`, 'success');
         } else if (capturedResult?.engine === 'lcms2-wasm-softproof') {
+          const tacSuffix = capturedResult.maxTac ? ` (max TAC ${capturedResult.maxTac}%)` : '';
           addToast(
-            `Print PDF exported with local ${capturedResult.profile} gamut proofing (${capturedResult.fallbackReason}).`,
+            `Print PDF exported with local ${capturedResult.profile} gamut proofing${tacSuffix} (${capturedResult.fallbackReason}).`,
             'warning'
           );
         } else if (capturedResult?.fallbackReason) {
@@ -486,6 +494,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     setCanCancel(true);
     let successCount = 0;
     let cmykSuccessCount = 0;
+    let localProofCount = 0;
     let rgbFallbackCount = 0;
     let lastFallbackReason: string | undefined;
     const failedArtboards: string[] = [];
@@ -532,6 +541,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 onResult: (res) => {
                   if (res.colorSpace === 'DeviceCMYK') {
                     cmykSuccessCount++;
+                  } else if (res.engine === 'lcms2-wasm-softproof') {
+                    localProofCount++;
+                    lastFallbackReason = res.fallbackReason;
                   } else if (res.fallbackReason) {
                     rgbFallbackCount++;
                     lastFallbackReason = res.fallbackReason;
@@ -566,11 +578,25 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       let toastType: 'success' | 'warning' = 'success';
 
       if (isPrintMode && format === 'pdf') {
-        if (rgbFallbackCount > 0 && cmykSuccessCount === 0) {
-          message = `${successCount} print PDF${successCount !== 1 ? 's' : ''} exported in sRGB fallback${lastFallbackReason ? ` (${lastFallbackReason})` : ''}.`;
-          toastType = 'warning';
-        } else if (rgbFallbackCount > 0) {
-          message = `${cmykSuccessCount} CMYK and ${rgbFallbackCount} sRGB fallback print PDF(s) exported${lastFallbackReason ? ` (${lastFallbackReason})` : ''}.`;
+        const reasonSuffix = lastFallbackReason ? ` (${lastFallbackReason})` : '';
+        if (localProofCount > 0 || rgbFallbackCount > 0) {
+          if (cmykSuccessCount === 0 && rgbFallbackCount === 0 && localProofCount > 0) {
+            message = `${localProofCount} print PDF${localProofCount !== 1 ? 's' : ''} exported with local ${colorProfile} gamut proofing${reasonSuffix}.`;
+          } else if (cmykSuccessCount === 0 && localProofCount === 0 && rgbFallbackCount > 0) {
+            message = `${successCount} print PDF${successCount !== 1 ? 's' : ''} exported in sRGB fallback${reasonSuffix}.`;
+          } else {
+            const parts: string[] = [];
+            if (cmykSuccessCount > 0) {
+              parts.push(`${cmykSuccessCount} CMYK`);
+            }
+            if (localProofCount > 0) {
+              parts.push(`${localProofCount} local ${colorProfile} soft-proofed`);
+            }
+            if (rgbFallbackCount > 0) {
+              parts.push(`${rgbFallbackCount} sRGB fallback`);
+            }
+            message = `Exported ${parts.join(', ')} print PDF(s)${reasonSuffix}.`;
+          }
           toastType = 'warning';
         } else if (cmykSuccessCount > 0) {
           message = `${cmykSuccessCount} print-ready CMYK PDF${cmykSuccessCount !== 1 ? 's' : ''} (${colorProfile}) exported!`;
@@ -1173,7 +1199,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                     <div className="flex items-start gap-2">
                       <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                       <p className="text-micro text-gray-400">
-                        <strong className="text-white">Vector Colors:</strong> Converted to true CMYK.
+                        {colorProfile === 'sRGB' ? (
+                          <>
+                            <strong className="text-white">Color Profile:</strong> sRGB digital print (no CMYK
+                            separation).
+                          </>
+                        ) : (
+                          <>
+                            <strong className="text-white">ICC Engine:</strong>{' '}
+                            {iccStatus.isLoading
+                              ? `Loading ${colorProfile} ICC profile...`
+                              : iccStatus.engine === 'lcms2-wasm'
+                                ? `LittleCMS2 ICC (${iccStatus.profileName || colorProfile}) active for gamut audit & soft-proofing.`
+                                : `Server LittleCMS2 (${colorProfile}) on export; local preview approximate.`}
+                          </>
+                        )}
                       </p>
                     </div>
 
