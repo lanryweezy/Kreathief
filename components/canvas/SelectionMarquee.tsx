@@ -4,11 +4,13 @@ interface SelectionMarqueeProps {
   box: {
     start: { x: number; y: number };
     end: { x: number; y: number };
+    isShift?: boolean;
   };
   zoom?: number;
+  selectedCount?: number;
 }
 
-export const SelectionMarquee: React.FC<SelectionMarqueeProps> = React.memo(({ box, zoom = 1 }) => {
+export const SelectionMarquee: React.FC<SelectionMarqueeProps> = React.memo(({ box, zoom = 1, selectedCount = 0 }) => {
   const x = Math.min(box.start.x, box.end.x);
   const y = Math.min(box.start.y, box.end.y);
   const width = Math.abs(box.start.x - box.end.x);
@@ -18,6 +20,8 @@ export const SelectionMarquee: React.FC<SelectionMarqueeProps> = React.memo(({ b
   if (width * safeZoom < 3 && height * safeZoom < 3) {
     return null;
   }
+
+  const badgeScale = 1 / Math.max(zoom, 0.25);
 
   return (
     <div
@@ -32,7 +36,20 @@ export const SelectionMarquee: React.FC<SelectionMarqueeProps> = React.memo(({ b
         borderStyle: 'dashed',
         boxShadow: '0 0 10px rgba(125, 42, 232, 0.2)',
       }}
-    />
+    >
+      {selectedCount > 0 && (
+        <div
+          data-testid="selection-marquee-count"
+          className="absolute bottom-0 right-0 bg-brand-600 text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shadow-md whitespace-nowrap"
+          style={{
+            transform: `translate(4px, calc(100% + 4px)) scale(${badgeScale})`,
+            transformOrigin: 'top left',
+          }}
+        >
+          {box.isShift ? `+/- ${selectedCount}` : `${selectedCount} selected`}
+        </div>
+      )}
+    </div>
   );
 });
 SelectionMarquee.displayName = 'SelectionMarquee';

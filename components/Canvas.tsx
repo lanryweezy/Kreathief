@@ -350,6 +350,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     handleResizeStart,
     handleRotateStart,
     interactionPreviewUpdates,
+    cancelActiveInteraction,
   } = useCanvasInteractions({
     zoom: zoom || 1,
     onZoomChangeValue: onZoomChange || noop,
@@ -1162,6 +1163,10 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         finishEditingText();
         return;
       }
+      if (cancelActiveInteraction()) {
+        e.preventDefault();
+        return;
+      }
       if (contextMenu) {
         e.preventDefault();
         setContextMenu(null);
@@ -1201,6 +1206,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   }, [
     editingTextId,
     finishEditingText,
+    cancelActiveInteraction,
     contextMenu,
     isCommentPinMode,
     setCommentPinMode,
@@ -1433,7 +1439,9 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
 
               {showGoldenRatio && <GoldenRatioOverlay width={canvasSize.width} height={canvasSize.height} />}
 
-              {selectionBox && <SelectionMarquee box={selectionBox} zoom={zoom} />}
+              {selectionBox && (
+                <SelectionMarquee box={selectionBox} zoom={zoom} selectedCount={selectedLayerIds.length} />
+              )}
 
               {activeArtboard && <SpatialPinOverlay artboard={activeArtboard} zoom={zoom} />}
 

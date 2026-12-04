@@ -31,6 +31,81 @@ function areIdListsEqual(a: string[], b: string[]): boolean {
   return true;
 }
 
+/**
+ * Computes exact intersection between an axis-aligned marquee rectangle [x1,y1,x2,y2]
+ * and a potentially rotated layer box using Separating Axis Theorem (4 axes: X, Y, local U, local V).
+ */
+export function layerIntersectsMarquee(
+  gx: number,
+  gy: number,
+  lw: number,
+  lh: number,
+  rotationDeg: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number
+): boolean {
+  const normRot = (((rotationDeg || 0) % 360) + 360) % 360;
+  if (normRot < 0.01 || Math.abs(normRot - 360) < 0.01) {
+    return gx < x2 && gx + lw > x1 && gy < y2 && gy + lh > y1;
+  }
+
+  const rad = (normRot * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const cx = gx + lw / 2;
+  const cy = gy + lh / 2;
+  const hw = lw / 2;
+  const hh = lh / 2;
+
+  // World-space AABB early rejection (tight for rotated box)
+  const extentX = Math.abs(hw * cos) + Math.abs(hh * sin);
+  const extentY = Math.abs(hw * sin) + Math.abs(hh * cos);
+  if (cx + extentX <= x1 || cx - extentX >= x2 || cy + extentY <= y1 || cy - extentY >= y2) {
+    return false;
+  }
+
+  // Project marquee box onto the rotated layer's 2 local axes (u = [cos, sin], v = [-sin, cos])
+  const mcx = (x1 + x2) / 2;
+  const mcy = (y1 + y2) / 2;
+  const mhw = (x2 - x1) / 2;
+  const mhh = (y2 - y1) / 2;
+  const dx = mcx - cx;
+  const dy = mcy - cy;
+
+  const distOnU = Math.abs(dx * cos + dy * sin);
+  const marqueeProjU = Math.abs(mhw * cos) + Math.abs(mhh * sin);
+  if (distOnU >= hw + marqueeProjU) {
+    return false;
+  }
+
+  const distOnV = Math.abs(-dx * sin + dy * cos);
+  const marqueeProjV = Math.abs(mhw * sin) + Math.abs(mhh * cos);
+  if (distOnV >= hh + marqueeProjV) {
+    return false;
+  }
+
+  return true;
+}
+
+function toggleSelectionWithMarquee(initialIds: string[], hitIds: string[]): string[] {
+  const initialSet = new Set(initialIds);
+  const hitSet = new Set(hitIds);
+  const result: string[] = [];
+  for (const id of initialIds) {
+    if (!hitSet.has(id)) {
+      result.push(id);
+    }
+  }
+  for (const id of hitIds) {
+    if (!initialSet.has(id)) {
+      result.push(id);
+    }
+  }
+  return result;
+}
+
 export function computeLayersInSelectionBox(
   artboards: Artboard[],
   x1: number,
@@ -52,7 +127,7 @@ export function computeLayersInSelectionBox(
       const gx = l.x + artboard.x;
       const gy = l.y + artboard.y;
 
-      if (gx < x2 && gx + lw > x1 && gy < y2 && gy + lh > y1) {
+      if (layerIntersectsMarquee(gx, gy, lw, lh, l.rotation || 0, x1, y1, x2, y2)) {
         let targetId = l.id;
         let currentLayer = l;
         let ancestorBlocked = false;
@@ -172,7 +247,7 @@ export const useCanvasSelection = ({
       const y2 = Math.max(nextBox.start.y, y);
 
       const hits = computeLayersInSelectionBox(artboardsRef.current, x1, y1, x2, y2);
-      const nextIds = nextBox.isShift ? Array.from(new Set([...initialSelectedIdsRef.current, ...hits])) : hits;
+      const nextIds = nextBox.isShift ? toggleSelectionWithMarquee(initialSelectedIdsRef.current, hits) : hits;
 
       if (!areIdListsEqual(nextIds, lastLiveSelectedIdsRef.current)) {
         lastLiveSelectedIdsRef.current = nextIds;
@@ -181,6 +256,23 @@ export const useCanvasSelection = ({
     },
     [viewportRef, setSelectedLayerIds]
   );
+
+  const cancelSelection = useCallback(() => {
+    if (!selectionBoxRef.current) {
+      return;
+    }
+    selectionBoxRef.current = null;
+    setSelectionBox(null);
+    const restored = [...initialSelectedIdsRef.current];
+    if (!areIdListsEqual(restored, lastLiveSelectedIdsRef.current)) {
+      lastLiveSelectedIdsRef.current = restored;
+      if (restored.length === 0) {
+        onSelectLayer(null);
+      } else {
+        setSelectedLayerIds(restored);
+      }
+    }
+  }, [onSelectLayer, setSelectedLayerIds]);
 
   const finalizeSelection = useCallback(
     (currentSelectedIds: string[]) => {
@@ -211,7 +303,7 @@ export const useCanvasSelection = ({
 
       const layersInBox = computeLayersInSelectionBox(artboardsRef.current, x1, y1, x2, y2);
       const finalIds = currentSelectionBox.isShift
-        ? Array.from(new Set([...initialSelectedIdsRef.current, ...layersInBox]))
+        ? toggleSelectionWithMarquee(initialSelectedIdsRef.current, layersInBox)
         : layersInBox;
 
       if (finalIds.length > 0) {
@@ -219,10 +311,7 @@ export const useCanvasSelection = ({
           lastLiveSelectedIdsRef.current = finalIds;
           setSelectedLayerIds(finalIds);
         }
-      } else if (
-        !currentSelectionBox.isShift &&
-        (lastLiveSelectedIdsRef.current.length > 0 || currentSelectedIds.length > 0)
-      ) {
+      } else if (lastLiveSelectedIdsRef.current.length > 0 || currentSelectedIds.length > 0) {
         lastLiveSelectedIdsRef.current = [];
         onSelectLayer(null);
       }
@@ -236,6 +325,7 @@ export const useCanvasSelection = ({
     startSelection,
     updateSelection,
     finalizeSelection,
+    cancelSelection,
     selectionBoxRef,
   };
 };

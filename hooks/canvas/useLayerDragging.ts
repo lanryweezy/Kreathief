@@ -98,8 +98,14 @@ export const useLayerDragging = ({
       const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
       const isShift = 'shiftKey' in e ? e.shiftKey : false;
       const isAlt = 'altKey' in e ? e.altKey : false;
+      const isMiddleClick = !('touches' in e) && e.button === 1;
       const isRightClick = !('touches' in e) && e.button === 2;
       altDuplicatedRef.current = false;
+
+      // Allow middle-mouse drag to bubble up to viewport pan even when cursor is over a layer
+      if (isMiddleClick) {
+        return;
+      }
 
       if (!('touches' in e)) {
         e.stopPropagation();
@@ -432,12 +438,36 @@ export const useLayerDragging = ({
     setSnapLines([]);
   }, [onUpdateLayers, onSelectLayer]);
 
+  const cancelDragging = useCallback(() => {
+    if (!dragStateRef.current?.isDragging) {
+      return;
+    }
+    bulkDragPreviewRef.current = {};
+    onPreviewLayers({});
+    if (activeLockIdsRef.current.length > 0) {
+      const st = useStore.getState();
+      for (const lockId of activeLockIdsRef.current) {
+        collaborationService.broadcastLayerUnlock(lockId);
+        st.releaseLayerLock?.(lockId, st.user?.id);
+      }
+      activeLockIdsRef.current = [];
+    }
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    dragStateRef.current = null;
+    setDragState(null);
+    setSnapLines([]);
+  }, [onPreviewLayers]);
+
   return {
     dragState,
     snapLines,
     startDragging,
     updateDragging,
     finalizeDragging,
+    cancelDragging,
     dragStateRef,
   };
 };

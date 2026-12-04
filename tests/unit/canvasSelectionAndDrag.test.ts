@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { Artboard, Layer } from '../../types';
-import { useCanvasSelection } from '../../hooks/canvas/useCanvasSelection';
+import { useCanvasSelection, layerIntersectsMarquee } from '../../hooks/canvas/useCanvasSelection';
 import { useLayerDragging, DRAG_DEAD_ZONE_PX } from '../../hooks/canvas/useLayerDragging';
 import { useCanvasInteractions } from '../../components/canvas/useCanvasInteractions';
 import { useStore } from '../../store/useStore';
@@ -173,7 +173,44 @@ describe('Improvement #1: background click-to-deselect, live marquee, drag dead-
       expect(result.current.selectionBox).toBeNull();
     });
 
-    it('preserves prior selection on Shift+marquee additive drag', () => {
+    it('preserves prior selection and toggles (XOR) intersecting layers on Shift+marquee drag', () => {
+      const viewportRef = makeViewportRef();
+      const onSelectLayer = vi.fn();
+      const setSelectedLayerIds = vi.fn();
+
+      const { result } = renderHook(() =>
+        useCanvasSelection({
+          artboards: [artboard],
+          selectedLayerIds: ['l1', 'l3'],
+          onSelectLayer,
+          setSelectedLayerIds,
+          zoom: 1,
+          panOffset: { x: 0, y: 0 },
+          viewportRef,
+        })
+      );
+
+      act(() => {
+        result.current.startSelection({ clientX: 40, clientY: 40, button: 0, shiftKey: true } as any);
+      });
+      // Shift+pointer-down must NOT clear existing selection
+      expect(onSelectLayer).not.toHaveBeenCalled();
+
+      // Sweep over l1 (already selected -> toggles OFF) and l2 (unselected -> toggles ON)
+      act(() => {
+        result.current.updateSelection({ clientX: 250, clientY: 160 } as any);
+      });
+      expect(setSelectedLayerIds).toHaveBeenLastCalledWith(['l3', 'l2']);
+    });
+
+    it('uses exact rotated OBB geometry for marquee hits on rotated layers', () => {
+      // Horizontal 200x20 bar at (200, 200) rotated 90 deg -> vertical bar centered at (300, 210): x [290..310], y [110..310]
+      expect(layerIntersectsMarquee(200, 200, 200, 20, 90, 285, 115, 315, 135)).toBe(true);
+      // Old unrotated left end (x [210..240], y [200..220]) is empty air after 90 deg rotation
+      expect(layerIntersectsMarquee(200, 200, 200, 20, 90, 210, 200, 240, 220)).toBe(false);
+    });
+
+    it('cancels an active marquee cleanly and restores prior selection on cancelSelection', () => {
       const viewportRef = makeViewportRef();
       const onSelectLayer = vi.fn();
       const setSelectedLayerIds = vi.fn();
@@ -192,14 +229,15 @@ describe('Improvement #1: background click-to-deselect, live marquee, drag dead-
 
       act(() => {
         result.current.startSelection({ clientX: 40, clientY: 40, button: 0, shiftKey: true } as any);
-      });
-      // Shift+pointer-down must NOT clear existing selection
-      expect(onSelectLayer).not.toHaveBeenCalled();
-
-      act(() => {
         result.current.updateSelection({ clientX: 160, clientY: 150 } as any);
       });
       expect(setSelectedLayerIds).toHaveBeenLastCalledWith(['l3', 'l1']);
+
+      act(() => {
+        result.current.cancelSelection();
+      });
+      expect(result.current.selectionBox).toBeNull();
+      expect(setSelectedLayerIds).toHaveBeenLastCalledWith(['l3']);
     });
   });
 
@@ -280,7 +318,7 @@ describe('Improvement #1: background click-to-deselect, live marquee, drag dead-
       expect(onSelectLayer).toHaveBeenCalledWith(null);
     });
 
-    it('passes through clicks on a locked background layer to deselect and start marquee', () => {
+    it('passes through clicks (and Shift+marquee) on a locked background layer to deselect and start marquee', () => {
       const { result, onSelectLayer } = setupInteractions();
       const lockedDiv = document.createElement('div');
       lockedDiv.setAttribute('data-layer-id', 'locked-bg');
@@ -300,6 +338,53 @@ describe('Improvement #1: background click-to-deselect, live marquee, drag dead-
 
       expect(onSelectLayer).toHaveBeenCalledWith(null);
       expect(result.current.selectionBox).not.toBeNull();
+
+      act(() => {
+        result.current.cancelActiveInteraction();
+      });
+      expect(result.current.selectionBox).toBeNull();
+
+      // Shift+marquee over a locked background must also start a Shift marquee without clearing selection
+      onSelectLayer.mockClear();
+      act(() => {
+        result.current.handleMouseDownCombined({
+          button: 0,
+          clientX: 30,
+          clientY: 30,
+          shiftKey: true,
+          target: innerImg,
+          preventDefault: vi.fn(),
+        } as any);
+      });
+      expect(onSelectLayer).not.toHaveBeenCalled();
+      expect(result.current.selectionBox?.isShift).toBe(true);
+    });
+
+    it('flushes the latest pending pointermove coordinate before pointerup on fast marquee flicks', () => {
+      const { result, setSelectedLayerIds } = setupInteractions();
+      const artboardContent = document.createElement('div');
+      artboardContent.setAttribute('data-artboard-content', 'ab-1');
+
+      act(() => {
+        result.current.handleMouseDownCombined({
+          button: 0,
+          clientX: 40,
+          clientY: 40,
+          shiftKey: false,
+          target: artboardContent,
+          preventDefault: vi.fn(),
+        } as any);
+      });
+
+      // Dispatch rapid pointermove + immediate pointerup before rAF fires
+      act(() => {
+        window.dispatchEvent(new MouseEvent('pointermove', { clientX: 60, clientY: 60 }));
+        window.dispatchEvent(new MouseEvent('pointermove', { clientX: 250, clientY: 160 }));
+        window.dispatchEvent(new MouseEvent('pointerup', { clientX: 250, clientY: 160 }));
+      });
+
+      expect(setSelectedLayerIds).toHaveBeenLastCalledWith(['l1', 'l2']);
+      expect(result.current.selectionBox).toBeNull();
     });
 
     it('does NOT deselect or start marquee when clicking interactive buttons inside artboard chrome', () => {
@@ -460,6 +545,54 @@ describe('Improvement #1: background click-to-deselect, live marquee, drag dead-
       expect(onUpdateLayers).toHaveBeenCalledTimes(1);
       const updates = onUpdateLayers.mock.calls[0][0];
       expect(Object.keys(updates).sort()).toEqual(['l1', 'l2', 'l3']);
+    });
+
+    it('cancels an active drag cleanly without committing layer changes and lets middle-click bubble to pan', () => {
+      const onUpdateLayers = vi.fn();
+      const onPreviewLayers = vi.fn();
+      const onSelectLayer = vi.fn();
+      const stopPropagation = vi.fn();
+
+      const { result } = renderHook(() =>
+        useLayerDragging({
+          layers: sampleLayers,
+          selectedLayerIds: ['l1'],
+          activeArtboard: artboard,
+          zoom: 1,
+          onUpdateLayers,
+          onPreviewLayers,
+          onSelectLayer,
+          onMultiSelectLayer: vi.fn(),
+          triggerHaptic: vi.fn(),
+        })
+      );
+
+      // Middle mouse button (button 1) must NOT stopPropagation or begin dragging
+      act(() => {
+        result.current.startDragging(
+          { clientX: 100, clientY: 100, button: 1, shiftKey: false, altKey: false, stopPropagation } as any,
+          sampleLayers[0]
+        );
+      });
+      expect(stopPropagation).not.toHaveBeenCalled();
+      expect(result.current.dragState).toBeNull();
+
+      // Active drag cancelled mid-flight resets preview and never commits onUpdateLayers
+      act(() => {
+        result.current.startDragging(
+          { clientX: 100, clientY: 100, button: 0, shiftKey: false, altKey: false, stopPropagation } as any,
+          sampleLayers[0]
+        );
+        result.current.updateDragging({ clientX: 160, clientY: 140, shiftKey: false } as any);
+      });
+      expect(onPreviewLayers).toHaveBeenCalled();
+
+      act(() => {
+        result.current.cancelDragging();
+      });
+      expect(onPreviewLayers).toHaveBeenLastCalledWith({});
+      expect(onUpdateLayers).not.toHaveBeenCalled();
+      expect(result.current.dragState).toBeNull();
     });
   });
 });

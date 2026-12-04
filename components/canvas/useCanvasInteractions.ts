@@ -106,15 +106,16 @@ export const useCanvasInteractions = ({
     panOffsetRef,
   } = useCanvasPanning();
 
-  const { selectionBox, startSelection, updateSelection, finalizeSelection, selectionBoxRef } = useCanvasSelection({
-    artboards,
-    selectedLayerIds,
-    onSelectLayer,
-    setSelectedLayerIds,
-    zoom,
-    panOffset,
-    viewportRef,
-  });
+  const { selectionBox, startSelection, updateSelection, finalizeSelection, cancelSelection, selectionBoxRef } =
+    useCanvasSelection({
+      artboards,
+      selectedLayerIds,
+      onSelectLayer,
+      setSelectedLayerIds,
+      zoom,
+      panOffset,
+      viewportRef,
+    });
 
   // 3. Dragging Hook
   const {
@@ -123,6 +124,7 @@ export const useCanvasInteractions = ({
     startDragging,
     updateDragging,
     finalizeDragging,
+    cancelDragging,
     dragStateRef,
   } = useLayerDragging({
     layers,
@@ -309,38 +311,81 @@ export const useCanvasInteractions = ({
     handleDrawingMouseUp,
   ]);
 
-  // Global Event Listeners
+  const cancelActiveInteraction = useCallback((): boolean => {
+    let cancelled = false;
+    if (selectionBoxRef.current) {
+      cancelSelection();
+      cancelled = true;
+    }
+    if (dragStateRef.current?.isDragging) {
+      cancelDragging();
+      cancelled = true;
+    }
+    if (isPanningRef.current) {
+      stopPanning();
+      cancelled = true;
+    }
+    return cancelled;
+  }, [cancelSelection, cancelDragging, stopPanning, selectionBoxRef, dragStateRef]);
+
+  // Global Event Listeners — always process the newest pointer event in rAF and flush
+  // any pending move right before pointerup so fast flicks/marquees never drop final coordinates.
   useEffect(() => {
     let rafId: number | null = null;
+    let latestMoveEvent: PointerEvent | null = null;
+
+    const flushPendingMove = () => {
+      if (latestMoveEvent) {
+        const ev = latestMoveEvent;
+        latestMoveEvent = null;
+        handleMouseMoveInternal(ev as any);
+      }
+    };
+
     const onPointerMove = (e: PointerEvent) => {
+      latestMoveEvent = e;
       if (rafId !== null) {
         return;
       }
       rafId = requestAnimationFrame(() => {
-        handleMouseMoveInternal(e as any);
         rafId = null;
+        flushPendingMove();
       });
     };
+
     const onPointerUp = () => {
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
         rafId = null;
       }
+      flushPendingMove();
       handleMouseUpInternal();
+    };
+
+    const onWindowBlur = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      latestMoveEvent = null;
+      cancelActiveInteraction();
     };
 
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('blur', onWindowBlur);
     return () => {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('blur', onWindowBlur);
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
       }
+      latestMoveEvent = null;
     };
-  }, [handleMouseMoveInternal, handleMouseUpInternal]);
+  }, [handleMouseMoveInternal, handleMouseUpInternal, cancelActiveInteraction]);
 
   // Mobile Pinch/Zoom — the listener is registered once, so it must read live
   // zoom/pan values instead of closure captures (locals here went stale after
@@ -433,7 +478,7 @@ export const useCanvasInteractions = ({
       const isCanvasBg = target === viewportRef.current || target.getAttribute?.('data-testid') === 'canvas-stage';
       const isArtboardBg =
         target.classList.contains('design-artboard') || target.hasAttribute?.('data-artboard-content');
-      const isLockedBackgroundLayer = !e.shiftKey && isLockedLayerElement(target, artboards);
+      const isLockedBackgroundLayer = isLockedLayerElement(target, artboards);
 
       if (isArtboardBg) {
         const clickedArtboardId =
@@ -466,5 +511,6 @@ export const useCanvasInteractions = ({
     layerRefs,
     snapLines,
     selectionBox,
+    cancelActiveInteraction,
   };
 };
