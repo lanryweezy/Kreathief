@@ -5,17 +5,25 @@ import { PenToolbar } from '../toolbar/PenToolbar';
 import { GRID_SIZE } from '../canvas/CanvasConstants';
 import { useStore } from '../../store/useStore';
 import {
+  PenStyleOptions,
   isPenShortcutBlockedTarget,
   constrainPointTo45Deg,
   constrainHandleTo45Deg,
   isWithinCloseRadius,
   buildRubberBandPathD,
   updatePointHandle,
+  findClosestPointOnSegment,
+  insertPointIntoPathSegment,
+  cloneVectorPath,
 } from '../../utils/penGeometry';
 
 interface PathEditorOverlayProps {
   path: VectorPath;
   zoom: number;
+  panOffset?: { x: number; y: number };
+  isSpacePanning?: boolean;
+  initialStrokeColor?: string;
+  onStyleChange?: (style: PenStyleOptions) => void;
   onUpdate: (newPath: VectorPath, id?: string) => void;
   onSelectPoint: (indices: number[]) => void;
   selectedPointIndices: number[];
@@ -28,22 +36,23 @@ interface PathEditorOverlayProps {
 type PointMode = 'corner' | 'smooth' | 'symmetric';
 type EditorTool = 'select' | 'pen' | 'add' | 'remove';
 
-interface PenToolOptions {
+interface PenToolOptions extends PenStyleOptions {
   isClosed: boolean;
-  hasFill: boolean;
-  hasStroke: boolean;
-  strokeWidth: number;
-  strokeColor: string;
-  fillColor: string;
   snapToGrid: boolean;
   showPreview: boolean;
   convertAnchorMode: boolean;
 }
 
+const MAX_PEN_HISTORY = 100;
+
 export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
   ({
     path,
     zoom,
+    panOffset = { x: 0, y: 0 },
+    isSpacePanning = false,
+    initialStrokeColor = '#7d2ae8',
+    onStyleChange,
     onUpdate,
     onSelectPoint,
     selectedPointIndices,
@@ -53,28 +62,117 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
     layerId,
   }) => {
     const [hoveredPointIndex, setHoveredPointIndex] = useState<number | null>(null);
-    const [hoveredSegment, setHoveredSegment] = useState<number | null>(null);
+    const [hoveredSegment, setHoveredSegment] = useState<{ index: number; point: { x: number; y: number } } | null>(
+      null
+    );
     const [isDragging, setIsDragging] = useState(false);
     const [activeTool, setActiveTool] = useState<EditorTool>('select');
     const [penPreviewPoint, setPenPreviewPoint] = useState<{ x: number; y: number } | null>(null);
     const [isHoveringCloseTarget, setIsHoveringCloseTarget] = useState(false);
     const [previewAngleDeg, setPreviewAngleDeg] = useState<number | null>(null);
     const [isDrawingCurve, setIsDrawingCurve] = useState(false);
+    const [isLocalSpaceDown, setIsLocalSpaceDown] = useState(false);
     const [showPenToolbar, setShowPenToolbar] = useState(true);
+    const [historyCounts, setHistoryCounts] = useState({ past: 0, future: 0 });
     const [penOptions, setPenOptions] = useState<PenToolOptions>({
-      isClosed: false,
+      isClosed: path.isClosed,
       hasFill: false,
       hasStroke: true,
       strokeWidth: 2,
-      strokeColor: '#7d2ae8',
-      fillColor: '#7d2ae8',
+      strokeColor: initialStrokeColor || '#7d2ae8',
+      fillColor: initialStrokeColor || '#7d2ae8',
       snapToGrid: false,
       showPreview: true,
       convertAnchorMode: false,
     });
     const [snapTarget, setSnapTarget] = useState<{ x: number; y: number } | null>(null);
+
+    const surfaceRef = useRef<HTMLDivElement>(null);
     const svgRef = useRef<SVGSVGElement>(null);
     const lastRawPreviewRef = useRef<{ x: number; y: number } | null>(null);
+    const isSpaceDownRef = useRef(false);
+    const isDrawingCurveRef = useRef(false);
+    const isDraggingRef = useRef(false);
+    const undoStackRef = useRef<VectorPath[]>([]);
+    const redoStackRef = useRef<VectorPath[]>([]);
+
+    // Notify parent of initial style options cleanly
+    useEffect(() => {
+      onStyleChange?.({
+        hasFill: penOptions.hasFill,
+        hasStroke: penOptions.hasStroke,
+        strokeWidth: penOptions.strokeWidth,
+        strokeColor: penOptions.strokeColor,
+        fillColor: penOptions.fillColor,
+      });
+    }, [
+      onStyleChange,
+      penOptions.hasFill,
+      penOptions.hasStroke,
+      penOptions.strokeWidth,
+      penOptions.strokeColor,
+      penOptions.fillColor,
+    ]);
+
+    const pushHistorySnapshot = useCallback((snapshot: VectorPath) => {
+      const nextPast = [...undoStackRef.current, cloneVectorPath(snapshot)];
+      if (nextPast.length > MAX_PEN_HISTORY) {
+        nextPast.shift();
+      }
+      undoStackRef.current = nextPast;
+      redoStackRef.current = [];
+      setHistoryCounts({ past: nextPast.length, future: 0 });
+    }, []);
+
+    const discardLastSnapshot = useCallback(() => {
+      if (undoStackRef.current.length > 0) {
+        undoStackRef.current = undoStackRef.current.slice(0, -1);
+        setHistoryCounts({ past: undoStackRef.current.length, future: redoStackRef.current.length });
+      }
+    }, []);
+
+    const handleUndo = useCallback(() => {
+      const past = undoStackRef.current;
+      if (past.length === 0) {
+        return;
+      }
+      const previous = past[past.length - 1]!;
+      undoStackRef.current = past.slice(0, -1);
+      redoStackRef.current = [...redoStackRef.current, cloneVectorPath(path)];
+      setHistoryCounts({ past: undoStackRef.current.length, future: redoStackRef.current.length });
+      onUpdate(cloneVectorPath(previous));
+      onSelectPoint([]);
+    }, [path, onUpdate, onSelectPoint]);
+
+    const handleRedo = useCallback(() => {
+      const future = redoStackRef.current;
+      if (future.length === 0) {
+        return;
+      }
+      const next = future[future.length - 1]!;
+      redoStackRef.current = future.slice(0, -1);
+      undoStackRef.current = [...undoStackRef.current, cloneVectorPath(path)];
+      setHistoryCounts({ past: undoStackRef.current.length, future: redoStackRef.current.length });
+      onUpdate(cloneVectorPath(next));
+      onSelectPoint([]);
+    }, [path, onUpdate, onSelectPoint]);
+
+    // Convert viewport client coordinates into workspace world coordinates consistently
+    // across both real browsers and jsdom at any pan/zoom level
+    const clientToWorld = useCallback(
+      (clientX: number, clientY: number): { x: number; y: number } => {
+        const surface = surfaceRef.current;
+        const rect = surface
+          ? surface.getBoundingClientRect()
+          : (svgRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 });
+        const safeZoom = Math.max(0.05, zoom || 1);
+        return {
+          x: (clientX - rect.left - panOffset.x) / safeZoom,
+          y: (clientY - rect.top - panOffset.y) / safeZoom,
+        };
+      },
+      [panOffset.x, panOffset.y, zoom]
+    );
 
     // Get all path endpoints from other layers for snapping
     const getAllPathEndpoints = useCallback(() => {
@@ -96,10 +194,20 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
             const firstPt = shapeLayer.vectorPath.points[0];
             const lastPt = shapeLayer.vectorPath.points[shapeLayer.vectorPath.points.length - 1];
             if (firstPt) {
-              endpoints.push({ x: firstPt.x + layer.x, y: firstPt.y + layer.y, layerId: layer.id, isStart: true });
+              endpoints.push({
+                x: firstPt.x + layer.x + (artboard.x || 0),
+                y: firstPt.y + layer.y + (artboard.y || 0),
+                layerId: layer.id,
+                isStart: true,
+              });
             }
             if (lastPt && !shapeLayer.vectorPath.isClosed) {
-              endpoints.push({ x: lastPt.x + layer.x, y: lastPt.y + layer.y, layerId: layer.id, isStart: false });
+              endpoints.push({
+                x: lastPt.x + layer.x + (artboard.x || 0),
+                y: lastPt.y + layer.y + (artboard.y || 0),
+                layerId: layer.id,
+                isStart: false,
+              });
             }
           }
         }
@@ -125,11 +233,8 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
     // Utility to round coordinates for "pixel perfect" feel
     const snapCoord = useCallback(
       (val: number) => {
-        if (penOptions.snapToGrid) {
-          return Math.round(val / GRID_SIZE) * GRID_SIZE;
-        }
-        // Sub-pixel precision: round to 0.5 for sharpness
-        return Math.round(val * 2) / 2;
+        const rounded = penOptions.snapToGrid ? Math.round(val / GRID_SIZE) * GRID_SIZE : Math.round(val * 2) / 2;
+        return rounded === 0 ? 0 : rounded;
       },
       [penOptions.snapToGrid]
     );
@@ -138,6 +243,46 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.defaultPrevented || isPenShortcutBlockedTarget(e.target)) {
+          return;
+        }
+
+        // Spacebar: reposition anchor mid-drag when sculpting a curve, or pass-through for canvas Hand-Pan when idle
+        if (e.code === 'Space' || e.key === ' ') {
+          isSpaceDownRef.current = true;
+          if (isDrawingCurveRef.current || isDraggingRef.current) {
+            e.preventDefault();
+          } else {
+            setIsLocalSpaceDown(true);
+          }
+          return;
+        }
+
+        // In-session Pen Undo / Redo (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y)
+        const isMod = e.ctrlKey || e.metaKey;
+        if (isMod && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.shiftKey) {
+            handleRedo();
+          } else {
+            handleUndo();
+          }
+          return;
+        }
+        if (isMod && !e.altKey && (e.key === 'y' || e.key === 'Y')) {
+          e.preventDefault();
+          e.stopPropagation();
+          handleRedo();
+          return;
+        }
+
+        // Ctrl/Cmd + A: Select all anchors in the active vector path
+        if (isMod && !e.altKey && (e.key === 'a' || e.key === 'A')) {
+          if (path.points.length > 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            onSelectPoint(path.points.map((_, idx) => idx));
+          }
           return;
         }
 
@@ -172,6 +317,27 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           return;
         }
 
+        // Arrow-key micro-nudging of selected anchors (1px, or 10px with Shift)
+        if (
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          selectedPointIndices.length > 0 &&
+          (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          const step = e.shiftKey ? 10 : 1;
+          const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+          const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+          pushHistorySnapshot(path);
+          const nudged = path.points.map((pt, idx) =>
+            selectedPointIndices.includes(idx) ? { ...pt, x: pt.x + dx, y: pt.y + dy } : pt
+          );
+          onUpdate({ ...path, points: nudged });
+          return;
+        }
+
         if (
           e.key === 'Backspace' &&
           !e.ctrlKey &&
@@ -182,6 +348,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           selectedPointIndices.length === 0
         ) {
           e.preventDefault();
+          pushHistorySnapshot(path);
           onUpdate({ ...path, points: path.points.slice(0, -1) });
           return;
         }
@@ -196,6 +363,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           e.preventDefault();
           const newPoints = path.points.filter((_, i) => !selectedPointIndices.includes(i));
           if (newPoints.length >= 2) {
+            pushHistorySnapshot(path);
             onUpdate({ ...path, points: newPoints });
             onSelectPoint([]);
           }
@@ -221,6 +389,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         if (e.key === 't' || e.key === 'T') {
           if (selectedPointIndices.length > 0) {
             e.preventDefault();
+            pushHistorySnapshot(path);
             const newPoints = [...path.points];
             selectedPointIndices.forEach((idx) => {
               const pt = newPoints[idx];
@@ -259,6 +428,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         // C to close/open path while pen is active
         if ((e.key === 'c' || e.key === 'C') && activeTool === 'pen' && path.points.length >= 2) {
           e.preventDefault();
+          pushHistorySnapshot(path);
           onUpdate({ ...path, isClosed: !path.isClosed });
           return;
         }
@@ -271,6 +441,11 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
       };
 
       const handleKeyUp = (e: KeyboardEvent) => {
+        if (e.code === 'Space' || e.key === ' ') {
+          isSpaceDownRef.current = false;
+          setIsLocalSpaceDown(false);
+          return;
+        }
         if ((e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && activeTool === 'pen') {
           const raw = lastRawPreviewRef.current;
           if (raw && !isHoveringCloseTarget) {
@@ -280,13 +455,32 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         }
       };
 
-      window.addEventListener('keydown', handleKeyDown);
-      window.addEventListener('keyup', handleKeyUp);
-      return () => {
-        window.removeEventListener('keydown', handleKeyDown);
-        window.removeEventListener('keyup', handleKeyUp);
+      const handleBlur = () => {
+        isSpaceDownRef.current = false;
+        setIsLocalSpaceDown(false);
       };
-    }, [path, selectedPointIndices, onSelectPoint, onUpdate, onClose, activeTool, isHoveringCloseTarget, snapCoord]);
+
+      window.addEventListener('keydown', handleKeyDown, true);
+      window.addEventListener('keyup', handleKeyUp);
+      window.addEventListener('blur', handleBlur);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown, true);
+        window.removeEventListener('keyup', handleKeyUp);
+        window.removeEventListener('blur', handleBlur);
+      };
+    }, [
+      path,
+      selectedPointIndices,
+      onSelectPoint,
+      onUpdate,
+      onClose,
+      activeTool,
+      isHoveringCloseTarget,
+      snapCoord,
+      pushHistorySnapshot,
+      handleUndo,
+      handleRedo,
+    ]);
 
     // PEN TOOL: Close path cleanly on start anchor (zero duplicate point, optional drag to curve closing tangent)
     const closePathOnFirstAnchor = useCallback(
@@ -297,6 +491,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         e.preventDefault();
         e.stopPropagation();
 
+        pushHistorySnapshot(path);
         const startX = e.clientX;
         const startY = e.clientY;
         const origFirst = path.points[0]!;
@@ -306,6 +501,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         setPenPreviewPoint(null);
         setIsHoveringCloseTarget(false);
         setPreviewAngleDeg(null);
+        isDrawingCurveRef.current = true;
         setIsDrawingCurve(true);
 
         const handleMouseMove = (moveEvent: MouseEvent) => {
@@ -338,6 +534,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         };
 
         const handleMouseUp = () => {
+          isDrawingCurveRef.current = false;
           setIsDrawingCurve(false);
           setActiveTool('select');
           document.removeEventListener('mousemove', handleMouseMove);
@@ -347,23 +544,20 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         document.addEventListener('mousemove', handleMouseMove);
         document.addEventListener('mouseup', handleMouseUp);
       },
-      [activeTool, path, zoom, s, snapCoord, onUpdate, onSelectPoint]
+      [activeTool, path, zoom, s, snapCoord, onUpdate, onSelectPoint, pushHistorySnapshot]
     );
 
-    // PEN TOOL: Click + drag to place anchor / pull Bezier handles (Shift = 45-deg lock, Alt = break handle cusp)
+    // PEN TOOL: Click + drag to place anchor / pull Bezier handles
+    // (Shift = 45-deg lock, Alt = break handle cusp, Space mid-drag = reposition anchor live)
     const handlePenMouseDown = useCallback(
       (e: React.MouseEvent) => {
-        if (activeTool !== 'pen') {
+        if (activeTool !== 'pen' || isSpacePanning || isSpaceDownRef.current) {
           return;
         }
         e.preventDefault();
         e.stopPropagation();
 
-        const svg = svgRef.current;
-        const interceptDiv = e.currentTarget as HTMLElement;
-        const rect = (svg ?? interceptDiv).getBoundingClientRect();
-        const rawX = (e.clientX - rect.left) / zoom;
-        const rawY = (e.clientY - rect.top) / zoom;
+        const { x: rawX, y: rawY } = clientToWorld(e.clientX, e.clientY);
 
         // 1) Clicking near the start anchor closes the path cleanly — NEVER append a duplicate point
         if (
@@ -380,6 +574,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           const lastIdx = path.points.length - 1;
           const lastPt = path.points[lastIdx]!;
           if (isWithinCloseRadius({ x: rawX, y: rawY }, lastPt, zoom, 8) && lastPt.handleOut) {
+            pushHistorySnapshot(path);
             const updated = [...path.points];
             updated[lastIdx] = {
               ...lastPt,
@@ -427,13 +622,19 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           setSnapTarget(null);
         }
 
-        const startX = e.clientX;
-        const startY = e.clientY;
+        pushHistorySnapshot(path);
+
+        let anchorX = clickX;
+        let anchorY = clickY;
+        let handleOriginX = e.clientX;
+        let handleOriginY = e.clientY;
+        let lastClientX = e.clientX;
+        let lastClientY = e.clientY;
 
         const newPoint: VectorPoint = {
           id: `pt_${Date.now()}_${crypto.randomUUID().substring(0, 4)}`,
-          x: clickX,
-          y: clickY,
+          x: anchorX,
+          y: anchorY,
           type: 'corner',
         };
 
@@ -441,13 +642,37 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         const newIdx = newPoints.length - 1;
         onUpdate({ ...path, points: newPoints });
         onSelectPoint([newIdx]);
+        isDrawingCurveRef.current = true;
         setIsDrawingCurve(true);
 
         let frozenHandleIn: { x: number; y: number } | undefined;
+        let currentPoint: VectorPoint = { ...newPoint };
 
         const handleMouseMove = (moveEvent: MouseEvent) => {
-          const dxRaw = (moveEvent.clientX - startX) / zoom;
-          const dyRaw = (moveEvent.clientY - startY) / zoom;
+          const stepClientX = moveEvent.clientX - lastClientX;
+          const stepClientY = moveEvent.clientY - lastClientY;
+          lastClientX = moveEvent.clientX;
+          lastClientY = moveEvent.clientY;
+
+          // Spacebar mid-drag: reposition the anchor cleanly while keeping pulled handles intact
+          if (isSpaceDownRef.current) {
+            anchorX += stepClientX / zoom;
+            anchorY += stepClientY / zoom;
+            handleOriginX += stepClientX;
+            handleOriginY += stepClientY;
+            currentPoint = {
+              ...currentPoint,
+              x: snapCoord(anchorX),
+              y: snapCoord(anchorY),
+            };
+            const updatedPoints = [...newPoints];
+            updatedPoints[newIdx] = currentPoint;
+            onUpdate({ ...path, points: updatedPoints });
+            return;
+          }
+
+          const dxRaw = (moveEvent.clientX - handleOriginX) / zoom;
+          const dyRaw = (moveEvent.clientY - handleOriginY) / zoom;
           const vec = moveEvent.shiftKey ? constrainHandleTo45Deg(dxRaw, dyRaw) : { x: dxRaw, y: dyRaw };
           const dx = snapCoord(vec.x);
           const dy = snapCoord(vec.y);
@@ -456,26 +681,32 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
             const updatedPoints = [...newPoints];
             if (moveEvent.altKey) {
               // Alt mid-pull breaks the outgoing handle independently into a sharp cusp while keeping handleIn intact
-              updatedPoints[newIdx] = {
-                ...updatedPoints[newIdx]!,
+              currentPoint = {
+                ...currentPoint,
+                x: snapCoord(anchorX),
+                y: snapCoord(anchorY),
                 type: 'corner',
                 handleIn: frozenHandleIn,
                 handleOut: { x: dx || 0, y: dy || 0 },
               };
             } else {
               frozenHandleIn = { x: -dx || 0, y: -dy || 0 };
-              updatedPoints[newIdx] = {
-                ...updatedPoints[newIdx]!,
+              currentPoint = {
+                ...currentPoint,
+                x: snapCoord(anchorX),
+                y: snapCoord(anchorY),
                 type: 'smooth',
                 handleOut: { x: dx || 0, y: dy || 0 },
                 handleIn: frozenHandleIn,
               };
             }
+            updatedPoints[newIdx] = currentPoint;
             onUpdate({ ...path, points: updatedPoints });
           }
         };
 
         const handleMouseUp = () => {
+          isDrawingCurveRef.current = false;
           setIsDrawingCurve(false);
           document.removeEventListener('mousemove', handleMouseMove);
           document.removeEventListener('mouseup', handleMouseUp);
@@ -484,7 +715,20 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         document.addEventListener('mousemove', handleMouseMove);
         document.addEventListener('mouseup', handleMouseUp);
       },
-      [activeTool, path, zoom, onUpdate, onSelectPoint, s, snapCoord, getAllPathEndpoints, closePathOnFirstAnchor]
+      [
+        activeTool,
+        isSpacePanning,
+        path,
+        zoom,
+        onUpdate,
+        onSelectPoint,
+        s,
+        snapCoord,
+        getAllPathEndpoints,
+        closePathOnFirstAnchor,
+        clientToWorld,
+        pushHistorySnapshot,
+      ]
     );
 
     // PEN TOOL: Live rubber-band preview on mouse move (Shift = 45-deg lock, hover start anchor = close ring)
@@ -498,11 +742,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           lastRawPreviewRef.current = null;
           return;
         }
-        const svg = svgRef.current;
-        const targetEl = svg ?? (e.currentTarget as HTMLElement);
-        const rect = targetEl.getBoundingClientRect();
-        const rawX = (e.clientX - rect.left) / zoom;
-        const rawY = (e.clientY - rect.top) / zoom;
+        const { x: rawX, y: rawY } = clientToWorld(e.clientX, e.clientY);
         lastRawPreviewRef.current = { x: rawX, y: rawY };
 
         // 1) Check close-path snap ring on first anchor
@@ -550,7 +790,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
 
         setPenPreviewPoint({ x: px, y: py });
       },
-      [activeTool, path.points, path.isClosed, zoom, snapCoord, getAllPathEndpoints]
+      [activeTool, path.points, path.isClosed, zoom, snapCoord, getAllPathEndpoints, clientToWorld]
     );
 
     // REMOVE POINT TOOL: click to delete
@@ -563,11 +803,12 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         e.stopPropagation();
         const newPoints = path.points.filter((_, i) => i !== index);
         if (newPoints.length >= 1) {
+          pushHistorySnapshot(path);
           onUpdate({ ...path, points: newPoints });
           onSelectPoint([]);
         }
       },
-      [activeTool, path, onUpdate, onSelectPoint]
+      [activeTool, path, onUpdate, onSelectPoint, pushHistorySnapshot]
     );
 
     // ==================================
@@ -596,6 +837,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
             return;
           }
 
+          pushHistorySnapshot(path);
           const newType: PointMode = pt.type === 'corner' ? 'smooth' : pt.type === 'smooth' ? 'symmetric' : 'corner';
           const newPoints = [...path.points];
           const newPt = { ...pt, type: newType };
@@ -608,8 +850,8 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
             const next = path.points[(index + 1) % path.points.length]!;
             const dx = (next.x - prev.x) * 0.25;
             const dy = (next.y - prev.y) * 0.25;
-            newPt.handleIn = { x: -dx, y: -dy };
-            newPt.handleOut = { x: dx, y: dy };
+            newPt.handleIn = { x: -dx || 0, y: -dy || 0 };
+            newPt.handleOut = { x: dx || 0, y: dy || 0 };
           }
 
           newPoints[index] = newPt;
@@ -626,6 +868,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         if (activeTool === 'pen' && index === path.points.length - 1 && path.points[index]?.handleOut) {
           e.preventDefault();
           e.stopPropagation();
+          pushHistorySnapshot(path);
           const updated = [...path.points];
           updated[index] = {
             ...updated[index]!,
@@ -642,6 +885,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
 
         e.preventDefault();
         e.stopPropagation();
+        isDraggingRef.current = true;
         setIsDragging(true);
 
         if (e.shiftKey) {
@@ -653,14 +897,20 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           onSelectPoint([index]);
         }
 
+        pushHistorySnapshot(path);
         const pointsBefore = path.points.map((p) => ({ ...p }));
         const startX = e.clientX;
         const startY = e.clientY;
         const indicesToMove = selectedPointIndices.includes(index) ? selectedPointIndices : [index];
+        let didMove = false;
 
         const handleMouseMove = (moveEvent: MouseEvent) => {
           const dxRaw = (moveEvent.clientX - startX) / zoom;
           const dyRaw = (moveEvent.clientY - startY) / zoom;
+          if (!didMove && Math.hypot(dxRaw, dyRaw) < 0.25) {
+            return;
+          }
+          didMove = true;
           const delta = moveEvent.shiftKey ? constrainHandleTo45Deg(dxRaw, dyRaw) : { x: dxRaw, y: dyRaw };
 
           const newPoints = path.points.map((p, i) => {
@@ -678,7 +928,11 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         };
 
         const handleMouseUp = () => {
+          isDraggingRef.current = false;
           setIsDragging(false);
+          if (!didMove) {
+            discardLastSnapshot();
+          }
           document.removeEventListener('mousemove', handleMouseMove);
           document.removeEventListener('mouseup', handleMouseUp);
         };
@@ -697,6 +951,8 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         handleRemovePointClick,
         closePathOnFirstAnchor,
         snapCoord,
+        pushHistorySnapshot,
+        discardLastSnapshot,
       ]
     );
 
@@ -707,8 +963,10 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
       (e: React.MouseEvent, pointIndex: number, handleType: 'in' | 'out') => {
         e.preventDefault();
         e.stopPropagation();
+        isDraggingRef.current = true;
         setIsDragging(true);
 
+        pushHistorySnapshot(path);
         const startX = e.clientX;
         const startY = e.clientY;
         const origPoint = path.points[pointIndex]!;
@@ -716,10 +974,15 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         const origX = origHandle?.x ?? 0;
         const origY = origHandle?.y ?? 0;
         const startedWithAlt = e.altKey;
+        let didMove = false;
 
         const handleMouseMove = (moveEvent: MouseEvent) => {
           const dxRaw = (moveEvent.clientX - startX) / zoom;
           const dyRaw = (moveEvent.clientY - startY) / zoom;
+          if (!didMove && Math.hypot(dxRaw, dyRaw) < 0.25) {
+            return;
+          }
+          didMove = true;
           const breakTangent = Boolean(moveEvent.altKey || startedWithAlt);
 
           const updatedPoint = updatePointHandle(
@@ -739,7 +1002,11 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         };
 
         const handleMouseUp = () => {
+          isDraggingRef.current = false;
           setIsDragging(false);
+          if (!didMove) {
+            discardLastSnapshot();
+          }
           document.removeEventListener('mousemove', handleMouseMove);
           document.removeEventListener('mouseup', handleMouseUp);
         };
@@ -747,7 +1014,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         document.addEventListener('mousemove', handleMouseMove);
         document.addEventListener('mouseup', handleMouseUp);
       },
-      [path, zoom, onUpdate, snapCoord]
+      [path, zoom, onUpdate, snapCoord, pushHistorySnapshot, discardLastSnapshot]
     );
 
     // ==================================
@@ -758,6 +1025,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         e.preventDefault();
         e.stopPropagation();
         const pt = path.points[index]!;
+        pushHistorySnapshot(path);
         const newType: PointMode = pt.type === 'corner' ? 'smooth' : pt.type === 'smooth' ? 'symmetric' : 'corner';
 
         const newPoints = [...path.points];
@@ -771,18 +1039,18 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           const next = path.points[(index + 1) % path.points.length]!;
           const dx = (next.x - prev.x) * 0.25;
           const dy = (next.y - prev.y) * 0.25;
-          newPt.handleIn = { x: -dx, y: -dy };
-          newPt.handleOut = { x: dx, y: dy };
+          newPt.handleIn = { x: -dx || 0, y: -dy || 0 };
+          newPt.handleOut = { x: dx || 0, y: dy || 0 };
         }
 
         newPoints[index] = newPt;
         onUpdate({ ...path, points: newPoints });
       },
-      [path, onUpdate]
+      [path, onUpdate, pushHistorySnapshot]
     );
 
     // ==================================
-    // CLICK ON PATH SEGMENT to insert point
+    // CLICK ON PATH SEGMENT to insert point with exact De Casteljau Bezier subdivision
     // ==================================
     const handlePathClick = useCallback(
       (e: React.MouseEvent, segIndex: number) => {
@@ -792,28 +1060,38 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         e.preventDefault();
         e.stopPropagation();
 
-        const svg = svgRef.current;
-        if (!svg) {
+        const target = clientToWorld(e.clientX, e.clientY);
+        const result = insertPointIntoPathSegment(
+          path,
+          segIndex,
+          target,
+          `pt_${Date.now()}_${crypto.randomUUID().substring(0, 4)}`
+        );
+        if (result.insertedIndex >= 0) {
+          pushHistorySnapshot(path);
+          onUpdate(result.path);
+          onSelectPoint([result.insertedIndex]);
+        }
+      },
+      [path, onUpdate, onSelectPoint, isDragging, activeTool, clientToWorld, pushHistorySnapshot]
+    );
+
+    const handleSegmentHoverMove = useCallback(
+      (e: React.MouseEvent, segIndex: number) => {
+        const n = path.points.length;
+        if (n < 2) {
           return;
         }
-
-        const rect = svg.getBoundingClientRect();
-        const clickX = (e.clientX - rect.left) / zoom;
-        const clickY = (e.clientY - rect.top) / zoom;
-
-        const newPoint: VectorPoint = {
-          id: `pt_${Date.now()}`,
-          x: snapCoord(clickX),
-          y: snapCoord(clickY),
-          type: 'corner',
-        };
-
-        const newPoints = [...path.points];
-        newPoints.splice(segIndex + 1, 0, newPoint);
-        onUpdate({ ...path, points: newPoints });
-        onSelectPoint([segIndex + 1]);
+        const prev = path.points[segIndex];
+        const next = path.points[(segIndex + 1) % n];
+        if (!prev || !next) {
+          return;
+        }
+        const target = clientToWorld(e.clientX, e.clientY);
+        const closest = findClosestPointOnSegment(prev, next, target);
+        setHoveredSegment({ index: segIndex, point: closest.point });
       },
-      [path, zoom, onUpdate, onSelectPoint, isDragging, activeTool, snapCoord]
+      [path.points, clientToWorld]
     );
 
     // ==================================
@@ -824,6 +1102,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         if (selectedPointIndices.length === 0) {
           return;
         }
+        pushHistorySnapshot(path);
         const newPoints = [...path.points];
         selectedPointIndices.forEach((idx) => {
           const pt = newPoints[idx];
@@ -840,15 +1119,15 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
             const next = path.points[(idx + 1) % path.points.length]!;
             const dx = (next.x - prev.x) * 0.25;
             const dy = (next.y - prev.y) * 0.25;
-            newPt.handleIn = { x: -dx, y: -dy };
-            newPt.handleOut = { x: dx, y: dy };
+            newPt.handleIn = { x: -dx || 0, y: -dy || 0 };
+            newPt.handleOut = { x: dx || 0, y: dy || 0 };
           }
 
           newPoints[idx] = newPt;
         });
         onUpdate({ ...path, points: newPoints });
       },
-      [path, selectedPointIndices, onUpdate]
+      [path, selectedPointIndices, onUpdate, pushHistorySnapshot]
     );
 
     const deleteSelectedPoints = useCallback(() => {
@@ -857,17 +1136,26 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
       }
       const newPoints = path.points.filter((_, i) => !selectedPointIndices.includes(i));
       if (newPoints.length >= 2) {
+        pushHistorySnapshot(path);
         onUpdate({ ...path, points: newPoints });
         onSelectPoint([]);
       }
-    }, [path, selectedPointIndices, onUpdate, onSelectPoint]);
+    }, [path, selectedPointIndices, onUpdate, onSelectPoint, pushHistorySnapshot]);
 
     const toggleClosed = useCallback(() => {
+      if (path.points.length < 2) {
+        return;
+      }
+      pushHistorySnapshot(path);
       onUpdate({ ...path, isClosed: !path.isClosed });
-    }, [path, onUpdate]);
+    }, [path, onUpdate, pushHistorySnapshot]);
 
     // Reverse path direction
     const reversePath = useCallback(() => {
+      if (path.points.length < 2) {
+        return;
+      }
+      pushHistorySnapshot(path);
       const reversed = [...path.points].reverse().map((pt) => ({
         ...pt,
         handleIn: pt.handleOut ? { x: pt.handleOut.x, y: pt.handleOut.y } : undefined,
@@ -875,7 +1163,18 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
       }));
       onUpdate({ ...path, points: reversed });
       onSelectPoint([]);
-    }, [path, onUpdate, onSelectPoint]);
+    }, [path, onUpdate, onSelectPoint, pushHistorySnapshot]);
+
+    const handlePenToolbarUpdate = useCallback(
+      (opts: Partial<PenToolOptions>) => {
+        setPenOptions((prev) => ({ ...prev, ...opts }));
+        if (typeof opts.isClosed === 'boolean' && opts.isClosed !== path.isClosed && path.points.length >= 2) {
+          pushHistorySnapshot(path);
+          onUpdate({ ...path, isClosed: opts.isClosed });
+        }
+      },
+      [path, onUpdate, pushHistorySnapshot]
+    );
 
     // ==================================
     // BUILD SVG PATH STRING
@@ -923,8 +1222,14 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
     };
 
     const pathD = buildPathD();
+    const segmentCount =
+      path.isClosed && path.points.length >= 2 ? path.points.length : Math.max(0, path.points.length - 1);
+    const passThroughForPan = (isSpacePanning || isLocalSpaceDown) && !isDrawingCurve && !isDragging;
 
     const getCursorStyle = (): string => {
+      if (passThroughForPan) {
+        return 'grab';
+      }
       if (penOptions.convertAnchorMode) {
         return 'pointer';
       }
@@ -945,12 +1250,16 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
 
     return (
       <>
-        {/* Full-screen click-away / pen placement layer */}
+        {/* Full-viewport click-away / pen placement layer (passes through cleanly during Spacebar Hand-Pan) */}
         <div
+          ref={surfaceRef}
           data-testid="pen-click-surface"
-          className="absolute inset-0 z-[90] pointer-events-auto"
+          className={`absolute inset-0 z-[90] ${passThroughForPan ? 'pointer-events-none' : 'pointer-events-auto'}`}
           style={{ cursor: getCursorStyle() }}
           onMouseDown={(e) => {
+            if (passThroughForPan) {
+              return;
+            }
             if ((e.target as Element).closest('.path-editor-overlay')) {
               return;
             }
@@ -960,397 +1269,426 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
             }
             onClose?.();
           }}
-          onMouseMove={activeTool === 'pen' ? handlePenPreviewMove : undefined}
+          onMouseMove={activeTool === 'pen' && !passThroughForPan ? handlePenPreviewMove : undefined}
         />
 
-        <svg
-          ref={svgRef}
-          className="absolute inset-0 z-[95] pointer-events-none path-editor-overlay"
-          style={{ width: '100%', height: '100%', overflow: 'visible', cursor: getCursorStyle() }}
+        {/* World-space SVG stage (tracks canvas pan & zoom 1:1 while keeping toolbars crisp in viewport space) */}
+        <div
+          data-testid="pen-world-stage"
+          className="absolute inset-0 z-[95] pointer-events-none"
+          style={{
+            transform: `translate(var(--pan-x, ${panOffset.x}px), var(--pan-y, ${panOffset.y}px)) scale(var(--zoom, ${zoom}))`,
+            transformOrigin: '0 0',
+          }}
         >
-          <defs>
-            <linearGradient id="handleGrad" x1="0%" y1="0%" x2="100%">
-              <stop offset="0%" stopColor="#a855f7" />
-              <stop offset="100%" stopColor="#3b82f6" />
-            </linearGradient>
-            <linearGradient id="penPreviewGrad" x1="0%" y1="0%" x2="100%">
-              <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.9" />
-              <stop offset="100%" stopColor="#a855f7" stopOpacity="0.45" />
-            </linearGradient>
-            <filter id="pointGlow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur in="SourceAlpha" stdDeviation={2 * s} result="blur" />
-              <feFlood floodColor="#a855f7" floodOpacity="0.6" result="color" />
-              <feComposite in="color" in2="blur" operator="in" result="glow" />
-              <feMerge>
-                <feMergeNode in="glow" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <filter id="penGlow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur in="SourceAlpha" stdDeviation={3 * s} result="blur" />
-              <feFlood floodColor="#22d3ee" floodOpacity="0.7" result="color" />
-              <feComposite in="color" in2="blur" operator="in" result="glow" />
-              <feMerge>
-                <feMergeNode in="glow" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
+          <svg
+            ref={svgRef}
+            className="w-full h-full pointer-events-none path-editor-overlay"
+            style={{ width: '100%', height: '100%', overflow: 'visible', cursor: getCursorStyle() }}
+          >
+            <defs>
+              <linearGradient id="handleGrad" x1="0%" y1="0%" x2="100%">
+                <stop offset="0%" stopColor="#a855f7" />
+                <stop offset="100%" stopColor="#3b82f6" />
+              </linearGradient>
+              <linearGradient id="penPreviewGrad" x1="0%" y1="0%" x2="100%">
+                <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.9" />
+                <stop offset="100%" stopColor="#a855f7" stopOpacity="0.45" />
+              </linearGradient>
+              <filter id="pointGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur in="SourceAlpha" stdDeviation={2 * s} result="blur" />
+                <feFlood floodColor="#a855f7" floodOpacity="0.6" result="color" />
+                <feComposite in="color" in2="blur" operator="in" result="glow" />
+                <feMerge>
+                  <feMergeNode in="glow" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <filter id="penGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur in="SourceAlpha" stdDeviation={3 * s} result="blur" />
+                <feFlood floodColor="#22d3ee" floodOpacity="0.7" result="color" />
+                <feComposite in="color" in2="blur" operator="in" result="glow" />
+                <feMerge>
+                  <feMergeNode in="glow" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
 
-          {/* The actual path outline */}
-          <path
-            d={pathD}
-            fill="none"
-            stroke="#a855f7"
-            strokeWidth={strokeW}
-            strokeDasharray={`${4 * s} ${3 * s}`}
-            opacity={0.7}
-            style={{ pointerEvents: 'none' }}
-          />
-
-          {/* Pen tool: Live curved rubber-band preview from last anchor to cursor (or start close anchor) */}
-          {activeTool === 'pen' &&
-            (penOptions.showPreview || isHoveringCloseTarget) &&
-            penPreviewPoint &&
-            path.points.length > 0 &&
-            !path.isClosed &&
-            !isDrawingCurve && (
-              <>
-                {(() => {
-                  const lastPt = path.points[path.points.length - 1]!;
-                  const closingPt = isHoveringCloseTarget ? path.points[0]! : null;
-                  const previewD = buildRubberBandPathD(lastPt, penPreviewPoint, closingPt);
-                  return (
-                    <path
-                      data-testid="pen-rubber-band"
-                      d={previewD}
-                      fill="none"
-                      stroke={isHoveringCloseTarget || previewAngleDeg !== null ? '#22d3ee' : 'url(#penPreviewGrad)'}
-                      strokeWidth={isHoveringCloseTarget ? strokeW * 1.4 : strokeW}
-                      strokeDasharray={isHoveringCloseTarget ? undefined : `${3 * s} ${3 * s}`}
-                      opacity={isHoveringCloseTarget ? 0.95 : 0.75}
-                      style={{ pointerEvents: 'none' }}
-                    />
-                  );
-                })()}
-
-                {/* Preview cursor dot */}
-                {!isHoveringCloseTarget && (
-                  <circle
-                    cx={penPreviewPoint.x}
-                    cy={penPreviewPoint.y}
-                    r={pointRadius * 0.7}
-                    fill="#22d3ee"
-                    opacity={0.65}
-                    filter="url(#penGlow)"
-                    style={{ pointerEvents: 'none' }}
-                  />
-                )}
-
-                {/* Subtle 45-degree Shift angle readout next to preview cursor */}
-                {previewAngleDeg !== null && !isHoveringCloseTarget && (
-                  <text
-                    data-testid="pen-angle-badge"
-                    x={penPreviewPoint.x + 12 * s}
-                    y={penPreviewPoint.y - 8 * s}
-                    fontSize={10 * s}
-                    fill="#22d3ee"
-                    fontFamily="monospace"
-                    fontWeight={700}
-                    style={{ pointerEvents: 'none' }}
-                  >
-                    {previewAngleDeg}°
-                  </text>
-                )}
-
-                {/* Prominent closed-ring indicator when hovering the start anchor */}
-                {isHoveringCloseTarget && path.points.length >= 2 && (
-                  <g data-testid="pen-close-ring" style={{ pointerEvents: 'none' }}>
-                    <circle
-                      cx={path.points[0]!.x}
-                      cy={path.points[0]!.y}
-                      r={pointRadius * 2.4}
-                      fill="rgba(34, 211, 238, 0.16)"
-                      stroke="#22d3ee"
-                      strokeWidth={strokeW * 1.8}
-                    />
-                    <circle
-                      cx={path.points[0]!.x + pointRadius * 2.2}
-                      cy={path.points[0]!.y - pointRadius * 2.2}
-                      r={pointRadius * 0.75}
-                      fill="#0f172a"
-                      stroke="#22d3ee"
-                      strokeWidth={strokeW * 1.2}
-                    />
-                  </g>
-                )}
-
-                {/* Snap indicator for other path endpoints */}
-                {snapTarget && (
-                  <g style={{ pointerEvents: 'none' }}>
-                    <circle
-                      cx={snapTarget.x}
-                      cy={snapTarget.y}
-                      r={pointRadius * 2.5}
-                      fill="none"
-                      stroke="#fbbf24"
-                      strokeWidth={strokeW * 1.5}
-                      opacity={0.9}
-                    />
-                    <circle cx={snapTarget.x} cy={snapTarget.y} r={pointRadius * 0.5} fill="#fbbf24" opacity={0.8} />
-                  </g>
-                )}
-              </>
+            {/* Live styled path fill/stroke preview matching PenToolbar options */}
+            {pathD && (penOptions.hasFill || penOptions.hasStroke) && (
+              <path
+                data-testid="pen-styled-preview"
+                d={pathD}
+                fill={penOptions.hasFill ? penOptions.fillColor : 'none'}
+                fillOpacity={penOptions.hasFill ? 0.35 : 0}
+                stroke={penOptions.hasStroke ? penOptions.strokeColor : 'none'}
+                strokeWidth={penOptions.hasStroke ? penOptions.strokeWidth : 0}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ pointerEvents: 'none' }}
+              />
             )}
 
-          {/* Invisible hit targets for path segments */}
-          {path.points.map((pt, i) => {
-            if (i === 0) {
-              return null;
-            }
-            const prev = path.points[i - 1]!;
-            const cp1x = prev.x + (prev.handleOut?.x ?? 0);
-            const cp1y = prev.y + (prev.handleOut?.y ?? 0);
-            const cp2x = pt.x + (pt.handleIn?.x ?? 0);
-            const cp2y = pt.y + (pt.handleIn?.y ?? 0);
+            {/* The actual path outline guide */}
+            <path
+              d={pathD}
+              fill="none"
+              stroke="#a855f7"
+              strokeWidth={strokeW}
+              strokeDasharray={`${4 * s} ${3 * s}`}
+              opacity={0.75}
+              style={{ pointerEvents: 'none' }}
+            />
 
-            const segD =
-              prev.handleOut || pt.handleIn
-                ? `M ${prev.x} ${prev.y} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${pt.x} ${pt.y}`
-                : `M ${prev.x} ${prev.y} L ${pt.x} ${pt.y}`;
+            {/* Pen tool: Live curved rubber-band preview from last anchor to cursor (or start close anchor) */}
+            {activeTool === 'pen' &&
+              (penOptions.showPreview || isHoveringCloseTarget) &&
+              penPreviewPoint &&
+              path.points.length > 0 &&
+              !path.isClosed &&
+              !isDrawingCurve && (
+                <>
+                  {(() => {
+                    const lastPt = path.points[path.points.length - 1]!;
+                    const closingPt = isHoveringCloseTarget ? path.points[0]! : null;
+                    const previewD = buildRubberBandPathD(lastPt, penPreviewPoint, closingPt);
+                    return (
+                      <path
+                        data-testid="pen-rubber-band"
+                        d={previewD}
+                        fill="none"
+                        stroke={isHoveringCloseTarget || previewAngleDeg !== null ? '#22d3ee' : 'url(#penPreviewGrad)'}
+                        strokeWidth={isHoveringCloseTarget ? strokeW * 1.4 : strokeW}
+                        strokeDasharray={isHoveringCloseTarget ? undefined : `${3 * s} ${3 * s}`}
+                        opacity={isHoveringCloseTarget ? 0.95 : 0.75}
+                        style={{ pointerEvents: 'none' }}
+                      />
+                    );
+                  })()}
 
-            return (
-              <g key={`seg-${i}`}>
-                {hoveredSegment === i && (
+                  {/* Preview cursor dot */}
+                  {!isHoveringCloseTarget && (
+                    <circle
+                      cx={penPreviewPoint.x}
+                      cy={penPreviewPoint.y}
+                      r={pointRadius * 0.7}
+                      fill="#22d3ee"
+                      opacity={0.65}
+                      filter="url(#penGlow)"
+                      style={{ pointerEvents: 'none' }}
+                    />
+                  )}
+
+                  {/* Subtle 45-degree Shift angle readout next to preview cursor */}
+                  {previewAngleDeg !== null && !isHoveringCloseTarget && (
+                    <text
+                      data-testid="pen-angle-badge"
+                      x={penPreviewPoint.x + 12 * s}
+                      y={penPreviewPoint.y - 8 * s}
+                      fontSize={10 * s}
+                      fill="#22d3ee"
+                      fontFamily="monospace"
+                      fontWeight={700}
+                      style={{ pointerEvents: 'none' }}
+                    >
+                      {previewAngleDeg}°
+                    </text>
+                  )}
+
+                  {/* Prominent closed-ring indicator when hovering the start anchor */}
+                  {isHoveringCloseTarget && path.points.length >= 2 && (
+                    <g data-testid="pen-close-ring" style={{ pointerEvents: 'none' }}>
+                      <circle
+                        cx={path.points[0]!.x}
+                        cy={path.points[0]!.y}
+                        r={pointRadius * 2.4}
+                        fill="rgba(34, 211, 238, 0.16)"
+                        stroke="#22d3ee"
+                        strokeWidth={strokeW * 1.8}
+                      />
+                      <circle
+                        cx={path.points[0]!.x + pointRadius * 2.2}
+                        cy={path.points[0]!.y - pointRadius * 2.2}
+                        r={pointRadius * 0.75}
+                        fill="#0f172a"
+                        stroke="#22d3ee"
+                        strokeWidth={strokeW * 1.2}
+                      />
+                    </g>
+                  )}
+
+                  {/* Snap indicator for other path endpoints */}
+                  {snapTarget && (
+                    <g style={{ pointerEvents: 'none' }}>
+                      <circle
+                        cx={snapTarget.x}
+                        cy={snapTarget.y}
+                        r={pointRadius * 2.5}
+                        fill="none"
+                        stroke="#fbbf24"
+                        strokeWidth={strokeW * 1.5}
+                        opacity={0.9}
+                      />
+                      <circle cx={snapTarget.x} cy={snapTarget.y} r={pointRadius * 0.5} fill="#fbbf24" opacity={0.8} />
+                    </g>
+                  )}
+                </>
+              )}
+
+            {/* Invisible hit targets for ALL path segments (including closing segment when path.isClosed) */}
+            {Array.from({ length: segmentCount }, (_, segIndex) => {
+              const prev = path.points[segIndex]!;
+              const pt = path.points[(segIndex + 1) % path.points.length]!;
+              const cp1x = prev.x + (prev.handleOut?.x ?? 0);
+              const cp1y = prev.y + (prev.handleOut?.y ?? 0);
+              const cp2x = pt.x + (pt.handleIn?.x ?? 0);
+              const cp2y = pt.y + (pt.handleIn?.y ?? 0);
+
+              const segD =
+                prev.handleOut || pt.handleIn
+                  ? `M ${prev.x} ${prev.y} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${pt.x} ${pt.y}`
+                  : `M ${prev.x} ${prev.y} L ${pt.x} ${pt.y}`;
+
+              const isHoveredSeg = hoveredSegment?.index === segIndex;
+
+              return (
+                <g key={`seg-${segIndex}`}>
+                  {isHoveredSeg && (
+                    <path
+                      d={segD}
+                      fill="none"
+                      stroke="#a855f7"
+                      strokeWidth={3 * s}
+                      opacity={0.4}
+                      style={{ pointerEvents: 'none' }}
+                    />
+                  )}
                   <path
+                    data-segment-index={segIndex}
                     d={segD}
                     fill="none"
-                    stroke="#a855f7"
-                    strokeWidth={3 * s}
-                    opacity={0.4}
-                    style={{ pointerEvents: 'none' }}
+                    stroke="transparent"
+                    strokeWidth={hitAreaSize}
+                    style={{
+                      pointerEvents:
+                        !passThroughForPan && (activeTool === 'select' || activeTool === 'add') ? 'stroke' : 'none',
+                      cursor: 'copy',
+                    }}
+                    onMouseEnter={(e) => handleSegmentHoverMove(e, segIndex)}
+                    onMouseMove={(e) => handleSegmentHoverMove(e, segIndex)}
+                    onMouseLeave={() => setHoveredSegment(null)}
+                    onClick={(e) => handlePathClick(e, segIndex)}
                   />
-                )}
-                <path
-                  d={segD}
-                  fill="none"
-                  stroke="transparent"
-                  strokeWidth={hitAreaSize}
-                  style={{
-                    pointerEvents: activeTool === 'select' || activeTool === 'add' ? 'stroke' : 'none',
-                    cursor: 'copy',
-                  }}
-                  onMouseEnter={() => setHoveredSegment(i)}
-                  onMouseLeave={() => setHoveredSegment(null)}
-                  onClick={(e) => handlePathClick(e, i - 1)}
-                />
-                {hoveredSegment === i && (
-                  <circle
-                    cx={(prev.x + pt.x) / 2}
-                    cy={(prev.y + pt.y) / 2}
-                    r={handleRadius}
-                    fill="#a855f7"
-                    stroke="white"
-                    strokeWidth={s}
-                    opacity={0.8}
-                    style={{ pointerEvents: 'none' }}
-                  />
-                )}
-              </g>
-            );
-          })}
-
-          {/* Handle stems and handle dots */}
-          {path.points.map((pt, i) => {
-            const isSelected = selectedPointIndices.includes(i);
-            const isHovered = hoveredPointIndex === i;
-            if (!isSelected && !isHovered) {
-              return null;
-            }
-
-            return (
-              <g key={`handles-${i}`}>
-                {pt.handleIn && (
-                  <>
-                    <line
-                      x1={pt.x}
-                      y1={pt.y}
-                      x2={pt.x + pt.handleIn.x}
-                      y2={pt.y + pt.handleIn.y}
-                      stroke="url(#handleGrad)"
-                      strokeWidth={s}
-                      opacity={0.75}
-                      style={{ pointerEvents: 'none' }}
-                    />
+                  {isHoveredSeg && hoveredSegment && (
                     <circle
-                      data-handle-type="in"
-                      data-point-index={i}
-                      cx={pt.x + pt.handleIn.x}
-                      cy={pt.y + pt.handleIn.y}
-                      r={handleRadius}
-                      fill="#3b82f6"
-                      stroke="white"
-                      strokeWidth={s}
-                      style={{ pointerEvents: 'all', cursor: 'grab' }}
-                      onMouseDown={(e) => handleHandleMouseDown(e, i, 'in')}
-                    />
-                  </>
-                )}
-                {pt.handleOut && (
-                  <>
-                    <line
-                      x1={pt.x}
-                      y1={pt.y}
-                      x2={pt.x + pt.handleOut.x}
-                      y2={pt.y + pt.handleOut.y}
-                      stroke="url(#handleGrad)"
-                      strokeWidth={s}
-                      opacity={0.75}
-                      style={{ pointerEvents: 'none' }}
-                    />
-                    <circle
-                      data-handle-type="out"
-                      data-point-index={i}
-                      cx={pt.x + pt.handleOut.x}
-                      cy={pt.y + pt.handleOut.y}
+                      data-testid="pen-segment-insert-dot"
+                      cx={hoveredSegment.point.x}
+                      cy={hoveredSegment.point.y}
                       r={handleRadius}
                       fill="#a855f7"
                       stroke="white"
                       strokeWidth={s}
-                      style={{ pointerEvents: 'all', cursor: 'grab' }}
-                      onMouseDown={(e) => handleHandleMouseDown(e, i, 'out')}
+                      opacity={0.9}
+                      style={{ pointerEvents: 'none' }}
                     />
-                  </>
-                )}
-              </g>
-            );
-          })}
+                  )}
+                </g>
+              );
+            })}
 
-          {/* Anchor points */}
-          {path.points.map((pt, i) => {
-            const isSelected = selectedPointIndices.includes(i);
-            const isHovered = hoveredPointIndex === i;
-            const isCorner = pt.type === 'corner' || !pt.type;
-            const isFirstInPen = activeTool === 'pen' && i === 0 && path.points.length >= 2 && !path.isClosed;
+            {/* Handle stems and handle dots */}
+            {path.points.map((pt, i) => {
+              const isSelected = selectedPointIndices.includes(i);
+              const isHovered = hoveredPointIndex === i;
+              if (!isSelected && !isHovered) {
+                return null;
+              }
 
-            return (
-              <g key={`pt-${i}`}>
-                {isSelected && (
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={pointRadius * 1.8}
-                    fill="none"
-                    stroke="#a855f7"
-                    strokeWidth={s * 0.5}
-                    opacity={0.4}
-                    style={{ pointerEvents: 'none' }}
-                  />
-                )}
+              return (
+                <g key={`handles-${i}`}>
+                  {pt.handleIn && (
+                    <>
+                      <line
+                        x1={pt.x}
+                        y1={pt.y}
+                        x2={pt.x + pt.handleIn.x}
+                        y2={pt.y + pt.handleIn.y}
+                        stroke="url(#handleGrad)"
+                        strokeWidth={s}
+                        opacity={0.75}
+                        style={{ pointerEvents: 'none' }}
+                      />
+                      <circle
+                        data-handle-type="in"
+                        data-point-index={i}
+                        cx={pt.x + pt.handleIn.x}
+                        cy={pt.y + pt.handleIn.y}
+                        r={handleRadius}
+                        fill="#3b82f6"
+                        stroke="white"
+                        strokeWidth={s}
+                        style={{ pointerEvents: passThroughForPan ? 'none' : 'all', cursor: 'grab' }}
+                        onMouseDown={(e) => handleHandleMouseDown(e, i, 'in')}
+                      />
+                    </>
+                  )}
+                  {pt.handleOut && (
+                    <>
+                      <line
+                        x1={pt.x}
+                        y1={pt.y}
+                        x2={pt.x + pt.handleOut.x}
+                        y2={pt.y + pt.handleOut.y}
+                        stroke="url(#handleGrad)"
+                        strokeWidth={s}
+                        opacity={0.75}
+                        style={{ pointerEvents: 'none' }}
+                      />
+                      <circle
+                        data-handle-type="out"
+                        data-point-index={i}
+                        cx={pt.x + pt.handleOut.x}
+                        cy={pt.y + pt.handleOut.y}
+                        r={handleRadius}
+                        fill="#a855f7"
+                        stroke="white"
+                        strokeWidth={s}
+                        style={{ pointerEvents: passThroughForPan ? 'none' : 'all', cursor: 'grab' }}
+                        onMouseDown={(e) => handleHandleMouseDown(e, i, 'out')}
+                      />
+                    </>
+                  )}
+                </g>
+              );
+            })}
 
-                {isFirstInPen && !isHoveringCloseTarget && (
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={pointRadius * 2}
-                    fill="none"
-                    stroke="#22d3ee"
-                    strokeWidth={strokeW}
-                    strokeDasharray={`${2 * s} ${2 * s}`}
-                    opacity={0.55}
-                    style={{ pointerEvents: 'none' }}
-                  />
-                )}
+            {/* Anchor points */}
+            {path.points.map((pt, i) => {
+              const isSelected = selectedPointIndices.includes(i);
+              const isHovered = hoveredPointIndex === i;
+              const isCorner = pt.type === 'corner' || !pt.type;
+              const isFirstInPen = activeTool === 'pen' && i === 0 && path.points.length >= 2 && !path.isClosed;
 
-                {isCorner ? (
-                  <rect
-                    data-anchor-index={i}
-                    x={pt.x - pointRadius * 0.8}
-                    y={pt.y - pointRadius * 0.8}
-                    width={pointRadius * 1.6}
-                    height={pointRadius * 1.6}
-                    rx={s}
-                    fill={isSelected ? '#a855f7' : isHovered ? '#c084fc' : '#1e1e2e'}
-                    stroke={isSelected ? 'white' : activeTool === 'remove' ? '#ef4444' : '#a855f7'}
-                    strokeWidth={strokeW}
-                    filter={isSelected ? 'url(#pointGlow)' : undefined}
-                    style={{
-                      pointerEvents: 'all',
-                      cursor: activeTool === 'remove' ? 'not-allowed' : 'pointer',
-                    }}
-                    onMouseDown={(e) => handlePointMouseDown(e, i)}
-                    onDoubleClick={(e) => handlePointDoubleClick(e, i)}
-                    onMouseEnter={() => {
-                      setHoveredPointIndex(i);
-                      if (isFirstInPen) {
-                        setIsHoveringCloseTarget(true);
-                        setPenPreviewPoint({ x: pt.x, y: pt.y });
-                      }
-                    }}
-                    onMouseLeave={() => {
-                      setHoveredPointIndex(null);
-                      if (i === 0) {
-                        setIsHoveringCloseTarget(false);
-                      }
-                    }}
-                  />
-                ) : (
-                  <circle
-                    data-anchor-index={i}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={pointRadius}
-                    fill={isSelected ? '#a855f7' : isHovered ? '#c084fc' : '#1e1e2e'}
-                    stroke={isSelected ? 'white' : activeTool === 'remove' ? '#ef4444' : '#a855f7'}
-                    strokeWidth={strokeW}
-                    filter={isSelected ? 'url(#pointGlow)' : undefined}
-                    style={{
-                      pointerEvents: 'all',
-                      cursor: activeTool === 'remove' ? 'not-allowed' : 'pointer',
-                    }}
-                    onMouseDown={(e) => handlePointMouseDown(e, i)}
-                    onDoubleClick={(e) => handlePointDoubleClick(e, i)}
-                    onMouseEnter={() => {
-                      setHoveredPointIndex(i);
-                      if (isFirstInPen) {
-                        setIsHoveringCloseTarget(true);
-                        setPenPreviewPoint({ x: pt.x, y: pt.y });
-                      }
-                    }}
-                    onMouseLeave={() => {
-                      setHoveredPointIndex(null);
-                      if (i === 0) {
-                        setIsHoveringCloseTarget(false);
-                      }
-                    }}
-                  />
-                )}
+              return (
+                <g key={`pt-${i}`}>
+                  {isSelected && (
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={pointRadius * 1.8}
+                      fill="none"
+                      stroke="#a855f7"
+                      strokeWidth={s * 0.5}
+                      opacity={0.4}
+                      style={{ pointerEvents: 'none' }}
+                    />
+                  )}
 
-                {isSelected && (
-                  <text
-                    x={pt.x}
-                    y={pt.y - pointRadius * 2.5}
-                    textAnchor="middle"
-                    fontSize={9 * s}
-                    fill="#c084fc"
-                    fontFamily="Inter, sans-serif"
-                    fontWeight={600}
-                    style={{ pointerEvents: 'none' }}
-                  >
-                    {i}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-        </svg>
+                  {isFirstInPen && !isHoveringCloseTarget && (
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={pointRadius * 2}
+                      fill="none"
+                      stroke="#22d3ee"
+                      strokeWidth={strokeW}
+                      strokeDasharray={`${2 * s} ${2 * s}`}
+                      opacity={0.55}
+                      style={{ pointerEvents: 'none' }}
+                    />
+                  )}
 
-        {/* Floating Mini Toolbar */}
+                  {isCorner ? (
+                    <rect
+                      data-anchor-index={i}
+                      x={pt.x - pointRadius * 0.8}
+                      y={pt.y - pointRadius * 0.8}
+                      width={pointRadius * 1.6}
+                      height={pointRadius * 1.6}
+                      rx={s}
+                      fill={isSelected ? '#a855f7' : isHovered ? '#c084fc' : '#1e1e2e'}
+                      stroke={isSelected ? 'white' : activeTool === 'remove' ? '#ef4444' : '#a855f7'}
+                      strokeWidth={strokeW}
+                      filter={isSelected ? 'url(#pointGlow)' : undefined}
+                      style={{
+                        pointerEvents: passThroughForPan ? 'none' : 'all',
+                        cursor: activeTool === 'remove' ? 'not-allowed' : 'pointer',
+                      }}
+                      onMouseDown={(e) => handlePointMouseDown(e, i)}
+                      onDoubleClick={(e) => handlePointDoubleClick(e, i)}
+                      onMouseEnter={() => {
+                        setHoveredPointIndex(i);
+                        if (isFirstInPen) {
+                          setIsHoveringCloseTarget(true);
+                          setPenPreviewPoint({ x: pt.x, y: pt.y });
+                        }
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredPointIndex(null);
+                        if (i === 0) {
+                          setIsHoveringCloseTarget(false);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <circle
+                      data-anchor-index={i}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={pointRadius}
+                      fill={isSelected ? '#a855f7' : isHovered ? '#c084fc' : '#1e1e2e'}
+                      stroke={isSelected ? 'white' : activeTool === 'remove' ? '#ef4444' : '#a855f7'}
+                      strokeWidth={strokeW}
+                      filter={isSelected ? 'url(#pointGlow)' : undefined}
+                      style={{
+                        pointerEvents: passThroughForPan ? 'none' : 'all',
+                        cursor: activeTool === 'remove' ? 'not-allowed' : 'pointer',
+                      }}
+                      onMouseDown={(e) => handlePointMouseDown(e, i)}
+                      onDoubleClick={(e) => handlePointDoubleClick(e, i)}
+                      onMouseEnter={() => {
+                        setHoveredPointIndex(i);
+                        if (isFirstInPen) {
+                          setIsHoveringCloseTarget(true);
+                          setPenPreviewPoint({ x: pt.x, y: pt.y });
+                        }
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredPointIndex(null);
+                        if (i === 0) {
+                          setIsHoveringCloseTarget(false);
+                        }
+                      }}
+                    />
+                  )}
+
+                  {isSelected && (
+                    <text
+                      x={pt.x}
+                      y={pt.y - pointRadius * 2.5}
+                      textAnchor="middle"
+                      fontSize={9 * s}
+                      fill="#c084fc"
+                      fontFamily="Inter, sans-serif"
+                      fontWeight={600}
+                      style={{ pointerEvents: 'none' }}
+                    >
+                      {i}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        {/* Viewport-Space Floating Mini Toolbar (never zooms or pans off-screen) */}
         {showPenToolbar && (
           <div
-            className="absolute z-[100] path-editor-overlay"
+            data-testid="pen-mini-toolbar"
+            className="absolute z-[100] path-editor-overlay left-1/2 -translate-x-1/2"
             style={{
-              left: `calc(50% - 200px)`,
               bottom: '24px',
               pointerEvents: 'auto',
             }}
@@ -1391,6 +1729,21 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                 active={activeTool === 'remove'}
                 onClick={() => setActiveTool(activeTool === 'remove' ? 'select' : 'remove')}
                 danger={activeTool === 'remove'}
+              />
+
+              <div className="w-px h-5 bg-gray-700 mx-1" />
+
+              <ToolbarBtn
+                icon={<Icons.Undo className="w-4 h-4" />}
+                label="Undo (Ctrl+Z)"
+                onClick={handleUndo}
+                disabled={historyCounts.past === 0}
+              />
+              <ToolbarBtn
+                icon={<Icons.Redo className="w-4 h-4" />}
+                label="Redo (Ctrl+Shift+Z)"
+                onClick={handleRedo}
+                disabled={historyCounts.future === 0}
               />
 
               <div className="w-px h-5 bg-gray-700 mx-1" />
@@ -1458,13 +1811,15 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           </div>
         )}
 
-        {/* Enhanced Pen Tool Options Toolbar */}
+        {/* Viewport-Space Enhanced Pen Tool Options Toolbar */}
         {activeTool === 'pen' && showPenToolbar && (
-          <PenToolbar
-            options={penOptions}
-            onUpdateOptions={(opts) => setPenOptions({ ...penOptions, ...opts })}
-            onClose={() => setShowPenToolbar(false)}
-          />
+          <div className="path-editor-overlay pointer-events-auto">
+            <PenToolbar
+              options={{ ...penOptions, isClosed: path.isClosed }}
+              onUpdateOptions={handlePenToolbarUpdate}
+              onClose={() => setShowPenToolbar(false)}
+            />
+          </div>
         )}
       </>
     );

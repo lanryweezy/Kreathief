@@ -42,6 +42,7 @@ import { computeFitRectViewport, computeStepZoom, computeZoomAroundPoint } from 
 import { getRotatedResizeCursor } from '../utils/transformGeometry';
 import { isGroupLayer, resolveDoubleClickTarget, getCommonParentGroup } from '../utils/groupSelection';
 import { stepBrushSize } from '../utils/drawingGeometry';
+import { buildCommittedVectorLayerPayload, PenStyleOptions } from '../utils/penGeometry';
 
 interface CanvasProps {
   zoom: number;
@@ -157,6 +158,10 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
 
   const [activeVectorPath, setActiveVectorPath] = useState<VectorPath | null>(null);
   const [selectedVectorPointIndices, setSelectedVectorPointIndices] = useState<number[]>([]);
+  const penStyleRef = useRef<PenStyleOptions | null>(null);
+  const handlePenStyleChange = useCallback((style: PenStyleOptions) => {
+    penStyleRef.current = style;
+  }, []);
 
   useEffect(() => {
     if (isDrawing && brushType === ('vector_pencil' as any)) {
@@ -168,66 +173,55 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       }
     } else if (!isDrawing) {
       if (activeVectorPath && activeVectorPath.points.length > 1) {
-        let minX = Infinity;
-        let minY = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-        activeVectorPath.points.forEach((p) => {
-          minX = Math.min(minX, p.x);
-          minY = Math.min(minY, p.y);
-          maxX = Math.max(maxX, p.x);
-          maxY = Math.max(maxY, p.y);
-        });
+        const { artboards: currentBoards, activeArtboardId: currentAbId, addLayer } = useStore.getState();
+        const targetBoard = currentBoards.find((a) => a.id === currentAbId) || currentBoards[0];
+        const payload = buildCommittedVectorLayerPayload(
+          activeVectorPath,
+          { x: targetBoard?.x ?? 0, y: targetBoard?.y ?? 0 },
+          penStyleRef.current ?? undefined,
+          brushColor
+        );
 
-        if (minX !== Infinity) {
-          const width = Math.max(1, maxX - minX);
-          const height = Math.max(1, maxY - minY);
-          const shiftedPoints = activeVectorPath.points.map((p) => ({
-            ...p,
-            x: p.x - minX,
-            y: p.y - minY,
-          }));
-
-          const committedPath = { points: shiftedPoints, isClosed: activeVectorPath.isClosed };
-          const newLayer: ShapeLayer = {
-            id: generateLayerId('path'),
-            type: 'path',
-            name: 'Vector Path',
-            x: minX,
-            y: minY,
-            width,
-            height,
-            rotation: 0,
+        const newLayer: ShapeLayer = {
+          id: generateLayerId('path'),
+          type: 'path',
+          name: 'Vector Path',
+          x: payload.x,
+          y: payload.y,
+          width: payload.width,
+          height: payload.height,
+          rotation: 0,
+          opacity: 1,
+          locked: false,
+          visible: true,
+          color: payload.color,
+          stroke: payload.stroke,
+          cornerRadius: 0,
+          viewBox: payload.viewBox,
+          vectorPath: payload.vectorPath,
+          pathData: VectorUtils.serializePath(payload.vectorPath),
+          filters: {
+            brightness: 100,
+            contrast: 100,
+            saturation: 100,
+            grayscale: 0,
+            sepia: 0,
+            blur: 0,
+            hueRotate: 0,
+            vignette: 0,
             opacity: 1,
-            locked: false,
-            visible: true,
-            color: brushColor,
-            cornerRadius: 0,
-            viewBox: `0 0 ${width} ${height}`,
-            vectorPath: committedPath,
-            pathData: VectorUtils.serializePath(committedPath),
-            filters: {
-              brightness: 100,
-              contrast: 100,
-              saturation: 100,
-              grayscale: 0,
-              sepia: 0,
-              blur: 0,
-              hueRotate: 0,
-              vignette: 0,
-              opacity: 1,
-            },
-            blendMode: 'normal',
-            skewX: 0,
-            skewY: 0,
-            perspective: 0,
-            rotateX: 0,
-            rotateY: 0,
-          };
-          useStore.getState().addLayer(newLayer);
-        }
+          },
+          blendMode: 'normal',
+          skewX: 0,
+          skewY: 0,
+          perspective: 0,
+          rotateX: 0,
+          rotateY: 0,
+        };
+        addLayer(newLayer);
       }
       setActiveVectorPath(null);
+      setSelectedVectorPointIndices([]);
     }
   }, [isDrawing, brushType]);
 
@@ -1552,7 +1546,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         return;
       }
 
-      if (isDrawing && brushType === 'vector_pencil') {
+      if (isDrawing && brushType === 'vector_pencil' && !isSpacePressed && e.button !== 1) {
         return;
       }
       (handleMouseDownCombined as any)(e);
@@ -1572,6 +1566,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       setSpatialPinMode,
       isDrawing,
       brushType,
+      isSpacePressed,
       handleMouseDownCombined,
     ]
   );
@@ -1973,27 +1968,25 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
               onAddGuide={addGuide}
             />
           )}
-        </div>
 
-        {/* PathEditorOverlay is rendered OUTSIDE the zoom transform — coordinates are computed manually */}
-        {isDrawing && brushType === 'vector_pencil' && activeVectorPath && (
-          <div
-            className="absolute inset-0 z-modal pointer-events-none"
-            style={{
-              transform: `translate(var(--pan-x, ${panOffset.x}px), var(--pan-y, ${panOffset.y}px)) scale(var(--zoom, ${zoom}))`,
-              transformOrigin: '0 0',
-            }}
-          >
-            <PathEditorOverlay
-              path={activeVectorPath}
-              zoom={zoom}
-              onUpdate={handleUpdateVectorPath}
-              onSelectPoint={setSelectedVectorPointIndices}
-              selectedPointIndices={selectedVectorPointIndices}
-              onClose={handleClosePenMode}
-            />
-          </div>
-        )}
+          {/* PathEditorOverlay lives inside viewportRef in viewport space: toolbars stay 1:1 fixed while SVG tracks --pan-x/--pan-y/--zoom */}
+          {isDrawing && brushType === 'vector_pencil' && activeVectorPath && (
+            <div className="absolute inset-0 z-modal pointer-events-none">
+              <PathEditorOverlay
+                path={activeVectorPath}
+                zoom={zoom}
+                panOffset={panOffset}
+                isSpacePanning={isSpacePressed || isPanning}
+                initialStrokeColor={brushColor}
+                onStyleChange={handlePenStyleChange}
+                onUpdate={handleUpdateVectorPath}
+                onSelectPoint={setSelectedVectorPointIndices}
+                selectedPointIndices={selectedVectorPointIndices}
+                onClose={handleClosePenMode}
+              />
+            </div>
+          )}
+        </div>
         <CmykSoftProofBanner artboard={activeArtboard} canvasBackgroundColor={canvasBackgroundColor} />
         <ArtboardWorkspaceBar
           artboards={artboards}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import type { VectorPath } from '../../types';
@@ -10,6 +10,11 @@ import {
   isWithinCloseRadius,
   buildRubberBandPathD,
   updatePointHandle,
+  evaluateCubicBezier,
+  findClosestPointOnSegment,
+  insertPointIntoPathSegment,
+  computeVectorPathBounds,
+  buildCommittedVectorLayerPayload,
 } from '../../utils/penGeometry';
 import { PathEditorOverlay } from '../../components/VectorEditor/PathEditorOverlay';
 import { useStore } from '../../store/useStore';
@@ -40,7 +45,41 @@ function makeOpenPath(overrides?: Partial<VectorPath>): VectorPath {
   };
 }
 
-describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-Deg Lock, Clean Close Ring, Alt Handle Breaking & Curved Rubber-Band)', () => {
+function ControlledPathEditor({
+  initialPath,
+  initialSelected = [],
+  zoom = 1,
+  panOffset,
+  isSpacePanning,
+  onPathChange,
+}: {
+  initialPath: VectorPath;
+  initialSelected?: number[];
+  zoom?: number;
+  panOffset?: { x: number; y: number };
+  isSpacePanning?: boolean;
+  onPathChange?: (p: VectorPath) => void;
+}) {
+  const [path, setPath] = useState<VectorPath>(initialPath);
+  const [selected, setSelected] = useState<number[]>(initialSelected);
+
+  return (
+    <PathEditorOverlay
+      path={path}
+      zoom={zoom}
+      panOffset={panOffset}
+      isSpacePanning={isSpacePanning}
+      onUpdate={(next) => {
+        setPath(next);
+        onPathChange?.(next);
+      }}
+      onSelectPoint={setSelected}
+      selectedPointIndices={selected}
+    />
+  );
+}
+
+describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-Deg Lock, Clean Close Ring, Alt Handle Breaking, De Casteljau Split, Exact Bounds, Undo/Redo & Spacebar Reposition)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useStore.setState({
@@ -131,15 +170,12 @@ describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-De
       expect(PEN_CLOSE_SNAP_SCREEN_PX).toBe(12);
       const first = { x: 100, y: 100 };
 
-      // At 100% zoom, world radius is 12
       expect(isWithinCloseRadius({ x: 110, y: 100 }, first, 1)).toBe(true);
       expect(isWithinCloseRadius({ x: 115, y: 100 }, first, 1)).toBe(false);
 
-      // At 200% zoom, world radius tightens to 6
       expect(isWithinCloseRadius({ x: 105, y: 100 }, first, 2)).toBe(true);
       expect(isWithinCloseRadius({ x: 108, y: 100 }, first, 2)).toBe(false);
 
-      // At 50% zoom, world radius expands to 24
       expect(isWithinCloseRadius({ x: 120, y: 100 }, first, 0.5)).toBe(true);
       expect(isWithinCloseRadius({ x: 126, y: 100 }, first, 0.5)).toBe(false);
     });
@@ -179,26 +215,22 @@ describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-De
         handleOut: { x: 20, y: 0 },
       };
 
-      // Alt breaks handleOut independently while leaving handleIn untouched
       const broken = updatePointHandle(smoothPt, 'out', { x: 10, y: 50 }, { breakTangent: true });
       expect(broken.type).toBe('corner');
       expect(broken.handleOut).toEqual({ x: 10, y: 50 });
       expect(broken.handleIn).toEqual({ x: -40, y: 0 });
 
-      // Normal drag on smooth keeps opposite collinear with original length (40)
       const smoothRotated = updatePointHandle(smoothPt, 'out', { x: 0, y: 30 }, { breakTangent: false });
       expect(smoothRotated.type).toBe('smooth');
       expect(smoothRotated.handleOut).toEqual({ x: 0, y: 30 });
       expect(smoothRotated.handleIn?.x).toBeCloseTo(0, 6);
       expect(smoothRotated.handleIn?.y).toBeCloseTo(-40, 6);
 
-      // Symmetric drag mirrors handle vector exactly
       const symPt = { ...smoothPt, type: 'symmetric' as const };
       const symMoved = updatePointHandle(symPt, 'in', { x: -15, y: 25 }, { breakTangent: false });
       expect(symMoved.handleIn).toEqual({ x: -15, y: 25 });
       expect(symMoved.handleOut).toEqual({ x: 15, y: -25 });
 
-      // Shift constrains handle vector to exact 45-degree ray
       const constrained = updatePointHandle(
         smoothPt,
         'out',
@@ -208,10 +240,97 @@ describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-De
       expect(constrained.handleOut?.y).toBeCloseTo(0, 6);
       expect(constrained.handleOut?.x).toBeGreaterThan(50);
     });
+
+    it('subdivides cubic Bezier curves with exact De Casteljau math preserving the curve silhouette identically', () => {
+      const archPath: VectorPath = {
+        isClosed: false,
+        points: [
+          { id: 'a', x: 0, y: 100, type: 'smooth', handleOut: { x: 20, y: -120 } },
+          { id: 'b', x: 200, y: 100, type: 'smooth', handleIn: { x: -30, y: -80 } },
+        ],
+      };
+
+      const p0 = { x: 0, y: 100 };
+      const p1 = { x: 20, y: -20 };
+      const p2 = { x: 170, y: 20 };
+      const p3 = { x: 200, y: 100 };
+
+      // Target a point at t = 0.35 on the curve
+      const targetOnCurve = evaluateCubicBezier(p0, p1, p2, p3, 0.35);
+      const closest = findClosestPointOnSegment(archPath.points[0]!, archPath.points[1]!, targetOnCurve);
+      expect(closest.t).toBeCloseTo(0.35, 3);
+
+      const { path: splitPath, insertedIndex } = insertPointIntoPathSegment(archPath, 0, targetOnCurve, 'mid');
+      expect(insertedIndex).toBe(1);
+      expect(splitPath.points).toHaveLength(3);
+
+      const leftA = splitPath.points[0]!;
+      const mid = splitPath.points[1]!;
+      const rightB = splitPath.points[2]!;
+      const splitT = closest.t;
+
+      // Verify both left and right sub-curves match the original cubic Bezier to sub-micrometer precision
+      for (const u of [0.25, 0.5, 0.75]) {
+        const leftEval = evaluateCubicBezier(
+          leftA,
+          { x: leftA.x + leftA.handleOut!.x, y: leftA.y + leftA.handleOut!.y },
+          { x: mid.x + mid.handleIn!.x, y: mid.y + mid.handleIn!.y },
+          mid,
+          u
+        );
+        const origLeft = evaluateCubicBezier(p0, p1, p2, p3, splitT * u);
+        expect(leftEval.x).toBeCloseTo(origLeft.x, 4);
+        expect(leftEval.y).toBeCloseTo(origLeft.y, 4);
+
+        const rightEval = evaluateCubicBezier(
+          mid,
+          { x: mid.x + mid.handleOut!.x, y: mid.y + mid.handleOut!.y },
+          { x: rightB.x + rightB.handleIn!.x, y: rightB.y + rightB.handleIn!.y },
+          rightB,
+          u
+        );
+        const origRight = evaluateCubicBezier(p0, p1, p2, p3, splitT + (1 - splitT) * u);
+        expect(rightEval.x).toBeCloseTo(origRight.x, 4);
+        expect(rightEval.y).toBeCloseTo(origRight.y, 4);
+      }
+    });
+
+    it('computes exact analytical cubic Bezier bounding boxes and artboard-local commit payloads without clipping arcs', () => {
+      // Symmetric arch: anchors at y = 100, handles push curve peak analytically up to y = 25!
+      const arch: VectorPath = {
+        isClosed: false,
+        points: [
+          { id: 'a', x: 1300, y: 500, type: 'smooth', handleOut: { x: 0, y: -100 } },
+          { id: 'b', x: 1400, y: 500, type: 'smooth', handleIn: { x: 0, y: -100 } },
+        ],
+      };
+
+      const tight = computeVectorPathBounds(arch);
+      expect(tight.minX).toBeCloseTo(1300, 4);
+      expect(tight.maxX).toBeCloseTo(1400, 4);
+      expect(tight.minY).toBeCloseTo(425, 4);
+      expect(tight.maxY).toBeCloseTo(500, 4);
+      expect(tight.height).toBeCloseTo(75, 4);
+
+      // Commit onto an offset artboard (x: 1200, y: 400) with 6px stroke -> 3px stroke pad, artboard-local coords!
+      const payload = buildCommittedVectorLayerPayload(
+        arch,
+        { x: 1200, y: 400 },
+        { hasFill: false, hasStroke: true, strokeWidth: 6, strokeColor: '#ff0066', fillColor: '#00ffaa' }
+      );
+      expect(payload.x).toBeCloseTo(97, 4); // 1300 - 3 - 1200
+      expect(payload.y).toBeCloseTo(22, 4); // 425 - 3 - 400
+      expect(payload.width).toBeCloseTo(106, 4);
+      expect(payload.height).toBeCloseTo(81, 4);
+      expect(payload.color).toBe('transparent');
+      expect(payload.stroke).toEqual({ color: '#ff0066', width: 6, cap: 'round', join: 'round' });
+      expect(payload.vectorPath.points[0]!.x).toBeCloseTo(3, 4);
+      expect(payload.vectorPath.points[0]!.y).toBeCloseTo(78, 4);
+    });
   });
 
   describe('PathEditorOverlay DOM interactions', () => {
-    it('ignores P, A, C, G, T, Backspace, Delete, Enter, Escape when typing in inputs/textareas/contentEditable or with Ctrl/Meta/Alt modifiers', () => {
+    it('ignores P, A, C, G, T, Backspace, Delete, Enter, Escape, Arrow keys when typing in inputs/textareas/contentEditable or with Ctrl/Meta/Alt modifiers', () => {
       const onUpdate = vi.fn();
       const onSelectPoint = vi.fn();
       const onClose = vi.fn();
@@ -235,7 +354,7 @@ describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-De
         </div>
       );
 
-      const keys = ['p', 'a', 'c', 'g', 't', 'Backspace', 'Delete', 'Enter', 'Escape'];
+      const keys = ['p', 'a', 'c', 'g', 't', 'Backspace', 'Delete', 'Enter', 'Escape', 'ArrowRight', 'ArrowDown'];
 
       for (const el of [getByTestId('sidebar-input'), getByTestId('sidebar-textarea'), getByTestId('editable-div')]) {
         el.focus();
@@ -264,7 +383,6 @@ describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-De
         <PathEditorOverlay path={path} zoom={1} onUpdate={onUpdate} onSelectPoint={vi.fn()} selectedPointIndices={[]} />
       );
 
-      // Enter pen mode
       fireEvent.keyDown(window, { key: 'p' });
       fireEvent.keyDown(window, { key: 'Backspace' });
 
@@ -289,25 +407,19 @@ describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-De
         />
       );
 
-      // Activate Pen tool
       fireEvent.keyDown(window, { key: 'p' });
-
       const surface = getByTestId('pen-click-surface');
 
-      // Move far from anchor 0 -> curved rubber-band visible, no close ring
       fireEvent.mouseMove(surface, { clientX: 300, clientY: 220 });
       const openRubberBand = getByTestId('pen-rubber-band');
       expect(openRubberBand.getAttribute('d')).toContain('C ');
       expect(queryByTestId('pen-close-ring')).toBeNull();
 
-      // Hover within close radius of anchor 0 (100, 100) -> close-ring appears and curve includes p0.handleIn
       fireEvent.mouseMove(surface, { clientX: 105, clientY: 103 });
       expect(getByTestId('pen-close-ring')).toBeTruthy();
       const closingRubberBand = getByTestId('pen-rubber-band');
-      // p2 (150, 200) + handleOut (-40, -20) => cp1 (110, 180); p0 (100, 100) + handleIn (-25, 15) => cp2 (75, 115)
       expect(closingRubberBand.getAttribute('d')).toBe('M 150 200 C 110 180, 75 115, 100 100');
 
-      // Click near anchor 0 -> closes path with ZERO duplicate point (length stays 3!)
       fireEvent.mouseDown(surface, { clientX: 104, clientY: 102 });
       fireEvent.mouseUp(document);
 
@@ -353,18 +465,15 @@ describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-De
       fireEvent.keyDown(window, { key: 'p' });
       const surface = getByTestId('pen-click-surface');
 
-      // Move without Shift first, then press Shift keydown -> preview snaps live without moving mouse
       fireEvent.mouseMove(surface, { clientX: 260, clientY: 158, shiftKey: false });
       expect(queryByTestId('pen-angle-badge')).toBeNull();
 
       fireEvent.keyDown(window, { key: 'Shift', code: 'ShiftLeft', shiftKey: true });
       expect(getByTestId('pen-angle-badge').textContent).toBe('0°');
 
-      // Release Shift -> badge clears
       fireEvent.keyUp(window, { key: 'Shift', code: 'ShiftLeft' });
       expect(queryByTestId('pen-angle-badge')).toBeNull();
 
-      // Move & click with Shift held -> new point locked to exact y = 150 (0 deg ray)
       fireEvent.mouseMove(surface, { clientX: 260, clientY: 158, shiftKey: true });
       expect(getByTestId('pen-angle-badge').textContent).toBe('0°');
 
@@ -395,7 +504,6 @@ describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-De
       const handleOutEl = container.querySelector('[data-handle-type="out"][data-point-index="1"]') as Element;
       expect(handleOutEl).toBeTruthy();
 
-      // Alt+drag handleOut downward by 40px
       fireEvent.mouseDown(handleOutEl, { clientX: 230, clientY: 100, altKey: true });
       fireEvent.mouseMove(document, { clientX: 230, clientY: 140, altKey: true });
       fireEvent.mouseUp(document);
@@ -405,7 +513,6 @@ describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-De
       const pt1 = updated.points[1]!;
       expect(pt1.type).toBe('corner');
       expect(pt1.handleOut).toEqual({ x: 30, y: 40 });
-      // Opposite handleIn MUST remain completely untouched
       expect(pt1.handleIn).toEqual({ x: -30, y: 0 });
     });
 
@@ -423,7 +530,6 @@ describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-De
       fireEvent.keyDown(window, { key: 'p' });
       const surface = getByTestId('pen-click-surface');
 
-      // Place anchor at (200, 100), pull symmetrically first (+30, 0), then hold Alt and pull down (+30, +50)
       fireEvent.mouseDown(surface, { clientX: 200, clientY: 100 });
       fireEvent.mouseMove(document, { clientX: 230, clientY: 100, altKey: false });
       fireEvent.mouseMove(document, { clientX: 230, clientY: 150, altKey: true });
@@ -434,6 +540,191 @@ describe('Improvement #7: Pro Vector Pen Tool (Input-Safe Shortcuts, Shift 45-De
       expect(placed.type).toBe('corner');
       expect(placed.handleIn).toEqual({ x: -30, y: 0 });
       expect(placed.handleOut).toEqual({ x: 30, y: 50 });
+    });
+
+    it('supports Spacebar mid-drag to reposition an anchor cleanly while keeping pulled Bezier handles intact, and passes clicks through when idle for canvas Hand-Pan', () => {
+      const onUpdate = vi.fn();
+      const path: VectorPath = {
+        isClosed: false,
+        points: [{ id: 'p0', x: 100, y: 100, type: 'corner' }],
+      };
+
+      const { getByTestId, rerender } = render(
+        <PathEditorOverlay
+          path={path}
+          zoom={1}
+          isSpacePanning={false}
+          onUpdate={onUpdate}
+          onSelectPoint={vi.fn()}
+          selectedPointIndices={[]}
+        />
+      );
+
+      fireEvent.keyDown(window, { key: 'p' });
+      const surface = getByTestId('pen-click-surface');
+      expect(surface.className).toContain('pointer-events-auto');
+
+      // Place anchor at (200, 100), pull handles (+30, 0), hold Space, glide (+25, +40), release Space, release mouse
+      fireEvent.mouseDown(surface, { clientX: 200, clientY: 100 });
+      fireEvent.mouseMove(document, { clientX: 230, clientY: 100 });
+      fireEvent.keyDown(window, { key: ' ', code: 'Space' });
+      fireEvent.mouseMove(document, { clientX: 255, clientY: 140 });
+      fireEvent.keyUp(window, { key: ' ', code: 'Space' });
+      fireEvent.mouseUp(document);
+
+      const lastCall: VectorPath = onUpdate.mock.calls[onUpdate.mock.calls.length - 1]![0];
+      const movedAnchor = lastCall.points[1]!;
+      expect(movedAnchor.x).toBe(225);
+      expect(movedAnchor.y).toBe(140);
+      expect(movedAnchor.handleOut).toEqual({ x: 30, y: 0 });
+      expect(movedAnchor.handleIn).toEqual({ x: -30, y: 0 });
+
+      // Idle Spacebar pan pass-through disables pointer capture on click surface
+      rerender(
+        <PathEditorOverlay
+          path={path}
+          zoom={1}
+          isSpacePanning={true}
+          onUpdate={onUpdate}
+          onSelectPoint={vi.fn()}
+          selectedPointIndices={[]}
+        />
+      );
+      expect(getByTestId('pen-click-surface').className).toContain('pointer-events-none');
+    });
+
+    it('keeps toolbars outside the pan/zoom world stage and converts panned/zoomed clicks accurately', () => {
+      const onUpdate = vi.fn();
+      const path: VectorPath = {
+        isClosed: false,
+        points: [{ id: 'p0', x: 20, y: 20, type: 'corner' }],
+      };
+
+      const { getByTestId } = render(
+        <PathEditorOverlay
+          path={path}
+          zoom={2}
+          panOffset={{ x: 120, y: 60 }}
+          onUpdate={onUpdate}
+          onSelectPoint={vi.fn()}
+          selectedPointIndices={[]}
+        />
+      );
+
+      const worldStage = getByTestId('pen-world-stage');
+      const miniToolbar = getByTestId('pen-mini-toolbar');
+      // Toolbar must NEVER be nested inside the pan/zoom transformed world stage
+      expect(worldStage.contains(miniToolbar)).toBe(false);
+
+      fireEvent.keyDown(window, { key: 'p' });
+      const surface = getByTestId('pen-click-surface');
+
+      // Screen (320, 160) with pan (120, 60) and zoom 2 -> world ((320-120)/2, (160-60)/2) = (100, 50)
+      fireEvent.mouseDown(surface, { clientX: 320, clientY: 160 });
+      fireEvent.mouseUp(document);
+
+      expect(onUpdate).toHaveBeenCalledTimes(1);
+      const updated: VectorPath = onUpdate.mock.calls[0]![0];
+      expect(updated.points[1]!.x).toBe(100);
+      expect(updated.points[1]!.y).toBe(50);
+    });
+
+    it('supports in-session Pen Undo (Ctrl+Z) and Redo (Ctrl+Shift+Z) without leaking to global listeners', () => {
+      let latestPath = makeOpenPath();
+      const parentBubbleSpy = vi.fn();
+      window.addEventListener('keydown', parentBubbleSpy);
+
+      try {
+        const { getByTestId } = render(
+          <ControlledPathEditor
+            initialPath={latestPath}
+            onPathChange={(next) => {
+              latestPath = next;
+            }}
+          />
+        );
+
+        fireEvent.keyDown(window, { key: 'p' });
+        const surface = getByTestId('pen-click-surface');
+        fireEvent.mouseDown(surface, { clientX: 320, clientY: 220 });
+        fireEvent.mouseUp(document);
+        expect(latestPath.points).toHaveLength(4);
+
+        parentBubbleSpy.mockClear();
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+        expect(latestPath.points).toHaveLength(3);
+        expect(parentBubbleSpy).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true, shiftKey: true });
+        expect(latestPath.points).toHaveLength(4);
+      } finally {
+        window.removeEventListener('keydown', parentBubbleSpy);
+      }
+    });
+
+    it('supports clicking closed-path closing segments to split curves via De Casteljau subdivision and renders the live hover dot on the curve', () => {
+      const closedPath = makeOpenPath({ isClosed: true });
+      let latestPath = closedPath;
+
+      const { container, getByTestId } = render(
+        <ControlledPathEditor
+          initialPath={closedPath}
+          onPathChange={(next) => {
+            latestPath = next;
+          }}
+        />
+      );
+
+      // Closed 3-point path MUST render 3 segment hit targets (0->1, 1->2, and closing 2->0!)
+      const closingSeg = container.querySelector('[data-segment-index="2"]') as Element;
+      expect(closingSeg).toBeTruthy();
+
+      fireEvent.mouseMove(closingSeg, { clientX: 110, clientY: 150 });
+      expect(getByTestId('pen-segment-insert-dot')).toBeTruthy();
+
+      fireEvent.click(closingSeg, { clientX: 110, clientY: 150 });
+      expect(latestPath.points).toHaveLength(4);
+      // Newly inserted point on curved closing segment must have smooth Bezier handles (not zero-handle corner!)
+      const inserted = latestPath.points[3]!;
+      expect(inserted.type).toBe('smooth');
+      expect(inserted.handleIn).toBeDefined();
+      expect(inserted.handleOut).toBeDefined();
+    });
+
+    it('supports Arrow-key micro-nudging (1px / Shift 10px), Ctrl+A select-all, and PenToolbar Open/Closed + live styled preview sync', () => {
+      const onUpdate = vi.fn();
+      const onSelectPoint = vi.fn();
+      const path = makeOpenPath();
+
+      const { getByTestId, getByLabelText } = render(
+        <PathEditorOverlay
+          path={path}
+          zoom={1}
+          onUpdate={onUpdate}
+          onSelectPoint={onSelectPoint}
+          selectedPointIndices={[1]}
+        />
+      );
+
+      // Live styled preview renders immediately
+      expect(getByTestId('pen-styled-preview')).toBeTruthy();
+
+      // ArrowRight nudges selected anchor by +1px
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(onUpdate.mock.calls[0]![0].points[1].x).toBe(201);
+
+      // Shift+ArrowDown nudges selected anchor by +10px
+      fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
+      expect(onUpdate.mock.calls[1]![0].points[1].y).toBe(110);
+
+      // Ctrl+A selects all anchors
+      fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+      expect(onSelectPoint).toHaveBeenCalledWith([0, 1, 2]);
+
+      // PenToolbar Closed Path button updates actual path.isClosed
+      fireEvent.keyDown(window, { key: 'p' });
+      fireEvent.click(getByLabelText('Closed Path'));
+      expect(onUpdate.mock.calls[onUpdate.mock.calls.length - 1]![0].isClosed).toBe(true);
     });
   });
 });
