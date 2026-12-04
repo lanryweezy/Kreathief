@@ -15,6 +15,12 @@ import { estimateWrappedTextDimensions } from '../../../layout/autoLayout';
 import { DEFAULT_CORNER_RADIUS } from '../../../constants';
 import { buildSceneGraph } from '../../../types/sceneGraph';
 import { duplicateSubtree, collectSubtreeIds } from '../../../utils/sceneGraph';
+import {
+  cloneLayerSubtrees,
+  insertClonedLayers,
+  getMatchingDuplicateStep,
+  recordDuplicateStep,
+} from '../../../utils/layerClone';
 import { isLayerSoftLockedByOther } from '../collaborationSlice';
 
 // Constraint-aware layer remap used by Magic Resize (single + all-formats)
@@ -995,62 +1001,39 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
   },
 
   duplicateSelected: () => {
-    get().saveToHistory?.();
     const { selectedLayerIds, activeArtboardId } = get();
     if (selectedLayerIds.length === 0) {
       return;
     }
-    // ⚡ Bolt Optimization: Replace O(N*M) double-array traversal with O(N) Set lookup
-    const selectedSet = new Set(selectedLayerIds);
+    get().saveToHistory?.();
+
+    // Figma/Illustrator-style power-duplicate: if the current selection matches the
+    // layers produced by an immediately preceding Alt+Drag or Ctrl/Cmd+D, repeat that
+    // exact (dx, dy) step vector instead of falling back to (+20, +20).
+    const stepDelta = getMatchingDuplicateStep(activeArtboardId, selectedLayerIds) || { dx: 20, dy: 20 };
+
     set((state) => {
-      const newLayerIds: string[] = [];
+      let newLayerIds: string[] = [];
       const artboards = state.artboards.map((a: Artboard) => {
         if (a.id !== activeArtboardId) {
           return a;
         }
-        const graph = buildSceneGraph(a.layers);
-        const processedRoots = new Set<string>();
-        const duplicatedLayers: Layer[] = [];
-
-        for (const sid of selectedLayerIds) {
-          const node = graph.nodeMap.get(sid);
-          if (!node) {
-            continue;
-          }
-
-          let ancestorInSelection = false;
-          let ancestor = node.parent;
-          while (ancestor) {
-            if (selectedSet.has(ancestor.id)) {
-              ancestorInSelection = true;
-              break;
-            }
-            ancestor = ancestor.parent;
-          }
-
-          if (!ancestorInSelection && !processedRoots.has(sid)) {
-            processedRoots.add(sid);
-            if (node.children.length > 0) {
-              const { newLayers, clonedRootId } = duplicateSubtree(graph, sid, { x: 20, y: 20 });
-              duplicatedLayers.push(...newLayers);
-              newLayerIds.push(clonedRootId);
-            } else {
-              const nl = {
-                ...structuredClone(node.layer),
-                id: uuidv4(),
-                x: node.layer.x + 20,
-                y: node.layer.y + 20,
-                name: (node.layer.name || 'Layer') + ' Copy',
-              };
-              duplicatedLayers.push(nl);
-              newLayerIds.push(nl.id);
-            }
-          }
+        const { clonedLayers, clonedRootIds, sourceSubtreeIds } = cloneLayerSubtrees(
+          a.layers,
+          selectedLayerIds,
+          stepDelta
+        );
+        if (clonedLayers.length === 0) {
+          return a;
         }
-
-        return { ...a, layers: applyAutoLayout([...a.layers, ...duplicatedLayers]) };
+        newLayerIds = clonedRootIds;
+        const nextLayers = insertClonedLayers(a.layers, clonedLayers, sourceSubtreeIds);
+        return { ...a, layers: applyAutoLayout(nextLayers) };
       });
-      return { artboards, selectedLayerIds: newLayerIds };
+      if (newLayerIds.length > 0) {
+        recordDuplicateStep(activeArtboardId, newLayerIds, stepDelta.dx, stepDelta.dy);
+      }
+      return { artboards, selectedLayerIds: newLayerIds.length > 0 ? newLayerIds : state.selectedLayerIds };
     });
   },
 

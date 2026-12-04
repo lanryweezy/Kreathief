@@ -7,7 +7,13 @@ import { haptics } from '../../utils/haptics';
 import { useStore } from '../../store/useStore';
 import { isLayerSoftLockedByOther } from '../../store/slices/collaborationSlice';
 import { collaborationService } from '../../services/collaborationService';
-import { cloneLayerSubtrees } from '../../utils/layerClone';
+import {
+  cloneLayerSubtrees,
+  insertClonedLayers,
+  recordDuplicateStep,
+  accumulateDuplicateStepMove,
+  clearDuplicateStep,
+} from '../../utils/layerClone';
 import { applyAutoLayout } from '../../store/slices/layer/utils';
 
 interface UseLayerDraggingProps {
@@ -54,6 +60,7 @@ export const useLayerDragging = ({
   } | null>(null);
   const [snapLines, setSnapLines] = useState<SnapLine[]>([]);
   const [isAltCloneActive, setIsAltCloneActive] = useState(false);
+  const [altCloneMeta, setAltCloneMeta] = useState<{ dx: number; dy: number; count: number } | null>(null);
 
   const dragStateRef = useRef(dragState);
   const isAltHeldRef = useRef(false);
@@ -110,6 +117,7 @@ export const useLayerDragging = ({
       keyboardAltOverrideRef.current = false;
       lastPointerRef.current = null;
       setIsAltCloneActive(false);
+      setAltCloneMeta(null);
 
       // Allow middle-mouse drag to bubble up to viewport pan even when cursor is over a layer
       if (isMiddleClick) {
@@ -376,6 +384,15 @@ export const useLayerDragging = ({
       });
       bulkDragPreviewRef.current = { ...buffer };
       onPreviewLayers(bulkDragPreviewRef.current);
+      if (isAltClone) {
+        setAltCloneMeta({
+          dx: Math.round(finalDx),
+          dy: Math.round(finalDy),
+          count: currentDragState.selectedRootIds.length,
+        });
+      } else {
+        setAltCloneMeta(null);
+      }
     },
     [onPreviewLayers]
   );
@@ -425,6 +442,7 @@ export const useLayerDragging = ({
           if (currentDragState.isAltClone) {
             currentDragState.isAltClone = false;
             setIsAltCloneActive(false);
+            setAltCloneMeta(null);
             const lp = lastPointerRef.current;
             if (currentDragState.hasMoved && lp) {
               computeAndApplyPreview(lp.clientX, lp.clientY, lp.shiftKey, false);
@@ -448,6 +466,7 @@ export const useLayerDragging = ({
         dragStateRef.current.isAltClone = false;
       }
       setIsAltCloneActive(false);
+      setAltCloneMeta(null);
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -523,8 +542,9 @@ export const useLayerDragging = ({
       }
     } else if (currentDragState?.isAltClone && movedIds.length > 0) {
       // Atomic Alt + Drag Duplicate: clone full subtrees (including nested groups with remapped
-      // child IDs) at the final snapped offset, leave originals untouched, switch selection to
-      // the new clones, and wrap the entire operation in a single Undo snapshot.
+      // child IDs) at the final snapped offset, support cross-artboard drop onto another artboard,
+      // preserve exact z-order, leave originals untouched, record step-and-repeat vector for
+      // subsequent Ctrl/Cmd+D power-duplication, and wrap everything in a single Undo snapshot.
       const refId = movedIds[0];
       const origPos = currentDragState.initialPositions[refId];
       const finalPos = finalUpdates[refId];
@@ -532,21 +552,82 @@ export const useLayerDragging = ({
       const finalDy = (finalPos.y ?? origPos.y) - origPos.y;
 
       const st = useStore.getState();
-      const board = st.artboards.find((a) => a.id === st.activeArtboardId);
-      if (board) {
-        const { clonedLayers, clonedRootIds } = cloneLayerSubtrees(board.layers, currentDragState.selectedRootIds, {
-          dx: finalDx,
-          dy: finalDy,
-        });
+      const sourceBoard = st.artboards.find((a) => a.id === st.activeArtboardId);
+      if (sourceBoard) {
+        // Detect cross-artboard Alt+Drag by testing the moved selection's world-space center
+        let minMovedX = Infinity;
+        let minMovedY = Infinity;
+        let maxMovedX = -Infinity;
+        let maxMovedY = -Infinity;
+        for (const rootId of currentDragState.selectedRootIds) {
+          const origLayer = sourceBoard.layers.find((l) => l.id === rootId);
+          if (!origLayer) {
+            continue;
+          }
+          const lx = (origLayer.x ?? 0) + finalDx;
+          const ly = (origLayer.y ?? 0) + finalDy;
+          minMovedX = Math.min(minMovedX, lx);
+          minMovedY = Math.min(minMovedY, ly);
+          maxMovedX = Math.max(maxMovedX, lx + (origLayer.width || 0));
+          maxMovedY = Math.max(maxMovedY, ly + (origLayer.height || 0));
+        }
+
+        let targetBoard = sourceBoard;
+        if (Number.isFinite(minMovedX) && st.artboards.length > 1) {
+          const worldCenterX = sourceBoard.x + (minMovedX + maxMovedX) / 2;
+          const worldCenterY = sourceBoard.y + (minMovedY + maxMovedY) / 2;
+          const hitBoard = st.artboards.find(
+            (ab) =>
+              worldCenterX >= ab.x &&
+              worldCenterX <= ab.x + ab.width &&
+              worldCenterY >= ab.y &&
+              worldCenterY <= ab.y + ab.height
+          );
+          if (hitBoard) {
+            targetBoard = hitBoard;
+          }
+        }
+
+        const isCrossArtboard = targetBoard.id !== sourceBoard.id;
+        const cloneDelta = isCrossArtboard
+          ? {
+              dx: finalDx + (sourceBoard.x - targetBoard.x),
+              dy: finalDy + (sourceBoard.y - targetBoard.y),
+            }
+          : { dx: finalDx, dy: finalDy };
+
+        const { clonedLayers, clonedRootIds, sourceSubtreeIds } = cloneLayerSubtrees(
+          sourceBoard.layers,
+          currentDragState.selectedRootIds,
+          cloneDelta,
+          isCrossArtboard
+            ? {
+                targetExistingNames: targetBoard.layers.map((l) => l.name || '').filter(Boolean),
+                detachExternalGroup: true,
+              }
+            : undefined
+        );
 
         if (clonedLayers.length > 0) {
           st.saveToHistory?.();
           useStore.setState((state) => ({
-            artboards: state.artboards.map((a) =>
-              a.id === board.id ? { ...a, layers: applyAutoLayout([...a.layers, ...clonedLayers]) } : a
-            ),
+            artboards: state.artboards.map((a) => {
+              if (a.id !== targetBoard.id) {
+                return a;
+              }
+              const nextLayers = isCrossArtboard
+                ? [...a.layers, ...clonedLayers]
+                : insertClonedLayers(a.layers, clonedLayers, sourceSubtreeIds);
+              return { ...a, layers: applyAutoLayout(nextLayers) };
+            }),
+            activeArtboardId: targetBoard.id,
             selectedLayerIds: clonedRootIds,
           }));
+          if (isCrossArtboard) {
+            clearDuplicateStep();
+          } else {
+            recordDuplicateStep(sourceBoard.id, clonedRootIds, finalDx, finalDy);
+          }
           for (const clone of clonedLayers) {
             collaborationService.broadcastLayerChange({ type: 'create', layerId: clone.id, data: clone });
           }
@@ -556,8 +637,19 @@ export const useLayerDragging = ({
       bulkDragPreviewRef.current = {};
       onPreviewLayers({});
     } else if (movedIds.length > 0) {
-      useStore.getState().saveToHistory?.();
+      const refId = movedIds[0];
+      const origPos = currentDragState?.initialPositions[refId];
+      const finalPos = finalUpdates[refId];
+      const st = useStore.getState();
+      st.saveToHistory?.();
       onUpdateLayers(finalUpdates);
+      if (origPos && finalPos) {
+        const movedDx = (finalPos.x ?? origPos.x) - origPos.x;
+        const movedDy = (finalPos.y ?? origPos.y) - origPos.y;
+        accumulateDuplicateStepMove(st.activeArtboardId, movedIds, movedDx, movedDy);
+      } else {
+        clearDuplicateStep();
+      }
       bulkDragPreviewRef.current = {};
       for (const [id, data] of Object.entries(finalUpdates)) {
         collaborationService.broadcastLayerChange({ type: 'update', layerId: id, data });
@@ -586,6 +678,7 @@ export const useLayerDragging = ({
     lastPointerRef.current = null;
     keyboardAltOverrideRef.current = false;
     setIsAltCloneActive(false);
+    setAltCloneMeta(null);
     dragStateRef.current = null;
     setDragState(null);
     setSnapLines([]);
@@ -612,6 +705,7 @@ export const useLayerDragging = ({
     lastPointerRef.current = null;
     keyboardAltOverrideRef.current = false;
     setIsAltCloneActive(false);
+    setAltCloneMeta(null);
     dragStateRef.current = null;
     setDragState(null);
     setSnapLines([]);
@@ -621,6 +715,7 @@ export const useLayerDragging = ({
     dragState,
     snapLines,
     isAltCloneActive,
+    altCloneMeta,
     startDragging,
     updateDragging,
     finalizeDragging,

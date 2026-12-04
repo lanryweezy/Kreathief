@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { Artboard, Layer } from '../../types';
-import { cloneLayerSubtrees } from '../../utils/layerClone';
+import {
+  cloneLayerSubtrees,
+  insertClonedLayers,
+  formatSmartCopyName,
+  clearDuplicateStep,
+} from '../../utils/layerClone';
 import { useLayerDragging } from '../../hooks/canvas/useLayerDragging';
 import { getCanvasCursor } from '../../utils/cursors';
 import { useStore } from '../../store/useStore';
@@ -57,6 +62,7 @@ describe('Improvement #3: Alt + Drag Duplicate & Mid-Drag Cloning', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    clearDuplicateStep();
     const layers = buildSampleLayers();
     artboard = {
       id: 'ab-1',
@@ -137,6 +143,49 @@ describe('Improvement #3: Alt + Drag Duplicate & Mid-Drag Cloning', () => {
       expect(clonedLayers[0].groupId).toBe('grp-1');
       expect(clonedLayers[0].x).toBe(460);
       expect(clonedLayers[0].y).toBe(90);
+    });
+
+    it('formats smart copy names without Copy Copy bloat and skips collisions', () => {
+      const existing = new Set(['Card', 'Card Copy 2']);
+      expect(formatSmartCopyName('Card', existing)).toBe('Card Copy');
+      expect(formatSmartCopyName('Card Copy', existing)).toBe('Card Copy 3');
+      expect(formatSmartCopyName('Card Copy 3', existing)).toBe('Card Copy 4');
+    });
+
+    it('preserves artboard z-order for out-of-order multi-selections, inserts directly above original, expands parent group bounds, and converts master components to instances', () => {
+      const layers = [
+        makeRect('bg', 0, 0, 1000, 800, { name: 'Background' }),
+        makeRect('comp-master', 40, 40, 120, 60, { name: 'CTA Button', componentId: 'comp_cta' } as any),
+        makeRect('card-a', 100, 100, 80, 80, { name: 'Card A' }),
+        makeRect('card-b', 220, 100, 80, 80, { name: 'Card B' }),
+        makeRect('top-title', 50, 10, 400, 40, { name: 'Top Headline' }),
+      ];
+
+      // Shift-selected in reverse order [card-b, comp-master] -> clones must preserve [comp-master Copy, card-b Copy] order
+      const { clonedLayers, sourceSubtreeIds } = cloneLayerSubtrees(layers, ['card-b', 'comp-master'], {
+        dx: 50,
+        dy: 0,
+      });
+      expect(clonedLayers).toHaveLength(2);
+      expect(clonedLayers[0].name).toBe('CTA Button Copy');
+      expect(clonedLayers[0].componentId).toBeUndefined();
+      expect(clonedLayers[0].masterId).toBe('comp_cta');
+      expect(clonedLayers[1].name).toBe('Card B Copy');
+
+      // Inserted directly above card-b (index 3 -> inserted at 4), staying BELOW top-title!
+      const merged = insertClonedLayers(layers, clonedLayers, sourceSubtreeIds);
+      expect(merged[merged.length - 1].id).toBe('top-title');
+      expect(merged.indexOf(clonedLayers[0])).toBe(4);
+      expect(merged.indexOf(clonedLayers[1])).toBe(5);
+
+      // Cloning an individual child inside a group expands the parent group's bounding box
+      const grpLayers = buildSampleLayers();
+      const childClone = cloneLayerSubtrees(grpLayers, ['c1'], { dx: 250, dy: 0 });
+      const expanded = insertClonedLayers(grpLayers, childClone.clonedLayers, childClone.sourceSubtreeIds);
+      const updatedGroup = expanded.find((l) => l.id === 'grp-1')!;
+      // c1 original at 430..490, cloned c1 at 680..740 -> group width must expand to cover 430..740 (310px)
+      expect(updatedGroup.x).toBe(430);
+      expect(updatedGroup.width).toBe(310);
     });
   });
 
@@ -459,6 +508,138 @@ describe('Improvement #3: Alt + Drag Duplicate & Mid-Drag Cloning', () => {
           isDrawing: false,
         })
       ).toBe('copy');
+    });
+
+    it('powers Figma-style Ctrl/Cmd+D step-and-repeat after Alt+Drag, updates live altCloneMeta, and resets on Undo or re-selection', () => {
+      const { result } = renderHook(() =>
+        useLayerDragging({
+          layers: artboard.layers,
+          selectedLayerIds: ['l1'],
+          activeArtboard: artboard,
+          zoom: 1,
+          onUpdateLayers: vi.fn(),
+          onPreviewLayers: vi.fn(),
+          onSelectLayer: vi.fn(),
+          onMultiSelectLayer: vi.fn(),
+          triggerHaptic: vi.fn(),
+        })
+      );
+
+      // 1) Alt+Drag Card by (+180, 0)
+      act(() => {
+        result.current.startDragging(
+          { clientX: 80, clientY: 80, button: 0, shiftKey: false, altKey: true, stopPropagation: vi.fn() } as any,
+          artboard.layers[0]
+        );
+        result.current.updateDragging({ clientX: 260, clientY: 80, shiftKey: false, altKey: true } as any);
+      });
+      expect(result.current.altCloneMeta).toEqual({ dx: 180, dy: 0, count: 1 });
+
+      act(() => {
+        result.current.finalizeDragging();
+      });
+      expect(result.current.altCloneMeta).toBeNull();
+
+      // Copy 1 at x = 230
+      let st = useStore.getState();
+      const copy1 = st.artboards[0].layers.find((l) => l.id === st.selectedLayerIds[0])!;
+      expect(copy1.x).toBe(230);
+      expect(copy1.y).toBe(50);
+      expect(copy1.name).toBe('Card Copy');
+
+      // 2) Ctrl/Cmd+D (duplicateSelected) repeats exact (+180, 0) step -> Copy 2 at x = 410
+      act(() => {
+        useStore.getState().duplicateSelected();
+      });
+      st = useStore.getState();
+      const copy2 = st.artboards[0].layers.find((l) => l.id === st.selectedLayerIds[0])!;
+      expect(copy2.x).toBe(410);
+      expect(copy2.y).toBe(50);
+      expect(copy2.name).toBe('Card Copy 2');
+
+      // 3) Ctrl/Cmd+D again -> Copy 3 at x = 590
+      act(() => {
+        useStore.getState().duplicateSelected();
+      });
+      st = useStore.getState();
+      const copy3 = st.artboards[0].layers.find((l) => l.id === st.selectedLayerIds[0])!;
+      expect(copy3.x).toBe(590);
+      expect(copy3.y).toBe(50);
+      expect(copy3.name).toBe('Card Copy 3');
+
+      // 4) Undo clears the step chain -> next duplicate falls back to default (+20, +20)
+      act(() => {
+        useStore.getState().undo();
+      });
+      act(() => {
+        useStore.getState().duplicateSelected();
+      });
+      st = useStore.getState();
+      const fallbackCopy = st.artboards[0].layers.find((l) => l.id === st.selectedLayerIds[0])!;
+      expect(fallbackCopy.x).toBe(430);
+      expect(fallbackCopy.y).toBe(70);
+    });
+
+    it('supports cross-artboard Alt+Drag cloning onto a neighboring artboard in 1 atomic Undo step', () => {
+      const slide2: Artboard = {
+        id: 'ab-2',
+        name: 'Page 2',
+        x: 1100,
+        y: 0,
+        width: 1000,
+        height: 800,
+        backgroundColor: '#ffffff',
+        layers: [],
+      };
+      useStore.setState({
+        artboards: [artboard, slide2],
+        activeArtboardId: 'ab-1',
+        selectedLayerIds: ['l1'],
+        past: [],
+        future: [],
+      } as any);
+
+      const { result } = renderHook(() =>
+        useLayerDragging({
+          layers: artboard.layers,
+          selectedLayerIds: ['l1'],
+          activeArtboard: artboard,
+          zoom: 1,
+          onUpdateLayers: vi.fn(),
+          onPreviewLayers: vi.fn(),
+          onSelectLayer: vi.fn(),
+          onMultiSelectLayer: vi.fn(),
+          triggerHaptic: vi.fn(),
+        })
+      );
+
+      // l1 starts at local (50, 50) on ab-1 (x=0). Drag +1200px right -> world x=1250, local x=150 on ab-2 (x=1100)!
+      act(() => {
+        result.current.startDragging(
+          { clientX: 80, clientY: 80, button: 0, shiftKey: false, altKey: true, stopPropagation: vi.fn() } as any,
+          artboard.layers[0]
+        );
+        result.current.updateDragging({ clientX: 1280, clientY: 140, shiftKey: false, altKey: true } as any);
+        result.current.finalizeDragging();
+      });
+
+      const st = useStore.getState();
+      expect(st.activeArtboardId).toBe('ab-2');
+      expect(st.artboards.find((a) => a.id === 'ab-1')!.layers).toHaveLength(6);
+      const ab2Layers = st.artboards.find((a) => a.id === 'ab-2')!.layers;
+      expect(ab2Layers).toHaveLength(1);
+      expect(ab2Layers[0].x).toBe(150);
+      expect(ab2Layers[0].y).toBe(110);
+      expect(st.selectedLayerIds).toEqual([ab2Layers[0].id]);
+
+      // Single Undo removes the clone from ab-2 and restores activeArtboardId + selection back to ab-1
+      act(() => {
+        useStore.getState().undo();
+      });
+      const stUndone = useStore.getState();
+      expect(stUndone.activeArtboardId).toBe('ab-1');
+      expect(stUndone.artboards.find((a) => a.id === 'ab-2')!.layers).toHaveLength(0);
+      expect(stUndone.selectedLayerIds).toEqual(['l1']);
     });
   });
 });

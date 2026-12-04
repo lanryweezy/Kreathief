@@ -4,6 +4,7 @@ import { storageService } from '../../services/storageService';
 import { v4 as uuidv4 } from 'uuid';
 import { analyticsService } from '../../services/analyticsService';
 import { log } from '../../utils/log';
+import { clearDuplicateStep } from '../../utils/layerClone';
 import type { StoreState } from '../useStore';
 
 export interface HistoryEntry {
@@ -255,6 +256,7 @@ export const createHistorySlice: StateCreator<StoreState, [], [], HistorySlice> 
   },
 
   undo: () => {
+    clearDuplicateStep();
     const { past, artboards, activeArtboardId, canvasBackgroundColor, canvasFilters, canvasSize, selectedLayerIds } =
       get();
     if (past.length === 0) {
