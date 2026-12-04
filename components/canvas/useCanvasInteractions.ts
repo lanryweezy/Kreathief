@@ -147,6 +147,7 @@ export const useCanvasInteractions = ({
   const {
     dragState: _dragState,
     snapLines,
+    isAltCloneActive,
     startDragging,
     updateDragging,
     finalizeDragging,
@@ -518,6 +519,7 @@ export const useCanvasInteractions = ({
     isPanning,
     isSpacePressed,
     setIsSpacePressed,
+    isAltCloneActive,
     handleMouseDownCombined,
     handleMouseDownLayer,
     handleResizeStart,

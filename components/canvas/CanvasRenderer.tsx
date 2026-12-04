@@ -68,6 +68,7 @@ interface CanvasRendererProps {
   onApplySuggestion?: (suggestion: SmartSuggestion) => void;
   allLayers?: Layer[];
   interactionPreviewUpdates?: Record<string, Partial<Layer>>;
+  isAltCloneDragging?: boolean;
 }
 
 interface ArtboardItemProps {
@@ -119,6 +120,7 @@ interface ArtboardItemProps {
   booleanPreview: { path: string; operation: string } | null;
   viewportBounds: { x: number; y: number; width: number; height: number } | null;
   interactionPreviewUpdates?: Record<string, Partial<Layer>>;
+  isAltCloneDragging?: boolean;
 }
 
 const ArtboardItem = React.memo(
@@ -171,6 +173,7 @@ const ArtboardItem = React.memo(
     viewportBounds,
     isInteracting,
     interactionPreviewUpdates,
+    isAltCloneDragging = false,
   }: ArtboardItemProps) => {
     const isExporting = useStore((state) => state.isExporting);
     const hoveredMaskBoundary = useStore((state) => state.hoveredMaskBoundary);
@@ -440,6 +443,7 @@ const ArtboardItem = React.memo(
               zoom={zoom}
               previewAnimation={previewAnimation}
               interactionPreviewUpdates={interactionPreviewUpdates}
+              isAltCloneDragging={isAltCloneDragging && activeArtboardId === artboard.id}
               viewportBounds={
                 viewportBounds
                   ? {
@@ -634,6 +638,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(
     viewportBounds,
     isInteracting,
     interactionPreviewUpdates,
+    isAltCloneDragging = false,
     suggestions = [],
     onDismissSuggestion = () => {},
     onApplySuggestion = () => {},
@@ -711,6 +716,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(
             booleanPreview={booleanPreview}
             viewportBounds={viewportBounds}
             interactionPreviewUpdates={interactionPreviewUpdates}
+            isAltCloneDragging={isAltCloneDragging}
           />
         ))}
 

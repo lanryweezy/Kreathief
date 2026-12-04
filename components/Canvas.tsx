@@ -340,6 +340,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     panOffset,
     isPanning,
     isSpacePressed,
+    isAltCloneActive,
     handleMouseDownCombined,
     handleMouseDownLayer,
     handleDrawingMouseDown,
@@ -528,11 +529,12 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       hoveredTarget,
       { width: activeArtboard.width, height: activeArtboard.height },
       activeArtboardLayers,
-      selectedLayerIds
+      isAltCloneActive ? [] : selectedLayerIds
     );
   }, [
     interactionPreviewUpdates,
     isAltPressed,
+    isAltCloneActive,
     selectedLayerIds,
     activeArtboard,
     activeArtboardLayers,
@@ -1498,7 +1500,11 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
               e.currentTarget.scrollLeft = 0;
             }
           }}
-          className="flex-1 overflow-hidden relative bg-surface-dark-0 touch-none select-none canvas-container"
+          className={`flex-1 overflow-hidden relative bg-surface-dark-0 touch-none select-none canvas-container ${
+            isAltCloneActive || (isAltPressed && Boolean(hoveredLayerId) && !isSpacePressed && !isPanning && !isDrawing)
+              ? '[&_*]:!cursor-copy'
+              : ''
+          }`}
           style={{
             cursor:
               isSpatialPinMode || isCommentPinMode
@@ -1506,6 +1512,9 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
                 : getCanvasCursor({
                     isPanning,
                     isSpacePressed,
+                    isAltCloning:
+                      isAltCloneActive ||
+                      (isAltPressed && Boolean(hoveredLayerId) && !isSpacePressed && !isPanning && !isDrawing),
                     isDrawing,
                     brushType,
                     brushSize,
@@ -1592,6 +1601,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
                 onApplySuggestion={applySuggestion}
                 allLayers={allLayers}
                 interactionPreviewUpdates={interactionPreviewUpdates}
+                isAltCloneDragging={isAltCloneActive}
               />
 
               <CanvasControls
@@ -1636,7 +1646,19 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
             />
           )}
 
-          {zoomHudLabel && (
+          {isAltCloneActive && !isSpacePressed && !isPanning && (
+            <>
+              <div data-testid="alt-clone-overlay" className="absolute inset-0 z-[119]" style={{ cursor: 'copy' }} />
+              <div
+                data-testid="alt-clone-hud"
+                className="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2 z-[125] px-3 py-1 rounded-full bg-[#10111a]/90 border border-brand-500/40 text-[11px] font-mono font-bold text-white shadow-xl backdrop-blur-md"
+              >
+                Duplicate · {selectedLayerIds.length} {selectedLayerIds.length === 1 ? 'layer' : 'layers'}
+              </div>
+            </>
+          )}
+
+          {zoomHudLabel && !isAltCloneActive && (
             <div
               data-testid="canvas-zoom-hud"
               className="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2 z-[125] px-3 py-1 rounded-full bg-[#10111a]/90 border border-white/15 text-[11px] font-mono font-bold text-white shadow-xl backdrop-blur-md"

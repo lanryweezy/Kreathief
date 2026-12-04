@@ -7,6 +7,8 @@ import { haptics } from '../../utils/haptics';
 import { useStore } from '../../store/useStore';
 import { isLayerSoftLockedByOther } from '../../store/slices/collaborationSlice';
 import { collaborationService } from '../../services/collaborationService';
+import { cloneLayerSubtrees } from '../../utils/layerClone';
+import { applyAutoLayout } from '../../store/slices/layer/utils';
 
 interface UseLayerDraggingProps {
   layers: Layer[];
@@ -46,13 +48,17 @@ export const useLayerDragging = ({
     wasAlreadySelected: boolean;
     wasShiftClick: boolean;
     wasMultiSelection: boolean;
-    isAltClone?: boolean;
+    isAltClone: boolean;
+    selectedRootIds: string[];
     initialPositions: Record<string, { x: number; y: number }>;
   } | null>(null);
   const [snapLines, setSnapLines] = useState<SnapLine[]>([]);
-  const altDuplicatedRef = useRef(false);
+  const [isAltCloneActive, setIsAltCloneActive] = useState(false);
 
   const dragStateRef = useRef(dragState);
+  const isAltHeldRef = useRef(false);
+  const keyboardAltOverrideRef = useRef(false);
+  const lastPointerRef = useRef<{ clientX: number; clientY: number; shiftKey: boolean } | null>(null);
   const layersRef = useRef(layers);
   layersRef.current = layers;
   const activeArtboardRef = useRef(activeArtboard);
@@ -97,10 +103,13 @@ export const useLayerDragging = ({
       const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
       const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
       const isShift = 'shiftKey' in e ? e.shiftKey : false;
-      const isAlt = 'altKey' in e ? e.altKey : false;
+      const isAlt = ('altKey' in e ? Boolean(e.altKey) : false) || isAltHeldRef.current;
       const isMiddleClick = !('touches' in e) && e.button === 1;
       const isRightClick = !('touches' in e) && e.button === 2;
-      altDuplicatedRef.current = false;
+      isAltHeldRef.current = isAlt;
+      keyboardAltOverrideRef.current = false;
+      lastPointerRef.current = null;
+      setIsAltCloneActive(false);
 
       // Allow middle-mouse drag to bubble up to viewport pan even when cursor is over a layer
       if (isMiddleClick) {
@@ -245,6 +254,8 @@ export const useLayerDragging = ({
         wasAlreadySelected: isAlreadySelected,
         wasShiftClick: isShift,
         wasMultiSelection: selectedLayerIds.length > 1,
+        isAltClone: isAlt,
+        selectedRootIds: selectedIds,
         initialPositions,
       };
       dragStateRef.current = nextDragState;
@@ -253,11 +264,218 @@ export const useLayerDragging = ({
     [selectedLayerIds, onMultiSelectLayer, onSelectLayer, onInteractionStart, onContextMenu, triggerHaptic]
   );
 
+  const computeAndApplyPreview = useCallback(
+    (clientX: number, clientY: number, shiftKey: boolean, isAltClone: boolean) => {
+      const currentDragState = dragStateRef.current;
+      const currentActiveArtboard = activeArtboardRef.current;
+      if (!currentDragState?.isDragging || !currentDragState.hasMoved || !currentActiveArtboard) {
+        return;
+      }
+
+      let dx = (clientX - currentDragState.startX) / zoomRef.current;
+      let dy = (clientY - currentDragState.startY) / zoomRef.current;
+
+      // Shift + Drag: lock movement to pure horizontal or pure vertical axis
+      if (shiftKey) {
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          dy = 0;
+        } else {
+          dx = 0;
+        }
+      }
+
+      const movingLayers = layersRef.current.filter((l) => currentDragState.initialPositions[l.id]);
+      const currentMovingLayers = movingLayers.map((l) => ({
+        ...l,
+        x: currentDragState.initialPositions[l.id].x + dx,
+        y: currentDragState.initialPositions[l.id].y + dy,
+      }));
+
+      // When Alt-cloning, include stationary original anchors in the snap target pool so
+      // copies snap cleanly to the original layer's edges and centers (Figma/Illustrator feel).
+      let snapCandidates = layersRef.current;
+      if (isAltClone) {
+        const stationaryAnchors: Layer[] = [];
+        for (const rootId of currentDragState.selectedRootIds) {
+          const orig = layersRef.current.find((l) => l.id === rootId);
+          const origPos = currentDragState.initialPositions[rootId];
+          if (orig && origPos && orig.visible !== false && !orig.locked) {
+            stationaryAnchors.push({
+              ...orig,
+              id: `__alt_orig_${orig.id}`,
+              x: origPos.x,
+              y: origPos.y,
+              groupId: undefined,
+            });
+          }
+        }
+        if (stationaryAnchors.length > 0) {
+          snapCandidates = [...layersRef.current, ...stationaryAnchors];
+        }
+      }
+
+      const state = useStore.getState();
+      const guides = state.guides || [];
+      const snapToGrid = state.snapToGrid;
+      const gridSize = state.gridSize || 20;
+
+      const snap = SnappingOracle.calculateSnaps(
+        currentMovingLayers,
+        snapCandidates,
+        currentActiveArtboard,
+        SNAP_THRESHOLD,
+        zoomRef.current,
+        guides
+      );
+
+      setSnapLines(snap.lines);
+
+      const isSnappedToCenter = snap.lines.some(
+        (line) =>
+          (line.type === 'vertical' && Math.abs(line.value - currentActiveArtboard.width / 2) < 0.5) ||
+          (line.type === 'horizontal' && Math.abs(line.value - currentActiveArtboard.height / 2) < 0.5)
+      );
+      if (isSnappedToCenter && !wasSnappedToCenterRef.current) {
+        haptics.snap();
+      }
+      wasSnappedToCenterRef.current = isSnappedToCenter;
+
+      let minInitialX = Infinity;
+      let minInitialY = Infinity;
+      movingLayers.forEach((l) => {
+        minInitialX = Math.min(minInitialX, currentDragState.initialPositions[l.id].x);
+        minInitialY = Math.min(minInitialY, currentDragState.initialPositions[l.id].y);
+      });
+
+      let finalDx = dx + (snap.x !== null ? snap.x - (minInitialX + dx) : 0);
+      let finalDy = dy + (snap.y !== null ? snap.y - (minInitialY + dy) : 0);
+
+      // Snap to Grid when not snapped to an edge or guide
+      if (snapToGrid && snap.x === null) {
+        const rawX = minInitialX + dx;
+        const gridX = Math.round(rawX / gridSize) * gridSize;
+        if (Math.abs(rawX - gridX) <= SNAP_THRESHOLD / zoomRef.current) {
+          finalDx = gridX - minInitialX;
+        }
+      }
+      if (snapToGrid && snap.y === null) {
+        const rawY = minInitialY + dy;
+        const gridY = Math.round(rawY / gridSize) * gridSize;
+        if (Math.abs(rawY - gridY) <= SNAP_THRESHOLD / zoomRef.current) {
+          finalDy = gridY - minInitialY;
+        }
+      }
+
+      const buffer = dragUpdateBuffer.current;
+      for (const key in buffer) {
+        delete buffer[key];
+      }
+
+      Object.entries(currentDragState.initialPositions).forEach(([id, pos]) => {
+        buffer[id] = { x: pos.x + finalDx, y: pos.y + finalDy };
+      });
+      bulkDragPreviewRef.current = { ...buffer };
+      onPreviewLayers(bulkDragPreviewRef.current);
+    },
+    [onPreviewLayers]
+  );
+
+  // Live mid-drag Alt (and Shift) key tracking so users can press or release Alt at any
+  // moment during a drag — even without moving the mouse another pixel.
+  useEffect(() => {
+    const isAltKey = (e: KeyboardEvent) => e.key === 'Alt' || e.code === 'AltLeft' || e.code === 'AltRight';
+    const isShiftKey = (e: KeyboardEvent) => e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight';
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isAltKey(e)) {
+        isAltHeldRef.current = true;
+        const currentDragState = dragStateRef.current;
+        if (currentDragState?.isDragging) {
+          // Prevent Windows/Linux browser menu-bar focus hijack when holding Alt mid-drag
+          e.preventDefault();
+          keyboardAltOverrideRef.current = true;
+          if (!currentDragState.isAltClone) {
+            currentDragState.isAltClone = true;
+            if (currentDragState.hasMoved) {
+              setIsAltCloneActive(true);
+              const lp = lastPointerRef.current;
+              if (lp) {
+                computeAndApplyPreview(lp.clientX, lp.clientY, lp.shiftKey, true);
+              }
+            }
+          }
+        }
+      } else if (isShiftKey(e)) {
+        const currentDragState = dragStateRef.current;
+        const lp = lastPointerRef.current;
+        if (currentDragState?.isDragging && currentDragState.hasMoved && lp && !lp.shiftKey) {
+          lp.shiftKey = true;
+          computeAndApplyPreview(lp.clientX, lp.clientY, true, currentDragState.isAltClone);
+        }
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (isAltKey(e)) {
+        isAltHeldRef.current = false;
+        const currentDragState = dragStateRef.current;
+        if (currentDragState?.isDragging) {
+          e.preventDefault();
+          keyboardAltOverrideRef.current = true;
+          if (currentDragState.isAltClone) {
+            currentDragState.isAltClone = false;
+            setIsAltCloneActive(false);
+            const lp = lastPointerRef.current;
+            if (currentDragState.hasMoved && lp) {
+              computeAndApplyPreview(lp.clientX, lp.clientY, lp.shiftKey, false);
+            }
+          }
+        }
+      } else if (isShiftKey(e)) {
+        const currentDragState = dragStateRef.current;
+        const lp = lastPointerRef.current;
+        if (currentDragState?.isDragging && currentDragState.hasMoved && lp && lp.shiftKey) {
+          lp.shiftKey = false;
+          computeAndApplyPreview(lp.clientX, lp.clientY, false, currentDragState.isAltClone);
+        }
+      }
+    };
+
+    const onBlur = () => {
+      isAltHeldRef.current = false;
+      keyboardAltOverrideRef.current = false;
+      if (dragStateRef.current) {
+        dragStateRef.current.isAltClone = false;
+      }
+      setIsAltCloneActive(false);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [computeAndApplyPreview]);
+
   const updateDragging = useCallback(
     (e: MouseEvent) => {
       const currentDragState = dragStateRef.current;
       const currentActiveArtboard = activeArtboardRef.current;
       if (currentDragState?.isDragging && currentActiveArtboard) {
+        // Sync Alt modifier from pointer events when not explicitly driven by mid-drag keydown/keyup
+        if (typeof e.altKey === 'boolean') {
+          if (e.altKey) {
+            currentDragState.isAltClone = true;
+            isAltHeldRef.current = true;
+          } else if (!keyboardAltOverrideRef.current) {
+            currentDragState.isAltClone = false;
+            isAltHeldRef.current = false;
+          }
+        }
+
         // Screen-space dead-zone: ignore minor <3px pointer jitter on click so layers
         // never drift or pollute Undo history when users simply click to select.
         if (!currentDragState.hasMoved) {
@@ -277,119 +495,16 @@ export const useLayerDragging = ({
           }
         }
 
-        let dx = (e.clientX - currentDragState.startX) / zoomRef.current;
-        let dy = (e.clientY - currentDragState.startY) / zoomRef.current;
-
-        // Alt + Drag: leave an exact clone behind at the starting coordinates once user drags > 3px
-        if (currentDragState.isAltClone && !altDuplicatedRef.current && Math.hypot(dx, dy) > 3) {
-          altDuplicatedRef.current = true;
-          const st = useStore.getState();
-          const board = st.artboards.find((a) => a.id === st.activeArtboardId);
-          if (board) {
-            const clones: Layer[] = [];
-            Object.entries(currentDragState.initialPositions).forEach(([origId, origPos]) => {
-              const orig = board.layers.find((l) => l.id === origId);
-              if (orig && !orig.groupId) {
-                clones.push({
-                  ...structuredClone(orig),
-                  id: `${orig.id.slice(0, 8)}_clone_${Date.now().toString(36)}`,
-                  name: `${orig.name || 'Layer'} Copy`,
-                  x: origPos.x,
-                  y: origPos.y,
-                });
-              }
-            });
-            if (clones.length > 0) {
-              useStore.setState({
-                artboards: st.artboards.map((a) =>
-                  a.id === board.id ? { ...a, layers: [...a.layers, ...clones] } : a
-                ),
-              });
-            }
-          }
-        }
-
-        // Shift + Drag: lock movement to pure horizontal or pure vertical axis
-        if (e.shiftKey) {
-          if (Math.abs(dx) >= Math.abs(dy)) {
-            dy = 0;
-          } else {
-            dx = 0;
-          }
-        }
-
-        const movingLayers = layersRef.current.filter((l) => currentDragState.initialPositions[l.id]);
-        const currentMovingLayers = movingLayers.map((l) => ({
-          ...l,
-          x: currentDragState.initialPositions[l.id].x + dx,
-          y: currentDragState.initialPositions[l.id].y + dy,
-        }));
-
-        const state = useStore.getState();
-        const guides = state.guides || [];
-        const snapToGrid = state.snapToGrid;
-        const gridSize = state.gridSize || 20;
-
-        const snap = SnappingOracle.calculateSnaps(
-          currentMovingLayers,
-          layersRef.current,
-          currentActiveArtboard,
-          SNAP_THRESHOLD,
-          zoomRef.current,
-          guides
-        );
-
-        setSnapLines(snap.lines);
-
-        const isSnappedToCenter = snap.lines.some(
-          (line) =>
-            (line.type === 'vertical' && Math.abs(line.value - currentActiveArtboard.width / 2) < 0.5) ||
-            (line.type === 'horizontal' && Math.abs(line.value - currentActiveArtboard.height / 2) < 0.5)
-        );
-        if (isSnappedToCenter && !wasSnappedToCenterRef.current) {
-          haptics.snap();
-        }
-        wasSnappedToCenterRef.current = isSnappedToCenter;
-
-        let minInitialX = Infinity;
-        let minInitialY = Infinity;
-        movingLayers.forEach((l) => {
-          minInitialX = Math.min(minInitialX, currentDragState.initialPositions[l.id].x);
-          minInitialY = Math.min(minInitialY, currentDragState.initialPositions[l.id].y);
-        });
-
-        let finalDx = dx + (snap.x !== null ? snap.x - (minInitialX + dx) : 0);
-        let finalDy = dy + (snap.y !== null ? snap.y - (minInitialY + dy) : 0);
-
-        // Snap to Grid when not snapped to an edge or guide
-        if (snapToGrid && snap.x === null) {
-          const rawX = minInitialX + dx;
-          const gridX = Math.round(rawX / gridSize) * gridSize;
-          if (Math.abs(rawX - gridX) <= SNAP_THRESHOLD / zoomRef.current) {
-            finalDx = gridX - minInitialX;
-          }
-        }
-        if (snapToGrid && snap.y === null) {
-          const rawY = minInitialY + dy;
-          const gridY = Math.round(rawY / gridSize) * gridSize;
-          if (Math.abs(rawY - gridY) <= SNAP_THRESHOLD / zoomRef.current) {
-            finalDy = gridY - minInitialY;
-          }
-        }
-
-        const buffer = dragUpdateBuffer.current;
-        for (const key in buffer) {
-          delete buffer[key];
-        }
-
-        Object.entries(currentDragState.initialPositions).forEach(([id, pos]) => {
-          buffer[id] = { x: pos.x + finalDx, y: pos.y + finalDy };
-        });
-        bulkDragPreviewRef.current = { ...buffer };
-        onPreviewLayers(bulkDragPreviewRef.current);
+        setIsAltCloneActive(currentDragState.isAltClone);
+        lastPointerRef.current = {
+          clientX: e.clientX,
+          clientY: e.clientY,
+          shiftKey: Boolean(e.shiftKey),
+        };
+        computeAndApplyPreview(e.clientX, e.clientY, Boolean(e.shiftKey), currentDragState.isAltClone);
       }
     },
-    [onPreviewLayers]
+    [computeAndApplyPreview]
   );
 
   const finalizeDragging = useCallback(() => {
@@ -406,7 +521,42 @@ export const useLayerDragging = ({
       ) {
         onSelectLayer(currentDragState.clickedTargetId);
       }
+    } else if (currentDragState?.isAltClone && movedIds.length > 0) {
+      // Atomic Alt + Drag Duplicate: clone full subtrees (including nested groups with remapped
+      // child IDs) at the final snapped offset, leave originals untouched, switch selection to
+      // the new clones, and wrap the entire operation in a single Undo snapshot.
+      const refId = movedIds[0];
+      const origPos = currentDragState.initialPositions[refId];
+      const finalPos = finalUpdates[refId];
+      const finalDx = (finalPos.x ?? origPos.x) - origPos.x;
+      const finalDy = (finalPos.y ?? origPos.y) - origPos.y;
+
+      const st = useStore.getState();
+      const board = st.artboards.find((a) => a.id === st.activeArtboardId);
+      if (board) {
+        const { clonedLayers, clonedRootIds } = cloneLayerSubtrees(board.layers, currentDragState.selectedRootIds, {
+          dx: finalDx,
+          dy: finalDy,
+        });
+
+        if (clonedLayers.length > 0) {
+          st.saveToHistory?.();
+          useStore.setState((state) => ({
+            artboards: state.artboards.map((a) =>
+              a.id === board.id ? { ...a, layers: applyAutoLayout([...a.layers, ...clonedLayers]) } : a
+            ),
+            selectedLayerIds: clonedRootIds,
+          }));
+          for (const clone of clonedLayers) {
+            collaborationService.broadcastLayerChange({ type: 'create', layerId: clone.id, data: clone });
+          }
+          haptics.medium();
+        }
+      }
+      bulkDragPreviewRef.current = {};
+      onPreviewLayers({});
     } else if (movedIds.length > 0) {
+      useStore.getState().saveToHistory?.();
       onUpdateLayers(finalUpdates);
       bulkDragPreviewRef.current = {};
       for (const [id, data] of Object.entries(finalUpdates)) {
@@ -433,10 +583,13 @@ export const useLayerDragging = ({
       clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
     }
+    lastPointerRef.current = null;
+    keyboardAltOverrideRef.current = false;
+    setIsAltCloneActive(false);
     dragStateRef.current = null;
     setDragState(null);
     setSnapLines([]);
-  }, [onUpdateLayers, onSelectLayer]);
+  }, [onUpdateLayers, onPreviewLayers, onSelectLayer]);
 
   const cancelDragging = useCallback(() => {
     if (!dragStateRef.current?.isDragging) {
@@ -456,6 +609,9 @@ export const useLayerDragging = ({
       clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
     }
+    lastPointerRef.current = null;
+    keyboardAltOverrideRef.current = false;
+    setIsAltCloneActive(false);
     dragStateRef.current = null;
     setDragState(null);
     setSnapLines([]);
@@ -464,6 +620,7 @@ export const useLayerDragging = ({
   return {
     dragState,
     snapLines,
+    isAltCloneActive,
     startDragging,
     updateDragging,
     finalizeDragging,

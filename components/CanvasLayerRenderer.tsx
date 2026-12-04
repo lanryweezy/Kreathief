@@ -3,6 +3,8 @@ import { TextLayer, Layer, AnimationSettings } from '../types';
 import { CanvasLayerItemWrapper } from './CanvasLayerItemWrapper';
 
 const MAX_DOM_LAYERS = 300;
+const EMPTY_SELECTED_IDS: string[] = [];
+const noopLayerAction = () => {};
 
 interface CanvasLayerRendererProps {
   layers: Layer[];
@@ -29,6 +31,7 @@ interface CanvasLayerRendererProps {
   previewAnimation?: AnimationSettings;
   viewportBounds: { x: number; y: number; width: number; height: number } | null;
   interactionPreviewUpdates?: Record<string, Partial<Layer>>;
+  isAltCloneDragging?: boolean;
 }
 
 const isLayerVisible = (
@@ -101,6 +104,7 @@ export const CanvasLayerRenderer: React.FC<CanvasLayerRendererProps> = React.mem
     viewportBounds,
     isInteracting,
     interactionPreviewUpdates,
+    isAltCloneDragging = false,
   }) => {
     const layerMasks = React.useMemo(() => {
       const masks = new Map<string, Layer>();
@@ -189,61 +193,96 @@ export const CanvasLayerRenderer: React.FC<CanvasLayerRendererProps> = React.mem
       return [...prioritized, ...candidates.slice(0, Math.max(0, remaining))];
     }, [effectiveLayers, viewportBounds, zoom, selectedLayerIds, selectedLayerId, hoveredLayerId]);
 
-    const renderLayerNode = (l: Layer, idx: number, parentZIndex?: number, parentLayer?: Layer) => {
+    const renderLayerNode = (
+      l: Layer,
+      idx: number,
+      parentZIndex?: number,
+      parentLayer?: Layer,
+      options?: { ignorePreview?: boolean; keyPrefix?: string }
+    ): React.ReactNode => {
       if (l.isMasking) {
         return null;
       }
+      const ignorePreview = Boolean(options?.ignorePreview);
+      const keyPrefix = options?.keyPrefix || '';
       const maskLayer = layerMasks.get(l.id);
       const children = groupChildrenMap.get(l.id) || [];
       const layerIndex = layers ? layers.findIndex((lay) => lay.id === l.id) : idx;
-      const zIndex = typeof (l as any).zIndex === 'number' 
-        ? (l as any).zIndex 
-        : (parentZIndex !== undefined ? parentZIndex : (layerIndex >= 0 ? layerIndex + 1 : idx + 1));
-      const previewUpdate = interactionPreviewUpdates?.[l.id] || {};
-      
-      // If nested inside a parent group DOM node, adjust coordinates to be relative to the parent
-      const adjustedX = parentLayer ? l.x - parentLayer.x : l.x;
-      const adjustedY = parentLayer ? l.y - parentLayer.y : l.y;
-      const layerWithZIndex = { ...l, x: adjustedX, y: adjustedY, zIndex, ...previewUpdate };
+      const zIndex =
+        typeof (l as any).zIndex === 'number'
+          ? (l as any).zIndex
+          : parentZIndex !== undefined
+            ? parentZIndex
+            : layerIndex >= 0
+              ? layerIndex + 1
+              : idx + 1;
+      const previewUpdate = ignorePreview ? {} : interactionPreviewUpdates?.[l.id] || {};
+      const parentPreview = !ignorePreview && parentLayer ? interactionPreviewUpdates?.[parentLayer.id] : undefined;
 
-      return (
+      // Keep nested group children accurately positioned relative to their parent even when
+      // both the parent group and its children have live artboard-space drag preview updates.
+      const effX = previewUpdate.x ?? l.x;
+      const effY = previewUpdate.y ?? l.y;
+      const parentEffX = parentLayer ? (parentPreview?.x ?? parentLayer.x) : 0;
+      const parentEffY = parentLayer ? (parentPreview?.y ?? parentLayer.y) : 0;
+      const adjustedX = parentLayer ? effX - parentEffX : effX;
+      const adjustedY = parentLayer ? effY - parentEffY : effY;
+      const layerWithZIndex = { ...l, ...previewUpdate, x: adjustedX, y: adjustedY, zIndex };
+
+      const parentHasPreview = Boolean(parentLayer && interactionPreviewUpdates?.[parentLayer.id]);
+      const showStationaryOrigin =
+        isAltCloneDragging && !ignorePreview && Boolean(interactionPreviewUpdates?.[l.id]) && !parentHasPreview;
+
+      const renderedNode = (
         <CanvasLayerItemWrapper
-          key={l.id}
+          key={`${keyPrefix}${l.id}`}
           layer={layerWithZIndex as Layer}
           allLayers={layers}
           layerMap={layerMap}
           maskLayerOverride={maskLayer}
-          selectedLayerId={selectedLayerId}
-          selectedLayerIds={selectedLayerIds}
-          hoveredLayerId={hoveredLayerId}
-          setHoveredLayerId={setHoveredLayerId}
-          setLayerRef={setLayerRef}
-          handleMouseDownLayer={handleMouseDownLayer}
-          handleResizeStart={handleResizeStart}
-          handleRotateStart={handleRotateStart}
-          handleContextMenu={handleContextMenu}
-          handleTextDoubleClick={handleTextDoubleClick}
-          handleDropShape={handleDropShape}
-          onDoubleClickLayer={onDoubleClickLayer}
-          editingTextId={editingTextId}
+          selectedLayerId={ignorePreview ? null : selectedLayerId}
+          selectedLayerIds={ignorePreview ? EMPTY_SELECTED_IDS : selectedLayerIds}
+          hoveredLayerId={ignorePreview ? null : hoveredLayerId}
+          setHoveredLayerId={ignorePreview ? noopLayerAction : setHoveredLayerId}
+          setLayerRef={ignorePreview ? noopLayerAction : setLayerRef}
+          handleMouseDownLayer={ignorePreview ? noopLayerAction : handleMouseDownLayer}
+          handleResizeStart={ignorePreview ? noopLayerAction : handleResizeStart}
+          handleRotateStart={ignorePreview ? noopLayerAction : handleRotateStart}
+          handleContextMenu={ignorePreview ? noopLayerAction : handleContextMenu}
+          handleTextDoubleClick={ignorePreview ? noopLayerAction : handleTextDoubleClick}
+          handleDropShape={ignorePreview ? noopLayerAction : handleDropShape}
+          onDoubleClickLayer={ignorePreview ? undefined : onDoubleClickLayer}
+          editingTextId={ignorePreview ? null : editingTextId}
           textEditRef={textEditRef}
           finishEditingText={finishEditingText}
-          editingPathId={editingPathId}
-          onUpdatePath={onUpdatePath}
+          editingPathId={ignorePreview ? null : editingPathId}
+          onUpdatePath={ignorePreview ? noopLayerAction : onUpdatePath}
           zoom={zoom}
           isInteracting={isInteracting}
           previewAnimation={previewAnimation}
         >
-          {children.length > 0 && children.map((child, cIdx) => renderLayerNode(child, cIdx, zIndex, l))}
+          {children.length > 0 && children.map((child, cIdx) => renderLayerNode(child, cIdx, zIndex, l, options))}
         </CanvasLayerItemWrapper>
       );
+
+      if (showStationaryOrigin) {
+        return (
+          <React.Fragment key={`alt-pair-${l.id}`}>
+            <div data-alt-clone-origin={l.id} className="contents pointer-events-none">
+              {renderLayerNode(l, idx, parentZIndex, parentLayer, {
+                ignorePreview: true,
+                keyPrefix: 'alt-origin-',
+              })}
+            </div>
+            {renderedNode}
+          </React.Fragment>
+        );
+      }
+
+      return renderedNode;
     };
 
-    return (
-      <>
-        {visibleLayers.map((l, idx) => renderLayerNode(l, idx))}
-      </>
-    );
+    return <>{visibleLayers.map((l, idx) => renderLayerNode(l, idx))}</>;
   }
 );
 CanvasLayerRenderer.displayName = 'CanvasLayerRenderer';
