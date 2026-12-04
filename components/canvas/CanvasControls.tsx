@@ -10,6 +10,7 @@ interface CanvasControlsProps {
   selectedLayers: Layer[];
   activeArtboard?: Artboard;
   interactionPreviewUpdates?: Record<string, Partial<Layer>>;
+  isInteracting?: boolean;
   zoom: number;
   handleResizeStart: (e: React.MouseEvent, layer: Layer, handle: any) => void;
   handleRotateStart: (e: React.MouseEvent, layer: Layer) => void;
@@ -23,6 +24,7 @@ export const CanvasControls: React.FC<CanvasControlsProps> = React.memo(
     selectedLayers,
     activeArtboard,
     interactionPreviewUpdates,
+    isInteracting = false,
     zoom,
     handleResizeStart,
     handleRotateStart,
@@ -46,15 +48,20 @@ export const CanvasControls: React.FC<CanvasControlsProps> = React.memo(
       [activeArtboard?.x, activeArtboard?.y]
     );
 
+    const hasPreview = Boolean(interactionPreviewUpdates && Object.keys(interactionPreviewUpdates).length > 0);
+    const hideFloatingChrome = isInteracting || hasPreview;
+
     return (
       <>
-        {/* Floating Contextual Toolbar above any active selection */}
+        {/* Floating Contextual Toolbar above any active selection (fades cleanly out while interacting) */}
         {selectedLayerIds.length > 0 && effectiveSelectedLayers.length > 0 && (
           <div className="absolute inset-0 pointer-events-none z-[82]">
             <FloatingLayerToolbar
               selectedLayerIds={selectedLayerIds}
               selectedLayers={effectiveSelectedLayers}
               zoom={zoom}
+              artboardOffset={artboardOffset}
+              isInteracting={hideFloatingChrome}
             />
           </div>
         )}
@@ -69,7 +76,9 @@ export const CanvasControls: React.FC<CanvasControlsProps> = React.memo(
               onResize={handleResizeStart}
               onRotate={handleRotateStart}
             />
-            <AlignmentPalette selectedLayerIds={selectedLayerIds} layers={effectiveSelectedLayers} zoom={zoom} />
+            {!hideFloatingChrome && (
+              <AlignmentPalette selectedLayerIds={selectedLayerIds} layers={effectiveSelectedLayers} zoom={zoom} />
+            )}
           </div>
         )}
 

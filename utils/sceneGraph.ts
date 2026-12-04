@@ -197,6 +197,102 @@ export function reorderSiblingNode(graph: SceneGraph, nodeId: string, newSibling
 }
 
 /**
+ * Reorders multiple selected nodes within their respective sibling arrays while
+ * preserving relative z-order across multi-selections and avoiding boundary inversions.
+ */
+export function reorderMultipleSiblingNodes(
+  graph: SceneGraph,
+  nodeIds: string[],
+  direction: 'front' | 'back' | 'forward' | 'backward'
+): { layers: Layer[]; changed: boolean } {
+  const rawSet = new Set(nodeIds);
+  if (rawSet.size === 0) {
+    return { layers: flattenSceneGraph(graph), changed: false };
+  }
+
+  // Drop descendants whose ancestor is also selected so a group subtree moves once cleanly
+  const effectiveSelected = new Set<string>();
+  for (const id of rawSet) {
+    const node = graph.nodeMap.get(id);
+    if (!node) {
+      continue;
+    }
+    let ancestor = node.parent;
+    let coveredByAncestor = false;
+    while (ancestor) {
+      if (rawSet.has(ancestor.id)) {
+        coveredByAncestor = true;
+        break;
+      }
+      ancestor = ancestor.parent;
+    }
+    if (!coveredByAncestor) {
+      effectiveSelected.add(id);
+    }
+  }
+
+  // Collect each unique sibling list containing at least one selected node
+  const siblingLists = new Set<SceneNode[]>();
+  for (const id of effectiveSelected) {
+    const node = graph.nodeMap.get(id);
+    if (!node) {
+      continue;
+    }
+    siblingLists.add(node.parent ? node.parent.children : graph.roots);
+  }
+
+  let changed = false;
+
+  for (const siblings of siblingLists) {
+    if (siblings.length < 2) {
+      continue;
+    }
+
+    if (direction === 'forward') {
+      for (let i = siblings.length - 2; i >= 0; i--) {
+        if (effectiveSelected.has(siblings[i]!.id) && !effectiveSelected.has(siblings[i + 1]!.id)) {
+          const tmp = siblings[i]!;
+          siblings[i] = siblings[i + 1]!;
+          siblings[i + 1] = tmp;
+          changed = true;
+        }
+      }
+    } else if (direction === 'backward') {
+      for (let i = 1; i < siblings.length; i++) {
+        if (effectiveSelected.has(siblings[i]!.id) && !effectiveSelected.has(siblings[i - 1]!.id)) {
+          const tmp = siblings[i]!;
+          siblings[i] = siblings[i - 1]!;
+          siblings[i - 1] = tmp;
+          changed = true;
+        }
+      }
+    } else if (direction === 'front') {
+      const unselected = siblings.filter((n) => !effectiveSelected.has(n.id));
+      const selected = siblings.filter((n) => effectiveSelected.has(n.id));
+      const next = [...unselected, ...selected];
+      if (next.some((n, i) => n !== siblings[i])) {
+        siblings.splice(0, siblings.length, ...next);
+        changed = true;
+      }
+    } else if (direction === 'back') {
+      const selected = siblings.filter((n) => effectiveSelected.has(n.id));
+      const unselected = siblings.filter((n) => !effectiveSelected.has(n.id));
+      const next = [...selected, ...unselected];
+      if (next.some((n, i) => n !== siblings[i])) {
+        siblings.splice(0, siblings.length, ...next);
+        changed = true;
+      }
+    }
+
+    siblings.forEach((s, i) => {
+      s.index = i;
+    });
+  }
+
+  return { layers: flattenSceneGraph(graph), changed };
+}
+
+/**
  * Checks if a node is effectively visible by walking up the ancestor hierarchy.
  */
 export function isNodeEffectivelyVisible(node: SceneNode): boolean {

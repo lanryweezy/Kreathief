@@ -19,6 +19,7 @@ export interface HistorySlice {
   future: HistoryEntry[];
   __batchDepth: number;
   __hasPendingBatchChange: boolean;
+  __batchPreSnapshot: HistoryState | null;
   __lastStateSnapshot: HistoryState | null;
 
   undo: () => void;
@@ -33,6 +34,8 @@ export interface HistorySlice {
   restoreSnapshot: (snapshotId: string) => Promise<void>;
   deleteSnapshot: (snapshotId: string) => Promise<void>;
 }
+
+const MAX_HISTORY = 50;
 
 // Fast, memory-efficient layer cloning that preserves immutable string references (e.g. image URLs/pathData)
 // to eliminate GC thrashing and memory bloat across undo/redo stacks.
@@ -53,6 +56,18 @@ function cloneLayer(l: any): any {
     textStroke: l.textStroke ? { ...l.textStroke } : undefined,
     textShadow: l.textShadow ? { ...l.textShadow } : undefined,
     pathEffects: l.pathEffects ? { ...l.pathEffects } : undefined,
+    vectorPath: l.vectorPath
+      ? {
+          ...l.vectorPath,
+          points: Array.isArray(l.vectorPath.points)
+            ? l.vectorPath.points.map((p: any) => ({
+                ...p,
+                handleIn: p.handleIn ? { ...p.handleIn } : undefined,
+                handleOut: p.handleOut ? { ...p.handleOut } : undefined,
+              }))
+            : [],
+        }
+      : undefined,
     interactions: l.interactions ? [...l.interactions] : undefined,
   };
 }
@@ -67,23 +82,85 @@ function cloneArtboards(artboards: Artboard[]): Artboard[] {
   }));
 }
 
-export const createHistorySlice: StateCreator<StoreState, [], [], HistorySlice> = (set, get) => ({
-  past: [],
-  future: [],
-  __batchDepth: 0,
-  __hasPendingBatchChange: false,
-  __lastStateSnapshot: null,
+function captureHistoryState(stateNow: StoreState): HistoryState {
+  return {
+    artboards: cloneArtboards(stateNow.artboards),
+    activeArtboardId: stateNow.activeArtboardId,
+    canvasBackgroundColor: stateNow.canvasBackgroundColor,
+    canvasFilters: stateNow.canvasFilters ? { ...stateNow.canvasFilters } : (undefined as any),
+    canvasSize: stateNow.canvasSize ? { ...stateNow.canvasSize } : undefined,
+    selectedLayerIds: [...(stateNow.selectedLayerIds || [])],
+    creativeBriefMemory: (stateNow as any).creativeBriefMemory || null,
+    unifiedTimeline: Array.isArray((stateNow as any).unifiedTimeline)
+      ? (stateNow as any).unifiedTimeline.slice(-150)
+      : [],
+    agentBrief: (stateNow as any).agentBrief || null,
+  } as any;
+}
 
-  saveToHistory: (() => {
-    let lastSavedTimestamp = 0;
-    let mirrorTimer: ReturnType<typeof setTimeout> | null = null;
-    const DEBOUNCE_MS = process.env.NODE_ENV === 'test' ? 0 : 250;
-    const MIRROR_DEBOUNCE_MS = process.env.NODE_ENV === 'test' ? 0 : 2000;
-    const MAX_HISTORY = 50;
-    const SNAPSHOT_INTERVAL = 10;
+function serializeArtboardsForDiff(artboards: Artboard[]): string {
+  return JSON.stringify(artboards, (key, val) => (key === 'dirty' || key === 'isProcessing' ? undefined : val));
+}
 
-    return () => {
-      // If batching, mark pending change and exit
+function areHistoryStatesEqual(a: HistoryState, b: HistoryState): boolean {
+  return (
+    a.activeArtboardId === b.activeArtboardId &&
+    a.canvasBackgroundColor === b.canvasBackgroundColor &&
+    serializeArtboardsForDiff(a.artboards) === serializeArtboardsForDiff(b.artboards) &&
+    JSON.stringify(a.canvasFilters ?? null) === JSON.stringify(b.canvasFilters ?? null) &&
+    JSON.stringify(a.canvasSize ?? null) === JSON.stringify(b.canvasSize ?? null)
+  );
+}
+
+export const createHistorySlice: StateCreator<StoreState, [], [], HistorySlice> = (set, get) => {
+  let lastSavedTimestamp = 0;
+  let mirrorTimer: ReturnType<typeof setTimeout> | null = null;
+  const DEBOUNCE_MS = process.env.NODE_ENV === 'test' ? 0 : 250;
+  const MIRROR_DEBOUNCE_MS = process.env.NODE_ENV === 'test' ? 0 : 2000;
+
+  // Shared session-mirror scheduler so saveToHistory, endBatch, undo, redo, and revertGroupedSnapshot
+  // never race with stale timers and always persist current state + past/future stacks to IndexedDB.
+  const syncSessionMirror = (immediate: boolean = false, explicitState?: HistoryState) => {
+    const flushMirror = () => {
+      const stateNow = get();
+      const { projectId, past, future } = stateNow;
+      if (!projectId) {
+        return;
+      }
+      const snapshotToPersist = explicitState || captureHistoryState(stateNow);
+      const currentName =
+        (stateNow as any).projectTitle || (stateNow as any).currentProjectName || (stateNow as any).projectName;
+      storageService
+        .saveSessionMirror(projectId, snapshotToPersist, past, future, currentName)
+        .catch((err) => log.error('[Resilience] Session mirror failed', err, { projectId }));
+    };
+
+    if (mirrorTimer) {
+      clearTimeout(mirrorTimer);
+      mirrorTimer = null;
+    }
+
+    if (immediate || MIRROR_DEBOUNCE_MS === 0) {
+      flushMirror();
+      return;
+    }
+
+    mirrorTimer = setTimeout(() => {
+      mirrorTimer = null;
+      flushMirror();
+    }, MIRROR_DEBOUNCE_MS);
+  };
+
+  return {
+    past: [],
+    future: [],
+    __batchDepth: 0,
+    __hasPendingBatchChange: false,
+    __batchPreSnapshot: null,
+    __lastStateSnapshot: null,
+
+    saveToHistory: () => {
+      // If batching, mark pending change and exit without creating intermediate snapshots
       if (get().__batchDepth > 0) {
         set({ __hasPendingBatchChange: true });
         return;
@@ -94,29 +171,11 @@ export const createHistorySlice: StateCreator<StoreState, [], [], HistorySlice> 
       }
       lastSavedTimestamp = now;
 
-      const stateNow = get();
-      const currentState: HistoryState = {
-        artboards: cloneArtboards(stateNow.artboards),
-        activeArtboardId: stateNow.activeArtboardId,
-        canvasBackgroundColor: stateNow.canvasBackgroundColor,
-        canvasFilters: stateNow.canvasFilters ? { ...stateNow.canvasFilters } : (undefined as any),
-        canvasSize: stateNow.canvasSize ? { ...stateNow.canvasSize } : undefined,
-        selectedLayerIds: [...(stateNow.selectedLayerIds || [])],
-        creativeBriefMemory: (stateNow as any).creativeBriefMemory || null,
-        unifiedTimeline: Array.isArray((stateNow as any).unifiedTimeline)
-          ? (stateNow as any).unifiedTimeline.slice(-150)
-          : [],
-        agentBrief: (stateNow as any).agentBrief || null,
-      } as any;
+      const currentState = captureHistoryState(get());
 
       set((state: any) => {
         const lastEntry = state.past[state.past.length - 1];
-        if (
-          lastEntry &&
-          lastEntry.state.activeArtboardId === currentState.activeArtboardId &&
-          lastEntry.state.canvasBackgroundColor === currentState.canvasBackgroundColor &&
-          JSON.stringify(lastEntry.state.artboards) === JSON.stringify(currentState.artboards)
-        ) {
+        if (lastEntry && areHistoryStatesEqual(lastEntry.state, currentState)) {
           return state;
         }
         const entry: HistoryEntry = { timestamp: now, type: 'snapshot', state: currentState };
@@ -124,277 +183,259 @@ export const createHistorySlice: StateCreator<StoreState, [], [], HistorySlice> 
         return { past: newPast, future: [], __lastStateSnapshot: currentState, hasUnsavedChanges: true };
       });
 
-      // Mirror to IndexedDB outside the set() updater (updaters must stay pure),
-      // including the updated undo/redo stacks so they survive reloads.
-      const flushMirror = () => {
-        const { projectId, past, future } = get();
-        const currentName =
-          (get() as any).projectTitle || (get() as any).currentProjectName || (get() as any).projectName;
-        if (projectId) {
-          storageService
-            .saveSessionMirror(projectId, currentState, past, future, currentName)
-            .catch((err) => log.error('[Resilience] Session mirror failed', err, { projectId }));
-        }
-      };
-      if (MIRROR_DEBOUNCE_MS === 0) {
-        flushMirror();
+      syncSessionMirror(false);
+    },
+
+    beginBatch: () => {
+      const currentDepth = get().__batchDepth || 0;
+      if (currentDepth === 0) {
+        // Capture exact pre-mutation state once at outermost batch entry
+        const preSnapshot = captureHistoryState(get());
+        set({
+          __batchDepth: 1,
+          __hasPendingBatchChange: false,
+          __batchPreSnapshot: preSnapshot,
+        });
       } else {
-        if (mirrorTimer) {
-          clearTimeout(mirrorTimer);
+        set({ __batchDepth: currentDepth + 1 });
+      }
+    },
+
+    captureGroupedSnapshot: (groupTag: string) => {
+      if (!groupTag) {
+        return;
+      }
+      const stateNow = get();
+      if (stateNow.past.some((entry) => entry.groupTag === groupTag)) {
+        return;
+      }
+      const snapshotState = captureHistoryState(stateNow);
+      const entry: HistoryEntry = {
+        timestamp: Date.now(),
+        type: 'snapshot',
+        state: snapshotState,
+        groupTag,
+      };
+      set((state: any) => ({
+        past: state.past.length >= MAX_HISTORY ? [...state.past.slice(1), entry] : [...state.past, entry],
+        future: [],
+        __lastStateSnapshot: snapshotState,
+        hasUnsavedChanges: true,
+      }));
+    },
+
+    revertGroupedSnapshot: (groupTag: string) => {
+      if (!groupTag) {
+        return false;
+      }
+      const stateNow = get();
+      let targetIdx = -1;
+      for (let i = stateNow.past.length - 1; i >= 0; i--) {
+        if (stateNow.past[i].groupTag === groupTag) {
+          targetIdx = i;
+          break;
         }
-        mirrorTimer = setTimeout(() => {
-          mirrorTimer = null;
-          flushMirror();
-        }, MIRROR_DEBOUNCE_MS);
       }
-    };
-  })(),
-
-  beginBatch: () => {
-    const depth = (get().__batchDepth || 0) + 1;
-    set({ __batchDepth: depth });
-  },
-
-  captureGroupedSnapshot: (groupTag: string) => {
-    if (!groupTag) {
-      return;
-    }
-    const stateNow = get();
-    if (stateNow.past.some((entry) => entry.groupTag === groupTag)) {
-      return;
-    }
-    const snapshotState: HistoryState = {
-      artboards: cloneArtboards(stateNow.artboards),
-      activeArtboardId: stateNow.activeArtboardId,
-      canvasBackgroundColor: stateNow.canvasBackgroundColor,
-      canvasFilters: stateNow.canvasFilters ? { ...stateNow.canvasFilters } : (undefined as any),
-      canvasSize: stateNow.canvasSize ? { ...stateNow.canvasSize } : undefined,
-      selectedLayerIds: [...(stateNow.selectedLayerIds || [])],
-    };
-    const MAX_HISTORY = 50;
-    const entry: HistoryEntry = {
-      timestamp: Date.now(),
-      type: 'snapshot',
-      state: snapshotState,
-      groupTag,
-    };
-    set((state: any) => ({
-      past: state.past.length >= MAX_HISTORY ? [...state.past.slice(1), entry] : [...state.past, entry],
-      future: [],
-      __lastStateSnapshot: snapshotState,
-      hasUnsavedChanges: true,
-    }));
-  },
-
-  revertGroupedSnapshot: (groupTag: string) => {
-    if (!groupTag) {
-      return false;
-    }
-    const stateNow = get();
-    let targetIdx = -1;
-    for (let i = stateNow.past.length - 1; i >= 0; i--) {
-      if (stateNow.past[i].groupTag === groupTag) {
-        targetIdx = i;
-        break;
+      if (targetIdx === -1) {
+        return false;
       }
-    }
-    if (targetIdx === -1) {
-      return false;
-    }
 
-    const currentFullState: HistoryState = {
-      artboards: cloneArtboards(stateNow.artboards),
-      activeArtboardId: stateNow.activeArtboardId,
-      canvasBackgroundColor: stateNow.canvasBackgroundColor,
-      canvasFilters: stateNow.canvasFilters ? { ...stateNow.canvasFilters } : (undefined as any),
-      canvasSize: stateNow.canvasSize ? { ...stateNow.canvasSize } : undefined,
-      selectedLayerIds: [...(stateNow.selectedLayerIds || [])],
-    };
+      const currentFullState = captureHistoryState(stateNow);
+      const targetState: HistoryState = structuredClone(stateNow.past[targetIdx].state);
+      const remainingPast = stateNow.past.slice(0, targetIdx);
 
-    const targetState: HistoryState = structuredClone(stateNow.past[targetIdx].state);
-    const remainingPast = stateNow.past.slice(0, targetIdx);
+      set({
+        ...targetState,
+        past: remainingPast,
+        future: [
+          { timestamp: Date.now(), type: 'snapshot' as const, state: currentFullState },
+          ...stateNow.future,
+        ].slice(0, MAX_HISTORY),
+        __lastStateSnapshot: targetState,
+        hasUnsavedChanges: true,
+      });
+      syncSessionMirror(true, targetState);
+      stateNow.addToast?.('Reverted A2UI card changes.', 'info');
+      return true;
+    },
 
-    set({
-      ...targetState,
-      past: remainingPast,
-      future: [{ timestamp: Date.now(), type: 'snapshot' as const, state: currentFullState }, ...stateNow.future].slice(
-        0,
-        50
-      ),
-      __lastStateSnapshot: targetState,
-      hasUnsavedChanges: true,
-    });
-    stateNow.addToast?.('Reverted A2UI card changes.', 'info');
-    return true;
-  },
+    endBatch: () => {
+      const stateNow = get();
+      const depth = Math.max(0, (stateNow.__batchDepth || 0) - 1);
+      if (depth > 0) {
+        set({ __batchDepth: depth });
+        return;
+      }
 
-  endBatch: () => {
-    const depth = Math.max(0, (get().__batchDepth || 0) - 1);
-    const hadPending = get().__hasPendingBatchChange;
-    set({ __batchDepth: depth });
-    if (depth === 0 && hadPending) {
+      const preSnapshot = stateNow.__batchPreSnapshot;
+      const currentState = captureHistoryState(stateNow);
+      const didMutate = Boolean(preSnapshot && !areHistoryStatesEqual(preSnapshot, currentState));
+
+      if (!didMutate || !preSnapshot) {
+        set({
+          __batchDepth: 0,
+          __hasPendingBatchChange: false,
+          __batchPreSnapshot: null,
+        });
+        return;
+      }
+
       const now = Date.now();
       set((state: any) => {
-        const currentState: HistoryState = {
-          artboards: cloneArtboards(state.artboards),
-          activeArtboardId: state.activeArtboardId,
-          canvasBackgroundColor: state.canvasBackgroundColor,
-          canvasFilters: state.canvasFilters
-            ? state.canvasFilters
-              ? { ...state.canvasFilters }
-              : (undefined as any)
-            : (undefined as any),
-          canvasSize: state.canvasSize ? (state.canvasSize ? { ...state.canvasSize } : undefined) : undefined,
-          selectedLayerIds: [...(state.selectedLayerIds || [])],
+        const lastEntry = state.past[state.past.length - 1];
+        const isDuplicateTop = Boolean(lastEntry && areHistoryStatesEqual(lastEntry.state, preSnapshot));
+        const entry: HistoryEntry = { timestamp: now, type: 'snapshot', state: preSnapshot };
+        const newPast = isDuplicateTop
+          ? state.past
+          : state.past.length >= MAX_HISTORY
+            ? [...state.past.slice(1), entry]
+            : [...state.past, entry];
+        return {
+          past: newPast,
+          future: [],
+          __batchDepth: 0,
+          __hasPendingBatchChange: false,
+          __batchPreSnapshot: null,
+          __lastStateSnapshot: currentState,
+          hasUnsavedChanges: true,
         };
-        const entry: HistoryEntry = { timestamp: now, type: 'snapshot', state: currentState };
-        const MAX_HISTORY = 50;
-        const newPast = state.past.length >= MAX_HISTORY ? [...state.past.slice(1), entry] : [...state.past, entry];
-        return { past: newPast, future: [], __hasPendingBatchChange: false, __lastStateSnapshot: currentState };
       });
-    }
-  },
 
-  undo: () => {
-    clearDuplicateStep();
-    const { past, artboards, activeArtboardId, canvasBackgroundColor, canvasFilters, canvasSize, selectedLayerIds } =
-      get();
-    if (past.length === 0) {
-      return;
-    }
+      syncSessionMirror(false, currentState);
+    },
 
-    const currentFullState: HistoryState = {
-      artboards: cloneArtboards(artboards),
-      activeArtboardId,
-      canvasBackgroundColor,
-      canvasFilters: (canvasFilters ? (canvasFilters ? { ...canvasFilters } : (undefined as any)) : undefined) as any,
-      canvasSize: canvasSize ? (canvasSize ? { ...canvasSize } : undefined) : undefined,
-      selectedLayerIds: [...(selectedLayerIds || [])],
-    };
+    undo: () => {
+      clearDuplicateStep();
+      const stateNow = get();
+      const { past } = stateNow;
+      if (past.length === 0) {
+        return;
+      }
 
-    const lastEntry = past[past.length - 1];
-    const newPast = past.slice(0, -1);
+      const currentFullState = captureHistoryState(stateNow);
+      const lastEntry = past[past.length - 1]!;
+      const newPast = past.slice(0, -1);
 
-    const topMatchesCurrent =
-      newPast.length > 0 &&
-      JSON.stringify(lastEntry.state.artboards) === JSON.stringify(currentFullState.artboards) &&
-      lastEntry.state.canvasBackgroundColor === currentFullState.canvasBackgroundColor &&
-      lastEntry.state.activeArtboardId === currentFullState.activeArtboardId;
+      const topMatchesCurrent = newPast.length > 0 && areHistoryStatesEqual(lastEntry.state, currentFullState);
 
-    const targetState: HistoryState = structuredClone(
-      topMatchesCurrent ? newPast[newPast.length - 1].state : lastEntry.state
-    );
-    const remainingPast = topMatchesCurrent ? newPast.slice(0, -1) : newPast;
+      const targetState: HistoryState = structuredClone(
+        topMatchesCurrent ? newPast[newPast.length - 1]!.state : lastEntry.state
+      );
+      const remainingPast = topMatchesCurrent ? newPast.slice(0, -1) : newPast;
 
-    set({
-      ...targetState,
-      past: remainingPast,
-      future: [{ timestamp: Date.now(), type: 'snapshot' as const, state: currentFullState }, ...get().future].slice(
-        0,
-        50
-      ),
-      __lastStateSnapshot: targetState,
-    });
-    get().addToast?.('Action Undone', 'info');
-  },
+      set({
+        ...targetState,
+        past: remainingPast,
+        future: [{ timestamp: Date.now(), type: 'snapshot' as const, state: currentFullState }, ...get().future].slice(
+          0,
+          MAX_HISTORY
+        ),
+        __lastStateSnapshot: targetState,
+        hasUnsavedChanges: true,
+      });
 
-  redo: () => {
-    const { future, artboards, activeArtboardId, canvasBackgroundColor, canvasFilters, canvasSize, selectedLayerIds } =
-      get();
-    if (future.length === 0) {
-      return;
-    }
+      // Immediately persist undone state + updated stacks to IndexedDB so refresh never reverts Undo
+      syncSessionMirror(true, targetState);
+      get().addToast?.('Action Undone', 'info');
+    },
 
-    const currentFullState: HistoryState = {
-      artboards: cloneArtboards(artboards),
-      activeArtboardId,
-      canvasBackgroundColor,
-      canvasFilters: canvasFilters ? { ...canvasFilters } : (undefined as any),
-      canvasSize: canvasSize ? { ...canvasSize } : undefined,
-      selectedLayerIds: [...(selectedLayerIds || [])],
-    };
+    redo: () => {
+      clearDuplicateStep();
+      const stateNow = get();
+      const { future } = stateNow;
+      if (future.length === 0) {
+        return;
+      }
 
-    const nextEntry = future[0];
-    const newFuture = future.slice(1);
+      const currentFullState = captureHistoryState(stateNow);
+      const nextEntry = future[0]!;
+      const newFuture = future.slice(1);
+      const targetState: HistoryState = structuredClone(nextEntry.state);
 
-    const targetState: HistoryState = structuredClone(nextEntry.state);
+      set({
+        ...targetState,
+        past: [...get().past, { timestamp: Date.now(), type: 'snapshot' as const, state: currentFullState }].slice(
+          -MAX_HISTORY
+        ),
+        future: newFuture,
+        __lastStateSnapshot: targetState,
+        hasUnsavedChanges: true,
+      });
 
-    set({
-      ...targetState,
-      past: [...get().past, { timestamp: Date.now(), type: 'snapshot' as const, state: currentFullState }],
-      future: newFuture,
-      __lastStateSnapshot: targetState,
-    });
-    get().addToast?.('Action Redone', 'info');
-  },
+      // Immediately persist redone state + updated stacks to IndexedDB so refresh never reverts Redo
+      syncSessionMirror(true, targetState);
+      get().addToast?.('Action Redone', 'info');
+    },
 
-  fetchSnapshots: async () => {
-    const { projectId } = get();
-    if (!projectId) {
-      return;
-    }
-    const snapshots = await storageService.getSnapshots(projectId);
-    set({ snapshots });
-  },
+    fetchSnapshots: async () => {
+      const { projectId } = get();
+      if (!projectId) {
+        return;
+      }
+      const snapshots = await storageService.getSnapshots(projectId);
+      set({ snapshots });
+    },
 
-  createSnapshot: async (name, thumbnail) => {
-    const { projectId, artboards, activeArtboardId, canvasBackgroundColor, canvasFilters, canvasSize } = get();
-    if (!projectId) {
-      return;
-    }
+    createSnapshot: async (name, thumbnail) => {
+      const { projectId, artboards, activeArtboardId, canvasBackgroundColor, canvasFilters, canvasSize } = get();
+      if (!projectId) {
+        return;
+      }
 
-    const snapshot: DesignSnapshot = {
-      id: uuidv4(),
-      projectId,
-      name,
-      timestamp: Date.now(),
-      state: {
-        artboards: cloneArtboards(artboards),
-        activeArtboardId,
-        canvasBackgroundColor,
-        canvasFilters: { ...canvasFilters },
-        canvasSize: canvasSize ? { ...canvasSize } : undefined,
-      },
-      thumbnail,
-    };
+      const snapshot: DesignSnapshot = {
+        id: uuidv4(),
+        projectId,
+        name,
+        timestamp: Date.now(),
+        state: {
+          artboards: cloneArtboards(artboards),
+          activeArtboardId,
+          canvasBackgroundColor,
+          canvasFilters: { ...canvasFilters },
+          canvasSize: canvasSize ? { ...canvasSize } : undefined,
+        },
+        thumbnail,
+      };
 
-    await storageService.saveSnapshot(snapshot);
-    set((state: any) => ({ snapshots: [snapshot, ...state.snapshots] }));
-    analyticsService.track('export_design', { method: 'snapshot', name });
-  },
+      await storageService.saveSnapshot(snapshot);
+      set((state: any) => ({ snapshots: [snapshot, ...state.snapshots] }));
+      analyticsService.track('export_design', { method: 'snapshot', name });
+    },
 
-  restoreSnapshot: async (snapshotId) => {
-    const { snapshots } = get();
-    const snapshot = snapshots.find((s: DesignSnapshot) => s.id === snapshotId);
-    if (!snapshot) {
-      return;
-    }
+    restoreSnapshot: async (snapshotId) => {
+      const { snapshots } = get();
+      const snapshot = snapshots.find((s: DesignSnapshot) => s.id === snapshotId);
+      if (!snapshot) {
+        return;
+      }
 
-    get().saveToHistory();
+      get().saveToHistory();
 
-    set({
-      artboards: cloneArtboards(snapshot.state.artboards),
-      activeArtboardId: snapshot.state.activeArtboardId,
-      canvasBackgroundColor: snapshot.state.canvasBackgroundColor,
-      canvasFilters: snapshot.state.canvasFilters || {
-        brightness: 100,
-        contrast: 100,
-        saturation: 100,
-        sepia: 0,
-        grayscale: 0,
-        blur: 0,
-        opacity: 1,
-        vignette: 0,
-        hueRotate: 0,
-      },
-      canvasSize: snapshot.state.canvasSize || { width: 1080, height: 1080 },
-      selectedLayerIds: [],
-    });
-    analyticsService.track('apply_template', { method: 'snapshot', id: snapshotId });
-  },
+      set({
+        artboards: cloneArtboards(snapshot.state.artboards),
+        activeArtboardId: snapshot.state.activeArtboardId,
+        canvasBackgroundColor: snapshot.state.canvasBackgroundColor,
+        canvasFilters: snapshot.state.canvasFilters || {
+          brightness: 100,
+          contrast: 100,
+          saturation: 100,
+          sepia: 0,
+          grayscale: 0,
+          blur: 0,
+          opacity: 1,
+          vignette: 0,
+          hueRotate: 0,
+        },
+        canvasSize: snapshot.state.canvasSize || { width: 1080, height: 1080 },
+        selectedLayerIds: [],
+      });
+      syncSessionMirror(true);
+      analyticsService.track('apply_template', { method: 'snapshot', id: snapshotId });
+    },
 
-  deleteSnapshot: async (snapshotId) => {
-    await storageService.deleteSnapshot(snapshotId);
-    set((state: any) => ({ snapshots: state.snapshots.filter((s: DesignSnapshot) => s.id !== snapshotId) }));
-  },
-});
+    deleteSnapshot: async (snapshotId) => {
+      await storageService.deleteSnapshot(snapshotId);
+      set((state: any) => ({ snapshots: state.snapshots.filter((s: DesignSnapshot) => s.id !== snapshotId) }));
+    },
+  };
+};

@@ -94,8 +94,8 @@ export const useCanvasInteractions = ({
   onContextMenu,
   isDrawing,
   viewportRef,
-  isInteracting,
-  setIsInteracting,
+  isInteracting: isInteractingProp,
+  setIsInteracting: _setIsInteracting,
 }: UseCanvasInteractionsProps) => {
   const layerRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const lastPinchDistanceRef = useRef<number | null>(null);
@@ -538,11 +538,21 @@ export const useCanvasInteractions = ({
     [handleMouseDownContainer, startPanning, viewportRef, isSpacePressedRef, artboards, activeArtboard?.id]
   );
 
+  const isInteracting = Boolean(
+    isInteractingProp ||
+    (_dragState?.isDragging && _dragState?.hasMoved) ||
+    transformState ||
+    isPanning ||
+    selectionBox ||
+    Object.keys(interactionPreviewUpdates).length > 0
+  );
+
   return {
     panOffset,
     isPanning,
     isSpacePressed,
     setIsSpacePressed,
+    isInteracting,
     isAltCloneActive,
     altCloneMeta,
     handleMouseDownCombined,

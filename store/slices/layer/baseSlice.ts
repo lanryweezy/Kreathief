@@ -84,6 +84,8 @@ export interface LayerSlice {
 
   moveLayer: (id: string, direction: 'front' | 'back' | 'forward' | 'backward') => void;
 
+  moveLayers: (ids: string[], direction: 'front' | 'back' | 'forward' | 'backward') => void;
+
   groupSelected: () => void;
 
   ungroupSelected: () => void;

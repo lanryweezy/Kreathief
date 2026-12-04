@@ -337,6 +337,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     panOffset,
     isPanning,
     isSpacePressed,
+    isInteracting,
     isAltCloneActive,
     altCloneMeta,
     handleMouseDownCombined,
@@ -1363,6 +1364,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     [applyClippedPhotoToLayer]
   );
 
+  const isCropMode = useStore((s) => s.isCropMode);
   const canvasContextValue = useMemo<CanvasContextValue>(
     () => ({
       zoom,
@@ -1382,7 +1384,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       editingPathId: null,
       onUpdatePath: props.onUpdatePath,
       previewAnimation: props.previewAnimation,
-      isInteracting: false,
+      isInteracting,
     }),
     [
       zoom,
@@ -1399,6 +1401,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       finishEditingText,
       props.onUpdatePath,
       props.previewAnimation,
+      isInteracting,
     ]
   );
 
@@ -1693,7 +1696,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
                 finishEditingText={finishEditingText}
                 editingPathId={null}
                 previewAnimation={props.previewAnimation}
-                isInteracting={false}
+                isInteracting={isInteracting}
                 selectedLayerId={selectedLayerId}
                 selectedLayerIds={selectedLayerIds}
                 hoveredLayerId={hoveredLayerId}
@@ -1731,6 +1734,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
                 selectedLayers={selectedLayers}
                 activeArtboard={activeArtboard}
                 interactionPreviewUpdates={interactionPreviewUpdates}
+                isInteracting={isInteracting || isDrawing || isCropMode || Boolean(editingTextId)}
                 zoom={zoom}
                 handleResizeStart={handleResizeStart}
                 handleRotateStart={handleRotateStart}
