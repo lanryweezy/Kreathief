@@ -8,6 +8,7 @@ import { log } from '../../utils/log';
 import { getErrorDetails } from '../../utils/errorMessages';
 import {
   ColorProfile,
+  PrintPDFExportResult,
   batchExportArtboardsZip,
   cleanSvgMarkup,
   downloadBlob,
@@ -389,9 +390,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         return;
       }
 
+      let printResult: PrintPDFExportResult | null = null;
+
       // Handle print mode PDF export separately
       if (format === 'pdf' && isPrintMode) {
-        const printOptions = { colorProfile, bleed, cropMarks, isPro: autoUpscale };
+        const printOptions = {
+          colorProfile,
+          bleed,
+          cropMarks,
+          isPro: autoUpscale,
+          onResult: (res: PrintPDFExportResult) => {
+            printResult = res;
+          },
+        };
         await onExport(format, quality, size, false, safeCustomFilename + '_print', undefined, printOptions);
       } else {
         await onExport(format, quality, size, transparentBg && format === 'png', safeCustomFilename);
@@ -411,10 +422,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         .catch(() => {});
 
       setExportStage('Complete!');
-      addToast(
-        isPrintMode ? 'Print-ready PDF exported with CMYK profile!' : `Exported as ${format.toUpperCase()}!`,
-        'success'
-      );
+      if (isPrintMode && format === 'pdf') {
+        const capturedResult = printResult as PrintPDFExportResult | null;
+        if (capturedResult?.colorSpace === 'DeviceCMYK') {
+          const tacSuffix = capturedResult.maxTac ? ` (max TAC ${capturedResult.maxTac}%)` : '';
+          addToast(`Print-ready PDF exported with ${capturedResult.profile} CMYK separation${tacSuffix}!`, 'success');
+        } else if (capturedResult?.fallbackReason) {
+          addToast(`Print PDF exported in sRGB fallback (${capturedResult.fallbackReason}).`, 'warning');
+        } else {
+          addToast('Print PDF exported with sRGB profile.', 'success');
+        }
+      } else {
+        addToast(`Exported as ${format.toUpperCase()}!`, 'success');
+      }
       setTimeout(() => onClose(), 300);
     } catch (e: any) {
       log.error('[ExportModal] Export failed', e, { format, quality, isPrintMode });

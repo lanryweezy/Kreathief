@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { z } from 'zod';
 import { requireAuth } from './_auth.js';
 import { checkRateLimitAsync } from './_rateLimit.js';
@@ -15,8 +15,58 @@ export const config = { runtime: 'nodejs' };
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 10;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_RESPONSE_BYTES = 4_100_000;
+const CMYK_JPEG_QUALITY_LADDER = [96, 90, 84] as const;
 
 export type CmykProfileId = 'FOGRA39' | 'SWOP' | 'GRACoL' | 'cmyk';
+
+export interface PdfXOutputIntentMetadata {
+  identifier: string;
+  condition: string;
+  info: string;
+}
+
+export function getPdfXOutputIntentMetadata(id: CmykProfileId): PdfXOutputIntentMetadata {
+  if (id === 'FOGRA39') {
+    return {
+      identifier: 'FOGRA39L',
+      condition: 'Offset commercial printing ISO 12647-2:2004 (FOGRA39, 300% TAC)',
+      info: 'Coated FOGRA39L (VIGC 300%)',
+    };
+  }
+  if (id === 'SWOP') {
+    return {
+      identifier: 'CGATS TR 003',
+      condition: 'US Web Coated (SWOP) v2',
+      info: 'SWOP 2006 Coated3 v2',
+    };
+  }
+  if (id === 'GRACoL') {
+    return {
+      identifier: 'CGATS TR 006',
+      condition: 'CRPC6 Coated Commercial Offset (GRACoL 2013)',
+      info: 'CGATS21 CRPC6 (GRACoL 2013)',
+    };
+  }
+  return {
+    identifier: 'CMYK',
+    condition: 'Generic DeviceCMYK',
+    info: 'Generic CMYK',
+  };
+}
+
+function attachPdfXOutputIntent(pdfDoc: PDFDocument, id: CmykProfileId): void {
+  const intent = getPdfXOutputIntentMetadata(id);
+  const intentDict = pdfDoc.context.obj({
+    Type: 'OutputIntent',
+    S: 'GTS_PDFX',
+    OutputConditionIdentifier: PDFString.of(intent.identifier),
+    RegistryName: PDFString.of('http://www.color.org'),
+    OutputCondition: PDFString.of(intent.condition),
+    Info: PDFString.of(intent.info),
+  });
+  pdfDoc.catalog.set(PDFName.of('OutputIntents'), pdfDoc.context.obj([intentDict]));
+}
 
 const ICC_FILE_MAP: Record<Exclude<CmykProfileId, 'cmyk'>, string> = {
   FOGRA39: 'Coated_Fogra39L_VIGC_300.icc',
@@ -88,14 +138,20 @@ export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader(
+    'Access-Control-Expose-Headers',
+    'X-CMYK-Profile, X-CMYK-Engine, X-CMYK-Max-TAC, X-CMYK-Quality, X-CMYK-Profile-Source'
+  );
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
 
+  let authUserId = '';
   try {
     const mockReq = { headers: { get: (name: string) => req.headers[name.toLowerCase()] } } as unknown as Request;
-    await requireAuth(mockReq);
+    const authUser = await requireAuth(mockReq);
+    authUserId = authUser?.id || '';
   } catch (error) {
     if (error instanceof Response) {
       return res.status(error.status).json({ error: 'Authentication required' });
@@ -109,7 +165,8 @@ export default async function handler(req: any, res: any) {
 
   const forwardedFor = req.headers?.['x-forwarded-for'];
   const clientIp = (Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor) || 'unknown';
-  if (!(await checkRateLimitAsync(`export-cmyk:${clientIp}`, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
+  const rateLimitKey = authUserId ? `export-cmyk:user:${authUserId}` : `export-cmyk:ip:${clientIp}`;
+  if (!(await checkRateLimitAsync(rateLimitKey, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
     return res.status(429).json({ error: 'Too many requests. Please try again later.' });
   }
 
@@ -279,15 +336,46 @@ export default async function handler(req: any, res: any) {
     // 2. Convert to ICC-separated CMYK using Sharp + LittleCMS2 (limitInputPixels guards against decompression bombs).
     // Flatten alpha onto paper white before separation since CMYK JPEG has no alpha channel.
     const resolved = resolveCmykIccProfile(profile);
-    const cmykJpegBuffer = await sharp(imageBuffer, { limitInputPixels: 40_000_000 })
-      .flatten({ background: '#ffffff' })
-      .toColorspace('srgb')
-      .withIccProfile(resolved.iccPath, { attach: false })
-      .jpeg({ quality: 100 })
-      .toBuffer();
+    let cmykJpegBuffer: Buffer | null = null;
+    let usedQuality: number = CMYK_JPEG_QUALITY_LADDER[0];
+
+    for (const q of CMYK_JPEG_QUALITY_LADDER) {
+      usedQuality = q;
+      cmykJpegBuffer = await sharp(imageBuffer, { limitInputPixels: 40_000_000 })
+        .flatten({ background: '#ffffff' })
+        .toColorspace('srgb')
+        .withIccProfile(resolved.iccPath, { attach: false })
+        .jpeg({ quality: q })
+        .toBuffer();
+      if (cmykJpegBuffer.length <= MAX_RESPONSE_BYTES) {
+        break;
+      }
+    }
+
+    if (!cmykJpegBuffer) {
+      return res.status(500).json({ error: 'CMYK conversion failed' });
+    }
+
+    const { data: tacSample } = await sharp(cmykJpegBuffer)
+      .resize(256, 256, { fit: 'inside', withoutEnlargement: true })
+      .toColorspace('cmyk')
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    let maxSum = 0;
+    for (let i = 0; i + 3 < tacSample.length; i += 4) {
+      const sum = tacSample[i] + tacSample[i + 1] + tacSample[i + 2] + tacSample[i + 3];
+      if (sum > maxSum) {
+        maxSum = sum;
+      }
+    }
+    const maxTac = Math.round((maxSum / 255) * 100);
 
     res.setHeader('X-CMYK-Profile', resolved.id);
     res.setHeader('X-CMYK-Engine', 'sharp-lcms2');
+    res.setHeader('X-CMYK-Profile-Source', resolved.usedIccFile ? 'icc-file' : 'builtin-fallback');
+    res.setHeader('X-CMYK-Quality', String(usedQuality));
+    res.setHeader('X-CMYK-Max-TAC', String(maxTac));
     res.setHeader('Cache-Control', 'no-store');
 
     if (output === 'jpeg') {
@@ -302,7 +390,7 @@ export default async function handler(req: any, res: any) {
     const width = metadata.width || 1080;
     const height = metadata.height || 1080;
 
-    // 3. Create Print-Ready PDF
+    // 3. Create Print-Ready PDF with PDF/X geometry boxes and OutputIntents
     const pdfDoc = await PDFDocument.create();
 
     // Set PDF/X-compliant metadata to indicate CMYK intent
@@ -310,12 +398,18 @@ export default async function handler(req: any, res: any) {
     pdfDoc.setAuthor('Kreathief');
     pdfDoc.setCreator('Kreathief Print Engine');
     pdfDoc.setSubject(`ColorProfile:${resolved.id};Colorspace:DeviceCMYK;Engine:LittleCMS2`);
+    attachPdfXOutputIntent(pdfDoc, resolved.id);
 
     // Embed the CMYK JPEG
     const image = await pdfDoc.embedJpg(cmykJpegBuffer);
 
-    // Create page matching image dimensions + bleed
-    const page = pdfDoc.addPage([width + bleed * 2, height + bleed * 2]);
+    // Create page matching image dimensions + bleed and assign PDF/X boxes
+    const mediaW = width + bleed * 2;
+    const mediaH = height + bleed * 2;
+    const page = pdfDoc.addPage([mediaW, mediaH]);
+    page.setMediaBox(0, 0, mediaW, mediaH);
+    page.setBleedBox(0, 0, mediaW, mediaH);
+    page.setTrimBox(bleed, bleed, width, height);
 
     // Draw the CMYK image centered within the bleed area
     page.drawImage(image, {
@@ -336,7 +430,13 @@ export default async function handler(req: any, res: any) {
 
     return res.status(200).send(pdfBuffer);
   } catch (error: any) {
-    console.error('CMYK Conversion Error', error, { body: req.body });
+    console.error('CMYK Conversion Error', error, {
+      hasImageUrl: Boolean(req.body?.imageUrl),
+      imageDataUrlLength: typeof req.body?.imageDataUrl === 'string' ? req.body.imageDataUrl.length : 0,
+      profile: req.body?.profile,
+      output: req.body?.output,
+      bleed: req.body?.bleed,
+    });
     return res.status(500).json({ error: 'Internal Server Error' });
   }
 }

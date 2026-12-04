@@ -25,6 +25,10 @@ const resolveNodeType = resolveExportNodeType;
 const MAX_SERVER_CMYK_PNG_BYTES = 3_200_000;
 const SERVER_CMYK_TIMEOUT_MS = 25_000;
 
+type ServerCmykSeparationOutcome =
+  | { ok: true; jpegBytes: Uint8Array; profile: string; maxTac?: number }
+  | { ok: false; reason: string };
+
 function normalizeServerCmykProfile(colorProfile?: ColorProfile): 'FOGRA39' | 'SWOP' | 'GRACoL' | 'cmyk' | null {
   if (!colorProfile) {
     return null;
@@ -45,6 +49,40 @@ function normalizeServerCmykProfile(colorProfile?: ColorProfile): 'FOGRA39' | 'S
   return null;
 }
 
+function getClientPdfXOutputIntentMetadata(profile: string): {
+  identifier: string;
+  condition: string;
+  info: string;
+} {
+  const upper = profile.toUpperCase();
+  if (upper === 'FOGRA39') {
+    return {
+      identifier: 'FOGRA39L',
+      condition: 'Offset commercial printing ISO 12647-2:2004 (FOGRA39, 300% TAC)',
+      info: 'Coated FOGRA39L (VIGC 300%)',
+    };
+  }
+  if (upper === 'SWOP') {
+    return {
+      identifier: 'CGATS TR 003',
+      condition: 'US Web Coated (SWOP) v2',
+      info: 'SWOP 2006 Coated3 v2',
+    };
+  }
+  if (upper === 'GRACOL') {
+    return {
+      identifier: 'CGATS TR 006',
+      condition: 'CRPC6 Coated Commercial Offset (GRACoL 2013)',
+      info: 'CGATS21 CRPC6 (GRACoL 2013)',
+    };
+  }
+  return {
+    identifier: 'CMYK',
+    condition: 'Generic DeviceCMYK',
+    info: 'Generic CMYK',
+  };
+}
+
 function uint8ArrayToBase64(bytes: Uint8Array): string {
   const chunkSize = 8192;
   let binary = '';
@@ -55,28 +93,43 @@ function uint8ArrayToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+function mapHttpCmykErrorReason(status: number): string {
+  if (status === 401 || status === 403) {
+    return 'sign in required for server CMYK';
+  }
+  if (status === 429) {
+    return 'CMYK rate limit reached, retry shortly';
+  }
+  if (status === 413) {
+    return 'artwork exceeded server CMYK payload limit';
+  }
+  return 'server CMYK service unavailable';
+}
+
 async function convertRasterToServerCmykJpeg(
-  pngBytes: Uint8Array,
+  rasterBytes: Uint8Array,
+  mimeType: 'image/png' | 'image/jpeg',
   colorProfile?: ColorProfile
-): Promise<{ jpegBytes: Uint8Array; profile: string } | null> {
+): Promise<ServerCmykSeparationOutcome | null> {
   const profile = normalizeServerCmykProfile(colorProfile);
   if (!profile) {
     return null;
   }
-  if (pngBytes.byteLength === 0 || pngBytes.byteLength > MAX_SERVER_CMYK_PNG_BYTES) {
-    log.warn('Skipping server CMYK separation due to PNG payload size', {
-      byteLength: pngBytes.byteLength,
+  if (rasterBytes.byteLength === 0 || rasterBytes.byteLength > MAX_SERVER_CMYK_PNG_BYTES) {
+    log.warn('Skipping server CMYK separation due to payload size', {
+      byteLength: rasterBytes.byteLength,
       maxBytes: MAX_SERVER_CMYK_PNG_BYTES,
+      mimeType,
       profile,
     });
-    return null;
+    return { ok: false, reason: 'artwork exceeded server CMYK payload limit' };
   }
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), SERVER_CMYK_TIMEOUT_MS);
 
   try {
-    const imageDataUrl = `data:image/png;base64,${uint8ArrayToBase64(pngBytes)}`;
+    const imageDataUrl = `data:${mimeType};base64,${uint8ArrayToBase64(rasterBytes)}`;
     const response = await authFetch('/api/export-cmyk', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -93,7 +146,7 @@ async function convertRasterToServerCmykJpeg(
         status: response.status,
         profile,
       });
-      return null;
+      return { ok: false, reason: mapHttpCmykErrorReason(response.status) };
     }
 
     const contentType = response.headers.get('content-type') || '';
@@ -102,21 +155,30 @@ async function convertRasterToServerCmykJpeg(
         contentType,
         profile,
       });
-      return null;
+      return { ok: false, reason: 'server CMYK service unavailable' };
     }
 
     const arrayBuf = await response.arrayBuffer();
     if (arrayBuf.byteLength === 0) {
-      return null;
+      return { ok: false, reason: 'server CMYK service unavailable' };
     }
 
+    const rawMaxTac = response.headers.get('X-CMYK-Max-TAC');
+    const parsedMaxTac = rawMaxTac ? Number(rawMaxTac) : NaN;
+
     return {
+      ok: true,
       jpegBytes: new Uint8Array(arrayBuf),
       profile: response.headers.get('X-CMYK-Profile') || profile,
+      maxTac: Number.isFinite(parsedMaxTac) ? parsedMaxTac : undefined,
     };
-  } catch (err) {
-    log.warn('Server CMYK separation failed; falling back to RGB PNG', { err, profile });
-    return null;
+  } catch (err: any) {
+    const isTimeout = err?.name === 'AbortError';
+    log.warn('Server CMYK separation failed; falling back to RGB PNG', { err, profile, isTimeout });
+    return {
+      ok: false,
+      reason: isTimeout ? 'CMYK separation timed out' : 'server CMYK service unavailable',
+    };
   } finally {
     clearTimeout(timeoutId);
   }
@@ -1820,12 +1882,21 @@ export function downloadBlob(blob: Blob, filename: string) {
 
 export type ColorProfile = 'srgb' | 'cmyk' | 'p3' | 'FOGRA39' | 'GRACoL' | 'SWOP' | 'CMYK' | 'sRGB';
 
+export interface PrintPDFExportResult {
+  colorSpace: 'DeviceCMYK' | 'DeviceRGB';
+  profile: string;
+  engine: 'sharp-lcms2' | 'client-rgb';
+  maxTac?: number;
+  fallbackReason?: string;
+}
+
 export interface PDFExportOptions {
   format?: 'pdf';
   bleed?: number;
   cropMarks?: boolean;
   colorProfile?: ColorProfile;
   targetDPI?: number;
+  onResult?: (result: PrintPDFExportResult) => void;
 }
 
 export async function exportDesignToImage(
@@ -2353,7 +2424,7 @@ export async function exportToPrintPDF(
   layers: any[],
   filename?: string,
   options?: PDFExportOptions
-): Promise<void> {
+): Promise<PrintPDFExportResult> {
   const safeFilename = filename || 'export';
   const extOpts = (options || {}) as any;
 
@@ -2361,7 +2432,7 @@ export async function exportToPrintPDF(
   // artboard background, WebP/SVG/PNG image, custom font, gradient, and effect is
   // guaranteed to appear identically in the exported PDF (pdf.worker cannot embed WebP/SVG
   // or render custom web fonts/gradients).
-  const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+  const { PDFDocument, PDFName, PDFString, StandardFonts, cmyk, rgb } = await import('pdf-lib');
   const hasBleed = Boolean(extOpts.bleed);
   const hasCropMarks = Boolean(extOpts.cropMarks);
   const bleedPt = hasBleed ? (typeof extOpts.bleed === 'number' ? extOpts.bleed : 8.5) : 0;
@@ -2376,6 +2447,9 @@ export async function exportToPrintPDF(
   pdfDoc.setProducer('Kreathief PDF/X Engine (pdf-lib)');
   pdfDoc.setSubject(`ColorProfile:${extOpts.colorProfile || 'sRGB'};Quality:print`);
   const page = pdfDoc.addPage([pageW, pageH]);
+  page.setMediaBox(0, 0, pageW, pageH);
+  page.setBleedBox(cropMarginPt, cropMarginPt, width + bleedPt * 2, height + bleedPt * 2);
+  page.setTrimBox(offsetPt, offsetPt, width, height);
   const bgHex = extOpts.backgroundColor || '#ffffff';
   let rasterBytes: Uint8Array | null = null;
 
@@ -2438,12 +2512,59 @@ export async function exportToPrintPDF(
     }
   }
 
+  let cmykOutcome: ServerCmykSeparationOutcome | null = null;
+
   if (rasterBytes) {
-    const cmykResult = await convertRasterToServerCmykJpeg(rasterBytes, extOpts.colorProfile);
-    if (cmykResult) {
-      pdfDoc.setSubject(`ColorProfile:${cmykResult.profile};Quality:print;Colorspace:DeviceCMYK;Engine:LittleCMS2`);
+    let uploadBytes: Uint8Array = rasterBytes;
+    let uploadMime: 'image/png' | 'image/jpeg' = 'image/png';
+
+    // High-DPI (300 DPI) opaque PNGs frequently exceed Vercel's ~3.2 MB JSON body ceiling;
+    // re-rasterize as high-quality white-backed JPEG before giving up on LittleCMS2 CMYK separation.
+    if (normalizeServerCmykProfile(extOpts.colorProfile) && rasterBytes.byteLength > 3_000_000) {
+      try {
+        const jpgBlob = await exportDesignToImage(layers, {
+          width,
+          height,
+          format: 'jpeg',
+          quality: 0.96,
+          background: true,
+          backgroundColor: bgHex === 'transparent' ? '#ffffff' : bgHex,
+          textureOverlay: extOpts.textureOverlay,
+          artboardId: extOpts.artboardId,
+          baseWidth: extOpts.baseWidth || width,
+          baseHeight: extOpts.baseHeight || height,
+        });
+        if (
+          jpgBlob &&
+          jpgBlob.size > 0 &&
+          jpgBlob.size < rasterBytes.byteLength &&
+          jpgBlob.size <= MAX_SERVER_CMYK_PNG_BYTES
+        ) {
+          uploadBytes = new Uint8Array(await jpgBlob.arrayBuffer());
+          uploadMime = 'image/jpeg';
+        }
+      } catch (transcodeErr) {
+        log.warn('High-res JPEG transcode for CMYK upload failed; proceeding with PNG size check', { transcodeErr });
+      }
     }
-    const embeddedImage = cmykResult ? await pdfDoc.embedJpg(cmykResult.jpegBytes) : await pdfDoc.embedPng(rasterBytes);
+
+    cmykOutcome = await convertRasterToServerCmykJpeg(uploadBytes, uploadMime, extOpts.colorProfile);
+    if (cmykOutcome?.ok) {
+      pdfDoc.setSubject(`ColorProfile:${cmykOutcome.profile};Quality:print;Colorspace:DeviceCMYK;Engine:LittleCMS2`);
+      const intentMeta = getClientPdfXOutputIntentMetadata(cmykOutcome.profile);
+      const intentDict = pdfDoc.context.obj({
+        Type: 'OutputIntent',
+        S: 'GTS_PDFX',
+        OutputConditionIdentifier: PDFString.of(intentMeta.identifier),
+        RegistryName: PDFString.of('http://www.color.org'),
+        OutputCondition: PDFString.of(intentMeta.condition),
+        Info: PDFString.of(intentMeta.info),
+      });
+      pdfDoc.catalog.set(PDFName.of('OutputIntents'), pdfDoc.context.obj([intentDict]));
+    }
+    const embeddedImage = cmykOutcome?.ok
+      ? await pdfDoc.embedJpg(cmykOutcome.jpegBytes)
+      : await pdfDoc.embedPng(rasterBytes);
     const drawW = width + bleedPt * 2;
     const drawH = height + bleedPt * 2;
     const drawX = offsetPt - bleedPt;
@@ -2456,6 +2577,22 @@ export async function exportToPrintPDF(
     });
   }
 
+  const isCmykPdf = Boolean(cmykOutcome?.ok);
+  const result: PrintPDFExportResult =
+    isCmykPdf && cmykOutcome?.ok
+      ? {
+          colorSpace: 'DeviceCMYK',
+          profile: cmykOutcome.profile,
+          engine: 'sharp-lcms2',
+          maxTac: cmykOutcome.maxTac,
+        }
+      : {
+          colorSpace: 'DeviceRGB',
+          profile: String(extOpts.colorProfile || 'sRGB'),
+          engine: 'client-rgb',
+          ...(cmykOutcome && !cmykOutcome.ok ? { fallbackReason: cmykOutcome.reason } : {}),
+        };
+
   if (hasCropMarks) {
     const markLen = 12;
     const gap = 3;
@@ -2463,7 +2600,8 @@ export async function exportToPrintPDF(
     const right = offsetPt + width;
     const topY = pageH - offsetPt;
     const bottomY = pageH - (offsetPt + height);
-    const markColor = rgb(0, 0, 0);
+    const markColor = isCmykPdf ? cmyk(1, 1, 1, 1) : rgb(0, 0, 0);
+    const footerTextColor = isCmykPdf ? cmyk(0, 0, 0, 0.85) : rgb(80 / 255, 80 / 255, 80 / 255);
 
     // Top-left
     page.drawLine({
@@ -2519,18 +2657,23 @@ export async function exportToPrintPDF(
     });
 
     const footerFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
-    page.drawText(`${safeFilename} | ${width}x${height}pt${hasBleed ? ' | 3mm Bleed' : ''} | Kreathief Print`, {
-      x: left,
-      y: 5,
-      size: 6,
-      font: footerFont,
-      color: rgb(80 / 255, 80 / 255, 80 / 255),
-    });
+    page.drawText(
+      `${safeFilename} | ${width}x${height}pt${hasBleed ? ` | ${bleedPt}pt Bleed` : ''} | ${result.profile} ${isCmykPdf ? 'CMYK' : 'RGB'} | Kreathief Print`,
+      {
+        x: left,
+        y: 5,
+        size: 6,
+        font: footerFont,
+        color: footerTextColor,
+      }
+    );
   }
 
   const pdfBytes = await pdfDoc.save();
   const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
   downloadBlob(blob, `${safeFilename}.pdf`);
+  extOpts.onResult?.(result);
+  return result;
 }
 
 export async function batchExportArtboardsZip(

@@ -2,9 +2,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import sharp from 'sharp';
 import fs from 'fs';
+import { PDFDocument, PDFName } from 'pdf-lib';
 
 vi.mock('./_auth.js', () => ({
-  requireAuth: vi.fn().mockResolvedValue({ userId: 'test-user' }),
+  requireAuth: vi.fn().mockResolvedValue({ id: 'test-user' }),
 }));
 
 vi.mock('./_rateLimit.js', () => ({
@@ -12,6 +13,7 @@ vi.mock('./_rateLimit.js', () => ({
 }));
 
 import handler, { resolveCmykIccProfile } from './export-cmyk';
+import { checkRateLimitAsync } from './_rateLimit.js';
 
 function createMockRes() {
   const headers: Record<string, string> = {};
@@ -55,7 +57,7 @@ describe('api/export-cmyk LittleCMS2 ICC separation', () => {
     }
   });
 
-  it('separates PNG input into 4-channel CMYK JPEG under FOGRA39', async () => {
+  it('separates PNG input into 4-channel CMYK JPEG under FOGRA39 with TAC telemetry and user rate limit key', async () => {
     const pngBuffer = await sharp({
       create: {
         width: 16,
@@ -81,10 +83,19 @@ describe('api/export-cmyk LittleCMS2 ICC separation', () => {
     await handler(req, res);
 
     expect(res.getStatus()).toBe(200);
+    expect(checkRateLimitAsync).toHaveBeenCalledWith('export-cmyk:user:test-user', 10, 60000);
     expect(res.getHeaders()['content-type']).toBe('image/jpeg');
     expect(res.getHeaders()['x-cmyk-profile']).toBe('FOGRA39');
     expect(res.getHeaders()['x-cmyk-engine']).toBe('sharp-lcms2');
+    expect(res.getHeaders()['x-cmyk-profile-source']).toBe('icc-file');
+    expect(res.getHeaders()['x-cmyk-quality']).toBe('96');
     expect(res.getHeaders()['cache-control']).toBe('no-store');
+    expect(res.getHeaders()['access-control-expose-headers']).toContain('X-CMYK-Max-TAC');
+
+    const maxTac = Number(res.getHeaders()['x-cmyk-max-tac']);
+    expect(Number.isFinite(maxTac)).toBe(true);
+    expect(maxTac).toBeGreaterThan(0);
+    expect(maxTac).toBeLessThanOrEqual(305);
 
     const jpegBuffer = res.getBody() as Buffer;
     expect(Buffer.isBuffer(jpegBuffer)).toBe(true);
@@ -130,7 +141,7 @@ describe('api/export-cmyk LittleCMS2 ICC separation', () => {
     expect(pixelByProfile.SWOP).not.toEqual(pixelByProfile.GRACoL);
   });
 
-  it('outputs DeviceCMYK print PDF when output is pdf under GRACoL', async () => {
+  it('outputs PDF/X print PDF with TrimBox, BleedBox, and OutputIntents under GRACoL', async () => {
     const pngBuffer = await sharp({
       create: {
         width: 24,
@@ -163,6 +174,16 @@ describe('api/export-cmyk LittleCMS2 ICC separation', () => {
     const pdfBuffer = res.getBody() as Buffer;
     expect(pdfBuffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
     expect(pdfBuffer.includes('/DeviceCMYK')).toBe(true);
+
+    const loadedDoc = await PDFDocument.load(pdfBuffer);
+    const page = loadedDoc.getPage(0);
+    expect(page.getTrimBox()).toEqual({ x: 9, y: 9, width: 24, height: 24 });
+    expect(page.getBleedBox()).toEqual({ x: 0, y: 0, width: 42, height: 42 });
+
+    const intents = loadedDoc.catalog.lookup(PDFName.of('OutputIntents'));
+    const intentsStr = intents ? intents.toString() : '';
+    expect(intentsStr).toContain('GTS_PDFX');
+    expect(intentsStr).toContain('CGATS TR 006');
   });
 
   it('flattens transparent PNG regions onto paper white instead of black', async () => {
@@ -200,6 +221,30 @@ describe('api/export-cmyk LittleCMS2 ICC separation', () => {
     expect(m).toBeLessThanOrEqual(5);
     expect(y).toBeLessThanOrEqual(5);
     expect(k).toBeLessThanOrEqual(5);
+  });
+
+  it('does not log raw base64 imageDataUrl payload when conversion errors occur', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const secretPayload = 'dGhpcy1pcy1ub3QtYS12YWxpZC1wbmctcGF5bG9hZC1mb3Itc2hhcnA=';
+    const req = {
+      method: 'POST',
+      headers: {},
+      body: {
+        imageDataUrl: `data:image/png;base64,${secretPayload}`,
+        profile: 'FOGRA39',
+        output: 'jpeg',
+      },
+    };
+    const res = createMockRes();
+
+    try {
+      await handler(req, res);
+      expect(res.getStatus()).toBe(500);
+      const serializedLogs = errorSpy.mock.calls.map((args) => JSON.stringify(args)).join('\n');
+      expect(serializedLogs).not.toContain(secretPayload);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it('rejects requests missing both imageUrl and imageDataUrl or using malformed data URLs', async () => {

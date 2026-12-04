@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName, decodePDFRawStream } from 'pdf-lib';
 
 vi.mock('../utils/authFetch', () => ({
   authFetch: vi.fn(),
@@ -12,6 +12,7 @@ import {
   exportToPrintPDF,
   downloadBlob,
   cleanSvgMarkup,
+  type PrintPDFExportResult,
 } from './exportService';
 import { authFetch } from '../utils/authFetch';
 import { buildFilterString } from '../utils/layers/styleUtils';
@@ -449,7 +450,7 @@ function base64ToUint8Array(b64: string): Uint8Array {
   return bytes;
 }
 
-async function runPrintPdfWithCapturedBlob(fn: () => Promise<void>): Promise<Blob> {
+async function runPrintPdfWithCapturedBlob<T>(fn: () => Promise<T>): Promise<{ blob: Blob; result: T }> {
   const pngBytes = base64ToUint8Array(PNG_1X1_B64);
   const fakeCtx: Record<string, unknown> = {
     filter: 'none',
@@ -507,11 +508,11 @@ async function runPrintPdfWithCapturedBlob(fn: () => Promise<void>): Promise<Blo
   });
 
   try {
-    await fn();
+    const result = await fn();
     if (!capturedBlob) {
       throw new Error('Expected exportToPrintPDF to pass a PDF Blob to URL.createObjectURL');
     }
-    return capturedBlob;
+    return { blob: capturedBlob, result };
   } finally {
     createUrlSpy.mockRestore();
     createElSpy.mockRestore();
@@ -537,7 +538,7 @@ describe('exportToPrintPDF server CMYK separation', () => {
     vi.clearAllMocks();
   });
 
-  it('calls /api/export-cmyk for FOGRA39 and embeds a DeviceCMYK JPEG into the PDF', async () => {
+  it('calls /api/export-cmyk for FOGRA39 and embeds DeviceCMYK JPEG, PDF/X boxes, OutputIntents, and CMYK marks', async () => {
     const cmykBytes = base64ToUint8Array(CMYK_JPG_1X1_B64);
     vi.mocked(authFetch).mockResolvedValueOnce(
       new Response(cmykBytes as unknown as BodyInit, {
@@ -546,15 +547,28 @@ describe('exportToPrintPDF server CMYK separation', () => {
           'Content-Type': 'image/jpeg',
           'X-CMYK-Profile': 'FOGRA39',
           'X-CMYK-Engine': 'sharp-lcms2',
+          'X-CMYK-Max-TAC': '292',
         },
       })
     );
 
-    const pdfBlob = await runPrintPdfWithCapturedBlob(() =>
+    const onResult = vi.fn<(res: PrintPDFExportResult) => void>();
+    const { blob: pdfBlob, result } = await runPrintPdfWithCapturedBlob(() =>
       exportToPrintPDF(100, 100, TEST_PRINT_LAYERS, 'flyer-cmyk', {
         colorProfile: 'FOGRA39',
+        bleed: 9,
+        cropMarks: true,
+        onResult,
       })
     );
+
+    expect(result).toEqual({
+      colorSpace: 'DeviceCMYK',
+      profile: 'FOGRA39',
+      engine: 'sharp-lcms2',
+      maxTac: 292,
+    });
+    expect(onResult).toHaveBeenCalledWith(result);
 
     expect(authFetch).toHaveBeenCalledTimes(1);
     const [url, init] = vi.mocked(authFetch).mock.calls[0];
@@ -572,16 +586,42 @@ describe('exportToPrintPDF server CMYK separation', () => {
 
     const loadedDoc = await PDFDocument.load(pdfBytes);
     expect(loadedDoc.getSubject()).toBe('ColorProfile:FOGRA39;Quality:print;Colorspace:DeviceCMYK;Engine:LittleCMS2');
+
+    const page = loadedDoc.getPage(0);
+    expect(page.getTrimBox()).toEqual({ x: 27, y: 27, width: 100, height: 100 });
+    expect(page.getBleedBox()).toEqual({ x: 18, y: 18, width: 118, height: 118 });
+
+    const intents = loadedDoc.catalog.lookup(PDFName.of('OutputIntents'));
+    const intentsStr = intents ? intents.toString() : '';
+    expect(intentsStr).toContain('GTS_PDFX');
+    expect(intentsStr).toContain('FOGRA39L');
+
+    const contents = page.node.Contents();
+    const rawStream =
+      contents && typeof (contents as any).get === 'function'
+        ? loadedDoc.context.lookup((contents as any).get(0))
+        : contents;
+    const decodedOps = Buffer.from(decodePDFRawStream(rawStream as any).decode()).toString('latin1');
+    expect(decodedOps).toContain('1 1 1 1 K');
+    expect(decodedOps).toContain('0 0 0 0.85 k');
+    expect(decodedOps).not.toMatch(/\brg\b|\bRG\b/);
   });
 
   it('falls back gracefully to RGB PNG embedding when /api/export-cmyk fails offline', async () => {
     vi.mocked(authFetch).mockRejectedValueOnce(new Error('Network offline'));
 
-    const pdfBlob = await runPrintPdfWithCapturedBlob(() =>
+    const { blob: pdfBlob, result } = await runPrintPdfWithCapturedBlob(() =>
       exportToPrintPDF(100, 100, TEST_PRINT_LAYERS, 'flyer-offline', {
         colorProfile: 'SWOP',
       })
     );
+
+    expect(result).toEqual({
+      colorSpace: 'DeviceRGB',
+      profile: 'SWOP',
+      engine: 'client-rgb',
+      fallbackReason: 'server CMYK service unavailable',
+    });
 
     expect(authFetch).toHaveBeenCalledTimes(1);
     expect(pdfBlob.type).toBe('application/pdf');
@@ -594,13 +634,41 @@ describe('exportToPrintPDF server CMYK separation', () => {
     expect(loadedDoc.getSubject()).toBe('ColorProfile:SWOP;Quality:print');
   });
 
+  it('reports auth requirement fallbackReason when /api/export-cmyk returns 401', async () => {
+    vi.mocked(authFetch).mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'Authentication required' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+
+    const { blob: pdfBlob, result } = await runPrintPdfWithCapturedBlob(() =>
+      exportToPrintPDF(100, 100, TEST_PRINT_LAYERS, 'flyer-unauth', {
+        colorProfile: 'GRACoL',
+      })
+    );
+
+    expect(result).toEqual({
+      colorSpace: 'DeviceRGB',
+      profile: 'GRACoL',
+      engine: 'client-rgb',
+      fallbackReason: 'sign in required for server CMYK',
+    });
+    expect(pdfBlob.type).toBe('application/pdf');
+  });
+
   it('skips server CMYK separation when colorProfile is sRGB', async () => {
-    const pdfBlob = await runPrintPdfWithCapturedBlob(() =>
+    const { blob: pdfBlob, result } = await runPrintPdfWithCapturedBlob(() =>
       exportToPrintPDF(100, 100, TEST_PRINT_LAYERS, 'digital-srgb', {
         colorProfile: 'sRGB',
       })
     );
 
+    expect(result).toEqual({
+      colorSpace: 'DeviceRGB',
+      profile: 'sRGB',
+      engine: 'client-rgb',
+    });
     expect(authFetch).not.toHaveBeenCalled();
     expect(pdfBlob.type).toBe('application/pdf');
     const pdfBytes = await pdfBlob.arrayBuffer();
