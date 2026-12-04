@@ -153,12 +153,25 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
             gamutWarning: check.severity,
             withinGamut: check.inGamut,
             profileName: check.profileName,
+            proofedHex: rgbToHex(check.proofedRgb.r, check.proofedRgb.g, check.proofedRgb.b),
+            deltaE: check.deltaE,
+            tac: check.tac,
+            tacLimit: check.tacLimit,
           };
         }
         const cmykData = rgbToCMYK(rgb.r, rgb.g, rgb.b);
         const gamutWarning = getCMYKGamutWarning(value);
         const withinGamut = isWithinCMYKGamut(value);
-        return { ...cmykData, gamutWarning, withinGamut, profileName: null as string | null };
+        return {
+          ...cmykData,
+          gamutWarning,
+          withinGamut,
+          profileName: null as string | null,
+          proofedHex: getClosestCMYKSafeColor(value),
+          deltaE: null as number | null,
+          tac: Math.round(cmykData.c + cmykData.m + cmykData.y + cmykData.k),
+          tacLimit: 300,
+        };
       } catch {
         return null;
       }
@@ -459,32 +472,41 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
 
                       {!cmyk.withinGamut && (
                         <div
-                          className={`p-2 rounded-xl border flex items-center justify-between gap-3 animate-in slide-in-from-top-2 duration-300 ${
+                          className={`p-2 rounded-xl border flex items-center justify-between gap-2 animate-in slide-in-from-top-2 duration-300 ${
                             cmyk.gamutWarning === 'critical'
                               ? 'bg-red-500/5 border-red-500/10'
                               : 'bg-yellow-500/5 border-yellow-500/10'
                           }`}
                         >
-                          <span className="text-[8px] text-gray-400 font-medium leading-tight">
-                            This color may look dull when printed.
-                          </span>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div
+                              className="flex items-center gap-1 shrink-0"
+                              title={`Screen ${value} -> Print ${cmyk.proofedHex}`}
+                            >
+                              <span
+                                className="w-3.5 h-3.5 rounded border border-white/25 inline-block"
+                                style={{ backgroundColor: value }}
+                              />
+                              <span className="text-[9px] text-gray-500">-&gt;</span>
+                              <span
+                                className="w-3.5 h-3.5 rounded border border-white/25 inline-block"
+                                style={{ backgroundColor: cmyk.proofedHex }}
+                              />
+                            </div>
+                            <span className="text-[9px] text-gray-300 font-mono truncate">
+                              TAC {cmyk.tac}%{cmyk.deltaE !== null ? ` | dE00 ${cmyk.deltaE.toFixed(1)}` : ''}
+                            </span>
+                          </div>
                           <button
                             type="button"
                             onClick={() => {
-                              let safe: string;
-                              if (colorManagement.isIccActive()) {
-                                const parsed = parseColor(value);
-                                const proofed = colorManagement.softProofRgb(parsed.r, parsed.g, parsed.b);
-                                safe = rgbToHex(proofed.r, proofed.g, proofed.b);
-                              } else {
-                                safe = getClosestCMYKSafeColor(value);
-                              }
+                              const safe = cmyk.proofedHex;
                               onChange(safe);
                               setHexInput(safe);
                               haptics.success();
                               addToast('Snapped to closest printable color', 'info');
                             }}
-                            className="whitespace-nowrap px-2 py-1 bg-white/5 hover:bg-white/10 rounded-lg text-[9px] font-black uppercase text-white transition-all border border-white/5"
+                            className="whitespace-nowrap px-2 py-1 bg-white/5 hover:bg-white/10 rounded-lg text-[9px] font-black uppercase text-white transition-all border border-white/5 shrink-0"
                           >
                             Snap to Safe
                           </button>

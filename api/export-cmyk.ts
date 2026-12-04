@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { PDFDocument, PDFDict, PDFName, PDFString } from 'pdf-lib';
+import { PDFDocument, PDFDict, PDFName, PDFString, StandardFonts, cmyk } from 'pdf-lib';
 import { z } from 'zod';
 import { requireAuth } from './_auth.js';
 import { checkRateLimitAsync } from './_rateLimit.js';
@@ -126,6 +126,8 @@ const ExportCmykSchema = z
     output: z.enum(['pdf', 'jpeg']).default('pdf'),
     bleed: z.number().min(0).max(500).default(0),
     dpi: z.number().min(72).max(1200).default(72),
+    cropMarks: z.boolean().default(false),
+    title: z.string().max(120).optional(),
   })
   .refine((d) => Boolean(d.imageUrl || d.imageDataUrl), {
     message: 'Either imageUrl or imageDataUrl is required',
@@ -179,7 +181,7 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'Invalid request', details: parsed.error.issues[0].message });
     }
 
-    const { imageUrl, imageDataUrl, profile, output, bleed, dpi } = parsed.data;
+    const { imageUrl, imageDataUrl, profile, output, bleed, dpi, cropMarks, title } = parsed.data;
 
     let imageBuffer: Buffer | null = null;
 
@@ -428,11 +430,12 @@ export default async function handler(req: any, res: any) {
     const width = metadata.width || 1080;
     const height = metadata.height || 1080;
 
-    // 3. Create Print-Ready PDF with PDF/X geometry boxes and OutputIntents
+    // 3. Create Print-Ready PDF with PDF/X geometry boxes, OutputIntents, and optional CMYK registration marks
     const pdfDoc = await PDFDocument.create();
+    const safeTitle = (title || 'Kreathief Print Export').trim() || 'Kreathief Print Export';
 
     // Set PDF/X-1a compliant metadata to indicate CMYK intent
-    pdfDoc.setTitle('Kreathief Print Export');
+    pdfDoc.setTitle(safeTitle);
     pdfDoc.setAuthor('Kreathief');
     pdfDoc.setCreator('Kreathief Print Engine');
     pdfDoc.setSubject(`ColorProfile:${resolved.id};Colorspace:DeviceCMYK;Engine:LittleCMS2`);
@@ -450,25 +453,66 @@ export default async function handler(req: any, res: any) {
     // Embed the CMYK JPEG
     const image = await pdfDoc.embedJpg(cmykJpegBuffer);
 
-    // Create page matching physical dimensions in PDF points (72 pt/in) + bleed and assign PDF/X boxes
+    // Create page matching physical dimensions in PDF points (72 pt/in) + bleed + optional crop margin
     const pdfScale = 72 / dpi;
     const trimW = Math.round(width * pdfScale * 100) / 100;
     const trimH = Math.round(height * pdfScale * 100) / 100;
-    const mediaW = Math.round((trimW + bleed * 2) * 100) / 100;
-    const mediaH = Math.round((trimH + bleed * 2) * 100) / 100;
+    const cropMarginPt = cropMarks ? 18 : 0;
+    const bleedW = Math.round((trimW + bleed * 2) * 100) / 100;
+    const bleedH = Math.round((trimH + bleed * 2) * 100) / 100;
+    const offsetPt = bleed + cropMarginPt;
+    const mediaW = Math.round((trimW + offsetPt * 2) * 100) / 100;
+    const mediaH = Math.round((trimH + offsetPt * 2) * 100) / 100;
     const page = pdfDoc.addPage([mediaW, mediaH]);
     page.setMediaBox(0, 0, mediaW, mediaH);
     page.setCropBox(0, 0, mediaW, mediaH);
-    page.setBleedBox(0, 0, mediaW, mediaH);
-    page.setTrimBox(bleed, bleed, trimW, trimH);
+    page.setBleedBox(cropMarginPt, cropMarginPt, bleedW, bleedH);
+    page.setTrimBox(offsetPt, offsetPt, trimW, trimH);
 
-    // Draw the CMYK image centered within the bleed area at full pixel resolution
+    // Draw the CMYK artwork across the full bleed box
     page.drawImage(image, {
-      x: bleed,
-      y: bleed,
-      width: trimW,
-      height: trimH,
+      x: cropMarginPt,
+      y: cropMarginPt,
+      width: bleedW,
+      height: bleedH,
     });
+
+    if (cropMarks) {
+      const markLen = 12;
+      const gap = 3;
+      const left = offsetPt;
+      const right = offsetPt + trimW;
+      const bottom = offsetPt;
+      const top = offsetPt + trimH;
+      const regCmyk = cmyk(1, 1, 1, 1);
+
+      const drawTick = (x1: number, y1: number, x2: number, y2: number) => {
+        page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: 0.5, color: regCmyk });
+      };
+
+      // Top-left & Top-right
+      drawTick(left - gap - markLen, top, left - gap, top);
+      drawTick(left, top + gap, left, top + gap + markLen);
+      drawTick(right + gap, top, right + gap + markLen, top);
+      drawTick(right, top + gap, right, top + gap + markLen);
+      // Bottom-left & Bottom-right
+      drawTick(left - gap - markLen, bottom, left - gap, bottom);
+      drawTick(left, bottom - gap, left, bottom - gap - markLen);
+      drawTick(right + gap, bottom, right + gap + markLen, bottom);
+      drawTick(right, bottom - gap, right, bottom - gap - markLen);
+
+      const slugFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      page.drawText(
+        `${safeTitle} | ${trimW}x${trimH}pt${dpi > 72 ? ` @ ${dpi} DPI` : ''}${bleed > 0 ? ` | ${bleed}pt Bleed` : ''} | ${resolved.id} CMYK | TAC ${maxTac}%`,
+        {
+          x: left,
+          y: 5,
+          size: 6,
+          font: slugFont,
+          color: cmyk(0, 0, 0, 0.85),
+        }
+      );
+    }
 
     // 4. Serialize PDF to bytes
     const pdfBytes = await pdfDoc.save();

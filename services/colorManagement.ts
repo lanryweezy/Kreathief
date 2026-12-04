@@ -34,6 +34,8 @@ export const DEFAULT_SOFT_PROOF_COLOR_MATRIX =
 const ICC_CACHE_STORAGE_NAME = 'kreathief-icc-v1';
 const MAX_GAMUT_CACHE_SIZE = 4096;
 export const WASM_BATCH_MAX_PIXELS = 65_536;
+export const GAMUT_DELTA_E_WARNING = 3.5;
+export const GAMUT_DELTA_E_CRITICAL = 8.0;
 
 export interface ColorEngineStatus {
   engine: 'lcms2-wasm' | 'math-fallback';
@@ -76,6 +78,84 @@ function clampPct(v: number): number {
     return 0;
   }
   return Math.max(0, Math.min(100, v));
+}
+
+const CIEDE2000_POW25_7 = 6_103_515_625;
+const DEG_TO_RAD = Math.PI / 180;
+const RAD_TO_DEG = 180 / Math.PI;
+
+/**
+ * ISO/CIE 11664-6 (Sharma, Wu & Dalal 2005) CIEDE2000 perceptual color difference (kL=kC=kH=1).
+ */
+export function computeCiede2000(lab1: [number, number, number], lab2: [number, number, number]): number {
+  const [L1, a1, b1] = lab1;
+  const [L2, a2, b2] = lab2;
+
+  const C1 = Math.hypot(a1, b1);
+  const C2 = Math.hypot(a2, b2);
+  const Cbar = (C1 + C2) / 2;
+  const Cbar7 = Cbar ** 7;
+  const G = 0.5 * (1 - Math.sqrt(Cbar7 / (Cbar7 + CIEDE2000_POW25_7)));
+
+  const a1p = (1 + G) * a1;
+  const a2p = (1 + G) * a2;
+  const C1p = Math.hypot(a1p, b1);
+  const C2p = Math.hypot(a2p, b2);
+
+  const h1p = C1p === 0 ? 0 : (Math.atan2(b1, a1p) * RAD_TO_DEG + 360) % 360;
+  const h2p = C2p === 0 ? 0 : (Math.atan2(b2, a2p) * RAD_TO_DEG + 360) % 360;
+
+  const dLp = L2 - L1;
+  const dCp = C2p - C1p;
+
+  const cProd = C1p * C2p;
+  let dhp = 0;
+  if (cProd !== 0) {
+    const diff = h2p - h1p;
+    if (Math.abs(diff) <= 180) {
+      dhp = diff;
+    } else if (diff > 180) {
+      dhp = diff - 360;
+    } else {
+      dhp = diff + 360;
+    }
+  }
+  const dHp = 2 * Math.sqrt(cProd) * Math.sin((dhp / 2) * DEG_TO_RAD);
+
+  const Lbarp = (L1 + L2) / 2;
+  const Cbarp = (C1p + C2p) / 2;
+  let Hbarp = h1p + h2p;
+  if (cProd !== 0) {
+    if (Math.abs(h1p - h2p) <= 180) {
+      Hbarp = (h1p + h2p) / 2;
+    } else if (h1p + h2p < 360) {
+      Hbarp = (h1p + h2p + 360) / 2;
+    } else {
+      Hbarp = (h1p + h2p - 360) / 2;
+    }
+  }
+
+  const T =
+    1 -
+    0.17 * Math.cos((Hbarp - 30) * DEG_TO_RAD) +
+    0.24 * Math.cos(2 * Hbarp * DEG_TO_RAD) +
+    0.32 * Math.cos((3 * Hbarp + 6) * DEG_TO_RAD) -
+    0.2 * Math.cos((4 * Hbarp - 63) * DEG_TO_RAD);
+
+  const dTheta = 30 * Math.exp(-(((Hbarp - 275) / 25) ** 2));
+  const Cbarp7 = Cbarp ** 7;
+  const RC = 2 * Math.sqrt(Cbarp7 / (Cbarp7 + CIEDE2000_POW25_7));
+  const Lbarp50 = Lbarp - 50;
+  const SL = 1 + (0.015 * Lbarp50 * Lbarp50) / Math.sqrt(20 + Lbarp50 * Lbarp50);
+  const SC = 1 + 0.045 * Cbarp;
+  const SH = 1 + 0.015 * Cbarp * T;
+  const RT = -Math.sin(2 * dTheta * DEG_TO_RAD) * RC;
+
+  const lTerm = dLp / SL;
+  const cTerm = dCp / SC;
+  const hTerm = dHp / SH;
+
+  return Math.sqrt(lTerm * lTerm + cTerm * cTerm + hTerm * hTerm + RT * cTerm * hTerm);
 }
 
 function computeRedmeanDeltaE(r1: number, g1: number, b1: number, r2: number, g2: number, b2: number): number {
@@ -675,7 +755,7 @@ export class ColorManagementService {
   }
 
   /**
-   * Checks CMYK gamut shift using CIE76 Delta E (L*a*b*) and Total Ink Coverage against the active ICC profile.
+   * Checks CMYK gamut shift using CIEDE2000 Delta E (L*a*b*) and Total Ink Coverage against the active ICC profile.
    */
   public checkGamutRgb(r: number, g: number, b: number): GamutCheckResult {
     const rb = clampByte(r);
@@ -702,16 +782,15 @@ export class ColorManagementService {
     const labOrig = this.rgbToLab(rb, gb, bb);
     const labProof = this.rgbToLab(proofedRgb.r, proofedRgb.g, proofedRgb.b);
     if (labOrig && labProof) {
-      deltaE =
-        Math.round(Math.hypot(labOrig[0] - labProof[0], labOrig[1] - labProof[1], labOrig[2] - labProof[2]) * 10) / 10;
+      deltaE = Math.round(computeCiede2000(labOrig, labProof) * 10) / 10;
     } else {
       deltaE = computeRedmeanDeltaE(rb, gb, bb, proofedRgb.r, proofedRgb.g, proofedRgb.b);
     }
 
     let severity: 'warning' | 'critical' | null = null;
-    if (deltaE >= 15 || tac > tacLimit + 20) {
+    if (deltaE >= GAMUT_DELTA_E_CRITICAL || tac > tacLimit + 20) {
       severity = 'critical';
-    } else if (deltaE >= 6 || tac > tacLimit) {
+    } else if (deltaE >= GAMUT_DELTA_E_WARNING || tac > tacLimit) {
       severity = 'warning';
     }
 

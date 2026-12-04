@@ -857,6 +857,90 @@ describe('exportToPrintPDF server CMYK separation', () => {
       proofSpy.mockRestore();
     }
   });
+
+  it('retries transient 503 cold-start responses once and records X-CMYK-Quality telemetry', async () => {
+    const cmykBytes = base64ToUint8Array(CMYK_JPG_1X1_B64);
+    vi.mocked(authFetch)
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'Warming up' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(cmykBytes as unknown as BodyInit, {
+          status: 200,
+          headers: {
+            'Content-Type': 'image/jpeg',
+            'X-CMYK-Profile': 'FOGRA39',
+            'X-CMYK-Engine': 'sharp-lcms2',
+            'X-CMYK-Max-TAC': '276',
+            'X-CMYK-Quality': '90',
+          },
+        })
+      );
+
+    const { result } = await runPrintPdfWithCapturedBlob(() =>
+      exportToPrintPDF(100, 100, TEST_PRINT_LAYERS, 'flyer-retry-503', {
+        colorProfile: 'FOGRA39',
+      })
+    );
+
+    expect(authFetch).toHaveBeenCalledTimes(2);
+    expect(result.colorSpace).toBe('DeviceCMYK');
+    expect(result.engine).toBe('sharp-lcms2');
+    expect(result.maxTac).toBe(276);
+    expect(result.jpegQuality).toBe(90);
+  });
+
+  it('steps down JPEG transcode quality when 0.96 still exceeds server upload ceiling', async () => {
+    const cmykBytes = base64ToUint8Array(CMYK_JPG_1X1_B64);
+    const oversizedPng = new Uint8Array(3_300_000);
+    oversizedPng.set(base64ToUint8Array(PNG_1X1_B64), 0);
+    const oversizedJpg = new Uint8Array(3_400_000);
+    oversizedJpg.set(cmykBytes, 0);
+
+    vi.mocked(authFetch).mockResolvedValueOnce(
+      new Response(cmykBytes as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'X-CMYK-Profile': 'FOGRA39',
+          'X-CMYK-Engine': 'sharp-lcms2',
+          'X-CMYK-Max-TAC': '280',
+          'X-CMYK-Quality': '96',
+        },
+      })
+    );
+
+    let jpegAttempt = 0;
+    const { result } = await runPrintPdfWithCapturedBlob(
+      () =>
+        exportToPrintPDF(2479, 3508, TEST_PRINT_LAYERS, 'a4-jpeg-ladder', {
+          colorProfile: 'FOGRA39',
+          targetDPI: 300,
+        }),
+      (cb, mimeType) => {
+        if (mimeType === 'image/jpeg') {
+          jpegAttempt++;
+          if (jpegAttempt === 1) {
+            cb(new Blob([oversizedJpg as unknown as BlobPart], { type: 'image/jpeg' }));
+          } else {
+            cb(new Blob([cmykBytes as unknown as BlobPart], { type: 'image/jpeg' }));
+          }
+        } else {
+          cb(new Blob([oversizedPng as unknown as BlobPart], { type: 'image/png' }));
+        }
+      }
+    );
+
+    expect(jpegAttempt).toBe(2);
+    expect(result.colorSpace).toBe('DeviceCMYK');
+    expect(authFetch).toHaveBeenCalledTimes(1);
+    const [, init] = vi.mocked(authFetch).mock.calls[0];
+    const parsedBody = JSON.parse(String(init?.body));
+    expect(parsedBody.imageDataUrl).toMatch(/^data:image\/jpeg;base64,/);
+  });
 });
 
 describe('downloadBlob', () => {

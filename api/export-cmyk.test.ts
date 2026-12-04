@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import sharp from 'sharp';
 import fs from 'fs';
-import { PDFDocument, PDFName } from 'pdf-lib';
+import { PDFDocument, PDFName, decodePDFRawStream } from 'pdf-lib';
 
 vi.mock('./_auth.js', () => ({
   requireAuth: vi.fn().mockResolvedValue({ id: 'test-user' }),
@@ -307,5 +307,57 @@ describe('api/export-cmyk LittleCMS2 ICC separation', () => {
     const badDataRes = createMockRes();
     await handler(badDataReq, badDataRes);
     expect(badDataRes.getStatus()).toBe(400);
+  });
+
+  it('renders CMYK registration crop marks and K-only slug text in server PDF when cropMarks is enabled', async () => {
+    const pngBuffer = await sharp({
+      create: {
+        width: 300,
+        height: 300,
+        channels: 4,
+        background: { r: 220, g: 40, b: 60, alpha: 1 },
+      },
+    })
+      .png()
+      .toBuffer();
+
+    const req = {
+      method: 'POST',
+      headers: {},
+      body: {
+        imageDataUrl: `data:image/png;base64,${pngBuffer.toString('base64')}`,
+        profile: 'FOGRA39',
+        output: 'pdf',
+        bleed: 9,
+        dpi: 300,
+        cropMarks: true,
+        title: 'Press Poster',
+      },
+    };
+    const res = createMockRes();
+
+    await handler(req, res);
+    expect(res.getStatus()).toBe(200);
+    expect(res.getHeaders()['content-type']).toBe('application/pdf');
+
+    const loadedDoc = await PDFDocument.load(res.getBody() as Buffer);
+    expect(loadedDoc.getTitle()).toBe('Press Poster');
+    const intents = loadedDoc.catalog.lookup(PDFName.of('OutputIntents'));
+    expect(intents ? intents.toString() : '').toContain('FOGRA39L');
+
+    const page = loadedDoc.getPage(0);
+    expect(page.getTrimBox()).toEqual({ x: 27, y: 27, width: 72, height: 72 });
+    expect(page.getBleedBox()).toEqual({ x: 18, y: 18, width: 90, height: 90 });
+    expect(page.getCropBox()).toEqual({ x: 0, y: 0, width: 126, height: 126 });
+
+    const contents = page.node.Contents();
+    const rawStream =
+      contents && typeof (contents as any).get === 'function'
+        ? loadedDoc.context.lookup((contents as any).get(0))
+        : contents;
+    const decodedOps = Buffer.from(decodePDFRawStream(rawStream as any).decode()).toString('latin1');
+    expect(decodedOps).toContain('1 1 1 1 K');
+    expect(decodedOps).toContain('0 0 0 0.85 k');
+    expect(decodedOps).not.toMatch(/\brg\b|\bRG\b/);
   });
 });

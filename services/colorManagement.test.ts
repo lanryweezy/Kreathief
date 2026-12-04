@@ -8,6 +8,7 @@ import {
   DEFAULT_SOFT_PROOF_COLOR_MATRIX,
   STANDARD_ICC_PROFILES,
   WASM_BATCH_MAX_PIXELS,
+  computeCiede2000,
   type StandardCmykProfileId,
 } from './colorManagement';
 import { auditArtboardCmykGamut, buildCmykSafeLayerPatches } from '../utils/cmykSoftProof';
@@ -104,13 +105,13 @@ describe('ColorManagementService LittleCMS2 WASM engine', () => {
       const neonGreen = svc.checkGamutRgb(0, 255, 0);
       expect(neonGreen.inGamut).toBe(false);
       expect(neonGreen.severity).toBe('critical');
-      expect(neonGreen.deltaE).toBeGreaterThan(40);
+      expect(neonGreen.deltaE).toBeGreaterThan(15);
       expect(neonGreen.proofedRgb).not.toEqual({ r: 0, g: 255, b: 0 });
 
       const neutralGray = svc.checkGamutRgb(128, 128, 128);
       expect(neutralGray.inGamut).toBe(true);
       expect(neutralGray.severity).toBeNull();
-      expect(neutralGray.deltaE).toBeLessThan(3);
+      expect(neutralGray.deltaE).toBeLessThan(2);
     } finally {
       svc.dispose();
     }
@@ -623,5 +624,11 @@ describe('ColorManagementService LittleCMS2 WASM engine', () => {
     } finally {
       svc.dispose();
     }
+  });
+
+  it('computes ISO/CIE CIEDE2000 matching Sharma, Wu & Dalal (2005) reference test pairs', () => {
+    expect(computeCiede2000([50, 0, 0], [50, 0, 0])).toBe(0);
+    expect(computeCiede2000([50, 2.6772, -79.7751], [50, 0, -82.7485])).toBeCloseTo(2.0425, 3);
+    expect(computeCiede2000([50, 3.1571, -77.2803], [50, 0, -82.7485])).toBeCloseTo(2.8615, 3);
   });
 });

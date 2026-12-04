@@ -28,7 +28,14 @@ const SERVER_CMYK_TIMEOUT_MS = 25_000;
 type AvgInkBreakdown = { c: number; m: number; y: number; k: number };
 
 type ServerCmykSeparationOutcome =
-  | { ok: true; jpegBytes: Uint8Array; profile: string; maxTac?: number; avgInk?: AvgInkBreakdown }
+  | {
+      ok: true;
+      jpegBytes: Uint8Array;
+      profile: string;
+      maxTac?: number;
+      avgInk?: AvgInkBreakdown;
+      jpegQuality?: number;
+    }
   | { ok: false; reason: string };
 
 function normalizeServerCmykProfile(colorProfile?: ColorProfile): 'FOGRA39' | 'SWOP' | 'GRACoL' | 'cmyk' | null {
@@ -131,17 +138,30 @@ async function convertRasterToServerCmykJpeg(
   const timeoutId = setTimeout(() => controller.abort(), SERVER_CMYK_TIMEOUT_MS);
 
   try {
-    const imageDataUrl = `data:${mimeType};base64,${uint8ArrayToBase64(rasterBytes)}`;
-    const response = await authFetch('/api/export-cmyk', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        imageDataUrl,
-        profile,
-        output: 'jpeg',
-      }),
-      signal: controller.signal,
+    const bodyPayload = JSON.stringify({
+      imageDataUrl: `data:${mimeType};base64,${uint8ArrayToBase64(rasterBytes)}`,
+      profile,
+      output: 'jpeg',
     });
+
+    let response: Response | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      response = await authFetch('/api/export-cmyk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: bodyPayload,
+        signal: controller.signal,
+      });
+      if (attempt === 0 && (response.status === 502 || response.status === 503 || response.status === 504)) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        continue;
+      }
+      break;
+    }
+
+    if (!response) {
+      return { ok: false, reason: 'server CMYK service unavailable' };
+    }
 
     if (!response.ok) {
       log.warn('Server CMYK separation returned non-OK status; falling back to RGB PNG', {
@@ -167,6 +187,8 @@ async function convertRasterToServerCmykJpeg(
 
     const rawMaxTac = response.headers.get('X-CMYK-Max-TAC');
     const parsedMaxTac = rawMaxTac ? Number(rawMaxTac) : NaN;
+    const rawQuality = response.headers.get('X-CMYK-Quality');
+    const parsedQuality = rawQuality ? Number(rawQuality) : NaN;
     const rawAvgInk = response.headers.get('X-CMYK-Avg-Ink');
     let avgInk: AvgInkBreakdown | undefined;
     if (rawAvgInk) {
@@ -182,6 +204,7 @@ async function convertRasterToServerCmykJpeg(
       profile: response.headers.get('X-CMYK-Profile') || profile,
       maxTac: Number.isFinite(parsedMaxTac) ? parsedMaxTac : undefined,
       avgInk,
+      jpegQuality: Number.isFinite(parsedQuality) ? parsedQuality : undefined,
     };
   } catch (err: any) {
     const isTimeout = err?.name === 'AbortError';
@@ -1991,6 +2014,7 @@ export interface PrintPDFExportResult {
   engine: 'sharp-lcms2' | 'lcms2-wasm-softproof' | 'client-rgb';
   maxTac?: number;
   avgInk?: { c: number; m: number; y: number; k: number };
+  jpegQuality?: number;
   fallbackReason?: string;
   dpi?: number;
   trimSizePt?: { width: number; height: number };
@@ -2639,29 +2663,32 @@ export async function exportToPrintPDF(
     let uploadMime: 'image/png' | 'image/jpeg' = 'image/png';
 
     // High-DPI (300 DPI) opaque PNGs frequently exceed Vercel's ~3.2 MB JSON body ceiling;
-    // re-rasterize as high-quality white-backed JPEG before giving up on LittleCMS2 CMYK separation.
+    // re-rasterize along a 2-step JPEG quality ladder before falling back from LittleCMS2 CMYK separation.
     if (normalizeServerCmykProfile(extOpts.colorProfile) && rasterBytes.byteLength > 3_000_000) {
       try {
-        const jpgBlob = await exportDesignToImage(layers, {
-          width,
-          height,
-          format: 'jpeg',
-          quality: 0.96,
-          background: true,
-          backgroundColor: bgHex === 'transparent' ? '#ffffff' : bgHex,
-          textureOverlay: extOpts.textureOverlay,
-          artboardId: extOpts.artboardId,
-          baseWidth: extOpts.baseWidth || width,
-          baseHeight: extOpts.baseHeight || height,
-        });
-        if (
-          jpgBlob &&
-          jpgBlob.size > 0 &&
-          jpgBlob.size < rasterBytes.byteLength &&
-          jpgBlob.size <= MAX_SERVER_CMYK_PNG_BYTES
-        ) {
-          uploadBytes = new Uint8Array(await jpgBlob.arrayBuffer());
-          uploadMime = 'image/jpeg';
+        for (const uploadQuality of [0.96, 0.88]) {
+          const jpgBlob = await exportDesignToImage(layers, {
+            width,
+            height,
+            format: 'jpeg',
+            quality: uploadQuality,
+            background: true,
+            backgroundColor: bgHex === 'transparent' ? '#ffffff' : bgHex,
+            textureOverlay: extOpts.textureOverlay,
+            artboardId: extOpts.artboardId,
+            baseWidth: extOpts.baseWidth || width,
+            baseHeight: extOpts.baseHeight || height,
+          });
+          if (
+            jpgBlob &&
+            jpgBlob.size > 0 &&
+            jpgBlob.size < rasterBytes.byteLength &&
+            jpgBlob.size <= MAX_SERVER_CMYK_PNG_BYTES
+          ) {
+            uploadBytes = new Uint8Array(await jpgBlob.arrayBuffer());
+            uploadMime = 'image/jpeg';
+            break;
+          }
         }
       } catch (transcodeErr) {
         log.warn('High-res JPEG transcode for CMYK upload failed; proceeding with PNG size check', { transcodeErr });
@@ -2727,6 +2754,7 @@ export async function exportToPrintPDF(
           engine: 'sharp-lcms2',
           maxTac: cmykOutcome.maxTac,
           ...(cmykOutcome.avgInk ? { avgInk: cmykOutcome.avgInk } : {}),
+          ...(cmykOutcome.jpegQuality !== undefined ? { jpegQuality: cmykOutcome.jpegQuality } : {}),
           dpi: effectiveDpi,
           trimSizePt,
         }

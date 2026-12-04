@@ -9,7 +9,7 @@ import {
   estimateInkCoverage,
   getInkCoverageWarning,
 } from './colorUtils';
-import { colorManagement } from '../services/colorManagement';
+import { colorManagement, GAMUT_DELTA_E_WARNING } from '../services/colorManagement';
 
 export type CmykFindingProperty =
   | 'color'
@@ -96,8 +96,8 @@ function inspectColorValue(
 
     const safeHex = rgbToHex(check.proofedRgb.r, check.proofedRgb.g, check.proofedRgb.b);
     const reasons: string[] = [];
-    if (check.deltaE >= 6) {
-      reasons.push(`Out of ${check.profileName} ICC gamut (shift ${check.deltaE.toFixed(1)})`);
+    if (check.deltaE >= GAMUT_DELTA_E_WARNING) {
+      reasons.push(`Out of ${check.profileName} ICC gamut (dE00 ${check.deltaE.toFixed(1)})`);
     }
     if (check.tac > check.tacLimit) {
       reasons.push(`High ink coverage (${check.tac}% TAC > ${check.tacLimit}%)`);
