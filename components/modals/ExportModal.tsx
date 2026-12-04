@@ -15,7 +15,8 @@ import {
   exportDesignToImage,
 } from '../../services/exportService';
 import { exportArtboardToVideo, exportSlideshowToVideo } from '../../services/videoExportService';
-import { isWithinCMYKGamut, getClosestCMYKSafeColor } from '../../utils/colorUtils';
+import { auditArtboardCmykGamut, buildCmykSafeLayerPatches } from '../../utils/cmykSoftProof';
+import { colorManagement, type StandardCmykProfileId } from '../../services/colorManagement';
 import { Button } from '../Button';
 import { Input } from '../Input';
 import { Toggle } from '../Toggle';
@@ -118,6 +119,27 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const [bleed, setBleed] = useState<number>(9); // 1/8 inch default
   const [cropMarks, setCropMarks] = useState(true);
   const [autoUpscale, setAutoUpscale] = useState(true); // Pro: silently upscale low-DPI images
+  const [iccStatus, setIccStatus] = useState(() => colorManagement.getStatus());
+
+  useEffect(() => {
+    const unsubscribe = colorManagement.subscribe(() => {
+      setIccStatus(colorManagement.getStatus());
+    });
+    if (isPrintMode && format === 'pdf') {
+      const stdProfile: StandardCmykProfileId | null =
+        colorProfile === 'FOGRA39'
+          ? 'FOGRA39'
+          : colorProfile === 'SWOP'
+            ? 'SWOP'
+            : colorProfile === 'GRACoL'
+              ? 'GRACoL'
+              : null;
+      if (stdProfile) {
+        void colorManagement.loadStandardProfile(stdProfile);
+      }
+    }
+    return unsubscribe;
+  }, [isPrintMode, format, colorProfile]);
 
   const modalRef = useRef<HTMLDivElement>(null);
   const [transparentBg, setTransparentBg] = useState(false);
@@ -155,9 +177,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const [batchMode, setBatchMode] = useState(false);
   const [selectedArtboardIds, setSelectedArtboardIds] = useState<string[]>([]);
 
+  const cmykAuditReport = React.useMemo(
+    () => auditArtboardCmykGamut(activeArtboard, canvasBackgroundColor),
+    [activeArtboard, canvasBackgroundColor, iccStatus.engine, iccStatus.profileName]
+  );
+
   // Universal Print-Ready Preflight Check (visible across all export formats)
   const preflightSummary = React.useMemo(() => {
-    const activeArtboard = artboards.find((a) => a.id === activeArtboardId);
     if (!activeArtboard) {
       return { lowResCount: 0, trimEdgeCount: 0, gamutCount: 0, ready: true };
     }
@@ -165,7 +191,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     const h = activeArtboard.height || 1080;
     let lowResCount = 0;
     let trimEdgeCount = 0;
-    let gamutCount = 0;
     for (const l of activeArtboard.layers) {
       if (l.type === 'image') {
         const img = l as any;
@@ -179,31 +204,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
           trimEdgeCount++;
         }
       }
-      const color = (l as any).color;
-      if (typeof color === 'string' && color.startsWith('#') && !isWithinCMYKGamut(color)) {
-        gamutCount++;
-      }
     }
     return {
       lowResCount,
       trimEdgeCount,
-      gamutCount,
+      gamutCount: cmykAuditReport.findings.length,
       ready: lowResCount === 0 && trimEdgeCount === 0,
     };
-  }, [artboards, activeArtboardId]);
+  }, [activeArtboard, cmykAuditReport]);
 
   // Gamut Validation for Print
   const outOfGamutCount = React.useMemo(() => {
     if (format !== 'pdf' || !isPrintMode) {
       return 0;
     }
-    const activeArtboard = artboards.find((a) => a.id === activeArtboardId);
-    if (!activeArtboard) {
-      return 0;
-    }
-    // @ts-expect-error - necessary due to canvas library typings - color may exist on layer
-    return activeArtboard.layers.filter((l) => l.color && !isWithinCMYKGamut(l.color)).length;
-  }, [format, isPrintMode, artboards, activeArtboardId]);
+    return cmykAuditReport.findings.length;
+  }, [format, isPrintMode, cmykAuditReport]);
 
   // Prepress Image Resolution Validation
   const lowResImages = React.useMemo(() => {
@@ -285,25 +301,30 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   ]);
 
   const handleSnapAllToSafe = useCallback(() => {
-    const activeArtboard = artboards.find((a) => a.id === activeArtboardId);
-    if (!activeArtboard) {
+    if (!activeArtboard || cmykAuditReport.findings.length === 0) {
       return;
     }
 
-    const updates: Record<string, any> = {};
-    activeArtboard.layers.forEach((l) => {
-      // @ts-expect-error - necessary due to canvas library typings - color may exist on layer
-      if (l.color && !isWithinCMYKGamut(l.color)) {
-        // @ts-expect-error - necessary due to canvas library typings
-        updates[l.id] = { color: getClosestCMYKSafeColor(l.color) };
-      }
-    });
-
-    if (Object.keys(updates).length > 0) {
-      useStore.getState().updateLayers(updates);
-      addToast(`Optimized ${Object.keys(updates).length} layers for print`, 'success');
+    const st = useStore.getState();
+    const layerPatches = buildCmykSafeLayerPatches(cmykAuditReport, activeArtboard.layers || []);
+    const bgFinding = cmykAuditReport.findings.find((f) => f.property === 'background');
+    const fixableCount = layerPatches.length + (bgFinding ? 1 : 0);
+    if (fixableCount === 0) {
+      return;
     }
-  }, [artboards, activeArtboardId, addToast]);
+
+    st.saveToHistory?.();
+    if (layerPatches.length > 0) {
+      st.applyLayerPatches?.(layerPatches);
+    }
+    if (bgFinding) {
+      st.updateArtboard?.(activeArtboard.id, { backgroundColor: bgFinding.safeHex });
+      if (st.activeArtboardId === activeArtboard.id) {
+        st.setCanvasBackgroundColor?.(bgFinding.safeHex);
+      }
+    }
+    addToast(`Optimized ${fixableCount} element(s) for print`, 'success');
+  }, [activeArtboard, cmykAuditReport, addToast]);
 
   // Format-aware quality reset for #20
   React.useEffect(() => {

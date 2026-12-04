@@ -86,7 +86,7 @@ function inspectColorValue(
 
     const safeHex = rgbToHex(check.proofedRgb.r, check.proofedRgb.g, check.proofedRgb.b);
     const reasons: string[] = [];
-    if (check.deltaE >= 8) {
+    if (check.deltaE >= 6) {
       reasons.push(`Out of ${check.profileName} ICC gamut (shift ${check.deltaE.toFixed(1)})`);
     }
     if (check.tac > check.tacLimit) {

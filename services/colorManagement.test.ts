@@ -1,9 +1,14 @@
 // @vitest-environment node
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import sharp from 'sharp';
-import { ColorManagementService, STANDARD_ICC_PROFILES, type StandardCmykProfileId } from './colorManagement';
+import {
+  ColorManagementService,
+  DEFAULT_SOFT_PROOF_COLOR_MATRIX,
+  STANDARD_ICC_PROFILES,
+  type StandardCmykProfileId,
+} from './colorManagement';
 import { auditArtboardCmykGamut } from '../utils/cmykSoftProof';
 import { rgbToHex } from '../utils/colorUtils';
 import { colorManagement } from './colorManagement';
@@ -98,13 +103,13 @@ describe('ColorManagementService LittleCMS2 WASM engine', () => {
       const neonGreen = svc.checkGamutRgb(0, 255, 0);
       expect(neonGreen.inGamut).toBe(false);
       expect(neonGreen.severity).toBe('critical');
-      expect(neonGreen.deltaE).toBeGreaterThan(15);
+      expect(neonGreen.deltaE).toBeGreaterThan(40);
       expect(neonGreen.proofedRgb).not.toEqual({ r: 0, g: 255, b: 0 });
 
       const neutralGray = svc.checkGamutRgb(128, 128, 128);
       expect(neutralGray.inGamut).toBe(true);
       expect(neutralGray.severity).toBeNull();
-      expect(neutralGray.deltaE).toBeLessThan(5);
+      expect(neutralGray.deltaE).toBeLessThan(3);
     } finally {
       svc.dispose();
     }
@@ -172,6 +177,141 @@ describe('ColorManagementService LittleCMS2 WASM engine', () => {
     expect(report.findings.length).toBe(1);
     expect(report.findings[0].reason).toContain('FOGRA39 ICC gamut');
     expect(report.findings[0].safeHex).toBe(expectedHex);
+  });
+
+  it('fits distinct 20-number SVG feColorMatrix values across FOGRA39, SWOP, and GRACoL and resets on dispose', async () => {
+    const svc = new ColorManagementService();
+    try {
+      expect(svc.getSoftProofColorMatrix()).toBe(DEFAULT_SOFT_PROOF_COLOR_MATRIX);
+
+      const matrices: Record<string, string> = {};
+      for (const id of ['FOGRA39', 'SWOP', 'GRACoL'] as const) {
+        await svc.setCmykProfileFromBytes(id, readIccBytes(id));
+        const mat = svc.getSoftProofColorMatrix();
+        const nums = mat.trim().split(/\s+/).map(Number);
+        expect(nums).toHaveLength(20);
+        expect(nums.every((n) => Number.isFinite(n))).toBe(true);
+        matrices[id] = mat;
+      }
+
+      expect(matrices.FOGRA39).not.toBe(matrices.SWOP);
+      expect(matrices.FOGRA39).not.toBe(matrices.GRACoL);
+      expect(matrices.SWOP).not.toBe(matrices.GRACoL);
+
+      svc.dispose();
+      expect(svc.getSoftProofColorMatrix()).toBe(DEFAULT_SOFT_PROOF_COLOR_MATRIX);
+    } finally {
+      svc.dispose();
+    }
+  });
+
+  it('prevents stale slower ICC fetches from overwriting a newer profile switch', async () => {
+    const swopBytes = readIccBytes('SWOP');
+    const gracolBytes = readIccBytes('GRACoL');
+
+    let resolveSwop!: (res: Response) => void;
+    const swopPromise = new Promise<Response>((res) => {
+      resolveSwop = res;
+    });
+
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('SWOP')) {
+        return swopPromise;
+      }
+      const copy = new Uint8Array(gracolBytes.byteLength);
+      copy.set(gracolBytes);
+      return Promise.resolve(new Response(copy.buffer, { status: 200 }));
+    }) as typeof fetch;
+
+    const svc = new ColorManagementService();
+    try {
+      const slowCall = svc.loadStandardProfile('SWOP');
+      const fastCall = svc.loadStandardProfile('GRACoL');
+      expect(await fastCall).toBe(true);
+
+      const swopCopy = new Uint8Array(swopBytes.byteLength);
+      swopCopy.set(swopBytes);
+      resolveSwop(new Response(swopCopy.buffer, { status: 200 }));
+      expect(await slowCall).toBe(false);
+
+      const status = svc.getStatus();
+      expect(status.profileName).toBe('GRACoL');
+      expect(status.isLoading).toBe(false);
+    } finally {
+      globalThis.fetch = origFetch;
+      svc.dispose();
+    }
+  });
+
+  it('persists downloaded ICC profiles in CacheStorage for offline reuse across service instances', async () => {
+    const swopBytes = readIccBytes('SWOP');
+    const store = new Map<string, Uint8Array>();
+    const putSpy = vi.fn(async (key: RequestInfo | URL, response: Response) => {
+      const buf = new Uint8Array(await response.arrayBuffer());
+      store.set(String(key), buf);
+    });
+    const matchSpy = vi.fn(async (key: RequestInfo | URL) => {
+      const hit = store.get(String(key));
+      if (!hit) {
+        return undefined;
+      }
+      const copy = new Uint8Array(hit.byteLength);
+      copy.set(hit);
+      return new Response(copy.buffer, { status: 200 });
+    });
+
+    const origCaches = (globalThis as any).caches;
+    const origFetch = globalThis.fetch;
+    (globalThis as any).caches = {
+      open: vi.fn().mockResolvedValue({ put: putSpy, match: matchSpy }),
+    };
+
+    try {
+      globalThis.fetch = vi.fn(() => {
+        const copy = new Uint8Array(swopBytes.byteLength);
+        copy.set(swopBytes);
+        return Promise.resolve(new Response(copy.buffer, { status: 200 }));
+      }) as typeof fetch;
+
+      const svc1 = new ColorManagementService();
+      expect(await svc1.loadStandardProfile('SWOP')).toBe(true);
+      expect(putSpy).toHaveBeenCalledTimes(1);
+      svc1.dispose();
+
+      // Offline second instance with failing network must hit persistent CacheStorage
+      const failingFetch = vi.fn(() => Promise.reject(new Error('Network offline')));
+      globalThis.fetch = failingFetch as typeof fetch;
+
+      const svc2 = new ColorManagementService();
+      expect(await svc2.loadStandardProfile('SWOP')).toBe(true);
+      expect(failingFetch).not.toHaveBeenCalled();
+      expect(svc2.getStatus().engine).toBe('lcms2-wasm');
+      expect(svc2.getStatus().profileName).toBe('SWOP');
+      svc2.dispose();
+    } finally {
+      (globalThis as any).caches = origCaches;
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it('caches repeated gamut lookups per profile and invalidates cache on profile switch', async () => {
+    const svc = new ColorManagementService();
+    try {
+      await svc.setCmykProfileFromBytes('FOGRA39', readIccBytes('FOGRA39'));
+      const first = svc.checkGamutRgb(220, 40, 60);
+      const cached = svc.checkGamutRgb(220, 40, 60);
+      expect(cached).toBe(first);
+
+      await svc.setCmykProfileFromBytes('SWOP', readIccBytes('SWOP'));
+      const afterSwitch = svc.checkGamutRgb(220, 40, 60);
+      expect(afterSwitch).not.toBe(first);
+      expect(afterSwitch.profileName).toBe('SWOP');
+      expect(afterSwitch.cmyk).not.toEqual(first.cmyk);
+    } finally {
+      svc.dispose();
+    }
   });
 
   it('dispose releases WASM handles and reverts status to math-fallback', async () => {

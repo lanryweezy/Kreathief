@@ -28,6 +28,12 @@ export const STANDARD_ICC_PROFILES: Record<StandardCmykProfileId, { name: string
   },
 };
 
+export const DEFAULT_SOFT_PROOF_COLOR_MATRIX =
+  '0.88 0.08 0.02 0 0.02 0.04 0.89 0.05 0 0.015 0.02 0.09 0.78 0 0.01 0 0 0 1 0';
+
+const ICC_CACHE_STORAGE_NAME = 'kreathief-icc-v1';
+const MAX_GAMUT_CACHE_SIZE = 4096;
+
 export interface ColorEngineStatus {
   engine: 'lcms2-wasm' | 'math-fallback';
   profileName: string | null;
@@ -68,8 +74,120 @@ function computeRedmeanDeltaE(r1: number, g1: number, b1: number, r2: number, g2
   const dg = g1 - g2;
   const db = b1 - b2;
   const dist = Math.sqrt((2 + rMean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rMean) / 256) * db * db);
-  // Normalize 0..765 distance to perceptual 0..100 scale
   return Math.round((dist / 7.65) * 10) / 10;
+}
+
+/**
+ * Fits an SVG 4x5 feColorMatrix via least-squares regression over 125 uniformly sampled sRGB cube points
+ * transformed through the active LittleCMS2 proofing transform.
+ */
+function fitSoftProofColorMatrix(lcms: LcmsModule, proofTransform: number): string {
+  const steps = [0, 64, 128, 192, 255];
+  const sampleCount = 125;
+  const rgbIn = new Uint8Array(sampleCount * 3);
+  let idx = 0;
+  for (const r of steps) {
+    for (const g of steps) {
+      for (const b of steps) {
+        rgbIn[idx++] = r;
+        rgbIn[idx++] = g;
+        rgbIn[idx++] = b;
+      }
+    }
+  }
+
+  const rgbOut = lcms.cmsDoTransform(proofTransform, rgbIn, sampleCount);
+  const xtX = [
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+  ];
+  const xtY = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+  ];
+
+  for (let i = 0; i < sampleCount; i++) {
+    const x = [rgbIn[i * 3] / 255, rgbIn[i * 3 + 1] / 255, rgbIn[i * 3 + 2] / 255, 1];
+    const y = [rgbOut[i * 3] / 255, rgbOut[i * 3 + 1] / 255, rgbOut[i * 3 + 2] / 255];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        xtX[r][c] += x[r] * x[c];
+      }
+      for (let k = 0; k < 3; k++) {
+        xtY[r][k] += x[r] * y[k];
+      }
+    }
+  }
+
+  const aug = xtX.map((row, r) => [...row, ...xtY[r]]);
+  for (let i = 0; i < 4; i++) {
+    const pivot = aug[i][i];
+    if (Math.abs(pivot) < 1e-10) {
+      return DEFAULT_SOFT_PROOF_COLOR_MATRIX;
+    }
+    for (let j = i; j < 7; j++) {
+      aug[i][j] /= pivot;
+    }
+    for (let r = 0; r < 4; r++) {
+      if (r === i) {
+        continue;
+      }
+      const factor = aug[r][i];
+      for (let j = i; j < 7; j++) {
+        aug[r][j] -= factor * aug[i][j];
+      }
+    }
+  }
+
+  const fmt = (n: number) => Number(n.toFixed(4)).toString();
+  const rows = [0, 1, 2].map(
+    (ch) => `${fmt(aug[0][4 + ch])} ${fmt(aug[1][4 + ch])} ${fmt(aug[2][4 + ch])} 0 ${fmt(aug[3][4 + ch])}`
+  );
+  return `${rows[0]} ${rows[1]} ${rows[2]} 0 0 0 1 0`;
+}
+
+async function readProfileFromPersistentCache(url: string): Promise<Uint8Array | null> {
+  if (typeof caches === 'undefined') {
+    return null;
+  }
+  try {
+    const cache = await caches.open(ICC_CACHE_STORAGE_NAME);
+    const match = await cache.match(url);
+    if (!match) {
+      return null;
+    }
+    const buf = await match.arrayBuffer();
+    if (!buf || buf.byteLength < 128) {
+      return null;
+    }
+    return new Uint8Array(buf);
+  } catch {
+    return null;
+  }
+}
+
+async function writeProfileToPersistentCache(url: string, bytes: Uint8Array): Promise<void> {
+  if (typeof caches === 'undefined') {
+    return;
+  }
+  try {
+    const cache = await caches.open(ICC_CACHE_STORAGE_NAME);
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    await cache.put(
+      url,
+      new Response(copy.buffer, {
+        status: 200,
+        headers: { 'Content-Type': 'application/vnd.iccprofile' },
+      })
+    );
+  } catch {
+    // Non-fatal in private browsing or restricted contexts
+  }
 }
 
 export class ColorManagementService {
@@ -80,16 +198,22 @@ export class ColorManagementService {
   private initPromise: Promise<boolean> | null = null;
 
   private sRgbHandle = 0;
+  private labHandle = 0;
+  private rgbToLabTransform = 0;
   private cmykHandle = 0;
   private rgbToCmykTransform = 0;
   private cmykToRgbTransform = 0;
   private proofingTransform = 0;
 
   private profileDescription: string | null = null;
+  private softProofMatrix: string = DEFAULT_SOFT_PROOF_COLOR_MATRIX;
   private isLoading = false;
   private lastError: string | null = null;
   private profileBufferCache = new Map<string, Uint8Array>();
+  private gamutCache = new Map<number, GamutCheckResult>();
   private listeners = new Set<() => void>();
+  private loadSequence = 0;
+  private activeFetchController: AbortController | null = null;
 
   public subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
@@ -117,6 +241,10 @@ export class ColorManagementService {
 
   public getActiveProfileName(): string | null {
     return this.activeCmykProfile?.name || null;
+  }
+
+  public getSoftProofColorMatrix(): string {
+    return this.softProofMatrix;
   }
 
   public getStatus(): ColorEngineStatus {
@@ -158,9 +286,23 @@ export class ColorManagementService {
           throw new Error('Failed to create built-in sRGB profile in LittleCMS2');
         }
 
+        const lab = lcmsInstance.cmsCreateLab4Profile(null);
+        const toLab = lab
+          ? lcmsInstance.cmsCreateTransform(
+              srgb,
+              mod.TYPE_RGB_8,
+              lab,
+              mod.TYPE_Lab_16,
+              mod.INTENT_RELATIVE_COLORIMETRIC,
+              0
+            )
+          : 0;
+
         this.lcmsMod = mod;
         this.lcms = lcmsInstance;
         this.sRgbHandle = srgb;
+        this.labHandle = lab;
+        this.rgbToLabTransform = toLab;
         this.isWasmLoaded = true;
         this.lastError = null;
         log.info('[ColorManagement] LittleCMS2 WASM engine initialized', { version: mod.LCMS_VERSION });
@@ -179,6 +321,7 @@ export class ColorManagementService {
   }
 
   private releaseActiveCmykHandles(): void {
+    this.gamutCache.clear();
     if (!this.lcms) {
       this.rgbToCmykTransform = 0;
       this.cmykToRgbTransform = 0;
@@ -205,18 +348,34 @@ export class ColorManagementService {
   }
 
   public dispose(): void {
+    this.loadSequence++;
+    this.activeFetchController?.abort();
+    this.activeFetchController = null;
+
     this.releaseActiveCmykHandles();
-    if (this.lcms && this.sRgbHandle) {
-      this.lcms.cmsCloseProfile(this.sRgbHandle);
-      this.sRgbHandle = 0;
+    if (this.lcms) {
+      if (this.rgbToLabTransform) {
+        this.lcms.cmsDeleteTransform(this.rgbToLabTransform);
+        this.rgbToLabTransform = 0;
+      }
+      if (this.labHandle) {
+        this.lcms.cmsCloseProfile(this.labHandle);
+        this.labHandle = 0;
+      }
+      if (this.sRgbHandle) {
+        this.lcms.cmsCloseProfile(this.sRgbHandle);
+        this.sRgbHandle = 0;
+      }
     }
     this.activeCmykProfile = null;
     this.profileDescription = null;
+    this.softProofMatrix = DEFAULT_SOFT_PROOF_COLOR_MATRIX;
     this.isWasmLoaded = false;
     this.lcms = null;
     this.lcmsMod = null;
     this.lastError = null;
     this.isLoading = false;
+    this.gamutCache.clear();
     this.notify();
   }
 
@@ -229,42 +388,74 @@ export class ColorManagementService {
   }
 
   /**
-   * Load an ICC profile (e.g., FOGRA39, SWOP, or GRACoL) from a URL or cached buffer.
+   * Load an ICC profile (e.g., FOGRA39, SWOP, or GRACoL) from memory, CacheStorage, or URL.
+   * Aborts stale in-flight fetches so rapid profile toggles never settle on an older profile.
    */
   public async setCmykProfile(profileName: string, profileUrl: string): Promise<boolean> {
     if (this.activeCmykProfile?.name === profileName && this.isIccActive()) {
+      this.loadSequence++;
+      this.activeFetchController?.abort();
+      this.activeFetchController = null;
+      if (this.isLoading) {
+        this.isLoading = false;
+        this.notify();
+      }
       return true;
     }
+
+    this.activeFetchController?.abort();
+    const controller = new AbortController();
+    this.activeFetchController = controller;
+    const seq = ++this.loadSequence;
 
     this.isLoading = true;
     this.lastError = null;
     this.notify();
 
     try {
-      const cached = this.profileBufferCache.get(profileUrl);
-      if (cached) {
-        return await this.setCmykProfileFromBytes(profileName, cached);
+      let bytes = this.profileBufferCache.get(profileUrl) || null;
+      if (!bytes) {
+        bytes = await readProfileFromPersistentCache(profileUrl);
+        if (bytes) {
+          this.profileBufferCache.set(profileUrl, bytes);
+        }
       }
 
-      log.info(`[ColorManagement] Loading ICC profile: ${profileName}`);
-      const res = await fetch(profileUrl);
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status} fetching ICC profile ${profileName}`);
+      if (!bytes) {
+        log.info(`[ColorManagement] Loading ICC profile: ${profileName}`);
+        const res = await fetch(profileUrl, { signal: controller.signal });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} fetching ICC profile ${profileName}`);
+        }
+        const buffer = await res.arrayBuffer();
+        if (!buffer || buffer.byteLength < 128) {
+          throw new Error(`Invalid ICC profile payload for ${profileName}`);
+        }
+        bytes = new Uint8Array(buffer);
+        this.profileBufferCache.set(profileUrl, bytes);
+        await writeProfileToPersistentCache(profileUrl, bytes);
       }
-      const buffer = await res.arrayBuffer();
-      if (!buffer || buffer.byteLength < 128) {
-        throw new Error(`Invalid ICC profile payload for ${profileName}`);
+
+      if (seq !== this.loadSequence) {
+        return false;
       }
-      const bytes = new Uint8Array(buffer);
-      this.profileBufferCache.set(profileUrl, bytes);
-      return await this.setCmykProfileFromBytes(profileName, bytes);
+
+      return await this.activateProfileBytes(profileName, bytes, seq);
     } catch (e: any) {
+      if (e?.name === 'AbortError' || seq !== this.loadSequence) {
+        return false;
+      }
       this.lastError = e?.message || `Failed to load profile ${profileName}`;
       log.error(`[ColorManagement] Failed to load profile ${profileName}:`, e);
       return false;
     } finally {
-      this.isLoading = false;
-      this.notify();
+      if (seq === this.loadSequence) {
+        this.isLoading = false;
+        if (this.activeFetchController === controller) {
+          this.activeFetchController = null;
+        }
+        this.notify();
+      }
     }
   }
 
@@ -272,12 +463,23 @@ export class ColorManagementService {
    * Load an ICC CMYK profile directly from raw bytes into LittleCMS2 WASM.
    */
   public async setCmykProfileFromBytes(profileName: string, bytes: Uint8Array | ArrayBuffer): Promise<boolean> {
+    this.activeFetchController?.abort();
+    this.activeFetchController = null;
+    const seq = ++this.loadSequence;
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    return this.activateProfileBytes(profileName, u8, seq);
+  }
+
+  private async activateProfileBytes(profileName: string, u8: Uint8Array, expectedSeq: number): Promise<boolean> {
     const initialized = await this.ensureInitialized();
     if (!initialized || !this.lcms || !this.lcmsMod || !this.sRgbHandle) {
       return false;
     }
 
-    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    if (expectedSeq !== this.loadSequence) {
+      return false;
+    }
+
     if (u8.byteLength < 128) {
       this.lastError = `Invalid ICC byte length for ${profileName}`;
       this.notify();
@@ -334,12 +536,21 @@ export class ColorManagementService {
         throw new Error(`Failed to build LittleCMS2 transforms for ${profileName}`);
       }
 
+      if (expectedSeq !== this.loadSequence) {
+        lcms.cmsDeleteTransform(fwdTransform);
+        lcms.cmsDeleteTransform(revTransform);
+        lcms.cmsDeleteTransform(proofTransform);
+        lcms.cmsCloseProfile(newCmykHandle);
+        return false;
+      }
+
       this.releaseActiveCmykHandles();
 
       this.cmykHandle = newCmykHandle;
       this.rgbToCmykTransform = fwdTransform;
       this.cmykToRgbTransform = revTransform;
       this.proofingTransform = proofTransform;
+      this.softProofMatrix = fitSoftProofColorMatrix(lcms, proofTransform);
       this.profileDescription =
         lcms.cmsGetProfileInfoASCII(newCmykHandle, mod.cmsInfoDescription, 'en', 'US') || profileName;
       const rawBuf = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
@@ -355,11 +566,22 @@ export class ColorManagementService {
       this.notify();
       return true;
     } catch (e: any) {
+      if (expectedSeq !== this.loadSequence) {
+        return false;
+      }
       this.lastError = e?.message || `Failed to load ICC profile ${profileName}`;
       log.error(`[ColorManagement] Failed to activate ICC profile ${profileName}:`, e);
       this.notify();
       return false;
     }
+  }
+
+  private rgbToLab(r: number, g: number, b: number): [number, number, number] | null {
+    if (!this.lcms || !this.rgbToLabTransform) {
+      return null;
+    }
+    const out = this.lcms.cmsDoTransform(this.rgbToLabTransform, new Uint8Array([r, g, b]), 1);
+    return [out[0] / 655.35, out[1] / 257 - 128, out[2] / 257 - 128];
   }
 
   /**
@@ -427,12 +649,21 @@ export class ColorManagementService {
   }
 
   /**
-   * Checks CMYK gamut shift (Delta E) and Total Ink Coverage against the active ICC profile.
+   * Checks CMYK gamut shift using CIE76 Delta E (L*a*b*) and Total Ink Coverage against the active ICC profile.
    */
   public checkGamutRgb(r: number, g: number, b: number): GamutCheckResult {
     const rb = clampByte(r);
     const gb = clampByte(g);
     const bb = clampByte(b);
+    const cacheKey = (rb << 16) | (gb << 8) | bb;
+
+    const iccActive = this.isIccActive();
+    if (iccActive) {
+      const cached = this.gamutCache.get(cacheKey);
+      if (cached) {
+        return cached;
+      }
+    }
 
     const cmyk = this.transformRgbToCmyk(rb, gb, bb);
     const proofedRgb = this.softProofRgb(rb, gb, bb);
@@ -440,16 +671,25 @@ export class ColorManagementService {
     const profileName = this.activeCmykProfile?.name || 'CMYK';
     const profileKey = profileName.toUpperCase() as StandardCmykProfileId;
     const tacLimit = STANDARD_ICC_PROFILES[profileKey]?.tacLimit ?? 300;
-    const deltaE = computeRedmeanDeltaE(rb, gb, bb, proofedRgb.r, proofedRgb.g, proofedRgb.b);
+
+    let deltaE: number;
+    const labOrig = this.rgbToLab(rb, gb, bb);
+    const labProof = this.rgbToLab(proofedRgb.r, proofedRgb.g, proofedRgb.b);
+    if (labOrig && labProof) {
+      deltaE =
+        Math.round(Math.hypot(labOrig[0] - labProof[0], labOrig[1] - labProof[1], labOrig[2] - labProof[2]) * 10) / 10;
+    } else {
+      deltaE = computeRedmeanDeltaE(rb, gb, bb, proofedRgb.r, proofedRgb.g, proofedRgb.b);
+    }
 
     let severity: 'warning' | 'critical' | null = null;
-    if (deltaE >= 18 || tac > tacLimit + 20) {
+    if (deltaE >= 15 || tac > tacLimit + 20) {
       severity = 'critical';
-    } else if (deltaE >= 8 || tac > tacLimit) {
+    } else if (deltaE >= 6 || tac > tacLimit) {
       severity = 'warning';
     }
 
-    return {
+    const res: GamutCheckResult = {
       inGamut: severity === null,
       severity,
       deltaE,
@@ -459,6 +699,18 @@ export class ColorManagementService {
       tacLimit,
       profileName,
     };
+
+    if (iccActive) {
+      if (this.gamutCache.size >= MAX_GAMUT_CACHE_SIZE) {
+        const firstKey = this.gamutCache.keys().next().value;
+        if (firstKey !== undefined) {
+          this.gamutCache.delete(firstKey);
+        }
+      }
+      this.gamutCache.set(cacheKey, res);
+    }
+
+    return res;
   }
 
   /**

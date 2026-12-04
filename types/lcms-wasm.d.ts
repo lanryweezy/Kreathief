@@ -2,6 +2,7 @@ declare module 'lcms-wasm' {
   export const LCMS_VERSION: number;
   export const TYPE_RGB_8: number;
   export const TYPE_CMYK_8: number;
+  export const TYPE_Lab_16: number;
 
   export const INTENT_PERCEPTUAL: number;
   export const INTENT_RELATIVE_COLORIMETRIC: number;
@@ -16,6 +17,7 @@ declare module 'lcms-wasm' {
 
   export interface LcmsModule {
     cmsCreate_sRGBProfile(): number;
+    cmsCreateLab4Profile(whitePoint: number | null): number;
     cmsOpenProfileFromMem(data: Uint8Array, size: number): number;
     cmsCloseProfile(profileHandle: number): void;
     cmsGetProfileInfoASCII(profileHandle: number, info: number, languageCode: string, countryCode: string): string;
@@ -38,7 +40,7 @@ declare module 'lcms-wasm' {
       proofingIntent: number,
       flags: number
     ): number;
-    cmsDoTransform(transformHandle: number, input: Uint8Array, pixelCount: number): Uint8Array;
+    cmsDoTransform(transformHandle: number, input: Uint8Array, pixelCount: number): Uint8Array | Uint16Array;
     cmsDeleteTransform(transformHandle: number): void;
   }
 

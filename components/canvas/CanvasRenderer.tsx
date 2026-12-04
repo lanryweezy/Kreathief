@@ -639,21 +639,26 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(
     onApplySuggestion = () => {},
     allLayers = [],
   }) => {
+    const cmykSoftProof = useStore((state) => state.cmykSoftProof);
+    const [softProofMatrix, setSoftProofMatrix] = React.useState(() => colorManagement.getSoftProofColorMatrix());
+
+    React.useEffect(() => {
+      if (!cmykSoftProof) {
+        return;
+      }
+      setSoftProofMatrix(colorManagement.getSoftProofColorMatrix());
+      return colorManagement.subscribe(() => {
+        setSoftProofMatrix(colorManagement.getSoftProofColorMatrix());
+      });
+    }, [cmykSoftProof]);
+
     return (
       <>
         <ArtisticFilters />
         <svg width="0" height="0" className="absolute pointer-events-none" aria-hidden="true">
           <defs>
             <filter id="cmyk-soft-proof-filter" colorInterpolationFilters="sRGB">
-              <feColorMatrix
-                type="matrix"
-                values="
-                  0.88 0.08 0.02 0 0.02
-                  0.04 0.89 0.05 0 0.015
-                  0.02 0.09 0.78 0 0.01
-                  0    0    0    1 0
-                "
-              />
+              <feColorMatrix type="matrix" values={softProofMatrix} />
             </filter>
           </defs>
         </svg>
