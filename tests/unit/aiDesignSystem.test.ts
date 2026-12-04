@@ -1,9 +1,124 @@
-import { describe, it, expect } from 'vitest';
-import {
-  classifyDesignIntent,
-  FALLBACK_ARCHETYPES,
-  generateMultiLayerDesign,
-} from '../../services/aiDesignDirector';
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('../../services/geminiService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../services/geminiService')>();
+  return {
+    ...actual,
+    callBackendGeminiAPI: vi.fn().mockResolvedValue({
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  title: 'Cyberpunk Neon Flyer',
+                  description: 'Cyberpunk poster',
+                  backgroundColor: '#090a0f',
+                  layers: [
+                    {
+                      id: 'bg',
+                      type: 'rect',
+                      name: 'Backdrop',
+                      x: 0,
+                      y: 0,
+                      width: 1080,
+                      height: 1080,
+                      color: '#090a0f',
+                    },
+                    {
+                      id: 'panel',
+                      type: 'rect',
+                      name: 'Panel',
+                      x: 60,
+                      y: 60,
+                      width: 960,
+                      height: 960,
+                      color: '#180829',
+                    },
+                    {
+                      id: 'badge',
+                      type: 'rect',
+                      name: 'Badge',
+                      x: 100,
+                      y: 100,
+                      width: 220,
+                      height: 40,
+                      color: '#00f0ff',
+                    },
+                    {
+                      id: 'eyebrow',
+                      type: 'text',
+                      name: 'Eyebrow',
+                      x: 112,
+                      y: 108,
+                      width: 196,
+                      height: 24,
+                      text: 'EDITION 2026',
+                      fontSize: 16,
+                      fontWeight: '700',
+                      color: '#090a0f',
+                    },
+                    {
+                      id: 'headline',
+                      type: 'text',
+                      name: 'Headline',
+                      x: 100,
+                      y: 170,
+                      width: 800,
+                      height: 120,
+                      text: 'MARATHON DROP',
+                      fontSize: 72,
+                      fontWeight: '900',
+                      color: '#ffffff',
+                    },
+                    {
+                      id: 'sub',
+                      type: 'text',
+                      name: 'Subtitle',
+                      x: 100,
+                      y: 310,
+                      width: 700,
+                      height: 60,
+                      text: 'High contrast endurance event',
+                      fontSize: 24,
+                      fontWeight: '500',
+                      color: '#00f0ff',
+                    },
+                    {
+                      id: 'cta-bg',
+                      type: 'rect',
+                      name: 'CTA Button',
+                      x: 100,
+                      y: 420,
+                      width: 240,
+                      height: 56,
+                      color: '#ff007f',
+                      cornerRadius: 12,
+                    },
+                    {
+                      id: 'cta-text',
+                      type: 'text',
+                      name: 'CTA Text',
+                      x: 120,
+                      y: 434,
+                      width: 200,
+                      height: 28,
+                      text: 'REGISTER',
+                      fontSize: 18,
+                      fontWeight: '800',
+                      color: '#ffffff',
+                    },
+                  ],
+                }),
+              },
+            ],
+          },
+        },
+      ],
+    }),
+  };
+});
+import { classifyDesignIntent, FALLBACK_ARCHETYPES, generateMultiLayerDesign } from '../../services/aiDesignDirector';
 import {
   hexToHSL,
   hslToHex,
@@ -97,8 +212,28 @@ describe('AI Design System — Post-Generation Polish', () => {
 
   it('enforces typographic hierarchy so headline is boldest', () => {
     const layers: Layer[] = [
-      { id: '1', type: 'text', text: 'Small subtitle', fontSize: 16, fontWeight: '400', x: 0, y: 0, width: 200, height: 30 } as any,
-      { id: '2', type: 'text', text: 'Massive headline', fontSize: 64, fontWeight: '400', x: 0, y: 50, width: 600, height: 100 } as any,
+      {
+        id: '1',
+        type: 'text',
+        text: 'Small subtitle',
+        fontSize: 16,
+        fontWeight: '400',
+        x: 0,
+        y: 0,
+        width: 200,
+        height: 30,
+      } as any,
+      {
+        id: '2',
+        type: 'text',
+        text: 'Massive headline',
+        fontSize: 64,
+        fontWeight: '400',
+        x: 0,
+        y: 50,
+        width: 600,
+        height: 100,
+      } as any,
     ];
 
     const polished = enforceTypographyHierarchy(layers);
@@ -160,8 +295,18 @@ describe('AI Design System — Semantic Classifier & 12 Archetypes', () => {
 
   it('all 12 archetypes generate rich, compliant multi-layer designs', () => {
     const archetypes = [
-      'cyberpunk', 'editorial', 'saas', 'luxury', 'food', 'africanMarket',
-      'fitness', 'fashion', 'realEstate', 'event', 'education', 'ecommerce',
+      'cyberpunk',
+      'editorial',
+      'saas',
+      'luxury',
+      'food',
+      'africanMarket',
+      'fitness',
+      'fashion',
+      'realEstate',
+      'event',
+      'education',
+      'ecommerce',
     ];
 
     expect(Object.keys(FALLBACK_ARCHETYPES).length).toBe(12);
@@ -178,7 +323,9 @@ describe('AI Design System — Semantic Classifier & 12 Archetypes', () => {
       const textLayers = result.layers.filter((l) => l.type === 'text');
       // Raw archetype output uses the DesignNode dialect ('rect'/'ellipse'); polishDesignOutput
       // normalizes to canvas types ('rectangle'/'circle'), so accept both.
-      const shapeLayers = result.layers.filter((l) => ['rect', 'rectangle', 'ellipse', 'circle'].includes(l.type as string));
+      const shapeLayers = result.layers.filter((l) =>
+        ['rect', 'rectangle', 'ellipse', 'circle'].includes(l.type as string)
+      );
 
       expect(textLayers.length).toBeGreaterThanOrEqual(3);
       expect(shapeLayers.length).toBeGreaterThanOrEqual(2);

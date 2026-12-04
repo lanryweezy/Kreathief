@@ -1,13 +1,9 @@
 ﻿import { describe, it, expect } from 'vitest';
-import {
-  PLACEMENT_PRESETS,
-  getPlacementPreset,
-  getPresetsForZones,
-} from '../../services/mockupPlacementPresets';
+import { PLACEMENT_PRESETS, getPlacementPreset, getPresetsForZones } from '../../services/mockupPlacementPresets';
 
 describe('MockupPlacementPresets', () => {
-  it('should have 8 placement presets', () => {
-    expect(PLACEMENT_PRESETS).toHaveLength(8);
+  it('should have 11 placement presets', () => {
+    expect(PLACEMENT_PRESETS).toHaveLength(11);
   });
 
   it('should return a preset by ID', () => {

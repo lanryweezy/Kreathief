@@ -1,7 +1,19 @@
 import { describe, it, expect, vi } from 'vitest';
 import { creativeAgentDraft, generateProceduralDrafts } from '../../services/aiService';
-import { generateImageWithModel, generateProceduralArtwork } from '../../services/imageGenService';
+import { generateImageWithModel } from '../../services/imageGenService';
+import { aiModelsService } from '../../services/aiModelsService';
 import { enhancePromptWithArchetype, generateDesignTheme } from '../../services/geminiService';
+
+vi.mock('../../services/aiModelsService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../services/aiModelsService')>();
+  return {
+    ...actual,
+    aiModelsService: {
+      ...actual.aiModelsService,
+      generateImageFromEndpoint: vi.fn(),
+    },
+  };
+});
 
 vi.mock('../../services/geminiService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/geminiService')>();
@@ -40,43 +52,36 @@ describe('AI Robustness & Procedural Fallbacks', () => {
 
   it('should generate category-specific color palettes and copy in procedural drafts', () => {
     const coffeeDrafts = generateProceduralDrafts('Artisan Espresso Cafe', { width: 1080, height: 1080 });
-    expect(coffeeDrafts[0].layers.some((l: any) => l.text?.includes('ROAST') || l.text?.includes('Espresso') || l.name?.includes('Card'))).toBe(true);
+    expect(
+      coffeeDrafts[0].layers.some(
+        (l: any) => l.text?.includes('ROAST') || l.text?.includes('Espresso') || l.name?.includes('Card')
+      )
+    ).toBe(true);
 
     const techDrafts = generateProceduralDrafts('SaaS AI Platform', { width: 1080, height: 1080 });
-    expect(techDrafts[0].layers.some((l: any) => l.text?.includes('AI-POWERED') || l.text?.includes('Platform') || l.name?.includes('Card'))).toBe(true);
+    expect(
+      techDrafts[0].layers.some(
+        (l: any) => l.text?.includes('AI-POWERED') || l.text?.includes('Platform') || l.name?.includes('Card')
+      )
+    ).toBe(true);
   });
 
-  it('should generate high quality SVG procedural artwork when cloud image APIs fail', async () => {
-    const dataUrl = await generateImageWithModel('Cyberpunk neon city skyline at night', {
+  it('should fail over to fal-ai/flux/schnell when primary Fal model fails, and throw clearly if failover also fails', async () => {
+    vi.mocked(aiModelsService.generateImageFromEndpoint)
+      .mockRejectedValueOnce(new Error('Primary model timeout'))
+      .mockResolvedValueOnce('https://cdn.fal.ai/failover-render.png');
+
+    const failoverUrl = await generateImageWithModel('Cyberpunk neon city skyline at night', {
       aspectRatio: 'SQUARE' as any,
     });
+    expect(failoverUrl).toBe('https://cdn.fal.ai/failover-render.png');
 
-    expect(dataUrl).toBeTruthy();
-    expect(dataUrl.startsWith('data:image/svg+xml')).toBe(true);
-    expect(dataUrl).toContain('Cyberpunk');
-    expect(dataUrl).toContain('AI%20STUDIO');
-  });
-
-  it('should produce direct SVG data URL from generateProceduralArtwork with custom palette', () => {
-    const artwork = generateProceduralArtwork('Organic nature leaf background', {
-      styleReference: {
-        id: 'ref-1',
-        name: 'Nature',
-        image: 'data:image/png;base64,mock',
-        aspects: ['palette'],
-        extracted: {
-          style: 'Organic',
-          palette: ['#10B981', '#34D399', '#059669', '#064E3B'],
-          lighting: 'Natural',
-          mood: 'Calm',
-          composition: 'Minimal',
-        },
-      },
-    });
-
-    expect(artwork).toBeTruthy();
-    expect(artwork.startsWith('data:image/svg+xml')).toBe(true);
-    expect(artwork).toContain('%2310B981'); // Encoded #10B981
+    vi.mocked(aiModelsService.generateImageFromEndpoint).mockRejectedValue(new Error('All Fal endpoints down'));
+    await expect(
+      generateImageWithModel('Cyberpunk neon city skyline at night', {
+        aspectRatio: 'SQUARE' as any,
+      })
+    ).rejects.toThrow('Image generation failed on Fal.ai. Please retry.');
   });
 
   it('should perform archetype-specific local prompt enhancement', async () => {

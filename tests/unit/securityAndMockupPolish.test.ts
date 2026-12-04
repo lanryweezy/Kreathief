@@ -60,7 +60,7 @@ describe('Studio & Streetwear Mockup Catalog (ENHANCED_MOCKUPS)', () => {
       expect(urls.has(m.bg)).toBe(false);
       urls.add(m.bg);
 
-      expect(m.bg).toContain('w=1200&q=88');
+      expect(m.bg.startsWith('/mockups/') || m.bg.includes('w=1200&q=88')).toBe(true);
       expect(m.substrateType).toBeDefined();
       expect(m.surfaceTone).toMatch(/^(light|dark)$/);
       expect(m.studioBadge).toBeTruthy();

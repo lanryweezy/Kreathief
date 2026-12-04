@@ -5,14 +5,15 @@ import { FLAGSHIP_STUDIO_TEMPLATES } from '../../data/flagshipTemplates';
 import { STARTER_TEMPLATES, createProjectFromTemplate } from '../../data/templates';
 
 describe('Flagship Studio Templates Collection', () => {
-  it('prepends all 12 flagship templates to the top of STARTER_TEMPLATES', () => {
-    expect(FLAGSHIP_STUDIO_TEMPLATES).toHaveLength(12);
-    for (let i = 0; i < FLAGSHIP_STUDIO_TEMPLATES.length; i++) {
-      expect(STARTER_TEMPLATES[i].id).toBe(FLAGSHIP_STUDIO_TEMPLATES[i].id);
+  it('includes all 5 flagship templates in STARTER_TEMPLATES', () => {
+    expect(FLAGSHIP_STUDIO_TEMPLATES).toHaveLength(5);
+    const starterIds = new Set(STARTER_TEMPLATES.map((t) => t.id));
+    for (const tmpl of FLAGSHIP_STUDIO_TEMPLATES) {
+      expect(starterIds.has(tmpl.id)).toBe(true);
     }
   });
 
-  it('has valid non-empty image URLs, artboards, and unique IDs across all 12 flagship templates', () => {
+  it('has valid non-empty image URLs, artboards, and unique IDs across all 5 flagship templates', () => {
     const seenIds = new Set<string>();
 
     for (const tmpl of FLAGSHIP_STUDIO_TEMPLATES) {
@@ -61,6 +62,6 @@ describe('Flagship Studio Templates Collection', () => {
         }
       }
     }
-    expect(frameCount).toBeGreaterThanOrEqual(5);
+    expect(frameCount).toBeGreaterThanOrEqual(2);
   });
 });

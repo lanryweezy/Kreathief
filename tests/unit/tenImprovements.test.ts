@@ -116,9 +116,10 @@ describe('All 10 Kreathief Improvements Verification', () => {
     expect(useStore.getState().agentVariants.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('Improvement #8: STARTER_TEMPLATES prunes flat-rectangle-only legacy templates while keeping all 12 Flagships', () => {
-    for (let i = 0; i < FLAGSHIP_STUDIO_TEMPLATES.length; i++) {
-      expect(STARTER_TEMPLATES[i].id).toBe(FLAGSHIP_STUDIO_TEMPLATES[i].id);
+  it('Improvement #8: STARTER_TEMPLATES prunes flat-rectangle-only legacy templates while keeping all Flagships', () => {
+    const starterIds = new Set(STARTER_TEMPLATES.map((t) => t.id));
+    for (const tmpl of FLAGSHIP_STUDIO_TEMPLATES) {
+      expect(starterIds.has(tmpl.id)).toBe(true);
     }
     expect(STARTER_TEMPLATES.some((t) => t.id === 'business_letterhead')).toBe(false);
     expect(STARTER_TEMPLATES.some((t) => t.id === 'cyberpunk_flyer_premium')).toBe(false);

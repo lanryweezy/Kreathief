@@ -16,8 +16,8 @@ import {
 import { TEXT_EFFECT_STUDIO_CATEGORIES, getPresetsByCategory } from '../../services/textEffectPresets';
 
 describe('Kreathief Studio Asset Ecosystem (Premium Packs, Frames & 3D Vault)', () => {
-  it('provides 18 cohesive studio graphic packs with valid SVG and zero duplicate defs IDs', () => {
-    expect(PREMIUM_GRAPHIC_PACKS).toHaveLength(18);
+  it('provides 20 cohesive studio graphic packs with valid SVG and zero duplicate defs IDs', () => {
+    expect(PREMIUM_GRAPHIC_PACKS).toHaveLength(20);
 
     const seenPackIds = new Set<string>();
     const seenAssetIds = new Set<string>();

@@ -39,13 +39,27 @@ describe('Scalable Assets Service (Fluent 3D Vault, Iconify Packs & Editable Pro
   });
 
   it('provides curated Iconify open-source packs and valid SVG URLs', () => {
-    expect(ICONIFY_CURATED_PACKS).toHaveLength(8);
+    expect(ICONIFY_CURATED_PACKS).toHaveLength(12);
+    const multiColorPrefixes = new Set([
+      'fluent-color',
+      'flat-color-icons',
+      'circle-flags',
+      'flag',
+      'logos',
+      'noto',
+      'twemoji',
+      'openmoji',
+    ]);
     for (const pack of ICONIFY_CURATED_PACKS) {
       expect(pack.sampleIcons.length).toBeGreaterThanOrEqual(8);
       for (const icon of pack.sampleIcons) {
         const url = buildIconifySvgUrl(pack.prefix, icon, '#ffffff');
         expect(url).toContain(`https://api.iconify.design/${pack.prefix}/`);
-        expect(url).toContain('.svg?color=%23ffffff');
+        if (multiColorPrefixes.has(pack.prefix.toLowerCase())) {
+          expect(url.endsWith('.svg')).toBe(true);
+        } else {
+          expect(url).toContain('.svg?color=%23ffffff');
+        }
       }
     }
   });

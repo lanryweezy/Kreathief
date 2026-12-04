@@ -13,11 +13,9 @@ describe('Phase 1.3 capability-routed second vector path', () => {
     }
   });
 
-  it('recraft-vector and recraft-v3-svg are the native-SVG models', () => {
+  it('recraft-vector is the native-SVG model', () => {
     const svgModels = IMAGE_GEN_MODELS.filter((m) => m.capabilities.svg);
-    expect(svgModels.map((m) => m.id).sort()).toEqual(
-      ['recraft-v3-svg', 'recraft-v4-1-vector', 'recraft-vector'].sort()
-    );
+    expect(svgModels.map((m) => m.id)).toEqual(['recraft-vector']);
   });
 
   it('marks flat/graphic models as trace-promotable but NOT photographic ones', () => {

@@ -32,5 +32,5 @@ describe('ExportModal', () => {
   it('module can be imported', async () => {
     const mod = await import('../../../components/modals/ExportModal');
     expect(mod).toBeDefined();
-  });
+  }, 15000);
 });

@@ -107,7 +107,7 @@ function generateLayerTailwind(layer: Layer): string {
   ];
 
   if (layer.rotation) {
-    classes.push(`rotate-[${Math.round(layer.rotation)}deg]`);
+    classes.push('rotate-[' + Math.round(layer.rotation) + 'deg]');
   }
   if (layer.opacity !== undefined && layer.opacity < 1) {
     classes.push(`opacity-[${Number(layer.opacity.toFixed(2))}]`);

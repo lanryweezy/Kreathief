@@ -3,7 +3,7 @@ import { SmartSuggestion } from '../../hooks/useSmartInteraction';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
-import { Layer } from '../../types';
+import { Layer, NavTab, TextLayer } from '../../types';
 
 interface SmartSuggestionsProps {
   suggestions: SmartSuggestion[];
@@ -22,10 +22,25 @@ export const SmartSuggestions: React.FC<SmartSuggestionsProps> = ({
   layers,
   zoom,
 }) => {
-  const { updateLayer, saveToHistory } = useStore(
+  const {
+    updateLayer,
+    saveToHistory,
+    alignLayers,
+    distributeLayers,
+    groupSelected,
+    convertToComponent,
+    setActiveTab,
+    addToast,
+  } = useStore(
     useShallow((state) => ({
       updateLayer: state.updateLayer,
       saveToHistory: state.saveToHistory,
+      alignLayers: state.alignLayers,
+      distributeLayers: state.distributeLayers,
+      groupSelected: state.groupSelected,
+      convertToComponent: state.convertToComponent,
+      setActiveTab: state.setActiveTab,
+      addToast: state.addToast,
     }))
   );
 
@@ -114,8 +129,48 @@ export const SmartSuggestions: React.FC<SmartSuggestionsProps> = ({
   };
 
   const handleAction = (suggestion: SmartSuggestion) => {
-    if (suggestion.id === 'lock-ratio') {
-      selectedIds.forEach((id) => handleLockRatio(id));
+    switch (suggestion.id) {
+      case 'lock-ratio':
+        selectedIds.forEach((id) => handleLockRatio(id));
+        break;
+      case 'align':
+        alignLayers('center');
+        break;
+      case 'spacing':
+        distributeLayers('horizontal');
+        break;
+      case 'group':
+        groupSelected();
+        break;
+      case 'component':
+        if (selectedIds.length > 1) {
+          groupSelected();
+          const groupedId = useStore.getState().selectedLayerIds[0];
+          if (groupedId) {
+            convertToComponent(groupedId);
+          }
+        } else if (selectedIds[0]) {
+          convertToComponent(selectedIds[0]);
+        }
+        break;
+      case 'font-size': {
+        const textLayer = layers.find((l) => selectedIds.includes(l.id) && l.type === 'text') as TextLayer | undefined;
+        if (textLayer) {
+          saveToHistory();
+          updateLayer(textLayer.id, { fontSize: Math.round(textLayer.fontSize / 2) * 2 });
+        }
+        break;
+      }
+      case 'remove-bg':
+        setActiveTab(NavTab.MAGIC);
+        addToast?.('Opened AI Magic tools for background removal', 'info');
+        break;
+      case 'match-colors':
+        setActiveTab(NavTab.BRAND);
+        addToast?.('Opened Brand Kit to match colors', 'info');
+        break;
+      default:
+        break;
     }
     onApply(suggestion);
   };
