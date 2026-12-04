@@ -1,5 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { exportDesignToImage, exportToCanvas, exportToSVG, downloadBlob, cleanSvgMarkup } from './exportService';
+import { PDFDocument } from 'pdf-lib';
+
+vi.mock('../utils/authFetch', () => ({
+  authFetch: vi.fn(),
+}));
+
+import {
+  exportDesignToImage,
+  exportToCanvas,
+  exportToSVG,
+  exportToPrintPDF,
+  downloadBlob,
+  cleanSvgMarkup,
+} from './exportService';
+import { authFetch } from '../utils/authFetch';
 import { buildFilterString } from '../utils/layers/styleUtils';
 
 describe('exportDesignToImage', () => {
@@ -417,6 +431,184 @@ describe('exportToCanvas filter consistency', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+// Minimal valid 1x1 PNG and LittleCMS2 FOGRA39 1x1 4-channel CMYK JPEG fixtures
+const PNG_1X1_B64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVR4nGO4o2HzHwAFZAJAxVYroAAAAABJRU5ErkJggg==';
+const CMYK_JPG_1X1_B64 =
+  '/9j/7gAOQWRvYmUAZAAAAAAA/9sAQwABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB/8AAFAgAAQABBEMRAE0RAFkRAEsRAP/EABUAAQEAAAAAAAAAAAAAAAAAAAoJ/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAA4EQwBNAFkASwAAPwB/AK6H5sD/2Q==';
+
+function base64ToUint8Array(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function runPrintPdfWithCapturedBlob(fn: () => Promise<void>): Promise<Blob> {
+  const pngBytes = base64ToUint8Array(PNG_1X1_B64);
+  const fakeCtx: Record<string, unknown> = {
+    filter: 'none',
+    fillStyle: '#000000',
+    strokeStyle: '#000000',
+    globalAlpha: 1,
+    globalCompositeOperation: 'source-over',
+    lineWidth: 1,
+    save: vi.fn(),
+    restore: vi.fn(),
+    scale: vi.fn(),
+    translate: vi.fn(),
+    rotate: vi.fn(),
+    transform: vi.fn(),
+    setTransform: vi.fn(),
+    setLineDash: vi.fn(),
+    clearRect: vi.fn(),
+    drawImage: vi.fn(),
+    fillRect: vi.fn(),
+    strokeRect: vi.fn(),
+    beginPath: vi.fn(),
+    closePath: vi.fn(),
+    rect: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    arc: vi.fn(),
+    ellipse: vi.fn(),
+    bezierCurveTo: vi.fn(),
+    quadraticCurveTo: vi.fn(),
+    fill: vi.fn(),
+    stroke: vi.fn(),
+    clip: vi.fn(),
+    createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+    createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+  };
+  const fakeCanvas = {
+    width: 100,
+    height: 100,
+    getContext: () => fakeCtx,
+    toBlob: (cb: (b: Blob) => void) => cb(new Blob([pngBytes as unknown as BlobPart], { type: 'image/png' })),
+  } as unknown as HTMLCanvasElement;
+
+  const origCreateElement = document.createElement.bind(document);
+  const createElSpy = vi
+    .spyOn(document, 'createElement')
+    .mockImplementation(((tag: string) =>
+      tag === 'canvas' ? fakeCanvas : origCreateElement(tag)) as typeof document.createElement);
+
+  let capturedBlob: Blob | null = null;
+  const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation((obj: Blob | MediaSource) => {
+    if (obj instanceof Blob) {
+      capturedBlob = obj;
+    }
+    return 'blob:mock-print-pdf';
+  });
+
+  try {
+    await fn();
+    if (!capturedBlob) {
+      throw new Error('Expected exportToPrintPDF to pass a PDF Blob to URL.createObjectURL');
+    }
+    return capturedBlob;
+  } finally {
+    createUrlSpy.mockRestore();
+    createElSpy.mockRestore();
+  }
+}
+
+const TEST_PRINT_LAYERS = [
+  {
+    id: 'rect-print-1',
+    type: 'rectangle',
+    x: 0,
+    y: 0,
+    width: 50,
+    height: 50,
+    color: '#dc283c',
+    opacity: 1,
+    rotation: 0,
+  },
+];
+
+describe('exportToPrintPDF server CMYK separation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('calls /api/export-cmyk for FOGRA39 and embeds a DeviceCMYK JPEG into the PDF', async () => {
+    const cmykBytes = base64ToUint8Array(CMYK_JPG_1X1_B64);
+    vi.mocked(authFetch).mockResolvedValueOnce(
+      new Response(cmykBytes as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'X-CMYK-Profile': 'FOGRA39',
+          'X-CMYK-Engine': 'sharp-lcms2',
+        },
+      })
+    );
+
+    const pdfBlob = await runPrintPdfWithCapturedBlob(() =>
+      exportToPrintPDF(100, 100, TEST_PRINT_LAYERS, 'flyer-cmyk', {
+        colorProfile: 'FOGRA39',
+      })
+    );
+
+    expect(authFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = vi.mocked(authFetch).mock.calls[0];
+    expect(url).toBe('/api/export-cmyk');
+    const parsedBody = JSON.parse(String(init?.body));
+    expect(parsedBody.profile).toBe('FOGRA39');
+    expect(parsedBody.output).toBe('jpeg');
+    expect(parsedBody.imageDataUrl).toMatch(/^data:image\/png;base64,/);
+
+    expect(pdfBlob.type).toBe('application/pdf');
+    const pdfBytes = await pdfBlob.arrayBuffer();
+    const pdfText = Buffer.from(pdfBytes).toString('latin1');
+    expect(pdfText.startsWith('%PDF-')).toBe(true);
+    expect(pdfText).toContain('/DeviceCMYK');
+
+    const loadedDoc = await PDFDocument.load(pdfBytes);
+    expect(loadedDoc.getSubject()).toBe('ColorProfile:FOGRA39;Quality:print;Colorspace:DeviceCMYK;Engine:LittleCMS2');
+  });
+
+  it('falls back gracefully to RGB PNG embedding when /api/export-cmyk fails offline', async () => {
+    vi.mocked(authFetch).mockRejectedValueOnce(new Error('Network offline'));
+
+    const pdfBlob = await runPrintPdfWithCapturedBlob(() =>
+      exportToPrintPDF(100, 100, TEST_PRINT_LAYERS, 'flyer-offline', {
+        colorProfile: 'SWOP',
+      })
+    );
+
+    expect(authFetch).toHaveBeenCalledTimes(1);
+    expect(pdfBlob.type).toBe('application/pdf');
+    const pdfBytes = await pdfBlob.arrayBuffer();
+    const pdfText = Buffer.from(pdfBytes).toString('latin1');
+    expect(pdfText.startsWith('%PDF-')).toBe(true);
+    expect(pdfText).not.toContain('/DeviceCMYK');
+
+    const loadedDoc = await PDFDocument.load(pdfBytes);
+    expect(loadedDoc.getSubject()).toBe('ColorProfile:SWOP;Quality:print');
+  });
+
+  it('skips server CMYK separation when colorProfile is sRGB', async () => {
+    const pdfBlob = await runPrintPdfWithCapturedBlob(() =>
+      exportToPrintPDF(100, 100, TEST_PRINT_LAYERS, 'digital-srgb', {
+        colorProfile: 'sRGB',
+      })
+    );
+
+    expect(authFetch).not.toHaveBeenCalled();
+    expect(pdfBlob.type).toBe('application/pdf');
+    const pdfBytes = await pdfBlob.arrayBuffer();
+    const pdfText = Buffer.from(pdfBytes).toString('latin1');
+    expect(pdfText.startsWith('%PDF-')).toBe(true);
+
+    const loadedDoc = await PDFDocument.load(pdfBytes);
+    expect(loadedDoc.getSubject()).toBe('ColorProfile:sRGB;Quality:print');
   });
 });
 

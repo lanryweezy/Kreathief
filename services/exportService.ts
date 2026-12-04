@@ -17,9 +17,110 @@ import { buildFilterString } from '../utils/layers/styleUtils';
 import { buildVariableStrokeOutline, profileWidthFn } from '../utils/variableStroke';
 import { cleanPathData, type CleanOptions } from '../geometry/simplify';
 import { type ExportOptions, resolveExportNodeType } from './export/exportTypes';
+import { authFetch } from '../utils/authFetch';
 
 export type { ExportOptions };
 const resolveNodeType = resolveExportNodeType;
+
+const MAX_SERVER_CMYK_PNG_BYTES = 3_200_000;
+const SERVER_CMYK_TIMEOUT_MS = 25_000;
+
+function normalizeServerCmykProfile(colorProfile?: ColorProfile): 'FOGRA39' | 'SWOP' | 'GRACoL' | 'cmyk' | null {
+  if (!colorProfile) {
+    return null;
+  }
+  const normalized = colorProfile.trim().toLowerCase();
+  if (normalized === 'fogra39') {
+    return 'FOGRA39';
+  }
+  if (normalized === 'swop') {
+    return 'SWOP';
+  }
+  if (normalized === 'gracol') {
+    return 'GRACoL';
+  }
+  if (normalized === 'cmyk') {
+    return 'cmyk';
+  }
+  return null;
+}
+
+function uint8ArrayToBase64(bytes: Uint8Array): string {
+  const chunkSize = 8192;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary);
+}
+
+async function convertRasterToServerCmykJpeg(
+  pngBytes: Uint8Array,
+  colorProfile?: ColorProfile
+): Promise<{ jpegBytes: Uint8Array; profile: string } | null> {
+  const profile = normalizeServerCmykProfile(colorProfile);
+  if (!profile) {
+    return null;
+  }
+  if (pngBytes.byteLength === 0 || pngBytes.byteLength > MAX_SERVER_CMYK_PNG_BYTES) {
+    log.warn('Skipping server CMYK separation due to PNG payload size', {
+      byteLength: pngBytes.byteLength,
+      maxBytes: MAX_SERVER_CMYK_PNG_BYTES,
+      profile,
+    });
+    return null;
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), SERVER_CMYK_TIMEOUT_MS);
+
+  try {
+    const imageDataUrl = `data:image/png;base64,${uint8ArrayToBase64(pngBytes)}`;
+    const response = await authFetch('/api/export-cmyk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        imageDataUrl,
+        profile,
+        output: 'jpeg',
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      log.warn('Server CMYK separation returned non-OK status; falling back to RGB PNG', {
+        status: response.status,
+        profile,
+      });
+      return null;
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.toLowerCase().includes('image/jpeg')) {
+      log.warn('Server CMYK separation returned unexpected Content-Type; falling back to RGB PNG', {
+        contentType,
+        profile,
+      });
+      return null;
+    }
+
+    const arrayBuf = await response.arrayBuffer();
+    if (arrayBuf.byteLength === 0) {
+      return null;
+    }
+
+    return {
+      jpegBytes: new Uint8Array(arrayBuf),
+      profile: response.headers.get('X-CMYK-Profile') || profile,
+    };
+  } catch (err) {
+    log.warn('Server CMYK separation failed; falling back to RGB PNG', { err, profile });
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 
 function parseCssGradientToFill(colorStr: string | undefined): GradientFill | null {
   if (!colorStr || typeof colorStr !== 'string') {
@@ -2338,12 +2439,16 @@ export async function exportToPrintPDF(
   }
 
   if (rasterBytes) {
-    const pngImage = await pdfDoc.embedPng(rasterBytes);
+    const cmykResult = await convertRasterToServerCmykJpeg(rasterBytes, extOpts.colorProfile);
+    if (cmykResult) {
+      pdfDoc.setSubject(`ColorProfile:${cmykResult.profile};Quality:print;Colorspace:DeviceCMYK;Engine:LittleCMS2`);
+    }
+    const embeddedImage = cmykResult ? await pdfDoc.embedJpg(cmykResult.jpegBytes) : await pdfDoc.embedPng(rasterBytes);
     const drawW = width + bleedPt * 2;
     const drawH = height + bleedPt * 2;
     const drawX = offsetPt - bleedPt;
     const drawTopY = offsetPt - bleedPt;
-    page.drawImage(pngImage, {
+    page.drawImage(embeddedImage, {
       x: drawX,
       y: pageH - drawTopY - drawH,
       width: drawW,

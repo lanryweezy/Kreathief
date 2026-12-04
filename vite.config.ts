@@ -184,6 +184,8 @@ export default defineConfig(({ mode }) => {
             '**/styles/**',
             '**/fonts/**',
             '**/temp_fonts/**',
+            '**/icc/**',
+            '**/*.icc',
             '**/*.wasm',
             '**/ort*',
           ],

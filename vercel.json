@@ -4,13 +4,18 @@
   "devCommand": "npm run dev",
   "installCommand": "pnpm install --frozen-lockfile",
   "outputDirectory": "dist",
+  "functions": {
+    "api/export-cmyk.ts": {
+      "includeFiles": "public/icc/*.icc"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },
     {
-      "source": "/((?!api/|assets/|images/|fonts/|styles/|cursors/|.*\\.[\\w]+$).*)",
+      "source": "/((?!api/|assets/|images/|fonts/|styles/|cursors/|icc/|.*\\.[\\w]+$).*)",
       "destination": "/index.html"
     }
   ],
@@ -25,7 +30,7 @@
       ]
     },
     {
-      "source": "/(images|fonts|styles|cursors|downloads_graphics)/(.*)",
+      "source": "/(images|fonts|styles|cursors|downloads_graphics|icc)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
