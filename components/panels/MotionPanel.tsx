@@ -2,6 +2,7 @@ import React from 'react';
 import { AnimationSettings } from '../../types';
 import { Icons } from '../../constants';
 import { PanelHeader } from './PanelHeader';
+import { log } from '../../utils/log';
 
 const ANIMATION_TYPES = [
   { type: 'none', label: 'None', icon: Icons.Slash || Icons.X },
@@ -141,8 +142,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
   const [selectedMotionPreset, setSelectedMotionPreset] = React.useState<string>('orbit');
   const audioInputRef = React.useRef<HTMLInputElement>(null);
   const selectedLayerId = selectedLayerIds[selectedLayerIds.length - 1] || null;
-  // ⚡ Bolt Optimization: Use an imperative loop instead of `artboards.flatMap(a => a.layers).find(...)`
-  // to avoid O(N) array allocation and allow for early termination when finding the selected layer.
+  // Imperative loop avoids flatMap intermediate allocations and terminates early on match
   let selectedLayer = null;
   if (selectedLayerId) {
     for (let i = 0; i < artboards.length; i++) {
@@ -166,9 +166,12 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
   );
 
   const applyBeatSyncToArtboard = () => {
-    if (!activeArtboard) {
+    if (!activeArtboard || activeArtboard.layers.length === 0) {
       return;
     }
+    const st = useStore.getState();
+    st.saveToHistory?.();
+
     const layers = activeArtboard.layers;
     const delays = generateBeatSyncedDelays(layers.length, bpm, subdivision);
 
@@ -189,6 +192,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
         },
       });
     });
+    st.addToast?.(`Synced ${layers.length} layer${layers.length === 1 ? '' : 's'} to ${bpm} BPM`, 'success');
   };
 
   const handleAudioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -202,10 +206,13 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
       const buffer = await file.arrayBuffer();
       const result = await analyzeAudioBeatSync(buffer);
       setBpm(result.bpm);
-    } catch {
-      // Audio analysis error fallback
+      useStore.getState().addToast?.(`Detected ${result.bpm} BPM from "${file.name}"`, 'success');
+    } catch (err) {
+      log.warn('[MotionPanel] Audio beat analysis failed', err);
+      useStore.getState().addToast?.('Could not analyze audio file. Please upload a valid MP3 or WAV track.', 'error');
     } finally {
       setIsAnalyzingAudio(false);
+      e.target.value = '';
     }
   };
 
@@ -577,9 +584,20 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
     } as AnimationSettings);
 
   const updateAnim = (changes: Partial<AnimationSettings>) => {
+    useStore.getState().saveToHistory?.();
     const newAnim = { ...anim, ...changes };
     onUpdateLayer(selectedLayer.id, { animation: newAnim });
     onPreviewMotion?.(newAnim);
+  };
+
+  const beginAnimSliderBatch = () => {
+    useStore.getState().beginBatch?.();
+  };
+
+  const endAnimSliderBatch = () => {
+    if ((useStore.getState().__batchDepth || 0) > 0) {
+      useStore.getState().endBatch?.();
+    }
   };
 
   return (
@@ -675,6 +693,9 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                   max="10"
                   step="0.1"
                   value={anim.duration}
+                  onPointerDown={beginAnimSliderBatch}
+                  onPointerUp={endAnimSliderBatch}
+                  onBlur={endAnimSliderBatch}
                   onChange={(e) => updateAnim({ duration: parseFloat(e.target.value) })}
                   className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-brand-600"
                 />
@@ -692,6 +713,9 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                   max="5"
                   step="0.1"
                   value={anim.delay}
+                  onPointerDown={beginAnimSliderBatch}
+                  onPointerUp={endAnimSliderBatch}
+                  onBlur={endAnimSliderBatch}
                   onChange={(e) => updateAnim({ delay: parseFloat(e.target.value) })}
                   className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-brand-600"
                 />

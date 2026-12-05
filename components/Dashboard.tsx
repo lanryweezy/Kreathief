@@ -22,7 +22,6 @@ import { NodeGraph } from './nodes/NodeGraph';
 import { importPdfAsArtboards } from '../utils/pdfImport';
 import { StaticLayerRenderer } from './StaticLayerRenderer';
 import { TemplatePreview } from './TemplatePreview';
-import { StyleChip } from './panels/StylePicker';
 import type { DesignStyleEntry } from '../services/designStyleDatabase';
 
 const StylePicker = lazy(() => import('./panels/StylePicker').then((m) => ({ default: m.StylePicker })));
@@ -555,7 +554,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
   ]);
 
   useEffect(() => {
-    loadAllProjects().then(() => setIsLoading(false));
+    let active = true;
+    Promise.resolve(loadAllProjects())
+      .catch((err) => {
+        log.error('[Dashboard] Failed to load projects', err);
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, [loadAllProjects]);
 
   const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; projectId: string | null }>({
@@ -1531,9 +1542,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
               </div>
               {activeLibraryTab === 'recent' && (
                 <>
-                  {projects.length > 0 ? (
+                  {filteredProjects.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
-                      {projects.map((project) => (
+                      {filteredProjects.map((project) => (
                         <motion.div
                           layout
                           key={project.id}
@@ -1688,6 +1699,23 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                         </motion.div>
                       ))}
                     </div>
+                  ) : !isLoading && projects.length > 0 ? (
+                    <EmptyState
+                      icon={Icons.Search}
+                      title="No matching projects"
+                      description={
+                        searchQuery.trim()
+                          ? `No projects match "${searchQuery.trim()}".`
+                          : 'No favorite projects found in this filter.'
+                      }
+                      action={{
+                        label: 'Clear filters',
+                        onClick: () => {
+                          setSearchQuery('');
+                          setShowFavoritesOnly(false);
+                        },
+                      }}
+                    />
                   ) : !isLoading ? (
                     <EmptyState
                       icon={Icons.Sparkles}

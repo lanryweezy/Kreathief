@@ -941,6 +941,30 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
     }));
   },
 
+  clearLayers: () => {
+    const currentState = get();
+    const activeBoard = currentState.artboards.find((a: Artboard) => a.id === currentState.activeArtboardId);
+    if (!activeBoard || activeBoard.layers.length === 0) {
+      return;
+    }
+
+    const remainingLayers = activeBoard.layers.filter((l: Layer) =>
+      isLayerSoftLockedByOther(currentState.layerLocks, l.id, currentState.user?.id)
+    );
+    if (remainingLayers.length === activeBoard.layers.length) {
+      return;
+    }
+
+    get().saveToHistory?.();
+    const remainingIds = new Set(remainingLayers.map((l: Layer) => l.id));
+    set((state) => ({
+      artboards: state.artboards.map((a: Artboard) =>
+        a.id === state.activeArtboardId ? { ...a, layers: remainingLayers } : a
+      ),
+      selectedLayerIds: state.selectedLayerIds.filter((sid: string) => remainingIds.has(sid)),
+    }));
+  },
+
   duplicateLayer: (id) => {
     get().saveToHistory?.();
     let newLayerId = '';

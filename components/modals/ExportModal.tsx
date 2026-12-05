@@ -96,7 +96,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const [dpi, setDpi] = useState<number>(150);
   const [exportProgress, setExportProgress] = useState(0);
   const [showDevMode, setShowDevMode] = useState(false);
-  // 🌸 Bloom: Ensure default export filenames strictly adhere to safe character limits and fallback gracefully
+  // Ensure default export filenames strictly adhere to safe character limits and fallback gracefully
   const sanitizeFilename = (name: string) =>
     name
       .replace(/[^a-zA-Z0-9_\-\s+#&]/g, '')
@@ -114,14 +114,21 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const [filenameFeedback, setFilenameFeedback] = useState<string>('');
 
   // CMYK Print export options
+  const isProUser = Boolean(user && String(user.plan || 'free').toLowerCase() !== 'free');
   const [isPrintMode, setIsPrintMode] = useState(false);
   const [colorProfile, setColorProfile] = useState<ColorProfile>(
     () => (colorManagement.getActiveProfileName() as ColorProfile) || 'FOGRA39'
   );
   const [bleed, setBleed] = useState<number>(9); // 1/8 inch default
   const [cropMarks, setCropMarks] = useState(true);
-  const [autoUpscale, setAutoUpscale] = useState(true); // Pro: silently upscale low-DPI images
+  const [autoUpscale, setAutoUpscale] = useState<boolean>(() => isProUser);
   const [iccStatus, setIccStatus] = useState(() => colorManagement.getStatus());
+
+  useEffect(() => {
+    if (!isProUser && autoUpscale) {
+      setAutoUpscale(false);
+    }
+  }, [isProUser, autoUpscale]);
 
   useEffect(() => {
     const unsubscribe = colorManagement.subscribe(() => {
@@ -153,18 +160,58 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const cancelExportRef = useRef(false);
   const [canCancel, setCanCancel] = useState(false);
 
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    onCloseRef.current = onClose;
   }, [onClose]);
 
+  // Focus trapping, initial focus, focus restoration & ESC key
   useEffect(() => {
-    modalRef.current?.focus();
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const focusableSelector =
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    const focusTimer = requestAnimationFrame(() => {
+      if (modalRef.current && modalRef.current.contains(document.activeElement)) {
+        return;
+      }
+      modalRef.current?.focus();
+    });
+
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key === 'Tab' && modalRef.current) {
+        const focusable = modalRef.current.querySelectorAll(focusableSelector);
+        if (!focusable || focusable.length === 0) {
+          return;
+        }
+        const first = focusable[0] as HTMLElement;
+        const last = focusable[focusable.length - 1] as HTMLElement;
+        if (e.shiftKey) {
+          if (document.activeElement === first || !modalRef.current.contains(document.activeElement)) {
+            last.focus();
+            e.preventDefault();
+          }
+        } else if (document.activeElement === last || !modalRef.current.contains(document.activeElement)) {
+          first.focus();
+          e.preventDefault();
+        }
+      }
+    };
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handler);
+
+    return () => {
+      cancelAnimationFrame(focusTimer);
+      window.removeEventListener('keydown', handler);
+      document.body.style.overflow = prevOverflow;
+      previousFocus?.focus?.();
+    };
   }, []);
 
   const hasTrackedOpenRef = useRef(false);
@@ -274,6 +321,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       bytes = Math.max(8000, layerCount * 850 + (isPrintMode ? 250000 : 0));
     } else if (format === 'psd') {
       bytes = pixels * Math.max(1, layerCount) * 2.8;
+    } else if (format === 'mp4' || format === 'webm') {
+      const resFactor = Math.max(0.4, Math.min(3, pixels / (1080 * 1080)));
+      const fpsFactor = videoFps >= 60 ? 1.45 : 1;
+      const codecFactor = format === 'webm' ? 0.85 : 1;
+      const bitsPerSecond = 6_000_000 * resFactor * fpsFactor * codecFactor;
+      bytes = (bitsPerSecond / 8) * Math.max(1, videoDuration);
     }
 
     if (batchMode && selectedArtboardIds.length > 0) {
@@ -300,6 +353,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     isPrintMode,
     batchMode,
     selectedArtboardIds,
+    videoDuration,
+    videoFps,
   ]);
 
   const handleSnapAllToSafe = useCallback(() => {
@@ -388,7 +443,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
 
       setExportStage('Rendering design...');
 
-      // 🌸 Bloom: Handle empty filename edge case by providing a safe fallback instead of failing
+      // Handle empty filename edge case by providing a safe fallback instead of failing
       const safeCustomFilename = filename.trim() || 'design';
 
       if (format === 'mp4' || format === 'webm') {
@@ -422,7 +477,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
           bleed,
           cropMarks,
           targetDPI: Math.round(dpi * exportScale),
-          isPro: autoUpscale,
+          isPro: isProUser && autoUpscale,
           onResult: (res: PrintPDFExportResult) => {
             printResult = res;
           },
@@ -537,7 +592,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 bleed,
                 cropMarks,
                 targetDPI: dpi,
-                isPro: autoUpscale,
+                isPro: isProUser && autoUpscale,
                 onResult: (res) => {
                   if (res.colorSpace === 'DeviceCMYK') {
                     cmykSuccessCount++;
@@ -640,8 +695,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       const safeCustomFilename = filename.trim() || 'design';
       const activeArtboard = artboards.find((a) => a.id === activeArtboardId);
 
-      // ⚡ Bolt Optimization: Replace O(N*M) double-array traversal (.filter().includes())
-      // with a single-pass Set lookup to prevent UI freezes on large selections
+      // Use a single-pass Set lookup to avoid O(N*M) filtering on large selections
       const idSetLayers = new Set(selectedLayerIds);
       const selectedLayers = activeArtboard?.layers.filter((l) => idSetLayers.has(l.id)) || [];
 
@@ -707,7 +761,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   };
 
   const handleBatchExport = async () => {
-    // ⚡ Bolt Optimization: Replace O(N*M) double-array traversal (.filter().includes())
+    // Single-pass Set lookup for selected artboards
     const idSetArtboards = new Set(selectedArtboardIds);
     const selected = artboards.filter((ab) => idSetArtboards.has(ab.id));
 
@@ -1341,9 +1395,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       </p>
                     </div>
                     <Toggle
-                      checked={autoUpscale}
+                      checked={isProUser && autoUpscale}
                       onChange={(checked) => {
-                        if (!user || user.plan === 'free') {
+                        if (checked && !isProUser) {
                           addToast('AI Auto-Upscale is a Pro feature.', 'warning');
                           return;
                         }
@@ -1638,14 +1692,36 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   data-testid="native-share-export-btn"
                   disabled={isExporting || isCopying}
                   onClick={async () => {
-                    const blob = onGetPngBlob ? await onGetPngBlob() : null;
+                    const shareFormat = format as 'png' | 'jpeg' | 'webp';
+                    const ext = shareFormat === 'jpeg' ? 'jpg' : shareFormat;
+                    let blob: Blob | null = null;
+                    if (shareFormat === 'png' && onGetPngBlob) {
+                      blob = await onGetPngBlob();
+                    } else {
+                      const preset = presets.find((p) => p.id === activePreset);
+                      const dpiScale = dpi / 72;
+                      const scale = exportScale * dpiScale;
+                      const shareW = Math.round((preset?.width || currentSize.width || 1080) * scale);
+                      const shareH = Math.round((preset?.height || currentSize.height || 1080) * scale);
+                      blob = await exportDesignToImage(activeArtboard?.layers || [], {
+                        width: shareW,
+                        height: shareH,
+                        format: shareFormat,
+                        quality,
+                        background: !(transparentBg && shareFormat === 'png'),
+                        backgroundColor: activeArtboard?.backgroundColor || canvasBackgroundColor || '#ffffff',
+                        artboardId: activeArtboard?.id,
+                        baseWidth: activeArtboard?.width || currentSize.width,
+                        baseHeight: activeArtboard?.height || currentSize.height,
+                      });
+                    }
                     if (!blob) {
                       addToast('Could not prepare image for sharing.', 'error');
                       return;
                     }
                     const res = await shareOrDownloadBlob(
                       blob,
-                      `${filename || 'design'}.png`,
+                      `${filename.trim() || 'design'}.${ext}`,
                       projectTitle || 'Kreathief Design'
                     );
                     if (res.shared) {

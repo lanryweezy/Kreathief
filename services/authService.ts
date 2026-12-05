@@ -125,6 +125,7 @@ export class AuthService {
       email: 'guest@kreathief.app',
       name,
       plan: 'free',
+      isGuest: true,
       avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=guest',
     };
     localStorage.setItem('kreathief_guest_session', JSON.stringify(guestUser));

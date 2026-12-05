@@ -66,6 +66,8 @@ export interface LayerSlice {
 
   deleteSelected: () => void;
 
+  clearLayers: () => void;
+
   duplicateLayer: (id: string) => void;
 
   toggleLockSelected: () => void;

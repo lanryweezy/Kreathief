@@ -82,10 +82,27 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
   const [activeMockupId, setActiveMockupId] = useState<string>('boxy_tee_front');
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [generatedPreview, setGeneratedPreview] = useState<string | null>(null);
+  const previewBlobUrlRef = useRef<string | null>(null);
   const previousBlobUrlRef = useRef<string | null>(null);
 
+  const updatePreviewImage = useCallback((url: string | null) => {
+    if (
+      previewBlobUrlRef.current &&
+      previewBlobUrlRef.current !== url &&
+      previewBlobUrlRef.current.startsWith('blob:')
+    ) {
+      URL.revokeObjectURL(previewBlobUrlRef.current);
+    }
+    previewBlobUrlRef.current = url;
+    setPreviewImage(url);
+  }, []);
+
   const updateGeneratedPreview = useCallback((url: string | null) => {
-    if (previousBlobUrlRef.current && previousBlobUrlRef.current.startsWith('blob:')) {
+    if (
+      previousBlobUrlRef.current &&
+      previousBlobUrlRef.current !== url &&
+      previousBlobUrlRef.current.startsWith('blob:')
+    ) {
       URL.revokeObjectURL(previousBlobUrlRef.current);
     }
     previousBlobUrlRef.current = url;
@@ -101,6 +118,14 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
       if (workerRef.current) {
         workerRef.current.terminate();
         workerRef.current = null;
+      }
+      if (previousBlobUrlRef.current && previousBlobUrlRef.current.startsWith('blob:')) {
+        URL.revokeObjectURL(previousBlobUrlRef.current);
+        previousBlobUrlRef.current = null;
+      }
+      if (previewBlobUrlRef.current && previewBlobUrlRef.current.startsWith('blob:')) {
+        URL.revokeObjectURL(previewBlobUrlRef.current);
+        previewBlobUrlRef.current = null;
       }
       imageCacheRef.current.clear();
     };
@@ -651,8 +676,12 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
   const captureDesign = async () => {
     try {
       const url = await onExportForMockup();
-      if (isMountedRef.current && url) {
-        setPreviewImage(url);
+      if (url) {
+        if (isMountedRef.current) {
+          updatePreviewImage(url);
+        } else if (url.startsWith('blob:')) {
+          URL.revokeObjectURL(url);
+        }
       }
       return url;
     } catch (e) {
@@ -667,7 +696,6 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     }, 500);
     return () => {
       clearTimeout(timer);
-      stopLive();
     };
   }, [artboards, canvasBackgroundColor]);
 

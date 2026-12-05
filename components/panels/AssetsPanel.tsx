@@ -1,8 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Icons } from '../../constants';
-import * as unsplashService from '../../services/unsplashService';
-import * as freepikService from '../../services/freepikService';
-import { iconScoutService } from '../../services/iconScoutService';
 import { searchAllProviders } from '../../services/assetSearch';
 import { useStore } from '../../store/useStore';
 import { generateLayerId } from '../../utils/layers/layerUtils';
@@ -55,8 +52,12 @@ export const AssetsPanel: React.FC<AssetsPanelProps> = ({ provider }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [activeSource, setActiveSource] = useState<string>(provider || 'unsplash');
-  const searchTimeoutRef = useRef<any>(null);
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchRequestIdRef = useRef<number>(0);
+  const queryRef = useRef<string>('');
   const tabCacheRef = useRef<Record<string, { photos: PhotoItem[]; query: string }>>({});
+
+  queryRef.current = query;
 
   useEffect(() => {
     if (provider) {
@@ -64,82 +65,107 @@ export const AssetsPanel: React.FC<AssetsPanelProps> = ({ provider }) => {
     }
   }, [provider]);
 
+  useEffect(() => {
+    return () => {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+      }
+      searchRequestIdRef.current += 1;
+    };
+  }, []);
+
+  const handleSearch = useCallback(
+    async (searchQuery: string, sourceOverride?: string) => {
+      const source = sourceOverride || activeSource;
+      const q = searchQuery.trim() || 'abstract';
+      const cached = tabCacheRef.current[source];
+      if (cached && cached.query === q && cached.photos.length > 0) {
+        searchRequestIdRef.current += 1;
+        setPhotos(cached.photos);
+        setHasSearched(true);
+        setIsLoading(false);
+        return;
+      }
+      const requestId = ++searchRequestIdRef.current;
+      setIsLoading(true);
+      setHasSearched(true);
+      try {
+        const results = (await searchAllProviders(q, source)) || [];
+        if (requestId !== searchRequestIdRef.current) {
+          return;
+        }
+
+        const combined: PhotoItem[] = results
+          .filter((p) => p && (p.url || p.thumbnail))
+          .map((p, idx) => ({
+            id: p.id || `asset-${source}-${idx}`,
+            url: p.url || p.thumbnail,
+            thumbnail: p.thumbnail || p.url,
+            alt: p.alt || 'Stock photo',
+            author: p.author || 'Creator',
+            authorLink: p.authorUrl,
+            source: p.provider || source || 'stock',
+          }));
+
+        let finalPhotos = combined;
+        if (source === 'all' && combined.length > 0) {
+          const groups: Record<string, PhotoItem[]> = {};
+          combined.forEach((p) => {
+            const src = p.source || 'stock';
+            if (!groups[src]) {
+              groups[src] = [];
+            }
+            groups[src].push(p);
+          });
+          // Single-pass max length calculation to avoid intermediate array allocations
+          let maxLen = 0;
+          for (const g of Object.values(groups)) {
+            if (g.length > maxLen) {
+              maxLen = g.length;
+            }
+          }
+          const interleaved: PhotoItem[] = [];
+          for (let i = 0; i < maxLen; i++) {
+            for (const srcKey of Object.keys(groups)) {
+              if (i < groups[srcKey].length) {
+                interleaved.push(groups[srcKey][i]);
+              }
+            }
+          }
+          finalPhotos = interleaved;
+        }
+        setPhotos(finalPhotos);
+        tabCacheRef.current[source] = { photos: finalPhotos, query: q };
+      } catch (e) {
+        if (requestId === searchRequestIdRef.current) {
+          log.error('[AssetsPanel] Search error', e);
+        }
+      } finally {
+        if (requestId === searchRequestIdRef.current) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [activeSource]
+  );
+
   const handleQueryChange = (val: string) => {
     setQuery(val);
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
     searchTimeoutRef.current = setTimeout(() => {
-      handleSearch(val);
+      void handleSearch(val);
     }, 500);
   };
 
   useEffect(() => {
-    handleSearch('abstract');
-  }, [activeSource]);
-
-  const handleSearch = async (searchQuery: string) => {
-    const q = searchQuery || 'trending';
-    const cached = tabCacheRef.current[activeSource];
-    if (cached && cached.query === q && cached.photos.length > 0) {
-      setPhotos(cached.photos);
-      return;
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+      searchTimeoutRef.current = null;
     }
-    setIsLoading(true);
-    setHasSearched(true);
-    try {
-      const results = (await searchAllProviders(q, activeSource)) || [];
-
-      const combined: PhotoItem[] = results
-        .filter((p) => p && (p.url || p.thumbnail))
-        .map((p, idx) => ({
-          id: p.id || `asset-${activeSource}-${idx}`,
-          url: p.url || p.thumbnail,
-          thumbnail: p.thumbnail || p.url,
-          alt: p.alt || 'Stock photo',
-          author: p.author || 'Creator',
-          authorLink: p.authorUrl,
-          source: p.provider || activeSource || 'stock',
-        }));
-
-      let finalPhotos = combined;
-      if (activeSource === 'all' && combined.length > 0) {
-        const groups: Record<string, PhotoItem[]> = {};
-        combined.forEach((p) => {
-          const src = p.source || 'stock';
-          if (!groups[src]) {
-            groups[src] = [];
-          }
-          groups[src].push(p);
-        });
-        // ⚡ Bolt Optimization: Replace O(N) chained map + spread Math.max(...Object.values(groups).map((g) => g.length))
-        // with a single loop to avoid multiple intermediate array allocations and prevent call-stack overflows.
-        let maxLen = 0;
-        for (const g of Object.values(groups)) {
-          if (g.length > maxLen) {
-            maxLen = g.length;
-          }
-        }
-        const interleaved: PhotoItem[] = [];
-        for (let i = 0; i < maxLen; i++) {
-          for (const source of Object.keys(groups)) {
-            if (i < groups[source].length) {
-              interleaved.push(groups[source][i]);
-            }
-          }
-        }
-        finalPhotos = interleaved;
-      }
-      // Always publish results — previously only the 'all' source ever called
-      // setPhotos, so single-provider searches (e.g. Unsplash) never rendered.
-      setPhotos(finalPhotos);
-      tabCacheRef.current[activeSource] = { photos: finalPhotos, query: q };
-    } catch (e) {
-      log.error('[AssetsPanel] Search error', e);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    void handleSearch(queryRef.current || 'abstract', activeSource);
+  }, [activeSource, handleSearch]);
 
   const sourceColors: Record<string, string> = {
     iconscout: 'bg-blue-500/30 text-blue-300',

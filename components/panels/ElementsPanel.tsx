@@ -208,6 +208,7 @@ export const ElementsPanel = () => {
   const [, setRecentNames] = useState<string[]>(getRecentShapes);
 
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const searchRequestIdRef = useRef<number>(0);
 
   // Load initial trending items for carousels without firing unconfigured third-party proxy calls on mount
   useEffect(() => {
@@ -222,6 +223,45 @@ export const ElementsPanel = () => {
         assetType: '3d',
       }))
     );
+
+    setTrendingStickers(
+      stickerService
+        .getCuratedStickers()
+        .slice(0, 12)
+        .map((st) => ({
+          id: st.id,
+          name: st.name,
+          thumbnailUrl: st.thumbnail || st.url,
+          url: st.url,
+          source: st.source,
+          assetType: 'gif' as const,
+          width: st.width,
+          height: st.height,
+        }))
+    );
+
+    const curatedIllustrations: RemoteAsset[] = [];
+    for (const pack of PREMIUM_GRAPHIC_PACKS) {
+      for (const item of pack.items) {
+        if (curatedIllustrations.length >= 12) {
+          break;
+        }
+        const svgDataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(item.svgData)}`;
+        curatedIllustrations.push({
+          id: `trending-ill-${item.id}`,
+          name: item.name,
+          thumbnailUrl: svgDataUri,
+          url: svgDataUri,
+          svgData: item.svgData,
+          source: pack.title,
+          assetType: 'svg',
+        });
+      }
+      if (curatedIllustrations.length >= 12) {
+        break;
+      }
+    }
+    setTrendingIllustrations(curatedIllustrations);
 
     const fetchTrendingCarousels = async () => {
       try {
@@ -253,6 +293,10 @@ export const ElementsPanel = () => {
     fetchTrendingCarousels();
     return () => {
       isMounted = false;
+      searchRequestIdRef.current += 1;
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+      }
     };
   }, []);
 
@@ -342,6 +386,8 @@ export const ElementsPanel = () => {
   };
 
   const executeSearch = useCallback(async (query: string, filterCategory: FilterCategory) => {
+    const requestId = ++searchRequestIdRef.current;
+
     if (!query.trim() && filterCategory === 'all') {
       setSearchResults([]);
       setHasSearched(false);
@@ -514,6 +560,10 @@ export const ElementsPanel = () => {
       }
 
       const settled = await Promise.allSettled(promises);
+      if (requestId !== searchRequestIdRef.current) {
+        return;
+      }
+
       settled.forEach((res) => {
         if (res.status === 'fulfilled' && Array.isArray(res.value)) {
           results.push(...res.value);
@@ -526,16 +576,26 @@ export const ElementsPanel = () => {
           q,
           filterCategory === '3d' ? '3d' : 'illustration'
         );
+        if (requestId !== searchRequestIdRef.current) {
+          return;
+        }
         if (aiAsset) {
           results.push(aiAsset);
         }
       }
 
+      if (requestId !== searchRequestIdRef.current) {
+        return;
+      }
       setSearchResults(results);
     } catch (e) {
-      log.error('[ElementsPanel] Search error', e);
+      if (requestId === searchRequestIdRef.current) {
+        log.error('[ElementsPanel] Search error', e);
+      }
     } finally {
-      setIsSearching(false);
+      if (requestId === searchRequestIdRef.current) {
+        setIsSearching(false);
+      }
     }
   }, []);
 

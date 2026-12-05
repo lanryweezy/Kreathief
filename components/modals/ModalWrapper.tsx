@@ -22,8 +22,15 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
   ariaLabel,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   // Focus Trapping, initial focus, focus restoration & ESC key
+  // Depend only on [isOpen] so inline onClose callbacks never re-run the effect
+  // and steal focus back to the first focusable element while typing.
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -33,8 +40,11 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
     const focusableSelector =
       'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-    // Move focus into dialog on open
+    // Move focus into dialog on open (preferring autoFocus targets when present)
     const focusTimer = requestAnimationFrame(() => {
+      if (modalRef.current && modalRef.current.contains(document.activeElement)) {
+        return;
+      }
       const focusable = modalRef.current?.querySelectorAll(focusableSelector);
       if (focusable && focusable.length > 0) {
         (focusable[0] as HTMLElement).focus();
@@ -45,7 +55,7 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
       }
 
       if (e.key === 'Tab') {
@@ -58,12 +68,12 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
         const last = focusable[focusable.length - 1] as HTMLElement;
 
         if (e.shiftKey) {
-          if (document.activeElement === first) {
+          if (document.activeElement === first || !modalRef.current?.contains(document.activeElement)) {
             last.focus();
             e.preventDefault();
           }
         } else {
-          if (document.activeElement === last) {
+          if (document.activeElement === last || !modalRef.current?.contains(document.activeElement)) {
             first.focus();
             e.preventDefault();
           }
@@ -81,7 +91,7 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
       document.body.style.overflow = prevOverflow;
       previousFocus?.focus?.();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   return (
     <AnimatePresence>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { TextLayer, ShapeLayer, ImageLayer, Layer, Artboard } from '../../types';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
@@ -27,6 +27,10 @@ interface LayerItemProps {
   onToggleSettings?: () => void;
 }
 
+const LAYER_ROW_HEIGHT = 57;
+const VIRTUALIZE_THRESHOLD = 30;
+const OVERSCAN_ROWS = 6;
+
 const areLayerPropsEqual = (prev: LayerItemProps, next: LayerItemProps) => {
   return (
     prev.isSelected === next.isSelected &&
@@ -34,6 +38,14 @@ const areLayerPropsEqual = (prev: LayerItemProps, next: LayerItemProps) => {
     prev.layer === next.layer &&
     prev.index === next.index &&
     prev.isExpandedSettings === next.isExpandedSettings &&
+    prev.tabIndex === next.tabIndex &&
+    prev.onDrop === next.onDrop &&
+    prev.onKeyDown === next.onKeyDown &&
+    prev.onSelect === next.onSelect &&
+    prev.onSelectMultiple === next.onSelectMultiple &&
+    prev.onUpdate === next.onUpdate &&
+    prev.onDelete === next.onDelete &&
+    prev.onToggleSettings === next.onToggleSettings &&
     prev.style === next.style
   );
 };
@@ -52,6 +64,7 @@ const LayerItem = React.memo(
   ({
     layer,
     isSelected,
+    index,
     onSelect,
     onSelectMultiple,
     onUpdate,
@@ -113,6 +126,7 @@ const LayerItem = React.memo(
         <div
           role="treeitem"
           data-testid="layer-item"
+          data-layer-index={index}
           data-selected={isSelected ? 'true' : 'false'}
           aria-selected={isSelected}
           aria-label={`Layer: ${String(layer.name || getLayerNameFallback(layer))}${isSelected ? ', selected' : ''}${layer.locked ? ', locked' : ''}`}
@@ -355,6 +369,7 @@ export const LayersPanel = () => {
     multiSelectLayer,
     updateLayer,
     deleteLayer,
+    clearLayers,
     reorderLayer,
   } = useStore(
     useShallow((state) => ({
@@ -365,6 +380,7 @@ export const LayersPanel = () => {
       multiSelectLayer: state.multiSelectLayer,
       updateLayer: state.updateLayer,
       deleteLayer: state.deleteLayer,
+      clearLayers: state.clearLayers,
       reorderLayer: state.reorderLayer,
     }))
   );
@@ -376,6 +392,7 @@ export const LayersPanel = () => {
   const [activeTab, setActiveTab] = useState<'layers' | 'arrange'>('layers');
   const containerRef = useRef<HTMLDivElement>(null);
   const [listHeight, setListHeight] = useState(0);
+  const [scrollTop, setScrollTop] = useState(0);
   const [focusedLayerIndex, setFocusedLayerIndex] = useState<number>(-1);
 
   // Reversed list mirrors what the UI renders (top = last in array)
@@ -391,7 +408,6 @@ export const LayersPanel = () => {
     const q = layerSearch.trim();
     let result = reversedLayers;
     if (q) {
-      // 🌸 Bloom: Replaced exact substring matching with fuzzyMatch for typo tolerance
       result = result.filter((l) => fuzzyMatch(q, l.name || l.type));
     }
     if (!showOverlapping || selectedLayerIds.length === 0) {
@@ -422,50 +438,115 @@ export const LayersPanel = () => {
     });
   }, [reversedLayers, layerSearch, showOverlapping, selectedLayerIds, layers]);
 
-  const handleLayerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>, displayIndex: number) => {
-    switch (e.key) {
-      case 'ArrowDown': {
-        e.preventDefault();
-        const next = Math.min(displayIndex + 1, filteredLayers.length - 1);
-        setFocusedLayerIndex(next);
-        const el = containerRef.current?.querySelectorAll<HTMLDivElement>('[role="treeitem"]')[next];
-        el?.focus();
-        break;
+  const filteredLayersRef = useRef(filteredLayers);
+  filteredLayersRef.current = filteredLayers;
+
+  // Read fresh layer order from store at drop time so drag-reorder never uses stale closures
+  const handleLayerDrop = useCallback(
+    (draggedId: string, targetId: string, position: 'above' | 'below') => {
+      const state = useStore.getState();
+      const board = state.artboards.find((a: Artboard) => a.id === state.activeArtboardId);
+      const liveLayers = board?.layers || [];
+      const targetIndex = liveLayers.findIndex((l) => l.id === targetId);
+      if (targetIndex === -1) {
+        return;
       }
-      case 'ArrowUp': {
-        e.preventDefault();
-        const prev = Math.max(displayIndex - 1, 0);
-        setFocusedLayerIndex(prev);
-        const el = containerRef.current?.querySelectorAll<HTMLDivElement>('[role="treeitem"]')[prev];
-        el?.focus();
-        break;
-      }
-      case 'Enter':
-      case ' ': {
-        e.preventDefault();
-        const layer = filteredLayers[displayIndex];
-        if (layer) {
-          selectLayer(layer.id);
+      reorderLayer(draggedId, targetIndex + (position === 'above' ? 1 : 0));
+    },
+    [reorderLayer]
+  );
+
+  const handleLayerKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>, displayIndex: number) => {
+      const currentFiltered = filteredLayersRef.current;
+      switch (e.key) {
+        case 'ArrowDown': {
+          e.preventDefault();
+          const next = Math.min(displayIndex + 1, currentFiltered.length - 1);
+          setFocusedLayerIndex(next);
+          if (
+            containerRef.current &&
+            next * LAYER_ROW_HEIGHT > containerRef.current.scrollTop + (listHeight || 480) - LAYER_ROW_HEIGHT
+          ) {
+            containerRef.current.scrollTop = Math.max(
+              0,
+              next * LAYER_ROW_HEIGHT - (listHeight || 480) + LAYER_ROW_HEIGHT
+            );
+          }
+          requestAnimationFrame(() => {
+            const el = containerRef.current?.querySelector<HTMLDivElement>(`[data-layer-index="${next}"]`);
+            el?.focus();
+          });
+          break;
         }
-        break;
-      }
-      case 'Delete':
-      case 'Backspace': {
-        e.preventDefault();
-        const layer = filteredLayers[displayIndex];
-        if (layer && !layer.locked) {
-          deleteLayer(layer.id);
+        case 'ArrowUp': {
+          e.preventDefault();
+          const prev = Math.max(displayIndex - 1, 0);
+          setFocusedLayerIndex(prev);
+          if (containerRef.current && prev * LAYER_ROW_HEIGHT < containerRef.current.scrollTop) {
+            containerRef.current.scrollTop = prev * LAYER_ROW_HEIGHT;
+          }
+          requestAnimationFrame(() => {
+            const el = containerRef.current?.querySelector<HTMLDivElement>(`[data-layer-index="${prev}"]`);
+            el?.focus();
+          });
+          break;
         }
-        break;
+        case 'Enter':
+        case ' ': {
+          e.preventDefault();
+          const layer = currentFiltered[displayIndex];
+          if (layer) {
+            selectLayer(layer.id);
+          }
+          break;
+        }
+        case 'Delete':
+        case 'Backspace': {
+          e.preventDefault();
+          const layer = currentFiltered[displayIndex];
+          if (layer && !layer.locked) {
+            deleteLayer(layer.id);
+          }
+          break;
+        }
+        case 'Escape': {
+          e.preventDefault();
+          setFocusedLayerIndex(-1);
+          (e.currentTarget as HTMLDivElement).blur();
+          break;
+        }
       }
-      case 'Escape': {
-        e.preventDefault();
-        setFocusedLayerIndex(-1);
-        (e.currentTarget as HTMLDivElement).blur();
-        break;
-      }
+    },
+    [selectLayer, deleteLayer, listHeight]
+  );
+
+  const shouldVirtualize = filteredLayers.length > VIRTUALIZE_THRESHOLD && expandedLayerId === null;
+  const { startIndex, endIndex, topSpacerHeight, bottomSpacerHeight } = useMemo(() => {
+    if (!shouldVirtualize) {
+      return {
+        startIndex: 0,
+        endIndex: filteredLayers.length,
+        topSpacerHeight: 0,
+        bottomSpacerHeight: 0,
+      };
     }
-  };
+    const viewportHeight = listHeight > 0 ? listHeight : 480;
+    const start = Math.max(0, Math.floor(scrollTop / LAYER_ROW_HEIGHT) - OVERSCAN_ROWS);
+    const visibleCount = Math.ceil(viewportHeight / LAYER_ROW_HEIGHT) + OVERSCAN_ROWS * 2;
+    const end = Math.min(filteredLayers.length, start + visibleCount);
+    return {
+      startIndex: start,
+      endIndex: end,
+      topSpacerHeight: start * LAYER_ROW_HEIGHT,
+      bottomSpacerHeight: Math.max(0, (filteredLayers.length - end) * LAYER_ROW_HEIGHT),
+    };
+  }, [shouldVirtualize, filteredLayers.length, listHeight, scrollTop]);
+
+  const visibleSlice = useMemo(
+    () => filteredLayers.slice(startIndex, endIndex),
+    [filteredLayers, startIndex, endIndex]
+  );
 
   useEffect(() => {
     const updateHeight = () => {
@@ -501,7 +582,7 @@ export const LayersPanel = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    layers.forEach((l) => deleteLayer(l.id));
+                    clearLayers();
                     setConfirmClear(false);
                   }}
                   className="px-2 py-1 text-micro font-semibold bg-red-500/20 text-red-400 hover:bg-red-500/30 rounded-md transition-colors"
@@ -590,6 +671,7 @@ export const LayersPanel = () => {
 
       <div
         ref={containerRef}
+        onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
         className="flex-1 py-2 overflow-y-auto no-scrollbar"
         style={{ maxHeight: listHeight || '100%' }}
       >
@@ -609,25 +691,38 @@ export const LayersPanel = () => {
                 <p className="text-micro text-gray-500">No layers match “{layerSearch}”</p>
               </div>
             ) : (
-              filteredLayers.map((layer, index) => (
-                <LayerItem
-                  key={layer.id}
-                  layer={layer}
-                  index={index}
-                  isSelected={selectedLayerIds.includes(layer.id)}
-                  onSelect={() => selectLayer(layer.id)}
-                  onSelectMultiple={() => multiSelectLayer(layer.id, true)}
-                  onUpdate={(c) => updateLayer(layer.id, c)}
-                  onDelete={() => deleteLayer(layer.id)}
-                  onDrop={(id, target, pos) =>
-                    reorderLayer(id, layers.findIndex((l) => l.id === target) + (pos === 'above' ? 1 : 0))
-                  }
-                  tabIndex={focusedLayerIndex === index || (focusedLayerIndex === -1 && index === 0) ? 0 : -1}
-                  onKeyDown={(e) => handleLayerKeyDown(e, index)}
-                  isExpandedSettings={expandedLayerId === layer.id}
-                  onToggleSettings={() => setExpandedLayerId(expandedLayerId === layer.id ? null : layer.id)}
-                />
-              ))
+              <>
+                {topSpacerHeight > 0 && (
+                  <div style={{ height: topSpacerHeight }} aria-hidden="true" data-testid="layers-virtual-top-spacer" />
+                )}
+                {visibleSlice.map((layer, localIdx) => {
+                  const index = startIndex + localIdx;
+                  return (
+                    <LayerItem
+                      key={layer.id}
+                      layer={layer}
+                      index={index}
+                      isSelected={selectedLayerIds.includes(layer.id)}
+                      onSelect={() => selectLayer(layer.id)}
+                      onSelectMultiple={() => multiSelectLayer(layer.id, true)}
+                      onUpdate={(c) => updateLayer(layer.id, c)}
+                      onDelete={() => deleteLayer(layer.id)}
+                      onDrop={handleLayerDrop}
+                      tabIndex={focusedLayerIndex === index || (focusedLayerIndex === -1 && index === 0) ? 0 : -1}
+                      onKeyDown={(e) => handleLayerKeyDown(e, index)}
+                      isExpandedSettings={expandedLayerId === layer.id}
+                      onToggleSettings={() => setExpandedLayerId(expandedLayerId === layer.id ? null : layer.id)}
+                    />
+                  );
+                })}
+                {bottomSpacerHeight > 0 && (
+                  <div
+                    style={{ height: bottomSpacerHeight }}
+                    aria-hidden="true"
+                    data-testid="layers-virtual-bottom-spacer"
+                  />
+                )}
+              </>
             )}
             {selectedLayerIds.length === 1 && layers.length > 1 && (
               <div className="flex items-center justify-center gap-2 px-4 py-2 mt-auto border-t border-white/[0.03]">

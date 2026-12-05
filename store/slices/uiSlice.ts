@@ -1,4 +1,5 @@
 import { StateCreator } from 'zustand';
+import { loadPersistedUserSettings } from '../../services/profileService';
 import type { StoreState } from '../useStore';
 import { NavTab, AppMode, DesignComment, Toast, ToastType, ImageLayer, GeneratedImage, GuideLine } from '../../types';
 import { v4 as uuidv4 } from 'uuid';
@@ -212,16 +213,46 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
   setMaskCropLayerId: (maskCropLayerId) => set({ maskCropLayerId }),
   setCmykSoftProof: (cmykSoftProof) => set({ cmykSoftProof }),
   setUser: (user) => {
-    if (user && user.credits !== undefined) {
-      set({ user, credits: user.credits });
-    } else if (user && !user.isGuest && user.id !== 'guest') {
-      set({ user });
+    const hydratedUser = (() => {
+      if (!user || !user.id) {
+        return user;
+      }
+      const persisted = loadPersistedUserSettings(user.id);
+      if (!persisted) {
+        return user;
+      }
+      return {
+        ...user,
+        role: user.role ?? persisted.role,
+        bio: user.bio ?? persisted.bio,
+        website: user.website ?? persisted.website,
+        location: user.location ?? persisted.location,
+        socials: {
+          ...(persisted.socials || {}),
+          ...(user.socials || {}),
+        },
+        preferences: {
+          ...(persisted.preferences || {}),
+          ...(user.preferences || {}),
+        },
+      };
+    })();
+
+    if (hydratedUser && hydratedUser.credits !== undefined) {
+      set({ user: hydratedUser, credits: hydratedUser.credits });
+    } else if (
+      hydratedUser &&
+      !hydratedUser.isGuest &&
+      hydratedUser.id !== 'guest' &&
+      !String(hydratedUser.id).startsWith('guest_')
+    ) {
+      set({ user: hydratedUser });
       import('../../lib/supabase/client')
         .then(({ db }) => {
           (db as any)
             .from('user_subscriptions')
             .select('ai_credits_balance')
-            .eq('user_id', user.id)
+            .eq('user_id', hydratedUser.id)
             .maybeSingle()
             .then(({ data }: any) => {
               if (data && data.ai_credits_balance !== undefined) {
@@ -234,7 +265,7 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
         })
         .catch(() => {});
     } else {
-      set({ user });
+      set({ user: hydratedUser });
     }
   },
   setCommandPaletteOpen: (isCommandPaletteOpen) => set({ isCommandPaletteOpen }),

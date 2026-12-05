@@ -1,10 +1,43 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Icons } from '../../constants';
 import { ModalWrapper } from './ModalWrapper';
-import { profileService } from '../../services/profileService';
+import {
+  profileService,
+  isGuestAccount,
+  loadPersistedUserSettings,
+  savePersistedUserSettings,
+  normalizeExportFormatPreference,
+} from '../../services/profileService';
 import { PLANS } from '../../config/plans';
+
+function formatStorageBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '0 MB';
+  }
+  const kb = bytes / 1024;
+  if (kb < 1024) {
+    return `${Math.max(1, Math.round(kb))} KB`;
+  }
+  const mb = kb / 1024;
+  if (mb < 1024) {
+    return `${mb.toFixed(2)} MB`;
+  }
+  return `${(mb / 1024).toFixed(2)} GB`;
+}
+
+function measureProjectsBytes(projects: any[]): number {
+  if (!Array.isArray(projects) || projects.length === 0) {
+    return 0;
+  }
+  try {
+    const serialized = JSON.stringify(projects);
+    return typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(serialized).byteLength : serialized.length;
+  } catch {
+    return 0;
+  }
+}
 
 type ProfileTab = 'general' | 'preferences' | 'subscription';
 
@@ -41,24 +74,54 @@ export const ProfileModal: React.FC = () => {
   const [defaultFormat, setDefaultFormat] = useState<string>('png');
   const [snapToObjects, setSnapToObjects] = useState<boolean>(true);
   const [highDpiRendering, setHighDpiRendering] = useState<boolean>(true);
+  const [browserStorageBytes, setBrowserStorageBytes] = useState<number>(0);
 
-  // Initialize form when modal opens or user changes
+  const handleClose = useCallback(() => {
+    setShowProfileModal(false);
+  }, [setShowProfileModal]);
+
+  // Measure real storage usage via StorageManager API when modal opens
+  useEffect(() => {
+    if (!showProfileModal) {
+      return;
+    }
+    let active = true;
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.estimate === 'function') {
+      navigator.storage
+        .estimate()
+        .then((estimate) => {
+          if (active && typeof estimate.usage === 'number' && Number.isFinite(estimate.usage)) {
+            setBrowserStorageBytes(estimate.usage);
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [showProfileModal, projects.length]);
+
+  const projectBytes = useMemo(() => measureProjectsBytes(projects), [projects]);
+
+  // Initialize form when modal opens or user changes, merging persisted local settings
   useEffect(() => {
     if (user && showProfileModal) {
-      setName(user.name || '');
+      const persisted = loadPersistedUserSettings(user.id);
+      setName(user.name || persisted?.name || '');
       setEmail(user.email || '');
-      setRole(user.role || '');
-      setBio(user.bio || '');
-      setWebsite(user.website || '');
-      setLocation(user.location || '');
-      setTwitter(user.socials?.twitter || '');
-      setGithub(user.socials?.github || '');
-      setLinkedin(user.socials?.linkedin || '');
+      setRole(user.role || persisted?.role || '');
+      setBio(user.bio || persisted?.bio || '');
+      setWebsite(user.website || persisted?.website || '');
+      setLocation(user.location || persisted?.location || '');
+      setTwitter(user.socials?.twitter || persisted?.socials?.twitter || '');
+      setGithub(user.socials?.github || persisted?.socials?.github || '');
+      setLinkedin(user.socials?.linkedin || persisted?.socials?.linkedin || '');
 
-      setAutoSaveInterval(user.preferences?.autoSaveInterval ?? 5);
-      setDefaultFormat(user.preferences?.defaultFormat || 'png');
-      setSnapToObjects((user.preferences as any)?.snapToObjects ?? true);
-      setHighDpiRendering((user.preferences as any)?.highDpiRendering ?? true);
+      const mergedPrefs = { ...(persisted?.preferences || {}), ...(user.preferences || {}) } as any;
+      setAutoSaveInterval(mergedPrefs.autoSaveInterval ?? 5);
+      setDefaultFormat(normalizeExportFormatPreference(mergedPrefs.defaultFormat));
+      setSnapToObjects(mergedPrefs.snapToObjects ?? true);
+      setHighDpiRendering(mergedPrefs.highDpiRendering ?? true);
     }
   }, [user, showProfileModal]);
 
@@ -66,15 +129,20 @@ export const ProfileModal: React.FC = () => {
     return null;
   }
 
-  const activePlanKey = user.plan === 'pro' ? 'pro' : user.plan === 'team' ? 'team' : 'free';
+  const normalizedPlan = String(user.plan || 'free').toLowerCase();
+  const activePlanKey = normalizedPlan === 'pro' ? 'pro' : normalizedPlan === 'team' ? 'team' : 'free';
   const activePlanConfig = PLANS[activePlanKey];
   const maxCredits = activePlanConfig.monthlyCredits;
   const currentCredits = Math.min(credits, maxCredits);
   const creditPercent = Math.min(100, Math.round((currentCredits / maxCredits) * 100));
-  const usedStorageGb = Number(Math.max(0.05, projects.length * 0.08).toFixed(2));
-  const storagePercent = Math.min(100, Math.round((usedStorageGb / activePlanConfig.storageGb) * 100));
+  const usedStorageBytes = Math.max(projectBytes, browserStorageBytes);
+  const quotaBytes = activePlanConfig.storageGb * 1024 * 1024 * 1024;
+  const storagePercent = quotaBytes > 0 ? Math.min(100, Math.round((usedStorageBytes / quotaBytes) * 100)) : 0;
+  const formattedUsedStorage = formatStorageBytes(usedStorageBytes);
+  const isGuest = isGuestAccount(user);
 
   const handleSave = async () => {
+    const normalizedFormat = normalizeExportFormatPreference(defaultFormat);
     const updatedUser = {
       ...user,
       name,
@@ -91,7 +159,7 @@ export const ProfileModal: React.FC = () => {
       preferences: {
         theme: user.preferences?.theme || 'dark',
         autoSaveInterval,
-        defaultFormat,
+        defaultFormat: normalizedFormat,
         snapToObjects,
         highDpiRendering,
       } as any,
@@ -99,14 +167,34 @@ export const ProfileModal: React.FC = () => {
     };
     setUser(updatedUser);
 
-    // Sync to Supabase Profile backend if user has an ID (i.e. logged in)
-    if (user.id && user.id !== 'local-guest') {
+    savePersistedUserSettings(user.id, {
+      name,
+      role,
+      bio,
+      website,
+      location,
+      avatar: user.avatar,
+      socials: updatedUser.socials,
+      preferences: updatedUser.preferences,
+    });
+
+    if (isGuest) {
+      try {
+        localStorage.setItem('kreathief_guest_session', JSON.stringify(updatedUser));
+      } catch {
+        // Ignore quota errors
+      }
+    } else {
+      // Sync to Supabase Profile backend only for authenticated non-guest accounts
       try {
         await profileService.updateProfile(user.id, {
           name,
           bio,
           website,
           location,
+          role,
+          socials: updatedUser.socials,
+          preferences: updatedUser.preferences,
           avatar_url: user.avatar,
         });
       } catch (e) {
@@ -128,8 +216,13 @@ export const ProfileModal: React.FC = () => {
         const reader = new FileReader();
         reader.onload = async (evt) => {
           const avatarUrl = evt.target?.result as string;
-          setUser({ ...user, avatar: avatarUrl });
-          if (user.id && user.id !== 'local-guest') {
+          const updated = { ...user, avatar: avatarUrl };
+          setUser(updated);
+          savePersistedUserSettings(user.id, {
+            ...(loadPersistedUserSettings(user.id) || {}),
+            avatar: avatarUrl,
+          });
+          if (!isGuestAccount(user)) {
             await profileService.updateProfile(user.id, { avatar_url: avatarUrl }).catch(() => {});
           }
           addToast('Profile picture updated!', 'success');
@@ -143,8 +236,13 @@ export const ProfileModal: React.FC = () => {
   const handleGenerateRandomAvatar = async () => {
     const randomSeed = crypto.randomUUID();
     const newAvatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${randomSeed}`;
-    setUser({ ...user, avatar: newAvatar });
-    if (user.id && user.id !== 'local-guest') {
+    const updated = { ...user, avatar: newAvatar };
+    setUser(updated);
+    savePersistedUserSettings(user.id, {
+      ...(loadPersistedUserSettings(user.id) || {}),
+      avatar: newAvatar,
+    });
+    if (!isGuestAccount(user)) {
       await profileService.updateProfile(user.id, { avatar_url: newAvatar }).catch(() => {});
     }
     addToast('Generated new AI Bot avatar!', 'info');
@@ -157,12 +255,7 @@ export const ProfileModal: React.FC = () => {
   ];
 
   return (
-    <ModalWrapper
-      isOpen={showProfileModal}
-      onClose={() => setShowProfileModal(false)}
-      maxWidth="max-w-4xl"
-      showCloseButton={false}
-    >
+    <ModalWrapper isOpen={showProfileModal} onClose={handleClose} maxWidth="max-w-4xl" showCloseButton={false}>
       <div className="flex flex-col md:flex-row min-h-[580px] bg-[#0c0c0e] text-white overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
         {/* Left Navigation Sidebar */}
         <div className="w-full md:w-64 bg-[#121215] border-b md:border-b-0 md:border-r border-white/[0.06] p-5 flex flex-col justify-between shrink-0">
@@ -411,7 +504,7 @@ export const ProfileModal: React.FC = () => {
                       <option value="png" className="bg-[#111113]">
                         PNG (Transparent, High Quality)
                       </option>
-                      <option value="jpg" className="bg-[#111113]">
+                      <option value="jpeg" className="bg-[#111113]">
                         JPEG (Compact Size)
                       </option>
                       <option value="svg" className="bg-[#111113]">
@@ -507,8 +600,8 @@ export const ProfileModal: React.FC = () => {
                       <span className="text-white">
                         Cloud Asset Storage ({projects.length} {projects.length === 1 ? 'project' : 'projects'})
                       </span>
-                      <span className="text-purple-400">
-                        {usedStorageGb} GB / {activePlanConfig.storageGb.toFixed(1)} GB
+                      <span className="text-purple-400" data-testid="profile-storage-usage">
+                        {formattedUsedStorage} / {activePlanConfig.storageGb.toFixed(1)} GB
                       </span>
                     </div>
                     <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">

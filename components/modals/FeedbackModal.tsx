@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Icons } from '../../constants';
 import { Button } from '../Button';
 import { analyticsService } from '../../services/analyticsService';
+import { authFetch } from '../../utils/authFetch';
+import { log } from '../../utils/log';
 
 import { ModalWrapper } from './ModalWrapper';
 
@@ -19,6 +21,10 @@ export const FeedbackModal: React.FC = () => {
   const [type, setType] = useState<'bug' | 'feature' | 'other'>('feature');
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleClose = useCallback(() => {
+    setShowFeedbackModal(false);
+  }, [setShowFeedbackModal]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,19 +44,42 @@ export const FeedbackModal: React.FC = () => {
         route: window.location.pathname,
         createdAt: new Date().toISOString(),
       };
-      const existing = JSON.parse(localStorage.getItem('kreathief_feedback_log') || '[]');
-      localStorage.setItem('kreathief_feedback_log', JSON.stringify([entry, ...existing].slice(0, 100)));
+
+      const response = await authFetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry),
+      });
+
+      if (!response.ok) {
+        const errPayload = await response.json().catch(() => ({}));
+        throw new Error(errPayload?.error || `Feedback submission failed (${response.status})`);
+      }
+
+      try {
+        const existing = JSON.parse(localStorage.getItem('kreathief_feedback_log') || '[]');
+        localStorage.setItem(
+          'kreathief_feedback_log',
+          JSON.stringify([{ ...entry, synced: true }, ...existing].slice(0, 100))
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+
       analyticsService.track('feedback_submitted', { type, message_length: trimmed.length, route: entry.route });
-      addToast('Feedback recorded. Thank you for helping improve Kreathief.', 'success');
+      addToast('Feedback sent to the Kreathief team. Thank you.', 'success');
       setMessage('');
       setShowFeedbackModal(false);
+    } catch (err: any) {
+      log.warn('[FeedbackModal] Failed to submit feedback to backend', err);
+      addToast(err?.message || 'Could not deliver feedback right now. Please try again.', 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <ModalWrapper isOpen={showFeedbackModal} onClose={() => setShowFeedbackModal(false)} maxWidth="max-w-md">
+    <ModalWrapper isOpen={showFeedbackModal} onClose={handleClose} maxWidth="max-w-md">
       <div className="p-8">
         <div className="flex items-center gap-4 mb-6">
           <div className="w-11 h-11 rounded-xl bg-accent/15 border border-accent/25 flex items-center justify-center">

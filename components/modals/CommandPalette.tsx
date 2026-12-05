@@ -5,7 +5,7 @@ import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { FONT_FAMILIES, Icons } from '../../constants';
 import { fuzzyMatch } from '../../utils/search';
-import { NavTab } from '../../types';
+import { NavTab, Project } from '../../types';
 import { getAllCommands, searchCommands, Command as RegistryCommand } from '../../commands/registry';
 import { createProjectFromTemplate, STARTER_TEMPLATES } from '../../data/templates';
 
@@ -495,7 +495,7 @@ export const CommandPalette: React.FC = () => {
     if (!query) {
       return commandList;
     }
-    // 🌸 Bloom: Replaced exact substring matching with fuzzyMatch for typo tolerance
+    // Use fuzzyMatch for typo-tolerant command filtering
     const localMatches = commandList.filter(
       (c) => fuzzyMatch(query, c.label) || (c.group && fuzzyMatch(query, c.group))
     );
@@ -583,7 +583,36 @@ export const CommandPalette: React.FC = () => {
         id: t.id,
         label: `Template: ${t.name}`,
         icon: Icons.Layout,
-        action: () => initializeProject(t.state),
+        action: () => {
+          const fallbackSize = t.size || { width: 1080, height: 1080, name: 'Square' };
+          const project: Project = {
+            id: t.id || `community_${Date.now()}`,
+            name: t.name || 'Community Template',
+            thumbnail: t.thumbnailUrl || undefined,
+            updatedAt: t.updatedAt || Date.now(),
+            state: t.state || {
+              artboards: [],
+              activeArtboardId: '',
+              canvasBackgroundColor: '#ffffff',
+              canvasFilters: {
+                brightness: 100,
+                contrast: 100,
+                saturation: 100,
+                sepia: 0,
+                grayscale: 0,
+                blur: 0,
+                hueRotate: 0,
+                vignette: 0,
+                opacity: 1,
+              },
+              canvasSize: fallbackSize,
+              brandKits: [],
+              showGrid: false,
+              showRulers: true,
+            },
+          };
+          initializeProject(project);
+        },
         group: 'Community',
       })),
     ],
@@ -615,12 +644,21 @@ export const CommandPalette: React.FC = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
+        if (allResults.length === 0) {
+          return;
+        }
         setSelectedIndex((prev) => (prev + 1) % allResults.length);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
+        if (allResults.length === 0) {
+          return;
+        }
         setSelectedIndex((prev) => (prev - 1 + allResults.length) % allResults.length);
       } else if (e.key === 'Enter') {
         e.preventDefault();
+        if (allResults.length === 0) {
+          return;
+        }
         const res = allResults[selectedIndex];
         if (res) {
           res.action();
@@ -664,10 +702,27 @@ export const CommandPalette: React.FC = () => {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, [isOpen, setOpen]);
 
-  // Reset selection when query changes
+  // Reset or clamp selection when query or results change
   useEffect(() => {
     setSelectedIndex(0);
   }, [query]);
+
+  useEffect(() => {
+    setSelectedIndex((prev) => {
+      if (allResults.length === 0) {
+        return 0;
+      }
+      if (!Number.isFinite(prev) || prev < 0 || prev >= allResults.length) {
+        return 0;
+      }
+      return prev;
+    });
+  }, [allResults.length]);
+
+  const activeDescendantId =
+    allResults.length > 0 && Number.isFinite(selectedIndex) && selectedIndex >= 0 && selectedIndex < allResults.length
+      ? `cmd-option-${selectedIndex}`
+      : undefined;
 
   if (!isOpen) {
     return null;
@@ -689,7 +744,7 @@ export const CommandPalette: React.FC = () => {
             ref={inputRef}
             type="text"
             role="combobox"
-            aria-activedescendant={`cmd-option-${selectedIndex}`}
+            aria-activedescendant={activeDescendantId}
             aria-autocomplete="list"
             aria-controls="command-palette-listbox"
             data-command-palette-focusable

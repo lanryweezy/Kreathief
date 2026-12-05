@@ -108,6 +108,116 @@ interface DrawPanelProps {
   onFinishDrawing: () => void;
 }
 
+interface DynamicBrushPreviewProps {
+  type: string;
+  brushColor: string;
+  brushSize: number;
+  brushOpacity: number;
+}
+
+// Hoisted and memoized outside DrawPanel so preview SVGs do not unmount/remount on every parent render
+const DynamicBrushPreview = React.memo<DynamicBrushPreviewProps>(({ type, brushColor, brushSize, brushOpacity }) => {
+  const w = 100;
+  const h = 50;
+  const sw = Math.max(1, brushSize * 0.4);
+  const opacity = brushOpacity;
+
+  const previewStroke: Record<string, React.ReactNode> = {
+    [BrushType.BASIC]: (
+      <path
+        d="M5 25 Q 50 5 95 25"
+        stroke={brushColor}
+        strokeWidth={sw}
+        fill="none"
+        strokeLinecap="round"
+        opacity={opacity}
+      />
+    ),
+    [BrushType.CALLIGRAPHY]: (
+      <path
+        d="M5 25 Q 50 5 95 25"
+        stroke={brushColor}
+        strokeWidth={sw}
+        fill="none"
+        transform="skewX(-20)"
+        strokeLinecap="round"
+        opacity={opacity}
+      />
+    ),
+    [BrushType.OIL]: (
+      <path
+        d="M5 25 Q 50 5 95 25"
+        stroke={brushColor}
+        strokeWidth={sw * 1.8}
+        strokeDasharray="1 1"
+        fill="none"
+        filter="url(#oilFilter)"
+        opacity={opacity}
+      />
+    ),
+    [BrushType.CRAYON]: (
+      <path
+        d="M5 25 Q 50 5 95 25"
+        stroke={brushColor}
+        strokeWidth={sw}
+        strokeDasharray="0.5 2"
+        fill="none"
+        opacity={opacity}
+      />
+    ),
+    [BrushType.PENCIL]: (
+      <path d="M5 25 Q 50 5 95 25" stroke={brushColor} strokeWidth={1} fill="none" opacity={opacity * 0.7} />
+    ),
+    [BrushType.WATERCOLOR]: (
+      <path
+        d="M5 25 Q 50 5 95 25"
+        stroke={brushColor}
+        strokeWidth={sw * 2.5}
+        strokeOpacity={opacity * 0.4}
+        fill="none"
+        filter="url(#watercolorFilter)"
+      />
+    ),
+    [BrushType.VECTOR_PENCIL]: (
+      <path d="M5 25 L 30 15 L 60 30 L 95 25" stroke={brushColor} strokeWidth={2} fill="none" opacity={opacity} />
+    ),
+    [BrushType.SPLATTER]: (
+      <g opacity={opacity}>
+        <circle cx="20" cy="20" r={sw * 0.5} fill={brushColor} />
+        <circle cx="50" cy="30" r={sw * 0.3} fill={brushColor} />
+        <circle cx="80" cy="15" r={sw * 0.4} fill={brushColor} />
+        <circle cx="40" cy="10" r={sw * 0.2} fill={brushColor} />
+        <circle cx="70" cy="40" r={sw * 0.35} fill={brushColor} />
+      </g>
+    ),
+    [BrushType.TEXTURE]: (
+      <rect x="0" y="0" width={w} height={h} fill={brushColor} fillOpacity={opacity * 0.2} filter="url(#oilFilter)" />
+    ),
+    [BrushType.NEON]: (
+      <path
+        d="M5 25 Q 50 5 95 25"
+        stroke={brushColor}
+        strokeWidth={sw}
+        fill="none"
+        opacity={opacity}
+        filter="url(#brush-neon-0)"
+      />
+    ),
+  };
+
+  return (
+    <svg
+      data-testid={`brush-preview-${type}`}
+      className="absolute top-0 right-0 w-full h-full opacity-60 pointer-events-none"
+      viewBox={`0 0 ${w} ${h}`}
+      preserveAspectRatio="none"
+    >
+      {previewStroke[type] || previewStroke[BrushType.BASIC]}
+    </svg>
+  );
+});
+DynamicBrushPreview.displayName = 'DynamicBrushPreview';
+
 export const DrawPanel: React.FC<DrawPanelProps> = ({
   brushColor,
   setBrushColor,
@@ -301,107 +411,6 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
     }
   };
 
-  // Dynamic brush preview: renders actual stroke based on brushType, brushSize, brushOpacity
-  const DynamicBrushPreview = ({ type }: { type: string }) => {
-    const w = 100;
-    const h = 50;
-    const sw = Math.max(1, brushSize * 0.4); // scale brush size to preview
-    const opacity = brushOpacity;
-
-    const previewStroke: Record<string, React.ReactNode> = {
-      [BrushType.BASIC]: (
-        <path
-          d="M5 25 Q 50 5 95 25"
-          stroke={brushColor}
-          strokeWidth={sw}
-          fill="none"
-          strokeLinecap="round"
-          opacity={opacity}
-        />
-      ),
-      [BrushType.CALLIGRAPHY]: (
-        <path
-          d="M5 25 Q 50 5 95 25"
-          stroke={brushColor}
-          strokeWidth={sw}
-          fill="none"
-          transform="skewX(-20)"
-          strokeLinecap="round"
-          opacity={opacity}
-        />
-      ),
-      [BrushType.OIL]: (
-        <path
-          d="M5 25 Q 50 5 95 25"
-          stroke={brushColor}
-          strokeWidth={sw * 1.8}
-          strokeDasharray="1 1"
-          fill="none"
-          filter="url(#oilFilter)"
-          opacity={opacity}
-        />
-      ),
-      [BrushType.CRAYON]: (
-        <path
-          d="M5 25 Q 50 5 95 25"
-          stroke={brushColor}
-          strokeWidth={sw}
-          strokeDasharray="0.5 2"
-          fill="none"
-          opacity={opacity}
-        />
-      ),
-      [BrushType.PENCIL]: (
-        <path d="M5 25 Q 50 5 95 25" stroke={brushColor} strokeWidth={1} fill="none" opacity={opacity * 0.7} />
-      ),
-      [BrushType.WATERCOLOR]: (
-        <path
-          d="M5 25 Q 50 5 95 25"
-          stroke={brushColor}
-          strokeWidth={sw * 2.5}
-          strokeOpacity={opacity * 0.4}
-          fill="none"
-          filter="url(#watercolorFilter)"
-        />
-      ),
-      [BrushType.VECTOR_PENCIL]: (
-        <path d="M5 25 L 30 15 L 60 30 L 95 25" stroke={brushColor} strokeWidth={2} fill="none" opacity={opacity} />
-      ),
-      [BrushType.SPLATTER]: (
-        <g opacity={opacity}>
-          <circle cx="20" cy="20" r={sw * 0.5} fill={brushColor} />
-          <circle cx="50" cy="30" r={sw * 0.3} fill={brushColor} />
-          <circle cx="80" cy="15" r={sw * 0.4} fill={brushColor} />
-          <circle cx="40" cy="10" r={sw * 0.2} fill={brushColor} />
-          <circle cx="70" cy="40" r={sw * 0.35} fill={brushColor} />
-        </g>
-      ),
-      [BrushType.TEXTURE]: (
-        <rect x="0" y="0" width={w} height={h} fill={brushColor} fillOpacity={opacity * 0.2} filter="url(#oilFilter)" />
-      ),
-      [BrushType.NEON]: (
-        <path
-          d="M5 25 Q 50 5 95 25"
-          stroke={brushColor}
-          strokeWidth={sw}
-          fill="none"
-          opacity={opacity}
-          filter="url(#brush-neon-0)"
-        />
-      ),
-    };
-
-    return (
-      <svg
-        className="absolute top-0 right-0 w-full h-full opacity-60 pointer-events-none"
-        viewBox={`0 0 ${w} ${h}`}
-        preserveAspectRatio="none"
-      >
-        {previewStroke[type] || previewStroke[BrushType.BASIC]}
-      </svg>
-    );
-  };
-
   return (
     <div className="flex flex-col h-full bg-surface-dark-2 overflow-hidden">
       <PanelHeader title="Creative Drawing" icon={<Icons.Brush className="w-5 h-5" />} />
@@ -415,6 +424,13 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
             <filter id="watercolorFilter">
               <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="5" />
               <feGaussianBlur stdDeviation="2" />
+            </filter>
+            <filter id="brush-neon-0" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="2.5" result="neonBlur" />
+              <feMerge>
+                <feMergeNode in="neonBlur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
             </filter>
           </defs>
         </svg>
@@ -503,7 +519,12 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
                 onClick={() => activateBrushTool(type.id)}
                 className={`relative min-h-[44px] p-2 rounded-lg border transition-all overflow-hidden flex flex-col justify-end items-start cursor-pointer ${brushType === type.id && !selectedCustomBrushId ? 'bg-brand-600/20 border-brand-600 text-white ring-1 ring-brand-600' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:bg-[#2a2b2c]'}`}
               >
-                <DynamicBrushPreview type={type.id} />
+                <DynamicBrushPreview
+                  type={type.id}
+                  brushColor={brushColor}
+                  brushSize={brushSize}
+                  brushOpacity={brushOpacity}
+                />
                 <span className="text-[10px] font-bold relative z-10">{type.name}</span>
               </button>
             ))}
@@ -518,7 +539,12 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
               onClick={() => activateBrushTool(BrushType.VECTOR_PENCIL)}
               className={`relative min-h-[44px] p-2 rounded-lg border transition-all overflow-hidden flex flex-col justify-end items-start cursor-pointer ${brushType === BrushType.VECTOR_PENCIL && !selectedCustomBrushId ? 'bg-brand-600/20 border-brand-600 text-white ring-1 ring-brand-600' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:bg-[#2a2b2c]'}`}
             >
-              <DynamicBrushPreview type={BrushType.VECTOR_PENCIL} />
+              <DynamicBrushPreview
+                type={BrushType.VECTOR_PENCIL}
+                brushColor={brushColor}
+                brushSize={brushSize}
+                brushOpacity={brushOpacity}
+              />
               <div className="flex items-center gap-1.5 relative z-10">
                 <Icons.Pen className="w-3 h-3 text-brand-400" />
                 <span className="text-[10px] font-bold">Bezier Pen</span>
