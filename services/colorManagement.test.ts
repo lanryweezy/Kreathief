@@ -6,9 +6,11 @@ import sharp from 'sharp';
 import {
   ColorManagementService,
   DEFAULT_SOFT_PROOF_COLOR_MATRIX,
+  GAMUT_DELTA_E_WARNING,
   STANDARD_ICC_PROFILES,
   WASM_BATCH_MAX_PIXELS,
   computeCiede2000,
+  resolveStandardIccProfile,
   type StandardCmykProfileId,
 } from './colorManagement';
 import { auditArtboardCmykGamut, buildCmykSafeLayerPatches } from '../utils/cmykSoftProof';
@@ -111,7 +113,38 @@ describe('ColorManagementService LittleCMS2 WASM engine', () => {
       const neutralGray = svc.checkGamutRgb(128, 128, 128);
       expect(neutralGray.inGamut).toBe(true);
       expect(neutralGray.severity).toBeNull();
-      expect(neutralGray.deltaE).toBeLessThan(2);
+      expect(neutralGray.deltaE).toBeLessThan(GAMUT_DELTA_E_WARNING);
+    } finally {
+      svc.dispose();
+    }
+  });
+
+  it('resolves GRACoL 340% TAC limit case-insensitively and aligns perceptual soft-proofing with fwdTransform', async () => {
+    expect(resolveStandardIccProfile('GRACoL')?.tacLimit).toBe(340);
+    expect(resolveStandardIccProfile('GRACOL')?.tacLimit).toBe(340);
+    expect(resolveStandardIccProfile('gracol')?.tacLimit).toBe(340);
+
+    const svc = new ColorManagementService();
+    try {
+      await svc.setCmykProfileFromBytes('GRACoL', readIccBytes('GRACoL'));
+
+      const gamut = svc.checkGamutRgb(12, 18, 22);
+      expect(gamut.profileName).toBe('GRACoL');
+      expect(gamut.tacLimit).toBe(340);
+
+      const rgba = new Uint8ClampedArray([12, 18, 22, 255, 200, 40, 80, 255]);
+      const report = svc.estimateImageInkCoverage(rgba, 2, 1);
+      expect(report.profileName).toBe('GRACoL');
+      expect(report.tacLimit).toBe(340);
+
+      // Soft-proof transform uses INTENT_PERCEPTUAL matching fwdTransform so round-trip agrees closely
+      // (allowing small delta from 0-100% integer CMYK quantization in transformRgbToCmyk)
+      const proofed = svc.softProofRgb(220, 40, 60);
+      const separated = svc.transformRgbToCmyk(220, 40, 60);
+      const roundTripped = svc.transformCmykToRgb(separated.c, separated.m, separated.y, separated.k);
+      expect(Math.abs(proofed.r - roundTripped.r)).toBeLessThanOrEqual(15);
+      expect(Math.abs(proofed.g - roundTripped.g)).toBeLessThanOrEqual(15);
+      expect(Math.abs(proofed.b - roundTripped.b)).toBeLessThanOrEqual(15);
     } finally {
       svc.dispose();
     }

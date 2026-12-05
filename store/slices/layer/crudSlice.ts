@@ -28,9 +28,31 @@ const resizeLayersForSize = (currentArtboard: Artboard, newWidth: number, newHei
   const oldWidth = currentArtboard.width;
   const oldHeight = currentArtboard.height;
 
+  // Pre-generate new UUIDs for all layers so group/mask/child references remap consistently
+  const idMap = new Map<string, string>();
+  for (const l of currentArtboard.layers) {
+    idMap.set(l.id, uuidv4());
+  }
+
   return currentArtboard.layers.map((l: Layer) => {
     const cloned = structuredClone(l);
-    cloned.id = uuidv4();
+    cloned.id = idMap.get(l.id) || uuidv4();
+
+    if (cloned.groupId && idMap.has(cloned.groupId)) {
+      cloned.groupId = idMap.get(cloned.groupId);
+    }
+    if ((cloned as any).maskLayerId && idMap.has((cloned as any).maskLayerId)) {
+      (cloned as any).maskLayerId = idMap.get((cloned as any).maskLayerId);
+    }
+    if ((cloned as any).parentId && idMap.has((cloned as any).parentId)) {
+      (cloned as any).parentId = idMap.get((cloned as any).parentId);
+    }
+    if (Array.isArray((cloned as any).children)) {
+      (cloned as any).children = (cloned as any).children.map((cid: string) => idMap.get(cid) || cid);
+    }
+    if (Array.isArray((cloned as any).layerIds)) {
+      (cloned as any).layerIds = (cloned as any).layerIds.map((cid: string) => idMap.get(cid) || cid);
+    }
 
     const constraints = l.constraints || { horizontal: 'scale', vertical: 'scale' };
     let lx = l.x;

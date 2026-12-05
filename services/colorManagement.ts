@@ -28,6 +28,28 @@ export const STANDARD_ICC_PROFILES: Record<StandardCmykProfileId, { name: string
   },
 };
 
+const STANDARD_ICC_PROFILE_BY_LOWER: Record<string, { name: string; url: string; tacLimit: number }> = {
+  fogra39: STANDARD_ICC_PROFILES.FOGRA39,
+  swop: STANDARD_ICC_PROFILES.SWOP,
+  gracol: STANDARD_ICC_PROFILES.GRACoL,
+};
+
+/**
+ * Resolves a standard ICC profile definition case-insensitively (e.g., 'GRACoL', 'GRACOL', 'gracol').
+ */
+export function resolveStandardIccProfile(
+  profileName?: string | null
+): { name: string; url: string; tacLimit: number } | undefined {
+  if (!profileName) {
+    return undefined;
+  }
+  const direct = STANDARD_ICC_PROFILES[profileName as StandardCmykProfileId];
+  if (direct) {
+    return direct;
+  }
+  return STANDARD_ICC_PROFILE_BY_LOWER[profileName.trim().toLowerCase()];
+}
+
 export const DEFAULT_SOFT_PROOF_COLOR_MATRIX =
   '0.88 0.08 0.02 0 0.02 0.04 0.89 0.05 0 0.015 0.02 0.09 0.78 0 0.01 0 0 0 1 0';
 
@@ -623,7 +645,7 @@ export class ColorManagementService {
         this.sRgbHandle,
         mod.TYPE_RGB_8,
         newCmykHandle,
-        mod.INTENT_RELATIVE_COLORIMETRIC,
+        mod.INTENT_PERCEPTUAL,
         mod.INTENT_RELATIVE_COLORIMETRIC,
         mod.cmsFLAGS_SOFTPROOFING | mod.cmsFLAGS_BLACKPOINTCOMPENSATION
       );
@@ -775,8 +797,7 @@ export class ColorManagementService {
     const proofedRgb = this.softProofRgb(rb, gb, bb);
     const tac = cmyk.c + cmyk.m + cmyk.y + cmyk.k;
     const profileName = this.activeCmykProfile?.name || 'CMYK';
-    const profileKey = profileName.toUpperCase() as StandardCmykProfileId;
-    const tacLimit = STANDARD_ICC_PROFILES[profileKey]?.tacLimit ?? 300;
+    const tacLimit = resolveStandardIccProfile(profileName)?.tacLimit ?? 300;
 
     let deltaE: number;
     const labOrig = this.rgbToLab(rb, gb, bb);
@@ -905,8 +926,7 @@ export class ColorManagementService {
   public estimateImageInkCoverage(rgbaData: Uint8ClampedArray, width: number, height: number): ImageInkCoverageReport {
     const pixelCount = Math.min(Math.max(0, Math.floor(width * height)), Math.floor(rgbaData.length / 4));
     const profileName = this.activeCmykProfile?.name || 'CMYK';
-    const profileKey = profileName.toUpperCase() as StandardCmykProfileId;
-    const tacLimit = STANDARD_ICC_PROFILES[profileKey]?.tacLimit ?? 300;
+    const tacLimit = resolveStandardIccProfile(profileName)?.tacLimit ?? 300;
     const engine: 'lcms2-wasm' | 'math-fallback' = this.isIccActive() ? 'lcms2-wasm' : 'math-fallback';
 
     if (pixelCount === 0) {

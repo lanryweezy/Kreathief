@@ -244,45 +244,85 @@ function postprocess(outputTensor: OrtNamespace.Tensor): ImageData {
   return new ImageData(outputClamped, width, height);
 }
 
-self.onmessage = async (e: MessageEvent) => {
-  const { type, data } = e.data || {};
-
-  if (type === 'INIT') {
-    await initSession();
-  } else if (type === 'INPAINT') {
-    const initialized = await initSession();
-    if (!initialized || !isReady || !session || !ortModule) {
-      postMessage({ type: 'ERROR', error: 'Model not initialized' });
-      return;
-    }
-
+function disposeTensorSafely(tensor: unknown): void {
+  if (tensor && typeof (tensor as { dispose?: () => void }).dispose === 'function') {
     try {
-      postMessage({ type: 'STATUS', status: 'Running on-device AI inpainting...' });
-      const payload = data || e.data;
-      const { imageData, maskData } = payload;
-      const { imageTensor, maskTensor } = preprocess(ortModule, imageData, maskData);
-
-      const inputNames = session.inputNames;
-      const inputs: Record<string, OrtNamespace.Tensor> = {};
-      if (inputNames.includes('image')) {
-        inputs['image'] = imageTensor;
-      } else if (inputNames[0]) {
-        inputs[inputNames[0]] = imageTensor;
-      }
-      if (inputNames.includes('mask')) {
-        inputs['mask'] = maskTensor;
-      } else if (inputNames[1]) {
-        inputs[inputNames[1]] = maskTensor;
-      }
-
-      const results = await session.run(inputs);
-      const outputName = session.outputNames[0];
-      const outputTensor = results[outputName];
-      const resultImageData = postprocess(outputTensor);
-
-      postMessage({ type: 'INPAINT_RESULT', data: resultImageData });
-    } catch (err: any) {
-      postMessage({ type: 'ERROR', error: err.message });
+      (tensor as { dispose: () => void }).dispose();
+    } catch {
+      // Ignore already-disposed ONNX tensor handles
     }
   }
-};
+}
+
+/**
+ * Executes a single ONNX inpainting pass and guarantees every input and output tensor is disposed.
+ */
+export async function executeInpaintSession(
+  ort: typeof OrtNamespace,
+  activeSession: Pick<OrtNamespace.InferenceSession, 'inputNames' | 'outputNames' | 'run'>,
+  imageData: ImageData,
+  maskData: ImageData
+): Promise<ImageData> {
+  let imageTensor: OrtNamespace.Tensor | null = null;
+  let maskTensor: OrtNamespace.Tensor | null = null;
+  let results: Record<string, OrtNamespace.Tensor> | null = null;
+
+  try {
+    const prepared = preprocess(ort, imageData, maskData);
+    imageTensor = prepared.imageTensor;
+    maskTensor = prepared.maskTensor;
+
+    const inputNames = activeSession.inputNames;
+    const inputs: Record<string, OrtNamespace.Tensor> = {};
+    if (inputNames.includes('image')) {
+      inputs['image'] = imageTensor;
+    } else if (inputNames[0]) {
+      inputs[inputNames[0]] = imageTensor;
+    }
+    if (inputNames.includes('mask')) {
+      inputs['mask'] = maskTensor;
+    } else if (inputNames[1]) {
+      inputs[inputNames[1]] = maskTensor;
+    }
+
+    results = await activeSession.run(inputs);
+    const outputName = activeSession.outputNames[0];
+    const outputTensor = results[outputName];
+    return postprocess(outputTensor);
+  } finally {
+    disposeTensorSafely(imageTensor);
+    disposeTensorSafely(maskTensor);
+    if (results) {
+      for (const tensor of Object.values(results)) {
+        disposeTensorSafely(tensor);
+      }
+    }
+  }
+}
+
+if (typeof self !== 'undefined' && typeof (self as any).postMessage === 'function') {
+  self.onmessage = async (e: MessageEvent) => {
+    const { type, data } = e.data || {};
+
+    if (type === 'INIT') {
+      await initSession();
+    } else if (type === 'INPAINT') {
+      const initialized = await initSession();
+      if (!initialized || !isReady || !session || !ortModule) {
+        postMessage({ type: 'ERROR', error: 'Model not initialized' });
+        return;
+      }
+
+      try {
+        postMessage({ type: 'STATUS', status: 'Running on-device AI inpainting...' });
+        const payload = data || e.data;
+        const { imageData, maskData } = payload;
+        const resultImageData = await executeInpaintSession(ortModule, session, imageData, maskData);
+
+        postMessage({ type: 'INPAINT_RESULT', data: resultImageData });
+      } catch (err: any) {
+        postMessage({ type: 'ERROR', error: err.message });
+      }
+    }
+  };
+}

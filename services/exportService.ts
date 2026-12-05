@@ -12,7 +12,12 @@ import { DesignNode, GradientFill, Effect, VectorPoint } from '../types/design';
 import { canvas as canvasTokens, content, surface } from '../lib/tokens';
 import { hexToRgba } from '../lib/utils';
 import { resolveTextLines } from '../utils/textRendering';
-import { getShapeDefinition } from '../utils/layers/shapeRegistry';
+import {
+  getShapeDefinition,
+  isRegistryPolygonShape,
+  parseShapePolygonPoints,
+  shapePolygonToSvgPath,
+} from '../utils/layers/shapeRegistry';
 import { buildFilterString } from '../utils/layers/styleUtils';
 import { buildVariableStrokeOutline, profileWidthFn } from '../utils/variableStroke';
 import { cleanPathData, type CleanOptions } from '../geometry/simplify';
@@ -536,6 +541,10 @@ export function layerToDesignNode(layer: any): DesignNode {
     height: layer.height || 100,
     rotation: layer.rotation || 0,
     opacity: layer.opacity ?? 1,
+    visible: layer.visible !== false,
+    isMasking: Boolean(layer.isMasking),
+    groupId: layer.groupId,
+    maskLayerId: layer.maskLayerId,
     blendMode: layer.blendMode || 'normal',
     fill,
     stroke,
@@ -566,7 +575,7 @@ export function layerToDesignNode(layer: any): DesignNode {
     filters: layer.filters,
     points,
     pathData: layer.pathData,
-    shapeType: layer.shapeType,
+    shapeType: layer.shapeType || (isRegistryPolygonShape(rawType) ? rawType : undefined),
     brushType: layer.brushType,
     strokeProfile: layer.strokeProfile,
     strokeDasharray: layer.strokeDasharray,
@@ -767,13 +776,126 @@ function pointsToSvgPath(points: VectorPoint[]): string {
 
 // ── Single node → SVG element ───────────────────────────────────────
 
+interface ExportHierarchyContext {
+  nodesMap: Map<string, DesignNode>;
+  referencedMaskIds: Set<string>;
+  groupChildrenMap: Map<string, string[]>;
+  groupedChildIds: Set<string>;
+  parentGroupByChildId: Map<string, string>;
+}
+
+function buildExportHierarchyContext(nodes: DesignNode[]): ExportHierarchyContext {
+  const nodesMap = new Map<string, DesignNode>();
+  const referencedMaskIds = new Set<string>();
+  const groupChildrenMap = new Map<string, string[]>();
+  const groupedChildIds = new Set<string>();
+  const parentGroupByChildId = new Map<string, string>();
+
+  for (const node of nodes) {
+    nodesMap.set(node.id, node);
+    if ((node as any).maskLayerId) {
+      referencedMaskIds.add((node as any).maskLayerId);
+    }
+  }
+
+  const addGroupChild = (groupId: string, childId: string) => {
+    if (groupId === childId || !nodesMap.has(groupId) || !nodesMap.has(childId)) {
+      return;
+    }
+    const existing = groupChildrenMap.get(groupId) || [];
+    if (!existing.includes(childId)) {
+      existing.push(childId);
+      groupChildrenMap.set(groupId, existing);
+    }
+    groupedChildIds.add(childId);
+    if (!parentGroupByChildId.has(childId)) {
+      parentGroupByChildId.set(childId, groupId);
+    }
+  };
+
+  for (const node of nodes) {
+    if (node.type === 'group' || node.type === 'frame' || (node as any).isGroup) {
+      for (const childId of node.children || []) {
+        addGroupChild(node.id, childId);
+      }
+    }
+  }
+
+  for (const node of nodes) {
+    const parentId = (node as any).groupId;
+    if (parentId && nodesMap.has(parentId)) {
+      const parent = nodesMap.get(parentId);
+      if (parent && (parent.type === 'group' || parent.type === 'frame' || (parent as any).isGroup)) {
+        addGroupChild(parentId, node.id);
+      }
+    }
+  }
+
+  return {
+    nodesMap,
+    referencedMaskIds,
+    groupChildrenMap,
+    groupedChildIds,
+    parentGroupByChildId,
+  };
+}
+
+function isNodeHiddenInHierarchy(node: DesignNode, hierarchy: ExportHierarchyContext): boolean {
+  if (node.visible === false || (node as any).isMasking || hierarchy.referencedMaskIds.has(node.id)) {
+    return true;
+  }
+  const visited = new Set<string>([node.id]);
+  let parentId = (node as any).groupId || hierarchy.parentGroupByChildId.get(node.id);
+  while (parentId && !visited.has(parentId)) {
+    visited.add(parentId);
+    const parent = hierarchy.nodesMap.get(parentId);
+    if (!parent) {
+      break;
+    }
+    if (parent.visible === false) {
+      return true;
+    }
+    parentId = (parent as any).groupId || hierarchy.parentGroupByChildId.get(parent.id);
+  }
+  return false;
+}
+
+function getEffectiveNodeOpacity(node: DesignNode, hierarchy: ExportHierarchyContext): number {
+  let opacity = node.opacity ?? 1;
+  const visited = new Set<string>([node.id]);
+  let parentId = (node as any).groupId || hierarchy.parentGroupByChildId.get(node.id);
+  while (parentId && !visited.has(parentId)) {
+    visited.add(parentId);
+    const parent = hierarchy.nodesMap.get(parentId);
+    if (!parent) {
+      break;
+    }
+    opacity *= parent.opacity ?? 1;
+    parentId = (parent as any).groupId || hierarchy.parentGroupByChildId.get(parent.id);
+  }
+  return opacity;
+}
+
 function renderNodeToSvg(
   node: DesignNode,
   nodesMap: Map<string, DesignNode>,
   offsetX: number,
   offsetY: number,
-  ctx: { outlineText?: boolean } = {}
+  ctx: { outlineText?: boolean; hierarchy?: ExportHierarchyContext; visited?: Set<string> } = {}
 ): string {
+  if (
+    node.visible === false ||
+    (node as any).isMasking ||
+    node.type === 'adjustment' ||
+    ctx.hierarchy?.referencedMaskIds.has(node.id)
+  ) {
+    return '';
+  }
+  if (ctx.visited?.has(node.id)) {
+    return '';
+  }
+  const visited = ctx.visited || new Set<string>();
+  visited.add(node.id);
   const x = node.x - offsetX;
   const y = node.y - offsetY;
   const fill = resolveFill(node);
@@ -821,15 +943,28 @@ function renderNodeToSvg(
   }
 
   if (node.type === 'group' || node.type === 'frame') {
-    const childSvgs = (node.children || [])
+    const childIds = ctx.hierarchy?.groupChildrenMap.get(node.id) || node.children || [];
+    const childSvgs = childIds
       .map((id) => nodesMap.get(id))
+      .filter((child): child is DesignNode => {
+        if (!child) {
+          return false;
+        }
+        if (ctx.hierarchy) {
+          return child.type !== 'adjustment' && !isNodeHiddenInHierarchy(child, ctx.hierarchy);
+        }
+        return child.visible !== false && !(child as any).isMasking && child.type !== 'adjustment';
+      })
+      .map((child) => renderNodeToSvg(child, nodesMap, offsetX, offsetY, { ...ctx, visited }))
       .filter(Boolean)
-      .map((child) => renderNodeToSvg(child!, nodesMap, offsetX, offsetY, ctx))
       .join('\n    ');
     const fillBg =
       node.type === 'frame'
         ? `<rect x="${x}" y="${y}" width="${node.width}" height="${node.height}" ${fillAttr}${stroke} />`
         : '';
+    if (!fillBg && !childSvgs) {
+      return '';
+    }
     return `<g id="${node.id}"${opacity}${blendMode}${filterAttr}>\n    ${fillBg}\n    ${childSvgs}\n  </g>`;
   }
 
@@ -967,20 +1102,8 @@ function renderNodeToSvg(
           : node.pathData;
       } else if (node.shapeType) {
         const clipPath = getShapeDefinition(node.shapeType);
-        if (clipPath && clipPath.startsWith('polygon(')) {
-          const inner = clipPath.slice(8, -1).trim();
-          const points = inner.split(',').map((p) => p.trim());
-          points.forEach((point, index) => {
-            const coords = point.split(/\s+/);
-            if (coords.length === 2) {
-              const px = coords[0].endsWith('%') ? (parseFloat(coords[0]) / 100) * vbW : parseFloat(coords[0]);
-              const py = coords[1].endsWith('%') ? (parseFloat(coords[1]) / 100) * vbH : parseFloat(coords[1]);
-              d += `${index === 0 ? 'M' : 'L'} ${px} ${py} `;
-            }
-          });
-          if (d) {
-            d += 'Z';
-          }
+        if (clipPath) {
+          d = shapePolygonToSvgPath(clipPath, vbW, vbH) || '';
         }
       }
 
@@ -1100,7 +1223,9 @@ export function exportToSvg(
     return '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
   }
 
-  const nodesMap = new Map(nodes.map((n) => [n.id, n]));
+  const hierarchy = buildExportHierarchyContext(nodes);
+  const nodesMap = hierarchy.nodesMap;
+  const visibleNodes = nodes.filter((n) => n.type !== 'adjustment' && !isNodeHiddenInHierarchy(n, hierarchy));
 
   // If width/height are not provided (legacy usage), compute bounds
   let w = width || 1080;
@@ -1108,12 +1233,13 @@ export function exportToSvg(
   let minX = 0,
     minY = 0;
 
-  if ((width === undefined || height === undefined) && nodes.length > 0) {
+  const boundsSource = visibleNodes.length > 0 ? visibleNodes : nodes;
+  if ((width === undefined || height === undefined) && boundsSource.length > 0) {
     minX = Infinity;
     minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
-    nodes.forEach((n) => {
+    boundsSource.forEach((n) => {
       minX = Math.min(minX, n.x);
       minY = Math.min(minY, n.y);
       maxX = Math.max(maxX, n.x + n.width);
@@ -1124,7 +1250,7 @@ export function exportToSvg(
   }
 
   const defs: string[] = [];
-  nodes.forEach((node) => {
+  visibleNodes.forEach((node) => {
     if (node.fill && typeof node.fill === 'object' && 'stops' in node.fill) {
       defs.push(renderGradientDef(`grad-${node.id}`, node.fill, node, minX, minY));
     }
@@ -1170,7 +1296,7 @@ export function exportToSvg(
     'system-ui',
     'inherit',
   ]);
-  nodes.forEach((node) => {
+  visibleNodes.forEach((node) => {
     if (node.type === 'text' && node.fontFamily) {
       const cleanFont = node.fontFamily.replace(/['"]/g, '').trim();
       if (cleanFont && !genericFamilies.has(cleanFont.toLowerCase())) {
@@ -1219,9 +1345,12 @@ export function exportToSvg(
     }
   }
 
-  const inner = nodes
+  const topLevelNodes = visibleNodes.filter((n) => !hierarchy.groupedChildIds.has(n.id));
+  const inner = topLevelNodes
     .sort((a, b) => (a as any).zIndex - (b as any).zIndex)
-    .map((n) => `  ${renderNodeToSvg(n, nodesMap, minX, minY, options)}`)
+    .map((n) => renderNodeToSvg(n, nodesMap, minX, minY, { ...options, hierarchy }))
+    .filter(Boolean)
+    .map((svg) => `  ${svg}`)
     .join('\n');
 
   const defsBlock = defs.length > 0 ? `<defs>\n    ${defs.join('\n    ')}\n  </defs>\n` : '';
@@ -1390,14 +1519,19 @@ export async function exportToCanvas(
       }
     }
 
-    const sorted = [...nodes].sort((a, b) => (a as any).zIndex - (b as any).zIndex);
+    const hierarchy = buildExportHierarchyContext(nodes);
+    const drawableNodes = nodes.filter(
+      (n) =>
+        n.type !== 'group' && !(n as any).isGroup && n.type !== 'adjustment' && !isNodeHiddenInHierarchy(n, hierarchy)
+    );
+    const sorted = [...drawableNodes].sort((a, b) => (a as any).zIndex - (b as any).zIndex);
 
     for (const node of sorted) {
       const x = node.x;
       const y = node.y;
 
       ctx.save();
-      ctx.globalAlpha = node.opacity ?? 1;
+      ctx.globalAlpha = getEffectiveNodeOpacity(node, hierarchy);
 
       if (node.blendMode !== 'normal') {
         ctx.globalCompositeOperation = node.blendMode as GlobalCompositeOperation;
@@ -1554,9 +1688,6 @@ export async function exportToCanvas(
           ctx.font = `${(node as any).fontStyle || 'normal'} ${node.fontWeight || 400} ${fontSize}px ${node.fontFamily || 'system-ui'}`;
           ctx.textAlign = (node.textAlign as CanvasTextAlign) || 'left';
           ctx.textBaseline = 'top';
-          if (letterSpacing) {
-            ctx.letterSpacing = `${letterSpacing}px`;
-          }
 
           if ((node as any).textTextureUrl) {
             const texImg = imageCache.get((node as any).textTextureUrl);
@@ -1584,8 +1715,15 @@ export async function exportToCanvas(
             ctx.fillStyle = createCanvasGradient(ctx, gradFill, node);
           }
 
-          // Shared resolver: textTransform + word wrap to layer width, matching the editor.
+          // Shared resolver: textTransform + tracked word wrap to layer width, matching the editor.
+          // Measure before applying ctx.letterSpacing so tracking is never double-counted.
+          if ('letterSpacing' in ctx) {
+            ctx.letterSpacing = '0px';
+          }
           const lines = resolveTextLines(node as any, (t) => ctx.measureText(t).width);
+          if (letterSpacing && 'letterSpacing' in ctx) {
+            ctx.letterSpacing = `${letterSpacing}px`;
+          }
           const yStep = fontSize * lineHeight;
           // ctx.textAlign anchors at the given x, so shift it to the box center/right edge.
           const tx = node.textAlign === 'center' ? x + node.width / 2 : node.textAlign === 'right' ? x + node.width : x;
@@ -1634,7 +1772,46 @@ export async function exportToCanvas(
           break;
 
         case 'path': {
-          if (node.shapeType || node.pathData) {
+          if (!node.pathData && node.shapeType) {
+            const clipPath = getShapeDefinition(node.shapeType);
+            const polygonPoints = clipPath ? parseShapePolygonPoints(clipPath, node.width, node.height, false) : [];
+            if (polygonPoints.length >= 3) {
+              const tracePoly = () => {
+                ctx.beginPath();
+                polygonPoints.forEach((pt, idx) => {
+                  if (idx === 0) {
+                    ctx.moveTo(x + pt.x, y + pt.y);
+                  } else {
+                    ctx.lineTo(x + pt.x, y + pt.y);
+                  }
+                });
+                ctx.closePath();
+              };
+
+              const imgSrc = node.imageFill?.src || node.backgroundImage;
+              const imgEl = imgSrc ? imageCache.get(imgSrc) : null;
+
+              tracePoly();
+              if (imgEl) {
+                ctx.save();
+                ctx.clip();
+                ctx.drawImage(imgEl, x, y, node.width, node.height);
+                ctx.restore();
+              } else {
+                ctx.fill();
+              }
+
+              if (node.stroke) {
+                ctx.strokeStyle = node.stroke;
+                ctx.lineWidth = node.strokeWidth || 1;
+                tracePoly();
+                ctx.stroke();
+              }
+              break;
+            }
+          }
+
+          if (node.pathData && typeof Path2D !== 'undefined') {
             const vbStr = node.viewBox || '0 0 100 100';
             const vbParts = vbStr.split(/\s+/).map(Number);
             const vbW = vbParts[2] || 100;
@@ -1642,72 +1819,50 @@ export async function exportToCanvas(
             const sx = node.width / vbW;
             const sy = node.height / vbH;
 
-            let pathObj = new Path2D(node.pathData || '');
-            if (!node.pathData && node.shapeType) {
-              const clipPath = getShapeDefinition(node.shapeType);
-              if (clipPath && clipPath.startsWith('polygon(')) {
-                let d = '';
-                const inner = clipPath.slice(8, -1).trim();
-                const points = inner.split(',').map((p) => p.trim());
-                points.forEach((point, index) => {
-                  const coords = point.split(/\s+/);
-                  if (coords.length === 2) {
-                    const px = coords[0].endsWith('%') ? (parseFloat(coords[0]) / 100) * vbW : parseFloat(coords[0]);
-                    const py = coords[1].endsWith('%') ? (parseFloat(coords[1]) / 100) * vbH : parseFloat(coords[1]);
-                    d += `${index === 0 ? 'M' : 'L'} ${px} ${py} `;
-                  }
-                });
-                if (d) {
-                  d += 'Z';
-                }
-                pathObj = new Path2D(d);
-              }
+            const pathObj = new Path2D(node.pathData);
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(sx, sy);
+
+            if (hasGradient) {
+              const localNode: DesignNode = {
+                ...node,
+                x: 0,
+                y: 0,
+                width: vbW,
+                height: vbH,
+              };
+              ctx.fillStyle = createCanvasGradient(ctx, node.fill as GradientFill, localNode);
             }
-            if (pathObj) {
+
+            const imgSrc = node.imageFill?.src || node.backgroundImage;
+            const imgEl = imgSrc ? imageCache.get(imgSrc) : null;
+
+            if (imgEl) {
               ctx.save();
-              ctx.translate(x, y);
-              ctx.scale(sx, sy);
-
-              if (hasGradient) {
-                const localNode: DesignNode = {
-                  ...node,
-                  x: 0,
-                  y: 0,
-                  width: vbW,
-                  height: vbH,
-                };
-                ctx.fillStyle = createCanvasGradient(ctx, node.fill as GradientFill, localNode);
-              }
-
-              const imgSrc = node.imageFill?.src || node.backgroundImage;
-              const imgEl = imgSrc ? imageCache.get(imgSrc) : null;
-
-              if (imgEl) {
-                ctx.save();
-                ctx.clip(pathObj);
-                ctx.drawImage(imgEl, 0, 0, vbW, vbH);
-                ctx.restore();
-              } else {
-                ctx.fill(pathObj);
-              }
-
-              if (node.stroke) {
-                const profile = (node as any).strokeProfile || 'uniform';
-                if (profile !== 'uniform' && node.strokeWidth && node.pathData) {
-                  const widthFn = profileWidthFn(profile, node.strokeWidth);
-                  const outline = buildVariableStrokeOutline(node.pathData, widthFn, 128);
-                  if (outline) {
-                    ctx.fillStyle = node.stroke;
-                    ctx.fill(new Path2D(outline));
-                  }
-                } else {
-                  ctx.strokeStyle = node.stroke;
-                  ctx.lineWidth = (node.strokeWidth || 1) / ((sx + sy) / 2 || 1);
-                  ctx.stroke(pathObj);
-                }
-              }
+              ctx.clip(pathObj);
+              ctx.drawImage(imgEl, 0, 0, vbW, vbH);
               ctx.restore();
+            } else {
+              ctx.fill(pathObj);
             }
+
+            if (node.stroke) {
+              const profile = (node as any).strokeProfile || 'uniform';
+              if (profile !== 'uniform' && node.strokeWidth && node.pathData) {
+                const widthFn = profileWidthFn(profile, node.strokeWidth);
+                const outline = buildVariableStrokeOutline(node.pathData, widthFn, 128);
+                if (outline) {
+                  ctx.fillStyle = node.stroke;
+                  ctx.fill(new Path2D(outline));
+                }
+              } else {
+                ctx.strokeStyle = node.stroke;
+                ctx.lineWidth = (node.strokeWidth || 1) / ((sx + sy) / 2 || 1);
+                ctx.stroke(pathObj);
+              }
+            }
+            ctx.restore();
           } else if (node.points && node.points.length >= 2) {
             ctx.beginPath();
             ctx.moveTo(x + node.points[0].x, y + node.points[0].y);
@@ -1868,8 +2023,13 @@ export async function exportToCanvas(
           break;
         }
 
+        case 'group':
+        case 'frame':
+        case 'adjustment':
+          break;
+
         default:
-          ctx.fillRect(x, y, node.width, node.height);
+          break;
       }
 
       ctx.shadowOffsetX = 0;
@@ -2444,15 +2604,52 @@ export async function exportToLayeredPSD(
     )
   );
 
-  for (let i = 0; i < adaptedNodes.length; i++) {
-    const node = adaptedNodes[i];
+  const hierarchy = buildExportHierarchyContext(adaptedNodes);
+
+  const buildPsdLayerNode = (node: DesignNode, index: number, visited = new Set<string>()): any | null => {
+    if (visited.has(node.id)) {
+      return null;
+    }
+    visited.add(node.id);
+
+    if ((node as any).isMasking || hierarchy.referencedMaskIds.has(node.id) || node.type === 'adjustment') {
+      return null;
+    }
+
+    if (node.type === 'group' || (node as any).isGroup) {
+      const childIds = hierarchy.groupChildrenMap.get(node.id) || node.children || [];
+      const childPsdNodes = childIds
+        .map((id) => hierarchy.nodesMap.get(id))
+        .filter((child): child is DesignNode => Boolean(child))
+        .map((child, childIdx) => buildPsdLayerNode(child, childIdx, visited))
+        .filter(Boolean);
+      return {
+        name: node.name || `Group ${index + 1}`,
+        opened: true,
+        opacity: Math.max(0, Math.min(1, node.opacity ?? 1)),
+        hidden: node.visible === false,
+        blendMode: node.blendMode || 'normal',
+        children: childPsdNodes,
+      };
+    }
+
     const layerCanvas = document.createElement('canvas');
     layerCanvas.width = Math.max(1, Math.round(node.width || 100));
     layerCanvas.height = Math.max(1, Math.round(node.height || 100));
     const ctx = layerCanvas.getContext('2d');
 
     if (ctx) {
-      const fillStr = resolveFill(node);
+      const hasGradient = node.fill && typeof node.fill === 'object' && 'stops' in node.fill;
+      const fillStyle: string | CanvasGradient = hasGradient
+        ? createCanvasGradient(ctx, node.fill as GradientFill, {
+            ...node,
+            x: 0,
+            y: 0,
+            width: layerCanvas.width,
+            height: layerCanvas.height,
+          })
+        : resolveFill(node);
+
       if (node.type === 'text') {
         ctx.fillStyle = typeof node.fill === 'string' ? node.fill : content.inverse;
         const fontSize = node.fontSize || 24;
@@ -2464,18 +2661,82 @@ export async function exportToLayeredPSD(
           ctx.fillText(line, 0, idx * lineHeight);
         });
       } else if (node.type === 'rect' || node.type === 'ellipse' || node.type === 'line' || node.type === 'path') {
-        ctx.fillStyle = fillStr;
+        ctx.fillStyle = fillStyle;
+        const clipPath = node.shapeType ? getShapeDefinition(node.shapeType) : undefined;
+        const polygonPoints = clipPath
+          ? parseShapePolygonPoints(clipPath, layerCanvas.width, layerCanvas.height, false)
+          : [];
+
+        const tracePolygon = () => {
+          ctx.beginPath();
+          polygonPoints.forEach((pt, idx) => {
+            if (idx === 0) {
+              ctx.moveTo(pt.x, pt.y);
+            } else {
+              ctx.lineTo(pt.x, pt.y);
+            }
+          });
+          ctx.closePath();
+        };
+
         if (node.type === 'ellipse') {
           ctx.beginPath();
-          ctx.ellipse(node.width / 2, node.height / 2, node.width / 2, node.height / 2, 0, 0, Math.PI * 2);
+          ctx.ellipse(
+            layerCanvas.width / 2,
+            layerCanvas.height / 2,
+            layerCanvas.width / 2,
+            layerCanvas.height / 2,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        } else if (node.pathData && typeof Path2D !== 'undefined') {
+          const vbStr = node.viewBox || '0 0 100 100';
+          const vbParts = vbStr.split(/\s+/).map(Number);
+          const vbW = vbParts[2] || 100;
+          const vbH = vbParts[3] || 100;
+          ctx.save();
+          ctx.scale(layerCanvas.width / vbW, layerCanvas.height / vbH);
+          ctx.fill(new Path2D(node.pathData));
+          ctx.restore();
+        } else if (polygonPoints.length >= 3) {
+          tracePolygon();
           ctx.fill();
         } else {
           ctx.fillRect(0, 0, layerCanvas.width, layerCanvas.height);
         }
+
         if (node.stroke) {
           ctx.strokeStyle = node.stroke;
           ctx.lineWidth = node.strokeWidth || 1;
-          ctx.strokeRect(0, 0, layerCanvas.width, layerCanvas.height);
+          if (node.type === 'ellipse') {
+            ctx.beginPath();
+            ctx.ellipse(
+              layerCanvas.width / 2,
+              layerCanvas.height / 2,
+              layerCanvas.width / 2,
+              layerCanvas.height / 2,
+              0,
+              0,
+              Math.PI * 2
+            );
+            ctx.stroke();
+          } else if (node.pathData && typeof Path2D !== 'undefined') {
+            const vbStr = node.viewBox || '0 0 100 100';
+            const vbParts = vbStr.split(/\s+/).map(Number);
+            const vbW = vbParts[2] || 100;
+            const vbH = vbParts[3] || 100;
+            ctx.save();
+            ctx.scale(layerCanvas.width / vbW, layerCanvas.height / vbH);
+            ctx.stroke(new Path2D(node.pathData));
+            ctx.restore();
+          } else if (polygonPoints.length >= 3) {
+            tracePolygon();
+            ctx.stroke();
+          } else {
+            ctx.strokeRect(0, 0, layerCanvas.width, layerCanvas.height);
+          }
         }
       } else if (node.type === 'image' && node.imageUrl) {
         const img = imageCache.get(node.imageUrl);
@@ -2485,18 +2746,26 @@ export async function exportToLayeredPSD(
       }
     }
 
-    psdLayers.push({
-      name: node.name || `Layer ${i + 1}`,
+    return {
+      name: node.name || `Layer ${index + 1}`,
       left: Math.round(node.x || 0),
       top: Math.round(node.y || 0),
       right: Math.round((node.x || 0) + (node.width || 100)),
       bottom: Math.round((node.y || 0) + (node.height || 100)),
-      opacity: node.opacity ?? 1,
-      hidden: (node as any).visible === false,
+      opacity: Math.max(0, Math.min(1, node.opacity ?? 1)),
+      hidden: node.visible === false,
       blendMode: node.blendMode || 'normal',
       canvas: layerCanvas,
       text: node.type === 'text' ? { text: node.text || '' } : undefined,
-    });
+    };
+  };
+
+  const topLevelNodes = adaptedNodes.filter((n) => !hierarchy.groupedChildIds.has(n.id));
+  for (let i = 0; i < topLevelNodes.length; i++) {
+    const psdNode = buildPsdLayerNode(topLevelNodes[i], i);
+    if (psdNode) {
+      psdLayers.push(psdNode);
+    }
   }
 
   // Generate flattened composite canvas so every PSD viewer/previewer displays the exact design image

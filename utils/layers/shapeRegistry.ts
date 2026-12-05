@@ -61,3 +61,98 @@ export const getShapeDefinition = (type: string): string | undefined => {
 export const getShapeDefaultColor = (type: string): string => {
   return ShapeRegistry[type]?.defaultColor || '#00c4cc';
 };
+
+/**
+ * Returns true if the given shape or layer type resolves to a polygon shape in ShapeRegistry.
+ */
+export const isRegistryPolygonShape = (type?: string | null): boolean => {
+  if (!type) {
+    return false;
+  }
+  const clipPath = ShapeRegistry[type]?.clipPath;
+  return Boolean(clipPath && clipPath.startsWith('polygon('));
+};
+
+/**
+ * Parses a CSS `polygon(...)` clipPath string into absolute pixel vertices.
+ * Supports coordinates both with and without `%` (e.g., `0` and `50%`).
+ * When `centered` is true, coordinates are returned relative to (-width/2, -height/2).
+ */
+export const parseShapePolygonPoints = (
+  clipPath: string,
+  width: number,
+  height: number,
+  centered = false
+): Array<{ x: number; y: number }> => {
+  if (!clipPath || !clipPath.startsWith('polygon(')) {
+    return [];
+  }
+  const innerMatch = clipPath.match(/^polygon\(([\s\S]*)\)$/);
+  if (!innerMatch) {
+    return [];
+  }
+  const hw = centered ? width / 2 : 0;
+  const hh = centered ? height / 2 : 0;
+  const pairs = innerMatch[1].split(',');
+  const vertices: Array<{ x: number; y: number }> = [];
+
+  for (const rawPair of pairs) {
+    const tokens = rawPair.trim().split(/\s+/);
+    if (tokens.length < 2) {
+      continue;
+    }
+    const xPct = parseFloat(tokens[0]);
+    const yPct = parseFloat(tokens[1]);
+    if (!Number.isFinite(xPct) || !Number.isFinite(yPct)) {
+      continue;
+    }
+    vertices.push({
+      x: (xPct / 100) * width - hw,
+      y: (yPct / 100) * height - hh,
+    });
+  }
+
+  return vertices;
+};
+
+/**
+ * Converts a CSS `polygon(...)` clipPath into an SVG path `d` attribute string.
+ */
+export const shapePolygonToSvgPath = (
+  clipPath: string,
+  width: number,
+  height: number,
+  offsetX = 0,
+  offsetY = 0
+): string | null => {
+  const points = parseShapePolygonPoints(clipPath, width, height, false);
+  if (points.length < 2) {
+    return null;
+  }
+  return (
+    points
+      .map((pt, idx) => {
+        const px = Number((pt.x + offsetX).toFixed(3));
+        const py = Number((pt.y + offsetY).toFixed(3));
+        return `${idx === 0 ? 'M' : 'L'} ${px} ${py}`;
+      })
+      .join(' ') + ' Z'
+  );
+};
+
+/**
+ * Looks up a shape type in ShapeRegistry and builds an SVG path `d` string for it.
+ */
+export const getShapePolygonSvgPath = (
+  shapeType: string,
+  width: number,
+  height: number,
+  offsetX = 0,
+  offsetY = 0
+): string | null => {
+  const clipPath = getShapeDefinition(shapeType);
+  if (!clipPath) {
+    return null;
+  }
+  return shapePolygonToSvgPath(clipPath, width, height, offsetX, offsetY);
+};

@@ -47,9 +47,15 @@ function applyTextStroke(ctx: CanvasRenderingContext2D, text: string, x: number,
  * Apply CSS-like text transformations (uppercase, lowercase) to a string
  */
 export function applyTextTransform(text: string, transform?: 'none' | 'uppercase' | 'lowercase'): string {
-  if (!text) return text;
-  if (transform === 'uppercase') return text.toUpperCase();
-  if (transform === 'lowercase') return text.toLowerCase();
+  if (!text) {
+    return text;
+  }
+  if (transform === 'uppercase') {
+    return text.toUpperCase();
+  }
+  if (transform === 'lowercase') {
+    return text.toLowerCase();
+  }
   return text;
 }
 
@@ -154,19 +160,17 @@ export const renderWarpedText = (canvas: HTMLCanvasElement, layer: TextLayer) =>
     width,
     lineHeight = 1.2,
     textAlign = 'left',
+    letterSpacing = 0,
     textTransform,
   } = layer;
 
   const text = applyTextTransform(originalText, textTransform);
+  const tracking = typeof letterSpacing === 'number' && Number.isFinite(letterSpacing) ? letterSpacing : 0;
 
   const dpr = 2;
   const font = `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`;
   const intensity = (transformType ? transformIntensity : curve) / 100;
   const effectType = transformType || warpStyle;
-
-  const lines = text.split('\n');
-  const totalLineHeight = fontSize * lineHeight;
-  const textBlockHeight = lines.length * totalLineHeight;
 
   const tempCanvas = document.createElement('canvas');
   const tempCtx = tempCanvas.getContext('2d');
@@ -174,8 +178,13 @@ export const renderWarpedText = (canvas: HTMLCanvasElement, layer: TextLayer) =>
     return;
   }
 
-  tempCanvas.width = width * dpr;
-  tempCanvas.height = (textBlockHeight + fontSize * 2) * dpr;
+  tempCtx.font = font;
+  const lines = width > 0 ? resolveTextLines(layer, (t) => tempCtx.measureText(t).width) : text.split('\n');
+  const totalLineHeight = fontSize * lineHeight;
+  const textBlockHeight = Math.max(1, lines.length) * totalLineHeight;
+
+  tempCanvas.width = Math.max(1, Math.round(width * dpr));
+  tempCanvas.height = Math.max(1, Math.round((textBlockHeight + fontSize * 2) * dpr));
   tempCtx.scale(dpr, dpr);
   tempCtx.imageSmoothingEnabled = true;
   tempCtx.imageSmoothingQuality = 'high';
@@ -183,7 +192,9 @@ export const renderWarpedText = (canvas: HTMLCanvasElement, layer: TextLayer) =>
   tempCtx.font = font;
   tempCtx.fillStyle = color;
   tempCtx.textBaseline = 'top';
-  tempCtx.textAlign = textAlign as CanvasTextAlign;
+  // Always draw glyphs left-aligned relative to their explicit charX center offset so
+  // center/right alignment never shifts glyphs by an extra half or full character width.
+  tempCtx.textAlign = 'left';
   try {
     tempCtx.textRendering = 'optimizeLegibility';
   } catch (_e) {}
@@ -191,15 +202,29 @@ export const renderWarpedText = (canvas: HTMLCanvasElement, layer: TextLayer) =>
   // Apply text effects
   applyTextShadow(tempCtx, layer);
 
-  // Get text metrics
-  const textWidth = tempCtx.measureText(text).width;
-  const startX = textAlign === 'center' ? (width - textWidth) / 2 : textAlign === 'right' ? width - textWidth : 10;
+  const measureTrackedLine = (lineStr: string): number => {
+    if (!lineStr) {
+      return 0;
+    }
+    if (tracking !== 0) {
+      let total = 0;
+      for (let i = 0; i < lineStr.length; i++) {
+        total += tempCtx.measureText(lineStr[i]).width;
+        if (i < lineStr.length - 1) {
+          total += tracking;
+        }
+      }
+      return total;
+    }
+    return tempCtx.measureText(lineStr).width;
+  };
 
-  // Render each character with transformations
-  let charX = startX;
+  // Render each line independently with per-line alignment and character transformations
   for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
     const line = lines[lineIdx];
     const y = lineIdx * totalLineHeight + fontSize;
+    const lineWidth = measureTrackedLine(line);
+    let charX = textAlign === 'center' ? (width - lineWidth) / 2 : textAlign === 'right' ? width - lineWidth : 0;
 
     for (let i = 0; i < line.length; i++) {
       const char = line[i];
@@ -218,9 +243,8 @@ export const renderWarpedText = (canvas: HTMLCanvasElement, layer: TextLayer) =>
       applyTextStroke(tempCtx, char, -charWidth / 2, 0, layer);
       tempCtx.fillText(char, -charWidth / 2, 0);
       tempCtx.restore();
-      charX += charWidth;
+      charX += charWidth + (i < line.length - 1 ? tracking : 0);
     }
-    charX = startX; // Reset for next line
   }
 
   resetShadow(tempCtx);
@@ -233,13 +257,27 @@ export const renderWarpedText = (canvas: HTMLCanvasElement, layer: TextLayer) =>
 
 /**
  * Resolve exactly how text wraps across lines, to be shared by all renderers (Canvas, PDF, SVG).
+ * Accounts for layer.letterSpacing when measuring candidate lines.
  */
 export const resolveTextLines = (layer: TextLayer, measureTextFn?: (text: string) => number): string[] => {
-  const { text: originalText, width, textTransform, fontStyle = 'normal', fontWeight, fontSize, fontFamily } = layer;
+  const {
+    text: originalText,
+    width,
+    textTransform,
+    fontStyle = 'normal',
+    fontWeight,
+    fontSize,
+    fontFamily,
+    letterSpacing = 0,
+  } = layer;
   const text = applyTextTransform(originalText, textTransform) || '';
   const manualLines = text.split('\n');
 
-  if (!width) return manualLines;
+  if (!width) {
+    return manualLines;
+  }
+
+  const tracking = typeof letterSpacing === 'number' && Number.isFinite(letterSpacing) ? letterSpacing : 0;
 
   let measure = measureTextFn;
   if (!measure) {
@@ -258,6 +296,14 @@ export const resolveTextLines = (layer: TextLayer, measureTextFn?: (text: string
     }
   }
 
+  const measureWithTracking = (t: string): number => {
+    const baseWidth = measure!(t);
+    if (tracking === 0 || t.length <= 1) {
+      return baseWidth;
+    }
+    return baseWidth + (t.length - 1) * tracking;
+  };
+
   const allLines: string[] = [];
   const wrapText = (lineText: string, maxWidth: number): string[] => {
     const words = lineText.split(' ');
@@ -266,17 +312,17 @@ export const resolveTextLines = (layer: TextLayer, measureTextFn?: (text: string
 
     for (let i = 0; i < words.length; i++) {
       const word = words[i];
-      const testLine = currentLine + word + ' ';
-      const testWidth = measure!(testLine);
+      const candidate = currentLine ? `${currentLine} ${word}` : word;
+      const testWidth = measureWithTracking(candidate);
 
-      if (testWidth > maxWidth && i > 0) {
-        wrappedLines.push(currentLine.trimEnd());
-        currentLine = word + ' ';
+      if (testWidth > maxWidth && currentLine !== '') {
+        wrappedLines.push(currentLine);
+        currentLine = word;
       } else {
-        currentLine = testLine;
+        currentLine = candidate;
       }
     }
-    wrappedLines.push(currentLine.trimEnd());
+    wrappedLines.push(currentLine);
     return wrappedLines;
   };
 
@@ -404,7 +450,9 @@ export async function convertTextToOutlines(layer: TextLayer, options?: { scale?
 
   const tempCanvas = document.createElement('canvas');
   const tempCtx = tempCanvas.getContext('2d');
-  if (!tempCtx) throw new Error('Could not create canvas context');
+  if (!tempCtx) {
+    throw new Error('Could not create canvas context');
+  }
 
   tempCtx.font = font;
   const lines = text.split('\n');
@@ -413,7 +461,9 @@ export async function convertTextToOutlines(layer: TextLayer, options?: { scale?
   let maxWidth = 0;
   for (const line of lines) {
     const metrics = tempCtx.measureText(line);
-    if (metrics.width > maxWidth) maxWidth = metrics.width;
+    if (metrics.width > maxWidth) {
+      maxWidth = metrics.width;
+    }
   }
 
   const padding = fontSize * scale;
@@ -425,8 +475,11 @@ export async function convertTextToOutlines(layer: TextLayer, options?: { scale?
   tempCtx.textBaseline = 'top';
 
   let charX = padding;
-  if (textAlign === 'center') charX = (tempCanvas.width - maxWidth) / 2;
-  else if (textAlign === 'right') charX = tempCanvas.width - maxWidth - padding;
+  if (textAlign === 'center') {
+    charX = (tempCanvas.width - maxWidth) / 2;
+  } else if (textAlign === 'right') {
+    charX = tempCanvas.width - maxWidth - padding;
+  }
 
   for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
     const line = lines[lineIdx];

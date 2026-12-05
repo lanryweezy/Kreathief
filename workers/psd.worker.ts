@@ -1,10 +1,11 @@
 import { readPsd, writePsd, initializeCanvas, Psd, Layer as PsdLayer } from 'ag-psd';
 import { v4 as uuidv4 } from 'uuid';
+import { getShapeDefinition, parseShapePolygonPoints } from '../utils/layers/shapeRegistry';
 
 // Define simplified layer types for the worker to avoid circular dependencies with main app types
-interface WorkerLayer {
+export interface WorkerLayer {
   id: string;
-  type: 'text' | 'image' | 'shape' | 'group' | 'path' | 'circle';
+  type: 'text' | 'image' | 'shape' | 'group' | 'path' | 'circle' | string;
   name: string;
   x: number;
   y: number;
@@ -27,37 +28,84 @@ interface WorkerLayer {
   shadow?: any;
   stroke?: any;
   groupId?: string;
-  // ... add other necessary props as needed
+  children?: string[];
+  shapeType?: string;
+  pathData?: string;
+  isMasking?: boolean;
+  isGroup?: boolean;
 }
 
-self.onmessage = async (e: MessageEvent) => {
-  const { type, payload, id } = e.data;
-
-  try {
-    if (type === 'PARSE') {
-      const layers = await parsePsdToLayers(payload.buffer);
-      self.postMessage({ type: 'SUCCESS', id, payload: layers });
-    } else if (type === 'EXPORT') {
-      const blob = await exportLayersToPsd(payload.width, payload.height, payload.layers);
-      self.postMessage({ type: 'SUCCESS', id, payload: blob });
-    }
-  } catch (error: any) {
-    self.postMessage({ type: 'ERROR', id, error: error.message });
+/**
+ * Normalizes ag-psd layer opacity on import.
+ * ag-psd already returns opacity in [0, 1]; only divide by 255 if a legacy 0-255 value is supplied.
+ */
+export function normalizePsdImportOpacity(rawOpacity: unknown): number {
+  if (typeof rawOpacity !== 'number' || !Number.isFinite(rawOpacity)) {
+    return 1;
   }
-};
+  const normalized = rawOpacity > 1 ? rawOpacity / 255 : rawOpacity;
+  return Math.max(0, Math.min(1, normalized));
+}
+
+/**
+ * Normalizes layer opacity for ag-psd writePsd, which expects [0, 1].
+ */
+export function normalizePsdExportOpacity(rawOpacity: unknown): number {
+  if (typeof rawOpacity !== 'number' || !Number.isFinite(rawOpacity)) {
+    return 1;
+  }
+  const normalized = rawOpacity > 1 ? rawOpacity / 255 : rawOpacity;
+  return Math.max(0, Math.min(1, normalized));
+}
+
+if (typeof self !== 'undefined' && typeof (self as any).postMessage === 'function') {
+  self.onmessage = async (e: MessageEvent) => {
+    const { type, payload, id } = e.data;
+
+    try {
+      if (type === 'PARSE') {
+        const layers = await parsePsdToLayers(payload.buffer);
+        self.postMessage({ type: 'SUCCESS', id, payload: layers });
+      } else if (type === 'EXPORT') {
+        const blob = await exportLayersToPsd(payload.width, payload.height, payload.layers);
+        self.postMessage({ type: 'SUCCESS', id, payload: blob });
+      }
+    } catch (error: any) {
+      self.postMessage({ type: 'ERROR', id, error: error?.message || 'PSD worker operation failed' });
+    }
+  };
+}
+
+function createWorkerCanvas(width: number, height: number): HTMLCanvasElement | OffscreenCanvas {
+  const safeW = Math.max(1, Math.round(width || 1));
+  const safeH = Math.max(1, Math.round(height || 1));
+  if (typeof OffscreenCanvas !== 'undefined') {
+    return new OffscreenCanvas(safeW, safeH);
+  }
+  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    const canvas = document.createElement('canvas');
+    canvas.width = safeW;
+    canvas.height = safeH;
+    return canvas;
+  }
+  throw new Error('No 2D canvas implementation available for PSD rasterization');
+}
 
 /**
  * Parses a PSD file (as ArrayBuffer) into WorkerLayers.
  */
-async function parsePsdToLayers(buffer: ArrayBuffer): Promise<WorkerLayer[]> {
+export async function parsePsdToLayers(buffer: ArrayBuffer): Promise<WorkerLayer[]> {
   // initializeCanvas is needed for ag-psd to handle image data in a worker
-  // @ts-ignore - ignore type mismatch
   if (typeof OffscreenCanvas !== 'undefined' && initializeCanvas) {
-    // @ts-ignore - ignore type mismatch
-    initializeCanvas((width, height) => new OffscreenCanvas(width, height));
+    // @ts-ignore - ag-psd expects HTMLCanvasElement constructor signature
+    initializeCanvas((width, height) => new OffscreenCanvas(Math.max(1, width), Math.max(1, height)));
   }
 
-  const psd = readPsd(buffer, { skipLayerImageData: false, skipThumbnail: true });
+  const psd = readPsd(buffer, {
+    skipLayerImageData: false,
+    skipCompositeImageData: true,
+    skipThumbnail: true,
+  });
 
   if (!psd.children) {
     return [];
@@ -65,8 +113,8 @@ async function parsePsdToLayers(buffer: ArrayBuffer): Promise<WorkerLayer[]> {
 
   const layers: WorkerLayer[] = [];
 
-  // Process children recursively
-  const processLayer = async (psdLayer: PsdLayer, parentId?: string) => {
+  // Process children recursively, returning the top-level layer created for this PSD node
+  const processLayer = async (psdLayer: PsdLayer, parentId?: string): Promise<WorkerLayer | null> => {
     const id = uuidv4();
 
     // Map common blending modes
@@ -95,12 +143,12 @@ async function parsePsdToLayers(buffer: ArrayBuffer): Promise<WorkerLayer[]> {
       name: psdLayer.name || 'Layer',
       x: psdLayer.left || 0,
       y: psdLayer.top || 0,
-      width: (psdLayer.right || 0) - (psdLayer.left || 0),
-      height: (psdLayer.bottom || 0) - (psdLayer.top || 0),
+      width: Math.max(0, (psdLayer.right || 0) - (psdLayer.left || 0)),
+      height: Math.max(0, (psdLayer.bottom || 0) - (psdLayer.top || 0)),
       rotation: 0,
-      opacity: (psdLayer.opacity ?? 255) / 255,
+      opacity: normalizePsdImportOpacity(psdLayer.opacity),
       locked: false,
-      visible: psdLayer.hidden === false,
+      visible: psdLayer.hidden !== true,
       groupId: parentId,
       blendMode: blendModeMap[psdLayer.blendMode || 'normal'] || 'normal',
     };
@@ -124,7 +172,9 @@ async function parsePsdToLayers(buffer: ArrayBuffer): Promise<WorkerLayer[]> {
         const ds = psdLayer.effects.dropShadow[0];
         if (ds.enabled !== false) {
           const c = ds.color as any;
-          const color = c ? `rgba(${c.r}, ${c.g}, ${c.b}, ${ds.opacity ?? 1})` : 'rgba(0,0,0,0.5)';
+          const color = c
+            ? `rgba(${c.r}, ${c.g}, ${c.b}, ${normalizePsdImportOpacity(ds.opacity)})`
+            : 'rgba(0,0,0,0.5)';
           const angle = getVal(ds.angle ?? 120);
           const distance = getVal(ds.distance ?? 5);
           const angleRad = (angle * Math.PI) / 180;
@@ -143,7 +193,9 @@ async function parsePsdToLayers(buffer: ArrayBuffer): Promise<WorkerLayer[]> {
         if (og.enabled !== false && !shadow) {
           const c = og.color as any;
           shadow = {
-            color: c ? `rgba(${c.r}, ${c.g}, ${c.b}, ${og.opacity ?? 1})` : 'rgba(255,255,255,0.5)',
+            color: c
+              ? `rgba(${c.r}, ${c.g}, ${c.b}, ${normalizePsdImportOpacity(og.opacity)})`
+              : 'rgba(255,255,255,0.5)',
             blur: getVal(og.size ?? 5),
             offsetX: 0,
             offsetY: 0,
@@ -155,21 +207,55 @@ async function parsePsdToLayers(buffer: ArrayBuffer): Promise<WorkerLayer[]> {
         const s = psdLayer.effects.stroke[0];
         if (s.enabled !== false) {
           const c = s.color as any;
+          const strokeOpacity = normalizePsdImportOpacity(s.opacity);
           stroke = {
-            color: c ? `rgba(${c.r}, ${c.g}, ${c.b}, ${s.opacity ?? 1})` : '#000000',
+            color: c ? `rgba(${c.r}, ${c.g}, ${c.b}, ${strokeOpacity})` : '#000000',
             width: getVal(s.size ?? 1),
-            opacity: s.opacity ?? 1,
+            opacity: strokeOpacity,
           };
         }
       }
     }
 
-    // Handle Group
-    if (psdLayer.children) {
+    // Handle Group / Folder: emit a group container layer so grouped children stay visible and editable
+    if (Array.isArray(psdLayer.children)) {
+      const groupLayer: WorkerLayer = {
+        ...common,
+        type: 'group',
+        children: [],
+        shadow,
+        stroke,
+      };
+      layers.push(groupLayer);
+
+      const directChildren: WorkerLayer[] = [];
       for (const child of psdLayer.children) {
-        await processLayer(child, id);
+        const created = await processLayer(child, id);
+        if (created) {
+          directChildren.push(created);
+        }
       }
-      return;
+
+      groupLayer.children = directChildren.map((c) => c.id);
+      if (directChildren.length > 0) {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const child of directChildren) {
+          minX = Math.min(minX, child.x);
+          minY = Math.min(minY, child.y);
+          maxX = Math.max(maxX, child.x + (child.width || 0));
+          maxY = Math.max(maxY, child.y + (child.height || 0));
+        }
+        if (Number.isFinite(minX) && Number.isFinite(minY)) {
+          groupLayer.x = minX;
+          groupLayer.y = minY;
+          groupLayer.width = Math.max(1, maxX - minX);
+          groupLayer.height = Math.max(1, maxY - minY);
+        }
+      }
+      return groupLayer;
     }
 
     // Handle Text Layer
@@ -195,24 +281,19 @@ async function parsePsdToLayers(buffer: ArrayBuffer): Promise<WorkerLayer[]> {
         stroke,
       };
       layers.push(textLayer);
-      return;
+      return textLayer;
     }
 
     // Handle Image/Pixel Data
     if (psdLayer.canvas) {
-      // In a worker, psdLayer.canvas will be an OffscreenCanvas if we initialized it correctly
-      // We need to convert it to a Blob or DataURL.
-      // construct dataURL manually or via FileReader if needed, but OffscreenCanvas supports convertToBlob
-
       let dataUrl = '';
-      // @ts-ignore - ignore type mismatch
-      if (psdLayer.canvas.convertToBlob) {
-        // @ts-ignore - ignore type mismatch
+      // @ts-ignore - OffscreenCanvas vs HTMLCanvasElement union
+      if (typeof psdLayer.canvas.convertToBlob === 'function') {
+        // @ts-ignore - OffscreenCanvas API
         const blob = await psdLayer.canvas.convertToBlob({ type: 'image/png' });
         dataUrl = await blobToDataURL(blob);
-      } else {
-        // @ts-ignore - ignore type mismatch
-        dataUrl = psdLayer.canvas.toDataURL('image/png');
+      } else if (typeof (psdLayer.canvas as any).toDataURL === 'function') {
+        dataUrl = (psdLayer.canvas as any).toDataURL('image/png');
       }
 
       const imageLayer: WorkerLayer = {
@@ -223,8 +304,10 @@ async function parsePsdToLayers(buffer: ArrayBuffer): Promise<WorkerLayer[]> {
         stroke,
       };
       layers.push(imageLayer);
-      return;
+      return imageLayer;
     }
+
+    return null;
   };
 
   for (const layer of psd.children) {
@@ -235,41 +318,106 @@ async function parsePsdToLayers(buffer: ArrayBuffer): Promise<WorkerLayer[]> {
 }
 
 /**
- * Exports Layers to a PSD Blob.
+ * Exports Layers to a PSD Blob, preserving group folders, [0, 1] opacities, and polygon/symbol shapes.
  */
-async function exportLayersToPsd(width: number, height: number, layers: WorkerLayer[]): Promise<Blob> {
-  // @ts-ignore - ignore type mismatch
+export async function exportLayersToPsd(width: number, height: number, layers: WorkerLayer[]): Promise<Blob> {
   if (typeof OffscreenCanvas !== 'undefined' && initializeCanvas) {
-    // @ts-ignore - ignore type mismatch
-    initializeCanvas((width, height) => new OffscreenCanvas(width, height));
+    // @ts-ignore - ag-psd expects HTMLCanvasElement constructor signature
+    initializeCanvas((w, h) => new OffscreenCanvas(Math.max(1, w), Math.max(1, h)));
   }
 
   const psd: Psd = {
-    width,
-    height,
+    width: Math.max(1, Math.round(width)),
+    height: Math.max(1, Math.round(height)),
     children: [],
   };
 
-  const convertLayer = async (layer: WorkerLayer): Promise<PsdLayer | null> => {
+  // Build parent -> child map so groups serialize as native PSD folders without duplicating children
+  const layerById = new Map<string, WorkerLayer>();
+  const childrenByGroupId = new Map<string, WorkerLayer[]>();
+  const groupedChildIds = new Set<string>();
+
+  for (const layer of layers) {
+    layerById.set(layer.id, layer);
+  }
+
+  for (const layer of layers) {
+    if (layer.groupId && layerById.has(layer.groupId)) {
+      groupedChildIds.add(layer.id);
+      const list = childrenByGroupId.get(layer.groupId);
+      if (list) {
+        list.push(layer);
+      } else {
+        childrenByGroupId.set(layer.groupId, [layer]);
+      }
+    }
+  }
+
+  // Also include children referenced via group.children when groupId was not set on the child
+  for (const layer of layers) {
+    if ((layer.type === 'group' || layer.isGroup) && Array.isArray(layer.children)) {
+      const existing = childrenByGroupId.get(layer.id) || [];
+      const existingIds = new Set(existing.map((c) => c.id));
+      for (const childId of layer.children) {
+        const child = layerById.get(childId);
+        if (child && !existingIds.has(child.id)) {
+          existing.push(child);
+          existingIds.add(child.id);
+          groupedChildIds.add(child.id);
+        }
+      }
+      childrenByGroupId.set(layer.id, existing);
+    }
+  }
+
+  const convertLayer = async (layer: WorkerLayer, visited = new Set<string>()): Promise<PsdLayer | null> => {
+    if (visited.has(layer.id)) {
+      return null;
+    }
+    visited.add(layer.id);
+
+    // Skip masking helper layers and non-drawable adjustment layers
+    if (layer.isMasking || layer.type === 'adjustment') {
+      return null;
+    }
+
+    const psdOpacity = normalizePsdExportOpacity(layer.opacity);
+
+    // Handle Group / Folder layer
+    if (layer.type === 'group' || layer.isGroup) {
+      const childLayers = childrenByGroupId.get(layer.id) || [];
+      const convertedChildren = (await Promise.all(childLayers.map((c) => convertLayer(c, visited)))).filter(
+        (c): c is PsdLayer => c !== null
+      );
+      return {
+        name: layer.name || 'Group',
+        opened: true,
+        opacity: psdOpacity,
+        hidden: layer.visible === false,
+        blendMode: (layer.blendMode || 'normal') as any,
+        children: convertedChildren,
+      };
+    }
+
     const isText = layer.type === 'text';
     const isImage = layer.type === 'image';
     const isShape = !isText && !isImage;
 
-    const layerWidth = layer.width;
-    const layerHeight = isText ? (layer.fontSize || 24) * 1.2 : layer.height || 0;
+    const layerWidth = Math.max(1, Math.round(layer.width || 1));
+    const layerHeight = Math.max(1, Math.round(isText ? (layer.fontSize || 24) * 1.2 : layer.height || 1));
 
     // Map Shadows and Strokes to PSD Effects
     const effects: any = {};
-    if (layer.shadow) {
+    if (layer.shadow && typeof layer.shadow.color === 'string') {
       const s = layer.shadow;
       const match = s.color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
       const color = match
-        ? { r: parseInt(match[1]), g: parseInt(match[2]), b: parseInt(match[3]) }
+        ? { r: parseInt(match[1], 10), g: parseInt(match[2], 10), b: parseInt(match[3], 10) }
         : { r: 0, g: 0, b: 0 };
       const opacity = match && match[4] ? parseFloat(match[4]) : 0.5;
 
-      const distance = Math.sqrt(s.offsetX * s.offsetX + s.offsetY * s.offsetY);
-      const angle = Math.atan2(-s.offsetY, s.offsetX) * (180 / Math.PI);
+      const distance = Math.sqrt((s.offsetX || 0) * (s.offsetX || 0) + (s.offsetY || 0) * (s.offsetY || 0));
+      const angle = Math.atan2(-(s.offsetY || 0), s.offsetX || 0) * (180 / Math.PI);
 
       effects.dropShadow = [
         {
@@ -283,15 +431,15 @@ async function exportLayersToPsd(width: number, height: number, layers: WorkerLa
       ];
     }
 
-    if (layer.stroke) {
+    if (layer.stroke && typeof layer.stroke === 'object' && layer.stroke.width > 0) {
       const st = layer.stroke;
       let color = { r: 0, g: 0, b: 0 };
-      if (st.color.startsWith('#')) {
+      if (typeof st.color === 'string' && st.color.startsWith('#')) {
         const hex = st.color.replace('#', '');
         color = {
-          r: parseInt(hex.substring(0, 2), 16),
-          g: parseInt(hex.substring(2, 4), 16),
-          b: parseInt(hex.substring(4, 6), 16),
+          r: parseInt(hex.substring(0, 2), 16) || 0,
+          g: parseInt(hex.substring(2, 4), 16) || 0,
+          b: parseInt(hex.substring(4, 6), 16) || 0,
         };
       }
 
@@ -300,7 +448,7 @@ async function exportLayersToPsd(width: number, height: number, layers: WorkerLa
           enabled: true,
           color,
           size: st.width,
-          opacity: st.opacity ?? 1,
+          opacity: normalizePsdExportOpacity(st.opacity),
           position: 'outside',
         },
       ];
@@ -308,11 +456,11 @@ async function exportLayersToPsd(width: number, height: number, layers: WorkerLa
 
     const common: any = {
       name: layer.name || layer.type,
-      left: layer.x,
-      top: layer.y,
-      right: layer.x + layerWidth,
-      bottom: layer.y + layerHeight,
-      opacity: Math.round((layer.opacity ?? 1) * 255),
+      left: Math.round(layer.x || 0),
+      top: Math.round(layer.y || 0),
+      right: Math.round((layer.x || 0) + layerWidth),
+      bottom: Math.round((layer.y || 0) + layerHeight),
+      opacity: psdOpacity,
       hidden: layer.visible === false,
       blendMode: layer.blendMode || 'normal',
       effects: Object.keys(effects).length > 0 ? effects : undefined,
@@ -321,13 +469,12 @@ async function exportLayersToPsd(width: number, height: number, layers: WorkerLa
     if (isText) {
       const tl = layer;
       let fillColor = { r: 0, g: 0, b: 0, a: 1 };
-      // Simple color parsing for now
       if (tl.color?.startsWith('#')) {
         const hex = tl.color.replace('#', '');
         fillColor = {
-          r: parseInt(hex.substring(0, 2), 16),
-          g: parseInt(hex.substring(2, 4), 16),
-          b: parseInt(hex.substring(4, 6), 16),
+          r: parseInt(hex.substring(0, 2), 16) || 0,
+          g: parseInt(hex.substring(2, 4), 16) || 0,
+          b: parseInt(hex.substring(4, 6), 16) || 0,
           a: 1,
         };
       }
@@ -335,7 +482,7 @@ async function exportLayersToPsd(width: number, height: number, layers: WorkerLa
       return {
         ...common,
         text: {
-          text: tl.text,
+          text: tl.text || '',
           style: {
             fontSize: tl.fontSize,
             font: { name: tl.fontFamily },
@@ -346,11 +493,10 @@ async function exportLayersToPsd(width: number, height: number, layers: WorkerLa
     }
 
     if (isImage || isShape) {
-      const canvasW = layerWidth || 1;
-      const canvasH = layerHeight || 1;
-      // @ts-ignore - ignore type mismatch
-      const canvas = new OffscreenCanvas(canvasW, canvasH);
-      const ctx = canvas.getContext('2d');
+      const canvasW = layerWidth;
+      const canvasH = layerHeight;
+      const canvas = createWorkerCanvas(canvasW, canvasH);
+      const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null;
       if (!ctx) {
         return null;
       }
@@ -371,8 +517,8 @@ async function exportLayersToPsd(width: number, height: number, layers: WorkerLa
             fillGrad = ctx.createRadialGradient(canvasW / 2, canvasH / 2, 0, canvasW / 2, canvasH / 2, canvasW / 2);
           } else {
             const angle = ((grad.angle || 0) * Math.PI) / 180;
-            const cx = canvasW / 2,
-              cy = canvasH / 2;
+            const cx = canvasW / 2;
+            const cy = canvasH / 2;
             const len = canvasW / 2;
             fillGrad = ctx.createLinearGradient(
               cx - Math.cos(angle) * len,
@@ -389,10 +535,20 @@ async function exportLayersToPsd(width: number, height: number, layers: WorkerLa
           ctx.fillStyle = layer.color || '#000000';
         }
 
-        if (layer.type === 'path' && (layer as any).pathData) {
+        const resolvedShapeType = layer.shapeType || layer.type;
+        const shapeClipPath = getShapeDefinition(resolvedShapeType);
+        const polygonPoints = shapeClipPath ? parseShapePolygonPoints(shapeClipPath, canvasW, canvasH, false) : [];
+        const hasPathData = Boolean((layer as any).pathData);
+        const isEllipse =
+          layer.type === 'circle' ||
+          layer.type === 'ellipse' ||
+          resolvedShapeType === 'circle' ||
+          resolvedShapeType === 'ellipse';
+
+        if (hasPathData && typeof Path2D !== 'undefined') {
           const p = new Path2D((layer as any).pathData);
           if (layer.id?.startsWith('draw_') || (layer as any).brushType) {
-            ctx.strokeStyle = layer.stroke?.color || layer.color;
+            ctx.strokeStyle = layer.stroke?.color || layer.color || '#000000';
             ctx.lineWidth = layer.stroke?.width || 2;
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
@@ -400,12 +556,23 @@ async function exportLayersToPsd(width: number, height: number, layers: WorkerLa
           } else {
             ctx.fill(p);
           }
-        } else if (layer.type === 'circle') {
+        } else if (polygonPoints.length >= 3) {
           ctx.beginPath();
-          ctx.arc(canvasW / 2, canvasH / 2, Math.min(canvasW, canvasH) / 2, 0, Math.PI * 2);
+          polygonPoints.forEach((pt, idx) => {
+            if (idx === 0) {
+              ctx.moveTo(pt.x, pt.y);
+            } else {
+              ctx.lineTo(pt.x, pt.y);
+            }
+          });
+          ctx.closePath();
+          ctx.fill();
+        } else if (isEllipse) {
+          ctx.beginPath();
+          ctx.ellipse(canvasW / 2, canvasH / 2, canvasW / 2, canvasH / 2, 0, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          const r = (layer as any).cornerRadius || 0;
+          const r = typeof (layer as any).cornerRadius === 'number' ? (layer as any).cornerRadius : 0;
           if (r > 0) {
             ctx.beginPath();
             ctx.moveTo(r, 0);
@@ -424,15 +591,26 @@ async function exportLayersToPsd(width: number, height: number, layers: WorkerLa
           }
         }
 
-        // Draw stroke on top
+        // Draw stroke on top matching the exact geometry
         if (layer.stroke && layer.stroke.width > 0) {
           ctx.strokeStyle = layer.stroke.color || '#000000';
           ctx.lineWidth = layer.stroke.width;
-          if (layer.type === 'path' && (layer as any).pathData) {
+          if (hasPathData && typeof Path2D !== 'undefined') {
             ctx.stroke(new Path2D((layer as any).pathData));
-          } else if (layer.type === 'circle') {
+          } else if (polygonPoints.length >= 3) {
             ctx.beginPath();
-            ctx.arc(canvasW / 2, canvasH / 2, Math.min(canvasW, canvasH) / 2, 0, Math.PI * 2);
+            polygonPoints.forEach((pt, idx) => {
+              if (idx === 0) {
+                ctx.moveTo(pt.x, pt.y);
+              } else {
+                ctx.lineTo(pt.x, pt.y);
+              }
+            });
+            ctx.closePath();
+            ctx.stroke();
+          } else if (isEllipse) {
+            ctx.beginPath();
+            ctx.ellipse(canvasW / 2, canvasH / 2, canvasW / 2, canvasH / 2, 0, 0, Math.PI * 2);
             ctx.stroke();
           } else {
             ctx.strokeRect(0, 0, canvasW, canvasH);
@@ -444,16 +622,16 @@ async function exportLayersToPsd(width: number, height: number, layers: WorkerLa
 
       return {
         ...common,
-        canvas,
+        canvas: canvas as any,
       };
     }
 
     return null;
   };
 
-  // ⚡ Bolt Optimization: Use Promise.all to parallelize layer conversion,
-  // drastically reducing export time for PSDs with multiple layers.
-  const convertedLayers = await Promise.all(layers.map((l) => convertLayer(l)));
+  // Convert only top-level layers (grouped children are nested inside their folder)
+  const topLevelLayers = layers.filter((l) => !groupedChildIds.has(l.id));
+  const convertedLayers = await Promise.all(topLevelLayers.map((l) => convertLayer(l)));
   for (const psdLayer of convertedLayers) {
     if (psdLayer) {
       psd.children?.push(psdLayer);

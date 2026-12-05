@@ -127,12 +127,44 @@ export function getSupportedVideoMimeType(preferredFormat?: 'webm' | 'mp4'): str
   const types = preferredFormat === 'mp4' ? [...mp4Types, ...webmTypes] : [...webmTypes, ...mp4Types];
 
   for (const t of types) {
-    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) {
+    if (
+      typeof MediaRecorder !== 'undefined' &&
+      typeof MediaRecorder.isTypeSupported === 'function' &&
+      MediaRecorder.isTypeSupported(t)
+    ) {
       return t;
     }
   }
 
   return preferredFormat === 'mp4' ? 'video/mp4' : 'video/webm';
+}
+
+function createSafeMediaRecorder(stream: MediaStream, mimeType: string, bitrate: number): MediaRecorder {
+  const recorderOptions: MediaRecorderOptions = {
+    videoBitsPerSecond: bitrate,
+  };
+  if (
+    mimeType &&
+    typeof MediaRecorder !== 'undefined' &&
+    typeof MediaRecorder.isTypeSupported === 'function' &&
+    MediaRecorder.isTypeSupported(mimeType)
+  ) {
+    recorderOptions.mimeType = mimeType;
+  }
+  return new MediaRecorder(stream, recorderOptions);
+}
+
+function stopMediaStreamTracks(stream: MediaStream | null | undefined): void {
+  if (!stream || typeof stream.getTracks !== 'function') {
+    return;
+  }
+  for (const track of stream.getTracks()) {
+    try {
+      track.stop();
+    } catch {
+      // Ignore already-stopped media tracks
+    }
+  }
 }
 
 /**
@@ -153,20 +185,6 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
   if (!ctx) {
     throw new Error('Failed to create canvas 2D rendering context');
   }
-
-  const mimeType = getSupportedVideoMimeType(options.format);
-  const stream = canvas.captureStream(fps);
-  const recorder = new MediaRecorder(stream, {
-    mimeType,
-    videoBitsPerSecond: options.bitrate || 6_000_000,
-  });
-
-  const chunks: Blob[] = [];
-  recorder.ondataavailable = (e) => {
-    if (e.data && e.data.size > 0) {
-      chunks.push(e.data);
-    }
-  };
 
   const totalFrames = Math.round(duration * fps);
   const frameIntervalMs = 1000 / fps;
@@ -210,25 +228,66 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
     }
   }
 
+  const mimeType = getSupportedVideoMimeType(options.format);
+  const stream = canvas.captureStream(fps);
+  const recorder = createSafeMediaRecorder(stream, mimeType, options.bitrate || 6_000_000);
+
+  const chunks: Blob[] = [];
+  recorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) {
+      chunks.push(e.data);
+    }
+  };
+
   return new Promise<Blob>((resolve, reject) => {
+    let settled = false;
+    const finishError = (err: unknown) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      stopMediaStreamTracks(stream);
+      try {
+        if (recorder.state !== 'inactive') {
+          recorder.stop();
+        }
+      } catch {
+        // Ignore stop errors during teardown
+      }
+      reject(err);
+    };
+
     recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: mimeType.split(';')[0] });
-      resolve(blob);
+      stopMediaStreamTracks(stream);
+      if (settled) {
+        return;
+      }
+      settled = true;
+      const resolvedMime = (recorder.mimeType || mimeType).split(';')[0] || 'video/webm';
+      resolve(new Blob(chunks, { type: resolvedMime }));
     };
 
     recorder.onerror = (err) => {
-      reject(err);
+      finishError(err);
     };
 
     recorder.start();
 
+    const recordingStartMs = performance.now();
     let frameIndex = 0;
 
     const renderLoop = async () => {
+      if (settled) {
+        return;
+      }
       if (frameIndex >= totalFrames) {
         options.onProgress?.(1, 'Finalizing video packaging...');
         setTimeout(() => {
-          recorder.stop();
+          if (recorder.state !== 'inactive') {
+            recorder.stop();
+          } else {
+            stopMediaStreamTracks(stream);
+          }
         }, 200);
         return;
       }
@@ -260,10 +319,14 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
       }
 
       frameIndex++;
-      setTimeout(renderLoop, frameIntervalMs);
+      const nextDeadlineMs = recordingStartMs + frameIndex * frameIntervalMs;
+      const delayMs = Math.max(0, nextDeadlineMs - performance.now());
+      setTimeout(() => {
+        renderLoop().catch(finishError);
+      }, delayMs);
     };
 
-    renderLoop().catch(reject);
+    renderLoop().catch(finishError);
   });
 }
 
@@ -293,10 +356,7 @@ export async function exportSlideshowToVideo(
 
   const mimeType = getSupportedVideoMimeType(options.format);
   const stream = canvas.captureStream(fps);
-  const recorder = new MediaRecorder(stream, {
-    mimeType,
-    videoBitsPerSecond: options.bitrate || 6_000_000,
-  });
+  const recorder = createSafeMediaRecorder(stream, mimeType, options.bitrate || 6_000_000);
 
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => {
@@ -308,20 +368,54 @@ export async function exportSlideshowToVideo(
   const totalSlides = artboards.length;
   const totalDuration = totalSlides * slideDurationSeconds;
   const totalFrames = Math.round(totalDuration * fps);
+  const frameIntervalMs = 1000 / fps;
 
   return new Promise<Blob>((resolve, reject) => {
-    recorder.onstop = () => {
-      resolve(new Blob(chunks, { type: mimeType.split(';')[0] }));
+    let settled = false;
+    const finishError = (err: unknown) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      stopMediaStreamTracks(stream);
+      try {
+        if (recorder.state !== 'inactive') {
+          recorder.stop();
+        }
+      } catch {
+        // Ignore stop errors during teardown
+      }
+      reject(err);
     };
-    recorder.onerror = reject;
+
+    recorder.onstop = () => {
+      stopMediaStreamTracks(stream);
+      if (settled) {
+        return;
+      }
+      settled = true;
+      const resolvedMime = (recorder.mimeType || mimeType).split(';')[0] || 'video/webm';
+      resolve(new Blob(chunks, { type: resolvedMime }));
+    };
+    recorder.onerror = finishError;
     recorder.start();
 
+    const recordingStartMs = performance.now();
     let frame = 0;
 
     const render = async () => {
+      if (settled) {
+        return;
+      }
       if (frame >= totalFrames) {
         options.onProgress?.(1, 'Encoding video reel...');
-        setTimeout(() => recorder.stop(), 200);
+        setTimeout(() => {
+          if (recorder.state !== 'inactive') {
+            recorder.stop();
+          } else {
+            stopMediaStreamTracks(stream);
+          }
+        }, 200);
         return;
       }
 
@@ -331,11 +425,12 @@ export async function exportSlideshowToVideo(
       const currentAb = artboards[slideIndex];
       const nextAb = slideIndex < totalSlides - 1 ? artboards[slideIndex + 1] : null;
       const nodes = (currentAb.layers || []).map((l) => layerToDesignNode(animateLayerAtTime(l, slideLocalSec)));
+      const currentBg = (currentAb as any).backgroundColor || options.backgroundColor || '#0f172a';
 
       const progress = frame / totalFrames;
       options.onProgress?.(progress, `Slide ${slideIndex + 1} of ${totalSlides} (${Math.round(progress * 100)}%)`);
 
-      ctx.fillStyle = (currentAb as any).backgroundColor || '#0f172a';
+      ctx.fillStyle = currentBg;
       ctx.fillRect(0, 0, width, height);
 
       await exportToCanvas(canvas, nodes, {
@@ -343,6 +438,8 @@ export async function exportSlideshowToVideo(
         scale,
         selectionOnly: false,
         background: true,
+        backgroundColor: currentBg,
+        textureOverlay: (currentAb as any).textureOverlay || null,
         quality: 1,
       });
 
@@ -356,11 +453,14 @@ export async function exportSlideshowToVideo(
         overlayCanvas.width = width;
         overlayCanvas.height = height;
         const nextNodes = (nextAb.layers || []).map((l) => layerToDesignNode(animateLayerAtTime(l, 0)));
+        const nextBg = (nextAb as any).backgroundColor || options.backgroundColor || '#0f172a';
         await exportToCanvas(overlayCanvas, nextNodes, {
           format: 'png',
           scale,
           selectionOnly: false,
           background: true,
+          backgroundColor: nextBg,
+          textureOverlay: (nextAb as any).textureOverlay || null,
           quality: 1,
         });
         ctx.save();
@@ -370,10 +470,14 @@ export async function exportSlideshowToVideo(
       }
 
       frame++;
-      setTimeout(render, 1000 / fps);
+      const nextDeadlineMs = recordingStartMs + frame * frameIntervalMs;
+      const delayMs = Math.max(0, nextDeadlineMs - performance.now());
+      setTimeout(() => {
+        render().catch(finishError);
+      }, delayMs);
     };
 
-    render().catch(reject);
+    render().catch(finishError);
   });
 }
 
@@ -419,27 +523,49 @@ export async function export3DMockupTurntableVideo(
     throw new Error('Could not initialize 2D canvas context for turntable export');
   }
 
-  const mimeType =
-    typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('video/mp4')
-      ? 'video/mp4'
-      : 'video/webm;codecs=vp9';
+  const mimeType = getSupportedVideoMimeType('mp4');
   const stream = canvas.captureStream(fps);
-  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
+  const recorder = createSafeMediaRecorder(stream, mimeType, 6_000_000);
   const chunks: BlobPart[] = [];
+  const frameIntervalMs = 1000 / fps;
 
   return new Promise<Blob>((resolve, reject) => {
+    let settled = false;
+    const finishError = (err: unknown) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      stopMediaStreamTracks(stream);
+      try {
+        if (recorder.state !== 'inactive') {
+          recorder.stop();
+        }
+      } catch {
+        // Ignore stop errors during teardown
+      }
+      reject(err);
+    };
+
     recorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) {
         chunks.push(e.data);
       }
     };
-    recorder.onerror = () => reject(new Error('MediaRecorder failed during 3D turntable export'));
+    recorder.onerror = () => finishError(new Error('MediaRecorder failed during 3D turntable export'));
     recorder.onstop = () => {
-      resolve(new Blob(chunks, { type: mimeType }));
+      stopMediaStreamTracks(stream);
+      if (settled) {
+        return;
+      }
+      settled = true;
+      const resolvedMime = (recorder.mimeType || mimeType).split(';')[0] || 'video/mp4';
+      resolve(new Blob(chunks, { type: resolvedMime }));
     };
 
     recorder.start();
     const totalFrames = Math.max(1, Math.round(durationSeconds * fps));
+    const recordingStartMs = performance.now();
     let frame = 0;
 
     const aspect = img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
@@ -448,9 +574,18 @@ export async function export3DMockupTurntableVideo(
     const drawH = aspect >= 1 ? baseMax / aspect : baseMax;
 
     const step = () => {
+      if (settled) {
+        return;
+      }
       if (frame >= totalFrames) {
         options.onProgress?.(1, 'Finalizing 3D turntable video...');
-        setTimeout(() => recorder.stop(), 180);
+        setTimeout(() => {
+          if (recorder.state !== 'inactive') {
+            recorder.stop();
+          } else {
+            stopMediaStreamTracks(stream);
+          }
+        }, 180);
         return;
       }
 
@@ -509,7 +644,9 @@ export async function export3DMockupTurntableVideo(
 
       options.onProgress?.(frame / totalFrames, `Rendering 3D Turntable (${Math.round((frame / totalFrames) * 100)}%)`);
       frame++;
-      setTimeout(step, 1000 / fps);
+      const nextDeadlineMs = recordingStartMs + frame * frameIntervalMs;
+      const delayMs = Math.max(0, nextDeadlineMs - performance.now());
+      setTimeout(step, delayMs);
     };
 
     step();

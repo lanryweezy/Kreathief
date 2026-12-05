@@ -1,4 +1,5 @@
 import type { DesignNode } from '../../types/design';
+import { isRegistryPolygonShape } from '../../utils/layers/shapeRegistry';
 
 export type ExportColorProfile = 'srgb' | 'cmyk' | 'display-p3';
 
@@ -29,6 +30,9 @@ export function resolveExportNodeType(rawType: string, layer: ExportLayerShape):
   if (rawType === 'text') {
     return 'text';
   }
+  if (rawType === 'adjustment') {
+    return 'adjustment';
+  }
   if (
     rawType === 'circle' ||
     rawType === 'ellipse' ||
@@ -52,7 +56,9 @@ export function resolveExportNodeType(rawType: string, layer: ExportLayerShape):
     rawType === 'path' ||
     layer.pathData ||
     layer.vectorPath ||
-    (rawType === 'shape' && layer.shapeType !== 'rectangle')
+    isRegistryPolygonShape(rawType) ||
+    isRegistryPolygonShape(layer.shapeType) ||
+    (rawType === 'shape' && layer.shapeType && layer.shapeType !== 'rectangle')
   ) {
     return 'path';
   }

@@ -130,11 +130,16 @@ export function classifyLayerRole(
     (name.includes('button') ||
       name.includes('cta') ||
       name.includes('pill') ||
-      ((layer.height || 0) >= 36 && (layer.height || 0) <= 90 && (layer.width || 0) >= 120 && (layer.width || 0) <= 500))
+      ((layer.height || 0) >= 36 &&
+        (layer.height || 0) <= 90 &&
+        (layer.width || 0) >= 120 &&
+        (layer.width || 0) <= 500))
   ) {
     // Check if there is text directly overlapping or labeled CTA
     const hasCtaText = allLayers.some((other) => {
-      if (other.type !== 'text' || other.id === layer.id) {return false;}
+      if (other.type !== 'text' || other.id === layer.id) {
+        return false;
+      }
       const t = (other as TextLayer).text?.toLowerCase() || '';
       const isActionWord =
         t.includes('shop') ||
@@ -191,7 +196,8 @@ export function classifyLayerRole(
       t.includes('offer •') ||
       t.includes('discount •') ||
       t.includes('collection drop') ||
-      (fontSize <= 24 && (t.includes('new') || t.includes('special') || t.includes('limited') || t.includes('exclusive')))
+      (fontSize <= 24 &&
+        (t.includes('new') || t.includes('special') || t.includes('limited') || t.includes('exclusive')))
     ) {
       return 'hero_badge';
     }
@@ -216,11 +222,20 @@ export function classifyLayerRole(
     const allTextLayers = allLayers.filter((l) => l.type === 'text') as TextLayer[];
     const maxFontSize = Math.max(...allTextLayers.map((l) => l.fontSize || 24), 24);
 
-    if (name.includes('subheadline') || name.includes('subtitle') || name.includes('description') || name.includes('body')) {
+    if (
+      name.includes('subheadline') ||
+      name.includes('subtitle') ||
+      name.includes('description') ||
+      name.includes('body')
+    ) {
       return 'subheadline';
     }
 
-    if (fontSize >= maxFontSize - 8 || name.includes('headline') || (name.includes('title') && !name.includes('subtitle'))) {
+    if (
+      fontSize >= maxFontSize - 8 ||
+      name.includes('headline') ||
+      (name.includes('title') && !name.includes('subtitle'))
+    ) {
       return 'headline';
     }
 
@@ -339,14 +354,13 @@ export function smartResizeArtboard(
       const btn = item.layer;
       // Find nearest cta_label
       const matchingLabel = classifiedLayers.find(
-        (other) =>
-          other.role === 'cta_label' &&
-          !handledIds.has(other.layer.id) &&
-          Math.abs(other.layer.y - btn.y) < 60
+        (other) => other.role === 'cta_label' && !handledIds.has(other.layer.id) && Math.abs(other.layer.y - btn.y) < 60
       );
       ctaPairs.push({ button: btn, label: matchingLabel?.layer });
       handledIds.add(btn.id);
-      if (matchingLabel) {handledIds.add(matchingLabel.layer.id);}
+      if (matchingLabel) {
+        handledIds.add(matchingLabel.layer.id);
+      }
     }
   }
 
@@ -356,10 +370,32 @@ export function smartResizeArtboard(
   const isTransitionToWide = dstCategory === 'wide_horizontal' && srcCategory !== 'wide_horizontal';
   const isTransitionToTall = dstCategory === 'tall_vertical' && srcCategory === 'wide_horizontal';
 
+  // Pre-generate new UUIDs for all layers so group/mask/child references remap consistently
+  const idMap = new Map<string, string>();
+  for (const { layer: l } of classifiedLayers) {
+    idMap.set(l.id, uuidv4());
+  }
+
   // Process and reposition layers
   for (const { layer: l, role } of classifiedLayers) {
     const cloned: Layer = structuredClone(l);
-    cloned.id = uuidv4();
+    cloned.id = idMap.get(l.id) || uuidv4();
+
+    if (cloned.groupId && idMap.has(cloned.groupId)) {
+      cloned.groupId = idMap.get(cloned.groupId);
+    }
+    if ((cloned as any).maskLayerId && idMap.has((cloned as any).maskLayerId)) {
+      (cloned as any).maskLayerId = idMap.get((cloned as any).maskLayerId);
+    }
+    if ((cloned as any).parentId && idMap.has((cloned as any).parentId)) {
+      (cloned as any).parentId = idMap.get((cloned as any).parentId);
+    }
+    if (Array.isArray((cloned as any).children)) {
+      (cloned as any).children = (cloned as any).children.map((cid: string) => idMap.get(cid) || cid);
+    }
+    if (Array.isArray((cloned as any).layerIds)) {
+      (cloned as any).layerIds = (cloned as any).layerIds.map((cid: string) => idMap.get(cid) || cid);
+    }
 
     // 1. Background Layers: full bleed or centered radial expansion
     if (role === 'background') {
@@ -401,21 +437,27 @@ export function smartResizeArtboard(
         case 'hero_badge':
           cloned.x = safePadding;
           cloned.y = safePadding + 20;
-          if (cloned.width) {cloned.width = Math.min(cloned.width, leftColWidth);}
+          if (cloned.width) {
+            cloned.width = Math.min(cloned.width, leftColWidth);
+          }
           break;
 
         case 'headline':
           cloned.x = safePadding;
           cloned.y = safePadding + 65;
           cloned.width = leftColWidth;
-          if ((cloned as TextLayer).textAlign) {(cloned as TextLayer).textAlign = 'left';}
+          if ((cloned as TextLayer).textAlign) {
+            (cloned as TextLayer).textAlign = 'left';
+          }
           break;
 
         case 'subheadline':
           cloned.x = safePadding;
           cloned.y = Math.round(newH * 0.52);
           cloned.width = leftColWidth;
-          if ((cloned as TextLayer).textAlign) {(cloned as TextLayer).textAlign = 'left';}
+          if ((cloned as TextLayer).textAlign) {
+            (cloned as TextLayer).textAlign = 'left';
+          }
           break;
 
         case 'cta_button': {
@@ -437,7 +479,9 @@ export function smartResizeArtboard(
             cloned.x = safePadding + 10;
             cloned.y = Math.round(newH * 0.72) + 14;
           }
-          if ((cloned as TextLayer).textAlign) {(cloned as TextLayer).textAlign = 'center';}
+          if ((cloned as TextLayer).textAlign) {
+            (cloned as TextLayer).textAlign = 'center';
+          }
           break;
         }
 
@@ -454,7 +498,9 @@ export function smartResizeArtboard(
           cloned.x = safePadding;
           cloned.y = newH - safePadding - 24;
           cloned.width = leftColWidth;
-          if ((cloned as TextLayer).textAlign) {(cloned as TextLayer).textAlign = 'left';}
+          if ((cloned as TextLayer).textAlign) {
+            (cloned as TextLayer).textAlign = 'left';
+          }
           break;
 
         default: {
@@ -476,21 +522,27 @@ export function smartResizeArtboard(
           cloned.x = safePadding;
           cloned.y = safePadding + 40;
           cloned.width = contentWidth;
-          if ((cloned as TextLayer).textAlign) {(cloned as TextLayer).textAlign = 'center';}
+          if ((cloned as TextLayer).textAlign) {
+            (cloned as TextLayer).textAlign = 'center';
+          }
           break;
 
         case 'headline':
           cloned.x = safePadding;
           cloned.y = Math.round(newH * 0.16);
           cloned.width = contentWidth;
-          if ((cloned as TextLayer).textAlign) {(cloned as TextLayer).textAlign = 'center';}
+          if ((cloned as TextLayer).textAlign) {
+            (cloned as TextLayer).textAlign = 'center';
+          }
           break;
 
         case 'subheadline':
           cloned.x = safePadding + 30;
           cloned.y = Math.round(newH * 0.32);
           cloned.width = contentWidth - 60;
-          if ((cloned as TextLayer).textAlign) {(cloned as TextLayer).textAlign = 'center';}
+          if ((cloned as TextLayer).textAlign) {
+            (cloned as TextLayer).textAlign = 'center';
+          }
           break;
 
         case 'media_focal':
@@ -517,7 +569,9 @@ export function smartResizeArtboard(
           cloned.x = Math.round(centerX - (btnW - 20) / 2);
           cloned.y = Math.round(newH * 0.82) + 18;
           cloned.width = btnW - 20;
-          if ((cloned as TextLayer).textAlign) {(cloned as TextLayer).textAlign = 'center';}
+          if ((cloned as TextLayer).textAlign) {
+            (cloned as TextLayer).textAlign = 'center';
+          }
           break;
         }
 
@@ -525,7 +579,9 @@ export function smartResizeArtboard(
           cloned.x = safePadding;
           cloned.y = newH - safePadding - 35;
           cloned.width = contentWidth;
-          if ((cloned as TextLayer).textAlign) {(cloned as TextLayer).textAlign = 'center';}
+          if ((cloned as TextLayer).textAlign) {
+            (cloned as TextLayer).textAlign = 'center';
+          }
           break;
 
         default: {
@@ -559,8 +615,12 @@ export function smartResizeArtboard(
         // Proportionate repositioning
         cloned.x = Math.round(l.x * scaleX);
         cloned.y = Math.round(l.y * scaleY);
-        if (cloned.width) {cloned.width = Math.round(cloned.width * scaleX);}
-        if (cloned.height) {cloned.height = Math.round(cloned.height * scaleY);}
+        if (cloned.width) {
+          cloned.width = Math.round(cloned.width * scaleX);
+        }
+        if (cloned.height) {
+          cloned.height = Math.round(cloned.height * scaleY);
+        }
       }
     }
 

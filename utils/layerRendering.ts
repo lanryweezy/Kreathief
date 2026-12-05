@@ -5,7 +5,11 @@
 
 import React from 'react';
 import { Layer, ShapeLayer, AnimationSettings } from '../types';
-import { getShapeDefinition, getShapeDefaultColor as registryGetShapeDefaultColor } from './layers/shapeRegistry';
+import {
+  getShapeDefinition,
+  getShapeDefaultColor as registryGetShapeDefaultColor,
+  parseShapePolygonPoints,
+} from './layers/shapeRegistry';
 
 /**
  * Gets animation styles for a layer
@@ -119,27 +123,17 @@ export const applyShapePolygonToContext = (
   width: number,
   height: number
 ): boolean => {
-  if (!def || !def.startsWith('polygon')) {
+  const points = parseShapePolygonPoints(def, width, height, true);
+  if (points.length === 0) {
     return false;
   }
-
-  const points = def.match(/[\d.]+% [\d.]+/g);
-  if (!points || points.length === 0) {
-    return false;
-  }
-
-  const hw = width / 2;
-  const hh = height / 2;
 
   ctx.beginPath();
-  points.forEach((p, i) => {
-    const [xPerc, yPerc] = p.split(' ').map((s) => parseFloat(s));
-    const x = (xPerc / 100) * width - hw;
-    const y = (yPerc / 100) * height - hh;
+  points.forEach((pt, i) => {
     if (i === 0) {
-      ctx.moveTo(x, y);
+      ctx.moveTo(pt.x, pt.y);
     } else {
-      ctx.lineTo(x, y);
+      ctx.lineTo(pt.x, pt.y);
     }
   });
   ctx.closePath();

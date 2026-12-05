@@ -5,14 +5,37 @@
 
 import { log } from '../utils/log';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Layer, ImageLayer } from '../types';
 import { maskWorkerService } from '../services/maskWorkerService';
 import { heavyService } from '../services/heavyService';
 
+const revokeBlobUrlSafely = (url: string | null) => {
+  if (url && url.startsWith('blob:') && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    URL.revokeObjectURL(url);
+  }
+};
+
 export const useProcessedImage = (layer: ImageLayer | null) => {
   const [processedUrl, setProcessedUrl] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const activeBlobUrlRef = useRef<string | null>(null);
+
+  const replaceProcessedUrl = useCallback((nextUrl: string | null) => {
+    const prev = activeBlobUrlRef.current;
+    if (prev && prev !== nextUrl) {
+      revokeBlobUrlSafely(prev);
+    }
+    activeBlobUrlRef.current = nextUrl;
+    setProcessedUrl(nextUrl);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      revokeBlobUrlSafely(activeBlobUrlRef.current);
+      activeBlobUrlRef.current = null;
+    };
+  }, []);
 
   const filterKey = useMemo(() => {
     if (!layer?.filters) {
@@ -25,7 +48,7 @@ export const useProcessedImage = (layer: ImageLayer | null) => {
 
   useEffect(() => {
     if (!layer || !layer.src || !layer.filters) {
-      setProcessedUrl(null);
+      replaceProcessedUrl(null);
       return;
     }
 
@@ -42,7 +65,7 @@ export const useProcessedImage = (layer: ImageLayer | null) => {
       (f.hueRotate || 0) === 0;
 
     if (isDefault) {
-      setProcessedUrl(null);
+      replaceProcessedUrl(null);
       return;
     }
 
@@ -53,8 +76,11 @@ export const useProcessedImage = (layer: ImageLayer | null) => {
         .applyFilters(layer.src, layer.filters!)
         .then((url) => {
           if (isMounted) {
-            setProcessedUrl(url);
+            replaceProcessedUrl(url);
             setIsProcessing(false);
+          } else {
+            // Revoke orphaned Blob URL returned after effect cleanup or unmount
+            revokeBlobUrlSafely(url);
           }
         })
         .catch((err) => {
@@ -69,7 +95,7 @@ export const useProcessedImage = (layer: ImageLayer | null) => {
       isMounted = false;
       clearTimeout(timeout);
     };
-  }, [layer?.src, filterKey]);
+  }, [layer?.src, filterKey, replaceProcessedUrl]);
 
   return { processedUrl, isProcessing };
 };

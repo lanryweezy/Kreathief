@@ -47,7 +47,7 @@ export interface ProjectSlice {
 
 let autoSaveTimer: NodeJS.Timeout | null = null;
 
-function sanitizeLayer(layer: any): any {
+export function sanitizeLayer(layer: any): any {
   if (!layer || typeof layer !== 'object') {
     return layer;
   }
@@ -85,43 +85,71 @@ function sanitizeLayer(layer: any): any {
   safe.opacity = typeof safe.opacity === 'number' ? safe.opacity : num(safe.opacity, 1);
   safe.locked = !!safe.locked;
   safe.visible = safe.visible !== false;
-  if (typeof safe.text === 'object') {
+  if (safe.text !== null && typeof safe.text === 'object') {
     safe.text = str(safe.text);
   }
-  if (typeof safe.fontFamily === 'object') {
+  if (safe.fontFamily !== null && typeof safe.fontFamily === 'object') {
     safe.fontFamily = str(safe.fontFamily);
   }
-  if (typeof safe.fill === 'object' && typeof safe.fill !== 'string') {
-    safe.fill = str(safe.fill);
+  if (safe.fill !== null && typeof safe.fill === 'object') {
+    const isGradientFill =
+      ('stops' in safe.fill && Array.isArray(safe.fill.stops)) ||
+      ('colors' in safe.fill && Array.isArray(safe.fill.colors)) ||
+      safe.fill.type === 'linear' ||
+      safe.fill.type === 'radial';
+    if (isGradientFill) {
+      safe.fill = {
+        ...safe.fill,
+        type: safe.fill.type === 'radial' ? 'radial' : 'linear',
+        ...(Array.isArray(safe.fill.stops)
+          ? {
+              stops: safe.fill.stops.map((s: any, idx: number) => ({
+                color: str(s?.color, '#000000'),
+                offset: typeof s?.offset === 'number' ? s.offset : idx,
+              })),
+            }
+          : {}),
+        ...(Array.isArray(safe.fill.colors)
+          ? {
+              colors: safe.fill.colors.map((c: any, idx: number) => ({
+                color: str(c?.color, '#000000'),
+                position: typeof c?.position === 'number' ? c.position : idx,
+              })),
+            }
+          : {}),
+      };
+    } else {
+      safe.fill = str(safe.fill);
+    }
   }
-  if (typeof safe.stroke === 'object' && typeof safe.stroke?.color !== 'string') {
-    safe.stroke = { ...safe.stroke, color: str(safe.stroke?.color, '#000000') };
+  if (safe.stroke !== null && typeof safe.stroke === 'object' && typeof safe.stroke.color !== 'string') {
+    safe.stroke = { ...safe.stroke, color: str(safe.stroke.color, '#000000') };
   }
-  if (typeof safe.blendMode === 'object') {
+  if (safe.blendMode !== null && typeof safe.blendMode === 'object') {
     safe.blendMode = str(safe.blendMode);
   }
-  if (typeof safe.maskLayerId === 'object') {
+  if (safe.maskLayerId !== null && typeof safe.maskLayerId === 'object') {
     safe.maskLayerId = str(safe.maskLayerId);
   }
-  if (typeof safe.groupId === 'object') {
+  if (safe.groupId !== null && typeof safe.groupId === 'object') {
     safe.groupId = str(safe.groupId);
   }
-  if (typeof safe.masterId === 'object') {
+  if (safe.masterId !== null && typeof safe.masterId === 'object') {
     safe.masterId = str(safe.masterId);
   }
-  if (typeof safe.componentId === 'object') {
+  if (safe.componentId !== null && typeof safe.componentId === 'object') {
     safe.componentId = str(safe.componentId);
   }
-  if (typeof safe.src === 'object') {
+  if (safe.src !== null && typeof safe.src === 'object') {
     safe.src = str(safe.src);
   }
-  if (typeof safe.pathData === 'object') {
+  if (safe.pathData !== null && typeof safe.pathData === 'object') {
     safe.pathData = str(safe.pathData);
   }
-  if (typeof safe.filter === 'object') {
+  if (safe.filter !== null && typeof safe.filter === 'object') {
     safe.filter = str(safe.filter);
   }
-  if (typeof safe.color === 'object') {
+  if (safe.color !== null && typeof safe.color === 'object') {
     safe.color = str(safe.color, '#000000');
   }
   if (typeof safe.shadow === 'object' && safe.shadow !== null) {

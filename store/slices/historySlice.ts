@@ -39,15 +39,15 @@ export interface HistorySlice {
 const MAX_HISTORY = 50;
 
 // Fast, memory-efficient layer cloning that preserves immutable string references (e.g. image URLs/pathData)
-// to eliminate GC thrashing and memory bloat across undo/redo stacks.
-function cloneLayer(l: any): any {
+// while deep-cloning every mutable nested object and array across undo/redo snapshots.
+export function cloneLayer(l: any): any {
   if (!l) {
     return l;
   }
   return {
     ...l,
     filters: l.filters ? { ...l.filters } : undefined,
-    stroke: l.stroke ? { ...l.stroke } : undefined,
+    stroke: l.stroke && typeof l.stroke === 'object' ? { ...l.stroke } : l.stroke,
     shadow: l.shadow ? { ...l.shadow } : undefined,
     crop: l.crop ? { ...l.crop } : undefined,
     animation: l.animation ? { ...l.animation } : undefined,
@@ -57,6 +57,40 @@ function cloneLayer(l: any): any {
     textStroke: l.textStroke ? { ...l.textStroke } : undefined,
     textShadow: l.textShadow ? { ...l.textShadow } : undefined,
     pathEffects: l.pathEffects ? { ...l.pathEffects } : undefined,
+    gradient: l.gradient
+      ? {
+          ...l.gradient,
+          colors: Array.isArray(l.gradient.colors) ? l.gradient.colors.map((c: any) => ({ ...c })) : l.gradient.colors,
+          stops: Array.isArray(l.gradient.stops) ? l.gradient.stops.map((s: any) => ({ ...s })) : l.gradient.stops,
+        }
+      : undefined,
+    fill:
+      l.fill && typeof l.fill === 'object'
+        ? {
+            ...l.fill,
+            stops: Array.isArray(l.fill.stops) ? l.fill.stops.map((s: any) => ({ ...s })) : l.fill.stops,
+            colors: Array.isArray(l.fill.colors) ? l.fill.colors.map((c: any) => ({ ...c })) : l.fill.colors,
+          }
+        : l.fill,
+    autoLayout: l.autoLayout
+      ? {
+          ...l.autoLayout,
+          padding: l.autoLayout.padding ? { ...l.autoLayout.padding } : undefined,
+        }
+      : undefined,
+    imageFill: l.imageFill ? { ...l.imageFill } : undefined,
+    cornerRadiusPerCorner: l.cornerRadiusPerCorner ? { ...l.cornerRadiusPerCorner } : undefined,
+    children: Array.isArray(l.children) ? [...l.children] : undefined,
+    layerIds: Array.isArray(l.layerIds) ? [...l.layerIds] : undefined,
+    colorTint: l.colorTint ? { ...l.colorTint } : undefined,
+    inpaintNodes: Array.isArray(l.inpaintNodes) ? l.inpaintNodes.map((n: any) => ({ ...n })) : undefined,
+    constraints: l.constraints ? { ...l.constraints } : undefined,
+    effects: Array.isArray(l.effects)
+      ? l.effects.map((e: any) => ({
+          ...e,
+          params: e?.params && typeof e.params === 'object' ? { ...e.params } : e?.params,
+        }))
+      : undefined,
     vectorPath: l.vectorPath
       ? {
           ...l.vectorPath,
@@ -69,7 +103,7 @@ function cloneLayer(l: any): any {
             : [],
         }
       : undefined,
-    interactions: l.interactions ? [...l.interactions] : undefined,
+    interactions: Array.isArray(l.interactions) ? l.interactions.map((i: any) => ({ ...i })) : undefined,
   };
 }
 
