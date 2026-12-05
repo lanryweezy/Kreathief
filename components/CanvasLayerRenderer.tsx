@@ -138,15 +138,18 @@ export const CanvasLayerRenderer: React.FC<CanvasLayerRendererProps> = React.mem
       return map;
     }, [layers]);
 
-    const layerMap = React.useMemo(() => {
+    const { layerMap, layerIndexMap } = React.useMemo(() => {
       const map = new Map<string, Layer>();
+      const indexMap = new Map<string, number>();
       if (!layers) {
-        return map;
+        return { layerMap: map, layerIndexMap: indexMap };
       }
-      for (const l of layers) {
+      for (let i = 0; i < layers.length; i++) {
+        const l = layers[i]!;
         map.set(l.id, l);
+        indexMap.set(l.id, i);
       }
-      return map;
+      return { layerMap: map, layerIndexMap: indexMap };
     }, [layers]);
 
     const visibleLayers = React.useMemo(() => {
@@ -206,28 +209,23 @@ export const CanvasLayerRenderer: React.FC<CanvasLayerRendererProps> = React.mem
       const ignorePreview = Boolean(options?.ignorePreview);
       const keyPrefix = options?.keyPrefix || '';
       const maskLayer = layerMasks.get(l.id);
-      const children = groupChildrenMap.get(l.id) || [];
-      const layerIndex = layers ? layers.findIndex((lay) => lay.id === l.id) : idx;
+      const children = groupChildrenMap.get(l.id);
+      const layerIndex = layerIndexMap.get(l.id);
       const zIndex =
         typeof (l as any).zIndex === 'number'
           ? (l as any).zIndex
           : parentZIndex !== undefined
             ? parentZIndex
-            : layerIndex >= 0
+            : layerIndex !== undefined
               ? layerIndex + 1
               : idx + 1;
-      const previewUpdate = ignorePreview ? {} : interactionPreviewUpdates?.[l.id] || {};
-      const parentPreview = !ignorePreview && parentLayer ? interactionPreviewUpdates?.[parentLayer.id] : undefined;
 
-      // Keep nested group children accurately positioned relative to their parent even when
-      // both the parent group and its children have live artboard-space drag preview updates.
-      const effX = previewUpdate.x ?? l.x;
-      const effY = previewUpdate.y ?? l.y;
-      const parentEffX = parentLayer ? (parentPreview?.x ?? parentLayer.x) : 0;
-      const parentEffY = parentLayer ? (parentPreview?.y ?? parentLayer.y) : 0;
-      const adjustedX = parentLayer ? effX - parentEffX : effX;
-      const adjustedY = parentLayer ? effY - parentEffY : effY;
-      const layerWithZIndex = { ...l, ...previewUpdate, x: adjustedX, y: adjustedY, zIndex };
+      // Preserve `l` referential identity! Pass preview & parent offset separately so React.memo
+      // on unaffected layers short-circuits in O(1) on hover, selection, and drag frames.
+      const previewUpdate = ignorePreview ? undefined : interactionPreviewUpdates?.[l.id];
+      const parentPreview = !ignorePreview && parentLayer ? interactionPreviewUpdates?.[parentLayer.id] : undefined;
+      const parentOffsetX = parentLayer ? (parentPreview?.x ?? parentLayer.x) : 0;
+      const parentOffsetY = parentLayer ? (parentPreview?.y ?? parentLayer.y) : 0;
 
       const parentHasPreview = Boolean(parentLayer && interactionPreviewUpdates?.[parentLayer.id]);
       const showStationaryOrigin =
@@ -236,7 +234,11 @@ export const CanvasLayerRenderer: React.FC<CanvasLayerRendererProps> = React.mem
       const renderedNode = (
         <CanvasLayerItemWrapper
           key={`${keyPrefix}${l.id}`}
-          layer={layerWithZIndex as Layer}
+          layer={l}
+          zIndex={zIndex}
+          parentOffsetX={parentOffsetX}
+          parentOffsetY={parentOffsetY}
+          previewUpdate={previewUpdate}
           allLayers={layers}
           layerMap={layerMap}
           maskLayerOverride={maskLayer}
@@ -261,7 +263,9 @@ export const CanvasLayerRenderer: React.FC<CanvasLayerRendererProps> = React.mem
           isInteracting={isInteracting}
           previewAnimation={previewAnimation}
         >
-          {children.length > 0 && children.map((child, cIdx) => renderLayerNode(child, cIdx, zIndex, l, options))}
+          {children && children.length > 0
+            ? children.map((child, cIdx) => renderLayerNode(child, cIdx, zIndex, l, options))
+            : undefined}
         </CanvasLayerItemWrapper>
       );
 

@@ -49,6 +49,10 @@ class LayerErrorBoundary extends React.Component<
 
 export interface CanvasLayerItemWrapperProps {
   layer: Layer;
+  zIndex?: number;
+  parentOffsetX?: number;
+  parentOffsetY?: number;
+  previewUpdate?: Partial<Layer>;
   allLayers: Layer[];
   layerMap?: Map<string, Layer>;
   maskLayerOverride?: Layer; // Support for sibling-based masking (Advanced)
@@ -79,12 +83,17 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
   const l = props.layer;
 
   const {
+    zIndex,
+    parentOffsetX = 0,
+    parentOffsetY = 0,
+    previewUpdate,
     allLayers,
     layerMap,
     maskLayerOverride,
     selectedLayerId,
     selectedLayerIds,
     hoveredLayerId,
+    setHoveredLayerId,
     setLayerRef,
     handleMouseDownLayer,
     handleResizeStart,
@@ -102,6 +111,26 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
     isInteracting,
     previewAnimation,
   } = props;
+
+  // Derive positioned/previewed layer only when offset, preview, or zIndex actually differs
+  // so unaffected layers preserve referential identity through memoized child items.
+  const effectiveLayer = useMemo<Layer>(() => {
+    const hasPreview = Boolean(previewUpdate);
+    const hasParentOffset = parentOffsetX !== 0 || parentOffsetY !== 0;
+    const needsZIndex = zIndex !== undefined && (l as any).zIndex !== zIndex;
+    if (!hasPreview && !hasParentOffset && !needsZIndex) {
+      return l;
+    }
+    const effX = (previewUpdate?.x ?? l.x) - parentOffsetX;
+    const effY = (previewUpdate?.y ?? l.y) - parentOffsetY;
+    return {
+      ...l,
+      ...previewUpdate,
+      x: effX,
+      y: effY,
+      ...(zIndex !== undefined ? { zIndex } : {}),
+    } as Layer;
+  }, [l, previewUpdate, parentOffsetX, parentOffsetY, zIndex]);
 
   // Advanced Masking: Use O(1) lookup from precomputed layerMap
   const resolvedLayerMap = useMemo(() => {
@@ -143,6 +172,7 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
     isSelected,
     isHovered: hoveredLayerId === l.id,
     onPointerDown: handleMouseDownLayer,
+    onHoverChange: setHoveredLayerId,
     onResize: handleResizeStart,
     onRotate: handleRotateStart,
     onContextMenu: handleContextMenu,
@@ -185,7 +215,7 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
           )}
           <ImageLayerItem
             ref={(el) => setLayerRef(l.id, el)}
-            layer={l as ImageLayer}
+            layer={effectiveLayer as ImageLayer}
             {...commonProps}
             onDoubleClick={handleUnifiedDoubleClick}
             optimizedSrc={processedUrl}
@@ -198,7 +228,7 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
       return (
         <TextLayerItem
           ref={(el) => setLayerRef(l.id, el)}
-          layer={l as TextLayer}
+          layer={effectiveLayer as TextLayer}
           {...commonProps}
           onDrop={handleDropShape}
           onDoubleClick={handleTextDoubleClick as any}
@@ -210,14 +240,14 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
     }
 
     if (l.type === 'adjustment') {
-      return <AdjustmentLayerItem ref={(el) => setLayerRef(l.id, el)} layer={l as any} {...commonProps} />;
+      return <AdjustmentLayerItem ref={(el) => setLayerRef(l.id, el)} layer={effectiveLayer as any} {...commonProps} />;
     }
 
     if (isGroup) {
       return (
         <GroupLayerItem
           ref={(el) => setLayerRef(l.id, el)}
-          layer={l}
+          layer={effectiveLayer}
           {...commonProps}
           isGroupContextActive={isGroupContextActive}
           onDoubleClick={handleUnifiedDoubleClick}
@@ -231,7 +261,7 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
     return (
       <ShapeLayerItem
         ref={(el) => setLayerRef(l.id, el)}
-        layer={l as ShapeLayer}
+        layer={effectiveLayer as ShapeLayer}
         {...commonProps}
         onDrop={handleDropShape}
         onDoubleClick={handleUnifiedDoubleClick}
@@ -248,17 +278,31 @@ export function areCanvasLayerWrapperPropsEqual(
   prev: CanvasLayerItemWrapperProps,
   next: CanvasLayerItemWrapperProps
 ): boolean {
-  // High-performance comparison
+  // High-performance O(1) referential identity checks
   if (prev.layer !== next.layer) {
+    return false;
+  }
+  if (prev.zIndex !== next.zIndex) {
+    return false;
+  }
+  if (prev.parentOffsetX !== next.parentOffsetX || prev.parentOffsetY !== next.parentOffsetY) {
+    return false;
+  }
+  if (prev.previewUpdate !== next.previewUpdate) {
     return false;
   }
   if (prev.zoom !== next.zoom) {
     return false;
   }
-  // Optimization: Compare per-layer boolean status rather than global IDs so pointer hover
+  // Compare per-layer boolean status rather than global IDs so pointer hover
   // and text/path edit transitions only re-render the 1-2 affected layers (O(1)) instead of
-  // every layer on the artboard (O(N) -> ~90-96% fewer layer re-renders on 20-50 layer designs).
-  if ((prev.hoveredLayerId === prev.layer.id) !== (next.hoveredLayerId === next.layer.id)) {
+  // every layer on the artboard (O(N)).
+  const prevHovered = prev.hoveredLayerId === prev.layer.id;
+  const nextHovered = next.hoveredLayerId === next.layer.id;
+  if (prevHovered !== nextHovered) {
+    return false;
+  }
+  if ((prevHovered || nextHovered) && prev.isInteracting !== next.isInteracting) {
     return false;
   }
   if ((prev.editingTextId === prev.layer.id) !== (next.editingTextId === next.layer.id)) {
@@ -271,9 +315,6 @@ export function areCanvasLayerWrapperPropsEqual(
     return false;
   }
   if (prev.previewAnimation !== next.previewAnimation) {
-    return false;
-  }
-  if (prev.isInteracting !== next.isInteracting) {
     return false;
   }
 

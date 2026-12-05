@@ -293,6 +293,7 @@ interface LayerItemProps {
   isSelected: boolean;
   isHovered: boolean;
   onPointerDown: (e: React.MouseEvent | React.PointerEvent, layer: Layer) => void;
+  onHoverChange?: (id: string | null) => void;
   onResize: (e: React.MouseEvent, layer: Layer, handle: ResizeHandle) => void;
   onRotate: (e: React.MouseEvent, layer: Layer) => void;
   onContextMenu: (e: React.MouseEvent, id: string) => void;
@@ -404,6 +405,7 @@ export const GroupLayerItem = React.memo(
         isHovered,
         isGroupContextActive,
         onPointerDown,
+        onHoverChange,
         onDoubleClick,
         onResize,
         onRotate,
@@ -431,6 +433,16 @@ export const GroupLayerItem = React.memo(
           }}
           onPointerDown={(e) => {
             onPointerDown(e, layer);
+          }}
+          onPointerEnter={(e) => {
+            e.stopPropagation();
+            onHoverChange?.(layer.id);
+          }}
+          onPointerLeave={(e) => {
+            e.stopPropagation();
+            if (useStore.getState().hoveredLayerId === layer.id) {
+              onHoverChange?.(layer.groupId ?? null);
+            }
           }}
           onDoubleClick={(e) => {
             onDoubleClick?.(e, layer);
@@ -470,6 +482,7 @@ export const ImageLayerItem = React.memo(
         isSelected,
         isHovered,
         onPointerDown,
+        onHoverChange,
         onResize,
         onRotate,
         onContextMenu,
@@ -478,6 +491,7 @@ export const ImageLayerItem = React.memo(
         optimizedSrc,
         onDoubleClick,
         zoom,
+        isInteracting,
       },
       ref
     ) => {
@@ -541,6 +555,16 @@ export const ImageLayerItem = React.memo(
           role="img"
           aria-label={imgLayer.name || 'Image layer'}
           onPointerDown={(e) => onPointerDown(e, imgLayer)}
+          onPointerEnter={(e) => {
+            e.stopPropagation();
+            onHoverChange?.(imgLayer.id);
+          }}
+          onPointerLeave={(e) => {
+            e.stopPropagation();
+            if (useStore.getState().hoveredLayerId === imgLayer.id) {
+              onHoverChange?.(imgLayer.groupId ?? null);
+            }
+          }}
           onDoubleClick={(e) => {
             if (onDoubleClick?.(e, imgLayer) === true) {
               return;
@@ -577,8 +601,11 @@ export const ImageLayerItem = React.memo(
             };
           })()}
         >
-          {isHovered && !isSelected && !imgLayer.locked && (
-            <div className="absolute -inset-0.5 border border-cyan-400/50 rounded-sm pointer-events-none z-40"></div>
+          {isHovered && !isSelected && !imgLayer.locked && !isInteracting && (
+            <div
+              data-testid={`hover-outline-${imgLayer.id}`}
+              className="absolute -inset-0.5 border border-cyan-400/70 rounded-sm pointer-events-none z-40"
+            />
           )}
           <StickerFilter layerId={imgLayer.id} effect={(imgLayer as any).stickerEffect} />
           <SurfaceEffectFilter layerId={imgLayer.id} effect={imgLayer.surfaceEffect} scopeId={fxScope} />
@@ -710,6 +737,7 @@ export const ShapeLayerItem = React.memo(
         isSelected,
         isHovered,
         onPointerDown,
+        onHoverChange,
         onResize,
         onRotate,
         onContextMenu,
@@ -717,6 +745,7 @@ export const ShapeLayerItem = React.memo(
         onDrop,
         previewAnimation,
         maskPath,
+        isInteracting,
       },
       ref
     ) => {
@@ -823,6 +852,16 @@ export const ShapeLayerItem = React.memo(
           data-layer-id={shapeLayer.id}
           aria-label={shapeLayer.name || 'Shape layer'}
           onPointerDown={(e) => onPointerDown(e, shapeLayer)}
+          onPointerEnter={(e) => {
+            e.stopPropagation();
+            onHoverChange?.(shapeLayer.id);
+          }}
+          onPointerLeave={(e) => {
+            e.stopPropagation();
+            if (useStore.getState().hoveredLayerId === shapeLayer.id) {
+              onHoverChange?.(shapeLayer.groupId ?? null);
+            }
+          }}
           onContextMenu={(e) => onContextMenu(e, shapeLayer.id)}
           onDoubleClick={(e) => {
             if (onDoubleClick?.(e, shapeLayer) === true) {
@@ -858,8 +897,11 @@ export const ShapeLayerItem = React.memo(
         >
           <StickerFilter layerId={shapeLayer.id} effect={(shapeLayer as any).stickerEffect} />
           <SurfaceEffectFilter layerId={shapeLayer.id} effect={shapeLayer.surfaceEffect} scopeId={fxScope} />
-          {isHovered && !isSelected && !shapeLayer.locked && !isDragOver && (
-            <div className="absolute -inset-0.5 border border-cyan-400/50 rounded-sm pointer-events-none z-40"></div>
+          {isHovered && !isSelected && !shapeLayer.locked && !isDragOver && !isInteracting && (
+            <div
+              data-testid={`hover-outline-${shapeLayer.id}`}
+              className="absolute -inset-0.5 border border-cyan-400/70 rounded-sm pointer-events-none z-40"
+            />
           )}
           {isDragOver && !shapeLayer.locked && (
             <div className="absolute -inset-1 border-2 border-dashed border-cyan-400 bg-cyan-400/10 rounded-md pointer-events-none z-50 flex items-center justify-center">
@@ -1155,6 +1197,7 @@ export const TextLayerItem = React.memo(
         isSelected,
         isHovered,
         onPointerDown,
+        onHoverChange,
         onResize,
         onRotate,
         onContextMenu,
@@ -1165,6 +1208,7 @@ export const TextLayerItem = React.memo(
         isEditing,
         textEditRef,
         onFinishEditing,
+        isInteracting,
       },
       ref
     ) => {
@@ -1207,6 +1251,16 @@ export const TextLayerItem = React.memo(
             }
             onPointerDown(e, textLayer);
           }}
+          onPointerEnter={(e) => {
+            e.stopPropagation();
+            onHoverChange?.(textLayer.id);
+          }}
+          onPointerLeave={(e) => {
+            e.stopPropagation();
+            if (useStore.getState().hoveredLayerId === textLayer.id) {
+              onHoverChange?.(textLayer.groupId ?? null);
+            }
+          }}
           onContextMenu={(e) => onContextMenu(e, textLayer.id)}
           onDoubleClick={(e) => {
             if (e.altKey && maskImageSrc && !textLayer.locked) {
@@ -1245,8 +1299,11 @@ export const TextLayerItem = React.memo(
             ...animStyle,
           }}
         >
-          {isHovered && !isSelected && !textLayer.locked && !isDragOver && (
-            <div className="absolute -inset-0.5 border border-cyan-400/50 rounded-sm pointer-events-none z-40"></div>
+          {isHovered && !isSelected && !textLayer.locked && !isDragOver && !isInteracting && (
+            <div
+              data-testid={`hover-outline-${textLayer.id}`}
+              className="absolute -inset-0.5 border border-cyan-400/70 rounded-sm pointer-events-none z-40"
+            />
           )}
           {isDragOver && !textLayer.locked && (
             <div className="absolute -inset-1 border-2 border-dashed border-cyan-400 bg-cyan-400/10 rounded-md pointer-events-none z-50 flex items-center justify-center">
@@ -1417,7 +1474,7 @@ TextLayerItem.displayName = 'TextLayerItem';
  */
 export const AdjustmentLayerItem = React.memo(
   React.forwardRef<HTMLDivElement, LayerItemProps>(
-    ({ layer, isSelected, isHovered, onPointerDown, onResize, onRotate, onContextMenu }, ref) => {
+    ({ layer, isSelected, isHovered, onPointerDown, onHoverChange, onResize, onRotate, onContextMenu }, ref) => {
       const adjLayer = layer as AdjustmentLayer;
       const filters = adjLayer.adjustmentFilters || {
         brightness: 100,
@@ -1436,6 +1493,16 @@ export const AdjustmentLayerItem = React.memo(
         <div
           ref={ref}
           onPointerDown={(e) => onPointerDown(e, adjLayer)}
+          onPointerEnter={(e) => {
+            e.stopPropagation();
+            onHoverChange?.(adjLayer.id);
+          }}
+          onPointerLeave={(e) => {
+            e.stopPropagation();
+            if (useStore.getState().hoveredLayerId === adjLayer.id) {
+              onHoverChange?.(adjLayer.groupId ?? null);
+            }
+          }}
           onContextMenu={(e) => onContextMenu(e, adjLayer.id)}
           className="absolute cursor-move group adjustment-layer-item z-50 pointer-events-auto"
           style={{

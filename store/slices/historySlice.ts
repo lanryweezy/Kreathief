@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { analyticsService } from '../../services/analyticsService';
 import { log } from '../../utils/log';
 import { clearDuplicateStep } from '../../utils/layerClone';
+import { areHistoryStatesEqual } from '../../utils/historyDiff';
 import type { StoreState } from '../useStore';
 
 export interface HistoryEntry {
@@ -96,20 +97,6 @@ function captureHistoryState(stateNow: StoreState): HistoryState {
       : [],
     agentBrief: (stateNow as any).agentBrief || null,
   } as any;
-}
-
-function serializeArtboardsForDiff(artboards: Artboard[]): string {
-  return JSON.stringify(artboards, (key, val) => (key === 'dirty' || key === 'isProcessing' ? undefined : val));
-}
-
-function areHistoryStatesEqual(a: HistoryState, b: HistoryState): boolean {
-  return (
-    a.activeArtboardId === b.activeArtboardId &&
-    a.canvasBackgroundColor === b.canvasBackgroundColor &&
-    serializeArtboardsForDiff(a.artboards) === serializeArtboardsForDiff(b.artboards) &&
-    JSON.stringify(a.canvasFilters ?? null) === JSON.stringify(b.canvasFilters ?? null) &&
-    JSON.stringify(a.canvasSize ?? null) === JSON.stringify(b.canvasSize ?? null)
-  );
 }
 
 export const createHistorySlice: StateCreator<StoreState, [], [], HistorySlice> = (set, get) => {

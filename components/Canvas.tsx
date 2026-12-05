@@ -79,7 +79,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   const storeHoveredLayerId = useStore((s) => s.hoveredLayerId);
   const setStoreHoveredLayerId = useStore((s) => s.setHoveredLayerId);
   const hoveredLayerId = storeHoveredLayerId ?? null;
-  const setHoveredLayerId = (id: string | null) => setStoreHoveredLayerId?.(id);
+  const setHoveredLayerId = useCallback((id: string | null) => setStoreHoveredLayerId?.(id), [setStoreHoveredLayerId]);
 
   // Essential store state - split for granular re-renders
   const {
@@ -248,9 +248,10 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         const layer = layers[j];
         newLayers.push(layer);
 
-        // If we haven't already found a difference, check this layer
+        // Compare exact layer object references (not just IDs) so moves, resizes, rotations,
+        // and style updates immediately flow to SmartSnap, SmartSuggestions, and distance guides.
         if (!isDifferent) {
-          if (prevIndex >= allLayersRef.current.length || allLayersRef.current[prevIndex].id !== layer.id) {
+          if (prevIndex >= allLayersRef.current.length || allLayersRef.current[prevIndex] !== layer) {
             isDifferent = true;
           }
         }

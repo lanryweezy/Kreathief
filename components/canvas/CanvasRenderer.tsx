@@ -742,7 +742,19 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(
         </ErrorBoundary>
 
         <ErrorBoundary componentName="SmartSnap" variant="widget">
-          <SmartSnap layers={allLayers} selectedIds={selectedLayerIds} zoom={zoom} />
+          {(() => {
+            const activeBoard = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
+            const snapLayers = activeBoard?.layers || allLayers;
+            return (
+              <SmartSnap
+                layers={snapLayers}
+                selectedIds={selectedLayerIds}
+                zoom={zoom}
+                interactionPreviewUpdates={interactionPreviewUpdates}
+                artboardOffset={{ x: activeBoard?.x || 0, y: activeBoard?.y || 0 }}
+              />
+            );
+          })()}
         </ErrorBoundary>
       </>
     );
