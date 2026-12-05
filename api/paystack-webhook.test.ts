@@ -4,17 +4,29 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
   updateEq: vi.fn().mockResolvedValue({ error: null }),
   update: vi.fn(),
+  upsert: vi.fn().mockResolvedValue({ error: null }),
+  selectMaybeSingle: vi.fn().mockResolvedValue({ data: { user_id: 'user-ps-lookup' }, error: null }),
+  selectEq: vi.fn(),
+  select: vi.fn(),
+  from: vi.fn(),
   rpc: vi.fn(),
   audit: vi.fn().mockResolvedValue(undefined),
 }));
 mocks.update.mockReturnValue({ eq: mocks.updateEq });
+mocks.selectEq.mockReturnValue({ maybeSingle: mocks.selectMaybeSingle });
+mocks.select.mockReturnValue({ eq: mocks.selectEq });
+mocks.from.mockImplementation(() => ({
+  update: mocks.update,
+  upsert: mocks.upsert,
+  select: mocks.select,
+}));
 
 vi.mock('raw-body', () => ({
   default: async (req: { rawBody: Buffer }) => req.rawBody,
 }));
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
-    from: () => ({ update: mocks.update }),
+    from: mocks.from,
     rpc: mocks.rpc,
   }),
 }));
@@ -61,13 +73,21 @@ function makeSignedEvent(dataOverrides: Record<string, unknown>, eventName = 'ch
   return { req, res, getStatus: () => statusCode, getBody: () => jsonBody };
 }
 
-describe('paystack-webhook billing integrity', () => {
+describe('paystack-webhook billing integrity and plan sync', () => {
   const prevEnv = { ...process.env };
 
   afterEach(() => {
     process.env = { ...prevEnv };
     vi.clearAllMocks();
     mocks.update.mockReturnValue({ eq: mocks.updateEq });
+    mocks.upsert.mockResolvedValue({ error: null });
+    mocks.selectEq.mockReturnValue({ maybeSingle: mocks.selectMaybeSingle });
+    mocks.select.mockReturnValue({ eq: mocks.selectEq });
+    mocks.from.mockImplementation(() => ({
+      update: mocks.update,
+      upsert: mocks.upsert,
+      select: mocks.select,
+    }));
   });
 
   it('rejects underpaid charge with 400 and never mutates subscription or credits', async () => {
@@ -76,6 +96,7 @@ describe('paystack-webhook billing integrity', () => {
     await handler(req, res);
 
     expect(getStatus()).toBe(400);
+    expect(mocks.upsert).not.toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
@@ -86,6 +107,7 @@ describe('paystack-webhook billing integrity', () => {
     await handler(req, res);
 
     expect(getStatus()).toBe(400);
+    expect(mocks.upsert).not.toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
@@ -96,6 +118,7 @@ describe('paystack-webhook billing integrity', () => {
     await handler(req, res);
 
     expect(getStatus()).toBe(400);
+    expect(mocks.upsert).not.toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
@@ -110,10 +133,11 @@ describe('paystack-webhook billing integrity', () => {
     expect(getStatus()).toBe(200);
     expect(getBody()).toEqual({ received: true });
     expect(mocks.audit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: 'duplicate' }));
+    expect(mocks.upsert).not.toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
-  it('grants plan entitlement only after apply_paid_event_credits returns credited', async () => {
+  it('upserts user_subscriptions and syncs profiles.plan after apply_paid_event_credits returns credited', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     mocks.rpc.mockResolvedValue({ data: 'credited', error: null });
 
@@ -128,15 +152,22 @@ describe('paystack-webhook billing integrity', () => {
         p_credits: 500,
       })
     );
-    expect(mocks.update).toHaveBeenCalledWith({
-      paystack_customer_id: 'CUS_123',
-      plan_id: 'pro',
-      plan: 'pro',
-      status: 'active',
-    });
+    expect(mocks.upsert).toHaveBeenCalledWith(
+      {
+        user_id: 'user-1',
+        paystack_customer_id: 'CUS_123',
+        plan_id: 'pro',
+        plan: 'pro',
+        status: 'active',
+      },
+      { onConflict: 'user_id' }
+    );
+    expect(mocks.from).toHaveBeenCalledWith('profiles');
+    expect(mocks.update).toHaveBeenCalledWith({ plan: 'pro' });
+    expect(mocks.updateEq).toHaveBeenCalledWith('id', 'user-1');
   });
 
-  it('supports team_annual tier pricing and grants 24,000 credits on credited charge', async () => {
+  it('supports team_annual tier pricing, grants 24,000 credits, and syncs profiles.plan to team', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     mocks.rpc.mockResolvedValue({ data: 'credited', error: null });
 
@@ -154,15 +185,21 @@ describe('paystack-webhook billing integrity', () => {
         p_credits: 24000,
       })
     );
-    expect(mocks.update).toHaveBeenCalledWith({
-      paystack_customer_id: 'CUS_123',
-      plan_id: 'team',
-      plan: 'team',
-      status: 'active',
-    });
+    expect(mocks.upsert).toHaveBeenCalledWith(
+      {
+        user_id: 'user-team',
+        paystack_customer_id: 'CUS_123',
+        plan_id: 'team',
+        plan: 'team',
+        status: 'active',
+      },
+      { onConflict: 'user_id' }
+    );
+    expect(mocks.update).toHaveBeenCalledWith({ plan: 'team' });
+    expect(mocks.updateEq).toHaveBeenCalledWith('id', 'user-team');
   });
 
-  it('downgrades subscription to free and canceled on subscription.disable', async () => {
+  it('downgrades subscription to free and canceled on subscription.disable and syncs profiles.plan to free', async () => {
     const { req, res, getStatus } = makeSignedEvent(
       { id: 5511, subscription_code: 'SUB_5511', customer: { customer_code: 'CUS_5511' }, metadata: {} },
       'subscription.disable'
@@ -172,6 +209,8 @@ describe('paystack-webhook billing integrity', () => {
     expect(getStatus()).toBe(200);
     expect(mocks.update).toHaveBeenCalledWith({ plan_id: 'free', plan: 'free', status: 'canceled' });
     expect(mocks.updateEq).toHaveBeenCalledWith('paystack_customer_id', 'CUS_5511');
+    expect(mocks.update).toHaveBeenCalledWith({ plan: 'free' });
+    expect(mocks.updateEq).toHaveBeenCalledWith('id', 'user-ps-lookup');
   });
 
   it('marks subscription past_due on invoice.payment_failed without stripping plan', async () => {

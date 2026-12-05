@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import handler from './brand-extract';
+import { setDefaultDnsLookupForTests } from './_ssrf';
 
 vi.mock('./_auth', () => ({
   requireAuth: vi.fn().mockResolvedValue({ id: 'user-1' }),
@@ -22,13 +23,26 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
+  setDefaultDnsLookupForTests(async (hostname) => {
+    if (hostname === 'rebind-loopback.example') {
+      return [{ address: '127.0.0.1', family: 4 }];
+    }
+    if (hostname === 'rebind-cgnat.example') {
+      return [{ address: '100.64.0.42', family: 4 }];
+    }
+    if (hostname === 'rebind-v4mapped.example') {
+      return [{ address: '::ffff:169.254.169.254', family: 6 }];
+    }
+    return [{ address: '93.184.216.34', family: 4 }];
+  });
 });
 
 afterEach(() => {
+  setDefaultDnsLookupForTests(null);
   vi.unstubAllGlobals();
 });
 
-describe('api/brand-extract SSRF redirect protection', () => {
+describe('api/brand-extract SSRF DNS & redirect protection', () => {
   it('blocks private/metadata redirect targets before making the second fetch', async () => {
     fetchMock.mockResolvedValueOnce(
       new Response(null, {
@@ -44,6 +58,36 @@ describe('api/brand-extract SSRF redirect protection', () => {
     expect(body.error).toBe('Redirect target is not permitted.');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][1]?.redirect).toBe('manual');
+  });
+
+  it('blocks initial hosts whose DNS resolves to loopback, CGNAT 100.64.0.0/10, or ::ffff: IPv4-mapped metadata IP', async () => {
+    for (const target of [
+      'https://rebind-loopback.example',
+      'https://rebind-cgnat.example',
+      'https://rebind-v4mapped.example',
+      'http://100.64.0.1/secret',
+      'http://[::ffff:127.0.0.1]/secret',
+    ]) {
+      const res = await handler(makeRequest(target));
+      expect(res.status).toBe(400);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('blocks redirects to domains whose DNS resolves to a private/CGNAT IP before issuing the second fetch', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(null, {
+        status: 302,
+        headers: { Location: 'https://rebind-cgnat.example/internal' },
+      })
+    );
+
+    const res = await handler(makeRequest('https://evil.example'));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.error).toBe('Redirect target is not permitted.');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('follows safe public redirects and parses extracted HTML', async () => {

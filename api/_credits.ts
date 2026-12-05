@@ -1,10 +1,8 @@
 /**
- * Server-side AI credit verification and atomic deduction for Edge API routes.
+ * Server-side AI credit verification, atomic deduction, and failure refunds for API routes.
  *
  * Uses Supabase PostgREST directly with SUPABASE_SERVICE_ROLE_KEY so it works inside
- * Vercel Edge runtime without heavy Node dependencies. Fails open when the service role
- * key is not configured or when a user does not yet have a `user_subscriptions` row, so
- * dev/preview environments and newly registered accounts continue working cleanly.
+ * both Vercel Node.js and Edge runtimes without heavy SDK dependencies.
  */
 
 export interface CreditCheckResult {
@@ -13,11 +11,16 @@ export interface CreditCheckResult {
   plan?: string;
 }
 
+export interface CreditRefundResult {
+  refunded: boolean;
+  remaining: number | null;
+}
+
 const CREDIT_TIMEOUT_MS = 2500;
 const DEFAULT_FREE_CREDITS = 50;
 
 /**
- * Tiered AI credit cost by endpoint so heavy multi-layer / video models are metered
+ * Tiered AI credit cost by Fal endpoint so heavy multi-layer / video models are metered
  * accurately while fast utilities remain affordable.
  */
 export function getEndpointCreditCost(endpoint?: string): number {
@@ -32,6 +35,48 @@ export function getEndpointCreditCost(endpoint?: string): number {
     return 3;
   }
   return 1;
+}
+
+/**
+ * Total credit cost for a Fal image/utility request, scaling linearly with clamped num_images (1..4)
+ * so callers cannot generate 4 images for the price of 1.
+ */
+export function getFalCreditCost(endpoint?: string, numImages?: unknown): number {
+  const baseCost = getEndpointCreditCost(endpoint);
+  const parsed = typeof numImages === 'number' && Number.isFinite(numImages) ? Math.floor(numImages) : 1;
+  const clampedCount = Math.min(4, Math.max(1, parsed));
+  return baseCost * clampedCount;
+}
+
+/**
+ * Tiered AI credit cost for paid Freepik AI endpoints.
+ */
+export function getFreepikCreditCost(action: string): number {
+  switch (action) {
+    case 'generate':
+    case 'upscale_precision':
+    case 'style_transfer':
+    case 'expand':
+      return 2;
+    case 'remove_bg':
+    case 'upscale':
+      return 1;
+    default:
+      return 1;
+  }
+}
+
+function getSupabaseCreditConfig(): { supabaseUrl: string; serviceKey: string } {
+  const supabaseUrl = (
+    process.env.VITE_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/$/, '');
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return { supabaseUrl, serviceKey };
 }
 
 async function provisionFreeSubscriptionRow(
@@ -54,6 +99,7 @@ async function provisionFreeSubscriptionRow(
       body: JSON.stringify({
         user_id: userId,
         plan_id: 'free',
+        plan: 'free',
         status: 'active',
         ai_credits_balance: initialRemaining,
       }),
@@ -86,15 +132,7 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
     return { allowed: true, remaining: null };
   }
 
-  const supabaseUrl = (
-    process.env.VITE_SUPABASE_URL ||
-    process.env.SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    ''
-  )
-    .trim()
-    .replace(/\/$/, '');
-  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const { supabaseUrl, serviceKey } = getSupabaseCreditConfig();
 
   const startedAt = Date.now();
   const logErr = (event: string, extra?: Record<string, unknown>) =>
@@ -109,7 +147,7 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
   const timer = setTimeout(() => controller.abort(), CREDIT_TIMEOUT_MS);
 
   try {
-    // Prefer atomic Postgres RPC (015_security_rls_hardening.sql) to eliminate GET+PATCH TOCTOU races.
+    // Prefer atomic Postgres RPC (015/019) to eliminate GET+PATCH TOCTOU races.
     const rpcUrl = `${supabaseUrl}/rest/v1/rpc/deduct_user_credits`;
     const rpcRes = await fetch(rpcUrl, {
       method: 'POST',
@@ -170,7 +208,6 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
     if (!getRes.ok) {
       clearTimeout(timer);
       if (getRes.status === 404) {
-        // Table not yet provisioned in Supabase schema — fail open so AI routes remain usable
         return { allowed: true, remaining: null };
       }
       logErr('credits.fallback.lookup_failed', { status: getRes.status, durationMs: Date.now() - startedAt });
@@ -227,5 +264,117 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
       durationMs: Date.now() - startedAt,
     });
     return { allowed: !isProd, remaining: null };
+  }
+}
+
+/**
+ * Refunds previously deducted AI credits when an upstream provider call fails or times out.
+ * Never throws so the original upstream error response is preserved.
+ */
+export async function refundCredits(
+  userId: string | undefined,
+  cost: number,
+  reason: string = 'upstream_error'
+): Promise<CreditRefundResult> {
+  const isProd = process.env.VERCEL_ENV === 'production';
+  if (!userId || !Number.isFinite(cost) || cost <= 0) {
+    return { refunded: false, remaining: null };
+  }
+  if (!isProd && userId === 'qa-bypass-user') {
+    return { refunded: true, remaining: null };
+  }
+
+  const { supabaseUrl, serviceKey } = getSupabaseCreditConfig();
+  if (!supabaseUrl || !serviceKey) {
+    return { refunded: false, remaining: null };
+  }
+
+  const refundAmount = Math.floor(cost);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CREDIT_TIMEOUT_MS);
+
+  try {
+    const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/refund_user_credits`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ p_user_id: userId, p_cost: refundAmount }),
+      signal: controller.signal,
+    });
+
+    if (rpcRes.ok) {
+      const rpcRows = await rpcRes.json();
+      const first = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+      clearTimeout(timer);
+      return {
+        refunded: Boolean(first?.refunded ?? true),
+        remaining: typeof first?.remaining === 'number' ? first.remaining : null,
+      };
+    }
+
+    // Fallback when migration 020 has not yet been applied
+    if (rpcRes.status === 404) {
+      const getRes = await fetch(
+        `${supabaseUrl}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=ai_credits_balance&limit=1`,
+        {
+          method: 'GET',
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            Accept: 'application/json',
+          },
+          signal: controller.signal,
+        }
+      );
+
+      if (getRes.ok) {
+        const rows = await getRes.json();
+        const current =
+          Array.isArray(rows) && typeof rows[0]?.ai_credits_balance === 'number' ? rows[0].ai_credits_balance : null;
+        if (current !== null) {
+          const nextBalance = current + refundAmount;
+          const patchRes = await fetch(
+            `${supabaseUrl}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}`,
+            {
+              method: 'PATCH',
+              headers: {
+                apikey: serviceKey,
+                Authorization: `Bearer ${serviceKey}`,
+                'Content-Type': 'application/json',
+                Prefer: 'return=minimal',
+              },
+              body: JSON.stringify({ ai_credits_balance: nextBalance }),
+              signal: controller.signal,
+            }
+          );
+          clearTimeout(timer);
+          return { refunded: patchRes.ok, remaining: patchRes.ok ? nextBalance : null };
+        }
+      }
+    }
+
+    clearTimeout(timer);
+    console.error('[Credits] credits.refund.failed', {
+      event: 'credits.refund.failed',
+      userId,
+      cost: refundAmount,
+      reason,
+      status: rpcRes.status,
+    });
+    return { refunded: false, remaining: null };
+  } catch (err) {
+    clearTimeout(timer);
+    console.error('[Credits] credits.refund.error', {
+      event: 'credits.refund.error',
+      userId,
+      cost: refundAmount,
+      reason,
+      errorMessage: err instanceof Error ? err.message : String(err),
+    });
+    return { refunded: false, remaining: null };
   }
 }

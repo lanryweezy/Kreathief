@@ -1,6 +1,32 @@
 import { db as supabase, isSupabaseConfigured } from '../lib/supabase/client';
 import { ReviewApprovalRecord } from '../types';
 import { log } from '../utils/log';
+import { getReviewSessionToken } from '../utils/shareUtils';
+
+async function buildReviewRequestHeaders(
+  shareSlug?: string,
+  includeJsonContentType = false
+): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  if (includeJsonContentType) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const reviewToken = getReviewSessionToken(shareSlug);
+  if (reviewToken) {
+    headers['X-Review-Token'] = reviewToken;
+  }
+  try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (session?.access_token) {
+      headers.Authorization = `Bearer ${session.access_token}`;
+    }
+  } catch {
+    // Guest reviewers without a Supabase session authenticate via X-Review-Token
+  }
+  return headers;
+}
 
 export interface DBComment {
   id: string;
@@ -257,7 +283,11 @@ export const commentService = {
         if (params.projectId) {
           qs.set('projectId', params.projectId);
         }
-        const res = await fetch(`/api/review-feedback?${qs.toString()}`);
+        const headers = await buildReviewRequestHeaders(params.shareSlug, false);
+        const res = await fetch(
+          `/api/review-feedback?${qs.toString()}`,
+          Object.keys(headers).length > 0 ? { headers } : undefined
+        );
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data?.comments)) {
@@ -330,9 +360,10 @@ export const commentService = {
     };
 
     try {
+      const headers = await buildReviewRequestHeaders(params.shareSlug, true);
       const res = await fetch('/api/review-feedback', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           action: 'comment',
           projectId: params.projectId,
@@ -396,9 +427,10 @@ export const commentService = {
     writeLocalComments(scopeKey, updatedLocal);
 
     try {
+      const headers = await buildReviewRequestHeaders(params.shareSlug, true);
       const res = await fetch('/api/review-feedback', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           action: 'resolve',
           commentId: params.commentId,
@@ -438,9 +470,10 @@ export const commentService = {
     };
 
     try {
+      const headers = await buildReviewRequestHeaders(params.shareSlug, true);
       const res = await fetch('/api/review-feedback', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           action: 'signoff',
           projectId: params.projectId,

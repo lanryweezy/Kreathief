@@ -330,6 +330,28 @@ export async function createShortShareLink(
   };
 }
 
+export function saveReviewSessionToken(slug: string, token: string): void {
+  if (typeof sessionStorage === 'undefined' || !slug || !token) {
+    return;
+  }
+  try {
+    sessionStorage.setItem(`kreathief_review_token_${slug}`, token);
+  } catch {
+    // Ignore private-mode storage restrictions
+  }
+}
+
+export function getReviewSessionToken(slug?: string | null): string | null {
+  if (typeof sessionStorage === 'undefined' || !slug) {
+    return null;
+  }
+  try {
+    return sessionStorage.getItem(`kreathief_review_token_${slug}`);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Resolves a short share link (/r/:slug), supporting password unlock via POST body and expiry validation.
  */
@@ -377,6 +399,9 @@ export async function resolveShortShareLink(slug: string, password?: string): Pr
     } else if (payload?.state) {
       const mode: 'view' | 'comment' = payload.mode === 'view' ? 'view' : 'comment';
       const resolvedSlug = payload.slug || cleanSlug;
+      if (typeof payload.reviewToken === 'string' && payload.reviewToken) {
+        saveReviewSessionToken(resolvedSlug, payload.reviewToken);
+      }
       const versionHash = payload.versionHash || '';
       const project: Project = {
         id: payload.projectId || `shared_${resolvedSlug}`,

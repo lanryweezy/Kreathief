@@ -2,6 +2,8 @@ import { requireAuth } from './_auth';
 import { corsHeaders, getOrigin, handleOptions } from './_cors';
 import { fetchWithTimeout } from './_fetch';
 import { checkRateLimitAsync } from './_rateLimit';
+import { issueReviewAccessToken } from './_reviewToken';
+import { assertPublicUrlWithDns } from './_ssrf';
 import {
   buildShortReviewUrl,
   computeProjectVersionHash,
@@ -174,6 +176,7 @@ export default async function handler(req: Request) {
     }
 
     void incrementShareViews(admin, slug, row.view_count);
+    const reviewToken = await issueReviewAccessToken({ slug: row.slug, passwordHash: null });
 
     return jsonResponse(
       {
@@ -189,6 +192,7 @@ export default async function handler(req: Request) {
         viewCount: Number(row.view_count || 0) + 1,
         notifyConfigured: Boolean(row.notify_email || row.notify_webhook_url),
         approval: formatApprovalFromRow(row),
+        ...(reviewToken ? { reviewToken } : {}),
       },
       200,
       origin
@@ -244,6 +248,10 @@ export default async function handler(req: Request) {
     }
 
     void incrementShareViews(admin, slug, row.view_count);
+    const reviewToken = await issueReviewAccessToken({
+      slug: row.slug,
+      passwordHash: row.password_hash || null,
+    });
 
     return jsonResponse(
       {
@@ -259,6 +267,7 @@ export default async function handler(req: Request) {
         viewCount: Number(row.view_count || 0) + 1,
         notifyConfigured: Boolean(row.notify_email || row.notify_webhook_url),
         approval: formatApprovalFromRow(row),
+        ...(reviewToken ? { reviewToken } : {}),
       },
       200,
       origin
@@ -305,24 +314,42 @@ export default async function handler(req: Request) {
   const mode: 'view' | 'comment' = body?.mode === 'view' ? 'view' : 'comment';
 
   const rawNotifyWebhook = typeof body?.notifyWebhookUrl === 'string' ? body.notifyWebhookUrl.trim() : '';
+  const rawNotifyEmail = typeof body?.notifyEmail === 'string' ? body.notifyEmail.trim() : '';
+
+  // SECURITY: Never allow unauthenticated guests to attach arbitrary email or webhook targets
+  // (prevents open email spam relay via Resend and blind SSRF via webhooks).
+  if (!authUser && (rawNotifyEmail || rawNotifyWebhook)) {
+    return jsonResponse({ error: 'Sign in to configure review email or webhook notifications.' }, 401, origin);
+  }
+
   let normalizedWebhookUrl: string | null = null;
   if (rawNotifyWebhook) {
     const check = isSafeNotificationWebhookUrl(rawNotifyWebhook);
     if (!check.safe || !check.normalizedUrl) {
       return jsonResponse({ error: check.reason || 'Invalid notification webhook URL.' }, 400, origin);
     }
+    const dnsCheck = await assertPublicUrlWithDns(check.normalizedUrl, {
+      allowedProtocols: new Set(['https:']),
+      requireDotInHostname: true,
+    });
+    if (!dnsCheck.safe) {
+      return jsonResponse({ error: dnsCheck.reason || 'Notification webhook host is not permitted.' }, 400, origin);
+    }
     normalizedWebhookUrl = check.normalizedUrl;
   }
 
-  const rawNotifyEmail = typeof body?.notifyEmail === 'string' ? body.notifyEmail.trim() : '';
   let notifyEmail: string | null = null;
   if (rawNotifyEmail) {
     if (!BASIC_EMAIL_REGEX.test(rawNotifyEmail) || rawNotifyEmail.length > 254) {
       return jsonResponse({ error: 'Invalid notification email address.' }, 400, origin);
     }
-    notifyEmail = rawNotifyEmail;
+    // SECURITY: Bind email notifications to the signed-in account's verified email to prevent third-party email relay.
+    if (!authUser?.email || rawNotifyEmail.toLowerCase() !== authUser.email.trim().toLowerCase()) {
+      return jsonResponse({ error: 'Notification email must match your signed-in account email.' }, 403, origin);
+    }
+    notifyEmail = authUser.email.trim();
   } else if (authUser?.email && BASIC_EMAIL_REGEX.test(authUser.email)) {
-    notifyEmail = authUser.email;
+    notifyEmail = authUser.email.trim();
   }
 
   let passwordHash: string | null = null;
@@ -386,8 +413,7 @@ export default async function handler(req: Request) {
     return jsonResponse({ error: 'Could not save short share link.' }, 502, origin);
   }
 
-  const requestOrigin =
-    req.headers.get('origin') || (origin !== '*' && origin !== 'null' ? origin : 'https://kreathief.com');
+  const requestOrigin = origin !== '*' && origin !== 'null' ? origin : 'https://kreathief.com';
   const shortUrl = buildShortReviewUrl(requestOrigin, slug, { mode: 'view' });
   const reviewUrl = buildShortReviewUrl(requestOrigin, slug, { mode: 'comment' });
 

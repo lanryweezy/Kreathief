@@ -1,7 +1,9 @@
 import { noStoreHeaders } from '../utils/cacheHeaders.js';
 import { requireAuth } from './_auth.js';
-import { checkAndDeductCredits, getEndpointCreditCost } from './_credits.js';
+import { corsHeaders, getOrigin } from './_cors.js';
+import { checkAndDeductCredits, getFalCreditCost, refundCredits } from './_credits.js';
 import { fetchWithTimeout } from './_fetch.js';
+import { registerJobOwnership, verifyJobOwnership } from './_jobOwnership.js';
 import { checkRateLimitAsync } from './_rateLimit.js';
 
 export const config = {
@@ -19,14 +21,8 @@ function applyHeaders(res: any, headers: Record<string, string>) {
 }
 
 export default async function handler(req: any, res: any) {
-  const origin = process.env.VITE_FRONTEND_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
-  if (!origin) {
-    return res.status(500).json({ error: 'Server misconfigured' });
-  }
-
-  res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  const origin = getOrigin(req);
+  applyHeaders(res, corsHeaders(origin, 'GET, POST, OPTIONS', 'Content-Type, Authorization, X-Job-Owner-Token'));
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -63,7 +59,7 @@ export default async function handler(req: any, res: any) {
     return res.status(400).json({ error: 'Invalid JSON body' });
   }
 
-  const { endpoint, body, mode, queueModel, requestId } = payload;
+  const { endpoint, body, mode, queueModel, requestId, jobOwnerToken } = payload;
   const apiKey = process.env.FAL_KEY;
 
   if (!apiKey) {
@@ -86,7 +82,8 @@ export default async function handler(req: any, res: any) {
     }
 
     if (mode === 'queue_submit') {
-      const creditCheck = await checkAndDeductCredits(authUser?.id, 5);
+      const queueCreditCost = 5;
+      const creditCheck = await checkAndDeductCredits(authUser?.id, queueCreditCost);
       if (!creditCheck.allowed) {
         applyHeaders(res, {
           'Access-Control-Expose-Headers': 'X-Credits-Remaining',
@@ -108,29 +105,61 @@ export default async function handler(req: any, res: any) {
         }
       }
 
-      const submitRes = await fetchWithTimeout(
-        `https://queue.fal.run/${queueModel}`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Key ${apiKey}`,
-            'Content-Type': 'application/json',
+      try {
+        const submitRes = await fetchWithTimeout(
+          `https://queue.fal.run/${queueModel}`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Key ${apiKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(safeQueueBody),
           },
-          body: JSON.stringify(safeQueueBody),
-        },
-        20_000
-      );
+          20_000
+        );
 
-      const submitData = await submitRes.json().catch(() => ({}));
-      applyHeaders(res, {
-        ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
-        ...noStoreHeaders(),
-      });
-      return res.status(submitRes.ok ? 200 : submitRes.status).json(submitData);
+        const submitData = await submitRes.json().catch(() => ({}));
+        if (!submitRes.ok) {
+          await refundCredits(authUser?.id, queueCreditCost, `fal_queue_submit_http_${submitRes.status}`);
+          applyHeaders(res, noStoreHeaders());
+          return res
+            .status(submitRes.status >= 400 && submitRes.status < 500 ? submitRes.status : 502)
+            .json(submitData);
+        }
+
+        let ownerToken: string | null = null;
+        if (typeof submitData?.request_id === 'string' && submitData.request_id) {
+          const registered = await registerJobOwnership('fal', submitData.request_id, authUser.id);
+          ownerToken = registered.token;
+        }
+
+        applyHeaders(res, {
+          'Access-Control-Expose-Headers': 'X-Credits-Remaining, X-Job-Owner-Token',
+          ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
+          ...(ownerToken ? { 'X-Job-Owner-Token': ownerToken } : {}),
+          ...noStoreHeaders(),
+        });
+        return res.status(200).json(ownerToken ? { ...submitData, jobOwnerToken: ownerToken } : submitData);
+      } catch (err) {
+        await refundCredits(authUser?.id, queueCreditCost, 'fal_queue_submit_exception');
+        console.error('[Fal API] Queue submit failed', err, { queueModel });
+        applyHeaders(res, noStoreHeaders());
+        return res.status(502).json({ error: 'Fal queue submission failed' });
+      }
     }
 
     if (typeof requestId !== 'string' || !/^[a-zA-Z0-9_-]{8,80}$/.test(requestId)) {
       return res.status(400).json({ error: 'Invalid requestId' });
+    }
+
+    const rawOwnerToken =
+      (typeof jobOwnerToken === 'string' ? jobOwnerToken : null) ||
+      (typeof req.headers?.['x-job-owner-token'] === 'string' ? req.headers['x-job-owner-token'] : null);
+    const ownsJob = await verifyJobOwnership('fal', requestId, authUser.id, rawOwnerToken);
+    if (!ownsJob) {
+      applyHeaders(res, noStoreHeaders());
+      return res.status(403).json({ error: 'You do not have permission to access this job.' });
     }
 
     const queueUrl =
@@ -214,7 +243,55 @@ export default async function handler(req: any, res: any) {
     return res.status(403).json({ error: 'Endpoint not allowed' });
   }
 
-  const creditCheck = await checkAndDeductCredits(authUser?.id, getEndpointCreditCost(endpoint));
+  // Sanitize and clamp safeBody BEFORE credit deduction so num_images is metered accurately (no 4x arbitrage).
+  const safeBody: any = {};
+  if (body && typeof body === 'object') {
+    const allowedFields = [
+      'prompt',
+      'image_url',
+      'image_urls',
+      'mask_url',
+      'image',
+      'image_size',
+      'aspect_ratio',
+      'resolution',
+      'num_images',
+      'guidance_scale',
+      'num_inference_steps',
+      'strength',
+      'width',
+      'height',
+      'seed',
+      'style',
+      'scale',
+      'scale_factor',
+      'upscale_factor',
+      'apply_mask',
+      'factor',
+      'creativity',
+      'resemblance',
+      'detail',
+      'output_format',
+      'num_layers',
+    ];
+
+    for (const key of Object.keys(body)) {
+      if (allowedFields.includes(key)) {
+        safeBody[key] = body[key];
+      }
+    }
+    if (safeBody.num_images !== undefined) {
+      const parsedNum = Number(safeBody.num_images);
+      safeBody.num_images = Number.isFinite(parsedNum) ? Math.min(Math.max(1, Math.floor(parsedNum)), 4) : 1;
+    }
+    if (safeBody.num_layers !== undefined) {
+      const parsedLayers = Number(safeBody.num_layers);
+      safeBody.num_layers = Number.isFinite(parsedLayers) ? Math.min(Math.max(1, Math.floor(parsedLayers)), 8) : 4;
+    }
+  }
+
+  const creditCost = getFalCreditCost(endpoint, safeBody.num_images);
+  const creditCheck = await checkAndDeductCredits(authUser?.id, creditCost);
   if (!creditCheck.allowed) {
     applyHeaders(res, {
       'Access-Control-Expose-Headers': 'X-Credits-Remaining',
@@ -228,64 +305,25 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const safeBody: any = {};
-    if (body && typeof body === 'object') {
-      const allowedFields = [
-        'prompt',
-        'image_url',
-        'image_urls',
-        'mask_url',
-        'image',
-        'image_size',
-        'aspect_ratio',
-        'resolution',
-        'num_images',
-        'guidance_scale',
-        'num_inference_steps',
-        'strength',
-        'width',
-        'height',
-        'seed',
-        'style',
-        'scale',
-        'scale_factor',
-        'upscale_factor',
-        'apply_mask',
-        'factor',
-        'creativity',
-        'resemblance',
-        'detail',
-        'output_format',
-        'num_layers',
-      ];
-
-      for (const key of Object.keys(body)) {
-        if (allowedFields.includes(key)) {
-          safeBody[key] = body[key];
-        }
-      }
-      if (typeof safeBody.num_images === 'number') {
-        safeBody.num_images = Math.min(Math.max(1, Math.floor(safeBody.num_images)), 4);
-      }
-      if (typeof safeBody.num_layers === 'number') {
-        safeBody.num_layers = Math.min(Math.max(1, Math.floor(safeBody.num_layers)), 8);
-      }
-    }
-
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 58_000);
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Key ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(safeBody),
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
+    let response: Response;
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Key ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(safeBody),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
 
     if (!response.ok) {
+      await refundCredits(authUser?.id, creditCost, `fal_http_${response.status}`);
       const errText = await response.text().catch(() => '');
       const isClientError = response.status >= 400 && response.status < 500;
       console.warn('[Fal API] Rejected request', {
@@ -310,6 +348,7 @@ export default async function handler(req: any, res: any) {
     });
     return res.status(200).json(data);
   } catch (error: any) {
+    await refundCredits(authUser?.id, creditCost, 'fal_exception');
     console.error('[Fal API] Route Error', error, { endpoint: payload?.endpoint });
     return res.status(500).json({ error: 'Internal server error' });
   }

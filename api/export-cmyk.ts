@@ -2,8 +2,9 @@ import sharp from 'sharp';
 import { PDFDocument, PDFDict, PDFName, PDFString, StandardFonts, cmyk } from 'pdf-lib';
 import { z } from 'zod';
 import { requireAuth } from './_auth.js';
+import { corsHeaders, getOrigin } from './_cors.js';
 import { checkRateLimitAsync } from './_rateLimit.js';
-import dns from 'dns';
+import { assertPublicUrlWithDns, createPinnedLookup } from './_ssrf.js';
 import fs from 'fs';
 import http from 'http';
 import https from 'https';
@@ -134,14 +135,13 @@ const ExportCmykSchema = z
   });
 
 export default async function handler(req: any, res: any) {
-  const origin =
-    process.env.VITE_FRONTEND_URL ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : req.headers['origin'] || '*');
+  const origin = getOrigin(req);
+  const baseCors = corsHeaders(origin, 'POST, OPTIONS', 'Content-Type, Authorization');
 
   // CORS Headers
-  res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  for (const [k, v] of Object.entries(baseCors)) {
+    res.setHeader(k, v);
+  }
   res.setHeader(
     'Access-Control-Expose-Headers',
     'X-CMYK-Profile, X-CMYK-Engine, X-CMYK-Max-TAC, X-CMYK-Avg-Ink, X-CMYK-Dimensions, X-CMYK-Quality, X-CMYK-Profile-Source'
@@ -153,8 +153,7 @@ export default async function handler(req: any, res: any) {
 
   let authUserId = '';
   try {
-    const mockReq = { headers: { get: (name: string) => req.headers[name.toLowerCase()] } } as unknown as Request;
-    const authUser = await requireAuth(mockReq);
+    const authUser = await requireAuth(req);
     authUserId = authUser?.id || '';
   } catch (error) {
     if (error instanceof Response) {
@@ -199,80 +198,20 @@ export default async function handler(req: any, res: any) {
       }
       imageBuffer = decoded;
     } else if (imageUrl) {
-      // SSRF Protection: Validate URL and resolve DNS to prevent bypasses
-      let safeFetchUrl = imageUrl;
-      let originalHostname = '';
-
-      try {
-        const url = new URL(imageUrl);
-        originalHostname = url.hostname;
-
-        if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-          return res.status(400).json({ error: 'Invalid URL protocol' });
-        }
-
-        let hostname = url.hostname.toLowerCase();
-        if (hostname.startsWith('[') && hostname.endsWith(']')) {
-          hostname = hostname.slice(1, -1);
-        }
-
-        const lookup = await dns.promises.lookup(hostname, { all: true });
-
-        const isPrivateIp = (ip: string) => {
-          if (!ip) {
-            return true;
-          }
-          if (
-            ip.startsWith('10.') ||
-            ip.match(/^172\.(1[6-9]|2\d|3[0-1])\./) ||
-            ip.startsWith('192.168.') ||
-            ip.startsWith('127.') ||
-            ip.startsWith('169.254.') ||
-            ip.match(/^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./) ||
-            ip.startsWith('0.')
-          ) {
-            return true;
-          }
-
-          const ipv6Lower = ip.toLowerCase();
-          // Handle various IPv6 loopback/unspecified/ULA/link-local representations
-          if (
-            ipv6Lower === '::1' ||
-            ipv6Lower === '::' ||
-            /^0*:0*:0*:0*:0*:0*:0*:1$/.test(ipv6Lower) ||
-            /^0*:0*:0*:0*:0*:0*:0*:0$/.test(ipv6Lower) ||
-            /^::0*:1$/.test(ipv6Lower) ||
-            /^f[cd][0-9a-f]{2}:/.test(ipv6Lower) ||
-            /^fe[89ab][0-9a-f]:/.test(ipv6Lower)
-          ) {
-            return true;
-          }
-          if (ip.toLowerCase().startsWith('::ffff:')) {
-            const ipv4Part = ip.substring(7);
-            return isPrivateIp(ipv4Part);
-          }
-          return false;
-        };
-
-        for (const address of lookup) {
-          if (isPrivateIp(address.address)) {
-            return res.status(400).json({ error: 'Invalid image URL (internal/reserved IP)' });
-          }
-        }
-
-        const targetIp = lookup[0].address;
-        const targetFamily = lookup[0].family || (targetIp.includes(':') ? 6 : 4);
-        safeFetchUrl = `${targetIp}|${targetFamily}`;
-      } catch (e: any) {
-        console.error('[ExportCMYK] URL validation/DNS resolution failed', e);
-        return res.status(400).json({ error: 'Invalid or unresolvable image URL' });
+      // SSRF Protection: Validate URL and resolve DNS to prevent private/CGNAT/IPv4-mapped bypasses
+      const ssrfCheck = await assertPublicUrlWithDns(imageUrl, {
+        allowedProtocols: new Set(['http:', 'https:']),
+      });
+      if (!ssrfCheck.safe) {
+        return res.status(400).json({ error: ssrfCheck.reason || 'Invalid image URL (internal/reserved IP)' });
       }
 
-      // 1. Fetch high-res RGB image pinned to validated IP while preserving HTTPS TLS SNI (servername)
-      const [pinnedIp, pinnedFamilyStr] = safeFetchUrl.split('|');
-      const pinnedFamily = Number(pinnedFamilyStr) || 4;
-      const parsedTarget = new URL(imageUrl);
+      const parsedTarget = ssrfCheck.url;
+      const originalHostname = parsedTarget.hostname;
+      const pinnedIp = ssrfCheck.addresses[0].address;
+      const pinnedFamily = ssrfCheck.addresses[0].family;
 
+      // 1. Fetch high-res RGB image pinned to validated IP while preserving HTTPS TLS SNI (servername)
       imageBuffer = await new Promise<Buffer>((resolve, reject) => {
         const isHttps = parsedTarget.protocol === 'https:';
         const requester = isHttps ? https : http;
@@ -284,7 +223,7 @@ export default async function handler(req: any, res: any) {
           method: 'GET',
           headers: { Host: originalHostname },
           ...(isHttps ? { servername: originalHostname } : {}),
-          lookup: (_host, _opts, cb) => cb(null, pinnedIp, pinnedFamily),
+          lookup: createPinnedLookup(pinnedIp, pinnedFamily) as any,
         };
 
         const request = requester.request(reqOptions, (response) => {

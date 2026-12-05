@@ -1,8 +1,10 @@
+import { requireAuth, type AuthUser } from './_auth';
 import { corsHeaders, getOrigin, handleOptions } from './_cors';
 import { dispatchDesignerNotification } from './_notifications';
 import { checkRateLimitAsync } from './_rateLimit';
 import { fetchWithTimeout } from './_fetch';
-import { buildShortReviewUrl, isShareExpired, isValidShortSlug } from '../utils/reviewUtils';
+import { verifyReviewAccessToken } from './_reviewToken';
+import { buildShortReviewUrl, isShareExpired, isValidShortSlug, verifySharePassword } from '../utils/reviewUtils';
 
 export const config = {
   runtime: 'edge',
@@ -82,7 +84,7 @@ function mapApprovalRow(shareRow: any) {
 
 async function fetchShareBySlug(admin: { url: string; serviceKey: string }, slug: string) {
   const res = await fetchWithTimeout(
-    `${admin.url}/rest/v1/review_shares?slug=eq.${encodeURIComponent(slug)}&select=slug,project_id,project_name,notify_email,notify_webhook_url,version_hash,expires_at,approval_status,approved_by,approved_at,approved_version_hash,approval_note&limit=1`,
+    `${admin.url}/rest/v1/review_shares?slug=eq.${encodeURIComponent(slug)}&select=slug,project_id,project_name,owner_user_id,mode,password_hash,notify_email,notify_webhook_url,version_hash,expires_at,approval_status,approved_by,approved_at,approved_version_hash,approval_note&limit=1`,
     {
       method: 'GET',
       headers: {
@@ -99,6 +101,64 @@ async function fetchShareBySlug(admin: { url: string; serviceKey: string }, slug
   }
   const rows = await res.json();
   return { shareRow: Array.isArray(rows) ? rows[0] || null : null, status: 200, errText: '' };
+}
+
+async function verifyProjectOwner(
+  admin: { url: string; serviceKey: string },
+  projectId: string,
+  userId: string
+): Promise<boolean> {
+  if (!projectId || !userId) {
+    return false;
+  }
+  try {
+    const res = await fetchWithTimeout(
+      `${admin.url}/rest/v1/projects?id=eq.${encodeURIComponent(projectId)}&user_id=eq.${encodeURIComponent(userId)}&select=id&limit=1`,
+      {
+        method: 'GET',
+        headers: {
+          apikey: admin.serviceKey,
+          Authorization: `Bearer ${admin.serviceKey}`,
+          Accept: 'application/json',
+        },
+      },
+      6_000
+    );
+    if (!res.ok) {
+      return false;
+    }
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+async function isAuthorizedForPasswordShare(params: {
+  shareRow: any;
+  isOwner: boolean;
+  reviewToken?: string | null;
+  sharePassword?: string | null;
+}): Promise<boolean> {
+  if (!params.shareRow?.password_hash || params.isOwner) {
+    return true;
+  }
+  if (params.reviewToken) {
+    const validToken = await verifyReviewAccessToken(params.reviewToken, {
+      slug: params.shareRow.slug,
+      passwordHash: params.shareRow.password_hash,
+    });
+    if (validToken) {
+      return true;
+    }
+  }
+  if (params.sharePassword) {
+    const validPassword = await verifySharePassword(params.sharePassword, params.shareRow.password_hash);
+    if (validPassword) {
+      return true;
+    }
+  }
+  return false;
 }
 
 async function recordReviewEvent(
@@ -160,6 +220,13 @@ export default async function handler(req: Request) {
     return jsonResponse({ comments: [], approval: null, persisted: false }, 200, origin);
   }
 
+  let authUser: AuthUser | null = null;
+  try {
+    authUser = await requireAuth(req);
+  } catch {
+    authUser = null;
+  }
+
   if (req.method === 'GET') {
     const reqUrl = new URL(req.url);
     const slug = (reqUrl.searchParams.get('slug') || '').trim();
@@ -182,8 +249,36 @@ export default async function handler(req: Request) {
         return jsonResponse({ error: 'Failed to inspect review share.' }, 502, origin);
       }
       shareRow = shareRes.shareRow;
-      if (shareRow && isShareExpired(shareRow.expires_at)) {
+      if (!shareRow) {
+        return jsonResponse({ error: 'Review link not found.' }, 404, origin);
+      }
+      if (isShareExpired(shareRow.expires_at)) {
         return jsonResponse({ error: 'Review link expired.', expired: true }, 410, origin);
+      }
+
+      const isOwner = Boolean(
+        authUser &&
+        (shareRow.owner_user_id === authUser.id || (await verifyProjectOwner(admin, shareRow.project_id, authUser.id)))
+      );
+      const reviewToken = req.headers.get('x-review-token') || reqUrl.searchParams.get('reviewToken');
+      const sharePassword = req.headers.get('x-review-password');
+      const unlocked = await isAuthorizedForPasswordShare({ shareRow, isOwner, reviewToken, sharePassword });
+      if (!unlocked) {
+        return jsonResponse(
+          { error: 'Password verification required to view this review session.', requiresPassword: true },
+          401,
+          origin
+        );
+      }
+    } else {
+      // SECURITY: Accessing comments directly by projectId without a valid share slug
+      // requires an authenticated project owner (prevents RLS bypass via service_role).
+      if (!authUser) {
+        return jsonResponse({ error: 'Authentication required to read project review feedback.' }, 401, origin);
+      }
+      const ownsProject = await verifyProjectOwner(admin, projectId, authUser.id);
+      if (!ownsProject) {
+        return jsonResponse({ error: 'You do not have permission to access this project.' }, 403, origin);
       }
     }
 
@@ -218,6 +313,7 @@ export default async function handler(req: Request) {
       {
         comments,
         approval: mapApprovalRow(shareRow),
+        ...(shareRow?.mode ? { mode: shareRow.mode } : {}),
         persisted: true,
       },
       200,
@@ -237,10 +333,15 @@ export default async function handler(req: Request) {
   }
 
   const action = body?.action;
-  const shareSlug =
-    typeof body?.shareSlug === 'string' && isValidShortSlug(body.shareSlug) ? body.shareSlug.trim() : '';
+  const rawShareSlug = typeof body?.shareSlug === 'string' ? body.shareSlug.trim() : '';
+  if (rawShareSlug && !isValidShortSlug(rawShareSlug)) {
+    return jsonResponse({ error: 'Invalid review slug.' }, 400, origin);
+  }
+  const shareSlug = rawShareSlug;
 
   let shareRow: any = null;
+  let isOwner = false;
+
   if (shareSlug) {
     const shareRes = await fetchShareBySlug(admin, shareSlug);
     if (shareRes.status !== 200) {
@@ -256,6 +357,47 @@ export default async function handler(req: Request) {
     if (isShareExpired(shareRow.expires_at)) {
       return jsonResponse({ error: 'Review link has expired.', expired: true }, 410, origin);
     }
+
+    isOwner = Boolean(
+      authUser &&
+      (shareRow.owner_user_id === authUser.id || (await verifyProjectOwner(admin, shareRow.project_id, authUser.id)))
+    );
+
+    // Enforce password gate on protected share links
+    const reviewToken =
+      req.headers.get('x-review-token') || (typeof body?.reviewToken === 'string' ? body.reviewToken : null);
+    const sharePassword =
+      req.headers.get('x-review-password') || (typeof body?.sharePassword === 'string' ? body.sharePassword : null);
+    const unlocked = await isAuthorizedForPasswordShare({ shareRow, isOwner, reviewToken, sharePassword });
+    if (!unlocked) {
+      return jsonResponse(
+        { error: 'Password verification required to interact with this review session.', requiresPassword: true },
+        401,
+        origin
+      );
+    }
+
+    // Enforce mode: 'view' share links cannot post comments, resolve threads, or submit sign-offs
+    if (shareRow.mode === 'view' && !isOwner) {
+      return jsonResponse(
+        { error: 'This review link is view-only and does not permit feedback or sign-off.' },
+        403,
+        origin
+      );
+    }
+  } else {
+    // SECURITY: Mutations by raw projectId (without a share link) require an authenticated project owner
+    if (!authUser) {
+      return jsonResponse({ error: 'Authentication required.' }, 401, origin);
+    }
+    const rawProjectId = typeof body?.projectId === 'string' ? body.projectId.trim() : '';
+    if (!rawProjectId) {
+      return jsonResponse({ error: 'Project ID is required.' }, 400, origin);
+    }
+    isOwner = await verifyProjectOwner(admin, rawProjectId, authUser.id);
+    if (!isOwner) {
+      return jsonResponse({ error: 'You do not have permission to modify this project.' }, 403, origin);
+    }
   }
 
   const resolvedProjectId =
@@ -264,8 +406,7 @@ export default async function handler(req: Request) {
     return jsonResponse({ error: 'Project ID is required.' }, 400, origin);
   }
 
-  const requestOrigin =
-    req.headers.get('origin') || (origin !== '*' && origin !== 'null' ? origin : 'https://kreathief.com');
+  const requestOrigin = origin !== '*' && origin !== 'null' ? origin : 'https://kreathief.com';
   const reviewUrl = shareSlug ? buildShortReviewUrl(requestOrigin, shareSlug, { mode: 'comment' }) : undefined;
 
   if (action === 'comment') {
@@ -278,8 +419,11 @@ export default async function handler(req: Request) {
       typeof body?.authorName === 'string' && body.authorName.trim()
         ? body.authorName.trim().slice(0, 80)
         : 'Client Reviewer';
-    const authorId =
-      typeof body?.authorId === 'string' && body.authorId.trim() ? body.authorId.trim().slice(0, 80) : 'guest-reviewer';
+    const authorId = authUser
+      ? authUser.id
+      : typeof body?.authorId === 'string' && body.authorId.trim()
+        ? `guest:${body.authorId.trim().slice(0, 64)}`
+        : 'guest-reviewer';
     const x = Number.isFinite(Number(body?.x)) ? Number(body.x) : 0;
     const y = Number.isFinite(Number(body?.y)) ? Number(body.y) : 0;
     const pinNumber = Number.isFinite(Number(body?.pinNumber)) ? Math.max(1, Math.round(Number(body.pinNumber))) : 1;

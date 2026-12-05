@@ -1,7 +1,9 @@
 import { log } from '../utils/log';
 import { noStoreHeaders } from '../utils/cacheHeaders';
 import { requireAuth } from './_auth';
+import { corsHeaders, getOrigin, handleOptions } from './_cors';
 import { checkRateLimitAsync } from './_rateLimit';
+import { assertPublicUrlWithDns } from './_ssrf';
 import { isSafePublicBrandUrl, parseBrandTokensFromHtml } from '../utils/brandExtractParser';
 
 export const config = {
@@ -13,25 +15,17 @@ const FETCH_TIMEOUT_MS = 6000;
 const MAX_REDIRECTS = 3;
 
 export default async function handler(req: Request) {
-  const origin =
-    process.env.VITE_FRONTEND_URL ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://www.kreathief.com');
+  const origin = getOrigin(req);
+  const responseCors = corsHeaders(origin, 'POST, OPTIONS', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 200,
-      headers: {
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Kreathief-Guest',
-      },
-    });
+    return handleOptions(origin, 'POST, OPTIONS', 'Content-Type, Authorization');
   }
 
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
-      headers: { 'Content-Type': 'application/json', ...noStoreHeaders() },
+      headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
     });
   }
 
@@ -44,7 +38,7 @@ export default async function handler(req: Request) {
     }
     return new Response(JSON.stringify({ error: 'Authentication required' }), {
       status: 401,
-      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin },
+      headers: { 'Content-Type': 'application/json', ...responseCors },
     });
   }
 
@@ -53,7 +47,7 @@ export default async function handler(req: Request) {
   if (!(await checkRateLimitAsync(`brand-extract:${authUser.id}:${clientIp}`, 20, 60_000))) {
     return new Response(JSON.stringify({ error: 'Too many extraction requests. Try again shortly.' }), {
       status: 429,
-      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin, ...noStoreHeaders() },
+      headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
     });
   }
 
@@ -63,7 +57,18 @@ export default async function handler(req: Request) {
     if (!check.safe || !check.normalizedUrl) {
       return new Response(JSON.stringify({ error: check.reason || 'Invalid or unsafe URL' }), {
         status: 400,
-        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin, ...noStoreHeaders() },
+        headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
+      });
+    }
+
+    const dnsCheck = await assertPublicUrlWithDns(check.normalizedUrl, {
+      allowedProtocols: new Set(['http:', 'https:']),
+      requireDotInHostname: true,
+    });
+    if (!dnsCheck.safe) {
+      return new Response(JSON.stringify({ error: dnsCheck.reason || 'Invalid or unsafe URL' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
       });
     }
 
@@ -71,16 +76,16 @@ export default async function handler(req: Request) {
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     const jsonHeaders = {
       'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': origin,
+      ...responseCors,
       ...noStoreHeaders(),
     };
     const fail = (msg: string, status: number) =>
       new Response(JSON.stringify({ error: msg }), { status, headers: jsonHeaders });
 
     try {
-      // Security: Never use redirect: 'follow' on user-supplied URLs — post-fetch checks run
+      // Security: Never use redirect: 'follow' on user-supplied URLs -- post-fetch checks run
       // AFTER the server has already connected to private/metadata redirect targets (SSRF).
-      // Validate every redirect hop before issuing the next fetch.
+      // Validate every redirect hop both lexically and via DNS before issuing the next fetch.
       let currentUrl = check.normalizedUrl;
       let upstream: Response | null = null;
       for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -111,6 +116,13 @@ export default async function handler(req: Request) {
           if (!hopCheck.safe || !hopCheck.normalizedUrl) {
             return fail('Redirect target is not permitted.', 400);
           }
+          const hopDnsCheck = await assertPublicUrlWithDns(hopCheck.normalizedUrl, {
+            allowedProtocols: new Set(['http:', 'https:']),
+            requireDotInHostname: true,
+          });
+          if (!hopDnsCheck.safe) {
+            return fail('Redirect target is not permitted.', 400);
+          }
           currentUrl = hopCheck.normalizedUrl;
           continue;
         }
@@ -134,7 +146,7 @@ export default async function handler(req: Request) {
     log.error('[api/brand-extract] Handler error', err);
     return new Response(JSON.stringify({ error: 'Invalid request payload' }), {
       status: 400,
-      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin, ...noStoreHeaders() },
+      headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
     });
   }
 }

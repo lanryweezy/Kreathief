@@ -1,6 +1,7 @@
 import { noStoreHeaders } from '../utils/cacheHeaders.js';
 import { requireAuth } from './_auth.js';
-import { checkAndDeductCredits } from './_credits.js';
+import { corsHeaders, getOrigin } from './_cors.js';
+import { checkAndDeductCredits, refundCredits } from './_credits.js';
 import { checkRateLimitAsync } from './_rateLimit.js';
 
 export const config = {
@@ -18,14 +19,8 @@ function applyHeaders(res: any, headers: Record<string, string>) {
 }
 
 export default async function handler(req: any, res: any) {
-  const origin = process.env.VITE_FRONTEND_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
-  if (!origin) {
-    return res.status(500).json({ error: 'Server misconfigured' });
-  }
-
-  res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  const origin = getOrigin(req);
+  applyHeaders(res, corsHeaders(origin, 'POST, OPTIONS', 'Content-Type, Authorization'));
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -129,28 +124,36 @@ export default async function handler(req: any, res: any) {
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 55_000);
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-        'HTTP-Referer': origin,
-        'X-Title': 'Kreathief',
-      },
-      body: JSON.stringify({
-        model,
-        messages,
-        max_tokens,
-        ...(stream ? { stream: true } : {}),
-        ...(typeof temperature === 'number' && temperature >= 0 && temperature <= 2 && { temperature }),
-        ...(body.response_format && { response_format: body.response_format }),
-        ...(resolvedReasoning && { reasoning: resolvedReasoning }),
-      }),
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
+    let response: Response;
+    try {
+      response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+          'HTTP-Referer': origin,
+          'X-Title': 'Kreathief',
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          max_tokens,
+          ...(stream ? { stream: true } : {}),
+          ...(typeof temperature === 'number' && temperature >= 0 && temperature <= 2 && { temperature }),
+          ...(body.response_format && { response_format: body.response_format }),
+          ...(resolvedReasoning && { reasoning: resolvedReasoning }),
+        }),
+        signal: controller.signal,
+      });
+    } catch (fetchErr) {
+      await refundCredits(authUser?.id, 1, 'openrouter_fetch_exception');
+      throw fetchErr;
+    } finally {
+      clearTimeout(timeout);
+    }
 
     if (!response.ok) {
+      await refundCredits(authUser?.id, 1, `openrouter_http_${response.status}`);
       const errorText = await response.text();
       console.error('[OpenRouter API] Error', { status: response.status, error: errorText });
       applyHeaders(res, noStoreHeaders());

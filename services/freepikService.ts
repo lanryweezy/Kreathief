@@ -1,4 +1,4 @@
-import { fuzzyMatch } from "../utils/search";
+import { fuzzyMatch } from '../utils/search';
 import { log } from '../utils/log';
 import { authFetch } from '../utils/authFetch';
 
@@ -343,10 +343,16 @@ export async function generateImage(
     return null;
   }
 
-  return await pollTask(result.data.task_id, '/ai/mystic');
+  return await pollTask(result.data.task_id, '/ai/mystic', 30, 2000, result.jobOwnerToken);
 }
 
-async function pollTask(taskId: string, basePath: string, maxAttempts = 30, intervalMs = 2000): Promise<string | null> {
+async function pollTask(
+  taskId: string,
+  basePath: string,
+  maxAttempts = 30,
+  intervalMs = 2000,
+  jobOwnerToken?: string
+): Promise<string | null> {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
 
@@ -357,7 +363,10 @@ async function pollTask(taskId: string, basePath: string, maxAttempts = 30, inte
 
     let status: any;
     try {
-      status = await authFetch(url.toString()).then((res) => res.json());
+      status = await authFetch(
+        url.toString(),
+        jobOwnerToken ? { headers: { 'X-Job-Owner-Token': jobOwnerToken } } : undefined
+      ).then((res) => res.json());
     } catch (fetchErr) {
       log.error('[FreepikService] Poll fetch failed', fetchErr, { taskId });
       continue;
@@ -428,7 +437,7 @@ export async function removeBackground(imageSource: string): Promise<string | nu
     return null;
   }
 
-  return await pollTask(result.data.task_id, '/ai/beta/remove-background');
+  return await pollTask(result.data.task_id, '/ai/beta/remove-background', 30, 2000, result.jobOwnerToken);
 }
 
 export async function upscaleImage(
@@ -463,7 +472,7 @@ export async function upscaleImage(
     return null;
   }
 
-  return await pollTask(result.data.task_id, endpoint);
+  return await pollTask(result.data.task_id, endpoint, 30, 2000, result.jobOwnerToken);
 }
 
 export async function styleTransfer(imageSource: string, stylePrompt: string): Promise<string | null> {
@@ -490,7 +499,7 @@ export async function styleTransfer(imageSource: string, stylePrompt: string): P
     return null;
   }
 
-  return await pollTask(result.data.task_id, '/ai/image-style-transfer');
+  return await pollTask(result.data.task_id, '/ai/image-style-transfer', 30, 2000, result.jobOwnerToken);
 }
 
 export async function expandImage(imageSource: string): Promise<string | null> {
@@ -517,7 +526,7 @@ export async function expandImage(imageSource: string): Promise<string | null> {
     return null;
   }
 
-  return await pollTask(result.data.task_id, '/ai/image-expand');
+  return await pollTask(result.data.task_id, '/ai/image-expand', 30, 2000, result.jobOwnerToken);
 }
 
 export async function downloadResource(

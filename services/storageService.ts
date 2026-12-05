@@ -65,7 +65,10 @@ interface PendingSyncOperation {
   operation: 'create' | 'update' | 'delete';
   timestamp: number;
   retryCount: number;
+  conflicted?: boolean;
 }
+
+const LEGACY_LOCALSTORAGE_MIGRATION_FLAG = 'kreathief_projects_migrated_v1';
 
 export type ConnectionStatus = 'connected' | 'offline' | 'error';
 
@@ -189,6 +192,18 @@ class StorageService {
     }
   }
 
+  private async getUserPlan(): Promise<string> {
+    try {
+      const user = await authService.getSession();
+      if (user?.plan) {
+        return String(user.plan).toLowerCase();
+      }
+      return 'free';
+    } catch {
+      return 'free';
+    }
+  }
+
   /**
    * Load pending changes from IndexedDB on startup
    */
@@ -221,8 +236,24 @@ class StorageService {
       return;
     }
 
+    const operationsToSync = Array.from(this.pendingChanges.values()).filter(
+      (op) => !op.conflicted || this.forceOverwriteIds.has(op.projectId)
+    );
+    if (operationsToSync.length === 0) {
+      return;
+    }
+
+    // Check auth once BEFORE mutating the queue. If getUserId() is transiently null
+    // during startup session hydration, preserve all pending offline edits intact.
+    const userId = await this.getUserId();
+    if (!userId) {
+      log.warn('[Storage] No authenticated user ID yet; preserving pending offline edits', {
+        pendingCount: this.pendingChanges.size,
+      });
+      return;
+    }
+
     this.isSyncing = true;
-    const operationsToSync = Array.from(this.pendingChanges.values());
 
     log.info('[Storage] Starting sync', {
       count: operationsToSync.length,
@@ -234,13 +265,6 @@ class StorageService {
 
     for (const op of operationsToSync) {
       try {
-        const userId = await this.getUserId();
-        if (!userId) {
-          log.warn('[Storage] No user ID, skipping sync', { projectId: op.projectId });
-          this.pendingChanges.delete(op.projectId);
-          continue;
-        }
-
         switch (op.operation) {
           case 'delete':
             await this.syncDeleteToSupabase(op.projectId, userId);
@@ -259,6 +283,23 @@ class StorageService {
         });
       } catch (err) {
         failCount++;
+        const isConflictError = err instanceof Error && err.message.startsWith('Sync conflict detected');
+
+        if (isConflictError) {
+          // NEVER drop conflicted offline edits after retries -- pause this op for explicit user resolution.
+          op.conflicted = true;
+          this.pendingChanges.set(op.projectId, op);
+          log.warn('[Storage] Sync paused pending user conflict resolution', {
+            projectId: op.projectId,
+            operation: op.operation,
+          });
+          this.showToast(
+            'Cloud conflict detected -- choose whether to keep local edits or use cloud version',
+            'warning'
+          );
+          continue;
+        }
+
         const baseDelay = 2000;
         const retryDelay = baseDelay * Math.pow(2, op.retryCount);
 
@@ -277,13 +318,13 @@ class StorageService {
             }
           }, retryDelay);
         } else {
-          // Give up syncing, but tell the user — the project stays safe locally
+          // Give up automatic retries on persistent non-conflict errors; local IndexedDB copy remains intact
           this.pendingChanges.delete(op.projectId);
           log.error('[Storage] Dropping sync operation after max retries', err, {
             projectId: op.projectId,
             operation: op.operation,
           });
-          this.showToast('Cloud sync failed repeatedly — your project is saved locally only', 'warning');
+          this.showToast('Cloud sync failed repeatedly -- your project is saved locally only', 'warning');
         }
       }
     }
@@ -301,9 +342,10 @@ class StorageService {
       remaining: this.pendingChanges.size,
     });
 
-    // Schedule retry for any remaining failed operations
-    if (this.pendingChanges.size > 0 && this.isOnline) {
-      const retryDelay = 5000; // 5 seconds
+    // Schedule retry only for remaining non-conflicted operations
+    const hasRetryableOps = Array.from(this.pendingChanges.values()).some((op) => !op.conflicted);
+    if (hasRetryableOps && this.isOnline) {
+      const retryDelay = 5000;
       setTimeout(() => {
         this.syncOfflineChanges();
       }, retryDelay);
@@ -329,6 +371,22 @@ class StorageService {
     this.syncConflict = null;
     if (resolution === 'keep_local') {
       this.forceOverwriteIds.add(conflict.projectId);
+      const pendingOp = this.pendingChanges.get(conflict.projectId);
+      if (pendingOp) {
+        pendingOp.conflicted = false;
+        pendingOp.retryCount = 0;
+        this.pendingChanges.set(conflict.projectId, pendingOp);
+      } else {
+        this.pendingChanges.set(conflict.projectId, {
+          id: `${conflict.projectId}_${Date.now()}`,
+          projectId: conflict.projectId,
+          operation: 'update',
+          timestamp: Date.now(),
+          retryCount: 0,
+          conflicted: false,
+        });
+      }
+      await this.persistPendingChanges();
       this.statusListeners.forEach((cb) => cb(this.connectionStatus));
       await this.retryPendingSync();
       return;
@@ -410,20 +468,19 @@ class StorageService {
     }
     this.forceOverwriteIds.delete(project.id);
 
-    const { error } = await supabase.from('projects').upsert(
-      {
-        id: project.id,
-        user_id: userId,
-        name: project.name,
-        state,
-        canvas_size: toDbCanvasSize(project.state.canvasSize),
-        background_color: project.state.canvasBackgroundColor || null,
-        canvas_filters: toDbCanvasFilters(project.state.canvasFilters),
-        updated_at: new Date(project.updatedAt).toISOString(),
-        is_public: false,
-      } as ProjectInsert,
-      { onConflict: 'id' }
-    );
+    const upsertPayload: ProjectInsert = {
+      id: project.id,
+      user_id: userId,
+      name: project.name,
+      state,
+      canvas_size: toDbCanvasSize(project.state.canvasSize),
+      background_color: project.state.canvasBackgroundColor || null,
+      canvas_filters: toDbCanvasFilters(project.state.canvasFilters),
+      updated_at: new Date(project.updatedAt).toISOString(),
+      ...(typeof project.isPublic === 'boolean' ? { is_public: project.isPublic } : {}),
+    };
+
+    const { error } = await supabase.from('projects').upsert(upsertPayload, { onConflict: 'id' });
 
     if (error) {
       throw new Error(`Supabase upsert failed: ${error.message}`);
@@ -588,7 +645,6 @@ class StorageService {
     }
 
     try {
-      const store = await this.getStore('assets', 'readwrite');
       // Unicode-safe deterministic ID (btoa throws on non-Latin1 URLs)
       let hash = 0;
       for (let i = 0; i < url.length; i++) {
@@ -596,23 +652,32 @@ class StorageService {
       }
       const id = `asset-${(hash >>> 0).toString(36)}-${url.length}`;
 
+      // 1. Check cache inside a short-lived readonly transaction
+      const readStore = await this.getStore('assets', 'readonly');
       const cached = await new Promise<any>((resolve) => {
-        const req = store.get(id);
+        const req = readStore.get(id);
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
       });
 
-      if (cached) {
+      if (cached?.blob) {
         // Timed revoke after 5 minutes to avoid memory leaks
         const cachedUrl = URL.createObjectURL(cached.blob);
         setTimeout(() => URL.revokeObjectURL(cachedUrl), 300000);
         return cachedUrl;
       }
 
-      // Not cached, fetch and store
+      // 2. Fetch completely OUTSIDE any IndexedDB transaction so IDB never auto-commits
+      //    and throws TransactionInactiveError during the network round-trip.
       const response = await fetch(url);
+      if (!response.ok) {
+        return url;
+      }
       const blob = await response.blob();
-      await this.addToStore(store, { id, url, blob, timestamp: Date.now() });
+
+      // 3. Open a fresh short-lived readwrite transaction solely to persist the fetched blob
+      const writeStore = await this.getStore('assets', 'readwrite');
+      await this.addToStore(writeStore, { id, url, blob, timestamp: Date.now() });
 
       const newUrl = URL.createObjectURL(blob);
       setTimeout(() => URL.revokeObjectURL(newUrl), 300000);
@@ -688,8 +753,10 @@ class StorageService {
    */
   async saveProject(project: Project): Promise<void> {
     const userId = await this.getUserId();
+    const userPlan = await this.getUserPlan();
+    const isPaidPlan = userPlan === 'pro' || userPlan === 'team' || userPlan === 'enterprise';
 
-    // Enforce storage quotas (Free Tier Limit: maximum 10 projects)
+    // Enforce storage quotas ONLY for the free plan (paid Pro/Team/Enterprise plans have unlimited projects)
     const MAX_FREE_PROJECTS = 10;
     const existingProjects = await this.getAllProjects();
     const isNewProject = !existingProjects.some((p) => p.id === project.id);
@@ -697,7 +764,7 @@ class StorageService {
     const isDev =
       import.meta.env.DEV && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-    if (isNewProject && existingProjects.length >= MAX_FREE_PROJECTS && !isDev) {
+    if (!isPaidPlan && isNewProject && existingProjects.length >= MAX_FREE_PROJECTS && !isDev) {
       const errorMsg = `Storage quota exceeded. You are limited to ${MAX_FREE_PROJECTS} projects on the free plan.`;
       logger.error('Quota exceeded', { error: errorMsg });
       throw new Error(errorMsg);
@@ -707,20 +774,19 @@ class StorageService {
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (this.isOnline && userId && (isTest || UUID_RE.test(project.id))) {
       try {
-        const { error } = await supabase.from('projects').upsert(
-          {
-            id: project.id,
-            user_id: userId,
-            name: project.name,
-            state: toDbProjectState(project.state),
-            canvas_size: toDbCanvasSize(project.state.canvasSize),
-            background_color: project.state.canvasBackgroundColor || null,
-            canvas_filters: toDbCanvasFilters(project.state.canvasFilters),
-            updated_at: new Date(project.updatedAt).toISOString(),
-            is_public: false,
-          } as ProjectInsert,
-          { onConflict: 'id' }
-        );
+        const upsertPayload: ProjectInsert = {
+          id: project.id,
+          user_id: userId,
+          name: project.name,
+          state: toDbProjectState(project.state),
+          canvas_size: toDbCanvasSize(project.state.canvasSize),
+          background_color: project.state.canvasBackgroundColor || null,
+          canvas_filters: toDbCanvasFilters(project.state.canvasFilters),
+          updated_at: new Date(project.updatedAt).toISOString(),
+          ...(typeof project.isPublic === 'boolean' ? { is_public: project.isPublic } : {}),
+        };
+
+        const { error } = await supabase.from('projects').upsert(upsertPayload, { onConflict: 'id' });
 
         if (!error) {
           logger.debug('Project saved to Supabase', { id: project.id });
@@ -1059,6 +1125,9 @@ class StorageService {
 
     if (dbProject.thumbnail_url) {
       project.thumbnail = dbProject.thumbnail_url;
+    }
+    if (typeof dbProject.is_public === 'boolean') {
+      project.isPublic = dbProject.is_public;
     }
 
     return project;
@@ -1529,19 +1598,35 @@ class StorageService {
 
   async migrateFromLocalStorage(): Promise<void> {
     try {
-      const projectsStr = localStorage.getItem('kreathief_projects');
-      if (!projectsStr) {
+      if (localStorage.getItem(LEGACY_LOCALSTORAGE_MIGRATION_FLAG) === 'true') {
         return;
       }
 
-      const projects: Project[] = JSON.parse(projectsStr);
-      logger.info('Migrating projects from localStorage', { count: projects.length });
+      const projectsStr = localStorage.getItem('kreathief_projects');
+      if (!projectsStr) {
+        localStorage.setItem(LEGACY_LOCALSTORAGE_MIGRATION_FLAG, 'true');
+        return;
+      }
+
+      const parsed = JSON.parse(projectsStr);
+      const projects: Project[] = Array.isArray(parsed) ? parsed : [];
+      logger.info('Migrating legacy projects from localStorage', { count: projects.length });
 
       for (const project of projects) {
+        if (!project || typeof project.id !== 'string') {
+          continue;
+        }
+        const existing = await this.getProject(project.id).catch(() => undefined);
+        if (existing && (existing.updatedAt || 0) >= (project.updatedAt || 0)) {
+          continue;
+        }
         await this.saveProject(project);
       }
 
-      logger.info('Migration complete');
+      // Mark migration complete and clear legacy key so subsequent reloads never overwrite newer data
+      localStorage.setItem(LEGACY_LOCALSTORAGE_MIGRATION_FLAG, 'true');
+      localStorage.removeItem('kreathief_projects');
+      logger.info('Legacy localStorage migration complete');
     } catch (error) {
       logger.error('Migration failed', { error });
     }

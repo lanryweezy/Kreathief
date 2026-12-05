@@ -392,6 +392,8 @@ export const aiModelsService = {
     }
 
     const requestId: string | undefined = submitData?.request_id;
+    const jobOwnerToken: string | undefined =
+      typeof submitData?.jobOwnerToken === 'string' ? submitData.jobOwnerToken : undefined;
     if (!requestId) {
       throw new Error('Fal queue did not return a request_id');
     }
@@ -405,7 +407,7 @@ export const aiModelsService = {
       const statusRes = await authFetch('/api/fal', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'queue_status', queueModel, requestId }),
+        body: JSON.stringify({ mode: 'queue_status', queueModel, requestId, jobOwnerToken }),
       });
 
       if (!statusRes.ok) {
@@ -424,7 +426,7 @@ export const aiModelsService = {
         const resultRes = await authFetch('/api/fal', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode: 'queue_result', queueModel, requestId }),
+          body: JSON.stringify({ mode: 'queue_result', queueModel, requestId, jobOwnerToken }),
         });
 
         if (!resultRes.ok) {

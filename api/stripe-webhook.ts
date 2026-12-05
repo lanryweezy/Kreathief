@@ -39,6 +39,68 @@ const STRIPE_FULFILLMENT_TIERS: Record<string, StripeFulfillmentTier> = {
   team_annual: { credits: 24000, targetPlan: 'team' },
 };
 
+function resolveTierFromPriceId(priceId: string | null | undefined): {
+  tierType: string;
+  tier: StripeFulfillmentTier;
+} | null {
+  if (!priceId) {
+    return null;
+  }
+  const mappings: Array<[string, string | undefined]> = [
+    ['pro_monthly', process.env.STRIPE_PRO_MONTHLY_PRICE_ID],
+    ['pro_annual', process.env.STRIPE_PRO_ANNUAL_PRICE_ID],
+    ['team_monthly', process.env.STRIPE_TEAM_MONTHLY_PRICE_ID],
+    ['team_annual', process.env.STRIPE_TEAM_ANNUAL_PRICE_ID],
+  ];
+  for (const [tierType, envVal] of mappings) {
+    if (envVal && envVal.trim() === priceId.trim()) {
+      return { tierType, tier: STRIPE_FULFILLMENT_TIERS[tierType] };
+    }
+  }
+  return null;
+}
+
+async function upsertSubscriptionForUser(
+  supabase: any,
+  userId: string,
+  patch: Record<string, unknown>
+): Promise<{ error: any }> {
+  const table = supabase.from('user_subscriptions');
+  if (typeof table.upsert === 'function') {
+    return table.upsert({ user_id: userId, ...patch }, { onConflict: 'user_id' });
+  }
+  return table.update(patch).eq('user_id', userId);
+}
+
+async function syncProfilePlan(
+  supabase: any,
+  target: { userId?: string | null; stripeCustomerId?: string | null },
+  plan: 'free' | 'pro' | 'team'
+): Promise<void> {
+  try {
+    let resolvedUserId = target.userId || null;
+    if (!resolvedUserId && target.stripeCustomerId) {
+      const subTable = supabase.from('user_subscriptions');
+      if (typeof subTable?.select === 'function') {
+        const res = await subTable.select('user_id').eq('stripe_customer_id', target.stripeCustomerId).maybeSingle?.();
+        resolvedUserId = res?.data?.user_id || null;
+      }
+    }
+    if (!resolvedUserId) {
+      return;
+    }
+    const profilesTable = supabase.from('profiles');
+    if (typeof profilesTable?.update === 'function') {
+      const { error } = await profilesTable.update({ plan }).eq('id', resolvedUserId);
+      if (error) {
+        console.error('Stripe profiles.plan sync failed:', error);
+      }
+    }
+  } catch (err) {
+    console.error('Stripe profiles.plan sync threw:', err);
+  }
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -52,7 +114,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   let stripe: Stripe;
-  let supabase: ReturnType<typeof createClient>;
+  let supabase: ReturnType<typeof getSupabase>;
   try {
     stripe = getStripe();
     supabase = getSupabase();
@@ -99,8 +161,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
 
           // Idempotency guard: claim this event id and credit atomically in one RPC.
-          // Stripe retries deliveries, so the same event.id can arrive more than once;
-          // a duplicate claim returns 'duplicate' and credits nothing.
           const { data: result, error } = await supabase.rpc('apply_paid_event_credits', {
             p_idempotency_key: `stripe:${event.id}`,
             p_provider: 'stripe',
@@ -138,27 +198,180 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           });
 
           if (result === 'credited') {
+            const stripeCustomerId = typeof session.customer === 'string' && session.customer ? session.customer : null;
+            const stripeSubscriptionId =
+              typeof session.subscription === 'string' && session.subscription ? session.subscription : null;
+
             if (tier.targetPlan) {
               const subPatch: Record<string, unknown> = {
                 plan_id: tier.targetPlan,
                 plan: tier.targetPlan,
                 status: 'active',
               };
-              if (typeof session.customer === 'string' && session.customer) {
-                subPatch.stripe_customer_id = session.customer;
+              if (stripeCustomerId) {
+                subPatch.stripe_customer_id = stripeCustomerId;
               }
-              const { error: subErr } = await supabase
-                .from('user_subscriptions')
-                .update(subPatch)
-                .eq('user_id', userId);
+              if (stripeSubscriptionId) {
+                subPatch.stripe_subscription_id = stripeSubscriptionId;
+              }
+              const { error: subErr } = await upsertSubscriptionForUser(supabase, userId, subPatch);
               if (subErr) {
-                console.error('Stripe subscription update failed:', subErr);
+                console.error('Stripe subscription upsert failed:', subErr);
               }
+              await syncProfilePlan(supabase, { userId }, tier.targetPlan);
+            } else if (stripeCustomerId) {
+              await upsertSubscriptionForUser(supabase, userId, { stripe_customer_id: stripeCustomerId });
             }
             console.log(`Successfully added ${tier.credits} credits (${tierType}) to user ${userId}`);
           } else {
             console.log(`Skipping duplicate Stripe event ${event.id} for user ${userId}`);
           }
+        }
+        break;
+      }
+      case 'invoice.paid': {
+        const invoice = event.data.object as Stripe.Invoice & {
+          billing_reason?: string | null;
+          subscription?: string | { id?: string } | null;
+          subscription_details?: { metadata?: Record<string, string> } | null;
+          parent?: { subscription_details?: { metadata?: Record<string, string>; subscription?: string } } | null;
+        };
+
+        // Do NOT double-credit initial subscription creation (already fulfilled by checkout.session.completed)
+        if (invoice.billing_reason === 'subscription_create') {
+          break;
+        }
+
+        const amountPaid = typeof invoice.amount_paid === 'number' ? invoice.amount_paid : 0;
+        if (amountPaid <= 0) {
+          break;
+        }
+
+        const stripeCustomerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id || null;
+        const stripeSubscriptionId =
+          typeof invoice.subscription === 'string'
+            ? invoice.subscription
+            : invoice.subscription?.id || invoice.parent?.subscription_details?.subscription || null;
+
+        const firstLine = (invoice.lines?.data?.[0] as any) || null;
+        const subMeta: Record<string, string> = {
+          ...(firstLine?.metadata || {}),
+          ...(invoice.subscription_details?.metadata || {}),
+          ...(invoice.parent?.subscription_details?.metadata || {}),
+        };
+
+        let userId: string | null = subMeta.userId || null;
+        let storedPlanId: string | null = null;
+
+        if ((!userId || !subMeta.type) && stripeCustomerId) {
+          const subTable = supabase.from('user_subscriptions') as any;
+          if (typeof subTable?.select === 'function') {
+            const lookup = await subTable
+              .select('user_id, plan_id, plan')
+              .eq('stripe_customer_id', stripeCustomerId)
+              .maybeSingle?.();
+            if (lookup?.data) {
+              userId = userId || lookup.data.user_id || null;
+              storedPlanId = lookup.data.plan_id || lookup.data.plan || null;
+            }
+          }
+        }
+
+        let resolvedTierType: string | null =
+          subMeta.type && subMeta.type in STRIPE_FULFILLMENT_TIERS ? subMeta.type : null;
+        let resolvedTier: StripeFulfillmentTier | null = resolvedTierType
+          ? STRIPE_FULFILLMENT_TIERS[resolvedTierType]
+          : null;
+
+        if (!resolvedTier) {
+          const linePriceId =
+            firstLine?.price?.id || firstLine?.pricing?.price_details?.price || firstLine?.plan?.id || null;
+          const byPrice = resolveTierFromPriceId(linePriceId);
+          if (byPrice) {
+            resolvedTierType = byPrice.tierType;
+            resolvedTier = byPrice.tier;
+          }
+        }
+
+        if (!resolvedTier && storedPlanId) {
+          const normalized = storedPlanId.toLowerCase();
+          const interval = firstLine?.price?.recurring?.interval || firstLine?.plan?.interval;
+          if (normalized === 'team') {
+            resolvedTierType = interval === 'year' ? 'team_annual' : 'team_monthly';
+            resolvedTier = STRIPE_FULFILLMENT_TIERS[resolvedTierType];
+          } else if (normalized === 'pro') {
+            resolvedTierType = interval === 'year' ? 'pro_annual' : 'pro_monthly';
+            resolvedTier = STRIPE_FULFILLMENT_TIERS[resolvedTierType];
+          }
+        }
+
+        if (!userId || !resolvedTier || !resolvedTier.targetPlan) {
+          console.warn('Stripe invoice.paid renewal could not resolve user or plan tier', {
+            invoiceId: invoice.id,
+            stripeCustomerId,
+            billingReason: invoice.billing_reason,
+          });
+          break;
+        }
+
+        const { data: result, error } = await supabase.rpc('apply_paid_event_credits', {
+          p_idempotency_key: `stripe:invoice.paid:${invoice.id}`,
+          p_provider: 'stripe',
+          p_event_type: event.type,
+          p_reference_id: invoice.id,
+          p_user_id: userId,
+          p_credits: resolvedTier.credits,
+        });
+
+        if (error) {
+          await recordWebhookAudit(supabase, {
+            provider: 'stripe',
+            eventId: event.id,
+            eventType: event.type,
+            referenceId: invoice.id,
+            userId,
+            credits: resolvedTier.credits,
+            status: 'failed',
+            errorMessage: error.message,
+            payload: { invoiceId: invoice.id, stripeCustomerId, tierType: resolvedTierType },
+          });
+          console.error('Stripe renewal credit RPC failed:', error.message);
+          throw error;
+        }
+
+        await recordWebhookAudit(supabase, {
+          provider: 'stripe',
+          eventId: event.id,
+          eventType: event.type,
+          referenceId: invoice.id,
+          userId,
+          credits: resolvedTier.credits,
+          status: result === 'credited' ? 'credited' : 'duplicate',
+          payload: { invoiceId: invoice.id, stripeCustomerId, tierType: resolvedTierType },
+        });
+
+        if (result === 'credited') {
+          const periodEndUnix = firstLine?.period?.end || invoice.period_end;
+          const subPatch: Record<string, unknown> = {
+            plan_id: resolvedTier.targetPlan,
+            plan: resolvedTier.targetPlan,
+            status: 'active',
+          };
+          if (stripeCustomerId) {
+            subPatch.stripe_customer_id = stripeCustomerId;
+          }
+          if (stripeSubscriptionId) {
+            subPatch.stripe_subscription_id = stripeSubscriptionId;
+          }
+          if (typeof periodEndUnix === 'number' && Number.isFinite(periodEndUnix) && periodEndUnix > 0) {
+            subPatch.current_period_end = new Date(periodEndUnix * 1000).toISOString();
+          }
+          const { error: subErr } = await upsertSubscriptionForUser(supabase, userId, subPatch);
+          if (subErr) {
+            console.error('Stripe renewal subscription upsert failed:', subErr);
+          }
+          await syncProfilePlan(supabase, { userId }, resolvedTier.targetPlan);
+          console.log(`Renewed ${resolvedTierType} (+${resolvedTier.credits} credits) for user ${userId}`);
         }
         break;
       }
@@ -176,6 +389,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (cancelErr) {
             console.error('Stripe subscription cancellation update failed:', cancelErr);
           }
+          await syncProfilePlan(supabase, { userId: metaUserId }, 'free');
         } else if (stripeCustomerId) {
           const { error: cancelErr } = await supabase
             .from('user_subscriptions')
@@ -184,6 +398,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (cancelErr) {
             console.error('Stripe subscription cancellation update failed:', cancelErr);
           }
+          await syncProfilePlan(supabase, { stripeCustomerId }, 'free');
         }
         break;
       }
@@ -221,6 +436,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (refundErr) {
             console.error('Stripe charge.refunded update failed:', refundErr);
           }
+          await syncProfilePlan(supabase, { stripeCustomerId }, 'free');
           await recordWebhookAudit(supabase, {
             provider: 'stripe',
             eventId: event.id,

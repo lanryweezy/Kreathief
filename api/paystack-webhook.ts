@@ -18,11 +18,56 @@ function getSupabase() {
   return createClient(url, key);
 }
 
+async function upsertSubscriptionForUser(
+  supabase: any,
+  userId: string,
+  patch: Record<string, unknown>
+): Promise<{ error: any }> {
+  const table = supabase.from('user_subscriptions');
+  if (typeof table.upsert === 'function') {
+    return table.upsert({ user_id: userId, ...patch }, { onConflict: 'user_id' });
+  }
+  return table.update(patch).eq('user_id', userId);
+}
+
+async function syncProfilePlan(
+  supabase: any,
+  target: { userId?: string | null; paystackCustomerId?: string | null },
+  plan: 'free' | 'pro' | 'team'
+): Promise<void> {
+  try {
+    let resolvedUserId = target.userId || null;
+    if (!resolvedUserId && target.paystackCustomerId) {
+      const subTable = supabase.from('user_subscriptions');
+      if (typeof subTable?.select === 'function') {
+        const res = await subTable
+          .select('user_id')
+          .eq('paystack_customer_id', target.paystackCustomerId)
+          .maybeSingle?.();
+        resolvedUserId = res?.data?.user_id || null;
+      }
+    }
+    if (!resolvedUserId) {
+      return;
+    }
+    const profilesTable = supabase.from('profiles');
+    if (typeof profilesTable?.update === 'function') {
+      const { error } = await profilesTable.update({ plan }).eq('id', resolvedUserId);
+      if (error) {
+        console.error('Paystack profiles.plan sync failed:', error);
+      }
+    }
+  } catch (err) {
+    console.error('Paystack profiles.plan sync threw:', err);
+  }
+}
+
 async function updatePaystackSubscriptionStatus(
   supabase: any,
   data: Record<string, any>,
   patch: Record<string, unknown>,
-  eventType: string
+  eventType: string,
+  syncPlanToFree = false
 ) {
   const customerCode = data?.customer?.customer_code;
   const userId = data?.metadata?.userId;
@@ -39,6 +84,9 @@ async function updatePaystackSubscriptionStatus(
   const { error: updateErr } = await query;
   if (updateErr) {
     console.error(`Paystack ${eventType} subscription update failed:`, updateErr);
+  }
+  if (syncPlanToFree) {
+    await syncProfilePlan(supabase, { userId, paystackCustomerId: customerCode }, 'free');
   }
   await recordWebhookAudit(supabase, {
     provider: 'paystack',
@@ -156,9 +204,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               subPatch.plan = tier.targetPlan;
               subPatch.status = 'active';
             }
-            const { error: subErr } = await supabase.from('user_subscriptions').update(subPatch).eq('user_id', userId);
+            const { error: subErr } = await upsertSubscriptionForUser(supabase, userId, subPatch);
             if (subErr) {
-              console.error('Paystack subscription update failed:', subErr);
+              console.error('Paystack subscription upsert failed:', subErr);
+            }
+            if (tier.targetPlan) {
+              await syncProfilePlan(supabase, { userId }, tier.targetPlan);
             }
             console.log(`Added ${tier.credits} credits (${tier.id}) to user ${userId} via Paystack`);
           } else {
@@ -171,14 +222,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         supabase,
         event.data || {},
         { plan_id: 'free', plan: 'free', status: 'canceled' },
-        'subscription.disable'
+        'subscription.disable',
+        true
       );
     } else if (event.event === 'invoice.payment_failed') {
       await updatePaystackSubscriptionStatus(
         supabase,
         event.data || {},
         { status: 'past_due' },
-        'invoice.payment_failed'
+        'invoice.payment_failed',
+        false
       );
     }
 

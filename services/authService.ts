@@ -63,22 +63,46 @@ export class AuthService {
   }
 
   /**
-   * Helper to fetch user profile from Supabase
+   * Helper to fetch user profile and reconcile authoritative paid plan from user_subscriptions
    */
   private async fetchProfile(userId: string): Promise<any> {
+    let profile: any = null;
     try {
       const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).single();
 
       if (error) {
         log.debug('[AuthService] Profile not found, will be created on first save', { userId });
-        return null;
+      } else {
+        profile = data;
       }
-
-      return data;
     } catch (err) {
       log.error('[AuthService] Error fetching profile', err);
-      return null;
     }
+
+    // Reconcile with user_subscriptions so paid upgrades are reflected immediately even if profiles.plan lags
+    try {
+      const subQuery = (supabase as any).from?.('user_subscriptions');
+      if (subQuery && typeof subQuery.select === 'function') {
+        const subResult = await subQuery.select('plan_id, plan, status').eq('user_id', userId).maybeSingle?.();
+        const sub = subResult?.data;
+        if (sub) {
+          const isCanceled = sub.status === 'canceled' || sub.status === 'cancelled' || sub.status === 'unpaid';
+          const rawPlan = String(sub.plan_id || sub.plan || '').toLowerCase();
+          const subPlan =
+            !isCanceled && (rawPlan === 'pro' || rawPlan === 'team' || rawPlan === 'enterprise') ? rawPlan : 'free';
+          if (subPlan !== 'free') {
+            return { ...(profile || {}), plan: subPlan };
+          }
+          if (isCanceled && profile?.plan && profile.plan !== 'free') {
+            return { ...profile, plan: 'free' };
+          }
+        }
+      }
+    } catch {
+      // Fall back cleanly to profiles.plan if user_subscriptions is unavailable
+    }
+
+    return profile;
   }
   private isQABypassActive(): boolean {
     if (import.meta.env.VITE_QA_BYPASS === 'false' || import.meta.env.VITE_USE_QA_BYPASS === 'false') {

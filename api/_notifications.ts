@@ -1,4 +1,5 @@
 import { formatShortVersionHash, isSafeNotificationWebhookUrl } from '../utils/reviewUtils';
+import { assertPublicUrlWithDns, type DnsLookupFn } from './_ssrf';
 
 export type FeedbackNotificationEventType = 'comment_added' | 'approved' | 'changes_requested';
 
@@ -131,6 +132,7 @@ export async function dispatchDesignerNotification(opts: {
   notifyEmail?: string | null;
   notifyWebhookUrl?: string | null;
   fetchImpl?: typeof fetch;
+  dnsLookupImpl?: DnsLookupFn;
 }): Promise<NotificationDispatchResult> {
   const fetcher = opts.fetchImpl || fetch;
   const built = buildFeedbackNotificationPayload(opts.event);
@@ -146,34 +148,43 @@ export async function dispatchDesignerNotification(opts: {
     if (!check.safe || !check.normalizedUrl) {
       errors.push(check.reason || 'Unsafe webhook URL blocked');
     } else {
-      const targetUrl = check.normalizedUrl;
-      tasks.push(
-        (async () => {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 4000);
-          try {
-            const res = await fetcher(targetUrl, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'X-Kreathief-Event': `review.${opts.event.eventType}`,
-              },
-              body: JSON.stringify(built.webhookPayload),
-              redirect: 'error',
-              signal: controller.signal,
-            });
-            if (res.ok) {
-              webhookSent = true;
-            } else {
-              errors.push(`Webhook returned HTTP ${res.status}`);
+      const dnsCheck = await assertPublicUrlWithDns(check.normalizedUrl, {
+        allowedProtocols: new Set(['https:']),
+        requireDotInHostname: true,
+        dnsLookup: opts.dnsLookupImpl,
+      });
+      if (!dnsCheck.safe) {
+        errors.push(dnsCheck.reason || 'Unsafe webhook URL blocked after DNS resolution');
+      } else {
+        const targetUrl = check.normalizedUrl;
+        tasks.push(
+          (async () => {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 4000);
+            try {
+              const res = await fetcher(targetUrl, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-Kreathief-Event': `review.${opts.event.eventType}`,
+                },
+                body: JSON.stringify(built.webhookPayload),
+                redirect: 'error',
+                signal: controller.signal,
+              });
+              if (res.ok) {
+                webhookSent = true;
+              } else {
+                errors.push(`Webhook returned HTTP ${res.status}`);
+              }
+            } catch (err) {
+              errors.push(err instanceof Error ? err.message : 'Webhook request failed');
+            } finally {
+              clearTimeout(timer);
             }
-          } catch (err) {
-            errors.push(err instanceof Error ? err.message : 'Webhook request failed');
-          } finally {
-            clearTimeout(timer);
-          }
-        })()
-      );
+          })()
+        );
+      }
     }
   }
 

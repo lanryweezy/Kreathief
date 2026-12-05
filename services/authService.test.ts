@@ -208,6 +208,38 @@ describe('AuthService', () => {
       expect(supabase.auth.getSession).toHaveBeenCalled();
     });
 
+    it('should reconcile active paid plan from user_subscriptions when profiles.plan is stale', async () => {
+      import.meta.env.VITE_QA_BYPASS = 'false';
+
+      vi.mocked(supabase.auth.getSession).mockResolvedValue({
+        data: {
+          session: {
+            user: { id: 'paid-user-id', email: 'paid@example.com' },
+          },
+        },
+        error: null,
+      } as any);
+
+      vi.mocked(supabase.from).mockImplementation((table: string) => {
+        if (table === 'profiles') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({ data: { name: 'Paid User', plan: 'free' }, error: null }),
+          } as any;
+        }
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({ data: { plan_id: 'pro', plan: 'pro', status: 'active' }, error: null }),
+        } as any;
+      });
+
+      const session = await authService.getSession();
+
+      expect(session?.plan).toBe('pro');
+    });
+
     it('should return null when no session exists', async () => {
       import.meta.env.VITE_QA_BYPASS = 'false';
 

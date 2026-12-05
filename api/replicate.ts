@@ -1,8 +1,11 @@
 import { log } from '../utils/log';
-import { cacheHeaders, noStoreHeaders } from '../utils/cacheHeaders';
+import { noStoreHeaders } from '../utils/cacheHeaders';
+import { isPrivateOrBlockedHostname } from '../utils/ssrfGuard';
 import { requireAuth } from './_auth';
-import { checkAndDeductCredits } from './_credits';
+import { corsHeaders, getOrigin, handleOptions } from './_cors';
+import { checkAndDeductCredits, refundCredits } from './_credits';
 import { fetchWithTimeout } from './_fetch';
+import { registerJobOwnership, verifyJobOwnership } from './_jobOwnership';
 import { checkRateLimitAsync } from './_rateLimit';
 
 export const config = {
@@ -11,27 +14,40 @@ export const config = {
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 30;
+const REPLICATE_UPSCALE_COST = 2;
+const REPLICATE_ESRGAN_MODEL_PATH = '/models/nightmareai/real-esrgan/predictions';
+
+function isValidImageInput(raw: unknown): raw is string {
+  if (typeof raw !== 'string') {
+    return false;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return false;
+  }
+  if (trimmed.startsWith('data:image/')) {
+    return trimmed.length <= 10 * 1024 * 1024;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      return false;
+    }
+    return !isPrivateOrBlockedHostname(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
 
 export default async function handler(req: Request) {
-  // Properly secure CORS: Require VITE_FRONTEND_URL in production, fallback to VERCEL_URL. Never echo origin header blindly.
-  const origin = process.env.VITE_FRONTEND_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
-
-  if (!origin) {
-    return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500 });
-  }
+  const origin = getOrigin(req);
+  const responseCors = corsHeaders(origin, 'GET, POST, OPTIONS', 'Content-Type, Authorization, X-Job-Owner-Token');
 
   if (req.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 200,
-      headers: {
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      },
-    });
+    return handleOptions(origin, 'GET, POST, OPTIONS', 'Content-Type, Authorization, X-Job-Owner-Token');
   }
 
-  let userId: string | undefined;
+  let userId: string;
   try {
     const auth = await requireAuth(req);
     userId = auth.id;
@@ -41,29 +57,29 @@ export default async function handler(req: Request) {
     }
     return new Response(JSON.stringify({ error: 'Internal server error' }), {
       status: 500,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...responseCors },
     });
   }
 
-  const clientIp = req.headers.get('x-forwarded-for') || 'unknown';
-  if (!(await checkRateLimitAsync(`replicate:${clientIp}`, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
+  const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  if (!(await checkRateLimitAsync(`replicate:${userId || clientIp}`, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
     return new Response(JSON.stringify({ error: 'Too many requests' }), {
       status: 429,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
+        ...responseCors,
+        ...noStoreHeaders(),
       },
     });
   }
 
   const apiKey = process.env.REPLICATE_API_KEY;
-
   if (!apiKey) {
     return new Response(JSON.stringify({ error: 'Replicate credentials not configured on server' }), {
       status: 500,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
+        ...responseCors,
       },
     });
   }
@@ -71,80 +87,134 @@ export default async function handler(req: Request) {
   try {
     const url = new URL(req.url);
     const action = url.searchParams.get('action');
-
     const BASE_URL = 'https://api.replicate.com/v1';
 
     if (action === 'start' && req.method === 'POST') {
-      let payload;
+      let payload: any;
       try {
         payload = await req.json();
-      } catch (err) {
+      } catch {
         return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
           status: 400,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': origin,
-          },
+          headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
         });
       }
 
-      const { image, scale, face_enhance } = payload;
+      const { image, scale, face_enhance } = payload || {};
+      if (!isValidImageInput(image)) {
+        return new Response(JSON.stringify({ error: 'Valid image URL or data URI is required' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
+        });
+      }
       const safeScale = Math.min(4, Math.max(1, Number(scale) || 2));
 
-      const creditCheck = await checkAndDeductCredits(userId, 2);
+      const creditCheck = await checkAndDeductCredits(userId, REPLICATE_UPSCALE_COST);
       if (!creditCheck.allowed) {
-        return new Response(JSON.stringify({ error: 'Insufficient AI credits', remaining: creditCheck.remaining }), {
-          status: 402,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': origin,
-          },
-        });
+        return new Response(
+          JSON.stringify({ error: 'Insufficient AI credits', remaining: creditCheck.remaining ?? 0 }),
+          {
+            status: 402,
+            headers: {
+              'Content-Type': 'application/json',
+              'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+              'X-Credits-Remaining': String(creditCheck.remaining ?? 0),
+              ...responseCors,
+              ...noStoreHeaders(),
+            },
+          }
+        );
       }
 
-      const response = await fetchWithTimeout(
-        `${BASE_URL}/predictions`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Token ${apiKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            version: 'a3d6ea1a94e8e4b3b9c375ba2f32c8e21a7b3d2f4e5a6b7c8d9e0f1a2b3c4d5', // Real-ESRGAN v3
+      // Use official Replicate model endpoint unless a verified 64-char hex version hash is explicitly configured via env
+      const configuredVersion = (process.env.REPLICATE_ESRGAN_VERSION || '').trim();
+      const usePinnedVersion = /^[0-9a-f]{64}$/i.test(configuredVersion);
+      const targetUrl = usePinnedVersion ? `${BASE_URL}/predictions` : `${BASE_URL}${REPLICATE_ESRGAN_MODEL_PATH}`;
+      const requestBody = usePinnedVersion
+        ? {
+            version: configuredVersion,
             input: {
               image,
               scale: safeScale,
-              face_enhance: !!face_enhance,
+              face_enhance: Boolean(face_enhance),
             },
-          }),
-        },
-        20_000
-      );
+          }
+        : {
+            input: {
+              image,
+              scale: safeScale,
+              face_enhance: Boolean(face_enhance),
+            },
+          };
 
-      if (!response.ok) {
-        throw new Error('Replicate Start failed');
-      }
+      try {
+        const response = await fetchWithTimeout(
+          targetUrl,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Token ${apiKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(requestBody),
+          },
+          20_000
+        );
 
-      const data = await response.json();
+        if (!response.ok) {
+          await refundCredits(userId, REPLICATE_UPSCALE_COST, `replicate_start_http_${response.status}`);
+          const detail = await response.text().catch(() => '');
+          return new Response(
+            JSON.stringify({
+              error: `Replicate start failed (${response.status})`,
+              detail: detail.slice(0, 300),
+            }),
+            {
+              status: response.status >= 400 && response.status < 500 ? response.status : 502,
+              headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
+            }
+          );
+        }
 
-      return new Response(JSON.stringify(data), {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': origin,
-          ...noStoreHeaders(),
-        },
-      });
-    } else if (action === 'poll' && req.method === 'GET') {
-      const id = url.searchParams.get('id');
-      if (!id) {
-        return new Response(JSON.stringify({ error: 'id is required' }), {
-          status: 400,
+        const data = await response.json();
+        let ownerToken: string | null = null;
+        if (typeof data?.id === 'string' && data.id) {
+          const registered = await registerJobOwnership('replicate', data.id, userId);
+          ownerToken = registered.token;
+        }
+
+        return new Response(JSON.stringify(ownerToken ? { ...data, jobOwnerToken: ownerToken } : data), {
+          status: 200,
           headers: {
             'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': origin,
+            'Access-Control-Expose-Headers': 'X-Credits-Remaining, X-Job-Owner-Token',
+            ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
+            ...(ownerToken ? { 'X-Job-Owner-Token': ownerToken } : {}),
+            ...responseCors,
+            ...noStoreHeaders(),
           },
+        });
+      } catch (upstreamErr) {
+        await refundCredits(userId, REPLICATE_UPSCALE_COST, 'replicate_start_exception');
+        throw upstreamErr;
+      }
+    }
+
+    if (action === 'poll' && req.method === 'GET') {
+      const id = (url.searchParams.get('id') || '').trim();
+      if (!id || !/^[a-zA-Z0-9_-]{4,128}$/.test(id)) {
+        return new Response(JSON.stringify({ error: 'Valid id is required' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
+        });
+      }
+
+      const ownerToken = req.headers.get('x-job-owner-token') || url.searchParams.get('jobOwnerToken');
+      const ownsJob = await verifyJobOwnership('replicate', id, userId, ownerToken);
+      if (!ownsJob) {
+        return new Response(JSON.stringify({ error: 'You do not have permission to access this prediction.' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
         });
       }
 
@@ -160,7 +230,10 @@ export default async function handler(req: Request) {
       );
 
       if (!response.ok) {
-        throw new Error('Replicate poll fetch failed');
+        return new Response(JSON.stringify({ error: `Replicate poll failed (${response.status})` }), {
+          status: response.status >= 400 && response.status < 500 ? response.status : 502,
+          headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
+        });
       }
 
       const data = await response.json();
@@ -168,7 +241,7 @@ export default async function handler(req: Request) {
         status: 200,
         headers: {
           'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': origin,
+          ...responseCors,
           ...noStoreHeaders(),
         },
       });
@@ -176,19 +249,13 @@ export default async function handler(req: Request) {
 
     return new Response(JSON.stringify({ error: 'Unknown action' }), {
       status: 400,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
-      },
+      headers: { 'Content-Type': 'application/json', ...responseCors },
     });
   } catch (error: any) {
     log.error('API Route Error', error, { url: req.url });
     return new Response(JSON.stringify({ error: 'Internal server error' }), {
       status: 500,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
-      },
+      headers: { 'Content-Type': 'application/json', ...responseCors },
     });
   }
 }

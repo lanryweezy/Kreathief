@@ -743,6 +743,7 @@ export interface Project {
   thumbnail?: string;
   state: HistoryState;
   tags?: string[];
+  isPublic?: boolean;
   isPublished?: boolean; // For community marketplace
   authorId?: string;
   authorName?: string;
@@ -949,7 +950,7 @@ export interface ChatMessage {
 }
 
 // SaaS Types
-export type UserPlan = 'free' | 'pro' | 'enterprise';
+export type UserPlan = 'free' | 'pro' | 'team' | 'enterprise';
 
 export interface User {
   id: string;

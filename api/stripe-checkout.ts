@@ -179,24 +179,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(resolved.status).json({ error: resolved.error });
     }
 
-    // 2. Look up the user's Stripe Customer ID in Supabase
+    // 2. Look up the user's Stripe Customer ID in Supabase (use maybeSingle so first-time payers do not error)
     const { data: userData } = await supabase
       .from('user_subscriptions')
-      .select('stripe_customer_id')
+      .select('user_id, stripe_customer_id')
       .eq('user_id', userId)
-      .single();
+      .maybeSingle();
 
     let customerId = userData?.stripe_customer_id;
 
-    // 3. If they don't have a Stripe Customer ID, create one
+    // 3. If they don't have a Stripe Customer ID, create one and ensure user_subscriptions row exists
     if (!customerId) {
       const customer = await stripe.customers.create({
         metadata: { supabase_user_id: userId },
       });
       customerId = customer.id;
 
-      // Save it to Supabase
-      await supabase.from('user_subscriptions').update({ stripe_customer_id: customerId }).eq('user_id', userId);
+      if (userData?.user_id) {
+        await supabase.from('user_subscriptions').update({ stripe_customer_id: customerId }).eq('user_id', userId);
+      } else {
+        await supabase.from('user_subscriptions').upsert(
+          {
+            user_id: userId,
+            plan_id: 'free',
+            plan: 'free',
+            status: 'active',
+            ai_credits_balance: 50,
+            stripe_customer_id: customerId,
+          },
+          { onConflict: 'user_id' }
+        );
+      }
     }
 
     const frontendUrl = (
