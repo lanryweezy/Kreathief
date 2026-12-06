@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { log } from '../utils/log';
 import { getOrigin, corsHeaders as buildCorsHeaders, handleOptions } from './_cors';
-import { checkRateLimitAsync } from './_rateLimit';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
 import { requireAuth } from './_auth';
 import { noStoreHeaders } from '../utils/cacheHeaders';
 
@@ -29,7 +29,7 @@ export default async function handler(req: Request): Promise<Response> {
     });
   }
 
-  const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const clientIp = getTrustedClientIp(req);
   const allowed = await checkRateLimitAsync(`feedback:${clientIp}`, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS);
   if (!allowed) {
     return new Response(JSON.stringify({ error: 'Too many feedback submissions. Please try again shortly.' }), {

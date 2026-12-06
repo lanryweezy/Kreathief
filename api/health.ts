@@ -63,7 +63,7 @@ export default async function handler(req: Request): Promise<Response> {
     }
   }
 
-  const ok = !supabaseConfigured || supabaseReachable;
+  const ok = supabaseConfigured && supabaseReachable;
   const report: HealthReport = {
     ok,
     status: ok ? 'healthy' : 'degraded',

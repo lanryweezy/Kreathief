@@ -3,7 +3,7 @@ import { PDFDocument, PDFDict, PDFName, PDFString, StandardFonts, cmyk } from 'p
 import { z } from 'zod';
 import { requireAuth } from './_auth.js';
 import { corsHeaders, getOrigin } from './_cors.js';
-import { checkRateLimitAsync } from './_rateLimit.js';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit.js';
 import { assertPublicUrlWithDns, createPinnedLookup } from './_ssrf.js';
 import fs from 'fs';
 import http from 'http';
@@ -166,8 +166,7 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const forwardedFor = req.headers?.['x-forwarded-for'];
-  const clientIp = (Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor) || 'unknown';
+  const clientIp = getTrustedClientIp(req);
   const rateLimitKey = authUserId ? `export-cmyk:user:${authUserId}` : `export-cmyk:ip:${clientIp}`;
   if (!(await checkRateLimitAsync(rateLimitKey, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
     return res.status(429).json({ error: 'Too many requests. Please try again later.' });

@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { communityService, CommunityTemplate } from '../../services/communityService';
 import { log } from '../../utils/log';
 import { Button } from '../Button';
+import { useDialogA11y } from './ModalWrapper';
 
 interface CommunityModalProps {
   onClose: () => void;
@@ -22,20 +24,7 @@ export const CommunityModal: React.FC<CommunityModalProps> = ({ onClose }) => {
   const handleApplyTemplate = useStore((state) => state.handleApplyTemplate);
   const addToast = useStore((state) => state.addToast);
   const modalRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
-
-  useEffect(() => {
-    modalRef.current?.focus();
-  }, []);
+  useDialogA11y(true, onClose, modalRef);
 
   const loadTemplates = useCallback(async () => {
     setLoading(true);
@@ -91,12 +80,13 @@ export const CommunityModal: React.FC<CommunityModalProps> = ({ onClose }) => {
     setTemplates((prev) => prev.map((t) => (t.id === template.id ? { ...t, likes: t.likes + 1 } : t)));
   };
 
-  return (
+  const modalContent = (
     <motion.div
       ref={modalRef}
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
+      aria-label="Community Hub"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -318,6 +308,8 @@ export const CommunityModal: React.FC<CommunityModalProps> = ({ onClose }) => {
       </motion.div>
     </motion.div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };
 
 export default CommunityModal;

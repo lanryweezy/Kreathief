@@ -1,5 +1,5 @@
 import { StateCreator } from 'zustand';
-import { CanvasComment, PresenceState } from '../../services/collaborationService';
+import type { CanvasComment, PresenceState } from '../../services/collaborationService';
 import type { ActiveShareSession, LayerSoftLock, ReviewApprovalRecord } from '../../types';
 import type { StoreState } from '../useStore';
 

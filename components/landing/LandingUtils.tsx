@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { motion, useSpring, useMotionValue } from 'framer-motion';
+import { motion, useSpring, useMotionValue, useTransform, type MotionValue } from 'framer-motion';
 
 /**
  * Magnetic Button component for premium feel
@@ -125,3 +125,75 @@ export const LaserSeparator: React.FC<{ className?: string }> = ({ className = '
     />
   </div>
 );
+
+interface ScrollBoldCharProps {
+  char: string;
+  progress: MotionValue<number>;
+  range: [number, number];
+}
+
+const ScrollBoldChar: React.FC<ScrollBoldCharProps> = ({ char, progress, range }) => {
+  const fontWeight = useTransform(progress, range, [300, 900]);
+  const color = useTransform(progress, range, ['#52525b', '#ffffff']);
+
+  return (
+    <motion.span style={{ fontWeight, color }} className="inline-block">
+      {char}
+    </motion.span>
+  );
+};
+
+export interface ScrollBoldLineProps {
+  text: string;
+  progress: MotionValue<number>;
+  start: number;
+  end: number;
+  trailing?: React.ReactNode;
+}
+
+export const ScrollBoldLine: React.FC<ScrollBoldLineProps> = ({ text, progress, start, end, trailing }) => {
+  const words = text.split(' ');
+  const totalChars = text.length;
+  let runningIndex = 0;
+
+  return (
+    <span className="block">
+      {words.map((word, wordIdx) => {
+        const wordStartIndex = runningIndex;
+        runningIndex += word.length + 1;
+        const isLastWord = wordIdx === words.length - 1;
+        const wordSpan = (
+          <span className="inline-block whitespace-nowrap">
+            {word.split('').map((char, charIdx) => {
+              const idx = wordStartIndex + charIdx;
+              const charStart = start + (idx / Math.max(1, totalChars)) * (end - start);
+              const charEnd = Math.min(end, charStart + (end - start) * 0.25);
+              return (
+                <ScrollBoldChar
+                  key={`${wordIdx}-${charIdx}`}
+                  char={char}
+                  progress={progress}
+                  range={[charStart, charEnd]}
+                />
+              );
+            })}
+          </span>
+        );
+
+        return (
+          <React.Fragment key={`${word}-${wordIdx}`}>
+            {isLastWord && trailing ? (
+              <span className="inline-flex items-baseline whitespace-nowrap">
+                {wordSpan}
+                {trailing}
+              </span>
+            ) : (
+              wordSpan
+            )}
+            {!isLastWord ? ' ' : null}
+          </React.Fragment>
+        );
+      })}
+    </span>
+  );
+};

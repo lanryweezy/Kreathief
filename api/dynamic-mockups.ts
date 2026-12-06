@@ -3,7 +3,7 @@ import { cacheHeaders, noStoreHeaders } from '../utils/cacheHeaders';
 import { requireAuth } from './_auth';
 import { checkAndDeductCredits } from './_credits';
 import { fetchWithTimeout } from './_fetch';
-import { checkRateLimitAsync } from './_rateLimit';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
 
 export const config = {
   runtime: 'edge',
@@ -43,7 +43,7 @@ export default async function handler(req: Request) {
     });
   }
 
-  const clientIp = req.headers.get('x-forwarded-for') || 'unknown';
+  const clientIp = getTrustedClientIp(req);
   if (
     !(await checkRateLimitAsync(`dynamic-mockups:${userId || clientIp}`, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))
   ) {

@@ -52,13 +52,18 @@ export const CreatorSignupModal: React.FC<CreatorSignupModalProps> = React.memo(
           throw new Error('Not authenticated');
         }
 
-        const { error: updateError } = await (db.from('profiles') as any)
+        const { error: updateError } = await (
+          db.from('profiles') as unknown as {
+            update: (v: Record<string, unknown>) => {
+              eq: (col: string, val: string) => PromiseLike<{ error: Error | null }>;
+            };
+          }
+        )
           .update({
             name: name.trim(),
             website: portfolioUrl.trim() || null,
             bio: `Specialization: ${specialization}`,
-            is_creator: true,
-            creator_status: 'approved',
+            creator_status: 'pending',
             creator_specialization: specialization,
             updated_at: new Date().toISOString(),
           })
@@ -68,10 +73,10 @@ export const CreatorSignupModal: React.FC<CreatorSignupModalProps> = React.memo(
           throw updateError;
         }
 
-        localStorage.setItem('kreathief_creator_status', 'approved');
+        localStorage.setItem('kreathief_creator_status', 'pending');
         onClose();
-      } catch (err: any) {
-        setError(err.message || 'Failed to become a creator');
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Failed to submit creator application');
       } finally {
         setIsSubmitting(false);
       }

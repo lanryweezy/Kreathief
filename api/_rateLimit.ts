@@ -8,17 +8,97 @@ interface RateLimitEntry {
 
 const rateLimits = new Map<string, RateLimitEntry>();
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
+const MAX_RATE_LIMIT_ENTRIES = 5000;
 const REDIS_TIMEOUT_MS = 1500;
 let lastCleanup = Date.now();
 
+function readHeaderValue(headers: unknown, name: string): string | null {
+  if (!headers || typeof headers !== 'object') {
+    return null;
+  }
+  const h = headers as { get?: (key: string) => string | null } & Record<string, string | string[] | undefined>;
+  if (typeof h.get === 'function') {
+    const val = h.get(name) ?? h.get(name.toLowerCase());
+    return typeof val === 'string' && val.trim() ? val.trim() : null;
+  }
+  const target = name.toLowerCase();
+  for (const [k, v] of Object.entries(h)) {
+    if (k.toLowerCase() === target) {
+      if (Array.isArray(v)) {
+        return typeof v[0] === 'string' && v[0].trim() ? v[0].trim() : null;
+      }
+      return typeof v === 'string' && v.trim() ? v.trim() : null;
+    }
+  }
+  return null;
+}
+
+function normalizeIp(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null;
+  }
+  const cleaned = raw.trim().replace(/^::ffff:/i, '');
+  if (!cleaned || cleaned.length > 64) {
+    return null;
+  }
+  return cleaned;
+}
+
+/**
+ * Extracts a client IP address without trusting spoofable leftmost x-forwarded-for entries
+ * on Vercel/edge deployments.
+ */
+export function getTrustedClientIp(req: unknown): string {
+  if (!req || typeof req !== 'object') {
+    return 'unknown';
+  }
+  const r = req as { headers?: unknown; socket?: { remoteAddress?: string } };
+
+  const vercelIp = normalizeIp(readHeaderValue(r.headers, 'x-vercel-forwarded-for')?.split(',')[0]);
+  if (vercelIp) {
+    return vercelIp;
+  }
+
+  const realIp = normalizeIp(readHeaderValue(r.headers, 'x-real-ip'));
+  if (realIp) {
+    return realIp;
+  }
+
+  // Only inspect x-forwarded-for outside Vercel edge/serverless where leftmost can be client-forged;
+  // prefer the rightmost proxy-appended address.
+  if (process.env.VERCEL !== '1') {
+    const xff = readHeaderValue(r.headers, 'x-forwarded-for');
+    if (xff) {
+      const parts = xff
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean);
+      const rightmost = normalizeIp(parts[parts.length - 1]);
+      if (rightmost) {
+        return rightmost;
+      }
+    }
+  }
+
+  const socketIp = normalizeIp(r.socket?.remoteAddress);
+  return socketIp || 'unknown';
+}
+
 function cleanup(now: number) {
-  if (now - lastCleanup > CLEANUP_INTERVAL_MS) {
+  if (now - lastCleanup > CLEANUP_INTERVAL_MS || rateLimits.size >= MAX_RATE_LIMIT_ENTRIES) {
     for (const [key, entry] of rateLimits.entries()) {
       if (entry.resetAt <= now) {
         rateLimits.delete(key);
       }
     }
     lastCleanup = now;
+  }
+  while (rateLimits.size >= MAX_RATE_LIMIT_ENTRIES) {
+    const oldestKey = rateLimits.keys().next().value;
+    if (oldestKey === undefined) {
+      break;
+    }
+    rateLimits.delete(oldestKey);
   }
 }
 

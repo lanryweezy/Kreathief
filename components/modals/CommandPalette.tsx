@@ -1,6 +1,8 @@
 import { log } from '../../utils/log';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
+import { useDialogA11y } from './ModalWrapper';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { FONT_FAMILIES, Icons } from '../../constants';
@@ -56,6 +58,8 @@ export const CommandPalette: React.FC = () => {
   const [communityResults, setCommunityResults] = useState<CommunityTemplate[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(isOpen, () => setOpen(false), dialogRef);
 
   // Unified Intelligence: Search Assets & Community as user types
   useEffect(() => {
@@ -728,13 +732,16 @@ export const CommandPalette: React.FC = () => {
     return null;
   }
 
-  return (
+  const modalContent = (
     <div className="fixed inset-0 z-modal flex items-start justify-center pt-[15vh] bg-black/60 backdrop-blur-md p-4">
       <div className="absolute inset-0" onClick={() => setOpen(false)} />
 
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
+        aria-label="Command Palette"
         className="relative w-full max-w-xl bg-surface-dark-1 border border-white/10 rounded-xl shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden animate-fade-in flex flex-col"
       >
         {/* Search Input */}
@@ -889,4 +896,6 @@ export const CommandPalette: React.FC = () => {
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

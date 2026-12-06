@@ -1,6 +1,7 @@
 import { log } from '../utils/log';
 import { cacheHeaders, noStoreHeaders } from '../utils/cacheHeaders';
-import { checkRateLimitAsync } from './_rateLimit';
+import { corsHeaders, getOrigin, handleOptions, isOriginAllowed } from './_cors';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
 
 export const config = {
   runtime: 'edge',
@@ -18,35 +19,50 @@ export default async function handler(req: Request) {
     return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500 });
   }
 
+  const resolvedOrigin = getOrigin(req);
+  const responseCors = corsHeaders(resolvedOrigin, 'POST, OPTIONS', 'Content-Type, X-API-Key');
+
   if (req.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 200,
-      headers: {
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, X-API-Key',
-      },
-    });
+    return handleOptions(resolvedOrigin, 'POST, OPTIONS', 'Content-Type, X-API-Key');
   }
 
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
-      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin },
+      headers: { 'Content-Type': 'application/json', ...responseCors },
     });
   }
 
-  // API key validation for client-side error reporting (fail closed in production if ERROR_LOG_KEY is missing)
+  // Accept either valid X-API-Key or an allowlisted same-origin browser request (supporting navigator.sendBeacon)
   const apiKey = req.headers.get('X-API-Key');
+  const reqOrigin = req.headers.get('origin');
+  const refererHeader = req.headers.get('referer');
+  let refererOrigin: string | null = null;
+  if (refererHeader) {
+    try {
+      refererOrigin = new URL(refererHeader).origin;
+    } catch {
+      refererOrigin = null;
+    }
+  }
+  const secFetchSite = req.headers.get('sec-fetch-site');
+  const isSameOriginBrowser =
+    secFetchSite === 'same-origin' ||
+    (reqOrigin ? isOriginAllowed(reqOrigin) : false) ||
+    (refererOrigin ? isOriginAllowed(refererOrigin) : false);
+  const hasValidApiKey = Boolean(ERROR_LOG_KEY && apiKey === ERROR_LOG_KEY);
   const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production';
-  if ((isProd && !ERROR_LOG_KEY) || (ERROR_LOG_KEY && apiKey !== ERROR_LOG_KEY)) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin },
-    });
+
+  if (!hasValidApiKey && !isSameOriginBrowser) {
+    if (isProd || ERROR_LOG_KEY) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json', ...responseCors },
+      });
+    }
   }
 
-  const clientIp = req.headers.get('x-forwarded-for') || 'unknown';
+  const clientIp = getTrustedClientIp(req);
   if (!(await checkRateLimitAsync(`error-log:${clientIp}`, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
     return new Response(JSON.stringify({ error: 'Too many requests' }), {
       status: 429,

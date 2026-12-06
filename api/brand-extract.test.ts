@@ -8,6 +8,7 @@ vi.mock('./_auth', () => ({
 
 vi.mock('./_rateLimit', () => ({
   checkRateLimitAsync: vi.fn().mockResolvedValue(true),
+  getTrustedClientIp: vi.fn().mockReturnValue('127.0.0.1'),
 }));
 
 function makeRequest(targetUrl: string): Request {

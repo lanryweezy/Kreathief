@@ -1,5 +1,7 @@
-import React, { useState, useCallback } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useDialogA11y } from './ModalWrapper';
 import { WORKFLOW_PRESETS } from '../../data/workflowPresets';
 import { useNodeGraph } from '../../hooks/useNodeGraph';
 import { getAIErrorMessage } from '../../utils/errorMessages';
@@ -45,6 +47,7 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isPublishing, setIsPublishing] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const { loadPreset, executeGraph } = useNodeGraph();
   const presets = WORKFLOW_PRESETS;
@@ -164,6 +167,8 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
     onClose();
   }, [onClose, initialMode]);
 
+  useDialogA11y(isOpen, handleClose, dialogRef);
+
   const handleAddToCanvas = useCallback(() => {
     if (!result) {
       return;
@@ -201,7 +206,7 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
     }
   };
 
-  return (
+  const modalContent = (
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -213,6 +218,8 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={handleClose} />
 
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="AI Generate Studio"
@@ -412,4 +419,6 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
       )}
     </AnimatePresence>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

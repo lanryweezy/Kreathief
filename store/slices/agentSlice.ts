@@ -2,33 +2,17 @@ import { log } from '../../utils/log';
 import type { StoreState } from '../useStore';
 
 import { StateCreator } from 'zustand';
-import {
-  AgentVariant,
-  researchAgentStrategy,
-  creativeAgentRefine,
-  criticAgentReview,
-  performanceAgentScore,
-  analyzeDesign,
-  motionDirectorAgent,
-} from '../../services/aiService';
-import { draftAgentVariants, transformExistingDesign } from '../../services/designAgentOrchestrator';
-import { planDesignCommand } from '../../services/semanticTransformation';
-import {
-  assessDesignRequest,
-  briefToPrompt,
-  geometryIssuesToWeaknesses,
-  parseMultiFieldClarificationAnswer,
+import type { AgentVariant } from '../../services/aiService';
+import type {
   ClarificationResult,
   ClarificationContext,
   ClarificationKey,
   DesignBrief,
 } from '../../services/clarificationEngine';
 import { auditGeometry } from '../../utils/geometryJudge';
-import { createVariationSeed } from '../../services/creativeVariation';
 import { Layer, NavTab } from '../../types';
 import { v4 as uuidv4 } from 'uuid';
 import { placeDesignNonDestructively } from '../../utils/canvasPlacement';
-import { composeGenerationPrompt } from '../../services/imageGenService';
 import { analyticsService } from '../../services/analyticsService';
 import { unitEconomicsTelemetry } from '../../services/unitEconomicsTelemetry';
 import {
@@ -136,7 +120,13 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
     if (hasExistingDesign) {
       try {
         const audit = auditGeometry(board.layers, activeBoardSize);
-        designWeaknesses = geometryIssuesToWeaknesses(audit.findings.map((f) => f.issue));
+        const issueMap: Record<string, string> = {
+          out_of_bounds: 'elements hanging off the edge',
+          text_overlap: 'colliding text blocks',
+          low_contrast: 'low text contrast',
+          misaligned: 'misaligned elements',
+        };
+        designWeaknesses = audit.findings.map((f) => issueMap[String(f.issue)] || String(f.issue)).filter(Boolean);
       } catch {
         /* geometry judge is optional context */
       }
@@ -245,7 +235,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         }
 
         set({ agentStatus: 'critic' });
-        // Use analyzeDesign instead of getDesignCritique
+        const { analyzeDesign } = await import('../../services/aiService');
         const critique = await analyzeDesign(
           activeArtboard,
           (get() as any).designContext || {},
@@ -264,6 +254,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       // "make it work at 1080x1920"), the agent transforms the existing
       // layers instead of generating a replacement design.
       if (existingBoard && existingBoard.layers.length >= 3) {
+        const { planDesignCommand } = await import('../../services/semanticTransformation');
         const cmdPlan = planDesignCommand(intent, canvasSize);
         // localTargetRoles alone ("change only the headline") is a SCOPING
         // modifier — it only triggers an in-place run alongside a real
@@ -277,6 +268,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
               : 'Recomposing your design for the new format (intent-preserving).'
           );
           try {
+            const { transformExistingDesign } = await import('../../services/designAgentOrchestrator');
             const edited = await transformExistingDesign(intent, existingBoard.layers, canvasSize, {
               plan: userPlan,
               strategy: (get() as any).designContext?.strategy,
@@ -308,6 +300,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       // unresolvable gaps reach the user, max 3 at a time.
       const alreadyClarified = intent.startsWith('Design brief') || Object.keys(get().agentAnswers).length > 0;
       if (!alreadyClarified) {
+        const { assessDesignRequest } = await import('../../services/clarificationEngine');
         const assessment = assessDesignRequest(intent, (get() as any).buildClarificationContext());
         if (assessment.status === 'needs_questions') {
           set({ agentStatus: 'clarifying', agentClarification: assessment, agentBrief: assessment.brief });
@@ -352,6 +345,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         get().setReferenceAppliedMode(usable ? 'descriptor' : 'none', styleReference.id);
       }
 
+      const { composeGenerationPrompt } = await import('../../services/imageGenService');
       const composedIntent = composeGenerationPrompt({
         prompt: intent,
         brandKit,
@@ -380,6 +374,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         layers: [],
       };
       try {
+        const { researchAgentStrategy } = await import('../../services/aiService');
         strategy = await researchAgentStrategy(composedIntent, brandKit);
         get().addThinkingEvent(
           'Strategy Agent',
@@ -422,6 +417,10 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         };
       };
 
+      const [{ draftAgentVariants }, { createVariationSeed }] = await Promise.all([
+        import('../../services/designAgentOrchestrator'),
+        import('../../services/creativeVariation'),
+      ]);
       const rawVariants = await draftAgentVariants(composedIntent, canvasSize, strategy, {
         plan: userPlan,
         strategy,
@@ -487,6 +486,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       void (async () => {
         try {
           get().addThinkingEvent('Critic Agent', 'Auditing alignment and visual balance in background...');
+          const { criticAgentReview, performanceAgentScore } = await import('../../services/aiService');
           let critiquedVariants = draftedVariants;
           try {
             critiquedVariants = await criticAgentReview(draftedVariants);
@@ -562,6 +562,12 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         }
       }
 
+      const [{ creativeAgentRefine, criticAgentReview, performanceAgentScore }, { artboards, activeArtboardId }] = [
+        await import('../../services/aiService'),
+        get(),
+      ];
+      void artboards;
+      void activeArtboardId;
       // Stage 1: Creative Refinement (always runs)
       const draftedVariants = await creativeAgentRefine(intent, targetLayers, contextLayers, canvasSize);
       get().addThinkingEvent('Creative Agent', 'Generated improved versions of selected elements.');
@@ -621,6 +627,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       }
 
       get().addThinkingEvent('Motion Director', 'Analyzing spatial layout and hierarchy...');
+      const { motionDirectorAgent } = await import('../../services/aiService');
       const animatedLayers = await motionDirectorAgent(
         intent,
         activeArtboard.layers,
@@ -673,6 +680,8 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       get().addThinkingEvent('Clarification', 'Operation cancelled — preserved your current design.');
       return;
     }
+    const { parseMultiFieldClarificationAnswer, assessDesignRequest } =
+      await import('../../services/clarificationEngine');
     const parsedReply = parseMultiFieldClarificationAnswer(trimmed, answers, key);
     Object.assign(answers, parsedReply.answers);
     if (/\b(blend|all of them|worst first|yourself|propose|you decide)\b/i.test(trimmed)) {
@@ -710,6 +719,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       ...(state.buildClarificationContext() as ClarificationContext),
       sessionAnswers: answers as Record<string, string>,
     };
+    const { assessDesignRequest, briefToPrompt } = await import('../../services/clarificationEngine');
     const next = assessDesignRequest(state.agentIntent, ctx);
     const approved: DesignBrief = {
       ...next.brief,

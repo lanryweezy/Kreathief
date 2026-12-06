@@ -5,7 +5,7 @@ import { requireAuth } from './_auth';
 import { corsHeaders, getOrigin, handleOptions } from './_cors';
 import { checkAndDeductCredits, getFreepikCreditCost, refundCredits } from './_credits';
 import { registerJobOwnership, verifyJobOwnership } from './_jobOwnership';
-import { checkRateLimitAsync } from './_rateLimit';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
 
 export const config = {
   runtime: 'edge',
@@ -260,7 +260,7 @@ export default async function handler(req: Request) {
     });
   }
 
-  const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const clientIp = getTrustedClientIp(req);
   const rateLimitKey = `freepik:${authUser.id || clientIp}`;
   if (!(await checkRateLimitAsync(rateLimitKey, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
     return new Response(JSON.stringify({ error: 'Too many requests' }), {

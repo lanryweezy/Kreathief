@@ -2,23 +2,37 @@ import { Artboard, TextLayer, ImageLayer } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 import { log } from './log';
 
-// Dynamically load pdfjs to avoid node_modules blocking
-const loadPdfJs = async (): Promise<any> => {
-  if ((window as any).pdfjsLib) {
-    return (window as any).pdfjsLib;
+type PdfJsModule = typeof import('pdfjs-dist');
+let pdfjsPromise: Promise<PdfJsModule> | null = null;
+
+interface PdfTextRun {
+  str: string;
+  transform: number[];
+  width?: number;
+  height?: number;
+  fontName?: string;
+}
+
+function isPdfTextRun(item: unknown): item is PdfTextRun {
+  if (typeof item !== 'object' || item === null) {
+    return false;
   }
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-    script.onload = () => {
-      const pdfjsLib = (window as any).pdfjsLib;
-      pdfjsLib.GlobalWorkerOptions.workerSrc =
-        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      resolve(pdfjsLib);
-    };
-    script.onerror = reject;
-    document.body.appendChild(script);
-  });
+  const candidate = item as Partial<PdfTextRun>;
+  return typeof candidate.str === 'string' && Array.isArray(candidate.transform);
+}
+
+const loadPdfJs = async (): Promise<PdfJsModule> => {
+  if (!pdfjsPromise) {
+    pdfjsPromise = Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.js?url')]).then(
+      ([pdfjsLib, workerUrlMod]) => {
+        const workerSrc =
+          typeof workerUrlMod === 'string' ? workerUrlMod : (workerUrlMod as { default: string }).default;
+        pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
+        return pdfjsLib;
+      }
+    );
+  }
+  return pdfjsPromise;
 };
 
 export const importPdfAsArtboards = async (file: File): Promise<Artboard[]> => {
@@ -79,27 +93,27 @@ export const importPdfAsArtboards = async (file: File): Promise<Artboard[]> => {
           // Extract actual editable text content on top
           const textContent = await page.getTextContent();
 
-          for (const item of textContent.items as any[]) {
-            if (item.str.trim().length === 0) {
+          for (const rawItem of textContent.items) {
+            if (!isPdfTextRun(rawItem) || rawItem.str.trim().length === 0) {
               continue;
             }
 
             const textLayer: TextLayer = {
               id: uuidv4(),
               type: 'text',
-              name: item.str.substring(0, 10),
-              text: item.str,
-              x: item.transform[4],
-              y: viewport.height - item.transform[5] - (item.height || 20), // Convert to top-left origin
-              width: item.width || 100,
-              height: item.height || 20,
+              name: rawItem.str.substring(0, 10),
+              text: rawItem.str,
+              x: rawItem.transform[4] || 0,
+              y: viewport.height - (rawItem.transform[5] || 0) - (rawItem.height || 20), // Convert to top-left origin
+              width: rawItem.width || 100,
+              height: rawItem.height || 20,
               rotation: 0,
               opacity: 1,
               visible: true,
               locked: false,
 
-              fontSize: item.transform[0] || 16,
-              fontFamily: item.fontName || 'Inter',
+              fontSize: rawItem.transform[0] || 16,
+              fontFamily: rawItem.fontName || 'Inter',
               fontWeight: '400',
               fontStyle: 'normal',
               textDecoration: 'none',

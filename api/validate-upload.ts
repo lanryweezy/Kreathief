@@ -1,7 +1,7 @@
 import { noStoreHeaders } from '../utils/cacheHeaders';
 import { requireAuth } from './_auth';
 import { corsHeaders, getOrigin, handleOptions } from './_cors';
-import { checkRateLimitAsync } from './_rateLimit';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
 import { validateUploadBytes, type ValidatedUploadKind } from '../utils/uploadValidation';
 
 export const config = {
@@ -84,7 +84,7 @@ export default async function handler(req: Request): Promise<Response> {
     });
   }
 
-  const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const clientIp = getTrustedClientIp(req);
   const allowed = await checkRateLimitAsync(`validate_upload_${authUser.id || clientIp}`, 60, 60_000);
   if (!allowed) {
     return new Response(JSON.stringify({ error: 'Rate limit exceeded' }), {

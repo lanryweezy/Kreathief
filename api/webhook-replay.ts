@@ -105,6 +105,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const finalStatus = result === 'duplicate' ? 'duplicate' : 'credited';
+
+    const payloadObj = row.payload && typeof row.payload === 'object' ? (row.payload as Record<string, unknown>) : {};
+    const tierHint = String(
+      payloadObj.tierType || payloadObj.tierId || payloadObj.plan || payloadObj.targetPlan || ''
+    ).toLowerCase();
+    const replayedPlan: 'pro' | 'team' | null =
+      tierHint === 'pro' || tierHint === 'pro_monthly' || tierHint === 'pro_annual'
+        ? 'pro'
+        : tierHint === 'team' || tierHint === 'team_monthly' || tierHint === 'team_annual'
+          ? 'team'
+          : null;
+
+    if (replayedPlan) {
+      await supabase.from('user_subscriptions').upsert(
+        {
+          user_id: row.user_id,
+          plan_id: replayedPlan,
+          plan: replayedPlan,
+          status: 'active',
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id' }
+      );
+      await supabase.from('profiles').update({ plan: replayedPlan }).eq('id', row.user_id);
+    }
+
     await supabase
       .from('webhook_audit_logs')
       .update({
@@ -116,7 +142,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       })
       .eq('id', row.id);
 
-    return res.status(200).json({ replayed: true, result: finalStatus });
+    return res.status(200).json({ replayed: true, result: finalStatus, plan: replayedPlan });
   }
 
   return res.status(405).json({ error: 'Method not allowed' });

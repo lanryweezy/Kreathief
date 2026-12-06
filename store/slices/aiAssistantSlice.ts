@@ -7,8 +7,7 @@ import {
   DesignContext,
   SpatialPin,
 } from '../../types';
-import * as aiService from '../../services/aiService';
-import { critiqueDesign, DesignCritiqueResult } from '../../services/designCritiqueEngine';
+import type { DesignCritiqueResult } from '../../services/designCritiqueEngine';
 import { analyticsService } from '../../services/analyticsService';
 import { log } from '../../utils/log';
 import { v4 as uuidv4 } from 'uuid';
@@ -135,6 +134,7 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
         purpose: state.projectTitle?.toLowerCase().includes('social') ? 'social_post' : undefined,
       };
 
+      const aiService = await import('../../services/aiService');
       const critique = await aiService.analyzeDesign(activeArtboard, context, context.brandKit);
 
       set({
@@ -203,6 +203,7 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
         purpose: state.projectTitle?.toLowerCase().includes('social') ? 'social_post' : undefined,
       };
 
+      const { critiqueDesign } = await import('../../services/designCritiqueEngine');
       const result = await critiqueDesign(activeArtboard, context, context.brandKit);
 
       set({
@@ -410,6 +411,7 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
         ] as string[],
       };
 
+      const aiService = await import('../../services/aiService');
       const suggestions = await aiService.getRealtimeSuggestions(activeArtboard, context, {
         type: changeType || 'unknown',
         layerId,

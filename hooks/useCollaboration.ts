@@ -7,7 +7,7 @@ import {
 } from '../services/collaborationService';
 import { isLayerSoftLockedByOther } from '../store/slices/collaborationSlice';
 import { useStore } from '../store/useStore';
-import { LayerSoftLock, User } from '../types';
+import { Layer, LayerSoftLock, User } from '../types';
 
 export function useCollaboration(projectId: string | null, user: User | null) {
   const setOnlineUsers = useStore((s) => s.setOnlineUsers);
@@ -83,9 +83,9 @@ export function useCollaboration(projectId: string | null, user: User | null) {
           }
 
           if (change.type === 'update' && change.layerId && change.data) {
-            updateLayer(change.layerId, change.data, { remoteUserId: change.userId });
+            updateLayer(change.layerId, change.data as Partial<Layer>, { remoteUserId: change.userId });
           } else if (change.type === 'create' && change.data) {
-            addLayer(change.data);
+            addLayer(change.data as Layer);
           } else if (change.type === 'delete' && change.layerId) {
             deleteLayer(change.layerId, { remoteUserId: change.userId });
           }

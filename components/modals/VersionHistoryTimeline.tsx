@@ -1,4 +1,6 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useDialogA11y } from './ModalWrapper';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Icons } from '../../constants';
@@ -22,6 +24,8 @@ export const VersionHistoryTimeline: React.FC<{ onClose: () => void }> = ({ onCl
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [snapshotName, setSnapshotName] = useState('');
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(true, onClose, dialogRef);
 
   useEffect(() => {
     fetchSnapshots();
@@ -77,9 +81,20 @@ export const VersionHistoryTimeline: React.FC<{ onClose: () => void }> = ({ onCl
     return d.toLocaleDateString();
   };
 
-  return (
-    <div className="fixed inset-0 z-overlay flex items-center justify-center bg-black/80 backdrop-blur-sm">
-      <div className="bg-surface-dark-3 border border-gray-700 rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col">
+  const modalContent = (
+    <div
+      className="fixed inset-0 z-overlay flex items-center justify-center bg-black/80 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Version History"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface-dark-3 border border-gray-700 rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col"
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-700">
           <div className="flex items-center gap-2">
@@ -195,6 +210,8 @@ export const VersionHistoryTimeline: React.FC<{ onClose: () => void }> = ({ onCl
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };
 
 VersionHistoryTimeline.displayName = 'VersionHistoryTimeline';

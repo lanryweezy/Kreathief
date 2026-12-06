@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useDialogA11y } from './modals/ModalWrapper';
 import { useStore } from '../store/useStore';
 import { Icons } from '../constants';
 import { Artboard } from '../types';
@@ -36,6 +38,8 @@ export const WebsitePreviewModal: React.FC<WebsitePreviewModalProps> = ({ onClos
   const [previewHTML, setPreviewHTML] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(true, onClose, dialogRef);
 
   const websitePages = artboards.filter((a: Artboard) => (a as any).websitePage);
   const allPages = websitePages.length > 0 ? websitePages : artboards;
@@ -83,9 +87,11 @@ export const WebsitePreviewModal: React.FC<WebsitePreviewModalProps> = ({ onClos
 
   const bpWidth = (WEBSITE_BREAKPOINTS as any)[breakpoint];
 
-  return (
+  const modalContent = (
     <AnimatePresence>
       <motion.div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Website Preview"
@@ -229,6 +235,8 @@ export const WebsitePreviewModal: React.FC<WebsitePreviewModalProps> = ({ onClos
       </motion.div>
     </AnimatePresence>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };
 
 export default WebsitePreviewModal;

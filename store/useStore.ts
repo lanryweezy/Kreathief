@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { registerSelectedAiModelGetter } from '../services/geminiService';
+import { registerSelectedAiModelGetter } from '../services/aiModelRegistry';
 import { createUISlice, UISlice } from './slices/uiSlice';
 import { createCanvasSlice, CanvasSlice } from './slices/canvasSlice';
 import { createDrawingSlice, DrawingSlice } from './slices/drawingSlice';

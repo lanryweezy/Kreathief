@@ -13,6 +13,9 @@ import { log } from '../utils/log';
 import { safeParseJSON, retryWithBackoff } from '../utils/errorHandling';
 import { authFetch } from '../utils/authFetch';
 import { syncCreditsFromResponseHeaders } from '../utils/creditSync';
+import { getSelectedAiModel, registerSelectedAiModelGetter } from './aiModelRegistry';
+
+export { registerSelectedAiModelGetter };
 
 /**
  * Converts a Gemini-style responseSchema (SchemaType enum values such as 'OBJECT') into standard
@@ -41,12 +44,6 @@ export const geminiSchemaToJsonSchema = (schema: any): any => {
 };
 
 export type ReasoningModelRole = 'planning' | 'creative_chat' | 'fast_routing' | 'vision_critic';
-
-let selectedModelGetter: (() => string | undefined) | null = null;
-
-export const registerSelectedAiModelGetter = (getter: () => string | undefined): void => {
-  selectedModelGetter = getter;
-};
 
 export const REASONING_MODEL_PORTFOLIO: Record<ReasoningModelRole, string> = {
   planning: 'anthropic/claude-sonnet-5.5',
@@ -139,7 +136,7 @@ export const buildOpenRouterPayload = (payload: any) => {
     o3: 'openai/o3',
     'llama-4-scout': 'meta-llama/llama-4-scout',
   };
-  const rawModel = payload.modelName || selectedModelGetter?.() || 'anthropic/claude-sonnet-5.5';
+  const rawModel = payload.modelName || getSelectedAiModel() || 'anthropic/claude-sonnet-5.5';
   // If the model already looks like an OpenRouter path (contains '/'), use it directly.
   const model = rawModel.includes('/') ? rawModel : (modelMap[rawModel] ?? 'anthropic/claude-sonnet-5.5');
 

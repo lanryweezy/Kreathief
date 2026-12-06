@@ -14,7 +14,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { Artboard, Layer, TextLayer, ShapeLayer, ImageLayer } from '../types';
 import { classifyLayerRole } from './smartResizeEngine';
-import { getContrastRatio } from './styleTransferEngine';
+import { getContrastRatio } from '../utils/colorUtils';
 
 export interface ReverseEngineeringPromptSpec {
   canvasAndComposition: string;

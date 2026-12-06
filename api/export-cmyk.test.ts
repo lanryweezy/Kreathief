@@ -10,6 +10,7 @@ vi.mock('./_auth.js', () => ({
 
 vi.mock('./_rateLimit.js', () => ({
   checkRateLimitAsync: vi.fn().mockResolvedValue(true),
+  getTrustedClientIp: vi.fn().mockReturnValue('127.0.0.1'),
 }));
 
 import handler, { resolveCmykIccProfile } from './export-cmyk';
@@ -19,7 +20,7 @@ function createMockRes() {
   const headers: Record<string, string> = {};
   let statusCode = 200;
   let body: any = null;
-  const res = {
+  const res: any = {
     setHeader: vi.fn((k: string, v: string | number) => {
       headers[k.toLowerCase()] = String(v);
     }),

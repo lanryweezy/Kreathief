@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { motion, MotionValue, useScroll, useSpring, useTransform } from 'framer-motion';
+import { motion, useScroll, useSpring } from 'framer-motion';
 import { Icons } from '../../constants';
-import { MouseSpotlight, LaserSeparator } from './LandingUtils';
+import { MouseSpotlight, LaserSeparator, ScrollBoldLine } from './LandingUtils';
 import { OptimizedPicture } from '../ui/OptimizedPicture';
 import { LazyAutoPlayVideo } from '../ui/LazyAutoPlayVideo';
 
@@ -37,65 +37,6 @@ const KREATHIEF_SHOWCASE_FONTS: Array<{ family: string; color: string }> = [
   { family: 'Kreathief033', color: '#f472b6' },
   { family: 'Kreathief034', color: '#e6ff00' },
 ];
-
-interface ScrollBoldCharProps {
-  char: string;
-  progress: MotionValue<number>;
-  range: [number, number];
-}
-
-const ScrollBoldChar: React.FC<ScrollBoldCharProps> = ({ char, progress, range }) => {
-  const fontWeight = useTransform(progress, range, [300, 900]);
-  const color = useTransform(progress, range, ['#52525b', '#ffffff']);
-
-  return (
-    <motion.span style={{ fontWeight, color }} className="inline-block">
-      {char}
-    </motion.span>
-  );
-};
-
-interface ScrollBoldLineProps {
-  text: string;
-  progress: MotionValue<number>;
-  start: number;
-  end: number;
-}
-
-const ScrollBoldLine: React.FC<ScrollBoldLineProps> = ({ text, progress, start, end }) => {
-  const words = text.split(' ');
-  const totalChars = text.length;
-  let runningIndex = 0;
-
-  return (
-    <span className="block">
-      {words.map((word, wordIdx) => {
-        const wordStartIndex = runningIndex;
-        runningIndex += word.length + 1;
-        return (
-          <React.Fragment key={`${word}-${wordIdx}`}>
-            <span className="inline-block whitespace-nowrap">
-              {word.split('').map((char, charIdx) => {
-                const idx = wordStartIndex + charIdx;
-                const charStart = start + (idx / Math.max(1, totalChars)) * (end - start);
-                const charEnd = Math.min(end, charStart + (end - start) * 0.25);
-                return (
-                  <ScrollBoldChar
-                    key={`${wordIdx}-${charIdx}`}
-                    char={char}
-                    progress={progress}
-                    range={[charStart, charEnd]}
-                  />
-                );
-              })}
-            </span>
-            {wordIdx < words.length - 1 ? ' ' : null}
-          </React.Fragment>
-        );
-      })}
-    </span>
-  );
-};
 
 interface StudioAsset {
   id: string;

@@ -1,6 +1,5 @@
 import { TypographyPairingsPanel } from './TypographyPairingsPanel';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import * as opentype from 'opentype.js';
 import { Icons, FONT_FAMILIES, FONT_CATEGORIES } from '../../constants';
 import { TextLayer } from '../../types';
 import * as geminiService from '../../services/geminiService';
@@ -273,7 +272,44 @@ const STUDIO_TEXT_LOCKUPS: StudioTextLockup[] = [
   },
 ];
 
-const FontPreviewItem = ({
+const fontPreviewCallbacks = new Map<Element, () => void>();
+let sharedFontObserver: IntersectionObserver | null = null;
+
+function observeFontPreview(el: Element, onVisible: () => void): () => void {
+  if (typeof IntersectionObserver === 'undefined') {
+    onVisible();
+    return () => {};
+  }
+  if (!sharedFontObserver) {
+    sharedFontObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const cb = fontPreviewCallbacks.get(entry.target);
+            if (cb) {
+              fontPreviewCallbacks.delete(entry.target);
+              sharedFontObserver?.unobserve(entry.target);
+              cb();
+            }
+          }
+        }
+      },
+      { rootMargin: '100px' }
+    );
+  }
+  fontPreviewCallbacks.set(el, onVisible);
+  sharedFontObserver.observe(el);
+  return () => {
+    fontPreviewCallbacks.delete(el);
+    sharedFontObserver?.unobserve(el);
+    if (fontPreviewCallbacks.size === 0 && sharedFontObserver) {
+      sharedFontObserver.disconnect();
+      sharedFontObserver = null;
+    }
+  };
+}
+
+export const FontPreviewItem = ({
   font,
   text = 'Hamburgevons',
   onClick,
@@ -288,21 +324,13 @@ const FontPreviewItem = ({
   const ref = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          loadFont(font).then(() => setLoaded(true));
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '100px' }
-    );
-
-    if (ref.current) {
-      observer.observe(ref.current);
+    const el = ref.current;
+    if (!el) {
+      return;
     }
-
-    return () => observer.disconnect();
+    return observeFontPreview(el, () => {
+      void loadFont(font).then(() => setLoaded(true));
+    });
   }, [font]);
 
   return (
@@ -526,7 +554,10 @@ export const TextPanel: React.FC = () => {
       const arrayBuffer = await file.arrayBuffer();
       let fontName: string;
       try {
-        const font = opentype.parse(arrayBuffer);
+        const opentypeModule = await import('opentype.js');
+        const opentypeLib =
+          (opentypeModule as unknown as { default?: typeof opentypeModule }).default ?? opentypeModule;
+        const font = opentypeLib.parse(arrayBuffer);
         fontName =
           font.names.fontFamily?.en ||
           font.names.fontFamily?.['en-US'] ||

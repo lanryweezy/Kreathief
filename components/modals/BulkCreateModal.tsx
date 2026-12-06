@@ -1,9 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { Artboard, TextLayer } from '../../types';
 import { Button } from '../Button';
+import { useDialogA11y } from './ModalWrapper';
 
 interface BulkCreateModalProps {
   onClose: () => void;
@@ -74,6 +76,8 @@ function parseCsvRows(input: string): { headers: string[]; rows: Record<string, 
 }
 
 export const BulkCreateModal: React.FC<BulkCreateModalProps> = ({ onClose }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(true, onClose, dialogRef);
   const artboards = useStore((s) => s.artboards);
   const activeArtboardId = useStore((s) => s.activeArtboardId);
   const setArtboards = useStore((s) => s.setArtboards);
@@ -167,7 +171,7 @@ export const BulkCreateModal: React.FC<BulkCreateModalProps> = ({ onClose }) => 
     onClose();
   };
 
-  return (
+  const modalContent = (
     <div
       className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
       onClick={onClose}
@@ -176,6 +180,8 @@ export const BulkCreateModal: React.FC<BulkCreateModalProps> = ({ onClose }) => 
       aria-labelledby="bulk-create-title"
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="bg-surface-dark-2 border border-white/10 rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[88vh]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -337,4 +343,6 @@ export const BulkCreateModal: React.FC<BulkCreateModalProps> = ({ onClose }) => 
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

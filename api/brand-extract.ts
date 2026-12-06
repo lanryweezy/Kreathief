@@ -2,7 +2,7 @@ import { log } from '../utils/log';
 import { noStoreHeaders } from '../utils/cacheHeaders';
 import { requireAuth } from './_auth';
 import { corsHeaders, getOrigin, handleOptions } from './_cors';
-import { checkRateLimitAsync } from './_rateLimit';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
 import { assertPublicUrlWithDns } from './_ssrf';
 import { isSafePublicBrandUrl, parseBrandTokensFromHtml } from '../utils/brandExtractParser';
 
@@ -42,8 +42,7 @@ export default async function handler(req: Request) {
     });
   }
 
-  const clientIp =
-    req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const clientIp = getTrustedClientIp(req);
   if (!(await checkRateLimitAsync(`brand-extract:${authUser.id}:${clientIp}`, 20, 60_000))) {
     return new Response(JSON.stringify({ error: 'Too many extraction requests. Try again shortly.' }), {
       status: 429,

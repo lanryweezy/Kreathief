@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useDialogA11y } from './ModalWrapper';
 import { useStore } from '../../store/useStore';
 import { StaticLayerRenderer } from '../StaticLayerRenderer';
 import { computeSmartAnimatePairs } from '../../utils/motion/smartAnimate';
@@ -15,6 +17,7 @@ export const PresentationModal: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const playTimerRef = useRef<any>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const startIndex = useMemo(
     () =>
@@ -86,14 +89,13 @@ export const PresentationModal: React.FC = () => {
     return () => clearTimeout(timer);
   }, [index]);
 
+  useDialogA11y(show, onClose, dialogRef);
+
   useEffect(() => {
     if (!show) {
       return;
     }
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
       if (e.key === 'ArrowRight' || e.key === ' ') {
         goToNext();
       }
@@ -103,14 +105,16 @@ export const PresentationModal: React.FC = () => {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [show, onClose, goToNext, goToPrev]);
+  }, [show, goToNext, goToPrev]);
 
   if (!show || !ab) {
     return null;
   }
 
-  return (
+  const modalContent = (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="Presentation Mode"
@@ -260,4 +264,6 @@ export const PresentationModal: React.FC = () => {
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

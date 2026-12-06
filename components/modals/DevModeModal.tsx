@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { Layer, ShapeLayer, TextLayer } from '../../types';
 import { Button } from '../Button';
+import { useDialogA11y } from './ModalWrapper';
 
 interface DevModeModalProps {
   onClose: () => void;
@@ -160,6 +162,8 @@ function generateLayerJsx(layer: Layer): string {
 }
 
 export const DevModeModal: React.FC<DevModeModalProps> = ({ onClose }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(true, onClose, dialogRef);
   const artboards = useStore((s) => s.artboards);
   const activeArtboardId = useStore((s) => s.activeArtboardId);
   const selectedLayerIds = useStore((s) => s.selectedLayerIds);
@@ -259,7 +263,7 @@ export const DevModeModal: React.FC<DevModeModalProps> = ({ onClose }) => {
     }
   };
 
-  return (
+  const modalContent = (
     <div
       className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
       onClick={onClose}
@@ -268,6 +272,8 @@ export const DevModeModal: React.FC<DevModeModalProps> = ({ onClose }) => {
       aria-labelledby="dev-mode-title"
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="bg-surface-dark-2 border border-white/10 rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[85vh]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -417,4 +423,6 @@ export const DevModeModal: React.FC<DevModeModalProps> = ({ onClose }) => {
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

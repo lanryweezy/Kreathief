@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from '../../store/useStore';
 import { StaticLayerRenderer } from '../StaticLayerRenderer';
 import { DesignSnapshot } from '../../types';
+import { useDialogA11y } from './ModalWrapper';
 
 export const VersionDiffModal: React.FC = () => {
   const show = useStore((s) => s.showVersionDiff);
@@ -15,6 +17,9 @@ export const VersionDiffModal: React.FC = () => {
   const [rightId, setRightId] = useState<string | null>(null);
   const [leftAbIndex] = useState(0);
   const [rightAbIndex] = useState(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y(show, () => setShow(false), dialogRef);
 
   useEffect(() => {
     if (show && projectId) {
@@ -93,8 +98,10 @@ export const VersionDiffModal: React.FC = () => {
   const leftScale = leftAb ? Math.min(1, Math.min(window.innerWidth / 2 - 96, 640) / Math.max(1, leftAb.width)) : 1;
   const rightScale = rightAb ? Math.min(1, Math.min(window.innerWidth / 2 - 96, 640) / Math.max(1, rightAb.width)) : 1;
 
-  return (
+  const modalContent = (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="Version Comparison"
@@ -186,4 +193,6 @@ export const VersionDiffModal: React.FC = () => {
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

@@ -94,5 +94,9 @@ describe('search utils', () => {
       // "universe" is not in "hello world" and exceeds distance threshold for any target word
       expect(fuzzyMatch('hello universe', 'hello world')).toBe(false);
     });
+
+    it('ignores punctuation when splitting target words', () => {
+      expect(fuzzyMatch('helo', 'hello,world!')).toBe(true);
+    });
   });
 });

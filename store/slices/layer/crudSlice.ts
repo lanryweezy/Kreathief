@@ -6,7 +6,6 @@ import { analyticsService } from '../../../services/analyticsService';
 import { StateCreator } from 'zustand';
 import type { StoreState } from '../../useStore';
 import { v4 as uuidv4 } from 'uuid';
-import * as geminiService from '../../../services/geminiService';
 import { Layer, TextLayer, ShapeLayer, Artboard, ImageLayer, AutoLayoutSettings } from '../../../types';
 import { smartResizeArtboard } from '../../../services/smartResizeEngine';
 import { LayerSlice } from './baseSlice';
@@ -1131,6 +1130,7 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
     }
     const description = `Type: ${layer.type}, Pos: ${layer.x},${layer.y}, Size: ${layer.width}x${layer.height}`;
     try {
+      const geminiService = await import('../../../services/geminiService');
       const newName = await geminiService.generateLayerName(description);
       updateLayer(id, { name: newName });
     } catch (error) {

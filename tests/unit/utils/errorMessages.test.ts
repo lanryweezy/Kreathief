@@ -83,6 +83,8 @@ describe('errorMessages', () => {
       expect(getErrorDetails(new Error('Invalid font size')).code).toBe(ErrorCode.INVALID_INPUT);
       expect(getErrorDetails(new Error('Failed to resize image: timed out')).code).toBe(ErrorCode.TIMEOUT);
       expect(getErrorDetails(new Error('HTTP 413 Payload Too Large')).code).toBe(ErrorCode.FILE_TOO_LARGE);
+      expect(getErrorDetails(new Error('nsfw content detected')).code).toBe(ErrorCode.CONTENT_POLICY);
+      expect(getErrorDetails(new Error('API returned 429')).code).toBe(ErrorCode.RATE_LIMIT);
     });
   });
 

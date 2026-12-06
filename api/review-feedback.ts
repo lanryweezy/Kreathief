@@ -1,7 +1,7 @@
 import { requireAuth, type AuthUser } from './_auth';
 import { corsHeaders, getOrigin, handleOptions } from './_cors';
 import { dispatchDesignerNotification } from './_notifications';
-import { checkRateLimitAsync } from './_rateLimit';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
 import { fetchWithTimeout } from './_fetch';
 import { verifyReviewAccessToken } from './_reviewToken';
 import { buildShortReviewUrl, isShareExpired, isValidShortSlug, verifySharePassword } from '../utils/reviewUtils';
@@ -34,7 +34,8 @@ function isMissingTableStatus(status: number, bodyText: string): boolean {
 }
 
 function getClientIp(req: Request): string {
-  return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'anonymous';
+  const ip = getTrustedClientIp(req);
+  return ip === 'unknown' ? 'anonymous' : ip;
 }
 
 function jsonResponse(payload: unknown, status: number, origin: string): Response {

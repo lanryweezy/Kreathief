@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
 import { CanvasSize } from '../../types';
 import { Button } from '../Button';
 import { Input } from '../Input';
+import { useDialogA11y } from './ModalWrapper';
 
 interface CreateProjectModalProps {
   isOpen: boolean;
@@ -25,20 +27,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, 
   const [customName, setCustomName] = useState('Untitled Design');
   const [isCreating, setIsCreating] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
-
-  useEffect(() => {
-    modalRef.current?.focus();
-  }, []);
+  useDialogA11y(isOpen, onClose, modalRef);
 
   if (!isOpen) {
     return null;
@@ -57,7 +46,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, 
     return <Icon className="w-5 h-5" />;
   };
 
-  return (
+  const modalContent = (
     <div
       ref={modalRef}
       tabIndex={-1}
@@ -222,4 +211,6 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, 
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

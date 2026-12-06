@@ -2,7 +2,7 @@ import { noStoreHeaders } from '../utils/cacheHeaders.js';
 import { requireAuth } from './_auth.js';
 import { corsHeaders, getOrigin } from './_cors.js';
 import { checkAndDeductCredits, refundCredits } from './_credits.js';
-import { checkRateLimitAsync } from './_rateLimit.js';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit.js';
 
 export const config = {
   runtime: 'nodejs',
@@ -43,8 +43,7 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const forwardedFor = req.headers?.['x-forwarded-for'];
-  const clientIp = (Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor) || 'unknown';
+  const clientIp = getTrustedClientIp(req);
   const rateLimitKey = `openrouter:${authUser?.id || clientIp}`;
 
   if (!(await checkRateLimitAsync(rateLimitKey, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {

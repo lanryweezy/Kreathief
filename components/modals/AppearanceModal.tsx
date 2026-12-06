@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Icons } from '../../constants';
+import { useDialogA11y } from './ModalWrapper';
 
 interface AppearanceModalProps {
   isOpen: boolean;
@@ -10,8 +12,10 @@ interface AppearanceModalProps {
 export const AppearanceModal: React.FC<AppearanceModalProps> = ({ isOpen, onClose }) => {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [creatorMode, setCreatorMode] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(isOpen, onClose, dialogRef);
 
-  return (
+  const modalContent = (
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -22,6 +26,11 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ isOpen, onClos
           onClick={onClose}
         >
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Appearance"
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -119,4 +128,6 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ isOpen, onClos
       )}
     </AnimatePresence>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

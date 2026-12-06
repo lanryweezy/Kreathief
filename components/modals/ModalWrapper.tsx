@@ -1,6 +1,82 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Icons } from '../../constants';
+
+export function useDialogA11y(
+  isOpen: boolean,
+  onClose: () => void,
+  dialogRef: React.RefObject<HTMLElement | null>
+): void {
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Depend only on [isOpen] so inline onClose callbacks never re-run the effect
+  // and steal focus back to the first focusable element while typing.
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') {
+      return;
+    }
+
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const focusableSelector =
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    const focusTimer = requestAnimationFrame(() => {
+      if (dialogRef.current && dialogRef.current.contains(document.activeElement)) {
+        return;
+      }
+      const focusable = dialogRef.current?.querySelectorAll(focusableSelector);
+      if (focusable && focusable.length > 0) {
+        (focusable[0] as HTMLElement).focus();
+      } else {
+        dialogRef.current?.focus();
+      }
+    });
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseRef.current();
+      }
+
+      if (e.key === 'Tab') {
+        const focusable = dialogRef.current?.querySelectorAll(focusableSelector);
+        if (!focusable || focusable.length === 0) {
+          return;
+        }
+
+        const first = focusable[0] as HTMLElement;
+        const last = focusable[focusable.length - 1] as HTMLElement;
+
+        if (e.shiftKey) {
+          if (document.activeElement === first || !dialogRef.current?.contains(document.activeElement)) {
+            last.focus();
+            e.preventDefault();
+          }
+        } else {
+          if (document.activeElement === last || !dialogRef.current?.contains(document.activeElement)) {
+            first.focus();
+            e.preventDefault();
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      cancelAnimationFrame(focusTimer);
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+      previousFocus?.focus?.();
+    };
+  }, [isOpen, dialogRef]);
+}
 
 interface ModalWrapperProps {
   isOpen: boolean;
@@ -22,78 +98,9 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
   ariaLabel,
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
+  useDialogA11y(isOpen, onClose, modalRef);
 
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  // Focus Trapping, initial focus, focus restoration & ESC key
-  // Depend only on [isOpen] so inline onClose callbacks never re-run the effect
-  // and steal focus back to the first focusable element while typing.
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const focusableSelector =
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-    // Move focus into dialog on open (preferring autoFocus targets when present)
-    const focusTimer = requestAnimationFrame(() => {
-      if (modalRef.current && modalRef.current.contains(document.activeElement)) {
-        return;
-      }
-      const focusable = modalRef.current?.querySelectorAll(focusableSelector);
-      if (focusable && focusable.length > 0) {
-        (focusable[0] as HTMLElement).focus();
-      } else {
-        modalRef.current?.focus();
-      }
-    });
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onCloseRef.current();
-      }
-
-      if (e.key === 'Tab') {
-        const focusable = modalRef.current?.querySelectorAll(focusableSelector);
-        if (!focusable || focusable.length === 0) {
-          return;
-        }
-
-        const first = focusable[0] as HTMLElement;
-        const last = focusable[focusable.length - 1] as HTMLElement;
-
-        if (e.shiftKey) {
-          if (document.activeElement === first || !modalRef.current?.contains(document.activeElement)) {
-            last.focus();
-            e.preventDefault();
-          }
-        } else {
-          if (document.activeElement === last || !modalRef.current?.contains(document.activeElement)) {
-            first.focus();
-            e.preventDefault();
-          }
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    return () => {
-      cancelAnimationFrame(focusTimer);
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = prevOverflow;
-      previousFocus?.focus?.();
-    };
-  }, [isOpen]);
-
-  return (
+  const content = (
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-modal flex items-center justify-center p-4">
@@ -122,6 +129,7 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
           >
             {showCloseButton && (
               <button
+                type="button"
                 onClick={onClose}
                 className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/5 text-content-secondary hover:text-content-primary hover:bg-white/10 transition-colors z-20"
                 aria-label="Close Modal"
@@ -136,4 +144,9 @@ export const ModalWrapper: React.FC<ModalWrapperProps> = ({
       )}
     </AnimatePresence>
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(content, document.body);
+  }
+  return content;
 };

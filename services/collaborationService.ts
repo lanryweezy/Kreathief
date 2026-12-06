@@ -1,5 +1,6 @@
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase/client';
-import { LayerSoftLock, ReviewApprovalRecord } from '../types';
+import type { Layer, LayerSoftLock, ReviewApprovalRecord } from '../types';
 import { log } from '../utils/log';
 import type { CanvasComment } from './commentService';
 
@@ -20,7 +21,7 @@ export interface LayerChange {
   type: 'update' | 'create' | 'delete' | 'reorder';
   userId: string;
   layerId: string;
-  data: any;
+  data: Layer | Partial<Layer> | Record<string, unknown> | null;
   timestamp: number;
 }
 
@@ -52,6 +53,10 @@ const CURSOR_COLORS = [
   '#D7BDE2',
 ];
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
 export function getColorForUser(userId: string): string {
   let hash = 0;
   for (let i = 0; i < userId.length; i++) {
@@ -61,7 +66,9 @@ export function getColorForUser(userId: string): string {
 }
 
 class CollaborationService {
-  private channel: any = null;
+  private channel: RealtimeChannel | null = null;
+  private pendingChannel: RealtimeChannel | null = null;
+  private joinSeq = 0;
   private projectId: string | null = null;
   private userId: string | null = null;
   private userName: string = 'Guest Designer';
@@ -83,6 +90,35 @@ class CollaborationService {
   private cursorThrottleTimer: ReturnType<typeof setTimeout> | null = null;
   private lastCursorBroadcast: { x: number; y: number } | null = null;
 
+  private async teardownChannels(): Promise<void> {
+    const channelsToRemove = new Set<RealtimeChannel>();
+    if (this.pendingChannel) {
+      channelsToRemove.add(this.pendingChannel);
+      this.pendingChannel = null;
+    }
+    if (this.channel) {
+      channelsToRemove.add(this.channel);
+      this.channel = null;
+    }
+    for (const ch of channelsToRemove) {
+      try {
+        await ch.untrack();
+      } catch {
+        // Ignore untrack failures during teardown
+      }
+      try {
+        await supabase.removeChannel(ch);
+      } catch {
+        // Ignore removeChannel failures
+      }
+    }
+    if (this.cursorThrottleTimer) {
+      clearTimeout(this.cursorThrottleTimer);
+      this.cursorThrottleTimer = null;
+    }
+    this.lastCursorBroadcast = null;
+  }
+
   async joinProject(
     projectId: string,
     user: { id: string; name: string; avatar: string | null },
@@ -101,13 +137,30 @@ class CollaborationService {
       onUserLeft?: (userId: string) => void;
     }
   ): Promise<void> {
-    if (!isSupabaseConfigured || !projectId || !user?.id) {
+    if (!isSupabaseConfigured || !projectId || !user.id) {
       return;
     }
 
-    // Leave any existing channel completely
-    if (this.channel) {
-      await this.leaveProject();
+    const mySeq = ++this.joinSeq;
+
+    // Tear down any existing or in-flight channel before opening a new subscription
+    await this.teardownChannels();
+    if (mySeq !== this.joinSeq) {
+      return;
+    }
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (mySeq !== this.joinSeq) {
+      return;
+    }
+
+    const accessToken = sessionData?.session?.access_token;
+    const realtimeClient = supabase.realtime as { setAuth?: (token: string) => Promise<void> | void } | undefined;
+    if (accessToken && realtimeClient && typeof realtimeClient.setAuth === 'function') {
+      await realtimeClient.setAuth(accessToken);
+    }
+    if (mySeq !== this.joinSeq) {
+      return;
     }
 
     this.userId = user.id;
@@ -127,17 +180,14 @@ class CollaborationService {
     const channelName = `project:${projectId}`;
     const channel = supabase.channel(channelName, {
       config: {
+        private: true,
+        broadcast: { self: false },
         presence: {
           key: user.id,
         },
       },
     });
-
-    if ((channel as any).state === 'joined' || (channel as any).state === 'joining') {
-      log.debug('[Collaboration] Channel already active, skipping re-init', { channelName });
-      this.channel = channel;
-      return;
-    }
+    this.pendingChannel = channel;
 
     // Track presence
     channel
@@ -152,98 +202,172 @@ class CollaborationService {
         }
         this.onPresenceChange?.(users);
       })
-      .on('presence', { event: 'join' }, ({ newPresences }: any) => {
+      .on('presence', { event: 'join' }, ({ newPresences }: { newPresences?: unknown[] }) => {
         for (const p of newPresences || []) {
-          if (p.userId !== user.id) {
-            this.onUserJoined?.(p);
+          const presence = p as Partial<PresenceState>;
+          if (presence.userId && presence.userId !== user.id) {
+            this.onUserJoined?.(presence as PresenceState);
           }
         }
       })
-      .on('presence', { event: 'leave' }, ({ leftPresences }: any) => {
+      .on('presence', { event: 'leave' }, ({ leftPresences }: { leftPresences?: unknown[] }) => {
         for (const p of leftPresences || []) {
-          this.onUserLeft?.(p.userId);
+          const presence = p as Partial<PresenceState>;
+          if (presence.userId) {
+            this.onUserLeft?.(presence.userId);
+          }
         }
       });
 
-    // Listen for cursor broadcasts
-    channel.on('broadcast', { event: 'cursor_move' }, ({ payload }: any) => {
-      if (payload?.userId && payload.userId !== user.id && payload.cursor) {
-        this.onCursorMove?.(payload.userId, payload.cursor);
+    // Listen for validated cursor broadcasts
+    channel.on('broadcast', { event: 'cursor_move' }, ({ payload }: { payload?: unknown }) => {
+      if (
+        isRecord(payload) &&
+        typeof payload.userId === 'string' &&
+        payload.userId !== user.id &&
+        isRecord(payload.cursor) &&
+        typeof payload.cursor.x === 'number' &&
+        Number.isFinite(payload.cursor.x) &&
+        typeof payload.cursor.y === 'number' &&
+        Number.isFinite(payload.cursor.y)
+      ) {
+        this.onCursorMove?.(payload.userId, { x: payload.cursor.x, y: payload.cursor.y });
       }
     });
 
-    // Listen for layer change broadcasts
-    channel.on('broadcast', { event: 'layer_change' }, ({ payload }: any) => {
-      if (payload?.userId !== user.id) {
-        this.onLayerChange?.(payload as LayerChange);
+    // Listen for validated layer change broadcasts
+    channel.on('broadcast', { event: 'layer_change' }, ({ payload }: { payload?: unknown }) => {
+      if (
+        isRecord(payload) &&
+        typeof payload.userId === 'string' &&
+        payload.userId !== user.id &&
+        typeof payload.layerId === 'string' &&
+        (payload.type === 'update' ||
+          payload.type === 'create' ||
+          payload.type === 'delete' ||
+          payload.type === 'reorder')
+      ) {
+        this.onLayerChange?.(payload as unknown as LayerChange);
       }
     });
 
-    // Listen for selection broadcasts
-    channel.on('broadcast', { event: 'selection_change' }, ({ payload }: any) => {
-      if (payload?.userId !== user.id) {
-        this.onSelectionChange?.(payload.userId, payload.selection || null);
+    // Listen for validated selection broadcasts
+    channel.on('broadcast', { event: 'selection_change' }, ({ payload }: { payload?: unknown }) => {
+      if (isRecord(payload) && typeof payload.userId === 'string' && payload.userId !== user.id) {
+        const sel = isRecord(payload.selection)
+          ? (payload.selection as { x: number; y: number; width: number; height: number; layerId: string | null })
+          : null;
+        this.onSelectionChange?.(payload.userId, sel);
       }
     });
 
     // Listen for layer soft-lock / unlock broadcasts
-    channel.on('broadcast', { event: 'layer_lock' }, ({ payload }: any) => {
-      if (payload?.layerId && payload?.userId && payload.userId !== user.id) {
-        this.onLayerLock?.(payload as LayerSoftLock);
+    channel.on('broadcast', { event: 'layer_lock' }, ({ payload }: { payload?: unknown }) => {
+      if (
+        isRecord(payload) &&
+        typeof payload.layerId === 'string' &&
+        typeof payload.userId === 'string' &&
+        payload.userId !== user.id
+      ) {
+        this.onLayerLock?.(payload as unknown as LayerSoftLock);
       }
     });
 
-    channel.on('broadcast', { event: 'layer_unlock' }, ({ payload }: any) => {
-      if (payload?.layerId && payload.userId !== user.id) {
+    channel.on('broadcast', { event: 'layer_unlock' }, ({ payload }: { payload?: unknown }) => {
+      if (
+        isRecord(payload) &&
+        typeof payload.layerId === 'string' &&
+        typeof payload.userId === 'string' &&
+        payload.userId !== user.id
+      ) {
         this.onLayerUnlock?.({ layerId: payload.layerId, userId: payload.userId });
       }
     });
 
     // Listen for live review comment / sign-off alerts
-    channel.on('broadcast', { event: 'review_event' }, ({ payload }: any) => {
-      if (payload && payload.userId !== user.id) {
-        this.onReviewEvent?.(payload as RealtimeReviewEvent);
+    channel.on('broadcast', { event: 'review_event' }, ({ payload }: { payload?: unknown }) => {
+      if (
+        isRecord(payload) &&
+        payload.userId !== user.id &&
+        (payload.kind === 'comment' || payload.kind === 'approval')
+      ) {
+        this.onReviewEvent?.(payload as unknown as RealtimeReviewEvent);
       }
     });
 
     return new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
+      };
+
       const timeout = setTimeout(() => {
         log.warn('[Collaboration] Subscribe timed out after 10s', { projectId });
-        this.channel = channel;
-        resolve();
+        if (this.pendingChannel === channel) {
+          this.pendingChannel = null;
+        }
+        if (this.channel === channel) {
+          this.channel = null;
+        }
+        void supabase.removeChannel(channel);
+        finish();
       }, 10000);
 
-      channel.subscribe(async (status: any) => {
+      channel.subscribe(async (status: string) => {
+        if (mySeq !== this.joinSeq) {
+          clearTimeout(timeout);
+          if (this.pendingChannel === channel) {
+            this.pendingChannel = null;
+          }
+          void supabase.removeChannel(channel);
+          finish();
+          return;
+        }
+
         if (status === 'SUBSCRIBED') {
           clearTimeout(timeout);
-          await channel.track({
-            userId: user.id,
-            userName: this.userName,
-            userAvatar: user.avatar,
-            cursor: null,
-            color: this.userColor,
-            activeLayerId: null,
-            isTyping: false,
-            lastSeen: Date.now(),
-          });
+          if (this.pendingChannel === channel) {
+            this.pendingChannel = null;
+          }
           this.channel = channel;
-          log.info('[Collaboration] Joined project channel', { projectId, status });
-          resolve();
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          try {
+            await channel.track({
+              userId: user.id,
+              userName: user.name,
+              userAvatar: user.avatar,
+              cursor: null,
+              color: this.userColor,
+              activeLayerId: null,
+              isTyping: false,
+              lastSeen: Date.now(),
+            });
+          } catch (err) {
+            log.warn('[Collaboration] Presence track failed after subscribe', { err, projectId });
+          }
+          log.info('[Collaboration] Joined private project channel', { projectId });
+          finish();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           clearTimeout(timeout);
           log.error('[Collaboration] Failed to join channel', { status, projectId });
-          resolve();
+          if (this.pendingChannel === channel) {
+            this.pendingChannel = null;
+          }
+          if (this.channel === channel) {
+            this.channel = null;
+          }
+          void supabase.removeChannel(channel);
+          finish();
         }
       });
     });
   }
 
   async leaveProject(): Promise<void> {
-    if (this.channel) {
-      await this.channel.untrack();
-      await supabase.removeChannel(this.channel);
-      this.channel = null;
-    }
+    this.joinSeq += 1;
+    await this.teardownChannels();
     this.projectId = null;
     this.userId = null;
     this.onPresenceChange = null;
@@ -255,10 +379,6 @@ class CollaborationService {
     this.onReviewEvent = null;
     this.onUserJoined = null;
     this.onUserLeft = null;
-    if (this.cursorThrottleTimer) {
-      clearTimeout(this.cursorThrottleTimer);
-      this.cursorThrottleTimer = null;
-    }
   }
 
   // Throttled cursor broadcast (max 10 per second)
@@ -387,12 +507,12 @@ class CollaborationService {
 
     const state = this.channel.presenceState();
     const myKey = Object.keys(state).find((key) => {
-      const presences = state[key];
+      const presences = state[key] as unknown as PresenceState[];
       return Array.isArray(presences) && presences.length > 0 && presences[0].userId === this.userId;
     });
 
     if (myKey) {
-      const current = state[myKey][0];
+      const current = (state[myKey] as unknown as PresenceState[])[0];
       await this.channel.track({ ...current, ...updates, lastSeen: Date.now() });
     }
   }
@@ -404,7 +524,7 @@ class CollaborationService {
     const state = this.channel.presenceState();
     const users: PresenceState[] = [];
     for (const key in state) {
-      const presences = state[key];
+      const presences = state[key] as unknown as PresenceState[];
       if (Array.isArray(presences) && presences.length > 0) {
         users.push(presences[0]);
       }

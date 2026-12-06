@@ -6,9 +6,13 @@ vi.mock('./_auth', () => ({
   requireAuth: vi.fn().mockResolvedValue({ id: 'user-1' }),
 }));
 
-vi.mock('./_rateLimit', () => ({
-  checkRateLimitAsync: vi.fn(),
-}));
+vi.mock('./_rateLimit', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./_rateLimit')>();
+  return {
+    ...actual,
+    checkRateLimitAsync: vi.fn(),
+  };
+});
 
 function makeRequest(query = '', ip = '203.0.113.5'): Request {
   const url = query

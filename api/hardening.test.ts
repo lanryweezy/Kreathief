@@ -49,7 +49,7 @@ function createNodeRes() {
   const headers: Record<string, string> = {};
   let statusCode = 200;
   let body: any = null;
-  const res = {
+  const res: any = {
     setHeader: vi.fn((k: string, v: string | number) => {
       headers[k.toLowerCase()] = String(v);
     }),
@@ -212,13 +212,13 @@ describe('P0/P1 Backend Security, Auth, SSRF, Review & AI Proxy Hardening', () =
       const lookup = createPinnedLookup('93.184.216.34', 4);
 
       let singleResult: any = null;
-      lookup('example.com', { family: 4 }, (_err, address, family) => {
+      (lookup as any)('example.com', { family: 4 }, (_err: unknown, address: string, family: number) => {
         singleResult = { address, family };
       });
       expect(singleResult).toEqual({ address: '93.184.216.34', family: 4 });
 
       let allResult: any = null;
-      lookup('example.com', { all: true }, (_err, addresses) => {
+      (lookup as any)('example.com', { all: true }, (_err: unknown, addresses: unknown) => {
         allResult = addresses;
       });
       expect(allResult).toEqual([{ address: '93.184.216.34', family: 4 }]);

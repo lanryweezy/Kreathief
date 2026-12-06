@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Icons } from '../constants';
+import { useDialogA11y } from './modals/ModalWrapper';
 import { geoService, GeoLocationInfo } from '../services/geoService';
 import { billingService } from '../services/billingService';
 import { useStore } from '../store/useStore';
@@ -30,20 +32,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     }
   }, [selectedProvider, billingCycle]);
 
-  useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    dialogRef.current?.focus();
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      previouslyFocused?.focus?.();
-    };
-  }, [onClose]);
+  useDialogA11y(true, onClose, dialogRef);
 
   useEffect(() => {
     geoService.detectAsync().then((info) => {
@@ -90,7 +79,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
       : `$${PLANS.pro.monthlyPriceUsd}`;
   const cycleLabel = billingCycle === 'annual' ? '/month (billed yearly)' : '/month';
 
-  return (
+  const modalContent = (
     <div
       className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto"
       onClick={onClose}
@@ -296,4 +285,6 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { useStore } from './useStore';
 import { selectedLayerSelector } from './selectors';
-import * as gemini from '../services/geminiService';
 import { vectorizerService } from '../services/vectorizerService';
 import { generateLayerId } from '../utils/layers/layerUtils';
 import { alignLayers as alignLayersUtil, distributeLayers as distributeLayersUtil } from '../utils/layoutUtils';
@@ -165,6 +164,7 @@ const autoNameSelected: ToolHandler<z.infer<typeof autoNameSchema>> = async () =
         : l.type === 'image'
           ? `Image ${l.width}x${l.height}`
           : `Shape ${l.type} ${l.width}x${l.height} color ${(l as any).color}`;
+    const gemini = await import('../services/geminiService');
     const name = await gemini.generateLayerName(desc);
     state.updateLayer(id, { name });
   }
@@ -185,6 +185,7 @@ const altTextForImages: ToolHandler<z.infer<typeof altTextSchema>> = async () =>
     if (!l || l.type !== 'image') {
       continue;
     }
+    const gemini = await import('../services/geminiService');
     const altText = await gemini.generateAltText(l.src);
     state.updateLayer(id, { altText });
   }
@@ -205,6 +206,7 @@ const backgroundTool: ToolHandler<z.infer<typeof backgroundSchema>> = async ({ p
   if (!artboard) {
     return;
   }
+  const gemini = await import('../services/geminiService');
   const dataUrl = await gemini.generateBackground(prompt, artboard.width || 1080, artboard.height || 1080, quality);
   // Create explicit layer so we can reorder to back
   const id = generateLayerId('image');
@@ -241,6 +243,7 @@ const textToVectorTool: ToolHandler<z.infer<typeof textToVectorSchema>> = async 
   }
   // Step 1: generate an icon-like image
   const iconPrompt = `${prompt}. Minimal flat icon, high contrast, single subject, no text, centered, plain background.`;
+  const gemini = await import('../services/geminiService');
   const dataUrl = await gemini.generateImage(iconPrompt, 'square', quality);
   // Step 2: vectorize
   const svg = await vectorizerService.traceImage(dataUrl, { numberofcolors: 4, simplify: 0.8, qtres: 0.5, ltres: 0.5 });

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
 import { log } from '../../utils/log';
+import { useDialogA11y } from './ModalWrapper';
 
 interface MockupModalProps {
   designImage: string;
@@ -156,24 +158,16 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
     setSurfaceDepth(current.overlayStyle.opacity || 0.8);
   }, [activeMockup, current.overlayStyle.opacity]);
 
-  useEffect(() => {
-    setIsMounted(true);
-    if (containerRef.current) {
-      containerRef.current.focus();
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
   const handleClose = () => {
     setIsMounted(false);
     setTimeout(onClose, 300);
   };
+
+  useDialogA11y(true, handleClose, containerRef);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const envFilters = {
     studio: 'brightness(1) contrast(1)',
@@ -295,12 +289,17 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
     e.currentTarget.releasePointerCapture(e.pointerId);
   };
 
-  return (
+  const modalContent = (
     <div
       className={`fixed inset-0 z-modal flex items-center justify-center bg-black/80 transition-all duration-300 ${isMounted ? 'backdrop-blur-sm opacity-100' : 'backdrop-blur-none opacity-0'}`}
       onMouseDown={handleClose}
     >
       <div
+        ref={containerRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mockup Studio Pro"
         className={`bg-[#1a1a1c] border border-white/10 rounded-2xl shadow-[0_0_100px_rgba(0,0,0,0.5)] ${isFullscreen ? 'w-full h-full rounded-none' : 'w-[1100px] max-w-[calc(100vw-2rem)] h-[800px] max-h-[calc(100dvh-2rem)]'} flex flex-col overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${isMounted ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-4'}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -661,4 +660,6 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

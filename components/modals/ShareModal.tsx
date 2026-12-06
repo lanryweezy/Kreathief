@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icons } from '../../constants';
+import { useDialogA11y } from './ModalWrapper';
 import { useStore } from '../../store/useStore';
 import { getErrorDetails } from '../../utils/errorMessages';
 import { log } from '../../utils/log';
@@ -32,20 +34,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteSent, setInviteSent] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
-
-  useEffect(() => {
-    modalRef.current?.focus();
-  }, []);
+  useDialogA11y(true, onClose, modalRef);
 
   const handleGenerateLink = async () => {
     const trimmedWebhook = notifyWebhookUrl.trim();
@@ -141,12 +130,13 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
     }
   };
 
-  return (
+  const modalContent = (
     <div
       ref={modalRef}
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
+      aria-label="Share and Client Review"
       className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 outline-none"
       onClick={onClose}
     >
@@ -406,4 +396,6 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

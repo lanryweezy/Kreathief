@@ -246,6 +246,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           targetPlan: resolved.targetPlan || '',
         },
       };
+    } else if (resolved.mode === 'payment') {
+      sessionParams.payment_intent_data = {
+        metadata: {
+          userId: userId,
+          type: resolved.type,
+          targetPlan: '',
+          credits: String(resolved.credits),
+        },
+      };
     }
 
     const session = await stripe.checkout.sessions.create(sessionParams);

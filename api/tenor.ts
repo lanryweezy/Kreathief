@@ -1,7 +1,22 @@
 import { log } from '../utils/log';
-import { cacheHeaders } from '../utils/cacheHeaders';
+import { cacheHeaders, noStoreHeaders } from '../utils/cacheHeaders';
 import { requireAuth } from './_auth';
+import { corsHeaders, getOrigin, handleOptions } from './_cors';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
+
 export const config = { runtime: 'edge' };
+
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const MAX_REQUESTS_PER_WINDOW = 30;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 200;
+
+interface CachedEntry {
+  data: unknown;
+  exp: number;
+}
+
+const cache = new Map<string, CachedEntry>();
 
 async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 25_000): Promise<Response> {
   const c = new AbortController();
@@ -10,110 +25,82 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs =
     const r = await fetch(url, { ...init, signal: c.signal });
     clearTimeout(t);
     return r;
-  } catch (e: any) {
+  } catch (e: unknown) {
     clearTimeout(t);
-    if (e.name === 'AbortError') {
+    if (e instanceof Error && e.name === 'AbortError') {
       throw new Error(`Tenor timeout ${timeoutMs}ms`);
     }
     throw e;
   }
 }
 
-const rlMap = new Map<string, { count: number; reset: number }>();
-const RL_WINDOW = 60 * 60 * 1000,
-  RL_MAX = 200,
-  CLEANUP = 5 * 60 * 1000;
-let lastCleanup = Date.now();
-const cache = new Map<string, { data: any; exp: number }>();
-const CACHE_TTL = 5 * 60 * 1000;
-
-function jsonRes(data: any, o: string, ttl = 300) {
-  return new Response(JSON.stringify(data), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': o, ...cacheHeaders(ttl) },
-  });
+function getCached(key: string): unknown | null {
+  const entry = cache.get(key);
+  if (!entry) {
+    return null;
+  }
+  if (Date.now() >= entry.exp) {
+    cache.delete(key);
+    return null;
+  }
+  return entry.data;
 }
 
-function errRes(msg: string, o: string, s = 500) {
-  return new Response(JSON.stringify({ error: msg }), {
-    status: s,
-    headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': o },
-  });
-}
-
-function checkRate(ip: string, origin: string): Response | null {
+function setCache(key: string, data: unknown): void {
   const now = Date.now();
-  if (now - lastCleanup > CLEANUP) {
-    for (const [k, v] of rlMap.entries()) {
-      if (now > v.reset) {
-        rlMap.delete(k);
-      }
-    }
+  if (cache.size >= MAX_CACHE_ENTRIES) {
     for (const [k, v] of cache.entries()) {
-      if (now > v.exp) {
+      if (now >= v.exp) {
         cache.delete(k);
       }
     }
-    lastCleanup = now;
   }
-  const rl = rlMap.get(ip);
-  if (rl) {
-    if (now > rl.reset) {
-      rlMap.set(ip, { count: 1, reset: now + RL_WINDOW });
-    } else if (rl.count >= RL_MAX) {
-      return errRes('Too many requests', origin, 429);
-    } else {
-      rl.count++;
+  while (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) {
+      break;
     }
-  } else {
-    rlMap.set(ip, { count: 1, reset: now + RL_WINDOW });
+    cache.delete(oldestKey);
   }
-  return null;
-}
-
-function getCached(key: string) {
-  const e = cache.get(key);
-  return e && Date.now() < e.exp ? e.data : null;
-}
-
-function setCache(key: string, data: any) {
-  cache.set(key, { data, exp: Date.now() + CACHE_TTL });
+  cache.set(key, { data, exp: now + CACHE_TTL_MS });
 }
 
 export default async function handler(req: Request) {
-  const origin = process.env.VITE_FRONTEND_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
-  if (!origin) {
-    return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500 });
-  }
+  const origin = getOrigin(req);
+  const responseCors = corsHeaders(origin, 'GET, OPTIONS', 'Content-Type, Authorization');
+
   if (req.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 200,
-      headers: {
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'GET, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      },
-    });
+    return handleOptions(origin, 'GET, OPTIONS', 'Content-Type, Authorization');
   }
 
+  let authUser: { id: string } | null = null;
   try {
-    await requireAuth(req);
+    authUser = await requireAuth(req);
   } catch (error) {
     if (error instanceof Response) {
       return error;
     }
-    return errRes('Internal server error during authentication', origin, 500);
+    return new Response(JSON.stringify({ error: 'Internal server error during authentication' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
+    });
   }
 
-  const ip = req.headers.get('x-forwarded-for') || 'unknown';
-  const blocked = checkRate(ip, origin);
-  if (blocked) {
-    return blocked;
+  const clientIp = getTrustedClientIp(req);
+  const rateLimitKey = `tenor:${authUser?.id || clientIp}`;
+  if (!(await checkRateLimitAsync(rateLimitKey, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
+    return new Response(JSON.stringify({ error: 'Too many requests' }), {
+      status: 429,
+      headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
+    });
   }
 
   const apiKey = process.env.TENOR_API_KEY;
   if (!apiKey) {
-    return errRes('Tenor API key not configured', origin, 503);
+    return new Response(JSON.stringify({ error: 'Tenor API key not configured' }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
+    });
   }
 
   try {
@@ -122,12 +109,15 @@ export default async function handler(req: Request) {
     const BASE = 'https://tenor.googleapis.com/v2';
 
     if (action === 'search') {
-      const q = url.searchParams.get('query') || '',
-        pos = url.searchParams.get('pos') || '';
+      const q = url.searchParams.get('query') || '';
+      const pos = url.searchParams.get('pos') || '';
       const ck = `tenor:s:${q}:${pos}`;
       const cached = getCached(ck);
       if (cached) {
-        return jsonRes(cached, origin);
+        return new Response(JSON.stringify(cached), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', ...responseCors, ...cacheHeaders(300) },
+        });
       }
       const targetUrl = `${BASE}/search?q=${encodeURIComponent(q)}&key=${apiKey}&client_key=kreathief&searchfilter=sticker&media_filter=png,webp,gif,tinywebp,tinygif&limit=24${pos ? `&pos=${encodeURIComponent(pos)}` : ''}`;
       const r = await fetchWithTimeout(targetUrl);
@@ -136,7 +126,10 @@ export default async function handler(req: Request) {
       }
       const d = await r.json();
       setCache(ck, d);
-      return jsonRes(d, origin);
+      return new Response(JSON.stringify(d), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', ...responseCors, ...cacheHeaders(300) },
+      });
     }
 
     if (action === 'trending') {
@@ -144,7 +137,10 @@ export default async function handler(req: Request) {
       const ck = `tenor:t:${pos}`;
       const cached = getCached(ck);
       if (cached) {
-        return jsonRes(cached, origin);
+        return new Response(JSON.stringify(cached), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', ...responseCors, ...cacheHeaders(300) },
+        });
       }
       const targetUrl = `${BASE}/featured?key=${apiKey}&client_key=kreathief&searchfilter=sticker&media_filter=png,webp,gif,tinywebp,tinygif&limit=24${pos ? `&pos=${encodeURIComponent(pos)}` : ''}`;
       const r = await fetchWithTimeout(targetUrl);
@@ -153,12 +149,21 @@ export default async function handler(req: Request) {
       }
       const d = await r.json();
       setCache(ck, d);
-      return jsonRes(d, origin);
+      return new Response(JSON.stringify(d), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', ...responseCors, ...cacheHeaders(300) },
+      });
     }
 
-    return errRes('Invalid action parameter', origin, 400);
-  } catch (error: any) {
+    return new Response(JSON.stringify({ error: 'Invalid action parameter' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
+    });
+  } catch (error: unknown) {
     log.error('[Tenor API] Handler error:', error);
-    return errRes('Failed to fetch stickers', origin, 500);
+    return new Response(JSON.stringify({ error: 'Failed to fetch stickers' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
+    });
   }
 }

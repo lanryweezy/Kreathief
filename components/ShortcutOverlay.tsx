@@ -1,5 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Icons } from '../constants';
+import { useDialogA11y } from './modals/ModalWrapper';
 
 interface ShortcutOverlayProps {
   isOpen: boolean;
@@ -7,18 +9,8 @@ interface ShortcutOverlayProps {
 }
 
 export const ShortcutOverlay: React.FC<ShortcutOverlayProps> = ({ isOpen, onClose }) => {
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(isOpen, onClose, dialogRef);
 
   if (!isOpen) {
     return null;
@@ -86,12 +78,14 @@ export const ShortcutOverlay: React.FC<ShortcutOverlayProps> = ({ isOpen, onClos
     },
   ];
 
-  return (
+  const modalContent = (
     <div
       className="fixed inset-0 z-modal flex items-center justify-center bg-black/60 backdrop-blur-md animate-fade-in p-4"
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Keyboard Shortcuts"
@@ -170,4 +164,6 @@ export const ShortcutOverlay: React.FC<ShortcutOverlayProps> = ({ isOpen, onClos
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body ? createPortal(modalContent, document.body) : modalContent;
 };

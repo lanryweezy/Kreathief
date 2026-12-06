@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "**/*.d.ts",
+    "tests/setup.ts",
+    "tests/unit/sprint/perfSecurityA11yHardening.test.tsx",
+    "tests/unit/sprint/collabAndBillingSecurity.test.ts",
+    "tests/unit/LayersPanelVirtualization.test.tsx",
+    "tests/unit/utils/cacheHeaders.test.ts",
+    "tests/unit/utils/errorMessages.test.ts",
+    "tests/unit/utils/search.test.ts"
+  ],
+  "exclude": ["node_modules", "dist", "build"]
+}

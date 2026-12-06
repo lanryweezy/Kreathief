@@ -1,5 +1,7 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useRef } from 'react';
+import { motion, useScroll, useSpring } from 'framer-motion';
+import { ScrollBoldLine } from './LandingUtils';
+import { SpinningGlobe3D } from './SpinningGlobe3D';
 
 const TESTIMONIALS_ROW_1 = [
   {
@@ -56,23 +58,36 @@ const TESTIMONIALS_ROW_2 = [
 ];
 
 export const Testimonials: React.FC = () => {
+  const headingRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: headingRef,
+    offset: ['start 85%', 'center 42%'],
+  });
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 140,
+    damping: 24,
+    restDelta: 0.001,
+  });
+
   return (
     <section className="py-36 relative bg-surface-dark-0 overflow-hidden">
       <div className="absolute inset-0 bg-dot-pattern opacity-[0.08] pointer-events-none" />
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[600px] bg-neutral-600/10 blur-[180px] rounded-full pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-6 relative z-10 text-center mb-20">
-        <motion.h2
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-5xl sm:text-6xl md:text-8xl font-black tracking-tighter text-white mb-6"
-        >
-          Loved by innovators <br />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-neutral-300 to-neutral-500">
-            across the globe.
-          </span>
-        </motion.h2>
+      <div
+        ref={headingRef}
+        className="max-w-7xl mx-auto px-6 relative z-10 text-center mb-20 flex flex-col items-center"
+      >
+        <h2 className="text-5xl sm:text-6xl md:text-8xl mb-6 tracking-tighter text-balance leading-[0.94]">
+          <ScrollBoldLine text="Loved by designers" progress={smoothProgress} start={0} end={0.5} />
+          <ScrollBoldLine
+            text="across the globe."
+            progress={smoothProgress}
+            start={0.4}
+            end={1}
+            trailing={<SpinningGlobe3D />}
+          />
+        </h2>
 
         <motion.p
           initial={{ opacity: 0, y: 20 }}

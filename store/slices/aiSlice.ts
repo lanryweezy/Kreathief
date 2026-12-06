@@ -18,17 +18,11 @@ import {
 } from '../../types';
 import { CURATED_STYLE_PRESETS, presetToStyleReference } from '../../config/stylePresets';
 import type { VectorizeOptions } from '../../services/vectorizerService';
-import { aiModelsService } from '../../services/aiModelsService';
 import { safeParseJSON } from '../../utils/errorHandling';
-import { SchemaType } from '@google/generative-ai';
-import { removeBackground } from '../../utils/imageProcessor';
-import * as geminiService from '../../services/geminiService';
+import type { SchemaType } from '@google/generative-ai';
 import { v4 as uuidv4 } from 'uuid';
 import { DEFAULT_CORNER_RADIUS } from '../../constants';
-import { VectorUtils } from '../../utils/vectorUtils';
 import { getErrorDetails, getAIErrorMessage } from '../../utils/errorMessages';
-import { generateImageWithModel, composeGenerationPrompt } from '../../services/imageGenService';
-import { STARTER_TEMPLATES } from '../../data/templates';
 import { DEFAULT_IMAGE_MODEL } from '../../config/imageModels';
 
 export interface AISlice {
@@ -100,7 +94,7 @@ export interface AISlice {
 
   // Vector editing operations
   handleBooleanOperation: (operation: 'union' | 'subtract' | 'intersect' | 'exclude') => void;
-  handleJoinPaths: () => void;
+  handleJoinPaths: () => Promise<void> | void;
 }
 
 export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, get) => ({
@@ -183,6 +177,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ styleReference: reference });
 
     try {
+      const geminiService = await import('../../services/geminiService');
       const extracted = await geminiService.analyzeReferenceImage(image);
       // Guard against a newer reference having replaced this one mid-flight.
       if (get().styleReference?.id !== reference.id) {
@@ -231,6 +226,8 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       const activeBrandKit = useBrandInPrompts
         ? get().brandKits?.find((bk) => bk.id === get().activeBrandKitId)
         : undefined;
+
+      const { generateImageWithModel, composeGenerationPrompt } = await import('../../services/imageGenService');
 
       const fullPrompt = composeGenerationPrompt({
         prompt,
@@ -331,6 +328,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ isGenerating: true });
     updateLayer(id, { isProcessing: true });
     try {
+      const { aiModelsService } = await import('../../services/aiModelsService');
       // Primary: Recraft Vectorize (image-to-SVG)
       let svgMarkup: string | undefined;
       if (aiModelsService.isConfigured() && layer.src) {
@@ -453,6 +451,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ isGenerating: true });
     updateLayer(id, { isProcessing: true });
     try {
+      const { aiModelsService } = await import('../../services/aiModelsService');
       const layerUrls = await aiModelsService.decomposeImageIntoLayers(layer.src, numLayers);
       if (layerUrls && layerUrls.length > 0) {
         saveToHistory();
@@ -496,6 +495,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ isGenerating: true });
     updateLayer(id, { isProcessing: true });
     try {
+      const { aiModelsService } = await import('../../services/aiModelsService');
       let newSrc: string | undefined;
 
       // Primary: FLUX.2 [pro] Edit
@@ -509,6 +509,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
 
       // Fallback: Gemini
       if (!newSrc) {
+        const geminiService = await import('../../services/geminiService');
         newSrc = await geminiService.editImage(layer.src, prompt);
       }
 
@@ -571,6 +572,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ isGenerating: true });
     updateLayer(id, { isProcessing: true });
     try {
+      const { aiModelsService } = await import('../../services/aiModelsService');
       let paddedDataUrl: string | undefined;
       let maskDataUrl: string | undefined;
 
@@ -644,6 +646,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       }
 
       if (!newSrc) {
+        const geminiService = await import('../../services/geminiService');
         newSrc = await geminiService.expandImage(layer.src);
       }
 
@@ -693,6 +696,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ isGenerating: true, isRemovingBg: true });
     updateLayer(id, { isProcessing: true });
     try {
+      const { aiModelsService } = await import('../../services/aiModelsService');
       let result: string | undefined;
       if (typeof aiModelsService?.isConfigured === 'function' && aiModelsService.isConfigured()) {
         try {
@@ -702,6 +706,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
         }
       }
       if (!result) {
+        const { removeBackground } = await import('../../utils/imageProcessor');
         result = await removeBackground(layer.src);
       }
       saveToHistory();
@@ -732,6 +737,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ isGenerating: true });
     updateLayer(id, { isProcessing: true });
     try {
+      const { aiModelsService } = await import('../../services/aiModelsService');
       let cutoutSrc: string | undefined;
 
       if (typeof aiModelsService?.isConfigured === 'function' && aiModelsService.isConfigured()) {
@@ -777,6 +783,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
         try {
           cutoutSrc = await aiModelsService.removeBackgroundBria(layer.src);
         } catch {
+          const { removeBackground } = await import('../../utils/imageProcessor');
           cutoutSrc = await removeBackground(layer.src);
         }
       }
@@ -818,6 +825,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ isGenerating: true });
     updateLayer(id, { isProcessing: true });
     try {
+      const geminiService = await import('../../services/geminiService');
       const newSrc = await geminiService.enhanceImage(layer.src);
       saveToHistory();
       updateLayer(id, { src: newSrc, isProcessing: false });
@@ -841,6 +849,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ isGenerating: true });
     updateLayer(id, { isProcessing: true });
     try {
+      const { aiModelsService } = await import('../../services/aiModelsService');
       let newSrc: string | undefined;
 
       // Primary: High-End Fal.ai Super Resolution Upscaler
@@ -855,6 +864,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       // Fallback 1: Gemini
       if (!newSrc) {
         try {
+          const geminiService = await import('../../services/geminiService');
           newSrc = await geminiService.upscaleImage(layer.src);
         } catch (gemErr) {
           log.warn('Gemini upscale failed, using local 2x high-quality canvas upscale', { error: gemErr });
@@ -950,6 +960,7 @@ If the instruction involves "African Context", "Nigerian Context", or "Localized
 Return ONLY the rewritten text, with no markdown formatting or quotes. Keep it concise enough to fit in a standard design layout.`;
 
       const fullInstruction = `System: ${systemPrompt}\n\nInstruction: ${instruction}`;
+      const geminiService = await import('../../services/geminiService');
       const response = await geminiService.generateText(currentText, fullInstruction);
 
       updateLayer(id, { text: response.trim() });
@@ -983,6 +994,7 @@ Choose ONLY ONE from this curated list of premium Google Fonts:
 Return ONLY the exact font name. Nothing else.`;
 
       const fullInstruction = `${systemPrompt}\n\nInstruction: Suggest a font for this text`;
+      const geminiService = await import('../../services/geminiService');
       const suggestedFont = await geminiService.generateText(currentText, fullInstruction);
       const cleanFont = suggestedFont.replace(/["']/g, '').trim();
 
@@ -1081,6 +1093,7 @@ Return ONLY the exact font name. Nothing else.`;
 
     set({ isGenerating: true });
     try {
+      const geminiService = await import('../../services/geminiService');
       const suggestions = await geminiService.generateAutoLayoutSuggestions(
         artboard.layers,
         artboard.width,
@@ -1108,6 +1121,7 @@ Return ONLY the exact font name. Nothing else.`;
 
     set({ isGenerating: true });
     try {
+      const geminiService = await import('../../services/geminiService');
       const theme = await geminiService.extractStyleFromImage(base64Image);
       if (theme) {
         saveToHistory();
@@ -1206,6 +1220,7 @@ Return ONLY the exact font name. Nothing else.`;
       // We will ask Gemini to generate an abstract liquid chrome texture pattern
       const prompt =
         'Seamless abstract 3D liquid chrome iridescent metallic texture pattern, shiny reflections, high quality, 4k';
+      const geminiService = await import('../../services/geminiService');
       const resultUrl = await geminiService.generateImage(prompt, '1:1', 'hd');
       if (resultUrl) {
         updateLayer(layerId, { textTextureUrl: resultUrl });
@@ -1248,17 +1263,18 @@ Return ONLY the exact font name. Nothing else.`;
       const prompt = `You are an expert UI designer. Rename these layers to be extremely logical, concise, and semantic (like Figma). 
 Layers: ${JSON.stringify(layerSummaries)}`;
 
+      const geminiService = await import('../../services/geminiService');
       const data = await geminiService.callBackendGeminiAPI({
         modelName: 'gemini-2.5-flash',
         generationConfig: {
           responseMimeType: 'application/json',
           responseSchema: {
-            type: SchemaType.ARRAY,
+            type: 'ARRAY' as SchemaType,
             items: {
-              type: SchemaType.OBJECT,
+              type: 'OBJECT' as SchemaType,
               properties: {
-                id: { type: SchemaType.STRING },
-                name: { type: SchemaType.STRING },
+                id: { type: 'STRING' as SchemaType },
+                name: { type: 'STRING' as SchemaType },
               },
               required: ['id', 'name'],
             },
@@ -1304,7 +1320,18 @@ Layers: ${JSON.stringify(layerSummaries)}`;
     set({ canvasSize: size });
   },
   handleApplyTemplate: (template) => {
-    const resolved = typeof template === 'string' ? STARTER_TEMPLATES.find((t) => t.id === template) : template;
+    if (typeof template === 'string') {
+      void import('../../data/templates').then(({ STARTER_TEMPLATES }) => {
+        const found = STARTER_TEMPLATES.find((t) => t.id === template);
+        if (found) {
+          get().handleApplyTemplate(found);
+        } else {
+          log.warn('[AI Slice] Template not found:', template);
+        }
+      });
+      return;
+    }
+    const resolved = template;
     if (!resolved?.state) {
       log.warn('[AI Slice] Template not found or missing state:', template);
       return;
@@ -1397,13 +1424,15 @@ Layers: ${JSON.stringify(layerSummaries)}`;
     operands.forEach((l) => deleteLayer(l!.id));
   },
 
-  handleJoinPaths: () => {
+  handleJoinPaths: async () => {
     const { artboards, activeArtboardId, selectedLayerIds, updateLayer, deleteLayer, saveToHistory, addToast } = get();
     const artboard = artboards.find((a: any) => a.id === activeArtboardId);
     if (!artboard || selectedLayerIds.length < 2) {
       addToast?.('Select at least two path layers.', 'warning');
       return;
     }
+
+    const { VectorUtils } = await import('../../utils/vectorUtils');
 
     // ⚡ Bolt: Use a Map for O(N) lookup instead of nested O(N*M) .find() calls
     const layerMap = new Map(artboard.layers.map((l: any) => [l.id, l]));

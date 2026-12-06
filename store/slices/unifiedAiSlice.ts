@@ -14,30 +14,31 @@ import type { CreativeBriefMemory, ClarificationResult, DesignBrief } from '../.
 import type { ChatMessage, LockedProductReference, SpatialPin } from '../../types';
 import { NavTab } from '../../types';
 import { enforceLockedProductReferenceOnLayers } from '../../services/productReferenceLock';
+import type {
+  BrandRemixedVariantDraft,
+  KreathiefSceneGraphAST,
+  ReferenceFacets,
+  RemixFacetControls,
+  ReverseEngineeringPromptSpec,
+} from '../../services/designReverseEngine';
 import {
-  DEFAULT_REMIX_FACET_CONTROLS,
   decompileArtboardToHierarchicalAST,
   generateReverseEngineeredPrompt,
   extractEditableASTFromFlatImage,
   extractReferenceFacets,
   buildSpeculativeLayoutSkeleton,
   synthesizeBrandRemixedVariantsFromAST,
-  type BrandRemixedVariantDraft,
-  type KreathiefSceneGraphAST,
-  type ReferenceFacets,
-  type RemixFacetControls,
-  type ReverseEngineeringPromptSpec,
 } from '../../services/designReverseEngine';
 import { multiplyHeroToOmnichannelCampaign, type CampaignMultiplierResult } from '../../services/omnichannelMultiplier';
 import { detectUserSkillProfile } from '../../services/skillLevelDetector';
-import {
-  applyBrandKitToExplodedLayers,
-  applyKineticPosterChoreography,
-  explodeImageToEditableLayers,
-  localizeExtractedTextLayers,
-  type HybridExplodeResult,
-  type LayerExplodeMode,
-} from '../../services/hybridLayerExploder';
+import type { HybridExplodeResult, LayerExplodeMode } from '../../services/hybridLayerExploder';
+
+const DEFAULT_REMIX_FACET_CONTROLS_LITERAL: RemixFacetControls = {
+  layoutFidelity: 85,
+  colorMatch: 'brand',
+  typographyMood: 'brand',
+  surfaceFX: 'flat',
+};
 import {
   ART_DIRECTION_RATIO_OPTIONS,
   buildArtDirectionA2UISurface,
@@ -402,7 +403,7 @@ export function createUnifiedAISlice(
     activeA2UISurfaces: [],
     creativeBriefMemory: null,
     lastRoutingDecision: null,
-    remixFacetControls: { ...DEFAULT_REMIX_FACET_CONTROLS },
+    remixFacetControls: { ...DEFAULT_REMIX_FACET_CONTROLS_LITERAL },
     smartGrammarLock: true,
     detectedSkillMode: 'beginner',
     lastReferenceFacets: null,
@@ -739,6 +740,7 @@ export function createUnifiedAISlice(
             (l: any) => shapeIdSet.has(l.id) && (l.type === 'rectangle' || l.type === 'circle' || l.type === 'pill')
           ) as any[];
 
+          const { localizeExtractedTextLayers } = await import('../../services/hybridLayerExploder');
           const localized = await localizeExtractedTextLayers(targetTexts, targetShapes, targetLanguage);
           const byId = new Map(localized.map((tl) => [tl.id, tl]));
           const nextCopyMap: Record<string, string> = {
@@ -788,6 +790,7 @@ export function createUnifiedAISlice(
             )
             .map((l: any) => ({ ...l }));
 
+          const { applyBrandKitToExplodedLayers } = await import('../../services/hybridLayerExploder');
           applyBrandKitToExplodedLayers(clonedShapes, clonedTexts, brandKit);
           const byId = new Map<string, any>([
             ...clonedTexts.map((t: any) => [t.id, t] as const),
@@ -838,6 +841,7 @@ export function createUnifiedAISlice(
             (l: any) => l.type === 'rectangle' || l.type === 'circle' || l.type === 'pill'
           );
           const textLayers = clonedLayers.filter((l: any) => l.type === 'text');
+          const { applyKineticPosterChoreography } = await import('../../services/hybridLayerExploder');
           applyKineticPosterChoreography(bgLayer, objLayers, shapeLayers, textLayers);
           const animatedBoard = { ...activeBoard, layers: clonedLayers };
           set((cur: any) => ({
@@ -1180,6 +1184,7 @@ export function createUnifiedAISlice(
         ? (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0]
         : null;
 
+      const { explodeImageToEditableLayers } = await import('../../services/hybridLayerExploder');
       const result = await explodeImageToEditableLayers(targetLayer as any, {
         mode,
         numLayers,

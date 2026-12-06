@@ -4,7 +4,7 @@ import { corsHeaders, getOrigin } from './_cors.js';
 import { checkAndDeductCredits, getFalCreditCost, refundCredits } from './_credits.js';
 import { fetchWithTimeout } from './_fetch.js';
 import { registerJobOwnership, verifyJobOwnership } from './_jobOwnership.js';
-import { checkRateLimitAsync } from './_rateLimit.js';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit.js';
 
 export const config = {
   runtime: 'nodejs',
@@ -45,8 +45,7 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const forwardedFor = req.headers?.['x-forwarded-for'];
-  const clientIp = (Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor) || 'unknown';
+  const clientIp = getTrustedClientIp(req);
   const rateLimitKey = `fal:${authUser?.id || clientIp}`;
   if (!(await checkRateLimitAsync(rateLimitKey, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
     return res.status(429).json({ error: 'Too many requests' });

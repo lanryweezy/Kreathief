@@ -2,7 +2,7 @@ import { log } from '../utils/log';
 import { cacheHeaders, noStoreHeaders } from '../utils/cacheHeaders';
 import { requireAuth } from './_auth';
 import { fetchWithTimeout } from './_fetch';
-import { checkRateLimitAsync } from './_rateLimit';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
 
 export const config = {
   runtime: 'edge',
@@ -40,7 +40,7 @@ export default async function handler(req: Request) {
     });
   }
 
-  const clientIp = req.headers.get('x-forwarded-for') || 'unknown';
+  const clientIp = getTrustedClientIp(req);
   if (!(await checkRateLimitAsync(`unsplash:${clientIp}`, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
     return new Response(JSON.stringify({ error: 'Too many requests' }), {
       status: 429,

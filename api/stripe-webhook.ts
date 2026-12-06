@@ -426,26 +426,96 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         break;
       }
       case 'charge.refunded': {
-        const charge = event.data.object as Stripe.Charge;
+        const charge = event.data.object as Stripe.Charge & { invoice?: string | { id?: string } | null };
         const stripeCustomerId = typeof charge.customer === 'string' ? charge.customer : charge.customer?.id;
-        if (charge.refunded === true && stripeCustomerId) {
-          const { error: refundErr } = await supabase
-            .from('user_subscriptions')
-            .update({ plan_id: 'free', plan: 'free', status: 'canceled' })
-            .eq('stripe_customer_id', stripeCustomerId);
-          if (refundErr) {
-            console.error('Stripe charge.refunded update failed:', refundErr);
+        const meta = (charge.metadata || {}) as Record<string, string | undefined>;
+        const metaType = (meta.type || '').toLowerCase();
+        const metaPlan = (meta.plan || '').toLowerCase();
+        const hasInvoice = Boolean(charge.invoice);
+        const isCreditPackRefund =
+          !hasInvoice &&
+          (metaType === 'credit_pack' ||
+            (Number(meta.credits) > 0 && metaPlan !== 'pro' && metaPlan !== 'team' && metaPlan !== 'enterprise'));
+
+        if (charge.refunded === true && (stripeCustomerId || meta.userId)) {
+          if (isCreditPackRefund) {
+            const packCredits =
+              Number(meta.credits) > 0 ? Number(meta.credits) : STRIPE_FULFILLMENT_TIERS.credit_pack.credits;
+            const clawbackCredits =
+              typeof charge.amount === 'number' && charge.amount > 0 && typeof charge.amount_refunded === 'number'
+                ? Math.min(packCredits, Math.round((packCredits * charge.amount_refunded) / charge.amount))
+                : packCredits;
+
+            let targetUserId = meta.userId || null;
+            let currentBalance = 0;
+            const subTable = supabase.from('user_subscriptions') as any;
+            if (typeof subTable?.select === 'function') {
+              const lookup = targetUserId
+                ? await subTable.select('user_id, ai_credits_balance').eq('user_id', targetUserId).maybeSingle?.()
+                : stripeCustomerId
+                  ? await subTable
+                      .select('user_id, ai_credits_balance')
+                      .eq('stripe_customer_id', stripeCustomerId)
+                      .maybeSingle?.()
+                  : null;
+              if (lookup?.data) {
+                targetUserId = targetUserId || lookup.data.user_id || null;
+                currentBalance = Number(lookup.data.ai_credits_balance || 0);
+              }
+            }
+
+            let refundErr: { message?: string } | null = null;
+            if (targetUserId) {
+              const nextBalance = Math.max(0, currentBalance - clawbackCredits);
+              const { error } = await supabase
+                .from('user_subscriptions')
+                .update({ ai_credits_balance: nextBalance })
+                .eq('user_id', targetUserId);
+              refundErr = error;
+            }
+            if (refundErr) {
+              console.error('Stripe credit-pack refund credit clawback failed:', refundErr);
+            }
+            await recordWebhookAudit(supabase, {
+              provider: 'stripe',
+              eventId: event.id,
+              eventType: event.type,
+              referenceId: charge.id,
+              userId: targetUserId,
+              credits: -clawbackCredits,
+              status: refundErr ? 'failed' : 'received',
+              errorMessage: refundErr?.message || null,
+              payload: {
+                stripeCustomerId,
+                chargeId: charge.id,
+                amountRefunded: charge.amount_refunded,
+                refundType: 'credit_pack',
+              },
+            });
+          } else if (stripeCustomerId) {
+            const { error: refundErr } = await supabase
+              .from('user_subscriptions')
+              .update({ plan_id: 'free', plan: 'free', status: 'canceled' })
+              .eq('stripe_customer_id', stripeCustomerId);
+            if (refundErr) {
+              console.error('Stripe charge.refunded update failed:', refundErr);
+            }
+            await syncProfilePlan(supabase, { stripeCustomerId }, 'free');
+            await recordWebhookAudit(supabase, {
+              provider: 'stripe',
+              eventId: event.id,
+              eventType: event.type,
+              referenceId: charge.id,
+              status: refundErr ? 'failed' : 'received',
+              errorMessage: refundErr?.message || null,
+              payload: {
+                stripeCustomerId,
+                chargeId: charge.id,
+                amountRefunded: charge.amount_refunded,
+                refundType: 'subscription',
+              },
+            });
           }
-          await syncProfilePlan(supabase, { stripeCustomerId }, 'free');
-          await recordWebhookAudit(supabase, {
-            provider: 'stripe',
-            eventId: event.id,
-            eventType: event.type,
-            referenceId: charge.id,
-            status: refundErr ? 'failed' : 'received',
-            errorMessage: refundErr?.message || null,
-            payload: { stripeCustomerId, chargeId: charge.id, amountRefunded: charge.amount_refunded },
-          });
         }
         break;
       }
@@ -453,9 +523,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         console.log(`Unhandled event type ${event.type}`);
     }
 
-    res.json({ received: true });
+    return res.json({ received: true });
   } catch (err: any) {
     console.error('Webhook handler failed:', err);
-    res.status(500).json({ error: 'Webhook handler failed' });
+    return res.status(500).json({ error: 'Webhook handler failed' });
   }
 }

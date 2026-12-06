@@ -174,15 +174,33 @@ export default defineConfig(({ mode }) => {
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
-          maximumFileSizeToCacheInBytes: 5000000,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
-          // Multi-megabyte marketing/sample imagery, WASM ML runtimes, and font collections must NOT be forced into the
-          // install-time precache. App shell precaches, assets are runtime-cached on first use.
+          maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
+          // Precache lean app shell, manifest icons, and studio WOFF2 fonts/CSS so offline canvas works reliably
+          // without forcing 8 MB of lazy chunks, workers, or marketing screenshots into install-time precache.
+          globPatterns: [
+            'index.html',
+            'offline.html',
+            'manifest.webmanifest',
+            'logo.svg',
+            'apple-touch-icon.png',
+            'pwa-192x192.png',
+            'pwa-512x512.png',
+            'styles/fonts.css',
+            'fonts/*.woff2',
+            'assets/index-*.css',
+            'assets/index-*.js',
+            'assets/app-shell-*.js',
+            'assets/vendor-react-*.js',
+          ],
           globIgnores: [
+            '**/qa-guide.html',
+            '**/og-image.png',
+            '**/*.worker-*.js',
+            '**/lamaWorker-*.js',
+            '**/*.ttf',
             '**/downloads_graphics/**',
             '**/images/**',
-            '**/styles/**',
-            '**/fonts/**',
+            '**/styles/*.{jpg,jpeg,png,webp,avif,svg}',
             '**/temp_fonts/**',
             '**/icc/**',
             '**/*.icc',
@@ -192,6 +210,22 @@ export default defineConfig(({ mode }) => {
           navigateFallback: 'index.html',
           navigateFallbackDenylist: [/^\/api/],
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/.*\.(?:js|css)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'hashed-assets-cache',
+                expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              },
+            },
+            {
+              urlPattern: /\/(?:fonts\/.*\.woff2|styles\/fonts\.css)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'studio-fonts-cache',
+                expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              },
+            },
             {
               urlPattern: /\.(?:png|jpg|jpeg|webp|avif|svg)$/i,
               handler: 'StaleWhileRevalidate',
@@ -230,37 +264,81 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (id.includes('node_modules')) {
+            const normalizedId = id.replace(/\\/g, '/');
+            if (normalizedId.includes('commonjsHelpers')) {
+              return 'vendor-react';
+            }
+            if (
+              normalizedId.includes('preload-helper') ||
+              normalizedId.includes('/components/ErrorBoundary') ||
+              normalizedId.includes('/services/logger') ||
+              normalizedId.includes('/utils/log') ||
+              normalizedId.includes('/utils/errorMessages')
+            ) {
+              return 'app-shell';
+            }
+            if (normalizedId.includes('/node_modules/')) {
+              if (normalizedId.includes('/node_modules/@sentry/')) {
+                return 'vendor-sentry';
+              }
               if (
-                id.includes('react-router') ||
-                id.includes('react-dom') ||
-                id.includes('/react/') ||
-                id.includes('zustand') ||
-                id.includes('framer-motion')
+                normalizedId.includes('/node_modules/react-router') ||
+                normalizedId.includes('/node_modules/react-dom/') ||
+                normalizedId.includes('/node_modules/react/') ||
+                normalizedId.includes('/node_modules/scheduler/') ||
+                normalizedId.includes('/node_modules/zustand/') ||
+                normalizedId.includes('/node_modules/framer-motion/') ||
+                normalizedId.includes('/node_modules/motion-dom/') ||
+                normalizedId.includes('/node_modules/motion-utils/')
               ) {
                 return 'vendor-react';
               }
-              if (id.includes('lucide-react')) {
+              if (normalizedId.includes('/node_modules/lucide-react/')) {
                 return 'vendor-icons';
               }
-              if (id.includes('@google/generative-ai')) {
+              if (normalizedId.includes('/node_modules/@google/generative-ai/')) {
                 return 'vendor-ai';
               }
-              if (id.includes('paper') || id.includes('imagetracerjs')) {
+              if (
+                normalizedId.includes('/node_modules/paper/') ||
+                normalizedId.includes('/node_modules/imagetracerjs/')
+              ) {
                 return 'vendor-vector';
               }
-              if (id.includes('jszip')) {
+              if (normalizedId.includes('/node_modules/jszip/')) {
                 return 'vendor-zip';
               }
-              if (id.includes('@sentry/react')) {
-                return 'vendor-sentry';
-              }
-              if (id.includes('@supabase/supabase-js')) {
+              if (normalizedId.includes('/node_modules/@supabase/')) {
                 return 'vendor-supabase';
               }
-              if (id.includes('opentype.js')) {
+              if (normalizedId.includes('/node_modules/opentype.js/')) {
                 return 'vendor-font';
               }
+              if (normalizedId.includes('/node_modules/pdfjs-dist/')) {
+                return 'vendor-pdfjs';
+              }
+              return undefined;
+            }
+            if (
+              normalizedId.includes('/components/Toast') ||
+              normalizedId.includes('/components/Button') ||
+              normalizedId.includes('/components/ui/OfflineSyncBanner') ||
+              normalizedId.includes('/components/ui/PwaInstallBanner') ||
+              normalizedId.includes('/store/useStore') ||
+              normalizedId.includes('/store/slices/') ||
+              normalizedId.includes('/types') ||
+              normalizedId.includes('/config/') ||
+              normalizedId.includes('/lib/supabase/') ||
+              normalizedId.includes('/services/authService') ||
+              normalizedId.includes('/services/storageService') ||
+              normalizedId.includes('/services/profileService') ||
+              normalizedId.includes('/services/analyticsService') ||
+              normalizedId.includes('/services/aiModelRegistry') ||
+              normalizedId.includes('/utils/errorHandling') ||
+              normalizedId.includes('/utils/search') ||
+              normalizedId.includes('/utils/creditSync')
+            ) {
+              return 'chunk-studio-core';
             }
             if (id.includes('/data/templates') || id.includes('/data/flagshipTemplates')) {
               return 'chunk-templates-data';
