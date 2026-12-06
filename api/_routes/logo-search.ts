@@ -1,11 +1,7 @@
-import { log } from '../utils/log';
-import { requireAuth } from './_auth';
-import { fetchWithTimeout } from './_fetch';
-import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
-
-export const config = {
-  runtime: 'edge',
-};
+import { log } from '../../utils/log';
+import { requireAuth } from '../_auth';
+import { fetchWithTimeout } from '../_fetch';
+import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
 
 export default async function handler(req: Request) {
   const origin =

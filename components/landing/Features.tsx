@@ -6,36 +6,36 @@ import { OptimizedPicture } from '../ui/OptimizedPicture';
 import { LazyAutoPlayVideo } from '../ui/LazyAutoPlayVideo';
 
 const KREATHIEF_SHOWCASE_FONTS: Array<{ family: string; color: string }> = [
-  { family: 'Kreathief001', color: '#e6ff00' },
-  { family: 'Kreathief002', color: '#a855f7' },
-  { family: 'Kreathief003', color: '#06b6d4' },
-  { family: 'Kreathief004', color: '#ec4899' },
-  { family: 'Kreathief005', color: '#10b981' },
-  { family: 'Kreathief006', color: '#f97316' },
-  { family: 'Kreathief007', color: '#3b82f6' },
-  { family: 'Kreathief009', color: '#f43f5e' },
-  { family: 'Kreathief010', color: '#eab308' },
-  { family: 'Kreathief014', color: '#c084fc' },
-  { family: 'Kreathief015', color: '#22d3ee' },
-  { family: 'Kreathief016', color: '#fb7185' },
-  { family: 'Kreathief017', color: '#34d399' },
-  { family: 'Kreathief018', color: '#fbbf24' },
-  { family: 'Kreathief019', color: '#818cf8' },
-  { family: 'Kreathief020', color: '#f472b6' },
-  { family: 'Kreathief021', color: '#38bdf8' },
-  { family: 'Kreathief022', color: '#a3e635' },
-  { family: 'Kreathief023', color: '#fb923c' },
-  { family: 'Kreathief024', color: '#e879f9' },
-  { family: 'Kreathief025', color: '#2dd4bf' },
-  { family: 'Kreathief026', color: '#facc15' },
-  { family: 'Kreathief027', color: '#c084fc' },
-  { family: 'Kreathief028', color: '#22d3ee' },
-  { family: 'Kreathief029', color: '#fb7185' },
-  { family: 'Kreathief030', color: '#34d399' },
-  { family: 'Kreathief031', color: '#fbbf24' },
-  { family: 'Kreathief032', color: '#818cf8' },
-  { family: 'Kreathief033', color: '#f472b6' },
-  { family: 'Kreathief034', color: '#e6ff00' },
+  { family: 'Kreathief001', color: '#ffffff' },
+  { family: 'Kreathief002', color: '#e4e4e7' },
+  { family: 'Kreathief003', color: '#d4d4d8' },
+  { family: 'Kreathief004', color: '#f4f4f5' },
+  { family: 'Kreathief005', color: '#ffffff' },
+  { family: 'Kreathief006', color: '#d4d4d8' },
+  { family: 'Kreathief007', color: '#e4e4e7' },
+  { family: 'Kreathief009', color: '#f4f4f5' },
+  { family: 'Kreathief010', color: '#ffffff' },
+  { family: 'Kreathief014', color: '#e4e4e7' },
+  { family: 'Kreathief015', color: '#d4d4d8' },
+  { family: 'Kreathief016', color: '#f4f4f5' },
+  { family: 'Kreathief017', color: '#ffffff' },
+  { family: 'Kreathief018', color: '#e4e4e7' },
+  { family: 'Kreathief019', color: '#d4d4d8' },
+  { family: 'Kreathief020', color: '#f4f4f5' },
+  { family: 'Kreathief021', color: '#ffffff' },
+  { family: 'Kreathief022', color: '#e4e4e7' },
+  { family: 'Kreathief023', color: '#d4d4d8' },
+  { family: 'Kreathief024', color: '#f4f4f5' },
+  { family: 'Kreathief025', color: '#ffffff' },
+  { family: 'Kreathief026', color: '#e4e4e7' },
+  { family: 'Kreathief027', color: '#d4d4d8' },
+  { family: 'Kreathief028', color: '#f4f4f5' },
+  { family: 'Kreathief029', color: '#ffffff' },
+  { family: 'Kreathief030', color: '#e4e4e7' },
+  { family: 'Kreathief031', color: '#d4d4d8' },
+  { family: 'Kreathief032', color: '#f4f4f5' },
+  { family: 'Kreathief033', color: '#ffffff' },
+  { family: 'Kreathief034', color: '#e4e4e7' },
 ];
 
 interface StudioAsset {
@@ -812,8 +812,8 @@ export const Features: React.FC = () => {
         {/* CATEGORY 1: GENERATIVE AI SUITE */}
         <div className="mb-32">
           <div className="flex items-center gap-3 mb-10">
-            <span className="w-2.5 h-2.5 rounded-full bg-neutral-500 shadow-[0_0_12px_rgba(168,85,247,0.8)]" />
-            <span className="text-xs font-mono uppercase tracking-[0.25em] text-neutral-400 font-bold">
+            <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.45)]" />
+            <span className="text-xs font-mono uppercase tracking-[0.25em] text-zinc-300 font-bold">
               01 // Generative AI Engines
             </span>
           </div>
@@ -824,7 +824,7 @@ export const Features: React.FC = () => {
               initial={{ opacity: 0, y: 25 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="col-span-1 md:col-span-8 rounded-[36px] bg-[#0e0e16] border border-white/10 hover:border-neutral-500/30 transition-all duration-700 overflow-hidden relative group isolate"
+              className="col-span-1 md:col-span-8 rounded-[36px] bg-surface-dark-1 border border-white/10 hover:border-white/25 transition-all duration-700 overflow-hidden relative group isolate"
             >
               {/* Full-bleed live Dashboard model-switching video */}
               <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
@@ -858,7 +858,7 @@ export const Features: React.FC = () => {
               </div>
 
               <MouseSpotlight
-                color="rgba(168, 85, 247, 0.12)"
+                color="rgba(255, 255, 255, 0.07)"
                 radius={650}
                 className="relative z-10 h-full flex flex-col justify-end p-7 sm:px-10 sm:py-8"
               >
@@ -880,7 +880,7 @@ export const Features: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.1 }}
-              className="col-span-1 md:col-span-4 rounded-[36px] bg-[#0e0e16] border border-white/10 hover:border-neutral-500/30 transition-all duration-700 overflow-hidden relative group isolate"
+              className="col-span-1 md:col-span-4 rounded-[36px] bg-surface-dark-1 border border-white/10 hover:border-white/25 transition-all duration-700 overflow-hidden relative group isolate"
             >
               {/* Full-bleed media reaching all edges and rounded corners with no black tint */}
               <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
@@ -906,7 +906,7 @@ export const Features: React.FC = () => {
               </div>
 
               <MouseSpotlight
-                color="rgba(236, 72, 153, 0.12)"
+                color="rgba(255, 255, 255, 0.07)"
                 className="h-full flex flex-col justify-between p-8 relative z-10"
               >
                 <div className="relative z-10">
@@ -926,7 +926,7 @@ export const Features: React.FC = () => {
               initial={{ opacity: 0, y: 25 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="col-span-1 md:col-span-4 rounded-[36px] bg-[#0e0e16] border border-white/10 hover:border-cyan-500/40 transition-all duration-700 overflow-hidden relative group isolate"
+              className="col-span-1 md:col-span-4 rounded-[36px] bg-surface-dark-1 border border-white/10 hover:border-white/25 transition-all duration-700 overflow-hidden relative group isolate"
             >
               {/* Full-bleed media covering the entire box edges and rounded corners */}
               <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
@@ -958,7 +958,7 @@ export const Features: React.FC = () => {
               </div>
 
               <MouseSpotlight
-                color="rgba(34, 211, 238, 0.12)"
+                color="rgba(255, 255, 255, 0.07)"
                 className="h-full flex flex-col justify-end p-8 relative z-10"
               >
                 <div className="relative z-10">
@@ -979,7 +979,7 @@ export const Features: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.1 }}
-              className="col-span-1 md:col-span-8 rounded-[36px] bg-[#0e0e16] border border-white/10 hover:border-purple-500/40 transition-all duration-700 overflow-hidden relative group isolate"
+              className="col-span-1 md:col-span-8 rounded-[36px] bg-surface-dark-1 border border-white/10 hover:border-white/25 transition-all duration-700 overflow-hidden relative group isolate"
             >
               {/* Right-side video + fallback image container */}
               <div className="absolute top-0 right-0 w-full sm:w-[60%] h-full pointer-events-none overflow-hidden rounded-r-[36px]">
@@ -1007,7 +1007,7 @@ export const Features: React.FC = () => {
               </div>
 
               <MouseSpotlight
-                color="rgba(168, 85, 247, 0.12)"
+                color="rgba(255, 255, 255, 0.07)"
                 radius={650}
                 className="h-full flex flex-col justify-between p-8 sm:p-12 relative z-10"
               >
@@ -1028,8 +1028,8 @@ export const Features: React.FC = () => {
         {/* CATEGORY 2: VECTOR & STUDIO TOOLS */}
         <div className="mb-32">
           <div className="flex items-center gap-3 mb-10">
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.8)]" />
-            <span className="text-xs font-mono uppercase tracking-[0.25em] text-cyan-400 font-bold">
+            <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.45)]" />
+            <span className="text-xs font-mono uppercase tracking-[0.25em] text-zinc-300 font-bold">
               02 // Mathematical Vector Engine
             </span>
           </div>
@@ -1040,7 +1040,7 @@ export const Features: React.FC = () => {
               initial={{ opacity: 0, y: 25 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="col-span-1 md:col-span-8 rounded-[36px] bg-[#0e0e16] border border-white/10 hover:border-cyan-500/40 transition-all duration-700 overflow-hidden relative group isolate"
+              className="col-span-1 md:col-span-8 rounded-[36px] bg-surface-dark-1 border border-white/10 hover:border-white/25 transition-all duration-700 overflow-hidden relative group isolate"
             >
               {/* Full-bleed background video covering the entire box, all edges, and rounded corners */}
               <div className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden rounded-[36px]">
@@ -1065,7 +1065,7 @@ export const Features: React.FC = () => {
               </div>
 
               <MouseSpotlight
-                color="rgba(34, 211, 238, 0.15)"
+                color="rgba(255, 255, 255, 0.07)"
                 radius={650}
                 className="h-full flex flex-col justify-between p-8 sm:p-12 relative z-10"
               >
@@ -1087,9 +1087,9 @@ export const Features: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.1 }}
-              className="col-span-1 md:col-span-4 rounded-[36px] bg-[#0e0e16] border border-white/10 hover:border-indigo-500/30 transition-all duration-700 overflow-hidden relative group"
+              className="col-span-1 md:col-span-4 rounded-[36px] bg-surface-dark-1 border border-white/10 hover:border-white/25 transition-all duration-700 overflow-hidden relative group"
             >
-              <MouseSpotlight color="rgba(99, 102, 241, 0.12)" className="h-full flex flex-col justify-between p-8">
+              <MouseSpotlight color="rgba(255, 255, 255, 0.07)" className="h-full flex flex-col justify-between p-8">
                 <div>
                   <h3 className="text-2xl font-black text-white tracking-tight mb-3">Type-on-Path & Variable Fonts</h3>
                   <p className="text-neutral-400 text-sm leading-relaxed mb-6">
@@ -1127,9 +1127,9 @@ export const Features: React.FC = () => {
               initial={{ opacity: 0, y: 25 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="col-span-1 md:col-span-4 rounded-[36px] bg-[#0e0e16] border border-white/10 hover:border-neutral-500/30 transition-all duration-700 overflow-hidden relative group"
+              className="col-span-1 md:col-span-4 rounded-[36px] bg-surface-dark-1 border border-white/10 hover:border-white/25 transition-all duration-700 overflow-hidden relative group"
             >
-              <MouseSpotlight color="rgba(236, 72, 153, 0.12)" className="h-full flex flex-col justify-between p-8">
+              <MouseSpotlight color="rgba(255, 255, 255, 0.07)" className="h-full flex flex-col justify-between p-8">
                 <div>
                   <h3 className="text-2xl font-black text-white tracking-tight mb-3">Live Brand Kits</h3>
                   <p className="text-neutral-400 text-sm leading-relaxed">
@@ -1139,7 +1139,7 @@ export const Features: React.FC = () => {
                 </div>
 
                 <div className="flex gap-2 my-4">
-                  {['#7c3aed', '#ec4899', '#06b6d4', '#10b981'].map((c, i) => (
+                  {['#f4f4f5', '#a1a1aa', '#52525b', '#18181b'].map((c, i) => (
                     <div
                       key={i}
                       className="flex-1 h-12 rounded-xl border border-white/15"
@@ -1156,10 +1156,10 @@ export const Features: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.1 }}
-              className="col-span-1 md:col-span-8 rounded-[36px] bg-[#0e0e16] border border-white/10 hover:border-emerald-500/40 transition-all duration-700 overflow-hidden relative group isolate"
+              className="col-span-1 md:col-span-8 rounded-[36px] bg-surface-dark-1 border border-white/10 hover:border-white/25 transition-all duration-700 overflow-hidden relative group isolate"
             >
               {/* Ambient atmospheric lighting behind shrunk video */}
-              <div className="absolute -right-12 top-1/2 -translate-y-1/2 w-80 h-80 bg-emerald-500/10 rounded-full blur-[90px] pointer-events-none" />
+              <div className="absolute -right-12 top-1/2 -translate-y-1/2 w-80 h-80 bg-white/[0.04] rounded-full blur-[90px] pointer-events-none" />
 
               {/* Shrunk right-side media container */}
               <div className="absolute top-0 right-0 w-full sm:w-[56%] h-full pointer-events-none overflow-hidden rounded-r-[36px]">
@@ -1192,7 +1192,7 @@ export const Features: React.FC = () => {
               </div>
 
               <MouseSpotlight
-                color="rgba(16, 185, 129, 0.15)"
+                color="rgba(255, 255, 255, 0.07)"
                 radius={650}
                 className="h-full flex flex-col justify-between p-8 sm:p-12 relative z-10"
               >
@@ -1236,7 +1236,7 @@ export const Features: React.FC = () => {
                       className="w-8 h-8 rounded-full border-2 border-black object-cover shadow-md"
                     />
                   </div>
-                  <span className="text-xs font-mono text-emerald-400 font-bold drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+                  <span className="text-xs font-mono text-zinc-200 font-bold drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
                     3 Teammates Active Right Now
                   </span>
                 </div>
@@ -1248,8 +1248,8 @@ export const Features: React.FC = () => {
         {/* CATEGORY 3: ASSETS & ECOSYSTEM */}
         <div>
           <div className="flex items-center gap-3 mb-10">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.8)]" />
-            <span className="text-xs font-mono uppercase tracking-[0.25em] text-amber-400 font-bold">
+            <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.45)]" />
+            <span className="text-xs font-mono uppercase tracking-[0.25em] text-zinc-300 font-bold">
               03 // Resource Vault & Production Pipeline
             </span>
           </div>
@@ -1259,9 +1259,9 @@ export const Features: React.FC = () => {
               initial={{ opacity: 0, y: 25 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="rounded-[32px] bg-[#0e0e16] border border-white/10 hover:border-amber-500/30 transition-all duration-700 p-8 flex flex-col justify-between group overflow-hidden relative"
+              className="rounded-[32px] bg-surface-dark-1 border border-white/10 hover:border-white/25 transition-all duration-700 p-8 flex flex-col justify-between group overflow-hidden relative"
             >
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-300">
+              <div className="w-12 h-12 rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-zinc-200">
                 <Icons.Grid className="w-6 h-6" />
               </div>
               <div className="my-auto py-2">
@@ -1283,7 +1283,7 @@ export const Features: React.FC = () => {
                         <div
                           key={`row1-${asset.id}-${idx}`}
                           title={`${asset.title} (${asset.category})`}
-                          className="w-11 h-11 rounded-xl bg-[#12121d]/90 border border-white/10 hover:border-amber-400/60 flex items-center justify-center shadow-md transition-transform hover:scale-110 shrink-0 overflow-hidden relative"
+                          className="w-11 h-11 rounded-xl bg-surface-dark-2/90 border border-white/10 hover:border-white/35 flex items-center justify-center shadow-md transition-transform hover:scale-110 shrink-0 overflow-hidden relative"
                         >
                           {asset.content}
                         </div>
@@ -1302,7 +1302,7 @@ export const Features: React.FC = () => {
                         <div
                           key={`row2-${asset.id}-${idx}`}
                           title={`${asset.title} (${asset.category})`}
-                          className="w-11 h-11 rounded-xl bg-[#12121d]/90 border border-white/10 hover:border-purple-400/60 flex items-center justify-center shadow-md transition-transform hover:scale-110 shrink-0 overflow-hidden relative"
+                          className="w-11 h-11 rounded-xl bg-surface-dark-2/90 border border-white/10 hover:border-white/35 flex items-center justify-center shadow-md transition-transform hover:scale-110 shrink-0 overflow-hidden relative"
                         >
                           {asset.content}
                         </div>
@@ -1311,7 +1311,7 @@ export const Features: React.FC = () => {
                   </div>
                 </div>
               </div>
-              <div className="text-xs font-mono text-amber-400/90 font-bold uppercase tracking-wider">
+              <div className="text-xs font-mono text-zinc-400 font-bold uppercase tracking-wider">
                 Commercial License Included
               </div>
             </motion.div>
@@ -1321,7 +1321,7 @@ export const Features: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.1 }}
-              className="rounded-[32px] bg-[#0e0e16] border border-white/10 hover:border-neutral-500/30 transition-all duration-700 overflow-hidden flex flex-col justify-between group"
+              className="rounded-[32px] bg-surface-dark-1 border border-white/10 hover:border-white/25 transition-all duration-700 overflow-hidden flex flex-col justify-between group"
             >
               <div className="w-full h-44 relative overflow-hidden border-b border-white/10">
                 <img
@@ -1355,7 +1355,7 @@ export const Features: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.2 }}
-              className="rounded-[32px] bg-[#0e0e16] border border-white/10 hover:border-indigo-500/30 transition-all duration-700 overflow-hidden flex flex-col justify-between group"
+              className="rounded-[32px] bg-surface-dark-1 border border-white/10 hover:border-white/25 transition-all duration-700 overflow-hidden flex flex-col justify-between group"
             >
               <div className="w-full h-44 relative overflow-hidden border-b border-white/10">
                 <img
@@ -1369,7 +1369,7 @@ export const Features: React.FC = () => {
                 />
               </div>
               <div className="p-8 flex flex-col justify-between flex-1 gap-5">
-                <div className="w-11 h-11 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-neutral-300">
+                <div className="w-11 h-11 rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-zinc-200">
                   <Icons.Brush className="w-5 h-5" />
                 </div>
                 <div>
@@ -1379,7 +1379,7 @@ export const Features: React.FC = () => {
                     anything.
                   </p>
                 </div>
-                <div className="text-xs font-mono text-indigo-400/90 font-bold uppercase tracking-wider">
+                <div className="text-xs font-mono text-zinc-400 font-bold uppercase tracking-wider">
                   100% Layer Fidelity
                 </div>
               </div>

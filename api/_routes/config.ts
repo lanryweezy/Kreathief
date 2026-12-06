@@ -1,8 +1,4 @@
-import { cacheHeaders } from '../utils/cacheHeaders';
-
-export const config = {
-  runtime: 'edge',
-};
+import { cacheHeaders } from '../../utils/cacheHeaders';
 
 export default async function handler(req: Request) {
   const origin = process.env.VITE_FRONTEND_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);

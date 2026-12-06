@@ -61,7 +61,7 @@ export const MouseSpotlight: React.FC<{
   color?: string;
   opacity?: number;
   radius?: number;
-}> = ({ children, className = '', color = 'rgba(168, 85, 247, 0.15)', opacity = 1, radius = 400 }) => {
+}> = ({ children, className = '', color = 'rgba(255, 255, 255, 0.07)', opacity = 1, radius = 400 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [isHovered, setIsHovered] = useState(false);
@@ -83,16 +83,17 @@ export const MouseSpotlight: React.FC<{
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`relative overflow-hidden ${className}`}
+      className={`relative overflow-hidden [&>*:not([data-spotlight-bg])]:relative [&>*:not([data-spotlight-bg])]:z-10 ${className}`}
     >
       <div
+        data-spotlight-bg="true"
         className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-500"
         style={{
           opacity: isHovered ? opacity : 0,
           background: `radial-gradient(${radius}px circle at ${mousePos.x}px ${mousePos.y}px, ${color}, transparent 80%)`,
         }}
       />
-      <div className="relative z-10 h-full w-full">{children}</div>
+      {children}
     </div>
   );
 };

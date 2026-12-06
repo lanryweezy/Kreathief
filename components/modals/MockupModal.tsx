@@ -300,15 +300,15 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
         role="dialog"
         aria-modal="true"
         aria-label="Mockup Studio Pro"
-        className={`bg-[#1a1a1c] border border-white/10 rounded-2xl shadow-[0_0_100px_rgba(0,0,0,0.5)] ${isFullscreen ? 'w-full h-full rounded-none' : 'w-[1100px] max-w-[calc(100vw-2rem)] h-[800px] max-h-[calc(100dvh-2rem)]'} flex flex-col overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${isMounted ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-4'}`}
+        className={`bg-surface-dark-1 border border-white/[0.08] rounded-2xl shadow-elevated-lg ${isFullscreen ? 'w-full h-full rounded-none' : 'w-[1100px] max-w-[calc(100vw-2rem)] h-[800px] max-h-[calc(100dvh-2rem)]'} flex flex-col overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${isMounted ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-4'}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="h-16 border-b border-white/5 flex items-center justify-between px-8 bg-[#1f1f23]/50 backdrop-blur-xl z-10 shrink-0">
+        <div className="h-16 border-b border-white/[0.06] flex items-center justify-between px-8 bg-surface-dark-1/90 backdrop-blur-xl z-10 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-purple-600/20 flex items-center justify-center border border-purple-500/30">
-              <Icons.Mockup className="w-5 h-5 text-purple-400" />
+            <div className="w-8 h-8 rounded-lg bg-white/[0.05] flex items-center justify-center border border-white/[0.08]">
+              <Icons.Mockup className="w-4 h-4 text-zinc-200" />
             </div>
-            <h3 className="font-black text-white tracking-tight uppercase text-sm">Mockup Studio Pro</h3>
+            <h3 className="font-bold text-white tracking-tight text-sm">Mockup Studio Pro</h3>
           </div>
           <button
             aria-label="Close modal"
@@ -323,7 +323,7 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
         {/* Local Toast Notification */}
         {toastMsg && (
           <div className="absolute top-20 left-1/2 -translate-x-1/2 z-[110]">
-            <div className="bg-purple-600 text-white px-6 py-2 rounded-full shadow-2xl text-[10px] font-black uppercase tracking-widest border border-white/20">
+            <div className="bg-white text-zinc-950 px-6 py-2 rounded-full shadow-2xl text-[10px] font-black uppercase tracking-widest border border-white/40">
               {toastMsg}
             </div>
           </div>
@@ -334,7 +334,7 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
           {!isFullscreen && (
             <div
               ref={containerRef}
-              className="w-64 bg-[#141417] border-r border-white/5 p-6 flex flex-col gap-1 overflow-y-auto custom-scrollbar outline-none"
+              className="w-64 bg-surface-dark-2 border-r border-white/[0.06] p-6 flex flex-col gap-1 overflow-y-auto custom-scrollbar outline-none"
               tabIndex={0}
             >
               <div className="flex-1">
@@ -356,7 +356,7 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
                           <button
                             key={key}
                             onClick={() => setActiveMockup(key as any)}
-                            className={`group flex items-center gap-3 px-4 py-3 rounded-xl text-[11px] font-black transition-all duration-300 outline-none ${isActive ? 'bg-purple-600/20 text-purple-300 border border-purple-500/30 shadow-[0_0_20px_rgba(168,85,247,0.1)]' : 'text-gray-500 hover:bg-white/5 hover:text-white border border-transparent'}`}
+                            className={`group flex items-center gap-3 px-4 py-3 rounded-xl text-[11px] font-black transition-all duration-300 outline-none ${isActive ? 'bg-white/12 text-white border border-white/20 shadow-sm' : 'text-zinc-500 hover:bg-white/5 hover:text-white border border-transparent'}`}
                           >
                             <item.icon
                               className={`w-3.5 h-3.5 transition-all ${isActive ? 'scale-110 opacity-100' : 'opacity-50 group-hover:opacity-100 group-hover:scale-110'}`}
@@ -394,10 +394,10 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
                   <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Tactile Warp</span>
                   <button
                     onClick={() => setUseDisplacement(!useDisplacement)}
-                    className={`w-10 h-5 rounded-full transition-all relative ${useDisplacement ? 'bg-purple-600' : 'bg-gray-800'}`}
+                    className={`w-10 h-5 rounded-full transition-all relative ${useDisplacement ? 'bg-white' : 'bg-surface-dark-4'}`}
                   >
                     <div
-                      className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${useDisplacement ? 'left-6' : 'left-1'}`}
+                      className={`absolute top-1 w-3 h-3 rounded-full transition-all ${useDisplacement ? 'left-6 bg-zinc-950' : 'left-1 bg-white'}`}
                     />
                   </button>
                 </div>
@@ -407,7 +407,7 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
               <div className="mt-6 pt-6 border-t border-white/5">
                 <div className="flex items-center justify-between mb-4 px-2">
                   <span className="text-[10px] font-black text-white tracking-widest uppercase">Material Depth</span>
-                  <span className="text-[10px] font-mono text-purple-400">{Math.round(surfaceDepth * 100)}%</span>
+                  <span className="text-[10px] font-mono text-zinc-300">{Math.round(surfaceDepth * 100)}%</span>
                 </div>
                 <input
                   type="range"
@@ -417,7 +417,7 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
                   aria-label="Material Depth"
                   value={surfaceDepth}
                   onChange={(e) => setSurfaceDepth(parseFloat(e.target.value))}
-                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-purple-500"
+                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
                 />
               </div>
 

@@ -60,7 +60,7 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ isOpen, onClos
                     onClick={() => setTheme('dark')}
                     className={`p-4 rounded-xl border-2 transition-all ${
                       theme === 'dark'
-                        ? 'border-brand-500 bg-brand-500/10'
+                        ? 'border-white bg-white/10'
                         : 'border-white/10 bg-white/[0.03] hover:border-white/20'
                     }`}
                   >
@@ -71,7 +71,7 @@ export const AppearanceModal: React.FC<AppearanceModalProps> = ({ isOpen, onClos
                     onClick={() => setTheme('light')}
                     className={`p-4 rounded-xl border-2 transition-all ${
                       theme === 'light'
-                        ? 'border-brand-500 bg-brand-500/10'
+                        ? 'border-white bg-white/10'
                         : 'border-white/10 bg-white/[0.03] hover:border-white/20'
                     }`}
                   >

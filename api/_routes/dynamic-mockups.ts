@@ -1,13 +1,9 @@
-import { log } from '../utils/log';
-import { cacheHeaders, noStoreHeaders } from '../utils/cacheHeaders';
-import { requireAuth } from './_auth';
-import { checkAndDeductCredits } from './_credits';
-import { fetchWithTimeout } from './_fetch';
-import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
-
-export const config = {
-  runtime: 'edge',
-};
+import { log } from '../../utils/log';
+import { cacheHeaders, noStoreHeaders } from '../../utils/cacheHeaders';
+import { requireAuth } from '../_auth';
+import { checkAndDeductCredits } from '../_credits';
+import { fetchWithTimeout } from '../_fetch';
+import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 20;

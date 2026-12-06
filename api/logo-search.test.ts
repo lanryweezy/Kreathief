@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import handler from './logo-search';
+import handler from './_routes/logo-search';
 import { checkRateLimitAsync } from './_rateLimit';
 
 vi.mock('./_auth', () => ({

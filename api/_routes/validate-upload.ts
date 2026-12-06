@@ -1,12 +1,8 @@
-import { noStoreHeaders } from '../utils/cacheHeaders';
-import { requireAuth } from './_auth';
-import { corsHeaders, getOrigin, handleOptions } from './_cors';
-import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
-import { validateUploadBytes, type ValidatedUploadKind } from '../utils/uploadValidation';
-
-export const config = {
-  runtime: 'edge',
-};
+import { noStoreHeaders } from '../../utils/cacheHeaders';
+import { requireAuth } from '../_auth';
+import { corsHeaders, getOrigin, handleOptions } from '../_cors';
+import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
+import { validateUploadBytes, type ValidatedUploadKind } from '../../utils/uploadValidation';
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MB hard cap
 const ALLOWED_METHODS = 'POST, OPTIONS';

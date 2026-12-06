@@ -1,14 +1,10 @@
-import { log } from '../utils/log';
-import { noStoreHeaders } from '../utils/cacheHeaders';
-import { requireAuth } from './_auth';
-import { corsHeaders, getOrigin, handleOptions } from './_cors';
-import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
-import { assertPublicUrlWithDns } from './_ssrf';
-import { isSafePublicBrandUrl, parseBrandTokensFromHtml } from '../utils/brandExtractParser';
-
-export const config = {
-  runtime: 'edge',
-};
+import { log } from '../../utils/log';
+import { noStoreHeaders } from '../../utils/cacheHeaders';
+import { requireAuth } from '../_auth';
+import { corsHeaders, getOrigin, handleOptions } from '../_cors';
+import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
+import { assertPublicUrlWithDns } from '../_ssrf';
+import { isSafePublicBrandUrl, parseBrandTokensFromHtml } from '../../utils/brandExtractParser';
 
 const MAX_HTML_CHARS = 350_000;
 const FETCH_TIMEOUT_MS = 6000;

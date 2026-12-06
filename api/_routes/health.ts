@@ -1,8 +1,4 @@
-import { noStoreHeaders } from '../utils/cacheHeaders';
-
-export const config = {
-  runtime: 'edge',
-};
+import { noStoreHeaders } from '../../utils/cacheHeaders';
 
 export interface HealthReport {
   ok: boolean;

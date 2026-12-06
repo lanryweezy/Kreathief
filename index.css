@@ -4,30 +4,31 @@
 
 /* ===== Base Styles & Canonical Design Tokens ===== */
 :root {
-  /* Brand & Creative Intelligence Accents */
-  --brand-400: #b49aff;
-  --brand-500: #8b5cf6;
-  --brand-600: #7c3aed;
-  --brand-highlight: #b49aff;
-  --ultra-indigo: #8b5cf6;
-  --creative-cyan: #22d3ee;
-  --creative-pink: #f08aa8;
+  /* Brand & Monochrome Studio Accents */
+  --brand-400: #d4d4d8;
+  --brand-500: #71717a;
+  --brand-600: #27272a;
+  --brand-highlight: #f4f4f5;
+  --ultra-indigo: #e4e4e7;
+  --creative-cyan: #d4d4d8;
+  --creative-pink: #a1a1aa;
   --cosmic-cyan: var(--creative-cyan);
   --cyber-pink: var(--creative-pink);
+  --canvas-signal: #2563eb;
 
-  /* Surfaces (Direction E: Neutral Obsidian Studio) */
-  --surface-0: #090a0f;
-  --surface-1: #111218;
-  --surface-2: #191b25;
-  --surface-3: #222431;
-  --surface-4: #2a2d3d;
-  --surface-5: #34384b;
-  --surface-0-rgb: 9 10 15;
-  --surface-1-rgb: 17 18 24;
-  --surface-2-rgb: 25 27 37;
-  --surface-3-rgb: 34 36 49;
-  --surface-4-rgb: 42 45 61;
-  --surface-5-rgb: 52 56 75;
+  /* Surfaces (Architectural Monochrome Obsidian Studio) */
+  --surface-0: #09090b;
+  --surface-1: #111113;
+  --surface-2: #17171a;
+  --surface-3: #1f1f23;
+  --surface-4: #27272c;
+  --surface-5: #323238;
+  --surface-0-rgb: 9 9 11;
+  --surface-1-rgb: 17 17 19;
+  --surface-2-rgb: 23 23 26;
+  --surface-3-rgb: 31 31 35;
+  --surface-4-rgb: 39 39 44;
+  --surface-5-rgb: 50 50 56;
   --deep-space: var(--surface-0);
   --matte-black: var(--surface-1);
   --surface-warm: var(--surface-2);
@@ -113,7 +114,7 @@ body {
 
 /* Global keyboard focus-visible indicator (WCAG 2.4.7) */
 :focus-visible {
-  outline: 2px solid var(--ultra-indigo);
+  outline: 2px solid rgba(255, 255, 255, 0.75);
   outline-offset: 2px;
 }
 
@@ -129,10 +130,7 @@ h4,
 /* ===== Premium Visuals ===== */
 
 .mesh-gradient {
-  background:
-    radial-gradient(circle at 0% 0%, rgba(139, 92, 246, 0.12) 0%, transparent 50%),
-    radial-gradient(circle at 100% 0%, rgba(34, 211, 238, 0.08) 0%, transparent 50%),
-    radial-gradient(circle at 50% 100%, rgba(232, 144, 156, 0.06) 0%, transparent 50%), var(--deep-space);
+  background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.04) 0%, transparent 60%), var(--deep-space);
   background-attachment: fixed;
 }
 

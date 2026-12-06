@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { validateUploadBytes } from '../../utils/uploadValidation';
 import { checkRateLimitAsync } from '../../api/_rateLimit';
-import healthHandler from '../../api/health';
+import healthHandler from '../../api/_routes/health';
 import { isAuthorizedReplayRequest } from '../../api/webhook-replay';
 import { shareOrDownloadBlob } from '../../utils/shareExport';
 import { EmptyState } from '../../components/EmptyState';

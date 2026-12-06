@@ -1,16 +1,12 @@
-import { log } from '../utils/log';
-import { noStoreHeaders } from '../utils/cacheHeaders';
-import { isPrivateOrBlockedHostname } from '../utils/ssrfGuard';
-import { requireAuth } from './_auth';
-import { corsHeaders, getOrigin, handleOptions } from './_cors';
-import { checkAndDeductCredits, refundCredits } from './_credits';
-import { fetchWithTimeout } from './_fetch';
-import { registerJobOwnership, verifyJobOwnership } from './_jobOwnership';
-import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
-
-export const config = {
-  runtime: 'edge',
-};
+import { log } from '../../utils/log';
+import { noStoreHeaders } from '../../utils/cacheHeaders';
+import { isPrivateOrBlockedHostname } from '../../utils/ssrfGuard';
+import { requireAuth } from '../_auth';
+import { corsHeaders, getOrigin, handleOptions } from '../_cors';
+import { checkAndDeductCredits, refundCredits } from '../_credits';
+import { fetchWithTimeout } from '../_fetch';
+import { registerJobOwnership, verifyJobOwnership } from '../_jobOwnership';
+import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 30;

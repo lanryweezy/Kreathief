@@ -662,7 +662,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                     const state = useStore.getState();
                     state.setShowGrid(!state.showGrid);
                   }}
-                  className={`p-2 rounded-lg transition-all flex items-center justify-center ${showGrid ? 'bg-brand-600 text-white shadow-glow-brand' : 'text-gray-400 hover:bg-white/10 hover:text-white'}`}
+                  className={`p-2 rounded-lg transition-all flex items-center justify-center ${showGrid ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-400 hover:bg-white/10 hover:text-white'}`}
                   title={showGrid ? 'Hide Grid' : 'Show Grid'}
                   aria-pressed={showGrid}
                 >
@@ -673,7 +673,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                     const state = useStore.getState();
                     state.setShowRulers(!state.showRulers);
                   }}
-                  className={`p-2 rounded-lg transition-all flex items-center justify-center ${showRulers ? 'bg-brand-600 text-white shadow-glow-brand' : 'text-gray-400 hover:bg-white/10 hover:text-white'}`}
+                  className={`p-2 rounded-lg transition-all flex items-center justify-center ${showRulers ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-400 hover:bg-white/10 hover:text-white'}`}
                   title="Toggle Rulers"
                   aria-pressed={showRulers}
                 >
@@ -681,41 +681,6 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                 </button>
               </div>
             </div>
-
-            {!isMobile && !showAIOverlay && activeTab !== NavTab.MOCKUP && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const form = e.currentTarget;
-                  const inputEl = form.elements.namedItem('floatingAgentPrompt') as HTMLInputElement | null;
-                  const prompt = inputEl?.value.trim() || '';
-                  setShowAIOverlay(true, 'assistant');
-                  if (prompt) {
-                    useStore.getState().submitUnifiedPrompt(prompt);
-                    if (inputEl) {
-                      inputEl.value = '';
-                    }
-                  }
-                }}
-                className="hidden md:flex absolute bottom-4 left-4 z-[45] items-center gap-2 px-3 py-1.5 bg-[#12121b]/90 backdrop-blur-2xl border border-white/15 hover:border-brand-500/40 focus-within:border-brand-500 rounded-2xl shadow-[0_16px_44px_rgba(0,0,0,0.65)] w-[min(400px,calc(100%-340px))] min-w-[200px] transition-all"
-              >
-                <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-brand-500/25 to-purple-500/25 border border-brand-500/30 flex items-center justify-center shrink-0">
-                  <Icons.Sparkles className="w-3.5 h-3.5 text-brand-400" />
-                </div>
-                <input
-                  name="floatingAgentPrompt"
-                  type="text"
-                  placeholder="Ask Kreathief Agent to design anything..."
-                  className="flex-1 bg-transparent text-xs text-white placeholder-gray-400 focus:outline-none min-w-0"
-                />
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-bold transition-colors shrink-0 shadow-[0_0_12px_rgba(125,42,232,0.35)]"
-                >
-                  Ask AI
-                </button>
-              </form>
-            )}
 
             {activeTab === NavTab.MOCKUP && !isMobile && (
               <div className="absolute inset-0 z-[100] bg-surface-dark-2 flex animate-in fade-in slide-in-from-right duration-300">
@@ -751,8 +716,8 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
           <div
             className={
               isMobile
-                ? 'fixed inset-0 z-[150] bg-[#0d0d14] flex flex-col'
-                : 'flex flex-col w-[380px] bg-[#0d0d14]/95 backdrop-blur-2xl border-l border-white/10 shrink-0 z-30 shadow-[-20px_0_50px_rgba(0,0,0,0.45)]'
+                ? 'fixed inset-0 z-[150] bg-surface-dark-1 flex flex-col'
+                : 'flex flex-col w-[380px] bg-surface-dark-1/95 backdrop-blur-2xl border-l border-white/10 shrink-0 z-30 shadow-[-20px_0_50px_rgba(0,0,0,0.45)]'
             }
           >
             {/* Panel content (Unified Agent Interface) */}

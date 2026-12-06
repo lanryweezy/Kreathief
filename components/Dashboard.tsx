@@ -128,6 +128,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
   const [showSuggestions, setShowSuggestions] = useState(false);
   // Style picker state
   const [selectedStyle, setSelectedStyle] = useState<DesignStyleEntry | null>(null);
+  const [showComposerOptions, setShowComposerOptions] = useState(false);
   const [showStylePicker, setShowStylePicker] = useState(false);
 
   const [showNodeGraph, setShowNodeGraph] = useState(false);
@@ -785,16 +786,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
     <div className="min-h-dvh bg-surface-dark-0 text-white flex flex-col relative z-0">
       {/* Header */}
       <header className="h-20 bg-surface-dark-1/80 border-b border-white/5 flex items-center justify-between px-8 sticky top-0 z-30 backdrop-blur-2xl">
-        <a href="/" className="flex items-center gap-4 group cursor-pointer" title="Kreathief Studio">
-          <div className="w-10 h-10 bg-surface-dark-1 border border-white/10 group-hover:border-purple-500/50 rounded-xl flex items-center justify-center shadow-lg transition-all">
+        <a href="/" className="flex items-center gap-3.5 group cursor-pointer" title="Kreathief Studio">
+          <div className="w-10 h-10 bg-surface-dark-1 border border-white/10 group-hover:border-white/25 rounded-xl flex items-center justify-center shadow-lg transition-all overflow-hidden">
             <img src="/logo.svg" alt="Kreathief" className="w-7 h-7 object-contain" />
           </div>
-          <span className="font-black text-2xl tracking-tighter uppercase group-hover:text-purple-300 transition-colors">
+          <span className="font-display font-bold text-2xl tracking-tight text-white group-hover:text-zinc-300 transition-colors">
             Kreathief
           </span>
         </a>
 
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4">
           <input
             type="file"
             ref={pdfInputRef}
@@ -807,7 +808,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
           />
           <div className="relative hidden md:block group">
             <Icons.Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted group-focus-within:text-brand-500 transition-colors"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 group-focus-within:text-white transition-colors"
               aria-hidden="true"
             />
             <input
@@ -817,7 +818,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search designs"
-              className="bg-white/5 border border-white/10 rounded-full pl-10 pr-4 py-2.5 text-xs uppercase tracking-widest font-black w-64 focus:outline-none focus:border-brand-500 focus:w-80 transition-all"
+              className="bg-white/[0.04] border border-white/10 rounded-full pl-10 pr-4 py-2 text-sm font-normal tracking-normal text-zinc-100 placeholder:text-zinc-500 w-64 focus:outline-none focus:border-white/30 focus:w-80 transition-all"
             />
           </div>
 
@@ -825,17 +826,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
             type="button"
             data-testid="dashboard-new-blank-btn"
             onClick={onCreateProject}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-brand-600 hover:bg-brand-500 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-brand-600/25 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 text-white text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer"
             title="Start a new blank design"
           >
             <Icons.Plus className="w-4 h-4" />
             <span className="hidden sm:inline">Blank Canvas</span>
           </button>
 
-          <div className="h-8 w-px bg-white/10 mx-2"></div>
+          <div className="h-7 w-px bg-white/10 mx-1"></div>
 
           <div
-            className="flex items-center gap-4 group relative"
+            className="flex items-center gap-3.5 group relative"
             onMouseLeave={() => {
               if (profileDropdownOpen) {
                 setProfileDropdownOpen(false);
@@ -850,19 +851,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
             {/* Live AI Credit Counter Pill */}
             <button
               onClick={() => setShowPricingModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 hover:border-amber-400 text-amber-300 text-xs font-bold transition-all hover:scale-105 active:scale-95"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 hover:border-white/25 text-zinc-200 text-xs font-semibold transition-all active:scale-95"
               title="AI Credits Remaining — Click to view plans & upgrade"
             >
-              <Icons.Zap className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+              <Icons.Zap className="w-3.5 h-3.5 text-zinc-300" />
               <span>{credits}</span>
-              <span className="hidden md:inline text-micro font-normal text-amber-400/80">credits</span>
+              <span className="hidden md:inline text-micro font-normal text-zinc-400">credits</span>
             </button>
 
             <div className="text-right hidden sm:block">
-              <div className="text-xs font-black uppercase tracking-widest text-white">{user.name}</div>
+              <div className="text-xs font-bold tracking-wide text-white">{user.name}</div>
               <button
                 onClick={() => setShowPricingModal(true)}
-                className="text-micro text-brand-400 uppercase font-black tracking-widest hover:text-brand-300 hover:underline transition-colors"
+                className="text-micro text-zinc-400 uppercase font-semibold tracking-wider hover:text-white hover:underline transition-colors"
                 title="View plans & upgrade"
               >
                 {user.plan} Plan
@@ -881,7 +882,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                   setProfileDropdownOpen(false);
                 }
               }}
-              className="w-10 h-10 rounded-full border-2 border-white/10 group-hover:border-brand-500 focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/50 transition-colors overflow-hidden p-0.5 cursor-pointer relative bg-brand-600/20 flex items-center justify-center text-xs font-bold text-brand-300"
+              className="w-10 h-10 rounded-full border border-white/15 group-hover:border-white/35 focus-visible:border-white/50 focus-visible:ring-2 focus-visible:ring-white/30 transition-colors overflow-hidden p-0.5 cursor-pointer relative bg-white/[0.06] flex items-center justify-center text-xs font-bold text-zinc-200"
               title="Click to open account hub & menu"
               aria-label="Open account menu"
               aria-expanded={profileDropdownOpen}
@@ -935,7 +936,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                     className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
                     role="menuitem"
                   >
-                    <Icons.User className="w-4 h-4 text-brand-400" /> Account Hub & Bio
+                    <Icons.User className="w-4 h-4 text-zinc-400" /> Account Hub & Bio
                   </button>
                   <button
                     onClick={(e) => {
@@ -946,7 +947,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                     className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
                     role="menuitem"
                   >
-                    <Icons.Sliders className="w-4 h-4 text-purple-400" /> Studio Settings
+                    <Icons.Sliders className="w-4 h-4 text-zinc-400" /> Studio Settings
                   </button>
                   <button
                     onClick={(e) => {
@@ -957,7 +958,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                     className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
                     role="menuitem"
                   >
-                    <Icons.GitMerge className="w-4 h-4 text-emerald-400" /> AI Pipelines (Graph)
+                    <Icons.GitMerge className="w-4 h-4 text-zinc-400" /> AI Pipelines (Graph)
                   </button>
                   <button
                     onClick={(e) => {
@@ -968,7 +969,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                     className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
                     role="menuitem"
                   >
-                    <Icons.Uploads className="w-4 h-4 text-indigo-400" /> Import PDF
+                    <Icons.Uploads className="w-4 h-4 text-zinc-400" /> Import PDF
                   </button>
                   <button
                     onClick={(e) => {
@@ -979,7 +980,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                     className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
                     role="menuitem"
                   >
-                    <Icons.Zap className="w-4 h-4 text-yellow-400" /> Upgrade to Pro
+                    <Icons.Zap className="w-4 h-4 text-zinc-300" /> Upgrade to Pro
                   </button>
                   <div className="my-1 border-t border-white/10" />
                   <button
@@ -1019,11 +1020,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
               <div className="max-w-4xl mx-auto">
                 <div className="text-center mb-6">
                   <h1 className="text-2xl md:text-3xl font-black text-white mb-2 tracking-tight">
-                    <span className="bg-gradient-to-r from-white via-purple-200 to-white bg-clip-text text-transparent">
-                      What do you want to create?
-                    </span>
+                    What do you want to create?
                   </h1>
-                  <p className="text-sm text-muted">Describe your vision and AI will bring it to life</p>
+                  <p className="text-sm text-zinc-400">
+                    Describe your vision and let the studio build the starting layers
+                  </p>
                 </div>
                 <div
                   className="relative group"
@@ -1031,20 +1032,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
                 >
-                  <div className="absolute -inset-1 bg-gradient-to-r from-brand-600/20 via-accent/20 to-brand-600/20 rounded-2xl blur-xl opacity-0 group-focus-within:opacity-100 transition-opacity duration-500" />
+                  <div className="absolute -inset-0.5 bg-white/[0.05] rounded-2xl blur-xl opacity-0 group-focus-within:opacity-100 transition-opacity duration-500" />
 
                   {/* Drag-and-Drop Active Overlay */}
                   {isDraggingFile && (
-                    <div className="absolute inset-0 z-30 bg-brand-950/90 border-2 border-dashed border-brand-400 rounded-xl flex flex-col items-center justify-center gap-2 backdrop-blur-sm pointer-events-none animate-pulse">
-                      <Icons.Upload className="w-8 h-8 text-brand-400" />
+                    <div className="absolute inset-0 z-30 bg-surface-dark-1/95 border-2 border-dashed border-white/50 rounded-xl flex flex-col items-center justify-center gap-2 backdrop-blur-sm pointer-events-none animate-pulse">
+                      <Icons.Upload className="w-8 h-8 text-white" />
                       <span className="text-sm font-bold text-white">
                         Drop a reference image to extract its style &amp; remix
                       </span>
-                      <span className="text-xs text-brand-300">Extracts layout, palette, and style automatically</span>
+                      <span className="text-xs text-zinc-300">Extracts layout, palette, and style automatically</span>
                     </div>
                   )}
 
-                  <div className="relative bg-surface-dark-1 border border-white/10 rounded-xl p-4 group-focus-within:border-brand-500/50 transition-all duration-300">
+                  <div className="relative bg-surface-dark-1 border border-white/10 rounded-xl p-4 group-focus-within:border-white/30 transition-all duration-300">
                     {/* Hidden File Input for Reference Upload */}
                     <input
                       ref={fileInputRef}
@@ -1067,10 +1068,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                           initial={{ opacity: 0, y: -6, scale: 0.98 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                          className="mb-3 p-2.5 bg-brand-500/10 border border-brand-500/30 rounded-xl flex items-center justify-between gap-3 shadow-inner backdrop-blur-md"
+                          className="mb-3 p-2.5 bg-white/[0.04] border border-white/15 rounded-xl flex items-center justify-between gap-3 shadow-inner backdrop-blur-md"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-brand-400/40 shrink-0 bg-black/40 shadow-sm">
+                            <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-white/20 shrink-0 bg-black/40 shadow-sm">
                               <img
                                 src={styleReference.image}
                                 alt={styleReference.name || 'Reference'}
@@ -1082,7 +1083,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                                 <span className="text-xs font-bold text-white truncate max-w-[200px] md:max-w-[320px]">
                                   {styleReference.name || 'Visual Reference Attached'}
                                 </span>
-                                <span className="px-1.5 py-0.5 rounded text-micro font-black uppercase tracking-wider bg-brand-500/20 text-brand-300 border border-brand-500/30">
+                                <span className="px-1.5 py-0.5 rounded text-micro font-bold uppercase tracking-wider bg-white/10 text-zinc-200 border border-white/15">
                                   {styleReference.analysisStatus === 'analyzing' ? 'Analyzing DNA...' : 'Vision Ready'}
                                 </span>
                               </div>
@@ -1153,7 +1154,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                       disabled={isGenerating}
                     />
 
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 mt-3 pt-3 border-t border-white/5">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 mt-3 pt-3 border-t border-white/[0.06]">
                       <div className="flex items-center gap-2 flex-wrap min-w-0">
                         {/* + Add Visual Reference Button (Only + Sign) */}
                         <button
@@ -1167,19 +1168,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                           aria-label="Add visual reference"
                           className={`flex items-center justify-center w-8 h-8 rounded-lg text-xs font-bold transition-all shrink-0 ${
                             styleReference
-                              ? 'border border-brand-500/50 bg-brand-500/20 text-brand-200 shadow-sm'
-                              : 'bg-brand-600/20 text-brand-300 hover:bg-brand-600/30 border border-brand-500/30 hover:border-brand-500/50 hover:text-white'
+                              ? 'border border-white/40 bg-white/15 text-white shadow-sm'
+                              : 'bg-white/[0.06] text-zinc-300 hover:bg-white/[0.12] border border-white/12 hover:border-white/25 hover:text-white'
                           }`}
                         >
-                          <Icons.Plus className="w-4 h-4 stroke-[2.5]" />
+                          <Icons.Plus className="w-4 h-4 stroke-[2.25]" />
                         </button>
 
                         {/* Format / Aspect Ratio Dropdown */}
-                        <div className="relative flex items-center bg-white/5 border border-white/10 hover:border-white/20 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white transition-all cursor-pointer">
-                          <span className="font-mono text-xs text-brand-300 font-bold mr-1 select-none">
+                        <div className="relative flex items-center bg-white/[0.05] border border-white/10 hover:border-white/25 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition-all cursor-pointer">
+                          <span className="font-mono text-xs text-zinc-200 font-semibold mr-1 select-none">
                             {FORMAT_OPTIONS[selectedFormat]?.ratio || '1:1'}
                           </span>
-                          <Icons.ChevronDown className="w-3 h-3 text-muted shrink-0 ml-0.5 pointer-events-none" />
+                          <Icons.ChevronDown className="w-3 h-3 text-zinc-400 shrink-0 ml-0.5 pointer-events-none" />
                           <select
                             value={selectedFormat}
                             onChange={(e) => setSelectedFormat(Number(e.target.value))}
@@ -1195,13 +1196,86 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                           </select>
                         </div>
 
-                        {/* Style Picker Button with Dropdown Arrow */}
+                        {/* Progressive Disclosure Options Toggle */}
                         <button
+                          type="button"
+                          onClick={() => setShowComposerOptions((v) => !v)}
+                          aria-expanded={showComposerOptions}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                            showComposerOptions || selectedStyle || activeBrandKitId || imageVariationCount !== 3
+                              ? 'bg-white/10 border-white/25 text-white'
+                              : 'bg-white/[0.04] border-white/10 text-zinc-400 hover:bg-white/[0.08] hover:text-white'
+                          }`}
+                        >
+                          <Icons.Sliders className="w-3.5 h-3.5" />
+                          <span>Options</span>
+                          {(selectedStyle || activeBrandKitId || imageVariationCount !== 3) && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 ml-auto">
+                        {/* Explicit Image vs Designs selector */}
+                        <div
+                          role="group"
+                          aria-label="Choose generation output type"
+                          className="flex items-center bg-white/[0.04] border border-white/10 rounded-lg p-0.5"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setGenerationMode('image')}
+                            title="Generate prompt-faithful AI images"
+                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-micro font-bold uppercase tracking-wider transition-all cursor-pointer ${generationMode === 'image' ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-white'}`}
+                          >
+                            <Icons.Image className="w-3 h-3" />
+                            Image
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setGenerationMode('design')}
+                            title="Generate an editable multi-layer design"
+                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-micro font-bold uppercase tracking-wider transition-all cursor-pointer ${generationMode === 'design' ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-400 hover:text-white'}`}
+                          >
+                            <Icons.Layers className="w-3 h-3" />
+                            Designs
+                          </button>
+                        </div>
+
+                        <motion.button
+                          whileHover={{ scale: 1.02 }}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={generationMode === 'design' ? handleDesignGenerate : handleAIGenerate}
+                          disabled={(!aiPrompt.trim() && !styleReference) || isGenerating}
+                          className="px-5 py-2 bg-white hover:bg-zinc-200 rounded-xl text-zinc-950 text-xs font-semibold whitespace-nowrap disabled:bg-white/10 disabled:text-zinc-500 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center shadow-sm transition-all cursor-pointer"
+                        >
+                          {isGenerating ? (
+                            <>
+                              <div className="w-3 h-3 mr-2 border-2 border-zinc-950 border-t-transparent rounded-full animate-spin" />
+                              Generating
+                            </>
+                          ) : styleReference && !aiPrompt.trim() ? (
+                            <>Remix Reference</>
+                          ) : generationMode === 'image' ? (
+                            <>{imageVariationCount > 1 ? `Generate ${imageVariationCount} Images` : 'Generate Image'}</>
+                          ) : (
+                            <>Generate Design</>
+                          )}
+                        </motion.button>
+                      </div>
+                    </div>
+
+                    {/* Collapsible Secondary Controls Row */}
+                    {showComposerOptions && (
+                      <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-white/[0.06]">
+                        {/* Style Picker Button */}
+                        <button
+                          type="button"
                           onClick={() => setShowStylePicker(!showStylePicker)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                             selectedStyle
-                              ? 'border border-brand-500/50 bg-brand-500/10 text-brand-300'
-                              : 'bg-white/5 text-muted hover:bg-white/10 hover:text-white'
+                              ? 'border border-white/30 bg-white/12 text-white'
+                              : 'bg-white/[0.05] text-zinc-300 hover:bg-white/10 hover:text-white border border-white/10'
                           }`}
                         >
                           {selectedStyle ? (
@@ -1221,33 +1295,35 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                                 />
                               </span>
                               <span>{selectedStyle.name}</span>
-                              <Icons.ChevronDown className="w-3 h-3 text-muted ml-0.5" />
+                              <Icons.ChevronDown className="w-3 h-3 text-zinc-400 ml-0.5" />
                             </>
                           ) : (
                             <>
-                              <Icons.Palette className="w-3 h-3" />
+                              <Icons.Palette className="w-3.5 h-3.5 text-zinc-400" />
                               <span>Style</span>
-                              <Icons.ChevronDown className="w-3 h-3 text-muted ml-0.5" />
+                              <Icons.ChevronDown className="w-3 h-3 text-zinc-400 ml-0.5" />
                             </>
                           )}
                         </button>
                         {selectedStyle && (
                           <button
+                            type="button"
                             onClick={() => setSelectedStyle(null)}
-                            className="text-micro text-gray-500 hover:text-white transition-colors"
+                            className="text-micro text-zinc-400 hover:text-white transition-colors"
                             title="Clear style"
                           >
                             <Icons.X className="w-3.5 h-3.5" />
                           </button>
                         )}
+
                         {/* Brand Kit Dropdown */}
                         {brandKits && brandKits.length > 0 && (
-                          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-white/5 text-muted hover:bg-white/10 hover:text-white border border-white/10">
-                            <Icons.Star className="w-3 h-3 text-yellow-400" />
+                          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white/[0.05] text-zinc-300 hover:bg-white/10 hover:text-white border border-white/10">
+                            <Icons.Star className="w-3.5 h-3.5 text-zinc-400" />
                             <select
                               value={activeBrandKitId || ''}
                               onChange={(e) => setActiveBrandKit(e.target.value || null)}
-                              className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
+                              className="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
                               title="Select which Brand Kit to apply to this generation"
                             >
                               <option value="" className="bg-surface-dark-1">
@@ -1261,41 +1337,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                             </select>
                           </div>
                         )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 ml-auto">
-                        {/* Explicit Image vs Designs selector so users can clearly choose between generating AI images or editable multi-layer designs */}
-                        <div
-                          role="group"
-                          aria-label="Choose generation output type"
-                          className="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setGenerationMode('image')}
-                            title="Generate prompt-faithful AI images"
-                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-micro font-black uppercase tracking-wider transition-all cursor-pointer ${generationMode === 'image' ? 'bg-brand-600 text-white shadow' : 'text-muted hover:text-white'}`}
-                          >
-                            <Icons.Image className="w-3 h-3" />
-                            Image
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setGenerationMode('design')}
-                            title="Generate an editable multi-layer design"
-                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-micro font-black uppercase tracking-wider transition-all cursor-pointer ${generationMode === 'design' ? 'bg-brand-600 text-white shadow' : 'text-muted hover:text-white'}`}
-                          >
-                            <Icons.Layers className="w-3 h-3" />
-                            Designs
-                          </button>
-                        </div>
 
-                        {/* Variation count selector (1x-4x, default 3x) + Model Picker when in Image mode */}
+                        {/* Variation count selector (1x-4x) + Model Picker when in Image mode */}
                         {generationMode === 'image' && (
-                          <>
+                          <div className="flex flex-wrap items-center gap-2 ml-auto">
                             <div
                               role="group"
                               aria-label="Number of image variations"
-                              className="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5"
+                              className="flex items-center bg-white/[0.04] border border-white/10 rounded-lg p-0.5"
                               title="Number of AI image variations to generate"
                             >
                               {([1, 2, 3, 4] as const).map((count) => (
@@ -1303,10 +1352,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                                   key={count}
                                   type="button"
                                   onClick={() => setImageVariationCount(count)}
-                                  className={`px-2 py-1 rounded-md text-micro font-black transition-all cursor-pointer ${
+                                  className={`px-2 py-1 rounded-md text-micro font-bold transition-all cursor-pointer ${
                                     imageVariationCount === count
                                       ? 'bg-white/15 text-white'
-                                      : 'text-muted hover:text-white'
+                                      : 'text-zinc-400 hover:text-white'
                                   }`}
                                 >
                                   {count}x
@@ -1318,31 +1367,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                               onChange={setSelectedImageModel}
                               dropDirection="up"
                             />
-                          </>
+                          </div>
                         )}
-
-                        <motion.button
-                          whileHover={{ scale: 1.02 }}
-                          whileTap={{ scale: 0.98 }}
-                          onClick={generationMode === 'design' ? handleDesignGenerate : handleAIGenerate}
-                          disabled={(!aiPrompt.trim() && !styleReference) || isGenerating}
-                          className="px-4 py-2 bg-gradient-to-r from-brand-600 to-accent rounded-xl text-white text-xs font-bold whitespace-nowrap disabled:bg-none disabled:bg-white/10 disabled:text-gray-400 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center shadow-lg shadow-brand-600/20 hover:shadow-xl hover:shadow-brand-600/30 transition-all cursor-pointer"
-                        >
-                          {isGenerating ? (
-                            <>
-                              <div className="w-3 h-3 mr-2 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                              Generating
-                            </>
-                          ) : styleReference && !aiPrompt.trim() ? (
-                            <>Remix Reference</>
-                          ) : generationMode === 'image' ? (
-                            <>{imageVariationCount > 1 ? `Generate ${imageVariationCount} Images` : 'Generate Image'}</>
-                          ) : (
-                            <>Generate Design</>
-                          )}
-                        </motion.button>
                       </div>
-                    </div>
+                    )}
                   </div>
                 </div>
 
@@ -1473,7 +1501,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                             setShowSuggestions(false);
                             aiInputRef.current?.focus();
                           }}
-                          className="px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs text-muted hover:text-white hover:border-brand-500/50 hover:bg-brand-500/5 transition-all"
+                          className="px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs text-muted hover:text-white hover:border-white/30 hover:bg-white/10 transition-all"
                         >
                           {s}
                         </button>
@@ -1495,7 +1523,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                     onClick={() => setActiveLibraryTab('recent')}
                     className={`text-xs font-black uppercase tracking-[0.2em] pb-1.5 border-b-2 transition-all cursor-pointer ${
                       activeLibraryTab === 'recent'
-                        ? 'text-white border-brand-500'
+                        ? 'text-white border-white'
                         : 'text-muted border-transparent hover:text-white'
                     }`}
                   >
@@ -1509,7 +1537,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                     onClick={() => setActiveLibraryTab('templates')}
                     className={`text-xs font-black uppercase tracking-[0.2em] pb-1.5 border-b-2 transition-all cursor-pointer ${
                       activeLibraryTab === 'templates'
-                        ? 'text-white border-brand-500'
+                        ? 'text-white border-white'
                         : 'text-muted border-transparent hover:text-white'
                     }`}
                   >
@@ -1522,7 +1550,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                       <button
                         key={cat}
                         onClick={() => setTemplateCategory(cat)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all ${templateCategory === cat ? 'bg-brand-600 text-white' : 'bg-white/5 text-muted hover:text-white hover:bg-white/10'}`}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all ${templateCategory === cat ? 'bg-white text-zinc-950' : 'bg-white/5 text-muted hover:text-white hover:bg-white/10'}`}
                       >
                         {cat}
                       </button>
@@ -1555,7 +1583,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                             loadProject(project.id);
                             onOpenProject(project);
                           }}
-                          className={`group bg-surface-dark-2 border rounded-xl overflow-hidden cursor-pointer transition-all shadow-lg hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${selectedProjectIds.includes(project.id) ? 'border-brand-500 ring-2 ring-brand-500/50' : 'border-white/5 hover:border-brand-500/50 hover:shadow-brand-500/10'}`}
+                          className={`group bg-surface-dark-2 border rounded-xl overflow-hidden cursor-pointer transition-all shadow-lg hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${selectedProjectIds.includes(project.id) ? 'border-white ring-2 ring-white/40' : 'border-white/5 hover:border-white/25'}`}
                         >
                           <div className="aspect-[16/10] bg-surface-dark-3 relative overflow-hidden">
                             <div className="absolute top-3 left-3 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -1605,7 +1633,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                           </div>
                           <div className="p-4 flex items-start justify-between">
                             <div className="min-w-0 flex-1">
-                              <div className="font-bold text-sm text-white truncate mb-1 group-hover:text-accent transition-colors">
+                              <div className="font-bold text-sm text-white truncate mb-1 group-hover:text-zinc-200 transition-colors">
                                 {editingProjectId === project.id ? (
                                   <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                                     <input

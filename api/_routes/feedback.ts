@@ -1,13 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
-import { log } from '../utils/log';
-import { getOrigin, corsHeaders as buildCorsHeaders, handleOptions } from './_cors';
-import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
-import { requireAuth } from './_auth';
-import { noStoreHeaders } from '../utils/cacheHeaders';
-
-export const config = {
-  runtime: 'edge',
-};
+import { log } from '../../utils/log';
+import { getOrigin, corsHeaders as buildCorsHeaders, handleOptions } from '../_cors';
+import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
+import { requireAuth } from '../_auth';
+import { noStoreHeaders } from '../../utils/cacheHeaders';
 
 const VALID_TYPES = new Set(['bug', 'feature', 'other']);
 const MAX_BODY_BYTES = 16_384;

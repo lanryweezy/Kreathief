@@ -194,7 +194,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
                   const val = Number(e.target.value) / 100;
                   applyOpacityToSelection(val);
                 }}
-                className="flex-1 accent-brand-500"
+                className="flex-1 accent-white"
               />
               <span className="text-micro font-mono text-content-secondary w-8 text-right">{currentOpacity}%</span>
             </div>
@@ -219,7 +219,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
           onClick={() => setShowAIOverlay(true, 'assistant')}
           aria-label="Open AI Action for selection"
           title="AI Action"
-          className="px-2 py-1 rounded-lg bg-brand-600/25 hover:bg-brand-600/40 border border-brand-500/35 text-[10px] font-bold text-brand-200 flex items-center gap-1 transition-colors"
+          className="px-2 py-1 rounded-lg bg-white/12 hover:bg-white/20 border border-white/20 text-[10px] font-bold text-white flex items-center gap-1 transition-colors"
         >
           <Icons.Sparkles className="w-3 h-3" />
           <span>AI</span>
@@ -256,7 +256,7 @@ const ToolbarBtn: React.FC<{
       danger
         ? 'text-gray-300 hover:text-red-300 hover:bg-red-500/15'
         : active
-          ? 'bg-brand-600/30 text-white'
+          ? 'bg-white/15 text-white'
           : 'text-gray-300 hover:text-white hover:bg-white/10'
     }`}
   >

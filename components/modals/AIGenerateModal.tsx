@@ -223,7 +223,7 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="AI Generate Studio"
-            className="relative w-full max-w-2xl mx-4 bg-surface-dark-2 border border-white/10 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto"
+            className="relative w-full max-w-2xl mx-4 bg-surface-dark-1 border border-white/[0.08] rounded-2xl shadow-elevated-lg overflow-hidden max-h-[90vh] overflow-y-auto"
             initial={{ scale: 0.95, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.95, opacity: 0, y: 20 }}
@@ -249,7 +249,7 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="What do you want to create?"
-                  className="w-full h-28 px-4 py-3 bg-surface-dark-3 border border-white/10 rounded-xl text-white placeholder-gray-500 text-base resize-none focus:outline-none focus:border-[#7D2AE8]/50 focus:ring-1 focus:ring-[#7D2AE8]/30 transition-all"
+                  className="w-full h-28 px-4 py-3 bg-surface-dark-3 border border-white/10 rounded-xl text-white placeholder-gray-500 text-base resize-none focus:outline-none focus:border-white/35 focus:ring-1 focus:ring-white/20 transition-all"
                   disabled={state === 'generating'}
                 />
               </div>
@@ -271,7 +271,7 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
                       disabled={state === 'generating'}
                       className={`min-h-[40px] py-2 px-3 rounded-xl border text-xs font-semibold transition-all ${
                         generationMode === modeOption.id
-                          ? 'bg-[#7D2AE8]/20 border-[#7D2AE8]/60 text-white'
+                          ? 'bg-white/12 border-white/30 text-white'
                           : 'bg-surface-dark-3 border-white/10 text-gray-300 hover:border-white/20'
                       }`}
                     >
@@ -293,7 +293,7 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
                         disabled={state === 'generating'}
                         className={`p-3 rounded-xl border text-left transition-all ${
                           selectedPreset === preset.id
-                            ? 'bg-[#7D2AE8]/15 border-[#7D2AE8]/50 text-white'
+                            ? 'bg-white/12 border-white/30 text-white'
                             : 'bg-surface-dark-3 border-white/5 text-gray-300 hover:border-white/15'
                         }`}
                       >
@@ -316,7 +316,7 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
                         disabled={state === 'generating'}
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                           templateCategory === cat
-                            ? 'bg-brand-600 text-white'
+                            ? 'bg-white text-zinc-950'
                             : 'bg-white/5 text-gray-400 hover:text-white'
                         }`}
                       >
@@ -329,7 +329,7 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
 
               {state === 'generating' && (
                 <div className="mb-5 flex items-center justify-center gap-3 py-6">
-                  <div className="w-5 h-5 border-2 border-[#7D2AE8] border-t-transparent rounded-full animate-spin" />
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span className="text-gray-300 text-sm">{statusMessage || 'Generating your design...'}</span>
                 </div>
               )}
@@ -340,7 +340,7 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
                   <button
                     type="button"
                     onClick={handleRetry}
-                    className="mt-2 text-sm font-medium text-[#7D2AE8] hover:text-[#6B21D6] transition-colors"
+                    className="mt-2 text-sm font-medium text-white hover:text-zinc-300 transition-colors"
                   >
                     Retry
                   </button>
@@ -408,7 +408,7 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
                   type="button"
                   onClick={state === 'preview' ? handleAddToCanvas : handleGenerate}
                   disabled={state === 'generating' || (!prompt.trim() && state !== 'preview')}
-                  className="flex-1 py-3 px-4 min-h-[44px] bg-[#7D2AE8] hover:bg-[#6B21D6] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-all font-medium text-sm"
+                  className="flex-1 py-3 px-4 min-h-[44px] bg-white hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-950 rounded-xl transition-all font-semibold text-sm"
                 >
                   {state === 'preview' ? 'Apply to Canvas' : 'Generate'}
                 </button>

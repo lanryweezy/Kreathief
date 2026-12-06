@@ -58,7 +58,7 @@ export const Stats: React.FC = () => {
           </div>
 
           <div className="group">
-            <div className="text-2xl sm:text-3xl md:text-4xl font-extrabold mb-1.5 tracking-tight text-white group-hover:text-cyan-400 transition-colors">
+            <div className="text-2xl sm:text-3xl md:text-4xl font-extrabold mb-1.5 tracking-tight text-white group-hover:text-neutral-300 transition-colors">
               <AnimatedNumber value={PLATFORM_METRICS.activeCreatorsCount} suffix="+" />
             </div>
             <div className="text-xs font-mono uppercase tracking-[0.25em] text-neutral-400">Active Creators</div>
@@ -72,7 +72,7 @@ export const Stats: React.FC = () => {
           </div>
 
           <div className="group">
-            <div className="text-2xl sm:text-3xl md:text-4xl font-extrabold mb-1.5 tracking-tight text-white group-hover:text-emerald-400 transition-colors">
+            <div className="text-2xl sm:text-3xl md:text-4xl font-extrabold mb-1.5 tracking-tight text-white group-hover:text-neutral-300 transition-colors">
               <AnimatedNumber value={PLATFORM_METRICS.workflowTimeSavedPercent} suffix="%" />
             </div>
             <div className="text-xs font-mono uppercase tracking-[0.25em] text-neutral-400">Workflow Time Saved</div>

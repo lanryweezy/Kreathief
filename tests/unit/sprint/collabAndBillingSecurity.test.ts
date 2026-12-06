@@ -98,8 +98,8 @@ vi.mock('../../../api/_webhookAudit.js', () => ({
 import { collaborationService } from '../../../services/collaborationService';
 import stripeWebhookHandler from '../../../api/stripe-webhook';
 import webhookReplayHandler from '../../../api/webhook-replay';
-import healthHandler from '../../../api/health';
-import errorLogHandler from '../../../api/error-log';
+import healthHandler from '../../../api/_routes/health';
+import errorLogHandler from '../../../api/_routes/error-log';
 
 function makeNodeRes() {
   let statusCode = 200;

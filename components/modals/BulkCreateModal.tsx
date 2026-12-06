@@ -182,13 +182,13 @@ export const BulkCreateModal: React.FC<BulkCreateModalProps> = ({ onClose }) => 
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="bg-surface-dark-2 border border-white/10 rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[88vh]"
+        className="bg-surface-dark-1 border border-white/[0.08] rounded-2xl shadow-elevated-lg max-w-4xl w-full overflow-hidden flex flex-col max-h-[88vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 bg-surface-dark-1 border-b border-white/10 flex items-center justify-between">
+        <div className="px-6 py-4 bg-surface-dark-1 border-b border-white/[0.06] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
-              <Icons.Layers className="w-4 h-4 text-emerald-400" />
+            <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center">
+              <Icons.Layers className="w-4 h-4 text-zinc-200" />
             </div>
             <div>
               <h2 id="bulk-create-title" className="text-sm font-bold text-white">

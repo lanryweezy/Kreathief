@@ -8,8 +8,8 @@
     "scope": "/",
     "display_override": ["window-controls-overlay", "standalone"],
     "display": "standalone",
-    "background_color": "#0e1318",
-    "theme_color": "#7d2ae8",
+    "background_color": "#09090b",
+    "theme_color": "#09090b",
     "orientation": "any",
     "categories": ["productivity", "graphics", "design"],
     "icons": [

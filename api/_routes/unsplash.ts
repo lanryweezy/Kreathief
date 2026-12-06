@@ -1,20 +1,14 @@
-import { log } from '../utils/log';
-import { cacheHeaders } from '../utils/cacheHeaders';
-import { requireAuth } from './_auth';
-import { fetchWithTimeout } from './_fetch';
-import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
-
-export const config = {
-  runtime: 'edge',
-};
+import { log } from '../../utils/log';
+import { cacheHeaders, noStoreHeaders } from '../../utils/cacheHeaders';
+import { requireAuth } from '../_auth';
+import { fetchWithTimeout } from '../_fetch';
+import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 20;
 
 export default async function handler(req: Request) {
-  // Properly secure CORS: Require VITE_FRONTEND_URL in production, fallback to VERCEL_URL. Never echo origin header blindly.
   const origin = process.env.VITE_FRONTEND_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
-
   if (!origin) {
     return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500 });
   }
@@ -43,7 +37,7 @@ export default async function handler(req: Request) {
   }
 
   const clientIp = getTrustedClientIp(req);
-  if (!(await checkRateLimitAsync(`pexels:${clientIp}`, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
+  if (!(await checkRateLimitAsync(`unsplash:${clientIp}`, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
     return new Response(JSON.stringify({ error: 'Too many requests' }), {
       status: 429,
       headers: {
@@ -53,10 +47,11 @@ export default async function handler(req: Request) {
     });
   }
 
-  const apiKey = process.env.PEXELS_API_KEY;
+  // SECURITY: Never fallback to VITE_ prefixed env variables for backend secrets, as it causes them to be bundled into the client code.
+  const accessKey = process.env.UNSPLASH_ACCESS_KEY;
 
-  if (!apiKey) {
-    return new Response(JSON.stringify({ error: 'Pexels credentials not configured on server' }), {
+  if (!accessKey) {
+    return new Response(JSON.stringify({ error: 'Unsplash credentials not configured on server' }), {
       status: 500,
       headers: {
         'Content-Type': 'application/json',
@@ -69,17 +64,17 @@ export default async function handler(req: Request) {
     const url = new URL(req.url);
     const action = url.searchParams.get('action');
 
-    const BASE_URL = 'https://api.pexels.com/v1';
+    const BASE_URL = 'https://api.unsplash.com';
 
     if (action === 'search') {
       const query = url.searchParams.get('query') || '';
       const page = url.searchParams.get('page') || '1';
 
       const response = await fetchWithTimeout(
-        `${BASE_URL}/search?query=${encodeURIComponent(query)}&page=${encodeURIComponent(page)}&per_page=20`,
+        `${BASE_URL}/search/photos?query=${encodeURIComponent(query)}&page=${encodeURIComponent(page)}&per_page=30`,
         {
           headers: {
-            Authorization: apiKey,
+            Authorization: `Client-ID ${accessKey}`,
             Accept: 'application/json',
           },
         },
@@ -87,7 +82,7 @@ export default async function handler(req: Request) {
       );
 
       if (!response.ok) {
-        throw new Error(`Pexels Search failed with status: ${response.status}`);
+        throw new Error('Unsplash Search failed');
       }
 
       const data = await response.json();

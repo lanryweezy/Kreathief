@@ -1,14 +1,10 @@
-import { requireAuth, type AuthUser } from './_auth';
-import { corsHeaders, getOrigin, handleOptions } from './_cors';
-import { dispatchDesignerNotification } from './_notifications';
-import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
-import { fetchWithTimeout } from './_fetch';
-import { verifyReviewAccessToken } from './_reviewToken';
-import { buildShortReviewUrl, isShareExpired, isValidShortSlug, verifySharePassword } from '../utils/reviewUtils';
-
-export const config = {
-  runtime: 'edge',
-};
+import { requireAuth, type AuthUser } from '../_auth';
+import { corsHeaders, getOrigin, handleOptions } from '../_cors';
+import { dispatchDesignerNotification } from '../_notifications';
+import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
+import { fetchWithTimeout } from '../_fetch';
+import { verifyReviewAccessToken } from '../_reviewToken';
+import { buildShortReviewUrl, isShareExpired, isValidShortSlug, verifySharePassword } from '../../utils/reviewUtils';
 
 function getSupabaseAdminConfig(): { url: string; serviceKey: string } | null {
   const url = (

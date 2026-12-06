@@ -11,6 +11,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/(brand-extract|config|dynamic-mockups|error-log|feedback|freepik|health|iconscout|logo-search|lucideIcons|materialIcons|pexels|phosphorIcons|pixabay|replicate|review-feedback|share-link|tenor|unsplash|validate-upload)",
+      "destination": "/api/edge-router?__route=$1"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

@@ -67,7 +67,7 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
           zIndex: 9990,
         }}
       >
-        {/* Persistent User Guides (Cyan / Accent) */}
+        {/* Persistent User Guides (Precision Cobalt Signal) */}
         {guides.map((guide) => {
           const isHorizontal = guide.type === 'horizontal';
           const isHovered = hoveredGuideId === guide.id || activeDraggingGuideId === guide.id;
@@ -106,8 +106,8 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
               <div
                 className={`absolute transition-all ${
                   isHovered
-                    ? 'bg-[#00e5ff] shadow-[0_0_8px_rgba(0,229,255,0.8)]'
-                    : 'bg-[#00e5ff]/80 shadow-[0_0_4px_rgba(0,229,255,0.4)]'
+                    ? 'bg-[#3b82f6] shadow-[0_0_8px_rgba(37,99,235,0.8)]'
+                    : 'bg-[#2563eb]/85 shadow-[0_0_4px_rgba(37,99,235,0.4)]'
                 }`}
                 style={{
                   ...(isHorizontal
@@ -128,7 +128,7 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
 
               {isHovered && (
                 <div
-                  className="absolute bg-[#00e5ff] text-gray-950 text-[9px] font-mono font-black px-1.5 py-0.5 rounded shadow-lg pointer-events-none select-none whitespace-nowrap z-50"
+                  className="absolute bg-[#2563eb] text-white text-[9px] font-mono font-black px-1.5 py-0.5 rounded shadow-lg pointer-events-none select-none whitespace-nowrap z-50"
                   style={{
                     ...(isHorizontal
                       ? {
@@ -148,7 +148,7 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
           );
         })}
 
-        {/* Dynamic Smart Alignment Guides (Magenta / Pink) */}
+        {/* Dynamic Smart Alignment Guides (Precision Cobalt) */}
         {snapLines &&
           snapLines.map((line, i) => {
             const isVertical = line.type === 'vertical';
@@ -162,8 +162,8 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
                     top: isVertical ? `${line.origin}px` : `${line.value}px`,
                     width: isVertical ? '1.5px' : `${line.extent}px`,
                     height: isVertical ? `${line.extent}px` : '1.5px',
-                    backgroundColor: '#ff007f',
-                    boxShadow: '0 0 6px rgba(255, 0, 127, 0.9), 0 0 12px rgba(255, 0, 127, 0.5)',
+                    backgroundColor: '#2563eb',
+                    boxShadow: '0 0 6px rgba(37, 99, 235, 0.85), 0 0 12px rgba(59, 130, 246, 0.45)',
                     zIndex: 9999,
                   }}
                 />
@@ -174,7 +174,7 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
                     top: isVertical ? `${line.origin}px` : `${line.value - 2}px`,
                     width: isVertical ? '5px' : '1px',
                     height: isVertical ? '1px' : '5px',
-                    backgroundColor: '#ff007f',
+                    backgroundColor: '#2563eb',
                     zIndex: 9999,
                   }}
                 />
@@ -185,7 +185,7 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
                     top: isVertical ? `${line.origin + line.extent}px` : `${line.value - 2}px`,
                     width: isVertical ? '5px' : '1px',
                     height: isVertical ? '1px' : '5px',
-                    backgroundColor: '#ff007f',
+                    backgroundColor: '#2563eb',
                     zIndex: 9999,
                   }}
                 />
@@ -209,8 +209,8 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
                   top: dg.y1,
                   width: isHorizontal ? len : 1.5,
                   height: isHorizontal ? 1.5 : len,
-                  backgroundColor: '#ff3366',
-                  boxShadow: '0 0 6px rgba(255, 51, 102, 0.7)',
+                  backgroundColor: '#3b82f6',
+                  boxShadow: '0 0 6px rgba(37, 99, 235, 0.7)',
                   zIndex: 9999,
                 }}
               />
@@ -222,7 +222,7 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
                   top: isHorizontal ? dg.y1 - 3 : dg.y1,
                   width: isHorizontal ? 1.5 : 7,
                   height: isHorizontal ? 7 : 1.5,
-                  backgroundColor: '#ff3366',
+                  backgroundColor: '#3b82f6',
                   zIndex: 9999,
                 }}
               />
@@ -233,14 +233,14 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
                   top: isHorizontal ? dg.y2 - 3 : dg.y2,
                   width: isHorizontal ? 1.5 : 7,
                   height: isHorizontal ? 7 : 1.5,
-                  backgroundColor: '#ff3366',
+                  backgroundColor: '#3b82f6',
                   zIndex: 9999,
                 }}
               />
               {/* Distance badge */}
               <div
                 data-testid="distance-guide-badge"
-                className="absolute pointer-events-none bg-[#ff3366] text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shadow-lg whitespace-nowrap"
+                className="absolute pointer-events-none bg-[#2563eb] text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shadow-lg whitespace-nowrap"
                 style={{
                   left: isHorizontal ? midX : midX + 8 * badgeScale,
                   top: isHorizontal ? midY - 10 * badgeScale : midY,

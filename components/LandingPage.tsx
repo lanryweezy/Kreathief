@@ -63,7 +63,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-dvh bg-surface-dark-0 text-white selection:bg-[#8b5cf6] selection:text-white font-sans overflow-x-clip relative">
+      <div className="min-h-dvh bg-surface-dark-0 text-white selection:bg-white selection:text-black font-sans overflow-x-clip relative">
         {/* Global tactile noise overlay */}
         <div className="fixed inset-0 pointer-events-none z-[999] bg-noise opacity-[0.025] mix-blend-overlay"></div>
         <div
@@ -92,7 +92,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
           >
             {/* Navigation Laser Top Border */}
             {scrolled && (
-              <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-purple-500/50 to-transparent"></div>
+              <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent"></div>
             )}
 
             <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
@@ -100,10 +100,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
                 className="flex items-center gap-3 group cursor-pointer"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               >
-                <div className="w-10 h-10 aspect-square rounded-xl bg-[#0E1318] border border-white/10 shadow-lg group-hover:shadow-purple-500/30 transition-all duration-500 overflow-hidden flex items-center justify-center">
+                <div className="w-10 h-10 aspect-square rounded-xl bg-[#09090b] border border-white/10 shadow-lg group-hover:border-white/25 group-hover:shadow-white/10 transition-all duration-500 overflow-hidden flex items-center justify-center">
                   <img src="/logo.svg" alt="Kreathief" className="w-7 h-7 object-contain" />
                 </div>
-                <span className="font-black text-xl tracking-tighter">Kreathief</span>
+                <span className="font-display font-bold text-xl tracking-tight">Kreathief</span>
               </div>
 
               <div className="hidden md:flex items-center gap-8">

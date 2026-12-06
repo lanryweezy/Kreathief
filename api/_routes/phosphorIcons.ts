@@ -1,7 +1,5 @@
-import { cacheHeaders } from '../utils/cacheHeaders';
-import { requireAuth } from './_auth';
-
-export const config = { runtime: 'edge' };
+import { cacheHeaders } from '../../utils/cacheHeaders';
+import { requireAuth } from '../_auth';
 
 const iconCache = new Map<string, { data: any[]; expiry: number }>();
 const CACHE_TTL = 24 * 60 * 60 * 1000;
@@ -51,16 +49,16 @@ export default async function handler(req: Request) {
       });
     }
 
-    const apiRes = await fetch(`https://lucide.dev/icons/search?q=${encodeURIComponent(query)}`, {
+    const apiRes = await fetch(`https://api.phosphoricons.com/v1/icons/search?q=${encodeURIComponent(query)}`, {
       headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' },
     });
     if (!apiRes.ok) {
-      throw new Error(`Lucide API returned ${apiRes.status}`);
+      throw new Error(`Phosphor API returned ${apiRes.status}`);
     }
     const data = await apiRes.json();
     const icons = (data.icons || []).map((icon: any) => ({
-      name: icon.name,
-      svg: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${(icon.svgNode || '').toString()}</svg>`,
+      name: icon.name || icon.id,
+      svg: icon.svg || '',
       tags: icon.tags || [],
     }));
 

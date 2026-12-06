@@ -90,7 +90,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="pricing-modal-title"
-        className="bg-surface-dark-2 border border-white/10 rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col relative my-8 outline-none"
+        className="bg-surface-dark-1 border border-white/[0.08] rounded-2xl shadow-elevated-lg max-w-4xl w-full overflow-hidden flex flex-col relative my-8 outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id="pricing-modal-title" className="sr-only">
@@ -100,15 +100,15 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
           type="button"
           onClick={onClose}
           aria-label="Close pricing modal"
-          className="absolute top-4 right-4 text-gray-400 hover:text-white z-10 p-2 rounded-lg hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="absolute top-4 right-4 text-gray-400 hover:text-white z-10 p-2 rounded-lg hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >
           <Icons.X className="w-4 h-4" />
         </button>
 
         {/* Region & Payment Provider Selector Banner */}
-        <div className="bg-surface-dark-1 border-b border-white/10 px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 pr-14">
+        <div className="bg-surface-dark-1 border-b border-white/[0.06] px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 pr-14">
           <div className="flex items-center gap-2 text-xs text-gray-300">
-            <Icons.Globe className="w-4 h-4 text-brand-400 shrink-0" />
+            <Icons.Globe className="w-4 h-4 text-zinc-300 shrink-0" />
             <span>
               Region detected:{' '}
               <strong className="text-white">{geoInfo.isAfrica ? 'Africa (Nigeria & Continental)' : 'Global'}</strong>
@@ -131,8 +131,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
               type="button"
               aria-pressed={selectedProvider === 'stripe'}
               onClick={() => setSelectedProvider('stripe')}
-              className={`px-3 py-1 rounded-md font-medium transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                selectedProvider === 'stripe' ? 'bg-brand-600 text-white shadow' : 'text-gray-400 hover:text-white'
+              className={`px-3 py-1 rounded-md font-medium transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                selectedProvider === 'stripe'
+                  ? 'bg-white text-zinc-950 font-semibold shadow'
+                  : 'text-gray-400 hover:text-white'
               }`}
             >
               <span>Stripe</span>
@@ -142,8 +144,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
               type="button"
               aria-pressed={selectedProvider === 'paystack'}
               onClick={() => setSelectedProvider('paystack')}
-              className={`px-3 py-1 rounded-md font-medium transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                selectedProvider === 'paystack' ? 'bg-emerald-600 text-white shadow' : 'text-gray-400 hover:text-white'
+              className={`px-3 py-1 rounded-md font-medium transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                selectedProvider === 'paystack'
+                  ? 'bg-white text-zinc-950 font-semibold shadow'
+                  : 'text-gray-400 hover:text-white'
               }`}
             >
               <span>Paystack</span>
@@ -172,8 +176,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
               type="button"
               aria-pressed={billingCycle === 'monthly'}
               onClick={() => setBillingCycle('monthly')}
-              className={`px-4 py-1.5 rounded-full font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                billingCycle === 'monthly' ? 'bg-white/15 text-white' : 'text-gray-400 hover:text-white'
+              className={`px-4 py-1.5 rounded-full font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                billingCycle === 'monthly' ? 'bg-white text-zinc-950' : 'text-gray-400 hover:text-white'
               }`}
             >
               Monthly billing
@@ -182,14 +186,16 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
               type="button"
               aria-pressed={billingCycle === 'annual'}
               onClick={() => setBillingCycle('annual')}
-              className={`px-4 py-1.5 rounded-full font-semibold transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                billingCycle === 'annual'
-                  ? 'bg-brand-600 text-white shadow-glow-brand'
-                  : 'text-gray-400 hover:text-white'
+              className={`px-4 py-1.5 rounded-full font-semibold transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                billingCycle === 'annual' ? 'bg-white text-zinc-950 shadow-sm' : 'text-gray-400 hover:text-white'
               }`}
             >
               <span>Annual billing</span>
-              <span className="bg-emerald-500/20 text-emerald-400 text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
+                  billingCycle === 'annual' ? 'bg-black/15 text-zinc-950' : 'bg-white/10 text-zinc-200'
+                }`}
+              >
                 Save 20%
               </span>
             </button>
@@ -227,13 +233,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
           </div>
 
           {/* Pro Tier */}
-          <div className="flex-1 p-8 bg-gradient-to-b from-surface-dark-2 to-indigo-950/20 flex flex-col relative overflow-hidden">
-            <div className="absolute top-0 right-0 bg-brand-600 text-white text-[10px] font-bold px-3 py-1 rounded-bl-lg uppercase tracking-wider">
+          <div className="flex-1 p-8 bg-surface-dark-2/70 flex flex-col relative overflow-hidden">
+            <div className="absolute top-0 right-0 bg-white text-zinc-950 text-[10px] font-bold px-3 py-1 rounded-bl-lg uppercase tracking-wider">
               {PLANS.pro.badge}
             </div>
             <div className="mb-6">
               <h3 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
-                {PLANS.pro.name} <Icons.Sparkles className="w-4 h-4 text-brand-400" />
+                {PLANS.pro.name} <Icons.Sparkles className="w-4 h-4 text-zinc-300" />
               </h3>
               <p className="text-gray-400 text-sm">{PLANS.pro.description}</p>
             </div>
@@ -244,7 +250,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
             <ul className="space-y-3 mb-8 flex-1">
               {PLANS.pro.features.map((feat, i) => (
                 <li key={i} className="flex items-center gap-2.5 text-sm text-white">
-                  <div className="w-5 h-5 rounded-full bg-brand-600/90 flex items-center justify-center shrink-0 shadow-sm shadow-brand-500/50">
+                  <div className="w-5 h-5 rounded-full bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
                     <Icons.Check className="w-3 h-3 text-white" />
                   </div>
                   {feat}
@@ -256,11 +262,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
               type="button"
               onClick={handleCheckout}
               disabled={isLoading}
-              className={`w-full py-3.5 text-white rounded-lg font-semibold text-sm shadow-lg transition-all flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                selectedProvider === 'paystack'
-                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-950/40'
-                  : 'bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 shadow-purple-950/40'
-              } disabled:opacity-50 disabled:cursor-not-allowed hover:scale-[1.01]`}
+              className="w-full py-3.5 bg-white hover:bg-zinc-200 text-zinc-950 rounded-xl font-semibold text-sm shadow-sm transition-all flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
             >
               {isLoading ? (
                 <>

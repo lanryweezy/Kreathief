@@ -1,7 +1,5 @@
-import { cacheHeaders } from '../utils/cacheHeaders';
-import { requireAuth } from './_auth';
-
-export const config = { runtime: 'edge' };
+import { cacheHeaders } from '../../utils/cacheHeaders';
+import { requireAuth } from '../_auth';
 
 const iconCache = new Map<string, { data: string[]; expiry: number }>();
 const CACHE_TTL = 24 * 60 * 60 * 1000;

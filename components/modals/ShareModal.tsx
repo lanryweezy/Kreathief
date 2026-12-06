@@ -141,12 +141,15 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
       onClick={onClose}
     >
       <div
-        className="bg-surface-dark-3 border border-gray-700 rounded-xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto flex flex-col relative"
+        className="bg-surface-dark-1 border border-white/[0.08] rounded-2xl shadow-elevated-lg max-w-lg w-full max-h-[90vh] overflow-y-auto flex flex-col relative"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-5 border-b border-gray-800 flex items-center justify-between shrink-0">
-          <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <Icons.Send className="w-5 h-5 text-accent" /> Share & Client Review
+        <div className="p-5 border-b border-white/[0.06] flex items-center justify-between shrink-0">
+          <h3 className="text-lg font-bold text-white flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center">
+              <Icons.Send className="w-4 h-4 text-zinc-200" />
+            </span>
+            Share & Client Review
           </h3>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close share modal">
             <div className="text-2xl leading-none" aria-hidden="true">
@@ -183,7 +186,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
                   type="button"
                   onClick={() => setMode('comment')}
                   className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${
-                    mode === 'comment' ? 'bg-cyan-500/25 text-cyan-200' : 'text-gray-400 hover:text-white'
+                    mode === 'comment' ? 'bg-white text-zinc-950' : 'text-gray-400 hover:text-white'
                   }`}
                 >
                   Client Review
@@ -388,7 +391,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
           )}
         </div>
 
-        <div className="p-5 bg-surface-dark-2 border-t border-gray-800 flex justify-end shrink-0">
+        <div className="p-5 bg-surface-dark-1 border-t border-white/[0.06] flex justify-end shrink-0">
           <Button variant="ghost" onClick={onClose}>
             Close
           </Button>

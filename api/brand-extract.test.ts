@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import handler from './brand-extract';
+import handler from './_routes/brand-extract';
 import { setDefaultDnsLookupForTests } from './_ssrf';
 
 vi.mock('./_auth', () => ({

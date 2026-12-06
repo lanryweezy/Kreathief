@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -117,7 +119,9 @@ const apiProxyPlugin = (env: Record<string, string>) => ({
           return;
         }
         try {
-          const mod = await server.ssrLoadModule(`/api/${endpoint}.ts`);
+          const directFile = path.resolve(process.cwd(), 'api', `${endpoint}.ts`);
+          const routeFile = fs.existsSync(directFile) ? `/api/${endpoint}.ts` : `/api/_routes/${endpoint}.ts`;
+          const mod = await server.ssrLoadModule(routeFile);
           if (mod && mod.default) {
             let bodyStr = '';
             if (req.method !== 'GET' && req.method !== 'HEAD') {

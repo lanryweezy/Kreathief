@@ -114,11 +114,8 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
     <div className="min-h-dvh w-full bg-surface-dark-0 flex items-center justify-center relative overflow-hidden">
       {/* Background Elements */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] bg-brand-900/10 rounded-full blur-[140px] animate-pulse-slow"></div>
-        <div
-          className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] bg-blue-900/10 rounded-full blur-[140px] animate-pulse-slow"
-          style={{ animationDelay: '2s' }}
-        ></div>
+        <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] bg-white/[0.03] rounded-full blur-[140px]"></div>
+        <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] bg-white/[0.02] rounded-full blur-[140px]"></div>
       </div>
 
       {/* Back to Home */}
@@ -134,7 +131,7 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
         {/* Left Side: Illustration/Text (Desktop Only) */}
         <div className="hidden lg:flex flex-1 bg-surface-dark-1 relative overflow-hidden p-16 flex-col justify-between border-r border-white/5">
           <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_30%_20%,_var(--tw-gradient-stops))] from-brand-500/10 via-transparent to-transparent"></div>
+            <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_30%_20%,_var(--tw-gradient-stops))] from-white/[0.05] via-transparent to-transparent"></div>
             <OptimizedPicture
               src="/images/hero_abstract_glass_1772614949077.webp"
               avifSrc="/images/hero_abstract_glass_1772614949077.avif"
@@ -152,12 +149,12 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
               <div className="w-10 h-10 bg-surface-dark-1 border border-white/10 rounded-xl flex items-center justify-center shadow-lg">
                 <img src="/logo.svg" alt="Kreathief" className="w-7 h-7 object-contain" />
               </div>
-              <span className="font-black text-2xl tracking-tighter uppercase">Kreathief</span>
+              <span className="font-display font-bold text-2xl tracking-tight text-white">Kreathief</span>
             </div>
 
             <h2 className="text-5xl font-black tracking-tighter text-white mb-6 leading-[0.9]">
               The future of <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-400 to-accent">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-200 to-zinc-400">
                 Design is AI.
               </span>
             </h2>
@@ -190,7 +187,7 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
             <div className="flex items-center gap-6">
               {['Vector Engine', 'Multi-Model AI', 'Print & SVG Export'].map((f) => (
                 <div key={f} className="flex items-center gap-2">
-                  <Icons.Check className="w-3.5 h-3.5 text-brand-500" />
+                  <Icons.Check className="w-3.5 h-3.5 text-zinc-300" />
                   <span className="text-xs font-medium text-gray-400">{f}</span>
                 </div>
               ))}
@@ -202,10 +199,10 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
         <div className="flex-1 flex flex-col items-center justify-center p-8 sm:p-16 relative bg-surface-dark-1">
           <div className="w-full max-w-md">
             <div className="lg:hidden flex flex-col items-center mb-10">
-              <div className="w-12 h-12 bg-gradient-to-br from-brand-600 to-accent rounded-2xl flex items-center justify-center mb-4 shadow-xl">
-                <Icons.Magic className="w-7 h-7 text-white" />
+              <div className="w-12 h-12 bg-surface-dark-2 border border-white/10 rounded-2xl flex items-center justify-center mb-4 shadow-xl overflow-hidden">
+                <img src="/logo.svg" alt="Kreathief" className="w-8 h-8 object-contain" />
               </div>
-              <h1 className="text-3xl font-black tracking-tighter text-white uppercase">Kreathief</h1>
+              <h1 className="font-display text-3xl font-bold tracking-tight text-white">Kreathief</h1>
             </div>
 
             <div className="mb-10">

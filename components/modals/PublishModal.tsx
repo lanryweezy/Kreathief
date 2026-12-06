@@ -87,11 +87,13 @@ export const PublishModal: React.FC<PublishModalProps> = ({ onClose }) => {
       aria-label="Publish to Community"
       className="fixed inset-0 z-modal flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200 outline-none"
     >
-      <div className="bg-surface-dark-2 border border-white/10 rounded-xl w-full max-w-md overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
-        <div className="p-6 border-b border-white/5 flex items-center justify-between bg-gradient-to-r from-orange-500/10 to-transparent">
+      <div className="bg-surface-dark-1 border border-white/[0.08] rounded-2xl w-full max-w-md overflow-hidden shadow-elevated-lg animate-in zoom-in-95 duration-200">
+        <div className="p-6 border-b border-white/[0.06] flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-black text-white flex items-center gap-2">
-              <Icons.Globe className="w-5 h-5 text-orange-500" />
+            <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center">
+                <Icons.Globe className="w-4 h-4 text-zinc-200" />
+              </span>
               Publish to Community
             </h2>
             <p className="text-xs text-gray-500 mt-1">Share your creation with thousands of designers.</p>
@@ -124,9 +126,6 @@ export const PublishModal: React.FC<PublishModalProps> = ({ onClose }) => {
                   variant={category === cat ? 'primary' : 'secondary'}
                   size="sm"
                   onClick={() => setCategory(cat)}
-                  className={
-                    category === cat ? '!bg-orange-500 !border-orange-400 !shadow-lg !shadow-orange-900/20' : ''
-                  }
                 >
                   {cat}
                 </Button>
@@ -145,8 +144,8 @@ export const PublishModal: React.FC<PublishModalProps> = ({ onClose }) => {
             />
           </div>
 
-          <div className="bg-orange-500/5 border border-orange-500/20 rounded-xl p-4 flex items-start gap-3">
-            <Icons.Info className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
+          <div className="bg-white/[0.03] border border-white/[0.08] rounded-xl p-4 flex items-start gap-3">
+            <Icons.Info className="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" />
             <p className="text-[10px] text-muted-light leading-relaxed">
               By publishing, you agree to share this design&apos;s layout and settings with the community. Personal
               images and private assets will be included.
@@ -162,7 +161,7 @@ export const PublishModal: React.FC<PublishModalProps> = ({ onClose }) => {
             variant="primary"
             onClick={handlePublish}
             disabled={isPublishing || !name}
-            className="flex-[2] !bg-orange-500 hover:!bg-orange-400 !shadow-lg !shadow-orange-900/20"
+            className="flex-[2] gap-2"
             loading={isPublishing}
           >
             {!isPublishing && (

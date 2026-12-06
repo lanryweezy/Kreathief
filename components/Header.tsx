@@ -151,10 +151,10 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="h-14 bg-surface-dark-1 text-white flex items-center justify-between px-4 md:px-6 z-50 shrink-0 border-b border-white/5 shadow-2xl relative gap-2">
       <div className="flex items-center gap-3 md:gap-4 shrink-0 z-30">
         <div className="flex items-center gap-2 mr-1">
-          <div className="w-8 h-8 bg-surface-dark-1 border border-white/10 rounded-lg flex items-center justify-center shadow-lg">
-            <img src="/logo.svg" alt="Kreathief" className="w-5 h-5 object-contain" />
+          <div className="w-8 h-8 bg-surface-dark-1 border border-white/10 rounded-lg flex items-center justify-center shadow-lg overflow-hidden">
+            <img src="/logo.svg" alt="Kreathief" className="w-6 h-6 object-contain" />
           </div>
-          <span className="font-black text-lg tracking-tighter uppercase hidden lg:block">Kreathief</span>
+          <span className="font-display font-bold text-lg tracking-tight hidden lg:block">Kreathief</span>
         </div>
 
         {onBack && (
@@ -226,13 +226,13 @@ export const Header: React.FC<HeaderProps> = ({
                   }
                 }}
                 autoFocus
-                className="bg-surface-dark-3 border-b-2 border-brand-500 text-white text-sm font-bold px-2 py-0.5 outline-none w-full max-w-[240px] rounded shadow-lg text-center truncate"
+                className="bg-surface-dark-3 border-b-2 border-white text-white text-sm font-bold px-2 py-0.5 outline-none w-full max-w-[240px] rounded shadow-lg text-center truncate"
               />
             ) : (
               <button
                 data-testid="project-title-display"
                 onClick={() => setIsEditingTitle(true)}
-                className="text-sm font-medium text-white hover:text-brand-400 transition-colors px-2 py-0.5 rounded hover:bg-white/5 truncate max-w-full text-center"
+                className="text-sm font-medium text-white hover:text-zinc-300 transition-colors px-2 py-0.5 rounded hover:bg-white/5 truncate max-w-full text-center"
                 title="Click to rename"
               >
                 {String(projectTitle || 'Untitled')}
@@ -242,42 +242,38 @@ export const Header: React.FC<HeaderProps> = ({
 
           <div className="flex items-center justify-center w-5 h-5 ml-1 select-none shrink-0" title={getSaveStatus()}>
             {isSaving ? (
-              <div className="w-1.5 h-1.5 rounded-full bg-yellow-500 animate-pulse"></div>
+              <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></div>
             ) : hasUnsavedChanges ? (
-              <div className="w-1.5 h-1.5 rounded-full bg-orange-500"></div>
+              <div className="w-1.5 h-1.5 rounded-full bg-zinc-400"></div>
             ) : (
-              <Icons.Cloud className="w-3.5 h-3.5 text-gray-500" />
+              <Icons.Cloud className="w-3.5 h-3.5 text-zinc-500" />
             )}
           </div>
         </div>
       </div>
 
       <div className="flex items-center justify-end gap-2 md:gap-4 shrink-0 z-30">
-        {/* AI Button — prominent unified entry point for all AI features */}
+        {/* AI Button — clean monochrome toggle for whole-canvas direction */}
         <Button
           onClick={() => setShowAIOverlay(!showAIOverlay)}
           aria-label="Open AI tools"
           title="Open Kreathief Agent (AI Design & Image Studio)"
-          variant={showAIOverlay ? 'secondary' : 'ghost'}
+          variant={showAIOverlay ? 'primary' : 'secondary'}
           size="sm"
-          className={`flex items-center gap-1.5 font-bold px-3 rounded-lg border transition-all ${
-            showAIOverlay
-              ? 'bg-brand-600 text-white border-brand-400 shadow-[0_0_20px_rgba(125,42,232,0.45)]'
-              : 'bg-gradient-to-r from-brand-600/20 via-purple-600/15 to-indigo-600/20 border-brand-500/40 hover:border-brand-400 text-white shadow-[0_0_14px_rgba(125,42,232,0.2)]'
-          }`}
+          className="flex items-center gap-1.5 font-semibold px-3 rounded-lg transition-all"
         >
-          <Icons.Sparkles className={`w-3.5 h-3.5 ${showAIOverlay ? 'text-white' : 'text-brand-400'}`} />
+          <Icons.Sparkles className={`w-3.5 h-3.5 ${showAIOverlay ? 'text-zinc-950' : 'text-zinc-300'}`} />
           <span>Agent</span>
         </Button>
 
-        <div className="h-4 w-px bg-gray-800"></div>
+        <div className="h-4 w-px bg-white/10"></div>
 
         <div className="flex items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setShowReviewPanel(!showReviewPanel)}
-            className={showReviewPanel ? 'text-cyan-300 bg-cyan-500/15' : 'hover:text-cyan-300 transition-colors'}
+            className={showReviewPanel ? 'text-white bg-white/12' : 'text-zinc-400 hover:text-white transition-colors'}
             title="Client Review & AI Comments"
             aria-label="Toggle client review panel"
           >
@@ -288,7 +284,7 @@ export const Header: React.FC<HeaderProps> = ({
             variant="ghost"
             size="icon"
             onClick={onShare}
-            className="hover:text-accent transition-colors"
+            className="text-zinc-400 hover:text-white transition-colors"
             title="Share Design"
             aria-label="Share design"
           >
@@ -370,7 +366,7 @@ export const Header: React.FC<HeaderProps> = ({
           variant="primary"
           size="sm"
           onClick={onDownload}
-          className="flex items-center gap-1.5 hover:bg-accent hover:text-white hover:shadow-glow-accent active:scale-95"
+          className="flex items-center gap-1.5 active:scale-95"
         >
           <Icons.Download className="w-3.5 h-3.5" />
           <span className="hidden md:inline">{t('nav.export')}</span>
@@ -379,7 +375,7 @@ export const Header: React.FC<HeaderProps> = ({
         {user && (
           <button
             onClick={() => useStore.getState().setShowProfileModal(true)}
-            className="w-7 h-7 rounded-full border border-surface-dark-5 flex items-center justify-center overflow-hidden shadow-sm hover:border-brand-600 transition-colors cursor-pointer relative bg-brand-600/20 text-micro font-bold text-brand-300"
+            className="w-7 h-7 rounded-full border border-surface-dark-5 flex items-center justify-center overflow-hidden shadow-sm hover:border-white/40 transition-colors cursor-pointer relative bg-surface-dark-3 text-micro font-bold text-zinc-200"
             title="Click to open Account Hub & Profile"
             aria-label="Open Account Hub"
           >

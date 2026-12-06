@@ -1,9 +1,9 @@
-import { requireAuth } from './_auth';
-import { corsHeaders, getOrigin, handleOptions } from './_cors';
-import { fetchWithTimeout } from './_fetch';
-import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit';
-import { issueReviewAccessToken } from './_reviewToken';
-import { assertPublicUrlWithDns } from './_ssrf';
+import { requireAuth } from '../_auth';
+import { corsHeaders, getOrigin, handleOptions } from '../_cors';
+import { fetchWithTimeout } from '../_fetch';
+import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
+import { issueReviewAccessToken } from '../_reviewToken';
+import { assertPublicUrlWithDns } from '../_ssrf';
 import {
   buildShortReviewUrl,
   computeProjectVersionHash,
@@ -13,11 +13,7 @@ import {
   isShareExpired,
   isValidShortSlug,
   verifySharePassword,
-} from '../utils/reviewUtils';
-
-export const config = {
-  runtime: 'edge',
-};
+} from '../../utils/reviewUtils';
 
 const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const GUEST_MAX_PAYLOAD_BYTES = 1_500_000;
