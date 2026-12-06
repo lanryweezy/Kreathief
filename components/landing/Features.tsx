@@ -846,16 +846,24 @@ export const Features: React.FC = () => {
                     isMultiModelVideoLoaded ? 'opacity-100' : 'opacity-0'
                   }`}
                 />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#0e0e16]/85 via-[#0e0e16]/25 to-transparent" />
+                <div
+                  className="absolute inset-x-0 bottom-0 h-[46%] sm:h-[42%] backdrop-blur-xl pointer-events-none"
+                  style={{
+                    WebkitBackdropFilter: 'blur(24px)',
+                    maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.7) 32%, black 60%)',
+                    WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.7) 32%, black 60%)',
+                  }}
+                />
+                <div className="absolute inset-x-0 bottom-0 h-[48%] sm:h-[44%] bg-gradient-to-t from-[#09090e]/90 via-[#09090e]/60 to-transparent pointer-events-none" />
               </div>
 
               <MouseSpotlight
                 color="rgba(168, 85, 247, 0.12)"
                 radius={650}
-                className="relative z-10 h-full flex flex-col justify-start p-8 sm:p-12"
+                className="relative z-10 h-full flex flex-col justify-end p-7 sm:px-10 sm:py-8"
               >
-                <div className="relative z-10 max-w-sm">
-                  <h3 className="text-2xl sm:text-4xl font-black text-white tracking-tight mb-3 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+                <div className="relative z-10 max-w-2xl">
+                  <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-2 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
                     Multi-Model Image Synthesis
                   </h3>
                   <p className="text-neutral-200 text-sm sm:text-base leading-relaxed drop-shadow-[0_1px_8px_rgba(0,0,0,0.9)]">
