@@ -1886,3 +1886,12 @@ export const Award = (props: React.SVGProps<SVGSVGElement>) =>
     React.createElement('circle', { cx: '12', cy: '8', r: '6' }),
     React.createElement('path', { d: 'M15.477 12.89 17 22l-5-3-5 3 1.523-9.11' })
   );
+
+export const LogOut = (props: React.SVGProps<SVGSVGElement>) =>
+  React.createElement(
+    'svg',
+    { ...svgProps, ...props },
+    React.createElement('path', { d: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4' }),
+    React.createElement('polyline', { points: '16 17 21 12 16 7' }),
+    React.createElement('line', { x1: '21', x2: '9', y1: '12', y2: '12' })
+  );

@@ -871,8 +871,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
             </div>
             <button
               data-testid="profile-menu-btn"
-              onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-              onFocus={() => setProfileDropdownOpen(true)}
+              onClick={() => setProfileDropdownOpen((prev) => !prev)}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowDown') {
                   e.preventDefault();
@@ -994,7 +993,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                     className="w-full text-left px-4 py-3 text-micro font-black uppercase tracking-widest text-red-400 hover:bg-red-500/10 rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-red-500/10"
                     role="menuitem"
                   >
-                    <Icons.MicOff className="w-4 h-4" /> Sign Out
+                    <Icons.LogOut className="w-4 h-4" /> Sign Out
                   </button>
                 </motion.div>
               )}
