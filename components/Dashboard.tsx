@@ -95,6 +95,36 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
   const [isLoading, setIsLoading] = useState(true);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!profileDropdownOpen) {
+      return;
+    }
+    const handlePointerDownOutside = (e: PointerEvent) => {
+      if (profileMenuRef.current && e.target instanceof Node && !profileMenuRef.current.contains(e.target)) {
+        setProfileDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setProfileDropdownOpen(false);
+      }
+    };
+    const handleFocusIn = (e: FocusEvent) => {
+      if (profileMenuRef.current && e.target instanceof Node && !profileMenuRef.current.contains(e.target)) {
+        setProfileDropdownOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDownOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('focusin', handleFocusIn);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDownOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('focusin', handleFocusIn);
+    };
+  }, [profileDropdownOpen]);
   const showPricingModal = useStore((state) => (state as any).showPricingModal);
   const setShowPricingModal = useStore((state) => (state as any).setShowPricingModal);
   const credits = useStore((state) => (state as any).credits ?? 50);
@@ -817,21 +847,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
 
           <div className="hidden md:block h-7 w-px bg-white/10 mx-1"></div>
 
-          <div
-            className="flex items-center gap-3.5 group relative"
-            onMouseLeave={() => {
-              if (profileDropdownOpen) {
-                setProfileDropdownOpen(false);
-              }
-            }}
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                setProfileDropdownOpen(false);
-              }
-            }}
-          >
+          <div className="flex items-center gap-3.5 relative">
             {/* Live AI Credit Counter Pill */}
             <button
+              type="button"
               onClick={() => setShowPricingModal(true)}
               className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 hover:border-white/25 text-zinc-200 text-xs font-semibold transition-all active:scale-95"
               title="AI Credits Remaining — Click to view plans & upgrade"
@@ -844,6 +863,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
             <div className="text-right hidden sm:block">
               <div className="text-xs font-bold tracking-wide text-white">{user.name}</div>
               <button
+                type="button"
                 onClick={() => setShowPricingModal(true)}
                 className="text-micro text-zinc-400 uppercase font-semibold tracking-wider hover:text-white hover:underline transition-colors"
                 title="View plans & upgrade"
@@ -851,135 +871,144 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                 {user.plan} Plan
               </button>
             </div>
-            <button
-              data-testid="profile-menu-btn"
-              onClick={() => setProfileDropdownOpen((prev) => !prev)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault();
-                  setProfileDropdownOpen(true);
-                }
-                if (e.key === 'Escape') {
-                  setProfileDropdownOpen(false);
-                }
-              }}
-              className="w-10 h-10 rounded-full border border-white/15 group-hover:border-white/35 focus-visible:border-white/50 focus-visible:ring-2 focus-visible:ring-white/30 transition-colors overflow-hidden p-0.5 cursor-pointer relative bg-white/[0.06] flex items-center justify-center text-xs font-bold text-zinc-200"
-              title="Click to open account hub & menu"
-              aria-label="Open account menu"
-              aria-expanded={profileDropdownOpen}
-              aria-haspopup="true"
-            >
-              {user.avatar ? (
-                <img
-                  src={user.avatar}
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                    const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
-                    if (fallback) {
-                      fallback.style.display = 'flex';
-                    }
-                  }}
-                  className="w-full h-full rounded-full object-cover"
-                  alt="Profile"
-                />
-              ) : null}
-              <span
-                style={{ display: user.avatar ? 'none' : 'flex' }}
-                className="w-full h-full rounded-full items-center justify-center bg-brand-600/25 text-brand-300 font-bold"
+            <div ref={profileMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid="profile-menu-btn"
+                onClick={() => setProfileDropdownOpen((prev) => !prev)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setProfileDropdownOpen(true);
+                  }
+                  if (e.key === 'Escape') {
+                    setProfileDropdownOpen(false);
+                  }
+                }}
+                className="w-10 h-10 rounded-full border border-white/15 hover:border-white/35 focus-visible:border-white/50 focus-visible:ring-2 focus-visible:ring-white/30 transition-colors overflow-hidden p-0.5 cursor-pointer relative bg-white/[0.06] flex items-center justify-center text-xs font-bold text-zinc-200"
+                title="Click to open account hub & menu"
+                aria-label="Open account menu"
+                aria-expanded={profileDropdownOpen}
+                aria-haspopup="true"
               >
-                {(user.name || user.email || 'U').slice(0, 2).toUpperCase()}
-              </span>
-            </button>
-
-            <AnimatePresence>
-              {profileDropdownOpen && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.95, y: -10 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                  transition={{ duration: 0.15, ease: 'easeOut' }}
-                  className="absolute right-0 top-full mt-4 w-56 bg-surface-dark-1 border border-white/10 rounded-xl shadow-2xl z-50 p-2 transform origin-top-right"
-                  role="menu"
-                  aria-label="Profile menu"
-                  tabIndex={-1}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      setProfileDropdownOpen(false);
-                    }
-                  }}
+                {user.avatar ? (
+                  <img
+                    src={user.avatar}
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
+                      if (fallback) {
+                        fallback.style.display = 'flex';
+                      }
+                    }}
+                    className="w-full h-full rounded-full object-cover"
+                    alt="Profile"
+                  />
+                ) : null}
+                <span
+                  style={{ display: user.avatar ? 'none' : 'flex' }}
+                  className="w-full h-full rounded-full items-center justify-center bg-brand-600/25 text-brand-300 font-bold"
                 >
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setProfileDropdownOpen(false);
-                      useStore.getState().setShowProfileModal(true);
+                  {(user.name || user.email || 'U').slice(0, 2).toUpperCase()}
+                </span>
+              </button>
+
+              <AnimatePresence>
+                {profileDropdownOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95, y: -10 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95, y: -10 }}
+                    transition={{ duration: 0.15, ease: 'easeOut' }}
+                    className="absolute right-0 top-full mt-2.5 w-56 bg-surface-dark-1 border border-white/10 rounded-xl shadow-2xl z-50 p-2 transform origin-top-right"
+                    role="menu"
+                    aria-label="Profile menu"
+                    tabIndex={-1}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        setProfileDropdownOpen(false);
+                      }
                     }}
-                    className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
-                    role="menuitem"
                   >
-                    <Icons.User className="w-4 h-4 text-zinc-400" /> Account Hub & Bio
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setProfileDropdownOpen(false);
-                      useStore.getState().setShowProfileModal(true);
-                    }}
-                    className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
-                    role="menuitem"
-                  >
-                    <Icons.Sliders className="w-4 h-4 text-zinc-400" /> Studio Settings
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setProfileDropdownOpen(false);
-                      setShowNodeGraph(true);
-                    }}
-                    className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
-                    role="menuitem"
-                  >
-                    <Icons.GitMerge className="w-4 h-4 text-zinc-400" /> AI Pipelines (Graph)
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setProfileDropdownOpen(false);
-                      pdfInputRef.current?.click();
-                    }}
-                    className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
-                    role="menuitem"
-                  >
-                    <Icons.Uploads className="w-4 h-4 text-zinc-400" /> Import PDF
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setProfileDropdownOpen(false);
-                      setShowPricingModal(true);
-                    }}
-                    className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
-                    role="menuitem"
-                  >
-                    <Icons.Zap className="w-4 h-4 text-zinc-300" /> Upgrade to Pro
-                  </button>
-                  <div className="my-1 border-t border-white/10" />
-                  <button
-                    data-testid="logout-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setProfileDropdownOpen(false);
-                      onLogout();
-                    }}
-                    onKeyDown={(e) => e.key === 'Enter' && setProfileDropdownOpen(false)}
-                    className="w-full text-left px-4 py-3 text-micro font-black uppercase tracking-widest text-red-400 hover:bg-red-500/10 rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-red-500/10"
-                    role="menuitem"
-                  >
-                    <Icons.LogOut className="w-4 h-4" /> Sign Out
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setProfileDropdownOpen(false);
+                        useStore.getState().setShowProfileModal(true);
+                      }}
+                      className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
+                      role="menuitem"
+                    >
+                      <Icons.User className="w-4 h-4 text-zinc-400" /> Account Hub & Bio
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setProfileDropdownOpen(false);
+                        useStore.getState().setShowProfileModal(true);
+                      }}
+                      className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
+                      role="menuitem"
+                    >
+                      <Icons.Sliders className="w-4 h-4 text-zinc-400" /> Studio Settings
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setProfileDropdownOpen(false);
+                        setShowNodeGraph(true);
+                      }}
+                      className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
+                      role="menuitem"
+                    >
+                      <Icons.GitMerge className="w-4 h-4 text-zinc-400" /> AI Pipelines (Graph)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setProfileDropdownOpen(false);
+                        pdfInputRef.current?.click();
+                      }}
+                      className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
+                      role="menuitem"
+                    >
+                      <Icons.Uploads className="w-4 h-4 text-zinc-400" /> Import PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setProfileDropdownOpen(false);
+                        setShowPricingModal(true);
+                      }}
+                      className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
+                      role="menuitem"
+                    >
+                      <Icons.Zap className="w-4 h-4 text-zinc-300" /> Upgrade to Pro
+                    </button>
+                    <div className="my-1 border-t border-white/10" />
+                    <button
+                      type="button"
+                      data-testid="logout-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setProfileDropdownOpen(false);
+                        onLogout();
+                      }}
+                      onKeyDown={(e) => e.key === 'Enter' && setProfileDropdownOpen(false)}
+                      className="w-full text-left px-4 py-3 text-micro font-black uppercase tracking-widest text-red-400 hover:bg-red-500/10 rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-red-500/10"
+                      role="menuitem"
+                    >
+                      <Icons.LogOut className="w-4 h-4" /> Sign Out
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
       </header>
