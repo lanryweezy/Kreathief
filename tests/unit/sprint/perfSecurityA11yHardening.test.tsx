@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MemoryRouter } from 'react-router-dom';
 import { Testimonials } from '../../../components/landing/Testimonials';
+import { Pricing } from '../../../components/landing/StatsAndPricing';
 import { FontPreviewItem } from '../../../components/panels/TextPanel';
 import { ModalWrapper } from '../../../components/modals/ModalWrapper';
 import { ErrorBoundary } from '../../../components/ErrorBoundary';
@@ -22,6 +23,43 @@ describe('Landing headline + SpinningGlobe3D, ModalWrapper, ErrorBoundary & Stat
     expect(heading.textContent).toContain('Loved by designers');
     expect(heading.textContent).toContain('across the globe.');
     expect(screen.getByTestId('spinning-globe-3d')).toBeInTheDocument();
+  });
+
+  it('renders Pricing with gold/brick stage, animated card selection click physics, and billing toggle', () => {
+    const onPlanSelect = vi.fn();
+    render(<Pricing onPlanSelect={onPlanSelect} />);
+
+    expect(screen.getByTestId('pricing-gold-brick-stage')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Simple, transparent plans.' })).toBeInTheDocument();
+    expect(screen.getByText('Starter')).toBeInTheDocument();
+    expect(screen.getByText('Studio Pro')).toBeInTheDocument();
+    expect(screen.getByText('Team Studio')).toBeInTheDocument();
+
+    const freeCard = screen.getByTestId('pricing-card-free');
+    const proCard = screen.getByTestId('pricing-card-pro');
+    const teamCard = screen.getByTestId('pricing-card-team');
+
+    expect(proCard).toHaveAttribute('data-active', 'true');
+    expect(teamCard).toHaveAttribute('data-active', 'false');
+
+    fireEvent.click(teamCard);
+    expect(teamCard).toHaveAttribute('data-active', 'true');
+    expect(proCard).toHaveAttribute('data-active', 'false');
+    expect(Number(teamCard.getAttribute('data-pulse-seq'))).toBeGreaterThan(0);
+
+    fireEvent.click(freeCard);
+    expect(freeCard).toHaveAttribute('data-active', 'true');
+    expect(teamCard).toHaveAttribute('data-active', 'false');
+
+    expect(screen.getByText('$15')).toBeInTheDocument();
+    expect(screen.getByText('$39')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to monthly billing' }));
+    expect(screen.getByText('$19')).toBeInTheDocument();
+    expect(screen.getByText('$49')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start Team Studio' }));
+    expect(onPlanSelect).toHaveBeenCalledTimes(1);
   });
 
   it('portals ModalWrapper into document.body with dialog role and closes on Escape', () => {
