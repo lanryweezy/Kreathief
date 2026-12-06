@@ -1,11 +1,10 @@
 import React, { useEffect, useState, useRef, useCallback, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Project, User, CanvasSize, NavTab } from '../types';
+import { Project, User, CanvasSize } from '../types';
 import { DASHBOARD_FORMAT_OPTIONS, DASHBOARD_STYLE_SUGGESTIONS } from './dashboard/dashboardConstants';
 import { Icons } from '../constants';
 import { STARTER_TEMPLATES, createProjectFromTemplate } from '../data/templates';
 import { ConfirmModal } from './modals/ConfirmModal';
-import { CreateProjectModal } from './modals/CreateProjectModal';
 import { PricingModal } from './PricingModal';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -575,8 +574,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
     projectId: null,
   });
 
-  const [createModalOpen, setCreateModalOpen] = useState(false);
-
   const handleDelete = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     setDeleteConfirm({ isOpen: true, projectId: id });
@@ -588,10 +585,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
     }
     await deleteProject(deleteConfirm.projectId);
     setDeleteConfirm({ isOpen: false, projectId: null });
-  };
-
-  const handleCreateClick = () => {
-    setCreateModalOpen(true);
   };
 
   const pdfInputRef = useRef<HTMLInputElement>(null);
@@ -822,18 +815,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
             />
           </div>
 
-          <button
-            type="button"
-            data-testid="dashboard-new-blank-btn"
-            onClick={onCreateProject}
-            className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 text-white text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer"
-            title="Start a new blank design"
-          >
-            <Icons.Plus className="w-4 h-4" />
-            <span className="hidden sm:inline">Blank Canvas</span>
-          </button>
-
-          <div className="h-7 w-px bg-white/10 mx-1"></div>
+          <div className="hidden md:block h-7 w-px bg-white/10 mx-1"></div>
 
           <div
             className="flex items-center gap-3.5 group relative"
@@ -1569,8 +1551,53 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
               </div>
               {activeLibraryTab === 'recent' && (
                 <>
-                  {filteredProjects.length > 0 ? (
+                  {!isLoading && projects.length > 0 && filteredProjects.length === 0 ? (
+                    <EmptyState
+                      icon={Icons.Search}
+                      title="No matching projects"
+                      description={
+                        searchQuery.trim()
+                          ? `No projects match "${searchQuery.trim()}".`
+                          : 'No favorite projects found in this filter.'
+                      }
+                      action={{
+                        label: 'Clear filters',
+                        onClick: () => {
+                          setSearchQuery('');
+                          setShowFavoritesOnly(false);
+                        },
+                      }}
+                    />
+                  ) : !isLoading ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+                      <motion.button
+                        layout
+                        type="button"
+                        data-testid="dashboard-new-blank-btn"
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={onCreateProject}
+                        title="Start a new blank design"
+                        aria-label="Blank Canvas"
+                        className="group bg-surface-dark-2 border border-dashed border-white/15 hover:border-white/40 rounded-xl overflow-hidden cursor-pointer transition-all shadow-lg hover:shadow-xl text-left flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                      >
+                        <div className="aspect-[16/10] bg-surface-dark-3/70 group-hover:bg-white/[0.04] relative overflow-hidden flex items-center justify-center transition-colors">
+                          <div
+                            className="w-14 h-14 rounded-2xl bg-white/[0.06] group-hover:bg-white group-hover:text-zinc-950 border border-white/15 group-hover:border-white text-zinc-200 flex items-center justify-center shadow-lg transition-all duration-200 group-hover:scale-105"
+                            aria-hidden="true"
+                          >
+                            <Icons.Plus className="w-7 h-7" />
+                          </div>
+                        </div>
+                        <div className="p-4 flex items-start justify-between">
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold text-sm text-white truncate mb-1 group-hover:text-zinc-200 transition-colors">
+                              Blank Canvas
+                            </div>
+                            <div className="text-xs text-muted">Start from scratch</div>
+                          </div>
+                        </div>
+                      </motion.button>
                       {filteredProjects.map((project) => (
                         <motion.div
                           layout
@@ -1726,121 +1753,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                         </motion.div>
                       ))}
                     </div>
-                  ) : !isLoading && projects.length > 0 ? (
-                    <EmptyState
-                      icon={Icons.Search}
-                      title="No matching projects"
-                      description={
-                        searchQuery.trim()
-                          ? `No projects match "${searchQuery.trim()}".`
-                          : 'No favorite projects found in this filter.'
-                      }
-                      action={{
-                        label: 'Clear filters',
-                        onClick: () => {
-                          setSearchQuery('');
-                          setShowFavoritesOnly(false);
-                        },
-                      }}
-                    />
-                  ) : !isLoading ? (
-                    <EmptyState
-                      icon={Icons.Sparkles}
-                      title="No projects yet"
-                      description="Start from a blank canvas or launch a 1-click creative recipe right away."
-                      action={{ label: 'Create Your First Project', onClick: handleCreateClick }}
-                      onboardingCards={[
-                        {
-                          id: 'explode-poster',
-                          icon: Icons.Layers,
-                          title: 'Upload & Explode a Poster',
-                          description: 'Drop any flyer or poster to split it into editable text and image layers.',
-                          shortcut: 'AI Exploder',
-                          onClick: async () => {
-                            const id = await createProject('Poster Remix', {
-                              width: 1080,
-                              height: 1350,
-                              name: 'Portrait',
-                            });
-                            useStore.getState().setShowAIOverlay(true, 'assistant');
-                            const created = useStore.getState().projects.find((p) => p.id === id);
-                            if (created) {
-                              loadProject(created.id);
-                              onOpenProject(created);
-                            } else {
-                              onCreateProject();
-                            }
-                          },
-                        },
-                        {
-                          id: 'instagram-flyer',
-                          icon: Icons.Image,
-                          title: 'Create Instagram Flyer',
-                          description: '1080x1080 social canvas prepped with templates and brand styles.',
-                          shortcut: '1080x1080',
-                          onClick: async () => {
-                            const id = await createProject('Instagram Flyer', {
-                              width: 1080,
-                              height: 1080,
-                              name: 'IG Post',
-                            });
-                            useStore.getState().setActiveTab(NavTab.TEMPLATES);
-                            const created = useStore.getState().projects.find((p) => p.id === id);
-                            if (created) {
-                              loadProject(created.id);
-                              onOpenProject(created);
-                            } else {
-                              onCreateProject();
-                            }
-                          },
-                        },
-                        {
-                          id: 'print-business-card',
-                          icon: Icons.Printer,
-                          title: 'Print Business Card',
-                          description: '1050x600 300 DPI print-ready card layout with CMYK proofing.',
-                          shortcut: '300 DPI CMYK',
-                          onClick: async () => {
-                            const id = await createProject('Business Card', {
-                              width: 1050,
-                              height: 600,
-                              name: 'Business Card',
-                            });
-                            useStore.getState().setCmykSoftProof(true);
-                            useStore.getState().setActiveTab(NavTab.TEXT);
-                            const created = useStore.getState().projects.find((p) => p.id === id);
-                            if (created) {
-                              loadProject(created.id);
-                              onOpenProject(created);
-                            } else {
-                              onCreateProject();
-                            }
-                          },
-                        },
-                        {
-                          id: 'mockup-product',
-                          icon: Icons.Mockup,
-                          title: 'Mockup a Product',
-                          description: 'Place your brand or packaging onto realistic 3D studio scenes.',
-                          shortcut: 'Mockup Studio',
-                          onClick: async () => {
-                            const id = await createProject('Product Mockup', {
-                              width: 1200,
-                              height: 1200,
-                              name: 'Mockup',
-                            });
-                            useStore.getState().setActiveTab(NavTab.MOCKUP);
-                            const created = useStore.getState().projects.find((p) => p.id === id);
-                            if (created) {
-                              loadProject(created.id);
-                              onOpenProject(created);
-                            } else {
-                              onCreateProject();
-                            }
-                          },
-                        },
-                      ]}
-                    />
                   ) : null}
                 </>
               )}
@@ -1999,36 +1911,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
         message="This action cannot be undone. All your carefully crafted layers and AI generations in this design will be permanently removed."
         confirmLabel="Delete Forever"
         variant="danger"
-      />
-
-      <CreateProjectModal
-        isOpen={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
-        onCreate={async (size, initialState) => {
-          const newProjectId = await createProject(size.name || 'Untitled Design', size, initialState);
-          setCreateModalOpen(false);
-          // createProject updates the store synchronously before resolving — open directly.
-          const s = useStore.getState();
-          const newProject = s.projects.find((p) => p.id === newProjectId);
-          if (newProject) {
-            loadProject(newProject.id);
-            onOpenProject(newProject);
-          } else {
-            // Store was already initialized by createProject; open from live state
-            onOpenProject({
-              id: newProjectId,
-              name: s.projectTitle,
-              updatedAt: Date.now(),
-              state: {
-                artboards: s.artboards,
-                activeArtboardId: s.activeArtboardId,
-                canvasBackgroundColor: s.canvasBackgroundColor,
-                canvasFilters: s.canvasFilters,
-                canvasSize: s.canvasSize,
-              },
-            } as Project);
-          }
-        }}
       />
     </div>
   );
