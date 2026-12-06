@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Icons } from '../../constants';
 
 const DISMISS_KEY = 'kreathief_pwa_install_dismissed_at';
 const COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
@@ -67,8 +66,8 @@ export const PwaInstallBanner: React.FC<PwaInstallBannerProps> = ({ deferredProm
       className="fixed bottom-20 md:bottom-5 right-4 z-overlay w-[min(340px,calc(100vw-32px))] rounded-2xl bg-surface-dark-2/95 backdrop-blur-md border border-hairline p-3.5 shadow-elevated flex items-center justify-between gap-3"
     >
       <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-9 h-9 rounded-xl bg-brand-600/20 border border-brand-500/30 flex items-center justify-center shrink-0">
-          <Icons.Download className="w-4 h-4 text-brand-400" />
+        <div className="w-9 h-9 rounded-xl bg-[#0E1318] border border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
+          <img src="/logo.svg" alt="Kreathief" className="w-6 h-6 object-contain" />
         </div>
         <div className="min-w-0">
           <p className="text-xs font-bold text-content-primary truncate">Install Kreathief App</p>
