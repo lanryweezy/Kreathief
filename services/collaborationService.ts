@@ -155,8 +155,11 @@ class CollaborationService {
     }
 
     const accessToken = sessionData?.session?.access_token;
+    if (!accessToken) {
+      return;
+    }
     const realtimeClient = supabase.realtime as { setAuth?: (token: string) => Promise<void> | void } | undefined;
-    if (accessToken && realtimeClient && typeof realtimeClient.setAuth === 'function') {
+    if (realtimeClient && typeof realtimeClient.setAuth === 'function') {
       await realtimeClient.setAuth(accessToken);
     }
     if (mySeq !== this.joinSeq) {
@@ -297,10 +300,17 @@ class CollaborationService {
 
     return new Promise((resolve) => {
       let settled = false;
+      let channelRemoved = false;
       const finish = () => {
         if (!settled) {
           settled = true;
           resolve();
+        }
+      };
+      const safeRemoveChannel = () => {
+        if (!channelRemoved) {
+          channelRemoved = true;
+          void supabase.removeChannel(channel);
         }
       };
 
@@ -312,17 +322,22 @@ class CollaborationService {
         if (this.channel === channel) {
           this.channel = null;
         }
-        void supabase.removeChannel(channel);
+        safeRemoveChannel();
         finish();
       }, 10000);
 
       channel.subscribe(async (status: string) => {
+        if (channelRemoved) {
+          finish();
+          return;
+        }
+
         if (mySeq !== this.joinSeq) {
           clearTimeout(timeout);
           if (this.pendingChannel === channel) {
             this.pendingChannel = null;
           }
-          void supabase.removeChannel(channel);
+          safeRemoveChannel();
           finish();
           return;
         }
@@ -358,7 +373,7 @@ class CollaborationService {
           if (this.channel === channel) {
             this.channel = null;
           }
-          void supabase.removeChannel(channel);
+          safeRemoveChannel();
           finish();
         }
       });

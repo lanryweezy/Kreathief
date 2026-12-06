@@ -317,7 +317,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
               data-testid="template-tab-smart"
               onClick={() => setActiveTab('smart')}
               className={`flex-1 py-1.5 rounded-md text-micro font-bold transition-all ${
-                activeTab === 'smart' ? 'bg-purple-600 text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'
+                activeTab === 'smart' ? 'bg-brand-600 text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'
               }`}
             >
               Smart AI
@@ -326,7 +326,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
               type="button"
               data-testid="template-tab-ai-generate"
               onClick={() => setShowAiGenerator(true)}
-              className="px-2 py-1.5 rounded-md text-micro font-bold text-cyan-300 hover:text-white hover:bg-cyan-500/20 transition-all"
+              className="px-2 py-1.5 rounded-md text-micro font-bold text-zinc-300 hover:text-white hover:bg-white/10 transition-all"
               title="Generate custom template with AI"
             >
               + AI

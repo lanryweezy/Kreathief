@@ -183,6 +183,37 @@ describe('Collaboration private channels & leak prevention', () => {
 
     expect(collabMocks.createdChannels.length).toBe(1);
   });
+
+  it('prevents synchronous CLOSED re-entrancy recursion when removeChannel fires CLOSED', async () => {
+    const joinPromise = collaborationService.joinProject(
+      'proj-sync-close',
+      { id: 'user-1', name: 'Ade', avatar: null },
+      {}
+    );
+
+    await vi.waitFor(() => {
+      expect(collabMocks.channelFn).toHaveBeenCalledTimes(1);
+    });
+
+    const ch = collabMocks.createdChannels[0];
+    collabMocks.removeChannel.mockImplementationOnce(() => {
+      ch.subscribeCb?.('CLOSED');
+      return Promise.resolve('ok');
+    });
+
+    ch.subscribeCb?.('CHANNEL_ERROR');
+    await joinPromise;
+
+    expect(collabMocks.removeChannel).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips opening private realtime channels when there is no authenticated session', async () => {
+    collabMocks.getSession.mockResolvedValueOnce({ data: { session: null } });
+
+    await collaborationService.joinProject('proj-guest', { id: 'guest', name: 'Guest', avatar: null }, {});
+
+    expect(collabMocks.channelFn).not.toHaveBeenCalled();
+  });
 });
 
 describe('Billing refunds, webhook replay plan sync, health 503 & error-log sendBeacon', () => {

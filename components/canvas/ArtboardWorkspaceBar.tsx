@@ -47,7 +47,7 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
       <div
         ref={menuRef}
         data-testid="artboard-workspace-bar"
-        className="absolute bottom-16 sm:bottom-3 left-1/2 -translate-x-1/2 z-[85] max-w-[calc(100vw-24px)] sm:max-w-[calc(100vw-340px)] flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-[#10111a]/92 backdrop-blur-xl border border-white/15 shadow-2xl"
+        className="absolute bottom-16 sm:bottom-3 left-1/2 -translate-x-1/2 z-[85] max-w-[calc(100vw-24px)] sm:max-w-[calc(100vw-340px)] flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-surface-dark-2/92 backdrop-blur-xl border border-white/15 shadow-2xl"
       >
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-[220px] sm:max-w-[380px]">
           {artboards.map((ab, idx) => {
@@ -60,7 +60,7 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
                 title={`${ab.name || 'Page'} (${ab.width}x${ab.height})`}
                 className={`px-2.5 py-1 rounded-xl text-[10px] font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
                   isActive
-                    ? 'bg-brand-600 text-white shadow-[0_0_12px_rgba(125,42,232,0.45)]'
+                    ? 'bg-brand-600 text-white border border-white/20 shadow-glow-brand'
                     : 'bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
@@ -87,7 +87,7 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
           <button
             type="button"
             onClick={onFitAllArtboards}
-            className="px-2 py-1 rounded-xl bg-white/5 hover:bg-white/15 text-cyan-300 hover:text-white text-[10px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+            className="px-2 py-1 rounded-xl bg-white/5 hover:bg-white/15 text-zinc-200 hover:text-white text-[10px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
             title="Zoom & pan to view all pages side-by-side"
           >
             <Icons.Maximize2 className="w-3 h-3" />
@@ -112,7 +112,7 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
           </button>
 
           {packsOpen && (
-            <div className="absolute bottom-full right-0 mb-2 w-56 rounded-2xl bg-[#12131d]/98 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl space-y-0.5">
+            <div className="absolute bottom-full right-0 mb-2 w-56 rounded-2xl bg-surface-dark-2/98 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl space-y-0.5">
               <button
                 type="button"
                 onClick={() => handlePack('ig-carousel')}
@@ -144,7 +144,7 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
                     setPacksOpen(false);
                     useStore.getState().arrangeArtboardsSideBySide(96);
                   }}
-                  className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-cyan-300 hover:bg-white/10 hover:text-cyan-200 transition-colors border-t border-white/10 mt-1 pt-2"
+                  className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-zinc-200 hover:bg-white/10 hover:text-white transition-colors border-t border-white/10 mt-1 pt-2"
                 >
                   Arrange Side-by-Side
                 </button>

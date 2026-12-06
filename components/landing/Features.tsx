@@ -1060,8 +1060,8 @@ export const Features: React.FC = () => {
                   poster="/images/poster_subpixel_bezier.webp"
                   className="relative w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-1000"
                 />
-                {/* Barest minimum scrim so the video pops at maximum brightness */}
-                <div className="absolute inset-0 bg-gradient-to-r from-black/25 via-transparent to-transparent pointer-events-none" />
+                {/* Contrast scrim so white headline and body copy stay legible over bright animation frames */}
+                <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/40 to-transparent pointer-events-none" />
               </div>
 
               <MouseSpotlight
