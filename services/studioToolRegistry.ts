@@ -188,7 +188,9 @@ export function ensureStudioToolsRegistered(): void {
         ...(l.type === 'image' ? { hasSrc: Boolean(l.src) } : {}),
       }));
       const activeKit =
-        (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0] || null;
+        state.activeBrandKitId && state.useBrandInPrompts !== false
+          ? (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || null
+          : null;
       return {
         success: true,
         summary: `Inspected ${layers.length} layer(s) on "${board.name || 'Artboard'}" (${board.width}x${board.height}).`,
@@ -1211,8 +1213,8 @@ export function ensureStudioToolsRegistered(): void {
       const board = getActiveArtboard();
       const kit =
         (input.brandKitId ? (state.brandKits || []).find((b: any) => b.id === input.brandKitId) : null) ||
-        (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) ||
-        state.brandKits?.[0];
+        (state.activeBrandKitId ? (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) : null) ||
+        null;
       if (!board || !kit) {
         return {
           success: false,
@@ -1932,7 +1934,9 @@ export function ensureStudioToolsRegistered(): void {
       const state = useStore.getState();
       const board = getActiveArtboard();
       const kit =
-        (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0] || null;
+        state.activeBrandKitId && state.useBrandInPrompts !== false
+          ? (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || null
+          : null;
       if (!board || !kit) {
         return {
           success: true,

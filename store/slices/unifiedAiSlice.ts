@@ -247,7 +247,10 @@ type StoreSet = (partial: Partial<StoreState> | ((state: StoreState) => Partial<
 type StoreGet = () => StoreState;
 
 function getActiveBrandKit(state: StoreState) {
-  return (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0] || null;
+  if (!state.activeBrandKitId || state.useBrandInPrompts === false) {
+    return null;
+  }
+  return (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || null;
 }
 
 function getActiveArtboard(state: StoreState) {
@@ -1070,8 +1073,7 @@ export function createUnifiedAISlice(
       const canvasSize = activeArtboard
         ? { width: activeArtboard.width || 1080, height: activeArtboard.height || 1350 }
         : { width: state.canvasSize?.width || 1080, height: state.canvasSize?.height || 1350 };
-      const brandKit =
-        (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0];
+      const brandKit = getActiveBrandKit(state) || undefined;
       const skeleton = buildSpeculativeLayoutSkeleton(
         prompt,
         canvasSize,
@@ -1119,8 +1121,7 @@ export function createUnifiedAISlice(
         height: activeArtboard.height || 1350,
       });
       const facets = extractReferenceFacets(ast);
-      const brandKit =
-        (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0];
+      const brandKit = getActiveBrandKit(state) || undefined;
       const drafts = synthesizeBrandRemixedVariantsFromAST(ast, brandKit, state.remixFacetControls);
       const variants = drafts.map((v) => ({
         id: v.id,
@@ -1180,9 +1181,7 @@ export function createUnifiedAISlice(
         `Exploding "${targetLayer.name || 'Image'}" into ${numLayers} RGBA layers + live editable typography...`
       );
 
-      const activeBrandKit = useBrandKit
-        ? (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0]
-        : null;
+      const activeBrandKit = useBrandKit ? getActiveBrandKit(state) : null;
 
       const { explodeImageToEditableLayers } = await import('../../services/hybridLayerExploder');
       const result = await explodeImageToEditableLayers(targetLayer as any, {
@@ -1351,8 +1350,7 @@ export function createUnifiedAISlice(
       const ast = decompileArtboardToHierarchicalAST(activeArtboard);
       const facets = extractReferenceFacets(ast);
       const promptSpec = generateReverseEngineeredPrompt(activeArtboard);
-      const brandKit =
-        (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0];
+      const brandKit = getActiveBrandKit(state) || undefined;
       const drafts = synthesizeBrandRemixedVariantsFromAST(ast, brandKit, state.remixFacetControls);
       const variants = drafts.map((v) => ({
         id: v.id,
@@ -1390,8 +1388,7 @@ export function createUnifiedAISlice(
       }
 
       state.saveToHistory?.();
-      const activeBrandKit =
-        (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0] || null;
+      const activeBrandKit = getActiveBrandKit(state);
       const result = multiplyHeroToOmnichannelCampaign(activeArtboard, activeBrandKit, state.lockedProductReference);
       const existingIds = new Set((state.artboards || []).map((a: any) => a.id));
       const newArtboards = result.artboards.filter((a) => !existingIds.has(a.id));
@@ -1795,23 +1792,8 @@ export function createUnifiedAISlice(
               content: trimmed,
               timestamp: Date.now(),
             });
-            const skeleton =
-              (get().agentVariants || []).length === 0 ? get().triggerSpeculativeSkeleton(trimmed) : null;
             await get().runAgenticWorkflow(finalPrompt);
-            if (get().agentStatus === 'clarifying' && (get().agentVariants || []).length === 0 && skeleton) {
-              set({
-                agentVariants: [
-                  {
-                    id: skeleton.id,
-                    themeIdea: skeleton.themeIdea,
-                    layers: skeleton.layers,
-                    width: skeleton.width,
-                    height: skeleton.height,
-                    source: 'procedural' as const,
-                  },
-                ],
-              });
-            } else if (get().agentStatus === 'done') {
+            if (get().agentStatus === 'done') {
               const count = (get().agentVariants || []).length;
               if (count > 0) {
                 get().addMessage({

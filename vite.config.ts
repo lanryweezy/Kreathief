@@ -56,6 +56,17 @@ const apiProxyPlugin = (env: Record<string, string>) => ({
               body: JSON.stringify(geminiBody),
             });
             const data = await response.text();
+            if (response.status === 400 && /API_KEY_INVALID|valid API key/i.test(data)) {
+              res.setHeader('Content-Type', 'application/json');
+              res.statusCode = 401;
+              res.end(
+                JSON.stringify({
+                  error:
+                    'Local dev AI key in .env.local is invalid or redacted ([SENSITIVE]). Add a valid OPENROUTER_API_KEY (or GEMINI_API_KEY) to .env.local and restart pnpm run dev, or test live on https://kreathief.com.',
+                })
+              );
+              return;
+            }
             res.setHeader('Content-Type', 'application/json');
             res.statusCode = response.status;
             res.end(data);

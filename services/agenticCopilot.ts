@@ -149,7 +149,9 @@ LIVING PROJECT BRIEF MEMORY (Persistently tracked across turns — ALWAYS respec
 
     const curState = useStore.getState();
     const activeKit =
-      (curState.brandKits || []).find((b: any) => b.id === curState.activeBrandKitId) || curState.brandKits?.[0];
+      curState.activeBrandKitId && curState.useBrandInPrompts !== false
+        ? (curState.brandKits || []).find((b: any) => b.id === curState.activeBrandKitId) || null
+        : null;
     const brandGuardrailsSection = activeKit ? `\n${formatBrandKitPromptDigest(activeKit)}\n` : '';
 
     const systemPrompt = `You are the Kreathief Agentic Copilot. You have full control over the user's design canvas.

@@ -113,6 +113,17 @@ export function getErrorDetails(error: Error | unknown): ErrorDetails {
     };
   }
 
+  // API key / local dev authentication errors (must match before generic "invalid" input check)
+  if (/api[_\s]?key|openrouter_api_key|gemini_api_key|\.env\.local|\b401\b/.test(errorMessage)) {
+    return {
+      code: ErrorCode.PERMISSION_DENIED,
+      message: 'AI API key is missing or invalid',
+      suggestion:
+        'Add a valid OPENROUTER_API_KEY (or GEMINI_API_KEY) to .env.local and restart dev server, or test live on https://kreathief.com.',
+      recoverable: true,
+    };
+  }
+
   // Input validation errors
   if (errorMessage.includes('invalid') || errorMessage.includes('validation')) {
     return {

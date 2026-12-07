@@ -216,9 +216,10 @@ function buildRuntimeSystemPrompt(spatialPin?: SpatialPin | null, mentions?: Par
   }
 
   const activeKit =
-    (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0] || null;
-  const brandBlock =
-    activeKit && state.useBrandInPrompts !== false ? `\n${formatBrandKitPromptDigest(activeKit)}\n` : '';
+    state.activeBrandKitId && state.useBrandInPrompts !== false
+      ? (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || null
+      : null;
+  const brandBlock = activeKit ? `\n${formatBrandKitPromptDigest(activeKit)}\n` : '';
 
   const lockedProduct = (state as any).lockedProductReference;
   const productBlock = lockedProduct

@@ -402,4 +402,21 @@ describe('StudioToolRegistry & ReAct StudioAgentRuntime', () => {
     expect(afterKeep.activeArtboardId).toBe(boardBId);
     expect(afterKeep.activeConceptCompareIds).toHaveLength(0);
   });
+
+  it('never silently defaults to brandKits[0] (Konga) when activeBrandKitId is null', async () => {
+    useStore.setState({
+      activeBrandKitId: null,
+      brandKits: [
+        {
+          id: 'brand-default-konga',
+          name: 'Konga',
+          colors: ['#ED017F', '#0B0D24'],
+          fonts: ['Space Grotesk', 'Inter'],
+        } as any,
+      ],
+    });
+    const inspectRes = await executeStudioTool('inspect_canvas', {});
+    expect(inspectRes.success).toBe(true);
+    expect(inspectRes.data?.brandKit).toBeNull();
+  });
 });

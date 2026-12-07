@@ -939,6 +939,13 @@ export async function draftAgentVariants(
   }
 
   if (variants.length === 0) {
+    const firstRejection = blueprintResults.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    const reasonMsg = String(firstRejection?.reason?.message || firstRejection?.reason || '');
+    if (/401|API_KEY_INVALID|valid API key|\.env\.local|OPENROUTER_API_KEY/i.test(reasonMsg)) {
+      throw new Error(
+        'Local AI API key is missing or invalid in .env.local. Add a valid OPENROUTER_API_KEY (or GEMINI_API_KEY) to .env.local and restart pnpm run dev, or test live on https://kreathief.com.'
+      );
+    }
     throw new Error('AI design generation is temporarily unavailable. Please retry in a moment.');
   }
 
