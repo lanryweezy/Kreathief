@@ -73,7 +73,11 @@ export const CursorOverlay: React.FC = () => {
 
   const now = Date.now();
   const activeRemoteLocks = Object.values(layerLocks || {}).filter(
-    (lock) => lock.expiresAt > now && (!currentUser?.id || lock.userId !== currentUser.id)
+    (lock) =>
+      lock.expiresAt > now &&
+      Boolean(lock.userId) &&
+      lock.userId !== 'local' &&
+      (!currentUser?.id || lock.userId !== currentUser.id)
   );
 
   return (

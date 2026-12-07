@@ -180,13 +180,15 @@ export const useLayerTransformation = ({
         return;
       }
     }
-    activeLockIdsRef.current = targetIdsToLock;
+    const acquiredIds: string[] = [];
     for (const tid of targetIdsToLock) {
       const localLock = collaborationService.broadcastLayerLock(tid, 'resizing');
       if (localLock) {
         storeState.acquireLayerLock?.(localLock);
+        acquiredIds.push(tid);
       }
     }
+    activeLockIdsRef.current = acquiredIds;
 
     let initialChildren: InitialChildSnapshot[] | undefined;
     if (layer.id === 'group_proxy') {
@@ -249,13 +251,15 @@ export const useLayerTransformation = ({
           return;
         }
       }
-      activeLockIdsRef.current = targetIdsToLock;
+      const acquiredIds: string[] = [];
       for (const tid of targetIdsToLock) {
         const localLock = collaborationService.broadcastLayerLock(tid, 'resizing');
         if (localLock) {
           storeState.acquireLayerLock?.(localLock);
+          acquiredIds.push(tid);
         }
       }
+      activeLockIdsRef.current = acquiredIds;
 
       const width = layer.width || 0;
       const height = layer.height || 0;

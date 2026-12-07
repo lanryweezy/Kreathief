@@ -96,6 +96,7 @@ vi.mock('../../../api/_webhookAudit.js', () => ({
 }));
 
 import { collaborationService } from '../../../services/collaborationService';
+import { isLayerSoftLockedByOther } from '../../../store/slices/collaborationSlice';
 import stripeWebhookHandler from '../../../api/stripe-webhook';
 import webhookReplayHandler from '../../../api/webhook-replay';
 import healthHandler from '../../../api/_routes/health';
@@ -213,6 +214,22 @@ describe('Collaboration private channels & leak prevention', () => {
     await collaborationService.joinProject('proj-guest', { id: 'guest', name: 'Guest', avatar: null }, {});
 
     expect(collabMocks.channelFn).not.toHaveBeenCalled();
+  });
+
+  it('does not create local Guest Designer locks when disconnected from realtime', () => {
+    expect(collaborationService.broadcastLayerLock('layer-1', 'resizing')).toBeNull();
+    expect(collaborationService.broadcastLayerLock('layer-1', 'dragging')).toBeNull();
+
+    const phantomLocalLock = {
+      layerId: 'layer-1',
+      userId: 'local',
+      userName: 'Guest Designer',
+      color: '#ff0000',
+      action: 'resizing' as const,
+      acquiredAt: Date.now(),
+      expiresAt: Date.now() + 15000,
+    };
+    expect(isLayerSoftLockedByOther({ 'layer-1': phantomLocalLock }, 'layer-1', 'guest_abc1234')).toBeNull();
   });
 });
 

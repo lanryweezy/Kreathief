@@ -459,13 +459,13 @@ class CollaborationService {
     action: 'dragging' | 'editing' | 'resizing',
     ttlMs = 15000
   ): LayerSoftLock | null {
-    if (!layerId) {
+    if (!layerId || !this.channel || !this.userId) {
       return null;
     }
     const now = Date.now();
     const lock: LayerSoftLock = {
       layerId,
-      userId: this.userId || 'local',
+      userId: this.userId,
       userName: this.userName,
       color: this.userColor,
       action,
@@ -473,14 +473,12 @@ class CollaborationService {
       expiresAt: now + Math.max(2000, ttlMs),
     };
 
-    if (this.channel && this.userId) {
-      this.channel.send({
-        type: 'broadcast',
-        event: 'layer_lock',
-        payload: lock,
-      });
-      void this.updatePresence({ activeLayerId: layerId });
-    }
+    this.channel.send({
+      type: 'broadcast',
+      event: 'layer_lock',
+      payload: lock,
+    });
+    void this.updatePresence({ activeLayerId: layerId });
     return lock;
   }
 

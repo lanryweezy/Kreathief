@@ -491,13 +491,15 @@ export const useLayerDragging = ({
           currentDragState.hasMoved = true;
           const storeState = useStore.getState();
           const lockIds = Object.keys(currentDragState.initialPositions);
-          activeLockIdsRef.current = lockIds;
+          const acquiredIds: string[] = [];
           for (const lockId of lockIds) {
             const localLock = collaborationService.broadcastLayerLock(lockId, 'dragging');
             if (localLock) {
               storeState.acquireLayerLock?.(localLock);
+              acquiredIds.push(lockId);
             }
           }
+          activeLockIdsRef.current = acquiredIds;
         }
 
         setIsAltCloneActive(currentDragState.isAltClone);

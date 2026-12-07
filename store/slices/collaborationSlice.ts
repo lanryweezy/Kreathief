@@ -39,6 +39,9 @@ export function isLayerSoftLockedByOther(
   if (lock.expiresAt <= now) {
     return null;
   }
+  if (!lock.userId || lock.userId === 'local') {
+    return null;
+  }
   if (currentUserId && lock.userId === currentUserId) {
     return null;
   }
