@@ -90,7 +90,7 @@ export async function planSemanticDesign(
     const userMessage = `Create a semantic design AST for this brief:\n"${prompt}"\nCanvas: ${width}x${height}px\n${criticFeedback ? 'CRITIC FEEDBACK TO FIX:\n' + criticFeedback : ''}`;
 
     const response = await callBackendGeminiAPI({
-      modelName: 'google/gemini-3.8-flash',
+      modelName: 'anthropic/claude-haiku-5.5',
       systemInstruction: PLANNER_SYSTEM_PROMPT,
       contents: [{ role: 'user', parts: [{ text: userMessage }] }],
       generationConfig: {

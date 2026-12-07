@@ -11,9 +11,6 @@ import { ConnectionStatus } from './ConnectionStatus';
 import { PricingModal } from './PricingModal';
 import { useI18n, type SupportedLocale } from '../utils/i18n';
 
-const MagicPanel = React.lazy(() => import('./panels/MagicPanel'));
-const AssistantPanel = React.lazy(() => import('./panels/AssistantPanel'));
-
 interface HeaderProps {
   onDownload: () => void;
   onBack?: () => void;

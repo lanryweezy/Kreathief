@@ -50,7 +50,7 @@ const buildBrandStyleSuffix = (brandKit?: { name: string; colors: string[]; font
  * (character/product/logo) are inherently weaker as text — they rely on native
  * conditioning for real fidelity, so they are phrased as explicit instructions here.
  */
-export const buildStyleReferenceSuffix = (styleReference?: StyleReference | null): string => {
+export const buildStyleReferenceSuffix = (styleReference?: StyleReference | null, omitTextBlocks = false): string => {
   if (!styleReference?.extracted || styleReference.aspects.length === 0) {
     return '';
   }
@@ -127,7 +127,7 @@ export const buildStyleReferenceSuffix = (styleReference?: StyleReference | null
       `focal subject box (x:${s.subjectBox.x.toFixed(2)}, y:${s.subjectBox.y.toFixed(2)}, w:${s.subjectBox.width.toFixed(2)}, h:${s.subjectBox.height.toFixed(2)}): ${s.subjectBox.description}`
     );
   }
-  if (Array.isArray(s.textBlocks) && s.textBlocks.length > 0) {
+  if (!omitTextBlocks && Array.isArray(s.textBlocks) && s.textBlocks.length > 0) {
     const blocksSummary = s.textBlocks
       .slice(0, 6)
       .map(
@@ -152,7 +152,7 @@ export const composeGenerationPrompt = (context: GenerationContext): string => {
     segments.push(` The design must serve this goal: ${context.campaignGoal.trim()}.`);
   }
   segments.push(buildBrandStyleSuffix(context.brandKit));
-  segments.push(buildStyleReferenceSuffix(context.styleReference));
+  segments.push(buildStyleReferenceSuffix(context.styleReference, Boolean(context.assetMode)));
 
   if (context.canvasSize) {
     const { width, height } = context.canvasSize;

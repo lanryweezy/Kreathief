@@ -18,12 +18,7 @@ import { classifyLayerRole } from '../services/smartResizeEngine';
 
 export interface GeometryFinding {
   /** Machine-readable issue code, e.g. "text_overlap". */
-  issue:
-    | 'out_of_bounds'
-    | 'safe_zone_violation'
-    | 'text_overlap'
-    | 'misaligned_column'
-    | 'uneven_spacing';
+  issue: 'out_of_bounds' | 'safe_zone_violation' | 'text_overlap' | 'misaligned_column' | 'uneven_spacing';
   /** 0..1 — ordering weight for the repair batch. */
   severity: number;
   /** Bounding box of the offending region on the canvas. */
@@ -70,10 +65,7 @@ function areaOverlap(a: Layer, b: Layer): number {
  * Findings are returned highest-severity first so the repair batch
  * fixes the worst structural damage before cosmetic alignment.
  */
-export function auditGeometry(
-  layers: Layer[],
-  canvas: { width: number; height: number }
-): GeometryAudit {
+export function auditGeometry(layers: Layer[], canvas: { width: number; height: number }): GeometryAudit {
   const findings: GeometryFinding[] = [];
   const tagged: Tagged[] = layers.map((l) => ({
     ...l,
@@ -84,7 +76,9 @@ export function auditGeometry(
 
   // ── Check 1: clipping / out-of-bounds (background & ambient bleed layers are intentionally full-bleed)
   for (const t of tagged) {
-    if (t.role === 'background' || /ambient|glow|bleed|scrim/i.test(t.name || '')) continue;
+    if (t.role === 'background' || /ambient|glow|bleed|scrim/i.test(t.name || '')) {
+      continue;
+    }
     const overflowX = Math.max(0, -t.x, t.x + t.width - canvas.width);
     const overflowY = Math.max(0, -t.y, t.y + t.height - canvas.height);
     const overflow = Math.max(overflowX, overflowY);
@@ -106,8 +100,12 @@ export function auditGeometry(
 
   // ── Check 2: safe zone for primary-message / conversion elements
   for (const t of tagged) {
-    if (!CRITICAL_ROLES.includes(t.role)) continue;
-    if (findings.some((f) => f.issue === 'out_of_bounds' && f.targetIds[0] === t.id)) continue;
+    if (!CRITICAL_ROLES.includes(t.role)) {
+      continue;
+    }
+    if (findings.some((f) => f.issue === 'out_of_bounds' && f.targetIds[0] === t.id)) {
+      continue;
+    }
     const breach = Math.max(
       safe - t.x,
       safe - t.y,
@@ -137,16 +135,23 @@ export function auditGeometry(
       const a = texts[i];
       const b = texts[j];
       const pairKey = `${a.id}|${b.id}`;
-      if (seenPairs.has(pairKey)) continue;
+      if (seenPairs.has(pairKey)) {
+        continue;
+      }
       const intentional =
-        (a.role === 'cta_button' && b.role === 'cta_label') ||
-        (b.role === 'cta_button' && a.role === 'cta_label');
-      if (intentional) continue;
+        (a.role === 'cta_button' && b.role === 'cta_label') || (b.role === 'cta_button' && a.role === 'cta_label');
+      if (intentional) {
+        continue;
+      }
       const ox = horizontalOverlap(a, b);
       const oy = verticalOverlap(a, b);
-      if (ox <= 2 || oy <= 2) continue;
+      if (ox <= 2 || oy <= 2) {
+        continue;
+      }
       const overlapRatio = areaOverlap(a, b) / Math.max(1, Math.min(a.width * a.height, b.width * b.height));
-      if (overlapRatio < 0.05) continue;
+      if (overlapRatio < 0.05) {
+        continue;
+      }
       seenPairs.add(pairKey);
       // Push the smaller/lighter text block away from the heavier one.
       const area = (l: Layer) => l.width * l.height;
@@ -172,21 +177,27 @@ export function auditGeometry(
     }
   }
 
-  // ── Check 4: alignment coherence of the dominant text column
-  if (texts.length >= 2) {
+  // Check 4: alignment coherence of the dominant left-aligned text column
+  // Skip centered and right-aligned editorial typography so intentional symmetry is preserved.
+  const leftAlignedTexts = texts.filter((t) => {
+    const align = String((t as any).textAlign || 'left').toLowerCase();
+    return align !== 'center' && align !== 'right';
+  });
+  if (leftAlignedTexts.length >= 2) {
     const tol = Math.max(4, canvas.width * 0.01);
-    const edges = texts.map((t) => ({ id: t.id, left: t.x }));
+    const edges = leftAlignedTexts.map((t) => ({ id: t.id, left: t.x }));
     // Cluster left edges; the biggest cluster defines the column axis.
     const clusters = new Map<number, string[]>();
     for (const e of edges) {
       const key = [...clusters.keys()].find((k) => Math.abs(k - e.left) <= tol);
-      if (key === undefined) clusters.set(e.left, [e.id]);
-      else clusters.get(key)!.push(e.id);
+      if (key === undefined) {
+        clusters.set(e.left, [e.id]);
+      } else {
+        clusters.get(key)!.push(e.id);
+      }
     }
-    const [axisLeft, column] = [...clusters.entries()].sort(
-      (a, b) => b[1].length - a[1].length
-    )[0];
-    const outliers = texts.filter((t) => !column.includes(t.id) && Math.abs(t.x - axisLeft) > tol);
+    const [axisLeft, column] = [...clusters.entries()].sort((a, b) => b[1].length - a[1].length)[0];
+    const outliers = leftAlignedTexts.filter((t) => !column.includes(t.id) && Math.abs(t.x - axisLeft) > tol);
     // Only report once per outlier vs the column reference.
     const reference = byId.get(column[0]);
     if (reference && outliers.length && column.length >= 2) {
@@ -250,7 +261,9 @@ export function auditGeometry(
 
   // ── Score: 100 minus weighted penalties
   let score = 100;
-  for (const f of findings) score -= f.severity * 20;
+  for (const f of findings) {
+    score -= f.severity * 20;
+  }
   score = Math.max(0, Math.round(score));
 
   findings.sort((a, b) => b.severity - a.severity);

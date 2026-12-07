@@ -16,6 +16,8 @@ const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 25;
 const MAX_POLL_REQUESTS_PER_WINDOW = 120;
 
+const REFUNDED_ASYNC_FAL_JOBS = new Set<string>();
+
 function isSafeMediaInput(raw: unknown): boolean {
   if (typeof raw !== 'string') {
     return false;
@@ -208,6 +210,18 @@ export default async function handler(req: any, res: any) {
       15_000
     );
     const pollData = await pollRes.json().catch(() => ({}));
+    const jobStatus = String(pollData?.status || '').toUpperCase();
+    if (
+      (jobStatus === 'FAILED' || jobStatus === 'CANCELLED' || jobStatus === 'ERROR') &&
+      !REFUNDED_ASYNC_FAL_JOBS.has(requestId)
+    ) {
+      if (REFUNDED_ASYNC_FAL_JOBS.size > 2000) {
+        REFUNDED_ASYNC_FAL_JOBS.clear();
+      }
+      REFUNDED_ASYNC_FAL_JOBS.add(requestId);
+      const refundAmount = getFalCreditCost(queueModel);
+      await refundCredits(authUser.id, refundAmount, `fal_async_job_${jobStatus.toLowerCase()}`);
+    }
     applyHeaders(res, noStoreHeaders());
     return res.status(pollRes.ok ? 200 : pollRes.status).json(pollData);
   }

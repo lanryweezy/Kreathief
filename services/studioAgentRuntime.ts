@@ -8,9 +8,10 @@ import {
   type StudioToolExecutionOutcome,
 } from './studioToolRegistry';
 import { formatBrandKitPromptDigest } from './brandGuardrailsEngine';
+import { runVisualCritiqueLoop } from './visualCriticService';
 import { safeParseJSON } from '../utils/errorHandling';
 import { log } from '../utils/log';
-import type { AgentToolStep, Artboard, Layer, SpatialPin } from '../types';
+import type { AgentToolStep, Artboard, BrandKit, Layer, SpatialPin } from '../types';
 import type { CopilotStreamCallbacks, CopilotTurnResult } from './copilot/copilotTypes';
 
 const MAX_REACT_STEPS = 6;
@@ -23,21 +24,34 @@ export interface ParsedLayerMention {
   layerType: string;
 }
 
+export interface ParsedCanvasMentions {
+  cleanPrompt: string;
+  matchedLayers: ParsedLayerMention[];
+  matchedArtboards: Array<{ token: string; artboardId: string; artboardName: string }>;
+  matchedBrandKits: Array<{ token: string; brandKitId: string; brandKitName: string }>;
+}
+
 /**
- * Extracts @LayerName or @"Layer Name" mentions from a user prompt and resolves
- * them against the live layers on the active artboard.
+ * Extracts @Layer, @Artboard, and @BrandKit mentions from a user prompt and resolves
+ * them against the live workspace state.
  */
-export function parseLayerMentions(
+export function parseCanvasMentions(
   prompt: string,
-  artboard: Artboard | null
-): { cleanPrompt: string; matchedLayers: ParsedLayerMention[] } {
-  if (!prompt || !artboard || !Array.isArray(artboard.layers) || artboard.layers.length === 0) {
-    return { cleanPrompt: prompt, matchedLayers: [] };
+  artboard: Artboard | null,
+  allArtboards: Artboard[] = [],
+  brandKits: BrandKit[] = []
+): ParsedCanvasMentions {
+  if (!prompt) {
+    return { cleanPrompt: prompt, matchedLayers: [], matchedArtboards: [], matchedBrandKits: [] };
   }
 
   const mentionRegex = /@"([^"]{1,60})"|@([A-Za-z0-9_-]{2,40})/g;
   const matchedLayers: ParsedLayerMention[] = [];
-  const seenIds = new Set<string>();
+  const matchedArtboards: Array<{ token: string; artboardId: string; artboardName: string }> = [];
+  const matchedBrandKits: Array<{ token: string; brandKitId: string; brandKitName: string }> = [];
+  const seenLayerIds = new Set<string>();
+  const seenBoardIds = new Set<string>();
+  const seenKitIds = new Set<string>();
 
   let match: RegExpExecArray | null;
   while ((match = mentionRegex.exec(prompt)) !== null) {
@@ -48,41 +62,74 @@ export function parseLayerMentions(
     const lower = rawName.toLowerCase();
     const normalized = lower.replace(/[_-]+/g, ' ');
 
-    // Priority: exact ID -> exact name -> prefix name -> substring name -> text content substring
-    const hit: Layer | undefined =
-      artboard.layers.find((l) => l.id.toLowerCase() === lower) ||
-      artboard.layers.find(
-        (l) => (l.name || '').toLowerCase() === lower || (l.name || '').toLowerCase() === normalized
-      ) ||
-      artboard.layers.find(
-        (l) =>
-          (l.name || '').toLowerCase().startsWith(normalized) ||
-          (l.name || '').toLowerCase().replace(/\s+/g, '') === lower.replace(/\s+/g, '')
-      ) ||
-      artboard.layers.find((l) => (l.name || '').toLowerCase().includes(normalized)) ||
-      artboard.layers.find(
-        (l) =>
-          l.type === 'text' &&
-          String((l as any).text || '')
-            .toLowerCase()
-            .includes(normalized)
-      );
+    if (artboard && Array.isArray(artboard.layers)) {
+      const hit: Layer | undefined =
+        artboard.layers.find((l) => l.id.toLowerCase() === lower) ||
+        artboard.layers.find(
+          (l) => (l.name || '').toLowerCase() === lower || (l.name || '').toLowerCase() === normalized
+        ) ||
+        artboard.layers.find(
+          (l) =>
+            (l.name || '').toLowerCase().startsWith(normalized) ||
+            (l.name || '').toLowerCase().replace(/\s+/g, '') === lower.replace(/\s+/g, '')
+        ) ||
+        artboard.layers.find((l) => (l.name || '').toLowerCase().includes(normalized)) ||
+        artboard.layers.find(
+          (l) =>
+            l.type === 'text' &&
+            String((l as any).text || '')
+              .toLowerCase()
+              .includes(normalized)
+        );
 
-    if (hit && !seenIds.has(hit.id)) {
-      seenIds.add(hit.id);
-      matchedLayers.push({
-        token: match[0],
-        layerId: hit.id,
-        layerName: hit.name || hit.type,
-        layerType: hit.type,
-      });
+      if (hit && !seenLayerIds.has(hit.id)) {
+        seenLayerIds.add(hit.id);
+        matchedLayers.push({
+          token: match[0],
+          layerId: hit.id,
+          layerName: hit.name || hit.type,
+          layerType: hit.type,
+        });
+        continue;
+      }
+    }
+
+    const kitHit = brandKits.find(
+      (bk) =>
+        bk.id.toLowerCase() === lower ||
+        bk.name.toLowerCase() === normalized ||
+        bk.name.toLowerCase().includes(normalized)
+    );
+    if (kitHit && !seenKitIds.has(kitHit.id)) {
+      seenKitIds.add(kitHit.id);
+      matchedBrandKits.push({ token: match[0], brandKitId: kitHit.id, brandKitName: kitHit.name });
+      continue;
+    }
+
+    const boardHit = allArtboards.find(
+      (ab) =>
+        ab.id.toLowerCase() === lower ||
+        (ab.name || '').toLowerCase() === normalized ||
+        (ab.name || '').toLowerCase().includes(normalized)
+    );
+    if (boardHit && !seenBoardIds.has(boardHit.id)) {
+      seenBoardIds.add(boardHit.id);
+      matchedArtboards.push({ token: match[0], artboardId: boardHit.id, artboardName: boardHit.name || boardHit.id });
     }
   }
 
-  return { cleanPrompt: prompt, matchedLayers };
+  return { cleanPrompt: prompt, matchedLayers, matchedArtboards, matchedBrandKits };
 }
 
-function buildRuntimeSystemPrompt(spatialPin?: SpatialPin | null, matchedMentions: ParsedLayerMention[] = []): string {
+export function parseLayerMentions(
+  prompt: string,
+  artboard: Artboard | null
+): { cleanPrompt: string; matchedLayers: ParsedLayerMention[] } {
+  const res = parseCanvasMentions(prompt, artboard);
+  return { cleanPrompt: res.cleanPrompt, matchedLayers: res.matchedLayers };
+}
+
+function buildRuntimeSystemPrompt(spatialPin?: SpatialPin | null, mentions?: ParsedCanvasMentions): string {
   const state = useStore.getState();
   const activeArtboard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
   const selectedIds = new Set(state.selectedLayerIds || []);
@@ -112,11 +159,39 @@ function buildRuntimeSystemPrompt(spatialPin?: SpatialPin | null, matchedMention
   }
 
   let mentionsBlock = '';
-  if (matchedMentions.length > 0) {
-    mentionsBlock =
+  if (mentions?.matchedLayers?.length) {
+    mentionsBlock +=
       '\nEXPLICIT @LAYER MENTIONS FROM USER (prioritize these exact IDs):\n' +
-      matchedMentions.map((m) => `- ${m.token} -> [${m.layerId}] "${m.layerName}" (${m.layerType})`).join('\n') +
+      mentions.matchedLayers.map((m) => `- ${m.token} -> [${m.layerId}] "${m.layerName}" (${m.layerType})`).join('\n') +
       '\n';
+  }
+  if (mentions?.matchedArtboards?.length) {
+    mentionsBlock +=
+      '\nEXPLICIT @ARTBOARD MENTIONS FROM USER:\n' +
+      mentions.matchedArtboards
+        .map((m) => `- ${m.token} -> artboard [${m.artboardId}] "${m.artboardName}"`)
+        .join('\n') +
+      '\n';
+  }
+  if (mentions?.matchedBrandKits?.length) {
+    mentionsBlock +=
+      '\nEXPLICIT @BRANDKIT MENTIONS FROM USER (use apply_brand_kit with this brandKitId if requested):\n' +
+      mentions.matchedBrandKits
+        .map((m) => `- ${m.token} -> brandKit [${m.brandKitId}] "${m.brandKitName}"`)
+        .join('\n') +
+      '\n';
+  }
+
+  const lassoPoints = (state as any).lassoPoints;
+  let lassoBlock = '';
+  if (Array.isArray(lassoPoints) && lassoPoints.length >= 3) {
+    const xs = lassoPoints.map((p: any) => Number(p.x) || 0);
+    const ys = lassoPoints.map((p: any) => Number(p.y) || 0);
+    const minX = Math.round(Math.min(...xs));
+    const minY = Math.round(Math.min(...ys));
+    const maxX = Math.round(Math.max(...xs));
+    const maxY = Math.round(Math.max(...ys));
+    lassoBlock = `\nACTIVE LASSO / REGION SELECTION ON CANVAS:\n- Bounding Region: x:${minX}..${maxX}, y:${minY}..${maxY} (${maxX - minX}x${maxY - minY}px)\n- Apply localized edits or inpainting strictly inside or anchored to this region.\n`;
   }
 
   let pinBlock = '';
@@ -153,7 +228,7 @@ function buildRuntimeSystemPrompt(spatialPin?: SpatialPin | null, matchedMention
   return `You are Kreathief Creative Director — an autonomous, world-class graphic design agent operating directly on a live multi-layer vector and raster studio canvas.
 
 ${artboardLines.join('\n')}
-${mentionsBlock}${pinBlock}${briefBlock}${brandBlock}${productBlock}
+${mentionsBlock}${lassoBlock}${pinBlock}${briefBlock}${brandBlock}${productBlock}
 
 OPERATING STANDARDS:
 1. ACT, DO NOT JUST TALK: Use your tools to make real, precise edits directly on the canvas. Chain multiple tools in sequence or parallel when the goal requires research, asset placement, layout composition, copywriting, and contrast verification.
@@ -182,9 +257,9 @@ export async function runStudioAgentTurn(
   const { spatialPin, callbacks, signal } = options;
   const state = useStore.getState();
   const activeArtboard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0] || null;
-  const { matchedLayers } = parseLayerMentions(userPrompt, activeArtboard);
+  const parsedMentions = parseCanvasMentions(userPrompt, activeArtboard, state.artboards || [], state.brandKits || []);
 
-  const systemPrompt = buildRuntimeSystemPrompt(spatialPin, matchedLayers);
+  const systemPrompt = buildRuntimeSystemPrompt(spatialPin, parsedMentions);
   const tools = getOpenRouterStudioTools();
 
   const history = (state.conversationHistory || [])
@@ -206,6 +281,8 @@ export async function runStudioAgentTurn(
   let didMutate = false;
   let ranContrastAudit = false;
   let touchedVisualOrText = false;
+  let mutatingStepsCount = 0;
+  let visionRepairExecuted = false;
   let finalResponse = '';
 
   const targetModel = options.model || 'anthropic/claude-sonnet-5.5';
@@ -258,6 +335,83 @@ export async function runStudioAgentTurn(
     const toolCalls: OpenRouterToolCall[] = turnRes.tool_calls || [];
 
     if (toolCalls.length === 0) {
+      const isTestEnv = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
+      if (
+        !isTestEnv &&
+        !visionRepairExecuted &&
+        didMutate &&
+        touchedVisualOrText &&
+        mutatingStepsCount >= 2 &&
+        stepIndex < MAX_REACT_STEPS - 1 &&
+        typeof document !== 'undefined' &&
+        !signal?.aborted
+      ) {
+        visionRepairExecuted = true;
+        const latestState = useStore.getState();
+        const latestBoard =
+          latestState.artboards.find((a) => a.id === latestState.activeArtboardId) || latestState.artboards[0];
+        if (latestBoard && latestBoard.layers.length > 0) {
+          const critiqueId = uuidv4().slice(0, 8);
+          const critiqueStart = Date.now();
+          const runningCritiqueStep: AgentToolStep = {
+            id: critiqueId,
+            toolName: 'vision_art_director_critique',
+            label: 'Inspecting rendered pixels (Vision Critic)',
+            status: 'running',
+            timestamp: critiqueStart,
+          };
+          toolSteps.push(runningCritiqueStep);
+          callbacks?.onStatus?.('Inspecting rendered design with Vision Art Director...');
+          callbacks?.onToolStep?.(runningCritiqueStep);
+
+          try {
+            const bg = (latestBoard as any).backgroundColor || latestState.canvasBackgroundColor || '#09090b';
+            const critiqueRes = await runVisualCritiqueLoop(latestBoard.layers, {
+              brief: userPrompt,
+              canvasWidth: latestBoard.width || 1080,
+              canvasHeight: latestBoard.height || 1080,
+              background: bg,
+              passes: 1,
+              targetScore: 85,
+              signal,
+            });
+            const score = critiqueRes.score || 0;
+            const defects = critiqueRes.defects || [];
+            const finishedCritiqueStep: AgentToolStep = {
+              ...runningCritiqueStep,
+              status: 'success',
+              summary:
+                score >= 85
+                  ? `Vision Art Director passed (${score}/100).`
+                  : score > 0
+                    ? `Vision score ${score}/100 — triggering 1 targeted repair pass (${defects.slice(0, 2).join('; ')}).`
+                    : 'Visual check completed.',
+              durationMs: Date.now() - critiqueStart,
+            };
+            const cIdx = toolSteps.findIndex((s) => s.id === critiqueId);
+            if (cIdx >= 0) {
+              toolSteps[cIdx] = finishedCritiqueStep;
+            }
+            callbacks?.onToolStep?.(finishedCritiqueStep);
+
+            if (score > 0 && score < 85 && defects.length > 0) {
+              messages.push({ role: 'assistant', content: turnRes.content || 'Initial layout pass complete.' });
+              messages.push({
+                role: 'user',
+                content: `VISION ART DIRECTOR FEEDBACK (Score ${score}/100 — below 85 bar):\nDefects spotted on the rendered image:\n- ${defects.join('\n- ')}\nUse your studio tools now to fix these specific visual defects in 1 crisp repair pass, then summarize your improvements.`,
+              });
+              continue;
+            }
+          } catch (vcErr) {
+            log.debug('[StudioAgentRuntime] Vision critic skipped cleanly', vcErr);
+            const cIdx = toolSteps.findIndex((s) => s.id === critiqueId);
+            if (cIdx >= 0) {
+              toolSteps.splice(cIdx, 1);
+            }
+          }
+        }
+      }
+
       finalResponse = (turnRes.content || '').trim();
       break;
     }
@@ -325,6 +479,7 @@ export async function runStudioAgentTurn(
       const toolName = tc.function.name;
       if (outcome.didMutate) {
         didMutate = true;
+        mutatingStepsCount++;
       }
       for (const id of outcome.touchedLayerIds || []) {
         touchedLayerIds.add(id);

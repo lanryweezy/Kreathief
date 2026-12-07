@@ -318,8 +318,15 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       // unresolvable gaps reach the user, max 3 at a time.
       const alreadyClarified = intent.startsWith('Design brief') || Object.keys(get().agentAnswers).length > 0;
       if (!alreadyClarified) {
-        const { assessDesignRequest } = await import('../../services/clarificationEngine');
-        const assessment = assessDesignRequest(intent, (get() as any).buildClarificationContext());
+        const { triageDesignBriefWithLLM } = await import('../../services/briefTriageService');
+        const assessment = await triageDesignBriefWithLLM(
+          intent,
+          (get() as any).buildClarificationContext(),
+          abortController.signal
+        );
+        if (abortController.signal.aborted) {
+          return;
+        }
         if (assessment.status === 'needs_questions') {
           set({ agentStatus: 'clarifying', agentClarification: assessment, agentBrief: assessment.brief });
           get().addThinkingEvent(

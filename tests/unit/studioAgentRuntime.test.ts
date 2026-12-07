@@ -6,7 +6,8 @@ import {
   executeStudioTool,
   getOpenRouterStudioTools,
 } from '../../services/studioToolRegistry';
-import { parseLayerMentions, runStudioAgentTurn } from '../../services/studioAgentRuntime';
+import { parseCanvasMentions, parseLayerMentions, runStudioAgentTurn } from '../../services/studioAgentRuntime';
+import { auditGeometry } from '../../utils/geometryJudge';
 import * as geminiService from '../../services/geminiService';
 
 function seedTestCanvas() {
@@ -76,18 +77,90 @@ describe('StudioToolRegistry & ReAct StudioAgentRuntime', () => {
     ensureStudioToolsRegistered();
   });
 
-  it('registers all studio capabilities on agentRegistry and exports OpenRouter schemas', () => {
+  it('registers all 35+ studio capabilities on agentRegistry and exports OpenRouter schemas', () => {
     const tools = getOpenRouterStudioTools();
     const names = tools.map((t) => t.function.name);
-    expect(tools.length).toBeGreaterThanOrEqual(20);
+    expect(tools.length).toBeGreaterThanOrEqual(35);
     expect(names).toContain('inspect_canvas');
     expect(names).toContain('add_text_layer');
     expect(names).toContain('add_shape_layer');
     expect(names).toContain('add_svg_path_layer');
     expect(names).toContain('update_layers_batch');
+    expect(names).toContain('set_gradient_fill');
+    expect(names).toContain('set_typography_style');
+    expect(names).toContain('apply_blend_and_filters');
+    expect(names).toContain('apply_surface_fx');
+    expect(names).toContain('resize_artboard_smart');
+    expect(names).toContain('run_brand_guardrails');
+    expect(names).toContain('generate_bespoke_svg');
+    expect(names).toContain('edit_image_region');
+    expect(names).toContain('compose_3d_mockup');
+    expect(names).toContain('export_deliverable');
     expect(names).toContain('audit_and_fix_contrast');
     expect(names).toContain('ask_clarifying_questions');
-    expect(agentRegistry.getAllCapabilities().length).toBeGreaterThanOrEqual(20);
+    expect(agentRegistry.getAllCapabilities().length).toBeGreaterThanOrEqual(35);
+  });
+
+  it('resolves @Layer, @BrandKit, and @Artboard mentions and applies SurfaceFX / gradients', async () => {
+    const board = useStore.getState().artboards[0];
+    const extraBoard = { ...board, id: 'ab_story', name: 'Story Slide', layers: [] } as any;
+    const kits = [{ id: 'bk_street', name: 'Street Heart', colors: ['#09090b', '#d4af37'], fonts: ['Syne'] }] as any;
+
+    const parsed = parseCanvasMentions(
+      'Restyle @Headline using @"Street Heart" and match @"Story Slide"',
+      board,
+      [board, extraBoard],
+      kits
+    );
+    expect(parsed.matchedLayers[0]?.layerId).toBe('txt_head');
+    expect(parsed.matchedBrandKits[0]?.brandKitId).toBe('bk_street');
+    expect(parsed.matchedArtboards[0]?.artboardId).toBe('ab_story');
+
+    const fxRes = await executeStudioTool('apply_surface_fx', { layerId: 'txt_head', fx: 'liquid-chrome' });
+    expect(fxRes.success).toBe(true);
+    expect((useStore.getState().artboards[0].layers[0] as any).metallicFinish?.style).toBe('silver');
+
+    // Geometry judge preserves centered editorial posters without flagging misaligned left edges
+    const centeredLayers: any[] = [
+      {
+        id: 'c1',
+        type: 'text',
+        name: 'Eyebrow',
+        text: 'AUTUMN',
+        x: 340,
+        y: 120,
+        width: 400,
+        height: 40,
+        textAlign: 'center',
+        fontSize: 22,
+      },
+      {
+        id: 'c2',
+        type: 'text',
+        name: 'Headline',
+        text: 'COLLECTION',
+        x: 140,
+        y: 200,
+        width: 800,
+        height: 90,
+        textAlign: 'center',
+        fontSize: 72,
+      },
+      {
+        id: 'c3',
+        type: 'text',
+        name: 'Sub',
+        text: 'LAGOS 2026',
+        x: 390,
+        y: 320,
+        width: 300,
+        height: 36,
+        textAlign: 'center',
+        fontSize: 20,
+      },
+    ];
+    const geoAudit = auditGeometry(centeredLayers, { width: 1080, height: 1080 });
+    expect(geoAudit.findings.some((f) => f.issue === 'misaligned_column')).toBe(false);
   });
 
   it('parses @LayerName and @"Multi Word" mentions against live artboard layers', () => {

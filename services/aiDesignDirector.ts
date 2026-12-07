@@ -23,6 +23,7 @@ import { vectorTracer } from './vectorTracer';
 import { aiModelsService } from './aiModelsService';
 import { inspectVisualAsset } from './visualAssetInspector';
 import { resolveContextualIconUrl, fetchIconifyInlineDataUrl } from './iconifyService';
+import { persistTemporaryMediaUrl } from './assetPersistenceService';
 import { fitAndMeasureTypographyLayers, recomposeLayersAroundAsset } from './typographyFittingEngine';
 import { ARTBOARD_SCHEMA } from './aiDirector/directorSchemas';
 
@@ -3246,13 +3247,34 @@ export const getAssetRouterTelemetry = (): Record<string, AssetRoleTelemetry> =>
   default: { ...ASSET_ROLE_TELEMETRY.default },
 });
 
+const persistGeneratedAssetSafely = async (url: string, folder: string): Promise<string> => {
+  if (!url || !/^https?:\/\//i.test(url)) {
+    return url;
+  }
+  try {
+    const persisted = await persistTemporaryMediaUrl(url, { folder });
+    return persisted || url;
+  } catch {
+    return url;
+  }
+};
+
 const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> => {
   const props = layer.properties;
   const prompt = props.prompt || '';
   const width = props.width || 512;
   const height = props.height || 512;
+  const ratio = width / Math.max(1, height);
   const aspectRatio =
-    width >= height * 1.15 ? AspectRatio.LANDSCAPE : height >= width * 1.15 ? AspectRatio.PORTRAIT : AspectRatio.SQUARE;
+    ratio >= 1.5
+      ? AspectRatio.LANDSCAPE
+      : ratio >= 1.18
+        ? AspectRatio.WIDE
+        : ratio <= 0.65
+          ? AspectRatio.PORTRAIT
+          : ratio <= 0.86
+            ? AspectRatio.TALL
+            : AspectRatio.SQUARE;
   const roleKey =
     layer.role === 'hero-cutout' || layer.role === 'vector-accent' || layer.role === 'background'
       ? layer.role
@@ -3265,16 +3287,20 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
   ASSET_ROLE_TELEMETRY[roleKey].attempts++;
 
   try {
-    // ── Hero Cutout: Qwen-Image-2.1 native RGBA transparent PNG ──────────
+    // Hero Cutout: match prompt style to model alpha capability to prevent painted checkerboards
     if (layer.role === 'hero-cutout') {
-      log.info(`[AssetRouter] hero-cutout → Qwen-Image-2.1 (native RGBA)`, { name: layer.name });
+      const modelHasAlpha = Boolean(getImageModel(DEFAULT_CUTOUT_MODEL)?.capabilities.nativeTransparency);
+      log.info(`[AssetRouter] hero-cutout -> ${DEFAULT_CUTOUT_MODEL} (alpha=${modelHasAlpha})`, { name: layer.name });
       const isSculpturalType =
         /\b(lettering|typography|3d\s+text|chrome\s+type|chrome\s+letters|wordmark|bubble\s+letters|inflatable\s+letters|metallic\s+letters|3d\s+font)\b/i.test(
           prompt
         );
+      const isolationClause = modelHasAlpha
+        ? 'isolated subject on transparent alpha background, clean edges, no floor shadow'
+        : 'isolated single subject centered on a clean uniform solid pure white (#FFFFFF) studio backdrop for crisp masking, zero checkerboard pattern, no floor shadow';
       const cutoutPrompt = isSculpturalType
-        ? `${prompt} — sculptural 3D studio render, crisp specular highlights, rim lighting, isolated subject on transparent alpha background, no background, clean edges, no floor shadow.`
-        : `${prompt} — isolated subject on transparent alpha background, no background, clean subject edges, no shadows cast on floor. This is ONE layer of an editable composition; contain absolutely NO text, letters, or watermarks.`;
+        ? `${prompt} — sculptural 3D studio render, crisp specular highlights, rim lighting, ${isolationClause}.`
+        : `${prompt} — ${isolationClause}. This is ONE layer of an editable composition; contain absolutely NO text, letters, or watermarks.`;
       try {
         const imageUrl = await generateImageWithModel(cutoutPrompt, {
           modelId: DEFAULT_CUTOUT_MODEL,
@@ -3282,7 +3308,6 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
         });
         if (imageUrl) {
           let finalUrl = imageUrl;
-          const modelHasAlpha = Boolean(getImageModel(DEFAULT_CUTOUT_MODEL)?.capabilities.nativeTransparency);
           if (!modelHasAlpha) {
             try {
               const briaCutout = await aiModelsService.removeBackgroundBria(imageUrl);
@@ -3293,6 +3318,7 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
               log.warn('[AssetRouter] Bria RMBG 2.0 failed on cutout, keeping Fal hero render', rmErr);
             }
           }
+          finalUrl = await persistGeneratedAssetSafely(finalUrl, 'agent-cutouts');
           ASSET_ROLE_TELEMETRY['hero-cutout'].successes++;
           ASSET_PROMPT_CACHE.set(cacheKey, finalUrl);
           return finalUrl;
@@ -3300,26 +3326,55 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
       } catch (e) {
         log.warn('[AssetRouter] Primary cutout model failed, retrying with Fal failover + Bria RMBG 2.0', e);
         ASSET_ROLE_TELEMETRY['hero-cutout'].fallbacks++;
-        // Failover: generate with Fal default/schnell then remove background with Bria RMBG 2.0
         const fallbackUrl = await generateImageWithModel(cutoutPrompt, { aspectRatio });
         if (fallbackUrl) {
+          let resolved = fallbackUrl;
           try {
             const briaCutout = await aiModelsService.removeBackgroundBria(fallbackUrl);
             if (briaCutout) {
-              ASSET_PROMPT_CACHE.set(cacheKey, briaCutout);
-              return briaCutout;
+              resolved = briaCutout;
             }
           } catch {}
-          ASSET_PROMPT_CACHE.set(cacheKey, fallbackUrl);
-          return fallbackUrl;
+          resolved = await persistGeneratedAssetSafely(resolved, 'agent-cutouts');
+          ASSET_PROMPT_CACHE.set(cacheKey, resolved);
+          return resolved;
         }
       }
       ASSET_ROLE_TELEMETRY['hero-cutout'].failures++;
       return '';
     }
 
-    // ── Vector Accent: Instant transparent Iconify SVG (zero 403 Fal calls, zero white boxes) ──
+    // Vector Accent: use Recraft Vector for large bespoke illustrations; Iconify for crisp UI icons/badges
     if (layer.role === 'vector-accent') {
+      const maxDim = Math.max(width, height);
+      const isSmallIconOrBadge =
+        maxDim <= 180 ||
+        /\b(icon|badge|emblem|flag|arrow|check|star|logo|whatsapp|phone|location)\b/i.test(
+          `${layer.name || ''} ${prompt}`
+        );
+
+      if (!isSmallIconOrBadge) {
+        log.info(`[AssetRouter] vector-accent (bespoke ${width}x${height}) -> Recraft Vector SVG`, {
+          name: layer.name,
+        });
+        try {
+          const svgStr = await aiModelsService.generateVectorRecraft(
+            `${prompt}. Clean minimalist vector illustration on transparent background, no text, no watermark.`
+          );
+          if (svgStr) {
+            const svgDataUrl = svgStr.startsWith('<svg')
+              ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgStr.trim())}`
+              : svgStr;
+            ASSET_ROLE_TELEMETRY['vector-accent'].successes++;
+            ASSET_PROMPT_CACHE.set(cacheKey, svgDataUrl);
+            return svgDataUrl;
+          }
+        } catch (vecErr) {
+          log.warn('[AssetRouter] Recraft bespoke vector failed, falling back to Iconify SVG', vecErr);
+          ASSET_ROLE_TELEMETRY['vector-accent'].fallbacks++;
+        }
+      }
+
       log.info(`[AssetRouter] vector-accent -> Kreathief Iconify SVG`, { name: layer.name });
       try {
         const archetype = classifyDesignIntent(prompt);
@@ -3341,9 +3396,9 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
       return '';
     }
 
-    // ── Atmospheric Background: FLUX.1.1 Pro Ultra ────────────────────────
+    // Atmospheric Background: FLUX.1.1 Pro Ultra
     if (layer.role === 'background') {
-      log.info(`[AssetRouter] background → FLUX.1.1 Pro Ultra`, { name: layer.name });
+      log.info(`[AssetRouter] background -> FLUX.1.1 Pro Ultra`, { name: layer.name });
       const bgPrompt = `${prompt} — clean atmospheric background stage. MUST contain absolutely NO text, NO letters, NO words, NO logos, NO readable content of any kind. Pure environmental backdrop for a layered graphic design composition.`;
       try {
         const imageUrl = await generateImageWithModel(bgPrompt, {
@@ -3351,9 +3406,10 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
           aspectRatio,
         });
         if (imageUrl) {
+          const persisted = await persistGeneratedAssetSafely(imageUrl, 'agent-backgrounds');
           ASSET_ROLE_TELEMETRY.background.successes++;
-          ASSET_PROMPT_CACHE.set(cacheKey, imageUrl);
-          return imageUrl;
+          ASSET_PROMPT_CACHE.set(cacheKey, persisted);
+          return persisted;
         }
       } catch (e) {
         log.warn('[AssetRouter] FLUX background failed, retrying with simplified fallback prompt', e);
@@ -3362,8 +3418,9 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
           const cleanFallback = `${prompt.slice(0, 140)} — clean minimalist atmospheric background, no text.`;
           const fallbackBg = await generateImageWithModel(cleanFallback, { aspectRatio });
           if (fallbackBg) {
-            ASSET_PROMPT_CACHE.set(cacheKey, fallbackBg);
-            return fallbackBg;
+            const persisted = await persistGeneratedAssetSafely(fallbackBg, 'agent-backgrounds');
+            ASSET_PROMPT_CACHE.set(cacheKey, persisted);
+            return persisted;
           }
         } catch {}
       }
@@ -3371,7 +3428,7 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
       return '';
     }
 
-    // ── Default path (legacy): any image layer without a specialist role ──
+    // Default path (legacy): any image layer without a specialist role
     const assetPrompt = `${prompt}. This image is one layer of an editable design: contain no text, letters, numbers, words or watermarks; keep deliberate clean negative space where headlines and labels will be placed.`;
     const imageUrl = await generateImageWithModel(assetPrompt, { aspectRatio });
 
@@ -3379,18 +3436,17 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
       throw new Error('Image generation returned empty result');
     }
 
-    // Apply Fal Bria RMBG 2.0 when background removal is requested
     if (props.removeBackground) {
       try {
         const transparentUrl = await aiModelsService.removeBackgroundBria(imageUrl);
         if (transparentUrl) {
-          return transparentUrl;
+          return await persistGeneratedAssetSafely(transparentUrl, 'agent-assets');
         }
       } catch (bgErr) {
         log.warn('[AssetRouter] Bria RMBG 2.0 background removal failed, keeping Fal image:', bgErr);
       }
     }
-    return imageUrl;
+    return await persistGeneratedAssetSafely(imageUrl, 'agent-assets');
   } catch (err) {
     log.error('[AssetRouter] Failed to generate asset for layer:', layer.name, { error: String(err) });
 

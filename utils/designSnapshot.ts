@@ -101,6 +101,39 @@ async function drawLayer(
     ctx.globalCompositeOperation = blend;
   }
 
+  // Apply CSS filter chain (brightness, contrast, saturation, blur, grayscale) when supported
+  if (anyLayer.filters && typeof ctx.filter === 'string') {
+    const f = anyLayer.filters;
+    const parts: string[] = [];
+    if (typeof f.brightness === 'number' && f.brightness !== 100) {
+      parts.push(`brightness(${f.brightness}%)`);
+    }
+    if (typeof f.contrast === 'number' && f.contrast !== 100) {
+      parts.push(`contrast(${f.contrast}%)`);
+    }
+    if (typeof f.saturation === 'number' && f.saturation !== 100) {
+      parts.push(`saturate(${f.saturation}%)`);
+    }
+    if (typeof f.grayscale === 'number' && f.grayscale > 0) {
+      parts.push(`grayscale(${f.grayscale}%)`);
+    }
+    if (typeof f.blur === 'number' && f.blur > 0) {
+      parts.push(`blur(${f.blur}px)`);
+    }
+    if (parts.length > 0) {
+      ctx.filter = parts.join(' ');
+    }
+  }
+
+  // Apply drop shadow (single shadow or first shadows[] entry)
+  const primaryShadow = anyLayer.shadow || (Array.isArray(anyLayer.shadows) ? anyLayer.shadows[0] : null);
+  if (primaryShadow && primaryShadow.enabled !== false && primaryShadow.color) {
+    ctx.shadowColor = primaryShadow.color;
+    ctx.shadowBlur = Number(primaryShadow.blur ?? 0);
+    ctx.shadowOffsetX = Number(primaryShadow.offsetX ?? primaryShadow.x ?? 0);
+    ctx.shadowOffsetY = Number(primaryShadow.offsetY ?? primaryShadow.y ?? 0);
+  }
+
   // Pivot transform: translate to center, rotate, draw from top-left origin.
   ctx.translate((anyLayer.x || 0) + w / 2, (anyLayer.y || 0) + h / 2);
   const rotation = (Number(anyLayer.rotation) || 0) * (Math.PI / 180);
@@ -123,6 +156,11 @@ async function drawLayer(
     const img = preloadedImages && preloadedImages.has(src) ? preloadedImages.get(src) : await loadImage(src);
     if (img) {
       ctx.save();
+      const imgRadius = typeof anyLayer.cornerRadius === 'number' ? anyLayer.cornerRadius : 0;
+      if (imgRadius > 0) {
+        traceShapePath(ctx, 'rectangle', w, h, imgRadius);
+        ctx.clip();
+      }
       if (anyLayer.flipX || anyLayer.flipY) {
         ctx.translate(anyLayer.flipX ? w : 0, anyLayer.flipY ? h : 0);
         ctx.scale(anyLayer.flipX ? -1 : 1, anyLayer.flipY ? -1 : 1);
@@ -327,4 +365,124 @@ export async function sampleBackdropLuminanceForTextBoxes(
     }
   }
   return result;
+}
+
+export interface RenderedPixelMetrics {
+  snapshotReady: boolean;
+  negativeSpaceRatio: number;
+  quadrantBalanceScore: number;
+  quadrantDensities: [number, number, number, number];
+}
+
+function hexToRgbTuple(hex: string): [number, number, number] {
+  const clean = (hex || '#09090b').replace('#', '').trim();
+  if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+    return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
+  }
+  return [9, 9, 11];
+}
+
+/**
+ * Renders the artboard to a compact offscreen canvas and inspects real RGBA pixel data
+ * to compute true foreground negative space and 4-quadrant visual weight balance.
+ */
+export async function analyzeRenderedCanvasPixels(
+  layers: Layer[],
+  canvasWidth: number,
+  canvasHeight: number,
+  background = '#09090b'
+): Promise<RenderedPixelMetrics | null> {
+  if (typeof document === 'undefined') {
+    return null;
+  }
+  const maxSide = 256;
+  const scale = Math.min(1, maxSide / Math.max(canvasWidth, canvasHeight, 1));
+  const outW = Math.max(2, Math.round(canvasWidth * scale));
+  const outH = Math.max(2, Math.round(canvasHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return null;
+  }
+
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, outW, outH);
+
+  const ordered = [...layers]
+    .filter((l) => (l as any).visible !== false)
+    .sort((a, b) => ((a as any).zIndex ?? 0) - ((b as any).zIndex ?? 0));
+
+  const uniqueSrcs = Array.from(
+    new Set(
+      ordered
+        .filter((l) => l.type === 'image' && typeof (l as any).src === 'string' && (l as any).src.length > 0)
+        .map((l) => (l as any).src as string)
+    )
+  );
+  const preloaded = new Map<string, HTMLImageElement | null>();
+  if (uniqueSrcs.length > 0) {
+    const imgs = await Promise.all(uniqueSrcs.map((s) => loadImage(s, 2500)));
+    uniqueSrcs.forEach((s, i) => preloaded.set(s, imgs[i]));
+  }
+
+  ctx.save();
+  ctx.scale(scale, scale);
+  for (const layer of ordered) {
+    try {
+      await drawLayer(ctx, layer, preloaded);
+    } catch (_e) {}
+  }
+  ctx.restore();
+
+  try {
+    const data = ctx.getImageData(0, 0, outW, outH).data;
+    const [bgR, bgG, bgB] = hexToRgbTuple(background);
+    const halfW = outW >> 1;
+    const halfH = outH >> 1;
+    const quadActive = [0, 0, 0, 0];
+    const quadTotal = [0, 0, 0, 0];
+    let totalActive = 0;
+
+    for (let y = 0; y < outH; y++) {
+      const qRow = y < halfH ? 0 : 2;
+      for (let x = 0; x < outW; x++) {
+        const q = qRow + (x < halfW ? 0 : 1);
+        quadTotal[q]++;
+        const idx = (y * outW + x) * 4;
+        const dr = Math.abs(data[idx] - bgR);
+        const dg = Math.abs(data[idx + 1] - bgG);
+        const db = Math.abs(data[idx + 2] - bgB);
+        if (dr + dg + db > 38) {
+          quadActive[q]++;
+          totalActive++;
+        }
+      }
+    }
+
+    const totalPixels = Math.max(1, outW * outH);
+    const activeRatio = totalActive / totalPixels;
+    const negativeSpaceRatio = Number(Math.max(0, 1 - activeRatio).toFixed(2));
+    const densities = quadActive.map((a, i) => Number((a / Math.max(1, quadTotal[i])).toFixed(3))) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    const meanD = densities.reduce((s, d) => s + d, 0) / 4;
+    const maxSpread = Math.max(...densities) - Math.min(...densities);
+    // Ideal graphic designs have purposeful focal hierarchy (spread ~0.15-0.55) without empty collapse
+    const balancePenalty = maxSpread > 0.72 ? Math.round((maxSpread - 0.72) * 80) : meanD < 0.04 ? 22 : 0;
+    const quadrantBalanceScore = Math.max(40, Math.min(100, 94 - balancePenalty));
+
+    return {
+      snapshotReady: true,
+      negativeSpaceRatio,
+      quadrantBalanceScore,
+      quadrantDensities: densities,
+    };
+  } catch {
+    return null;
+  }
 }

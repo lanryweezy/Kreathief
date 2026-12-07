@@ -339,7 +339,7 @@ export async function detectSmartSurfaceFromPhoto(photoSrc: string): Promise<Sma
       headers: { 'Content-Type': 'application/json' },
       signal: controller?.signal,
       body: JSON.stringify({
-        model: 'google/gemini-3.8-flash',
+        model: 'anthropic/claude-haiku-5.5',
         max_tokens: 512,
         temperature: 0.1,
         response_format: { type: 'json_object' },

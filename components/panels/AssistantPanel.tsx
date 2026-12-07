@@ -271,6 +271,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     useBrandInPrompts,
     setActiveBrandKitId,
     setUseBrandInPrompts,
+    lassoPoints,
+    cancelLasso,
+    snapshots,
+    setShowVersionDiff,
   } = useStore(
     useShallow((state) => ({
       agentStatus: state.agentStatus,
@@ -312,6 +316,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       useBrandInPrompts: (state as any).useBrandInPrompts !== false,
       setActiveBrandKitId: (state as any).setActiveBrandKitId,
       setUseBrandInPrompts: (state as any).setUseBrandInPrompts,
+      lassoPoints: (state as any).lassoPoints || [],
+      cancelLasso: (state as any).cancelLasso,
+      snapshots: (state as any).snapshots || [],
+      setShowVersionDiff: (state as any).setShowVersionDiff,
 
       conversationHistory: state.conversationHistory || [],
       isAnalyzing: state.isAnalyzing,
@@ -376,28 +384,48 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   }, [input]);
 
   const mentionCandidates = useMemo(() => {
-    if (!activeMentionMatch || !activeArtboard?.layers?.length) {
+    if (!activeMentionMatch) {
       return [];
     }
     const q = activeMentionMatch.query;
-    return activeArtboard.layers
-      .filter((l: any) => {
-        const name = String(l.name || l.type || '').toLowerCase();
-        const text = l.type === 'text' ? String(l.text || '').toLowerCase() : '';
-        return !q || name.includes(q) || text.includes(q);
-      })
-      .slice(0, 6);
-  }, [activeMentionMatch, activeArtboard]);
+    const items: Array<{ id: string; label: string; kind: string }> = [];
+
+    for (const l of activeArtboard?.layers || []) {
+      const name = String(l.name || l.type || '').trim();
+      const text = l.type === 'text' ? String((l as any).text || '').toLowerCase() : '';
+      if (!q || name.toLowerCase().includes(q) || text.includes(q)) {
+        items.push({ id: `layer:${l.id}`, label: name || l.id, kind: l.type });
+      }
+    }
+
+    for (const bk of brandKits || []) {
+      const name = String(bk.name || '').trim();
+      if (name && (!q || name.toLowerCase().includes(q) || 'brand'.includes(q))) {
+        items.push({ id: `brand:${bk.id}`, label: name, kind: 'brand' });
+      }
+    }
+
+    if ((artboards || []).length > 1) {
+      for (const ab of artboards || []) {
+        const name = String(ab.name || ab.id).trim();
+        if (!q || name.toLowerCase().includes(q) || 'artboard'.includes(q)) {
+          items.push({ id: `board:${ab.id}`, label: name, kind: 'artboard' });
+        }
+      }
+    }
+
+    return items.slice(0, 7);
+  }, [activeMentionMatch, activeArtboard, brandKits, artboards]);
 
   useEffect(() => {
     setMentionIndex(0);
   }, [activeMentionMatch?.query]);
 
-  const insertLayerMention = (layer: any) => {
+  const insertLayerMention = (candidate: { id: string; label: string; kind: string }) => {
     if (!activeMentionMatch) {
       return;
     }
-    const rawName = String(layer.name || layer.type || layer.id).trim();
+    const rawName = candidate.label.trim();
     const formatted = /\s/.test(rawName) ? `@"${rawName}" ` : `@${rawName} `;
     const prefix = input.slice(0, activeMentionMatch.startOffset);
     setInput(`${prefix}${formatted}`);
@@ -598,6 +626,17 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
         </div>
         <div className="flex items-center gap-1.5">
+          {snapshots.length > 0 && typeof setShowVersionDiff === 'function' && (
+            <button
+              type="button"
+              onClick={() => setShowVersionDiff(true)}
+              className="text-micro font-semibold text-zinc-400 hover:text-white transition-colors px-2 py-1 rounded-lg hover:bg-white/10"
+              aria-label="Compare Saved Versions"
+              title="Open side-by-side Version Comparison"
+            >
+              Diff
+            </button>
+          )}
           {(conversationHistory.length > 0 || agentStatus !== 'idle' || agentVariants.length > 0) && (
             <button
               type="button"
@@ -1192,24 +1231,24 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               className="absolute bottom-full left-2 right-2 mb-2 rounded-xl bg-[#101013] border border-white/15 shadow-[0_16px_48px_rgba(0,0,0,0.75)] overflow-hidden z-50"
             >
               <div className="px-2.5 py-1.5 border-b border-white/10 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                Mention Layer
+                Mention Layer, Brand Kit, or Artboard
               </div>
               <div className="max-h-40 overflow-y-auto py-1">
-                {mentionCandidates.map((layer: any, idx: number) => (
+                {mentionCandidates.map((item, idx: number) => (
                   <button
-                    key={layer.id}
+                    key={item.id}
                     type="button"
                     onMouseDown={(e) => {
                       e.preventDefault();
-                      insertLayerMention(layer);
+                      insertLayerMention(item);
                     }}
                     className={`w-full px-3 py-1.5 text-left flex items-center justify-between gap-2 text-xs transition-colors ${
                       idx === mentionIndex ? 'bg-white/12 text-white' : 'text-zinc-300 hover:bg-white/5'
                     }`}
                   >
-                    <span className="truncate font-medium">{layer.name || layer.type}</span>
+                    <span className="truncate font-medium">{item.label}</span>
                     <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white/10 text-zinc-400 shrink-0">
-                      {layer.type}
+                      {item.kind}
                     </span>
                   </button>
                 ))}
@@ -1277,8 +1316,26 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </div>
           )}
 
-          {(isRefining || spatialPin || lockedProductReference) && (
+          {(isRefining || spatialPin || lockedProductReference || (lassoPoints && lassoPoints.length >= 3)) && (
             <div className="px-2.5 pt-2 flex items-center gap-1.5 flex-wrap text-micro">
+              {lassoPoints && lassoPoints.length >= 3 && (
+                <span
+                  data-testid="active-lasso-region-pill"
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/12 border border-white/25 text-white font-medium"
+                >
+                  <span>Lasso Region Active</span>
+                  {typeof cancelLasso === 'function' && (
+                    <button
+                      type="button"
+                      onClick={() => cancelLasso()}
+                      aria-label="Clear lasso region"
+                      className="ml-0.5 text-zinc-400 hover:text-white"
+                    >
+                      x
+                    </button>
+                  )}
+                </span>
+              )}
               {isRefining && (
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-zinc-200 font-medium">
                   <span className="w-1.5 h-1.5 rounded-full bg-white" />

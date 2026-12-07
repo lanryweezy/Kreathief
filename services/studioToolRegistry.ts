@@ -3,9 +3,9 @@ import { agentRegistry, type CapabilityContext, type CapabilityResult } from './
 import { useStore } from '../store/useStore';
 import { generateLayerId } from '../utils/layers/layerUtils';
 import { lintArtboardDesign } from './canvasDesignLinter';
-import { enforceBrandKitGuardrails } from './brandGuardrailsEngine';
+import { auditArtboardAgainstBrandKit, enforceBrandKitGuardrails } from './brandGuardrailsEngine';
 import { sampleBackdropLuminanceForTextBoxes } from '../utils/designSnapshot';
-import { AspectRatio, type Artboard, type ChatQuickReply, type Layer, type SpatialPin } from '../types';
+import { AspectRatio, NavTab, type Artboard, type ChatQuickReply, type Layer, type SpatialPin } from '../types';
 import { log } from '../utils/log';
 
 export interface OpenRouterFunctionTool {
@@ -1489,6 +1489,653 @@ export function ensureStudioToolsRegistered(): void {
           question: input.question,
           quickReplies: input.quickReplies.slice(0, 4),
         },
+      };
+    },
+  });
+
+  // 24. resize_artboard_smart
+  registerStudioTool({
+    name: 'resize_artboard_smart',
+    label: 'Reflowing artboard dimensions',
+    description:
+      'Semantically resizes and reflows the active artboard to new target dimensions (e.g. 1080x1920 Story, 1920x1080 Banner, 1080x1350 Portrait) without distorting layers.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      width: z.number().min(200).max(4096),
+      height: z.number().min(200).max(4096),
+      name: z.string().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['width', 'height'],
+      properties: {
+        width: { type: 'number' },
+        height: { type: 'number' },
+        name: { type: 'string' },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      if (typeof state.magicResize !== 'function') {
+        return {
+          success: false,
+          summary: 'Smart resize unavailable.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'magicResize unavailable',
+        };
+      }
+      state.magicResize(Math.round(input.width), Math.round(input.height), input.name);
+      return {
+        success: true,
+        summary: `Smart-resized artboard to ${Math.round(input.width)}x${Math.round(input.height)}.`,
+        didMutate: true,
+        touchedLayerIds: [],
+      };
+    },
+  });
+
+  // 25. group_layers
+  registerStudioTool({
+    name: 'group_layers',
+    label: 'Grouping canvas layers',
+    description: 'Groups 2 or more layers together into a single movable group.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerIds: z.array(z.string().min(1)).min(2).max(30),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['layerIds'],
+      properties: {
+        layerIds: { type: 'array', items: { type: 'string' }, minItems: 2 },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      state.setSelectedLayerIds?.(input.layerIds);
+      state.groupSelected?.();
+      return {
+        success: true,
+        summary: `Grouped ${input.layerIds.length} layers.`,
+        didMutate: true,
+        touchedLayerIds: input.layerIds,
+      };
+    },
+  });
+
+  // 26. ungroup_layers
+  registerStudioTool({
+    name: 'ungroup_layers',
+    label: 'Ungrouping layers',
+    description: 'Ungroups the selected or specified group layer.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        layerId: { type: 'string' },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      if (input.layerId) {
+        state.setSelectedLayerIds?.([input.layerId]);
+      }
+      state.ungroupSelected?.();
+      return {
+        success: true,
+        summary: 'Ungrouped selected layer group.',
+        didMutate: true,
+        touchedLayerIds: input.layerId ? [input.layerId] : [],
+      };
+    },
+  });
+
+  // 27. apply_clipping_mask
+  registerStudioTool({
+    name: 'apply_clipping_mask',
+    label: 'Applying clipping mask',
+    description: 'Clips a target layer (such as a photo) inside a shape mask layer, or clears an existing mask.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      targetLayerId: z.string().min(1),
+      maskLayerId: z.string().nullable(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['targetLayerId', 'maskLayerId'],
+      properties: {
+        targetLayerId: { type: 'string' },
+        maskLayerId: { type: ['string', 'null'] },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      if (typeof state.applyMask !== 'function') {
+        return {
+          success: false,
+          summary: 'Masking unavailable.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'applyMask unavailable',
+        };
+      }
+      state.applyMask(input.targetLayerId, input.maskLayerId);
+      return {
+        success: true,
+        summary: input.maskLayerId
+          ? `Clipped layer ${input.targetLayerId} to mask ${input.maskLayerId}.`
+          : `Removed mask from ${input.targetLayerId}.`,
+        didMutate: true,
+        touchedLayerIds: [input.targetLayerId],
+      };
+    },
+  });
+
+  // 28. set_gradient_fill
+  registerStudioTool({
+    name: 'set_gradient_fill',
+    label: 'Applying gradient fill',
+    description: 'Applies a linear or radial multi-stop gradient to a shape, card, scrim, or display text layer.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+      type: z.enum(['linear', 'radial']).optional(),
+      angle: z.number().min(0).max(360).optional(),
+      colors: z
+        .array(
+          z.object({
+            color: z.string().min(3),
+            position: z.number().min(0).max(100),
+          })
+        )
+        .min(2)
+        .max(6),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['layerId', 'colors'],
+      properties: {
+        layerId: { type: 'string' },
+        type: { type: 'string', enum: ['linear', 'radial'] },
+        angle: { type: 'number', minimum: 0, maximum: 360 },
+        colors: {
+          type: 'array',
+          minItems: 2,
+          items: {
+            type: 'object',
+            required: ['color', 'position'],
+            properties: {
+              color: { type: 'string', description: 'Hex or rgba color stop.' },
+              position: { type: 'number', description: 'Stop offset 0-100.' },
+            },
+          },
+        },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const grad = {
+        enabled: true,
+        type: input.type || 'linear',
+        angle: input.angle ?? 135,
+        colors: input.colors,
+      };
+      state.updateLayer(input.layerId, { gradient: grad, backgroundGradient: grad } as any);
+      return {
+        success: true,
+        summary: `Applied ${grad.type} gradient (${input.colors.length} stops) to ${input.layerId}.`,
+        didMutate: true,
+        touchedLayerIds: [input.layerId],
+      };
+    },
+  });
+
+  // 29. set_typography_style
+  registerStudioTool({
+    name: 'set_typography_style',
+    label: 'Styling editorial typography',
+    description:
+      'Applies advanced typography controls: fontFamily, fontSize, fontWeight, letterSpacing, lineHeight, textTransform, textAlign, styleType (none/echo/neon/hollow/shadow/lift), curve, or outline stroke.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+      fontFamily: z.string().optional(),
+      fontSize: z.number().min(8).max(400).optional(),
+      fontWeight: z.union([z.string(), z.number()]).optional(),
+      letterSpacing: z.number().min(-10).max(60).optional(),
+      lineHeight: z.number().min(0.7).max(3).optional(),
+      textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+      textAlign: z.enum(['left', 'center', 'right']).optional(),
+      styleType: z.enum(['none', 'echo', 'neon', 'hollow', 'shadow', 'lift']).optional(),
+      curve: z.number().min(-100).max(100).optional(),
+      color: z.string().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['layerId'],
+      properties: {
+        layerId: { type: 'string' },
+        fontFamily: { type: 'string' },
+        fontSize: { type: 'number' },
+        fontWeight: { type: 'string' },
+        letterSpacing: { type: 'number' },
+        lineHeight: { type: 'number' },
+        textTransform: { type: 'string', enum: ['none', 'uppercase', 'lowercase', 'capitalize'] },
+        textAlign: { type: 'string', enum: ['left', 'center', 'right'] },
+        styleType: { type: 'string', enum: ['none', 'echo', 'neon', 'hollow', 'shadow', 'lift'] },
+        curve: { type: 'number', minimum: -100, maximum: 100 },
+        color: { type: 'string' },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const { layerId, ...rest } = input;
+      const patch: Record<string, any> = {};
+      for (const [k, v] of Object.entries(rest)) {
+        if (v !== undefined) {
+          patch[k] = k === 'fontWeight' ? String(v) : v;
+        }
+      }
+      state.updateLayer(layerId, patch as Partial<Layer>);
+      return {
+        success: true,
+        summary: `Updated typography styling on ${layerId}.`,
+        didMutate: true,
+        touchedLayerIds: [layerId],
+      };
+    },
+  });
+
+  // 30. apply_blend_and_filters
+  registerStudioTool({
+    name: 'apply_blend_and_filters',
+    label: 'Applying blend mode & filters',
+    description:
+      'Sets blendMode (normal/multiply/screen/overlay/darken/lighten), opacity, color filters (brightness/contrast/saturation/grayscale/blur), or drop shadow on a layer.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+      blendMode: z.enum(['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten']).optional(),
+      opacity: z.number().min(0).max(1).optional(),
+      filters: z
+        .object({
+          brightness: z.number().min(0).max(200).optional(),
+          contrast: z.number().min(0).max(200).optional(),
+          saturation: z.number().min(0).max(200).optional(),
+          grayscale: z.number().min(0).max(100).optional(),
+          blur: z.number().min(0).max(40).optional(),
+        })
+        .optional(),
+      shadow: z
+        .object({
+          color: z.string(),
+          blur: z.number().min(0).max(80),
+          offsetX: z.number().min(-60).max(60),
+          offsetY: z.number().min(-60).max(60),
+        })
+        .optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['layerId'],
+      properties: {
+        layerId: { type: 'string' },
+        blendMode: { type: 'string', enum: ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten'] },
+        opacity: { type: 'number', minimum: 0, maximum: 1 },
+        filters: {
+          type: 'object',
+          properties: {
+            brightness: { type: 'number' },
+            contrast: { type: 'number' },
+            saturation: { type: 'number' },
+            grayscale: { type: 'number' },
+            blur: { type: 'number' },
+          },
+        },
+        shadow: {
+          type: 'object',
+          properties: {
+            color: { type: 'string' },
+            blur: { type: 'number' },
+            offsetX: { type: 'number' },
+            offsetY: { type: 'number' },
+          },
+        },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const patch: Record<string, any> = {};
+      if (input.blendMode) {
+        patch.blendMode = input.blendMode;
+      }
+      if (input.opacity !== undefined) {
+        patch.opacity = input.opacity;
+      }
+      if (input.filters) {
+        patch.filters = input.filters;
+      }
+      if (input.shadow) {
+        patch.shadow = { enabled: true, ...input.shadow };
+      }
+      state.updateLayer(input.layerId, patch as Partial<Layer>);
+      return {
+        success: true,
+        summary: `Applied visual effects to ${input.layerId}.`,
+        didMutate: true,
+        touchedLayerIds: [input.layerId],
+      };
+    },
+  });
+
+  // 31. apply_surface_fx
+  registerStudioTool({
+    name: 'apply_surface_fx',
+    label: 'Applying metallic / surface FX',
+    description:
+      'Applies signature Kreathief SurfaceFX (liquid-chrome, gold-chrome, neon-glow, hard-shadow, or flat) to a display headline or shape.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+      fx: z.enum(['liquid-chrome', 'gold-chrome', 'neon-glow', 'hard-shadow', 'flat']),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['layerId', 'fx'],
+      properties: {
+        layerId: { type: 'string' },
+        fx: { type: 'string', enum: ['liquid-chrome', 'gold-chrome', 'neon-glow', 'hard-shadow', 'flat'] },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const fxPatches: Record<string, Record<string, any>> = {
+        'liquid-chrome': {
+          metallicFinish: { enabled: true, style: 'silver', shine: 0.9 },
+          gradient: {
+            enabled: true,
+            type: 'linear',
+            angle: 135,
+            colors: [
+              { color: '#F8FAFC', position: 0 },
+              { color: '#94A3B8', position: 45 },
+              { color: '#E2E8F0', position: 75 },
+              { color: '#475569', position: 100 },
+            ],
+          },
+          shadow: { enabled: true, color: 'rgba(0,0,0,0.55)', blur: 18, offsetX: 0, offsetY: 6 },
+        },
+        'gold-chrome': {
+          color: '#FDE047',
+          metallicFinish: { enabled: true, style: 'gold', shine: 0.92 },
+          gradient: {
+            enabled: true,
+            type: 'linear',
+            angle: 135,
+            colors: [
+              { color: '#FEF08A', position: 0 },
+              { color: '#D4AF37', position: 50 },
+              { color: '#854D0E', position: 100 },
+            ],
+          },
+          shadow: { enabled: true, color: 'rgba(133,77,14,0.5)', blur: 16, offsetX: 0, offsetY: 5 },
+        },
+        'neon-glow': {
+          color: '#38BDF8',
+          metallicFinish: undefined,
+          gradient: undefined,
+          shadow: { enabled: true, color: 'rgba(56,189,248,0.85)', blur: 24, offsetX: 0, offsetY: 0 },
+        },
+        'hard-shadow': {
+          metallicFinish: undefined,
+          shadow: { enabled: true, color: 'rgba(0,0,0,0.85)', blur: 0, offsetX: 6, offsetY: 6 },
+        },
+        flat: {
+          metallicFinish: undefined,
+          gradient: undefined,
+          shadow: undefined,
+        },
+      };
+      state.updateLayer(input.layerId, (fxPatches[input.fx] || fxPatches.flat) as Partial<Layer>);
+      return {
+        success: true,
+        summary: `Applied ${input.fx} SurfaceFX to ${input.layerId}.`,
+        didMutate: true,
+        touchedLayerIds: [input.layerId],
+      };
+    },
+  });
+
+  // 32. run_brand_guardrails
+  registerStudioTool({
+    name: 'run_brand_guardrails',
+    label: 'Checking Brand Kit guardrails',
+    description:
+      'Audits the active artboard against active Brand Kit guardrails (forbidden words, forbidden colors, logo safe zones) and reports violations.',
+    permissionLevel: 'safe',
+    mutatesCanvas: false,
+    inputSchema: z.object({}),
+    parameters: { type: 'object', properties: {} },
+    run: async () => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      const kit =
+        (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0] || null;
+      if (!board || !kit) {
+        return {
+          success: true,
+          summary: 'No active Brand Kit configured; skipped guardrail audit.',
+          didMutate: false,
+          touchedLayerIds: [],
+          data: { passed: true, violations: [] },
+        };
+      }
+      const audit = auditArtboardAgainstBrandKit(board, kit);
+      return {
+        success: true,
+        summary: audit.passed
+          ? `Passed "${kit.name}" brand guardrails (${audit.score}/100).`
+          : `Found ${audit.violations.length} brand guardrail violation(s) (${audit.score}/100).`,
+        didMutate: false,
+        touchedLayerIds: [],
+        data: audit,
+      };
+    },
+  });
+
+  // 33. generate_bespoke_svg
+  registerStudioTool({
+    name: 'generate_bespoke_svg',
+    label: 'Generating bespoke vector SVG',
+    description:
+      'Generates a bespoke editable SVG illustration/emblem via Recraft Vector (not a stock UI icon) and places it onto the canvas.',
+    permissionLevel: 'cost_incurring',
+    baseCostEstimate: 2,
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      prompt: z.string().min(4),
+      name: z.string().optional(),
+      x: z.number().optional(),
+      y: z.number().optional(),
+      width: z.number().min(32).optional(),
+      height: z.number().min(32).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['prompt'],
+      properties: {
+        prompt: { type: 'string', description: 'Clean vector illustration description (no text).' },
+        name: { type: 'string' },
+        x: { type: 'number' },
+        y: { type: 'number' },
+        width: { type: 'number' },
+        height: { type: 'number' },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const { aiModelsService } = await import('./aiModelsService');
+      const svg = await aiModelsService.generateVectorRecraft(
+        `${input.prompt}. Clean scalable vector graphic, zero text, zero watermark.`
+      );
+      if (!svg) {
+        return {
+          success: false,
+          summary: 'Vector generation returned empty.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Empty vector',
+        };
+      }
+      const src = svg.startsWith('<svg') ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim())}` : svg;
+      const newLayer: any = {
+        id: generateLayerId('img'),
+        type: 'image',
+        name: input.name || 'Vector Artwork',
+        src,
+        x: Math.round(input.x ?? 120),
+        y: Math.round(input.y ?? 120),
+        width: Math.round(input.width ?? 360),
+        height: Math.round(input.height ?? 360),
+        opacity: 1,
+        rotation: 0,
+        locked: false,
+        visible: true,
+      };
+      state.addLayer(newLayer);
+      return {
+        success: true,
+        summary: `Generated bespoke vector artwork "${newLayer.name}".`,
+        didMutate: true,
+        touchedLayerIds: [newLayer.id],
+        data: { layerId: newLayer.id },
+      };
+    },
+  });
+
+  // 34. edit_image_region
+  registerStudioTool({
+    name: 'edit_image_region',
+    label: 'Editing / inpainting image',
+    description:
+      'Remixes an image layer with an AI prompt, erases an unwanted object, or outpaints/expands its borders to a new aspect ratio.',
+    permissionLevel: 'cost_incurring',
+    baseCostEstimate: 2,
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+      mode: z.enum(['remix', 'erase', 'outpaint']),
+      prompt: z.string().optional(),
+      targetAspectRatio: z.enum(['16:9', '9:16', '4:5', '1:1']).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['layerId', 'mode'],
+      properties: {
+        layerId: { type: 'string' },
+        mode: { type: 'string', enum: ['remix', 'erase', 'outpaint'] },
+        prompt: { type: 'string', description: 'Object to erase or visual remix instruction.' },
+        targetAspectRatio: { type: 'string', enum: ['16:9', '9:16', '4:5', '1:1'] },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState() as any;
+      if (input.mode === 'erase' && typeof state.onMagicErase === 'function') {
+        await state.onMagicErase(input.layerId, input.prompt || 'unwanted object');
+        return {
+          success: true,
+          summary: `Erased "${input.prompt || 'object'}" from ${input.layerId}.`,
+          didMutate: true,
+          touchedLayerIds: [input.layerId],
+        };
+      }
+      if (input.mode === 'outpaint' && typeof state.onMagicExpand === 'function') {
+        await state.onMagicExpand(input.layerId, input.targetAspectRatio || '16:9', input.prompt);
+        return {
+          success: true,
+          summary: `Expanded image ${input.layerId} to ${input.targetAspectRatio || '16:9'}.`,
+          didMutate: true,
+          touchedLayerIds: [input.layerId],
+        };
+      }
+      if (typeof state.onRemix === 'function') {
+        await state.onRemix(input.layerId, input.prompt || 'enhance studio lighting and crisp editorial detail');
+        return {
+          success: true,
+          summary: `Remixed image layer ${input.layerId}.`,
+          didMutate: true,
+          touchedLayerIds: [input.layerId],
+        };
+      }
+      return {
+        success: false,
+        summary: 'Image editing handler unavailable.',
+        didMutate: false,
+        touchedLayerIds: [],
+        error: 'Handler unavailable',
+      };
+    },
+  });
+
+  // 35. compose_3d_mockup
+  registerStudioTool({
+    name: 'compose_3d_mockup',
+    label: 'Launching 3D Mockup Studio',
+    description:
+      'Opens Kreathief 3D Mockup Studio with the current active artboard staged for photorealistic packaging, apparel, or device presentation.',
+    permissionLevel: 'safe',
+    mutatesCanvas: false,
+    inputSchema: z.object({}),
+    parameters: { type: 'object', properties: {} },
+    run: async () => {
+      const state = useStore.getState();
+      state.setActiveTab?.(NavTab.MOCKUP);
+      return {
+        success: true,
+        summary: 'Opened 3D Mockup Studio with your active artboard ready to apply.',
+        didMutate: false,
+        touchedLayerIds: [],
+      };
+    },
+  });
+
+  // 36. export_deliverable
+  registerStudioTool({
+    name: 'export_deliverable',
+    label: 'Preparing deliverable export',
+    description:
+      'Opens the production Export dialog (PNG, 4K, SVG, CMYK Print PDF, PSD) for the user to download their finished deliverable.',
+    permissionLevel: 'safe',
+    mutatesCanvas: false,
+    inputSchema: z.object({
+      formatHint: z.enum(['png', 'jpg', 'svg', 'pdf', 'cmyk', 'psd']).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        formatHint: { type: 'string', enum: ['png', 'jpg', 'svg', 'pdf', 'cmyk', 'psd'] },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState() as any;
+      state.setShowExportModal?.(true);
+      return {
+        success: true,
+        summary: `Opened production Export panel${input.formatHint ? ` (${input.formatHint.toUpperCase()} ready)` : ''}.`,
+        didMutate: false,
+        touchedLayerIds: [],
       };
     },
   });

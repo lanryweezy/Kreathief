@@ -96,6 +96,24 @@ describe('World-Class Agent UI & Canvas Integration', () => {
     expect(textarea.value).toBe('Make @Headline ');
   });
 
+  it('shows active lasso region pill and @BrandKit mentions in AssistantPanel', () => {
+    useStore.setState({
+      brandKits: [{ id: 'bk_1', name: 'Street Heart', colors: ['#09090b', '#fafafa'], fonts: ['Syne'] }] as any,
+      lassoPoints: [
+        { x: 100, y: 100 },
+        { x: 300, y: 100 },
+        { x: 200, y: 280 },
+      ],
+    } as any);
+
+    render(<AssistantPanel />);
+    expect(screen.getByTestId('active-lasso-region-pill')).toBeInTheDocument();
+
+    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: 'Apply @Street' } });
+    expect(screen.getByText('Street Heart')).toBeInTheDocument();
+  });
+
   it('renders persistent ToolStepsFeed and Compare / Revert turn controls on mutated assistant turns', () => {
     const checkpoint = {
       artboards: JSON.parse(JSON.stringify(useStore.getState().artboards)),

@@ -32,7 +32,9 @@ export const CanvasHealthPill: React.FC = () => {
   );
 
   useEffect(() => {
-    if (!isExpanded) return;
+    if (!isExpanded) {
+      return;
+    }
     const handleClickOutside = (e: MouseEvent) => {
       if (hudRef.current && !hudRef.current.contains(e.target as Node)) {
         setIsExpanded(false);
@@ -48,11 +50,15 @@ export const CanvasHealthPill: React.FC = () => {
   );
 
   const lintReport = useMemo(() => {
-    if (!activeArtboard || (activeArtboard.layers || []).length <= 1) return null;
+    if (!activeArtboard || (activeArtboard.layers || []).length <= 1) {
+      return null;
+    }
     return lintArtboardDesign(activeArtboard, canvasBackgroundColor);
   }, [activeArtboard, canvasBackgroundColor]);
 
-  if (!lintReport) return null;
+  if (!lintReport) {
+    return null;
+  }
 
   const { score, issues } = lintReport;
   const fixableIssues = issues.filter((i) => !!i.autoFix);
@@ -61,7 +67,9 @@ export const CanvasHealthPill: React.FC = () => {
 
   const handleFixAll = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (fixableIssues.length === 0) return;
+    if (fixableIssues.length === 0) {
+      return;
+    }
 
     saveToHistory?.();
     for (const issue of fixableIssues) {
@@ -74,7 +82,9 @@ export const CanvasHealthPill: React.FC = () => {
 
   const handleFixSingle = (e: React.MouseEvent, issue: DesignLintIssue) => {
     e.stopPropagation();
-    if (!issue.autoFix) return;
+    if (!issue.autoFix) {
+      return;
+    }
     saveToHistory?.();
     updateLayer(issue.layerId, issue.autoFix.patch);
     addToast?.(`Fixed "${issue.layerName}": ${issue.autoFix.label}`, 'success');
@@ -90,11 +100,11 @@ export const CanvasHealthPill: React.FC = () => {
   };
 
   return (
-    <div ref={hudRef} className="absolute bottom-4 left-4 z-[90] flex flex-col items-start gap-2 select-none">
+    <div ref={hudRef} className="hidden md:flex absolute bottom-4 left-4 z-[90] flex-col items-start gap-2 select-none">
       {/* Expandable Canvas Health HUD Popover */}
       {isExpanded && (
         <div
-          className="w-80 sm:w-96 max-h-[380px] flex flex-col bg-surface-dark-2/95 backdrop-blur-xl border border-white/15 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-3 duration-200"
+          className="w-80 sm:w-96 max-h-[380px] flex flex-col bg-[#101013]/95 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.75)] overflow-hidden animate-in fade-in slide-in-from-bottom-3 duration-200"
           role="dialog"
           aria-label="Canvas Health Inspector"
         >
@@ -107,9 +117,7 @@ export const CanvasHealthPill: React.FC = () => {
                 }`}
               />
               <div>
-                <div className="text-xs font-black text-white uppercase tracking-wider">
-                  Design Health: {score}%
-                </div>
+                <div className="text-xs font-black text-white uppercase tracking-wider">Design Health: {score}%</div>
                 <div className="text-[10px] text-gray-400">
                   {issues.length === 0
                     ? 'All visual checks passed'
@@ -151,8 +159,8 @@ export const CanvasHealthPill: React.FC = () => {
                   issue.severity === 'error'
                     ? 'bg-red-500/20 text-red-300 border-red-500/30'
                     : issue.severity === 'warning'
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                    : 'bg-blue-500/20 text-blue-300 border-blue-500/30';
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                      : 'bg-blue-500/20 text-blue-300 border-blue-500/30';
 
                 return (
                   <div
@@ -177,7 +185,7 @@ export const CanvasHealthPill: React.FC = () => {
                     {issue.autoFix && (
                       <button
                         onClick={(e) => handleFixSingle(e, issue)}
-                        className="w-full py-1.5 px-2.5 rounded-lg bg-brand-600/20 hover:bg-brand-600 text-brand-300 hover:text-white border border-brand-500/30 text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all"
+                        className="w-full py-1.5 px-2.5 rounded-lg bg-white/10 hover:bg-[#FAFAFA] text-zinc-200 hover:text-[#0A0A0C] border border-white/15 text-[10px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all"
                       >
                         <Icons.Zap className="w-3 h-3" />
                         Fix: {issue.autoFix.label}
@@ -191,12 +199,12 @@ export const CanvasHealthPill: React.FC = () => {
 
           {/* Footer Action */}
           {fixableIssues.length > 0 && (
-            <div className="p-2.5 border-t border-white/10 bg-black/25">
+            <div className="p-2.5 border-t border-white/10 bg-black/30">
               <button
                 onClick={handleFixAll}
-                className="w-full py-2 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white rounded-xl text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all shadow-lg hover:shadow-brand-500/25 active:scale-[0.98]"
+                className="w-full py-2 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded-xl text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
               >
-                <Icons.Zap className="w-3.5 h-3.5 text-yellow-300" />
+                <Icons.Zap className="w-3.5 h-3.5" />
                 Auto-Fix All ({fixableIssues.length})
               </button>
             </div>
@@ -207,10 +215,10 @@ export const CanvasHealthPill: React.FC = () => {
       {/* Pill Trigger */}
       <div className="flex items-center gap-1.5 animate-in fade-in slide-in-from-bottom-2 duration-300">
         <div
-          className={`flex items-center rounded-xl border backdrop-blur-md transition-all shadow-2xl overflow-hidden ${
+          className={`flex items-center rounded-xl border backdrop-blur-xl transition-all shadow-2xl overflow-hidden ${
             isHealthy
-              ? 'bg-surface-dark-3/90 border-white/10 hover:border-emerald-500/30 text-gray-300 hover:text-white'
-              : 'bg-surface-dark-3/95 border-amber-500/40 text-amber-200 shadow-amber-500/10'
+              ? 'bg-[#101013]/95 border-white/12 hover:border-white/25 text-zinc-300 hover:text-white'
+              : 'bg-[#101013]/95 border-amber-500/40 text-amber-200'
           }`}
         >
           <button
@@ -247,10 +255,10 @@ export const CanvasHealthPill: React.FC = () => {
           <button
             onClick={handleFixAll}
             aria-label="Auto-Fix All"
-            className="px-2.5 py-1.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition-all shadow-md hover:shadow-brand-500/25 active:scale-95 border border-brand-400/30"
+            className="px-2.5 py-1.5 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded-xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-all active:scale-95 border border-white/20"
             title="Auto-fix all design issues"
           >
-            <Icons.Zap className="w-3 h-3 text-yellow-300" />
+            <Icons.Zap className="w-3 h-3" />
             Auto-Fix All
           </button>
         )}

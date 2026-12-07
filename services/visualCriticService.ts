@@ -13,7 +13,7 @@ import { log } from '../utils/log';
 import { safeParseJSON } from '../utils/errorHandling';
 import { SchemaType } from '@google/generative-ai';
 import { callBackendGeminiAPI } from './geminiService';
-import { renderLayersToDataUrl } from '../utils/designSnapshot';
+import { renderLayersToDataUrl, analyzeRenderedCanvasPixels } from '../utils/designSnapshot';
 import { lintArtboardDesign } from './canvasDesignLinter';
 
 export interface CritiqueIssue {
@@ -401,30 +401,31 @@ export async function auditRenderedPixelBalance(
       return sum + lw * lh;
     }, 0);
   const coverage = Math.min(1, occupiedArea / canvasArea);
-  const negativeSpaceRatio = Number(Math.max(0, 1 - coverage).toFixed(2));
-
   let renderedSnapshotReady = false;
+  let negativeSpaceRatio = Number(Math.max(0, 1 - coverage).toFixed(2));
   let quadrantBalanceScore = 88;
   const issues: string[] = lint.issues.slice(0, 4).map((i) => i.message);
 
-  if (negativeSpaceRatio < 0.15) {
-    issues.push('Canvas is visually overcrowded (<15% breathing room).');
-    quadrantBalanceScore -= 15;
-  } else if (negativeSpaceRatio > 0.88 && layers.length > 0) {
-    issues.push('Elements appear underscaled (>88% empty canvas).');
-    quadrantBalanceScore -= 10;
-  }
-
   try {
-    const snapUrl = await Promise.race([
-      renderLayersToDataUrl(layers, W, H),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 600)),
+    const pixelMetrics = await Promise.race([
+      analyzeRenderedCanvasPixels(layers, W, H, backgroundColor),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200)),
     ]);
-    if (snapUrl && snapUrl.startsWith('data:image/')) {
+    if (pixelMetrics && pixelMetrics.snapshotReady) {
       renderedSnapshotReady = true;
+      negativeSpaceRatio = pixelMetrics.negativeSpaceRatio;
+      quadrantBalanceScore = pixelMetrics.quadrantBalanceScore;
     }
   } catch {
     /* headless / JSDOM fallback uses geometric + WCAG lint metrics */
+  }
+
+  if (negativeSpaceRatio < 0.12) {
+    issues.push('Canvas is visually overcrowded (<12% breathing room).');
+    quadrantBalanceScore = Math.max(40, quadrantBalanceScore - 15);
+  } else if (negativeSpaceRatio > 0.92 && layers.length > 0) {
+    issues.push('Elements appear underscaled (>92% empty canvas).');
+    quadrantBalanceScore = Math.max(40, quadrantBalanceScore - 10);
   }
 
   const combinedScore = Math.max(0, Math.min(100, Math.round(lint.score * 0.65 + quadrantBalanceScore * 0.35)));
