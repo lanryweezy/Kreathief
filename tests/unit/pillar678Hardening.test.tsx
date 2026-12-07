@@ -174,6 +174,16 @@ describe('Pillar 7: Mobile, Web Share & Offline Sync', () => {
     fireEvent.click(screen.getByTestId('sync-conflict-keep-local'));
     expect(resolveSpy).toHaveBeenCalledWith('keep_local');
   });
+
+  it('OfflineSyncBanner does not pop up for non-conflict pending sync edits', () => {
+    vi.spyOn(storageService, 'getConnectionStatus').mockReturnValue('connected');
+    vi.spyOn(storageService, 'getPendingChangesCount').mockReturnValue(3);
+    vi.spyOn(storageService, 'getSyncConflict').mockReturnValue(null);
+
+    const { container } = render(<OfflineSyncBanner />);
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByTestId('offline-sync-banner')).toBeNull();
+  });
 });
 
 describe('Pillar 8: Security, Privacy & Backend Hardening', () => {

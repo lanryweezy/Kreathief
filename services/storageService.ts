@@ -807,10 +807,14 @@ class StorageService {
       }
     }
 
-    // Offline or error - save locally and queue for sync
+    // Offline or error - save locally and queue for sync only when an authenticated user exists
     this._projectsCache = null; // Invalidate cache
     await this.saveProjectIndexedDB(project);
-    await this.queueSyncOperation(project.id, 'update');
+    if (userId) {
+      await this.queueSyncOperation(project.id, 'update');
+    } else if (this.pendingChanges.delete(project.id)) {
+      await this.persistPendingChanges();
+    }
   }
 
   /**
@@ -970,13 +974,21 @@ class StorageService {
       }
     }
 
-    // Offline or error - delete locally and queue for sync
+    // Offline or error - delete locally and queue for sync only when an authenticated user exists
     const store = await this.getStore('projects', 'readwrite');
     return new Promise((resolve, reject) => {
       const request = store.delete(id);
       request.onsuccess = () => {
         logger.debug('Project deleted from IndexedDB', { id });
-        this.queueSyncOperation(id, 'delete').then(resolve).catch(reject);
+        if (userId) {
+          this.queueSyncOperation(id, 'delete').then(resolve).catch(reject);
+        } else {
+          if (this.pendingChanges.delete(id)) {
+            this.persistPendingChanges().then(resolve).catch(reject);
+          } else {
+            resolve();
+          }
+        }
       };
       request.onerror = () => reject(request.error);
     });
