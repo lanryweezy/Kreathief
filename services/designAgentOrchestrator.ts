@@ -60,6 +60,8 @@ export interface DraftStageOptions {
   strategy?: any;
   /** Creative variation seed for procedural variation engine. */
   variationSeed?: number;
+  /** Optional abort signal so clicking Cancel immediately halts LLM & visual critique work. */
+  signal?: AbortSignal;
 }
 
 const VALID_BLUEPRINT_TYPES = new Set([
@@ -227,13 +229,14 @@ function blueprintToVariant(
     layers,
     width: canvasSize.width,
     height: canvasSize.height,
+    backgroundColor: blueprint.canvas?.background || '#09090b',
     source: 'blueprint',
     criticFeedback: [
       'Blueprint validated: coordinates clamped to canvas bounds',
       'Layer ids deduplicated and z-order normalized',
       `${generatedAssets.size} layer(s) rendered with AI-generated assets`,
     ],
-  };
+  } as AgentVariant;
 }
 
 /** Compress the Strategy Agent brief + curated typography pairing into planner constraints. */
@@ -360,7 +363,11 @@ interface ResolvedCreativeDirection {
  * (or dynamically synthesized from the 65+ Design Style Database when strategy
  * directions are absent). Never falls back to a static 3-template list.
  */
-export function resolveDynamicCreativeDirections(intent: string, strategy?: any): ResolvedCreativeDirection[] {
+export function resolveDynamicCreativeDirections(
+  intent: string,
+  strategy?: any,
+  canvasSize: { width: number; height: number } = { width: 1080, height: 1080 }
+): ResolvedCreativeDirection[] {
   if (Array.isArray(strategy?.creativeDirections) && strategy.creativeDirections.length > 0) {
     return strategy.creativeDirections.slice(0, 3).map((dir: any, idx: number) => {
       if (typeof dir === 'string') {
@@ -403,7 +410,13 @@ export function resolveDynamicCreativeDirections(intent: string, strategy?: any)
   }
 
   const archetypeForRecipes = classifyDesignIntent(intent);
-  const diverseRecipes = selectDiverseLayoutRecipes(intent, archetypeForRecipes, 1080, 1080, 3);
+  const diverseRecipes = selectDiverseLayoutRecipes(
+    intent,
+    archetypeForRecipes,
+    canvasSize.width,
+    canvasSize.height,
+    3
+  );
   const matchedStyles = rankStylesForPrompt(intent, 6).slice(0, 3);
   return matchedStyles.map((style, idx) => {
     const recipe = diverseRecipes[idx] || diverseRecipes[0];
@@ -527,7 +540,8 @@ async function polishVariantLayers(
   canvasSize: { width: number; height: number },
   critiquePasses: number,
   strategy?: any,
-  skipTransformation = false
+  skipTransformation = false,
+  signal?: AbortSignal
 ): Promise<void> {
   const graphOf = (layers: Layer[]): DesignIntentGraph => {
     const { protectedRoles } = intentContextFor(layers, canvasSize, intent, strategy);
@@ -590,17 +604,23 @@ async function polishVariantLayers(
       variant.layers.find((l) => l.type === 'image' && l.aiProvenance?.role !== 'background' && (l as any).src) ||
       variant.layers.find((l) => l.type === 'image' && (l as any).src)) as (Layer & { src?: string }) | undefined;
 
-    if (primaryImage?.src) {
+    if (primaryImage?.src && variant.source !== 'blueprint') {
       assetInspection = await inspectVisualAsset(primaryImage.src, canvasSize.width, canvasSize.height, {
         hintPrompt: primaryImage.aiProvenance?.prompt || primaryImage.name || intent,
         isCutout: primaryImage.aiProvenance?.role === 'hero-cutout',
+        layerFrame: {
+          x: primaryImage.x || 0,
+          y: primaryImage.y || 0,
+          width: primaryImage.width || canvasSize.width,
+          height: primaryImage.height || canvasSize.height,
+        },
       });
       const recomposed = recomposeLayersAroundAsset(variant.layers, canvasSize, assetInspection);
       variant.layers = recomposed.layers;
       if (recomposed.adjustments.length > 0) {
         variant.criticFeedback = [...(variant.criticFeedback || []), ...recomposed.adjustments.slice(0, 4)];
       }
-    } else {
+    } else if (!primaryImage?.src) {
       const fitted = fitAndMeasureTypographyLayers(variant.layers, canvasSize);
       variant.layers = fitted.layers;
       if (fitted.adjustments.length > 0) {
@@ -683,8 +703,10 @@ async function polishVariantLayers(
         brief: intent,
         canvasWidth: canvasSize.width,
         canvasHeight: canvasSize.height,
+        background: (variant as any).backgroundColor,
         passes: critiquePasses,
         intentContext,
+        signal,
       });
       variant.layers = critique.layers;
       if (critique.score > 0) {
@@ -716,6 +738,7 @@ async function polishVariantLayers(
     const solved = solveDesignLayers(variant.layers, {
       width: canvasSize.width,
       height: canvasSize.height,
+      background: (variant as any).backgroundColor,
     });
     const postViolations = validateDesignConstraints(solved.layers, constraints, canvasSize).length;
     if (postViolations <= preViolations) {
@@ -802,7 +825,7 @@ export async function draftAgentVariants(
 
   // Generate 2 distinct high-craft directions on initial submit to cut Fal.ai calls & latency by ~60%
   // (users can click "More Like This" for additional variations on demand).
-  const dynamicDirections = resolveDynamicCreativeDirections(intent, strategy).slice(0, 2);
+  const dynamicDirections = resolveDynamicCreativeDirections(intent, strategy, canvasSize).slice(0, 2);
 
   options.onProgress?.(
     'planning',
@@ -941,8 +964,11 @@ async function polishAll(
   options.onProgress?.('critique', 'Visual critic is reviewing every render before delivery...');
   // Parallel execution across variants bounded by 2.5s plateau timeout per pass
   const polishJobs = variants.map(async (variant) => {
+    if (options.signal?.aborted) {
+      return;
+    }
     const passes = variant.source === 'blueprint' ? (paid ? 2 : 1) : 1;
-    await polishVariantLayers(variant, intent, canvasSize, passes, options.strategy);
+    await polishVariantLayers(variant, intent, canvasSize, passes, options.strategy, false, options.signal);
   });
   await Promise.allSettled(polishJobs);
 }

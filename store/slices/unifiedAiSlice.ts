@@ -1274,6 +1274,22 @@ export function createUnifiedAISlice(
       get().addThinkingEvent('Comment AI Resolver', `Applying review comment "${trimmed.slice(0, 72)}" to canvas...`);
 
       const decision = await get().submitUnifiedPrompt(trimmed, { overridePin });
+      const postState = get();
+      const latestAssistant = [...(postState.conversationHistory || [])].reverse().find((m) => m.role === 'assistant');
+      const hadError =
+        postState.agentStatus === 'error' || Boolean(postState.agentError) || Boolean((latestAssistant as any)?.error);
+      const needsClarification = postState.agentStatus === 'clarifying' || Boolean(latestAssistant?.needsClarification);
+
+      if (hadError || needsClarification) {
+        postState.setShowAIOverlay?.(true, 'assistant');
+        get().addToast?.(
+          needsClarification
+            ? 'Agent needs a quick clarification before resolving this comment.'
+            : 'Could not apply review comment automatically — check the Agent panel.',
+          'warning'
+        );
+        return decision;
+      }
 
       try {
         const { commentService } = await import('../../services/commentService');
@@ -1655,7 +1671,12 @@ export function createUnifiedAISlice(
       });
 
       const pathwayResult = routeGenerativePathwayFast(intentResult.decision);
-      const route: UnifiedExecutionRoute = options?.forceRoute || resolveUnifiedExecutionRoute(intentResult.decision);
+      const hasLayerMention = /(?:^|\s)@(?:"[^"]{1,60}"|[A-Za-z0-9_-]{2,40})/.test(trimmed);
+      const route: UnifiedExecutionRoute =
+        options?.forceRoute ||
+        (options?.overridePin || (hasLayerMention && activeLayerCount > 0)
+          ? 'copilot_mutation'
+          : resolveUnifiedExecutionRoute(intentResult.decision));
 
       const decision: LastRoutingDecision = {
         prompt: trimmed,
@@ -1760,8 +1781,20 @@ export function createUnifiedAISlice(
             /\b(this|selected|layer|it|change|edit|make\s+it|replace|remove|recolor|resize|rewrite)\b/i.test(trimmed);
 
           if (isExplicitLayerRefine) {
+            get().addMessage({
+              id: uuidv4(),
+              role: 'user',
+              content: trimmed,
+              timestamp: Date.now(),
+            });
             await get().runAgenticRefine(finalPrompt, selectedLayerIds);
           } else {
+            get().addMessage({
+              id: uuidv4(),
+              role: 'user',
+              content: trimmed,
+              timestamp: Date.now(),
+            });
             const skeleton =
               (get().agentVariants || []).length === 0 ? get().triggerSpeculativeSkeleton(trimmed) : null;
             await get().runAgenticWorkflow(finalPrompt);
@@ -1778,6 +1811,20 @@ export function createUnifiedAISlice(
                   },
                 ],
               });
+            } else if (get().agentStatus === 'done') {
+              const count = (get().agentVariants || []).length;
+              if (count > 0) {
+                get().addMessage({
+                  id: uuidv4(),
+                  role: 'assistant',
+                  content:
+                    count > 1
+                      ? `Staged ${count} distinct editable directions side by side on the canvas. Use the comparison bar above the canvas to focus, refine, or keep your favorite direction.`
+                      : `Placed the generated design directly onto the canvas. Every layer is live and editable.`,
+                  timestamp: Date.now(),
+                  didMutate: true,
+                });
+              }
             }
           }
           break;

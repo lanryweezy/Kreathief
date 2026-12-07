@@ -7,9 +7,7 @@ import { authFetch } from '../utils/authFetch';
 // 5-minute revoke broke every image placed on the canvas after that window.
 // The browser reclaims them when the document unloads.
 function createRevocableURL(blob: Blob): string {
-  const url = URL.createObjectURL(blob);
-  setTimeout(() => URL.revokeObjectURL(url), 300000);
-  return url;
+  return URL.createObjectURL(blob);
 }
 
 export interface FreepikAsset {

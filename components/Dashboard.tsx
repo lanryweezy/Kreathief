@@ -147,8 +147,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
   const [aiPrompt, setAiPrompt] = useState('');
   const [selectedFormat, setSelectedFormat] = useState(0);
   const [selectedImageModel, setSelectedImageModel] = useState(DEFAULT_IMAGE_MODEL);
-  // 'image' = generates prompt-faithful AI image variations; 'design' = agent builds editable template layers
-  const [generationMode, setGenerationMode] = useState<'design' | 'image'>('image');
+  // 'design' = default, agent builds editable multi-layer artboards; 'image' = flat raster variations
+  const [generationMode, setGenerationMode] = useState<'design' | 'image'>('design');
   const [imageVariationCount, setImageVariationCount] = useState<1 | 2 | 3 | 4>(3);
   const [generatedImageVariations, setGeneratedImageVariations] = useState<
     Array<{ id: string; url: string; prompt: string; label: string; size: CanvasSize }>
@@ -260,7 +260,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
       const stylePrefix = selectedStyle
         ? `[Style: ${selectedStyle.name}] ${selectedStyle.tagline}. Use ${selectedStyle.typography.headlineFont} for headlines, ${selectedStyle.typography.bodyFont} for body. `
         : '';
-      store.runAgenticWorkflow(stylePrefix + effectivePrompt);
+      if (typeof (store as any).submitUnifiedPrompt === 'function') {
+        void (store as any).submitUnifiedPrompt(stylePrefix + effectivePrompt);
+      } else {
+        void store.runAgenticWorkflow(stylePrefix + effectivePrompt);
+      }
 
       addToast(
         styleReference
@@ -1332,7 +1336,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                             <Icons.Star className="w-3.5 h-3.5 text-zinc-400" />
                             <select
                               value={activeBrandKitId || ''}
-                              onChange={(e) => setActiveBrandKit(e.target.value || null)}
+                              onChange={(e) => {
+                                const nextId = e.target.value || null;
+                                setActiveBrandKit(nextId);
+                                useStore.getState().setUseBrandInPrompts(Boolean(nextId));
+                              }}
                               className="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
                               title="Select which Brand Kit to apply to this generation"
                             >

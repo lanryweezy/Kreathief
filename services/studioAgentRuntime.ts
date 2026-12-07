@@ -1,0 +1,419 @@
+import { v4 as uuidv4 } from 'uuid';
+import { useStore } from '../store/useStore';
+import { callOpenRouterWithTools, type OpenRouterToolCall } from './geminiService';
+import {
+  executeStudioTool,
+  getOpenRouterStudioTools,
+  getStudioToolLabel,
+  type StudioToolExecutionOutcome,
+} from './studioToolRegistry';
+import { formatBrandKitPromptDigest } from './brandGuardrailsEngine';
+import { safeParseJSON } from '../utils/errorHandling';
+import { log } from '../utils/log';
+import type { AgentToolStep, Artboard, Layer, SpatialPin } from '../types';
+import type { CopilotStreamCallbacks, CopilotTurnResult } from './copilot/copilotTypes';
+
+const MAX_REACT_STEPS = 6;
+const PARALLEL_READ_TOOLS = new Set(['inspect_canvas', 'search_stock_photos', 'search_vector_icons']);
+
+export interface ParsedLayerMention {
+  token: string;
+  layerId: string;
+  layerName: string;
+  layerType: string;
+}
+
+/**
+ * Extracts @LayerName or @"Layer Name" mentions from a user prompt and resolves
+ * them against the live layers on the active artboard.
+ */
+export function parseLayerMentions(
+  prompt: string,
+  artboard: Artboard | null
+): { cleanPrompt: string; matchedLayers: ParsedLayerMention[] } {
+  if (!prompt || !artboard || !Array.isArray(artboard.layers) || artboard.layers.length === 0) {
+    return { cleanPrompt: prompt, matchedLayers: [] };
+  }
+
+  const mentionRegex = /@"([^"]{1,60})"|@([A-Za-z0-9_-]{2,40})/g;
+  const matchedLayers: ParsedLayerMention[] = [];
+  const seenIds = new Set<string>();
+
+  let match: RegExpExecArray | null;
+  while ((match = mentionRegex.exec(prompt)) !== null) {
+    const rawName = (match[1] || match[2] || '').trim();
+    if (!rawName) {
+      continue;
+    }
+    const lower = rawName.toLowerCase();
+    const normalized = lower.replace(/[_-]+/g, ' ');
+
+    // Priority: exact ID -> exact name -> prefix name -> substring name -> text content substring
+    const hit: Layer | undefined =
+      artboard.layers.find((l) => l.id.toLowerCase() === lower) ||
+      artboard.layers.find(
+        (l) => (l.name || '').toLowerCase() === lower || (l.name || '').toLowerCase() === normalized
+      ) ||
+      artboard.layers.find(
+        (l) =>
+          (l.name || '').toLowerCase().startsWith(normalized) ||
+          (l.name || '').toLowerCase().replace(/\s+/g, '') === lower.replace(/\s+/g, '')
+      ) ||
+      artboard.layers.find((l) => (l.name || '').toLowerCase().includes(normalized)) ||
+      artboard.layers.find(
+        (l) =>
+          l.type === 'text' &&
+          String((l as any).text || '')
+            .toLowerCase()
+            .includes(normalized)
+      );
+
+    if (hit && !seenIds.has(hit.id)) {
+      seenIds.add(hit.id);
+      matchedLayers.push({
+        token: match[0],
+        layerId: hit.id,
+        layerName: hit.name || hit.type,
+        layerType: hit.type,
+      });
+    }
+  }
+
+  return { cleanPrompt: prompt, matchedLayers };
+}
+
+function buildRuntimeSystemPrompt(spatialPin?: SpatialPin | null, matchedMentions: ParsedLayerMention[] = []): string {
+  const state = useStore.getState();
+  const activeArtboard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+  const selectedIds = new Set(state.selectedLayerIds || []);
+
+  const artboardLines: string[] = [];
+  if (activeArtboard) {
+    artboardLines.push(
+      `ACTIVE ARTBOARD: "${activeArtboard.name || 'Main Artboard'}" (${activeArtboard.width}x${activeArtboard.height}px, background: ${(activeArtboard as any).backgroundColor || state.canvasBackgroundColor || '#ffffff'})`
+    );
+    artboardLines.push(`TOTAL ARTBOARDS IN PROJECT: ${state.artboards.length}`);
+    artboardLines.push(`LAYERS (${activeArtboard.layers.length}):`);
+    activeArtboard.layers.forEach((layer: any, idx: number) => {
+      const sel = selectedIds.has(layer.id) ? ' [SELECTED]' : '';
+      const base = `  ${idx}. [${layer.id}]${sel} ${layer.type} "${layer.name || layer.type}" (x:${Math.round(layer.x ?? 0)}, y:${Math.round(layer.y ?? 0)}, w:${Math.round(layer.width ?? 0)}, h:${Math.round(layer.height ?? 0)}, opacity:${layer.opacity ?? 1})`;
+      if (layer.type === 'text') {
+        artboardLines.push(
+          `${base} | text="${String(layer.text || '').slice(0, 120)}" | font=${layer.fontFamily} ${layer.fontSize}px w${layer.fontWeight || '400'} | color=${layer.color}`
+        );
+      } else if (layer.color || layer.fill) {
+        artboardLines.push(`${base} | color=${layer.color || layer.fill}`);
+      } else {
+        artboardLines.push(base);
+      }
+    });
+  } else {
+    artboardLines.push('NO ACTIVE ARTBOARD.');
+  }
+
+  let mentionsBlock = '';
+  if (matchedMentions.length > 0) {
+    mentionsBlock =
+      '\nEXPLICIT @LAYER MENTIONS FROM USER (prioritize these exact IDs):\n' +
+      matchedMentions.map((m) => `- ${m.token} -> [${m.layerId}] "${m.layerName}" (${m.layerType})`).join('\n') +
+      '\n';
+  }
+
+  let pinBlock = '';
+  if (spatialPin) {
+    pinBlock = `\nACTIVE SPATIAL PIN ON CANVAS:\n- Coordinates: (x: ${spatialPin.x}px, y: ${spatialPin.y}px)\n- Zone: ${spatialPin.zoneSummary}\n${
+      spatialPin.targetLayerId
+        ? `- Layer directly under pin: [${spatialPin.targetLayerId}]\n`
+        : '- Target: Empty canvas area at those coordinates.\n'
+    }- Anchor newly created or modified elements at or near (${spatialPin.x}, ${spatialPin.y}).\n`;
+  }
+
+  const briefMem = (state as any).creativeBriefMemory;
+  let briefBlock = '';
+  if (briefMem) {
+    const rejected = Array.from(
+      new Set([
+        ...(Array.isArray(briefMem.rejected_decisions) ? briefMem.rejected_decisions : []),
+        ...(Array.isArray(briefMem.negative_constraints) ? briefMem.negative_constraints : []),
+      ])
+    );
+    briefBlock = `\nCREATIVE BRIEF MEMORY:\n- Objective: ${briefMem.objective || 'Unset'}\n- Audience: ${briefMem.audience || 'General'}\n- Direction: ${briefMem.creative_direction || 'Unset'}\n- Palette: ${Array.isArray(briefMem.palette) && briefMem.palette.length ? briefMem.palette.join(', ') : 'Unset'}\n- NEVER USE / REJECTED: ${rejected.length ? rejected.join(' | ') : 'None'}\n`;
+  }
+
+  const activeKit =
+    (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || state.brandKits?.[0] || null;
+  const brandBlock =
+    activeKit && state.useBrandInPrompts !== false ? `\n${formatBrandKitPromptDigest(activeKit)}\n` : '';
+
+  const lockedProduct = (state as any).lockedProductReference;
+  const productBlock = lockedProduct
+    ? `\nLOCKED PRODUCT REFERENCE: "${lockedProduct.name}" — NEVER stretch, alter packaging labels, or substitute this product.\n`
+    : '';
+
+  return `You are Kreathief Creative Director — an autonomous, world-class graphic design agent operating directly on a live multi-layer vector and raster studio canvas.
+
+${artboardLines.join('\n')}
+${mentionsBlock}${pinBlock}${briefBlock}${brandBlock}${productBlock}
+
+OPERATING STANDARDS:
+1. ACT, DO NOT JUST TALK: Use your tools to make real, precise edits directly on the canvas. Chain multiple tools in sequence or parallel when the goal requires research, asset placement, layout composition, copywriting, and contrast verification.
+2. DESIGN EXCELLENCE: Enforce clear visual hierarchy (display headline 2.2x-3.5x larger than body), disciplined alignment, generous breathing room, and WCAG AA+ legibility (>= 4.5:1 text contrast). Whenever you place text over photography, ensure high-contrast color or add a subtle translucent scrim shape behind the text.
+3. SMART CLARIFICATION: Only call \`ask_clarifying_questions\` when a request is genuinely ambiguous (multiple un-selected targets could match, or critical copy/style facts are missing). When intent is clear, execute immediately and deliver polished work.
+4. NEVER INVENT BUSINESS FACTS: Do not fabricate phone numbers, prices, dates, or addresses not given by the user.
+5. VERIFY YOUR WORK: After significant layout, color, or image edits involving typography, call \`audit_and_fix_contrast\` with \`autoFix: true\` if legibility might be affected.
+6. CONCISE CLOSING SUMMARY: Once tools succeed, reply in 1-3 crisp, confident sentences summarizing exactly what you changed (no emojis, no fluff, no raw JSON).`;
+}
+
+export interface StudioAgentRuntimeOptions {
+  spatialPin?: SpatialPin | null;
+  callbacks?: CopilotStreamCallbacks;
+  signal?: AbortSignal;
+  model?: string;
+}
+
+/**
+ * Executes an autonomous multi-step ReAct turn using native OpenRouter function calling
+ * backed by the live StudioToolRegistry.
+ */
+export async function runStudioAgentTurn(
+  userPrompt: string,
+  options: StudioAgentRuntimeOptions = {}
+): Promise<CopilotTurnResult> {
+  const { spatialPin, callbacks, signal } = options;
+  const state = useStore.getState();
+  const activeArtboard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0] || null;
+  const { matchedLayers } = parseLayerMentions(userPrompt, activeArtboard);
+
+  const systemPrompt = buildRuntimeSystemPrompt(spatialPin, matchedLayers);
+  const tools = getOpenRouterStudioTools();
+
+  const history = (state.conversationHistory || [])
+    .slice(-8)
+    .filter((m: any) => m?.content && String(m.content).trim() !== userPrompt.trim())
+    .map((m: any) => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: String(m.content).slice(0, 1200),
+    }));
+
+  const messages: Array<Record<string, any>> = [
+    { role: 'system', content: systemPrompt },
+    ...history,
+    { role: 'user', content: userPrompt },
+  ];
+
+  const toolSteps: AgentToolStep[] = [];
+  const touchedLayerIds = new Set<string>();
+  let didMutate = false;
+  let ranContrastAudit = false;
+  let touchedVisualOrText = false;
+  let finalResponse = '';
+
+  const targetModel = options.model || 'anthropic/claude-sonnet-5.5';
+
+  for (let stepIndex = 0; stepIndex < MAX_REACT_STEPS; stepIndex++) {
+    if (signal?.aborted) {
+      const err = new Error('Request cancelled');
+      err.name = 'UserAbortError';
+      throw err;
+    }
+
+    callbacks?.onStatus?.(
+      stepIndex === 0 ? 'Art director planning canvas actions...' : `Evaluating step ${stepIndex + 1}...`
+    );
+
+    let turnRes;
+    try {
+      turnRes = await callOpenRouterWithTools({
+        messages,
+        tools,
+        toolChoice: 'auto',
+        model: targetModel,
+        temperature: 0.35,
+        signal,
+      });
+    } catch (err: any) {
+      if (err?.name === 'UserAbortError') {
+        throw err;
+      }
+      // 1-hop fallback to fast Haiku 5.5 if Sonnet is unavailable/rate-limited
+      const status = err?.status;
+      if (
+        targetModel !== 'anthropic/claude-haiku-5.5' &&
+        (status === 400 || status === 403 || status === 404 || status === 429)
+      ) {
+        callbacks?.onStatus?.('Switching to fast studio model...');
+        turnRes = await callOpenRouterWithTools({
+          messages,
+          tools,
+          toolChoice: 'auto',
+          model: 'anthropic/claude-haiku-5.5',
+          temperature: 0.35,
+          signal,
+        });
+      } else {
+        throw err;
+      }
+    }
+
+    const toolCalls: OpenRouterToolCall[] = turnRes.tool_calls || [];
+
+    if (toolCalls.length === 0) {
+      finalResponse = (turnRes.content || '').trim();
+      break;
+    }
+
+    // Record assistant tool_calls turn in message transcript
+    messages.push({
+      role: 'assistant',
+      content: turnRes.content || '',
+      tool_calls: toolCalls,
+    });
+
+    // Determine whether this batch is pure parallel read/search or sequential mutation
+    const allParallelSafe = toolCalls.every((tc) => PARALLEL_READ_TOOLS.has(tc.function.name));
+
+    const executeOne = async (
+      tc: OpenRouterToolCall
+    ): Promise<{ tc: OpenRouterToolCall; outcome: StudioToolExecutionOutcome }> => {
+      const toolName = tc.function.name;
+      const stepId = uuidv4().slice(0, 8);
+      const label = getStudioToolLabel(toolName);
+      const startedAt = Date.now();
+
+      const runningStep: AgentToolStep = {
+        id: stepId,
+        toolName,
+        label,
+        status: 'running',
+        timestamp: startedAt,
+      };
+      toolSteps.push(runningStep);
+      callbacks?.onStatus?.(`${label}...`);
+      callbacks?.onToolStep?.(runningStep);
+
+      const parsedArgs = safeParseJSON<Record<string, any>>(tc.function.arguments || '{}', {});
+      const outcome = await executeStudioTool(toolName, parsedArgs, spatialPin);
+      const durationMs = Date.now() - startedAt;
+
+      const finishedStep: AgentToolStep = {
+        ...runningStep,
+        status: outcome.success ? 'success' : 'error',
+        summary: outcome.summary,
+        durationMs,
+        touchedLayerIds: outcome.touchedLayerIds,
+      };
+      const existingIdx = toolSteps.findIndex((s) => s.id === stepId);
+      if (existingIdx >= 0) {
+        toolSteps[existingIdx] = finishedStep;
+      }
+      callbacks?.onToolStep?.(finishedStep);
+
+      return { tc, outcome };
+    };
+
+    const batchResults = allParallelSafe
+      ? await Promise.all(toolCalls.map((tc) => executeOne(tc)))
+      : await (async () => {
+          const ordered: Array<{ tc: OpenRouterToolCall; outcome: StudioToolExecutionOutcome }> = [];
+          for (const tc of toolCalls) {
+            ordered.push(await executeOne(tc));
+          }
+          return ordered;
+        })();
+
+    for (const { tc, outcome } of batchResults) {
+      const toolName = tc.function.name;
+      if (outcome.didMutate) {
+        didMutate = true;
+      }
+      for (const id of outcome.touchedLayerIds || []) {
+        touchedLayerIds.add(id);
+      }
+      if (toolName === 'audit_and_fix_contrast') {
+        ranContrastAudit = true;
+      }
+      if (
+        toolName === 'add_text_layer' ||
+        toolName === 'add_image_layer' ||
+        toolName === 'generate_image_asset' ||
+        toolName === 'set_artboard_background' ||
+        toolName === 'update_layers_batch' ||
+        toolName === 'apply_brand_kit'
+      ) {
+        touchedVisualOrText = true;
+      }
+
+      // Immediate clarification exit
+      if (outcome.clarification) {
+        return {
+          response: outcome.clarification.question,
+          didMutate,
+          needsClarification: true,
+          quickReplies: outcome.clarification.quickReplies,
+          toolSteps,
+          touchedLayerIds: Array.from(touchedLayerIds),
+        };
+      }
+
+      messages.push({
+        role: 'tool',
+        tool_call_id: tc.id,
+        name: toolName,
+        content: JSON.stringify({
+          success: outcome.success,
+          summary: outcome.summary,
+          ...(outcome.data ? { data: outcome.data } : {}),
+          ...(outcome.error ? { error: outcome.error } : {}),
+        }),
+      });
+    }
+  }
+
+  // Automatic silent contrast hygiene guard after visual/text edits
+  if (didMutate && touchedVisualOrText && !ranContrastAudit && !signal?.aborted) {
+    try {
+      const auditStart = Date.now();
+      const checkOutcome = await executeStudioTool('audit_and_fix_contrast', { autoFix: false }, spatialPin);
+      const pixelAlerts = Array.isArray(checkOutcome.data?.pixelContrastAlerts)
+        ? checkOutcome.data.pixelContrastAlerts
+        : [];
+      if (pixelAlerts.length > 0) {
+        const healStepId = uuidv4().slice(0, 8);
+        const healOutcome = await executeStudioTool('audit_and_fix_contrast', { autoFix: true }, spatialPin);
+        const healStep: AgentToolStep = {
+          id: healStepId,
+          toolName: 'audit_and_fix_contrast',
+          label: 'Auto-healing text contrast',
+          status: healOutcome.success ? 'success' : 'error',
+          summary: healOutcome.summary,
+          durationMs: Date.now() - auditStart,
+          touchedLayerIds: healOutcome.touchedLayerIds,
+          timestamp: auditStart,
+        };
+        toolSteps.push(healStep);
+        callbacks?.onToolStep?.(healStep);
+        for (const id of healOutcome.touchedLayerIds || []) {
+          touchedLayerIds.add(id);
+        }
+      }
+    } catch (err) {
+      log.debug('[StudioAgentRuntime] Post-turn contrast guard skipped', err);
+    }
+  }
+
+  if (!finalResponse) {
+    const succeeded = toolSteps.filter((s) => s.status === 'success' && s.summary).map((s) => s.summary);
+    finalResponse =
+      succeeded.length > 0
+        ? `Completed ${succeeded.length} canvas update(s): ${succeeded.slice(-3).join(' ')}`
+        : 'Done.';
+  }
+
+  return {
+    response: finalResponse,
+    didMutate,
+    needsClarification: false,
+    toolSteps,
+    touchedLayerIds: Array.from(touchedLayerIds),
+  };
+}

@@ -127,7 +127,7 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
         active={!!isSpatialPinMode}
         title="Spatial Agentic Pin (C) — Drop a pin anywhere to surgically prompt or refine local elements"
       >
-        <Icons.Pin className={`w-4 h-4 ${isSpatialPinMode ? 'text-cyan-400 animate-pulse' : ''}`} />
+        <Icons.Pin className={`w-4 h-4 ${isSpatialPinMode ? 'text-white animate-pulse' : ''}`} />
       </IconButton>
       <Divider />
 
@@ -139,8 +139,8 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
           onClick={() => setShowResizeMenu(!showResizeMenu)}
           className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-bold transition-all ${
             showResizeMenu
-              ? 'bg-brand-600 text-white shadow-lg'
-              : 'bg-surface-dark-3 border border-gray-700 text-gray-300 hover:border-brand-600 hover:text-white'
+              ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-lg'
+              : 'bg-surface-dark-3 border border-white/10 text-zinc-300 hover:border-white/30 hover:text-white'
           }`}
           title="Magic Resize — Adapt canvas/design to other formats"
         >

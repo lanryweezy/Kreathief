@@ -548,7 +548,7 @@ export const getVectorTraceFallbackModel = (excludeIds: string[] = []): ImageGen
 /** Fal's named `image_size` presets, for endpoints that speak that vocabulary. */
 const aspectToImageSize = (aspectRatio: string): string => {
   if (aspectRatio === '1:1') {
-    return 'square';
+    return 'square_hd';
   }
   if (aspectRatio === '16:9') {
     return 'landscape_16_9';
@@ -558,6 +558,9 @@ const aspectToImageSize = (aspectRatio: string): string => {
   }
   if (aspectRatio === '9:16') {
     return 'portrait_16_9';
+  }
+  if (aspectRatio === '4:5' || aspectRatio === '3:4') {
+    return 'portrait_4_3';
   }
   return 'portrait_4_3';
 };

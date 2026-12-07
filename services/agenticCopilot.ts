@@ -11,6 +11,8 @@ import { generateLayerId } from '../utils/layers/layerUtils';
 import { lintArtboardDesign, lintCanvasMutations } from './canvasDesignLinter';
 import { formatBrandKitPromptDigest } from './brandGuardrailsEngine';
 import { safeParseJSON } from '../utils/errorHandling';
+import { getAIErrorMessage } from '../utils/errorMessages';
+import { runStudioAgentTurn } from './studioAgentRuntime';
 import { SchemaType } from '@google/generative-ai';
 import type { ChatQuickReply } from '../types';
 import type { CopilotStreamCallbacks, CopilotTurnResult, AgenticAction } from './copilot/copilotTypes';
@@ -78,7 +80,7 @@ export class AgenticCopilot {
     }
 
     if (spatialPin) {
-      snapshot += `\n🎯 ACTIVE SPATIAL PIN CONTEXT:\n`;
+      snapshot += `\nACTIVE SPATIAL PIN CONTEXT:\n`;
       snapshot += `- Pin Coordinates: (x: ${spatialPin.x}px, y: ${spatialPin.y}px)\n`;
       snapshot += `- Zone: ${spatialPin.zoneSummary}\n`;
       if (spatialPin.targetLayerId) {
@@ -126,6 +128,13 @@ export class AgenticCopilot {
     const context = this.buildContextSnapshot(spatialPin);
 
     const briefMem = (useStore.getState() as any).creativeBriefMemory;
+    const rejectedItems = Array.from(
+      new Set([
+        ...(Array.isArray(briefMem?.rejected_decisions) ? briefMem.rejected_decisions : []),
+        ...(Array.isArray(briefMem?.negative_constraints) ? briefMem.negative_constraints : []),
+        ...(Array.isArray(briefMem?.user_rejected) ? briefMem.user_rejected : []),
+      ])
+    );
     const briefMemorySection = briefMem
       ? `
 LIVING PROJECT BRIEF MEMORY (Persistently tracked across turns — ALWAYS respect these constraints):
@@ -134,7 +143,7 @@ LIVING PROJECT BRIEF MEMORY (Persistently tracked across turns — ALWAYS respec
 - Approved Creative Direction: ${briefMem.creative_direction || 'None locked yet'}
 - Brand / Project Palette: ${Array.isArray(briefMem.palette) && briefMem.palette.length > 0 ? briefMem.palette.join(', ') : 'None locked'}
 - Approved Decisions: ${Array.isArray(briefMem.user_approved) && briefMem.user_approved.length > 0 ? briefMem.user_approved.join(' | ') : 'None'}
-- Rejected Constraints (DO NOT RE-INTRODUCE): ${Array.isArray(briefMem.user_rejected) && briefMem.user_rejected.length > 0 ? briefMem.user_rejected.join(' | ') : 'None'}
+- Rejected Constraints (DO NOT RE-INTRODUCE): ${rejectedItems.length > 0 ? rejectedItems.join(' | ') : 'None'}
 `
       : '';
 
@@ -149,8 +158,8 @@ You can read the current canvas state below and dispatch JSON function calls to 
 ${context}
 ${briefMemorySection}${brandGuardrailsSection}
 
-You must respond with a strict JSON object containing an "actions" array, followed by a conversational "response".
-IMPORTANT: If the user's request is ambiguous (e.g. multiple layers could match and none is selected, or a key value like color/text/subject is missing), DO NOT GUESS. Instead, return "actions": [], set "needsClarification": true, ask one short specific question in "response", and provide 2-4 helpful "quickReplies" options ({ "label": string, "prompt": string }) the user can click to answer.
+You must respond with a strict JSON object starting with a concise conversational "response" string FIRST (so it streams immediately to the user), followed by the "actions" array.
+IMPORTANT: If the user's request is ambiguous (e.g. multiple layers could match and none is selected, or a key value like color/text/subject is missing), DO NOT GUESS. Instead, put one short specific question in "response", return "actions": [], set "needsClarification": true, and provide 2-4 helpful "quickReplies" options ({ "label": string, "prompt": string }) the user can click to answer.
 Supported action types:
 - UPDATE_LAYER: payload { id: string, updates: Record<string, any> } (use "color" for text, "fill" and "color" for shapes, "fontSize" for text size, "x"/"y"/"width"/"height")
 - DELETE_LAYER: payload { id?: string } (removes a layer completely)
@@ -174,12 +183,12 @@ Supported action types:
 
 IMPORTANT FOR COPYWRITING & TRANSLATION: If the user asks to translate all text on the canvas (e.g. "translate this flyer to Yoruba/French/Spanish") or rewrite/shorten the copy (e.g. "make the copy punchier and more urgent", "shorten body copy for mobile"), emit an UPDATE_LAYER action for each text layer with its rewritten/translated "text" value in updates!
 
-Format:
+Format (ALWAYS put "response" first for instant streaming):
 {
+  "response": "I have updated the background to red.",
   "actions": [
     { "action": "UPDATE_LAYER", "payload": { "id": "layer_123", "updates": { "fill": "#FF0000" } } }
   ],
-  "response": "I have updated the background to red.",
   "needsClarification": false,
   "quickReplies": []
 }
@@ -200,9 +209,44 @@ Format:
     }
 
     // Fast deterministic execution for direct natural-language edits and targeted clarification
+    const directStart = Date.now();
     const directResult = this.tryExecuteDirectCommand(userPrompt, spatialPin);
     if (directResult) {
+      if (directResult.didMutate && !directResult.toolSteps) {
+        const step = {
+          id: `direct_${Date.now().toString(36)}`,
+          toolName: 'direct_canvas_command',
+          label: 'Instant studio edit',
+          status: 'success' as const,
+          summary: directResult.response,
+          durationMs: Math.max(1, Date.now() - directStart),
+          timestamp: directStart,
+        };
+        streamCallbacks?.onToolStep?.(step);
+        return { ...directResult, toolSteps: [step] };
+      }
       return directResult;
+    }
+
+    // Autonomous Multi-Step ReAct Studio Agent (native OpenRouter tool-calling loop)
+    try {
+      log.info('[AgenticCopilot] Launching autonomous ReAct studio turn', { userPrompt, spatialPin });
+      const reactResult = await runStudioAgentTurn(userPrompt, {
+        spatialPin,
+        callbacks: streamCallbacks,
+      });
+      if (reactResult && (reactResult.didMutate || reactResult.needsClarification || reactResult.response)) {
+        return reactResult;
+      }
+    } catch (reactErr: any) {
+      if (reactErr?.name === 'UserAbortError') {
+        return {
+          response: 'Cancelled.',
+          didMutate: false,
+          needsClarification: false,
+        };
+      }
+      log.warn('[AgenticCopilot] ReAct tool loop failed, falling back to single-shot JSON plan', reactErr);
     }
 
     try {
@@ -281,7 +325,7 @@ Format:
         typeof result === 'string'
           ? result
           : (result?.text ?? result?.candidates?.[0]?.content?.parts?.[0]?.text ?? '');
-      // 🤖 Astra: Passed 'null' fallback string to safeParseJSON instead of '{}' to prevent silent failures on empty LLM output and ensure error catching logic executes.
+      // Passed 'null' fallback string to safeParseJSON instead of '{}' to prevent silent failures on empty LLM output and ensure error catching logic executes.
       const parsed = safeParseJSON<any>(text || 'null', null);
       if (!parsed) {
         throw new Error('Failed to parse agentic copilot actions JSON');
@@ -290,7 +334,7 @@ Format:
       const actions = Array.isArray(parsed.actions) ? parsed.actions : [];
       if (actions.length > 0) {
         streamCallbacks?.onStatus?.(`Applying ${actions.length} canvas update(s)...`);
-        this.executeActions(actions, spatialPin);
+        await this.executeActions(actions, spatialPin);
       }
 
       return {
@@ -301,11 +345,11 @@ Format:
       };
     } catch (e: any) {
       log.error('[AgenticCopilot] Failed to process command', e);
-      const errMsg = e?.message || 'Backend AI unavailable';
+      const errMsg = getAIErrorMessage(e);
       return {
-        response: `I could not reach the AI backend (${errMsg}). Try a direct command like changing typography, palette, or layer position.`,
+        response: errMsg,
         didMutate: false,
-        needsClarification: true,
+        needsClarification: false,
         error: errMsg,
       };
     }
@@ -314,12 +358,12 @@ Format:
   /**
    * Routes the LLM's requested actions to the actual Zustand state.
    */
-  public executeActions(actions: AgenticAction[], spatialPin?: SpatialPin | null) {
+  public async executeActions(actions: AgenticAction[], spatialPin?: SpatialPin | null) {
     const state = useStore.getState();
     const activeArtboard = state.artboards.find((a) => a.id === state.activeArtboardId);
     const mutatedLayerIds: string[] = [];
 
-    actions.forEach((act) => {
+    for (const act of actions) {
       log.info(`[AgenticCopilot] Executing action: ${act.action}`, act.payload);
 
       switch (act.action) {
@@ -367,26 +411,43 @@ Format:
         }
 
         case 'ADD_SHAPE': {
-          const shapeType = act.payload?.shapeType || 'rectangle';
+          const rawShapeType = String(act.payload?.shapeType || 'rectangle').toLowerCase();
+          const normalizedType =
+            rawShapeType === 'circle' || rawShapeType === 'ellipse'
+              ? 'circle'
+              : rawShapeType === 'star'
+                ? 'star'
+                : rawShapeType === 'triangle'
+                  ? 'triangle'
+                  : 'rectangle';
           const width = act.payload?.width || 200;
-          const height = act.payload?.height || (shapeType === 'circle' ? 200 : 80);
+          const height = act.payload?.height || (normalizedType === 'circle' || normalizedType === 'star' ? 200 : 80);
           const x =
             act.payload?.x !== undefined ? act.payload.x : spatialPin ? Math.round(spatialPin.x - width / 2) : 100;
           const y =
             act.payload?.y !== undefined ? act.payload.y : spatialPin ? Math.round(spatialPin.y - height / 2) : 100;
+          const shapeColor = act.payload?.color || act.payload?.fill || '#27272a';
 
           const newShape = {
-            id: generateLayerId('shape'),
-            type: 'shape' as const,
-            name: act.payload?.name || (shapeType === 'circle' ? 'Circle' : 'Card Container'),
+            id: generateLayerId(normalizedType),
+            type: normalizedType,
+            name:
+              act.payload?.name ||
+              (normalizedType === 'circle'
+                ? 'Circle'
+                : normalizedType === 'star'
+                  ? 'Star'
+                  : normalizedType === 'triangle'
+                    ? 'Triangle'
+                    : 'Card Container'),
             x: Math.max(0, x),
             y: Math.max(0, y),
             width,
             height,
-            shapeType,
-            fill: act.payload?.fill || '#6366f1',
-            color: act.payload?.fill || '#6366f1',
-            cornerRadius: act.payload?.cornerRadius ?? (shapeType === 'circle' ? 9999 : 16),
+            shapeType: normalizedType,
+            fill: shapeColor,
+            color: shapeColor,
+            cornerRadius: act.payload?.cornerRadius ?? (normalizedType === 'circle' ? 9999 : 16),
             opacity: act.payload?.opacity ?? 1,
             rotation: 0,
             locked: false,
@@ -457,7 +518,7 @@ Format:
         case 'REMOVE_BG': {
           const id = act.payload?.id || spatialPin?.targetLayerId || state.selectedLayerIds?.[0];
           if (id) {
-            state.onRmBg(id);
+            await Promise.resolve(state.onRmBg(id));
           }
           break;
         }
@@ -466,7 +527,7 @@ Format:
           const id = act.payload?.id || spatialPin?.targetLayerId || state.selectedLayerIds?.[0];
           const prompt = act.payload?.prompt;
           if (id && prompt) {
-            (state as any).cutoutObject?.(id, prompt);
+            await Promise.resolve((state as any).cutoutObject?.(id, prompt));
           }
           break;
         }
@@ -479,7 +540,7 @@ Format:
             activeArtboard?.layers.find((l) => l.type === 'image')?.id;
           const numLayers = act.payload?.numLayers || 4;
           if (id) {
-            (state as any).decomposeImageLayer?.(id, numLayers);
+            await Promise.resolve((state as any).decomposeImageLayer?.(id, numLayers));
           }
           break;
         }
@@ -492,9 +553,11 @@ Format:
             activeArtboard?.layers.find((l) => l.type === 'image')?.id;
           const targetDesc = act.payload?.prompt || act.payload?.object || 'unwanted object';
           if (id) {
-            (state as any).onRemix?.(
-              id,
-              `Cleanly erase and remove ${targetDesc} and seamlessly inpaint the background behind it while keeping all other areas untouched.`
+            await Promise.resolve(
+              (state as any).onRemix?.(
+                id,
+                `Cleanly erase and remove ${targetDesc} and seamlessly inpaint the background behind it while keeping all other areas untouched.`
+              )
             );
           }
           break;
@@ -591,7 +654,7 @@ Format:
           break;
         }
       }
-    });
+    }
 
     // Closed-Loop Vision/Geometry QA Gate: validate & auto-heal mutated layers
     if (mutatedLayerIds.length > 0) {
@@ -819,7 +882,7 @@ Format:
         lower
       )
     ) {
-      const mem = (state as any).agentBrief?.memory;
+      const mem = (state as any).creativeBriefMemory || (state as any).agentBrief?.memory;
       if (!mem) {
         return {
           response:
@@ -1728,8 +1791,8 @@ Format:
         ? Math.round(spatialPin.y - height / 2)
         : Math.round(((artboard.height || 1080) - height) / 2);
       const shape = {
-        id: generateLayerId('shape'),
-        type: 'shape' as const,
+        id: generateLayerId(shapeType),
+        type: shapeType as 'circle' | 'star' | 'rectangle',
         name: shapeType.charAt(0).toUpperCase() + shapeType.slice(1),
         x: Math.max(0, x),
         y: Math.max(0, y),

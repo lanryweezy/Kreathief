@@ -1,4 +1,5 @@
 import { noStoreHeaders } from '../utils/cacheHeaders.js';
+import { isPrivateOrBlockedHostname } from '../utils/ssrfGuard.js';
 import { requireAuth } from './_auth.js';
 import { corsHeaders, getOrigin } from './_cors.js';
 import { checkAndDeductCredits, getFalCreditCost, refundCredits } from './_credits.js';
@@ -12,7 +13,30 @@ export const config = {
 };
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const MAX_REQUESTS_PER_WINDOW = 20;
+const MAX_REQUESTS_PER_WINDOW = 25;
+const MAX_POLL_REQUESTS_PER_WINDOW = 120;
+
+function isSafeMediaInput(raw: unknown): boolean {
+  if (typeof raw !== 'string') {
+    return false;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return false;
+  }
+  if (trimmed.startsWith('data:image/')) {
+    return trimmed.length <= 10 * 1024 * 1024;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      return false;
+    }
+    return !isPrivateOrBlockedHostname(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
 
 function applyHeaders(res: any, headers: Record<string, string>) {
   for (const [k, v] of Object.entries(headers)) {
@@ -22,7 +46,10 @@ function applyHeaders(res: any, headers: Record<string, string>) {
 
 export default async function handler(req: any, res: any) {
   const origin = getOrigin(req);
-  applyHeaders(res, corsHeaders(origin, 'GET, POST, OPTIONS', 'Content-Type, Authorization, X-Job-Owner-Token'));
+  applyHeaders(
+    res,
+    corsHeaders(origin, 'GET, POST, OPTIONS', 'Content-Type, Authorization, X-Job-Owner-Token, X-Kreathief-Guest')
+  );
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -45,12 +72,6 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const clientIp = getTrustedClientIp(req);
-  const rateLimitKey = `fal:${authUser?.id || clientIp}`;
-  if (!(await checkRateLimitAsync(rateLimitKey, MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW_MS))) {
-    return res.status(429).json({ error: 'Too many requests' });
-  }
-
   let payload: any = {};
   try {
     payload = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
@@ -59,6 +80,14 @@ export default async function handler(req: any, res: any) {
   }
 
   const { endpoint, body, mode, queueModel, requestId, jobOwnerToken } = payload;
+  const isPollMode = mode === 'queue_status' || mode === 'queue_result';
+  const clientIp = getTrustedClientIp(req);
+  const rateLimitKey = isPollMode ? `fal_poll:${authUser?.id || clientIp}` : `fal:${authUser?.id || clientIp}`;
+  const rateMax = isPollMode ? MAX_POLL_REQUESTS_PER_WINDOW : MAX_REQUESTS_PER_WINDOW;
+  if (!(await checkRateLimitAsync(rateLimitKey, rateMax, RATE_LIMIT_WINDOW_MS))) {
+    return res.status(429).json({ error: 'Too many requests' });
+  }
+
   const apiKey = process.env.FAL_KEY;
 
   if (!apiKey) {
@@ -99,6 +128,10 @@ export default async function handler(req: any, res: any) {
       if (body && typeof body === 'object') {
         for (const key of ['prompt', 'negative_prompt', 'aspect_ratio', 'duration', 'image_url']) {
           if (key in body) {
+            if (key === 'image_url' && !isSafeMediaInput(body[key])) {
+              await refundCredits(authUser?.id, queueCreditCost, 'fal_invalid_media_url');
+              return res.status(400).json({ error: 'Invalid or blocked image_url' });
+            }
             safeQueueBody[key] = body[key];
           }
         }
@@ -247,6 +280,7 @@ export default async function handler(req: any, res: any) {
   if (body && typeof body === 'object') {
     const allowedFields = [
       'prompt',
+      'negative_prompt',
       'image_url',
       'image_urls',
       'mask_url',
@@ -277,6 +311,20 @@ export default async function handler(req: any, res: any) {
     for (const key of Object.keys(body)) {
       if (allowedFields.includes(key)) {
         safeBody[key] = body[key];
+      }
+    }
+    for (const urlKey of ['image_url', 'mask_url', 'image']) {
+      if (safeBody[urlKey] !== undefined && !isSafeMediaInput(safeBody[urlKey])) {
+        return res.status(400).json({ error: `Invalid or blocked ${urlKey}` });
+      }
+    }
+    if (safeBody.image_urls !== undefined) {
+      if (
+        !Array.isArray(safeBody.image_urls) ||
+        safeBody.image_urls.length > 8 ||
+        !safeBody.image_urls.every((u: unknown) => isSafeMediaInput(u))
+      ) {
+        return res.status(400).json({ error: 'Invalid or blocked image_urls' });
       }
     }
     if (safeBody.num_images !== undefined) {

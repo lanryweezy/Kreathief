@@ -8,6 +8,7 @@ import { exportToReactCode } from '../utils/codeExport';
 import { cleanSvgMarkup } from '../utils/svgSanitize';
 import { lintCanvasDesign } from '../services/canvasDesignLinter';
 import { VectorUtils } from '../utils/vectorUtils';
+import { NavTab } from '../types';
 
 /**
  * Extensibility Point: AI Action Strategy Registry
@@ -35,8 +36,8 @@ aiActionRegistry.set('remove-bg', {
   execute(layerId, layer, store) {
     if (layer?.type !== 'image') {
       store.addToast?.('Background removal requires an image layer', 'error');
-    } else if (store.removeBackground) {
-      store.removeBackground(layerId);
+    } else if (typeof store.onRmBg === 'function') {
+      void store.onRmBg(layerId);
       store.addToast?.('Removing background...', 'info');
     } else {
       store.addToast?.('Select an image layer to remove its background', 'error');
@@ -125,8 +126,8 @@ aiActionRegistry.set('fix-contrast', {
   type: 'text',
   execute(layerId, layer, store) {
     if (layer?.type === 'text') {
-      if (store.setActivePanel) {
-        store.setActivePanel('accessibility');
+      if (typeof store.setActiveTab === 'function') {
+        store.setActiveTab(NavTab.ACCESSIBILITY);
       }
       store.addToast?.('Contrast checker opened — reviewing this layer', 'info');
     } else {

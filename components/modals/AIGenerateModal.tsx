@@ -67,6 +67,22 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
       }
 
       loadPreset(preset.id);
+      // Inject the user's prompt into all prompt/text input nodes of the loaded preset
+      const graphState = useNodeGraph.getState();
+      const userPrompt = prompt.trim();
+      for (const node of graphState.graph.nodes) {
+        const hasPromptField =
+          node.type === 'prompt' ||
+          node.type === 'text-input' ||
+          typeof node.settings?.prompt === 'string' ||
+          typeof node.settings?.text === 'string';
+        if (hasPromptField) {
+          graphState.updateNodeSettings(node.id, {
+            ...(typeof node.settings?.prompt === 'string' || node.type === 'prompt' ? { prompt: userPrompt } : {}),
+            ...(typeof node.settings?.text === 'string' || node.type === 'text-input' ? { text: userPrompt } : {}),
+          });
+        }
+      }
       await executeGraph();
 
       const freshOutputs = useNodeGraph.getState().nodeOutputs;

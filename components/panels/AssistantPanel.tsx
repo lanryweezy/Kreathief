@@ -1,23 +1,98 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Button } from '../Button';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { VariantCard } from '../agent/VariantCard';
 import { ClarificationCard } from '../agent/ClarificationCard';
 import { A2UISurfaceRenderer } from '../agent/A2UISurfaceRenderer';
-
 import { Icons as AgentIcons } from '../../constants';
-import { NavTab, ChatQuickReply } from '../../types';
+import { AgentToolStep, ChatQuickReply } from '../../types';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
-import {
-  GRAPHIC_DESIGN_STYLE_LIST,
-  GraphicDesignStyleId,
-  GraphicDesignStyleCategory,
-  GRAPHIC_DESIGN_STYLES,
-} from '../../services/graphicDesignStyles';
+import { GraphicDesignStyleId } from '../../services/graphicDesignStyles';
 import { classifyUserIntentFast } from '../../services/systemOneDecisionEngine';
 import { resolveUnifiedExecutionRoute } from '../../store/slices/unifiedAiSlice';
 import { AI_CREDIT_COSTS, formatCreditCost, getGenerationCreditCost } from '../../config/creditCosts';
+import { getAIErrorMessage } from '../../utils/errorMessages';
+
+const ToolStepsFeed: React.FC<{ steps: AgentToolStep[]; defaultExpanded?: boolean }> = ({
+  steps,
+  defaultExpanded = false,
+}) => {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  if (!steps || steps.length === 0) {
+    return null;
+  }
+
+  const runningCount = steps.filter((s) => s.status === 'running').length;
+  const errorCount = steps.filter((s) => s.status === 'error').length;
+  const totalMs = steps.reduce((acc, s) => acc + (s.durationMs || 0), 0);
+  const durationLabel = totalMs >= 1000 ? `${(totalMs / 1000).toFixed(1)}s` : `${totalMs}ms`;
+
+  return (
+    <div data-testid="agent-tool-steps" className="my-2 rounded-xl bg-[#101013] border border-white/10 overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setExpanded((prev) => !prev)}
+        aria-expanded={expanded}
+        className="w-full px-3 py-1.5 flex items-center justify-between gap-2 text-left hover:bg-white/[0.04] transition-colors"
+      >
+        <span className="flex items-center gap-2 min-w-0">
+          {runningCount > 0 ? (
+            <span className="w-2.5 h-2.5 rounded-full border-2 border-white/30 border-t-white animate-spin shrink-0" />
+          ) : errorCount > 0 ? (
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+          ) : (
+            <AgentIcons.Check className="w-3 h-3 text-emerald-400 shrink-0" />
+          )}
+          <span className="text-[11px] font-medium text-zinc-200 truncate">
+            {runningCount > 0
+              ? steps[steps.length - 1]?.label || 'Executing studio action...'
+              : `${steps.length} studio ${steps.length === 1 ? 'action' : 'actions'}`}
+          </span>
+        </span>
+        <span className="flex items-center gap-1.5 text-[10px] font-mono text-zinc-500 shrink-0">
+          {totalMs > 0 && runningCount === 0 && <span>{durationLabel}</span>}
+          {expanded ? (
+            <AgentIcons.ChevronUp className="w-3 h-3 text-zinc-400" />
+          ) : (
+            <AgentIcons.ChevronDown className="w-3 h-3 text-zinc-400" />
+          )}
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="px-3 pb-2.5 pt-1 border-t border-white/5 space-y-1.5">
+          {steps.map((step) => (
+            <div key={step.id} className="flex items-start justify-between gap-2 text-[11px]">
+              <div className="flex items-start gap-2 min-w-0">
+                <span
+                  className={`mt-1 w-1.5 h-1.5 rounded-full shrink-0 ${
+                    step.status === 'running'
+                      ? 'bg-white animate-pulse'
+                      : step.status === 'error'
+                        ? 'bg-red-400'
+                        : 'bg-emerald-400'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <span className="font-medium text-zinc-200">{step.label}</span>
+                  {step.summary && (
+                    <p className="text-[10px] text-zinc-400 leading-snug mt-0.5 break-words">{step.summary}</p>
+                  )}
+                </div>
+              </div>
+              {typeof step.durationMs === 'number' && step.durationMs > 0 && (
+                <span className="text-[10px] font-mono text-zinc-500 shrink-0">
+                  {step.durationMs >= 1000 ? `${(step.durationMs / 1000).toFixed(1)}s` : `${step.durationMs}ms`}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 const ClarificationPicker: React.FC<{
   quickReplies?: ChatQuickReply[];
@@ -59,21 +134,21 @@ const ClarificationPicker: React.FC<{
                 }}
                 className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-micro font-semibold transition-all ${
                   isSelected
-                    ? 'bg-brand-500/30 border-brand-400 text-white'
-                    : 'bg-brand-500/10 hover:bg-brand-500/25 border-brand-500/30 hover:border-brand-400 text-brand-200 hover:text-white'
+                    ? 'bg-white/15 border-white/40 text-white'
+                    : 'bg-white/[0.04] hover:bg-white/12 border-white/10 hover:border-white/30 text-zinc-200 hover:text-white'
                 }`}
               >
                 {needsClarification && (
                   <span
                     className={`w-3.5 h-3.5 flex items-center justify-center shrink-0 border ${
                       isMulti ? 'rounded' : 'rounded-full'
-                    } ${isSelected ? 'bg-brand-500 border-brand-400' : 'border-white/35 bg-black/20'}`}
+                    } ${isSelected ? 'bg-white border-white text-[#0A0A0C]' : 'border-white/30 bg-black/30'}`}
                   >
                     {isSelected &&
                       (isMulti ? (
-                        <AgentIcons.Check className="w-2.5 h-2.5 text-white" />
+                        <AgentIcons.Check className="w-2.5 h-2.5 text-[#0A0A0C]" />
                       ) : (
-                        <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#0A0A0C]" />
                       ))}
                   </span>
                 )}
@@ -91,7 +166,7 @@ const ClarificationPicker: React.FC<{
             onSubmit(selectedPrompts.join(' and '));
             setSelectedPrompts([]);
           }}
-          className="px-3 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-400 text-micro font-bold text-white uppercase tracking-wider transition-colors"
+          className="px-3 py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-micro font-bold text-[#0A0A0C] uppercase tracking-wider transition-colors"
         >
           Apply Selected ({selectedPrompts.length})
         </button>
@@ -112,7 +187,7 @@ const ClarificationPicker: React.FC<{
             }}
             placeholder="Or type your direction here..."
             aria-label="Reply to agent question"
-            className="flex-1 min-w-0 bg-black/35 border border-white/15 focus:border-brand-400 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-gray-500 focus:outline-none"
+            className="flex-1 min-w-0 bg-[#101013] border border-white/15 focus:border-white/40 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-500 focus:outline-none"
           />
           <button
             type="button"
@@ -123,7 +198,7 @@ const ClarificationPicker: React.FC<{
                 setCustomText('');
               }
             }}
-            className="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-30 text-micro font-bold text-white transition-colors"
+            className="px-2.5 py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-white disabled:opacity-30 text-micro font-bold text-[#0A0A0C] transition-colors"
           >
             Reply
           </button>
@@ -146,12 +221,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     agentError,
     agentIntent,
     thinkingLog,
-    runAgenticWorkflow,
     cancelAgenticWorkflow,
     runAgenticRefine,
     applyAgentVariant,
     branchAgentVariantDirection,
     resetAgentState,
+    resetUnifiedSession,
     selectedLayerIds,
     styleReference,
     setStyleReference,
@@ -163,14 +238,18 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     currentCritique,
     enhancedCritique,
     sendMessage,
-    analyzeCurrentDesign,
-    analyzeDesignEnhanced,
     clearConversation,
     applySuggestion,
     dismissSuggestion,
+    restoreTurnCheckpoint,
+    previewTurnCheckpoint,
+    previewingCheckpointMessageId,
+    streamingToolSteps,
     artboards,
     activeArtboardId,
     spatialPin,
+    isSpatialPinMode,
+    setSpatialPinMode,
     clearSpatialPin,
     runMotionDirector,
     submitUnifiedPrompt,
@@ -187,6 +266,11 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     pinSelectedLayerAsProduct,
     clearLockedProductReference,
     credits,
+    brandKits,
+    activeBrandKitId,
+    useBrandInPrompts,
+    setActiveBrandKitId,
+    setUseBrandInPrompts,
   } = useStore(
     useShallow((state) => ({
       agentStatus: state.agentStatus,
@@ -194,13 +278,13 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       agentError: state.agentError,
       agentIntent: state.agentIntent,
       thinkingLog: state.thinkingLog,
-      runAgenticWorkflow: state.runAgenticWorkflow,
       cancelAgenticWorkflow: state.cancelAgenticWorkflow,
       runAgenticRefine: state.runAgenticRefine,
       runMotionDirector: state.runMotionDirector,
       applyAgentVariant: state.applyAgentVariant,
       branchAgentVariantDirection: state.branchAgentVariantDirection,
       resetAgentState: state.resetAgentState,
+      resetUnifiedSession: (state as any).resetUnifiedSession,
       selectedLayerIds: state.selectedLayerIds,
       styleReference: state.styleReference,
       setStyleReference: state.setStyleReference,
@@ -215,24 +299,33 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       runBrandGuardrailA2UIAudit: state.runBrandGuardrailA2UIAudit,
       streamingResponseText: (state as any).streamingResponseText || '',
       streamingStepStatus: (state as any).streamingStepStatus || null,
+      streamingToolSteps: ((state as any).streamingToolSteps || []) as AgentToolStep[],
+      previewingCheckpointMessageId: (state as any).previewingCheckpointMessageId || null,
+      restoreTurnCheckpoint: (state as any).restoreTurnCheckpoint,
+      previewTurnCheckpoint: (state as any).previewTurnCheckpoint,
       lockedProductReference: (state as any).lockedProductReference || null,
       pinSelectedLayerAsProduct: (state as any).pinSelectedLayerAsProduct,
       clearLockedProductReference: (state as any).clearLockedProductReference,
       credits: (state as any).credits,
+      brandKits: (state as any).brandKits || [],
+      activeBrandKitId: (state as any).activeBrandKitId || null,
+      useBrandInPrompts: (state as any).useBrandInPrompts !== false,
+      setActiveBrandKitId: (state as any).setActiveBrandKitId,
+      setUseBrandInPrompts: (state as any).setUseBrandInPrompts,
 
-      conversationHistory: state.conversationHistory,
+      conversationHistory: state.conversationHistory || [],
       isAnalyzing: state.isAnalyzing,
       currentCritique: state.currentCritique,
       enhancedCritique: state.enhancedCritique,
       sendMessage: state.sendMessage,
-      analyzeCurrentDesign: state.analyzeCurrentDesign,
-      analyzeDesignEnhanced: state.analyzeDesignEnhanced,
       clearConversation: state.clearConversation,
       applySuggestion: state.applySuggestion,
       dismissSuggestion: state.dismissSuggestion,
-      artboards: state.artboards,
+      artboards: state.artboards || [],
       activeArtboardId: state.activeArtboardId,
       spatialPin: state.spatialPin,
+      isSpatialPinMode: Boolean((state as any).isSpatialPinMode),
+      setSpatialPinMode: (state as any).setSpatialPinMode,
       clearSpatialPin: state.clearSpatialPin,
     }))
   );
@@ -244,8 +337,20 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     : [];
   const isRefining = selectedLayers.length > 0;
 
-  const isCanvasEditPreview = (raw: string): boolean => {
-    const trimmed = raw.trim();
+  const [input, setInput] = useState(agentIntent || '');
+  const [showStudioTools, setShowStudioTools] = useState(false);
+  const [selectedStyleId] = useState<GraphicDesignStyleId | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const logEndRef = useRef<HTMLDivElement>(null);
+  const chatEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Memoize System 1 preview classification instead of calling it 5x per keystroke
+  const isCanvasEdit = useMemo(() => {
+    const trimmed = input.trim();
     if (!trimmed) {
       return false;
     }
@@ -256,16 +361,48 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       canvasSize: canvasSize || { width: 1080, height: 1080 },
     });
     return resolveUnifiedExecutionRoute(intent.decision) === 'copilot_mutation';
-  };
+  }, [input, styleReference, activeArtboard, canvasSize]);
 
-  const [input, setInput] = useState(agentIntent || '');
-  const [showStudioTools, setShowStudioTools] = useState(false);
-  const [selectedStyleId, setSelectedStyleId] = useState<GraphicDesignStyleId | null>(null);
-  const [activeCategory, setActiveCategory] = useState<GraphicDesignStyleCategory | 'all'>('trends2026');
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const logEndRef = useRef<HTMLDivElement>(null);
-  const chatEndRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Inline @Layer mention autocomplete query extraction
+  const activeMentionMatch = useMemo(() => {
+    const match = input.match(/(?:^|\s)@([A-Za-z0-9_-]{0,30})$/);
+    if (!match) {
+      return null;
+    }
+    return {
+      query: match[1].toLowerCase(),
+      startOffset: input.length - match[1].length - 1,
+    };
+  }, [input]);
+
+  const mentionCandidates = useMemo(() => {
+    if (!activeMentionMatch || !activeArtboard?.layers?.length) {
+      return [];
+    }
+    const q = activeMentionMatch.query;
+    return activeArtboard.layers
+      .filter((l: any) => {
+        const name = String(l.name || l.type || '').toLowerCase();
+        const text = l.type === 'text' ? String(l.text || '').toLowerCase() : '';
+        return !q || name.includes(q) || text.includes(q);
+      })
+      .slice(0, 6);
+  }, [activeMentionMatch, activeArtboard]);
+
+  useEffect(() => {
+    setMentionIndex(0);
+  }, [activeMentionMatch?.query]);
+
+  const insertLayerMention = (layer: any) => {
+    if (!activeMentionMatch) {
+      return;
+    }
+    const rawName = String(layer.name || layer.type || layer.id).trim();
+    const formatted = /\s/.test(rawName) ? `@"${rawName}" ` : `@${rawName} `;
+    const prefix = input.slice(0, activeMentionMatch.startOffset);
+    setInput(`${prefix}${formatted}`);
+    textareaRef.current?.focus();
+  };
 
   const handleReferenceUpload = async (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -277,6 +414,24 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       await setStyleReference(dataUrl, file.name);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleComposerPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) {
+      return;
+    }
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          void handleReferenceUpload(file);
+          return;
+        }
+      }
+    }
   };
 
   useEffect(() => {
@@ -295,7 +450,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     if (chatEndRef.current) {
       chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [conversationHistory.length, isAnalyzing, streamingResponseText]);
+  }, [conversationHistory.length, isAnalyzing, streamingResponseText, streamingToolSteps.length]);
 
   useEffect(() => {
     const onInsufficientCredits = (event: Event) => {
@@ -317,24 +472,45 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     setInput('');
   };
 
-  const handleSendChat = () => {
-    const message = input.trim();
-    if (!message || isAnalyzing) {
+  const handleNewChat = () => {
+    if (typeof resetUnifiedSession === 'function') {
+      resetUnifiedSession(true);
+    } else {
+      clearConversation();
+      resetAgentState();
+    }
+  };
+
+  const activeBrandKit = useMemo(
+    () => (brandKits || []).find((bk: any) => bk.id === activeBrandKitId) || null,
+    [brandKits, activeBrandKitId]
+  );
+
+  const cycleBrandKit = () => {
+    if (!brandKits || brandKits.length === 0) {
       return;
     }
-    sendMessage(message);
-    setInput('');
+    if (!useBrandInPrompts || !activeBrandKitId) {
+      setActiveBrandKitId?.(brandKits[0].id);
+      setUseBrandInPrompts?.(true);
+      return;
+    }
+    const idx = brandKits.findIndex((bk: any) => bk.id === activeBrandKitId);
+    if (idx === brandKits.length - 1) {
+      setUseBrandInPrompts?.(false);
+    } else {
+      setActiveBrandKitId?.(brandKits[idx + 1].id);
+      setUseBrandInPrompts?.(true);
+    }
   };
 
   const renderStatus = () => {
-    // Compact pipeline readout: one line + progress segments. The old
-    // six-row animated staircase said the same thing with 6× the pixels.
     const STAGES: Array<{ id: string; label: string }> = [
       { id: 'strategy', label: 'Researching brief' },
       { id: 'creative', label: 'Art-directing layouts' },
       { id: 'searching', label: 'Sourcing assets' },
       { id: 'rendering', label: 'Compositing layers' },
-      { id: 'critic', label: 'Visual critics reviewing' },
+      { id: 'critic', label: 'Visual critic reviewing' },
       { id: 'performance', label: 'Scoring impact' },
     ];
     const idx = STAGES.findIndex((s) => s.id === agentStatus);
@@ -343,12 +519,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     return (
       <div className="space-y-4 py-2">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-micro font-black text-white uppercase tracking-widest flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-pulse" />
-            {current ? current.label : 'Working…'}
+          <span className="text-micro font-bold text-white uppercase tracking-widest flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+            {current ? current.label : 'Working...'}
           </span>
           {idx >= 0 && (
-            <span className="text-micro font-mono text-gray-500">
+            <span className="text-micro font-mono text-zinc-500">
               {idx + 1}/{STAGES.length}
             </span>
           )}
@@ -358,54 +534,36 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             <div
               key={s.id}
               className={`h-1 flex-1 rounded-full transition-colors duration-500 ${
-                i < idx ? 'bg-emerald-500/70' : i === idx ? 'bg-brand-500 animate-pulse' : 'bg-white/5'
+                i < idx ? 'bg-emerald-500/80' : i === idx ? 'bg-white animate-pulse' : 'bg-white/10'
               }`}
             />
           ))}
         </div>
 
-        {/* Premium Logic Trace */}
-        <div className="relative rounded-2xl overflow-hidden bg-[#0A0A0A] border border-white/10 shadow-2xl group mt-4">
-          <div className="absolute inset-0 bg-gradient-to-br from-brand-600/10 via-transparent to-purple-800/10 opacity-50" />
-
-          <div className="px-4 py-2 border-b border-white/5 bg-black/60 flex items-center justify-between z-10 relative">
-            <span className="text-micro font-medium text-gray-400 flex items-center gap-1.5 uppercase tracking-widest">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="text-brand-400"
-              >
-                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-              </svg>
-              Neural Trace
-            </span>
-            <div className="flex gap-1.5">
-              <div className="w-1.5 h-1.5 rounded-full bg-red-500/50" />
-              <div className="w-1.5 h-1.5 rounded-full bg-yellow-500/50" />
-              <div className="w-1.5 h-1.5 rounded-full bg-green-500/50" />
-            </div>
+        {/* Clean Studio Activity Log */}
+        <div className="rounded-2xl overflow-hidden bg-[#101013] border border-white/10 mt-3">
+          <div className="px-3.5 py-2 border-b border-white/5 bg-black/40 flex items-center justify-between">
+            <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-widest">Activity Log</span>
+            <span className="text-[10px] font-mono text-zinc-500">{(thinkingLog || []).length} events</span>
           </div>
 
-          <div className="p-4 space-y-2.5 max-h-[160px] overflow-y-auto custom-scrollbar relative z-10 font-mono text-micro">
+          <div className="p-3.5 space-y-2 max-h-[160px] overflow-y-auto custom-scrollbar font-mono text-micro">
             {(thinkingLog || []).slice(-12).map((event: any, i: number, arr: any[]) => (
-              <div key={event.id} className="flex gap-3 animate-in fade-in slide-in-from-bottom-1 duration-300">
-                <span className="text-gray-600 shrink-0 select-none hidden sm:block">
-                  {new Date().toLocaleTimeString('en-US', { hour12: false, minute: '2-digit', second: '2-digit' })}
+              <div key={event.id} className="flex gap-2.5 animate-in fade-in slide-in-from-bottom-1 duration-300">
+                <span className="text-zinc-600 shrink-0 select-none hidden sm:block">
+                  {new Date(event.timestamp || Date.now()).toLocaleTimeString('en-US', {
+                    hour12: false,
+                    minute: '2-digit',
+                    second: '2-digit',
+                  })}
                 </span>
-                <div>
+                <div className="min-w-0">
                   <span
-                    className={`uppercase tracking-tighter mr-2 ${i === arr.length - 1 ? 'text-brand-400 font-bold' : 'text-gray-500'}`}
+                    className={`uppercase tracking-tight mr-2 ${i === arr.length - 1 ? 'text-white font-bold' : 'text-zinc-500'}`}
                   >
                     [{event.agent}]
                   </span>
-                  <span className={i === arr.length - 1 ? 'text-white' : 'text-gray-400'}>{event.message}</span>
+                  <span className={i === arr.length - 1 ? 'text-zinc-100' : 'text-zinc-400'}>{event.message}</span>
                 </div>
               </div>
             ))}
@@ -416,44 +574,45 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     );
   };
 
+  const isBusyGenerating =
+    agentStatus !== 'idle' && agentStatus !== 'done' && agentStatus !== 'clarifying' && agentStatus !== 'error';
+
   return (
-    <div className="flex flex-col h-full bg-[#0d0d14] z-[110]">
+    <div className="flex flex-col h-full bg-[#0A0A0C] z-[110]">
       {/* Header */}
-      <div className="px-5 py-3.5 border-b border-white/10 bg-[#11111a]/90 backdrop-blur-xl flex items-center justify-between">
+      <div className="px-4 py-3 border-b border-white/10 bg-[#101013]/95 backdrop-blur-xl flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-brand-500/25 to-purple-500/25 border border-brand-500/35 flex items-center justify-center">
-            <AgentIcons.Sparkles className="w-3.5 h-3.5 text-brand-400" />
+          <div className="w-7 h-7 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center">
+            <AgentIcons.Sparkles className="w-3.5 h-3.5 text-white" />
           </div>
           <div>
-            <h3 className="font-bold text-white text-xs tracking-wide leading-none">Kreathief Agent</h3>
-            <span className="text-micro text-emerald-400/90 font-mono flex items-center gap-1 mt-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              {agentStatus === 'idle' ? 'Ready' : agentStatus}
+            <h3 className="font-semibold text-white text-xs tracking-wide leading-none">Kreathief Agent</h3>
+            <span className="text-micro text-zinc-400 font-mono flex items-center gap-1.5 mt-1">
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isBusyGenerating || isAnalyzing ? 'bg-white animate-pulse' : 'bg-emerald-400'
+                }`}
+              />
+              {isAnalyzing ? 'Editing canvas' : agentStatus === 'idle' ? 'Ready' : agentStatus}
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {conversationHistory.length > 0 && (
+        <div className="flex items-center gap-1.5">
+          {(conversationHistory.length > 0 || agentStatus !== 'idle' || agentVariants.length > 0) && (
             <button
-              onClick={clearConversation}
-              className="text-micro font-bold text-gray-400 hover:text-white transition-colors uppercase tracking-widest px-2 py-1 rounded-lg hover:bg-white/5"
-              aria-label="Clear Chat"
+              type="button"
+              onClick={handleNewChat}
+              className="text-micro font-semibold text-zinc-400 hover:text-white transition-colors px-2 py-1 rounded-lg hover:bg-white/10"
+              aria-label="New Chat"
             >
-              Clear
-            </button>
-          )}
-          {agentStatus !== 'idle' && (
-            <button
-              onClick={resetAgentState}
-              className="text-micro font-bold text-gray-400 hover:text-white transition-colors uppercase tracking-widest px-2 py-1 rounded-lg hover:bg-white/5"
-            >
-              Reset
+              New Chat
             </button>
           )}
           {onClose && (
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
               aria-label="Close Agent Panel"
             >
               <AgentIcons.X className="w-4 h-4" />
@@ -463,22 +622,21 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-6 custom-scrollbar">
+      <div className="flex-1 overflow-y-auto p-4 space-y-5 custom-scrollbar">
         {/* Prompt-first Splash Screen when idle */}
         {agentStatus === 'idle' && conversationHistory.length === 0 && !isAnalyzing && (
-          <div className="space-y-5 pt-2">
-            {/* Hero Intro */}
-            <div className="p-4 rounded-2xl bg-gradient-to-br from-brand-600/15 via-purple-600/10 to-transparent border border-brand-500/20">
-              <h4 className="text-sm font-bold text-white tracking-tight">Design anything with AI</h4>
-              <p className="text-[11px] text-gray-400 mt-1 leading-relaxed">
-                Describe a design, upload a reference to match or clone, or tell me how to edit your canvas.
+          <div className="space-y-5 pt-1">
+            <div className="p-4 rounded-2xl bg-[#101013] border border-white/10">
+              <h4 className="text-sm font-semibold text-white tracking-tight">Creative Director</h4>
+              <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">
+                Generate multi-direction concepts side by side on the canvas, paste a visual reference, or type{' '}
+                <span className="text-zinc-200 font-mono">@Layer</span> to direct surgical edits.
               </p>
             </div>
 
-            {/* Quick Inspiration Pills */}
             <div className="space-y-2">
-              <span className="text-micro font-bold text-gray-500 uppercase tracking-widest block px-1">
-                Try a Prompt
+              <span className="text-micro font-semibold text-zinc-500 uppercase tracking-widest block px-1">
+                Starter Briefs
               </span>
               <div className="grid grid-cols-1 gap-1.5">
                 {[
@@ -488,122 +646,88 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       'Avant-garde liquid chrome 3D sculptural lettering poster on obsidian black, metallic reflections, brutalist corner micro-typography with hairline rules',
                   },
                   {
-                    label: 'Acid Pixel Rave Flyer',
-                    prompt:
-                      'Cyber rave acid pixel graphics poster, electric lime and hyper-magenta over pitch black, Y2K holographic pill badges and bold kinetic display title',
-                  },
-                  {
-                    label: 'Commercial Beverage Splash',
+                    label: 'Commercial Beverage Launch',
                     prompt:
                       'High-impact commercial citrus soda ad on warm ivory backdrop, giant vivid forest green block lettering behind an angled condensation-beaded green can with flying lemon slices, lime wedges, mint leaves, and a navy circular price badge',
                   },
                   {
-                    label: 'Fintech App & 3D Promo',
+                    label: 'Fintech Product Launch Ad',
                     prompt:
                       'Modern fintech square ad on deep forest green, bold lime-green and white split headline, 3/4 angled smartphone mockup hero-cutout with floating 3D coins, neon pill CTA button and app store badges',
                   },
                   {
-                    label: 'Podcast Cover Art',
+                    label: 'Tech Summit Keynote Poster',
                     prompt:
-                      'Playful 1:1 editorial podcast cover on textured periwinkle blue, arched retro serif title with soft white drop shadow, tracked host sub-line, dual smiling host portrait cutouts and floating paper-cut doodles',
-                  },
-                  {
-                    label: 'Tech Summit Launch Poster',
-                    prompt:
-                      'Futuristic African AI Summit poster in Lagos, deep violet with electric cyan nodes, gigantic bold headline and 3 feature cards',
+                      'Editorial African AI Summit poster in Lagos, obsidian monochrome with crisp silver grid lines, bold display headline and 3 structured speaker cards',
                   },
                   {
                     label: 'Afrobeats Concert Story',
                     prompt:
-                      'High-energy Afrobeats live concert Instagram story, bold typography, warm neon orange highlights, ticket CTA',
+                      'High-energy Afrobeats live concert 9:16 Instagram story, bold kinetic display typography, warm amber spotlights, ticket CTA footer',
                   },
                 ].map((preset, idx) => (
                   <button
                     key={idx}
+                    type="button"
                     onClick={() => setInput(preset.prompt)}
-                    className="text-left px-3 py-2 bg-white/5 hover:bg-brand-500/15 border border-white/5 hover:border-brand-500/30 rounded-xl transition-all group"
+                    className="text-left px-3 py-2.5 bg-[#101013] hover:bg-white/[0.06] border border-white/10 hover:border-white/25 rounded-xl transition-all group"
                   >
-                    <span className="text-micro font-bold text-gray-300 group-hover:text-brand-300 block">
+                    <span className="text-micro font-semibold text-zinc-200 group-hover:text-white block">
                       {preset.label}
                     </span>
-                    <span className="text-micro text-gray-500 line-clamp-1 mt-0.5">{preset.prompt}</span>
+                    <span className="text-micro text-zinc-500 line-clamp-1 mt-0.5">{preset.prompt}</span>
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* Global Style Transfer Pills */}
             {hasLayers && !isRefining && (
-              <div className="pt-4 text-left space-y-2 border-t border-white/5 mt-4">
-                <span className="text-micro font-bold text-purple-400 uppercase tracking-widest block px-1">
-                  Visual Style Transfer
+              <div className="pt-4 text-left space-y-2 border-t border-white/10">
+                <span className="text-micro font-semibold text-zinc-400 uppercase tracking-widest block px-1">
+                  Art Direction Restyle
                 </span>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
-                    {
-                      label: 'Brutalist',
-                      prompt:
-                        'Redesign with a Brutalist aesthetic: raw edges, bold typography, high contrast, neo-grotesque fonts.',
-                    },
                     {
                       label: 'Swiss Minimalist',
                       prompt:
                         'Redesign with a Swiss Minimalist aesthetic: strict grid, ample negative space, clean sans-serif typography, restrained palette.',
                     },
                     {
-                      label: 'Cyberpunk',
+                      label: 'Editorial Luxury',
                       prompt:
-                        'Redesign with a Neon Cyberpunk style: dark mode, glowing neon accents, futuristic glitch effects, tech typography.',
+                        'Redesign with an Editorial Luxury aesthetic: refined serif typography, muted warm tones, magazine hierarchy.',
                     },
                     {
-                      label: 'Editorial',
+                      label: 'Brutalist Bold',
                       prompt:
-                        'Redesign with an Elegant Editorial style: refined serif fonts, muted warm tones, sophisticated magazine layout, classic hierarchy.',
+                        'Redesign with a Brutalist aesthetic: raw edges, high contrast typography, neo-grotesque scale.',
+                    },
+                    {
+                      label: 'Kinetic Motion',
+                      prompt: 'Cinematic staggered entrance choreography for every element.',
+                      isMotion: true,
                     },
                   ].map((style, idx) => (
                     <button
                       key={idx}
+                      type="button"
                       onClick={() => {
+                        if (style.isMotion) {
+                          void runMotionDirector(style.prompt);
+                          return;
+                        }
                         if (!activeArtboard) {
                           return;
                         }
-                        runAgenticRefine(
+                        void runAgenticRefine(
                           style.prompt,
                           activeArtboard.layers.map((l: any) => l.id)
                         );
                       }}
-                      className="text-left px-2 py-1.5 bg-brand-500/10 hover:bg-brand-500/25 border border-brand-500/20 hover:border-brand-500/40 rounded-xl transition-all group flex flex-col justify-center"
+                      className="px-2.5 py-2 bg-[#101013] hover:bg-white/10 border border-white/10 hover:border-white/25 rounded-xl transition-all text-center"
                     >
-                      <span className="text-micro font-bold text-gray-300 group-hover:text-white block text-center w-full">
-                        {style.label}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Motion Director AI Pills */}
-            {hasLayers && !isRefining && (
-              <div className="pt-4 text-left space-y-2 border-t border-white/5 mt-4">
-                <span className="text-micro font-bold text-amber-400 uppercase tracking-widest block px-1">
-                  Motion Presets
-                </span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {[
-                    { label: 'Staggered Pop', prompt: 'Staggered pop and bounce animations for a playful entry.' },
-                    { label: 'Cinematic Reveal', prompt: 'Slow cinematic fade-ins and subtle zooms.' },
-                    { label: 'Aggressive Glitch', prompt: 'Fast, sharp slide-ins with chaotic delays.' },
-                    { label: 'Smooth Slide', prompt: 'Elegant directional slides from the bottom and sides.' },
-                  ].map((style, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => runMotionDirector(style.prompt)}
-                      className="text-left px-2 py-1.5 bg-amber-500/10 hover:bg-amber-500/25 border border-amber-500/20 hover:border-amber-500/40 rounded-xl transition-all group flex flex-col justify-center"
-                    >
-                      <span className="text-micro font-bold text-amber-300 group-hover:text-amber-200 block text-center w-full">
-                        {style.label}
-                      </span>
+                      <span className="text-micro font-semibold text-zinc-200 hover:text-white">{style.label}</span>
                     </button>
                   ))}
                 </div>
@@ -612,7 +736,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
         )}
 
-        {/* Unified Clarification Round: show A2UI Art Direction surface OR legacy ClarificationCard (never both stacked) */}
+        {/* Unified Clarification Round */}
         {(() => {
           if (agentStatus !== 'clarifying') {
             return null;
@@ -632,7 +756,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           return <ClarificationCard />;
         })()}
 
-        {/* Standalone active A2UI Surfaces not attached to a chat message */}
+        {/* Standalone active A2UI Surfaces */}
         {(activeA2UISurfaces || [])
           .filter(
             (s) =>
@@ -650,7 +774,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             />
           ))}
 
-        {/* Quick Surgical Refinement Chips (hidden when live A2UI property sliders are already shown for the selection) */}
+        {/* Quick Surgical Refinement Chips */}
         {isRefining &&
           !(activeA2UISurfaces || []).some(
             (s) =>
@@ -658,35 +782,38 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               !s.dismissed &&
               selectedLayers.some((l: any) => l.id === s.dataModel?.layerId)
           ) && (
-            <div className="bg-gradient-to-br from-brand-900/20 to-transparent border border-brand-500/20 rounded-2xl p-4 shadow-xl backdrop-blur-md">
-              <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="bg-[#101013] border border-white/10 rounded-2xl p-3.5">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
                 <div className="flex items-center gap-2">
-                  <AgentIcons.Wand className="w-4 h-4 text-brand-400" />
-                  <span className="text-micro font-medium text-brand-300 uppercase tracking-widest">Quick Actions</span>
+                  <AgentIcons.Wand className="w-3.5 h-3.5 text-zinc-300" />
+                  <span className="text-micro font-semibold text-zinc-300 uppercase tracking-widest">
+                    Selection Actions
+                  </span>
                 </div>
-                <span className="text-micro text-gray-400 truncate max-w-[140px]">
+                <span className="text-micro text-zinc-500 truncate max-w-[140px]">
                   {selectedLayers.length === 1
                     ? `${selectedLayers[0].name || selectedLayers[0].type}`
                     : `${selectedLayers.length} layers`}
                 </span>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {(selectedLayers[0]?.type === 'text'
                   ? [
                       'Make text bigger',
                       'Make it bold',
                       'Center on canvas',
-                      'Change color to gold',
-                      'Make text smaller',
+                      'Audit and fix contrast',
+                      'Rewrite punchier',
                     ]
                   : selectedLayers[0]?.type === 'image'
-                    ? ['Remove background', 'Upscale image', 'Vectorize this', 'Center on canvas', '50% opacity']
-                    : ['Make bigger', 'Center on canvas', '50% opacity', 'Change color to gold', 'Delete selected']
+                    ? ['Remove background', 'Upscale image', 'Explode layers', 'Center on canvas']
+                    : ['Make bigger', 'Center on canvas', 'Apply brand kit', 'Round corners to 24px']
                 ).map((chip, idx) => (
                   <button
                     key={idx}
-                    onClick={() => sendMessage(chip)}
-                    className="px-3 py-1.5 bg-white/5 hover:bg-brand-500/20 border border-white/5 hover:border-brand-500/40 rounded-full text-micro font-medium text-gray-300 hover:text-white transition-all transform hover:-translate-y-0.5"
+                    type="button"
+                    onClick={() => void sendMessage(chip)}
+                    className="px-2.5 py-1 bg-white/[0.04] hover:bg-white/12 border border-white/10 hover:border-white/25 rounded-full text-micro font-medium text-zinc-200 hover:text-white transition-all"
                   >
                     {chip}
                   </button>
@@ -695,118 +822,167 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </div>
           )}
 
-        {/* Chat History - Premium Feed Format */}
+        {/* Chat History Thread */}
         {conversationHistory.length > 0 && (
-          <div className="space-y-6 pt-2">
-            {conversationHistory.map((msg, idx) => (
-              <div
-                key={msg.id}
-                className="flex gap-4 items-start animate-in fade-in slide-in-from-bottom-2 duration-500"
-              >
-                {/* Avatar */}
+          <div className="space-y-5 pt-1">
+            {conversationHistory.map((msg, idx) => {
+              const hasCheckpoint = Boolean(msg.role === 'assistant' && msg.turnCheckpoint);
+              const isPreviewing = previewingCheckpointMessageId === msg.id;
+
+              return (
                 <div
-                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-md ${
-                    msg.role === 'user'
-                      ? 'bg-gradient-to-br from-gray-700 to-gray-900 border border-white/10'
-                      : 'bg-gradient-to-br from-brand-600 to-brand-400 border border-brand-500/30 shadow-[0_0_15px_rgba(168,85,247,0.2)]'
-                  }`}
+                  key={msg.id}
+                  className="flex gap-3 items-start animate-in fade-in slide-in-from-bottom-2 duration-300"
                 >
-                  {msg.role === 'user' ? (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="text-gray-300"
-                    >
-                      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                      <circle cx="12" cy="7" r="4" />
-                    </svg>
-                  ) : (
-                    <AgentIcons.Sparkles className="w-4 h-4 text-white" />
-                  )}
-                </div>
-
-                {/* Message Content */}
-                <div className="flex-1 min-w-0 mt-0.5">
-                  <div className="text-micro font-bold text-gray-400 mb-1 flex items-center justify-between gap-2 uppercase tracking-widest">
-                    <span className="flex items-center gap-2">
-                      <span>{msg.role === 'user' ? 'You' : 'Agent'}</span>
-                      {msg.needsClarification && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-micro font-semibold text-amber-300 normal-case tracking-normal">
-                          Needs Input
-                        </span>
-                      )}
-                    </span>
-                    {msg.role === 'assistant' &&
-                      idx === conversationHistory.length - 1 &&
-                      hasLayers &&
-                      msg.didMutate !== false && (
-                        <button
-                          type="button"
-                          onClick={() => useStore.getState().undo()}
-                          className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-micro font-semibold text-gray-300 hover:text-white normal-case tracking-normal transition-colors"
-                        >
-                          Undo
-                        </button>
-                      )}
+                  <div
+                    className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border ${
+                      msg.role === 'user'
+                        ? 'bg-white/[0.06] border-white/10 text-zinc-300'
+                        : 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                    }`}
+                  >
+                    {msg.role === 'user' ? (
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                      </svg>
+                    ) : (
+                      <AgentIcons.Sparkles className="w-3.5 h-3.5" />
+                    )}
                   </div>
-                  <div className="text-[12px] text-gray-200 leading-relaxed whitespace-pre-wrap">{msg.content}</div>
-                  {msg.role === 'assistant' && msg.a2uiSurface && !msg.a2uiSurface.dismissed && (
-                    <div className="mt-2.5">
-                      <A2UISurfaceRenderer
-                        surface={msg.a2uiSurface}
-                        onAction={handleA2UIAction}
-                        onDismiss={dismissA2UISurface}
-                        onRevertSurface={revertA2UISurface}
-                      />
-                    </div>
-                  )}
-                  {msg.role === 'assistant' && idx === conversationHistory.length - 1 && (
-                    <ClarificationPicker
-                      quickReplies={msg.quickReplies}
-                      selectionMode={msg.selectionMode}
-                      needsClarification={msg.needsClarification}
-                      onSubmit={sendMessage}
-                    />
-                  )}
-                </div>
-              </div>
-            ))}
 
-            {/* Live SSE Streaming State */}
-            {isAnalyzing && (
-              <div className="flex gap-4 items-start animate-in fade-in duration-300">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-600/50 to-brand-400/50 border border-brand-500/20 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(168,85,247,0.3)]">
-                  <AgentIcons.Sparkles className="w-4 h-4 text-brand-300 animate-pulse" />
+                  <div className="flex-1 min-w-0 mt-0.5">
+                    <div className="text-micro font-semibold text-zinc-400 mb-1 flex items-center justify-between gap-2 uppercase tracking-widest">
+                      <span className="flex items-center gap-2">
+                        <span>{msg.role === 'user' ? 'You' : 'Agent'}</span>
+                        {msg.needsClarification && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-micro font-semibold text-amber-300 normal-case tracking-normal">
+                            Needs Input
+                          </span>
+                        )}
+                      </span>
+
+                      <div className="flex items-center gap-1 normal-case tracking-normal">
+                        {hasCheckpoint && typeof previewTurnCheckpoint === 'function' && (
+                          <button
+                            type="button"
+                            onPointerDown={() => previewTurnCheckpoint(msg.id)}
+                            onPointerUp={() => previewTurnCheckpoint(null)}
+                            onPointerLeave={() => {
+                              if (isPreviewing) {
+                                previewTurnCheckpoint(null);
+                              }
+                            }}
+                            onPointerCancel={() => previewTurnCheckpoint(null)}
+                            className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold transition-colors select-none ${
+                              isPreviewing
+                                ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                                : 'bg-white/5 hover:bg-white/10 border-white/10 text-zinc-300 hover:text-white'
+                            }`}
+                            title="Press and hold to compare the canvas before this turn"
+                          >
+                            {isPreviewing ? 'Before' : 'Compare'}
+                          </button>
+                        )}
+
+                        {hasCheckpoint && typeof restoreTurnCheckpoint === 'function' ? (
+                          <button
+                            type="button"
+                            onClick={() => restoreTurnCheckpoint(msg.id)}
+                            className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-zinc-300 hover:text-white transition-colors"
+                            title="Revert canvas to before this turn"
+                          >
+                            Revert
+                          </button>
+                        ) : (
+                          msg.role === 'assistant' &&
+                          idx === conversationHistory.length - 1 &&
+                          hasLayers &&
+                          msg.didMutate !== false && (
+                            <button
+                              type="button"
+                              onClick={() => useStore.getState().undo()}
+                              className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-zinc-300 hover:text-white transition-colors"
+                            >
+                              Undo
+                            </button>
+                          )
+                        )}
+                      </div>
+                    </div>
+
+                    {msg.role === 'assistant' && Array.isArray(msg.toolSteps) && msg.toolSteps.length > 0 && (
+                      <ToolStepsFeed steps={msg.toolSteps} />
+                    )}
+
+                    <div className="text-[12px] text-zinc-200 leading-relaxed whitespace-pre-wrap">{msg.content}</div>
+
+                    {msg.role === 'assistant' && msg.a2uiSurface && !msg.a2uiSurface.dismissed && (
+                      <div className="mt-2.5">
+                        <A2UISurfaceRenderer
+                          surface={msg.a2uiSurface}
+                          onAction={handleA2UIAction}
+                          onDismiss={dismissA2UISurface}
+                          onRevertSurface={revertA2UISurface}
+                        />
+                      </div>
+                    )}
+                    {msg.role === 'assistant' && idx === conversationHistory.length - 1 && (
+                      <ClarificationPicker
+                        quickReplies={msg.quickReplies}
+                        selectionMode={msg.selectionMode}
+                        needsClarification={msg.needsClarification}
+                        onSubmit={sendMessage}
+                      />
+                    )}
+                  </div>
                 </div>
-                <div className="flex-1 min-w-0 space-y-1.5 mt-1">
+              );
+            })}
+
+            {/* Live ReAct / SSE Streaming State */}
+            {isAnalyzing && (
+              <div className="flex gap-3 items-start animate-in fade-in duration-300">
+                <div className="w-7 h-7 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                  <AgentIcons.Sparkles className="w-3.5 h-3.5 text-white animate-pulse" />
+                </div>
+                <div className="flex-1 min-w-0 space-y-1.5 mt-0.5">
                   <div
                     data-testid="agent-stream-status"
-                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-brand-500/15 border border-brand-400/30 text-micro font-semibold text-brand-200 uppercase tracking-wider"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-micro font-semibold text-zinc-200 uppercase tracking-wider"
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                     <span>{streamingStepStatus || 'Thinking...'}</span>
                   </div>
+
+                  {streamingToolSteps.length > 0 && <ToolStepsFeed steps={streamingToolSteps} defaultExpanded />}
+
                   {streamingResponseText ? (
                     <div
                       data-testid="agent-stream-tokens"
-                      className="text-[12px] text-gray-200 leading-relaxed whitespace-pre-wrap"
+                      className="text-[12px] text-zinc-200 leading-relaxed whitespace-pre-wrap"
                     >
                       {streamingResponseText}
-                      <span className="inline-block w-1.5 h-3.5 bg-brand-400 ml-1 align-middle animate-pulse" />
+                      <span className="inline-block w-1.5 h-3.5 bg-white ml-1 align-middle animate-pulse" />
                     </div>
                   ) : (
-                    <div className="flex gap-1.5 items-center pt-1">
-                      <div className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-bounce [animation-delay:-0.3s]" />
-                      <div className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-bounce [animation-delay:-0.15s]" />
-                      <div className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-bounce" />
-                    </div>
+                    streamingToolSteps.length === 0 && (
+                      <div className="flex gap-1.5 items-center pt-1">
+                        <div className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce [animation-delay:-0.3s]" />
+                        <div className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce [animation-delay:-0.15s]" />
+                        <div className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce" />
+                      </div>
+                    )
                   )}
                 </div>
               </div>
@@ -815,50 +991,43 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
         )}
 
-        {/* Premium Critique Suggestions */}
+        {/* Critique Suggestions */}
         {currentCritique && currentCritique.suggestions.length > 0 && (
-          <div className="mt-6 border border-white/5 bg-gradient-to-br from-white/[0.02] to-transparent rounded-2xl overflow-hidden backdrop-blur-md shadow-2xl">
-            <div className="px-4 py-3 border-b border-white/5 bg-black/20 flex items-center gap-2">
-              <AgentIcons.Check className="w-4 h-4 text-emerald-400" />
-              <h4 className="text-micro font-bold text-gray-300 uppercase tracking-widest">Intelligent Suggestions</h4>
+          <div className="border border-white/10 bg-[#101013] rounded-2xl overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-white/5 flex items-center gap-2">
+              <AgentIcons.Check className="w-3.5 h-3.5 text-emerald-400" />
+              <h4 className="text-micro font-semibold text-zinc-300 uppercase tracking-widest">Design Suggestions</h4>
             </div>
             <div className="p-2 space-y-1">
               {currentCritique.suggestions.slice(0, 4).map((s: any) => (
                 <div
                   key={s.id}
-                  className="group flex items-start gap-3 rounded-xl p-3 hover:bg-white/5 transition-all duration-300"
+                  className="group flex items-start gap-2.5 rounded-xl p-2.5 hover:bg-white/[0.04] transition-all"
                 >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="text-brand-400 mt-0.5 shrink-0 opacity-60 group-hover:opacity-100 transition-opacity"
-                  >
-                    <line x1="5" y1="12" x2="19" y2="12" />
-                    <polyline points="12 5 19 12 12 19" />
-                  </svg>
-                  <p className="flex-1 text-[11px] text-gray-300 leading-relaxed font-medium">
-                    {s.message || s.description}
-                  </p>
-                  <div className="flex items-center gap-2 shrink-0 opacity-50 group-hover:opacity-100 transition-opacity">
-                    {s.autoFix && (
+                  <p className="flex-1 text-[11px] text-zinc-300 leading-relaxed">{s.message || s.description}</p>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {s.autoFix ? (
                       <button
+                        type="button"
                         onClick={() => applySuggestion(s.id)}
-                        className="px-3 py-1.5 bg-brand-500 hover:bg-brand-400 text-white rounded-lg text-micro font-bold uppercase tracking-wider shadow-[0_0_10px_rgba(168,85,247,0.3)] transition-all transform hover:scale-105"
+                        className="px-2.5 py-1 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded-lg text-[10px] font-semibold transition-colors"
                       >
-                        Auto-Fix
+                        Fix
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void sendMessage(`Fix this on the canvas: ${s.message || s.description}`)}
+                        className="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-[10px] font-semibold transition-colors"
+                      >
+                        Fix
                       </button>
                     )}
                     <button
+                      type="button"
                       onClick={() => dismissSuggestion(s.id)}
                       aria-label="Dismiss suggestion"
-                      className="p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/10 transition-colors"
+                      className="p-1 rounded-lg text-zinc-500 hover:text-white hover:bg-white/10 transition-colors"
                     >
                       <AgentIcons.X className="w-3.5 h-3.5" />
                     </button>
@@ -869,62 +1038,71 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
         )}
 
-        {/* Enhanced Critique Results */}
+        {/* Enhanced Critique Results with 1-Click Fix Buttons */}
         {enhancedCritique && (
-          <div className="space-y-3 mt-4">
+          <div className="space-y-3 p-3.5 rounded-2xl bg-[#101013] border border-white/10">
             <div className="flex items-center justify-between">
-              <h4 className="text-micro font-black text-gray-400 uppercase tracking-widest">12-Dimension Analysis</h4>
+              <h4 className="text-micro font-semibold text-zinc-400 uppercase tracking-widest">12-Dimension Audit</h4>
               <span
-                className={`text-lg font-black ${
+                className={`text-base font-bold font-mono ${
                   enhancedCritique.overallScore >= 80
-                    ? 'text-green-400'
+                    ? 'text-emerald-400'
                     : enhancedCritique.overallScore >= 60
-                      ? 'text-yellow-400'
-                      : enhancedCritique.overallScore >= 40
-                        ? 'text-orange-400'
-                        : 'text-red-400'
+                      ? 'text-amber-300'
+                      : 'text-red-400'
                 }`}
               >
-                {enhancedCritique.letterGrade}
+                {enhancedCritique.letterGrade} ({enhancedCritique.overallScore})
               </span>
             </div>
 
-            {/* Quick wins */}
-            {enhancedCritique.quickWins.length > 0 && (
-              <div className="p-2.5 rounded-lg bg-green-500/5 border border-green-500/20">
-                <p className="text-micro font-bold text-green-400 mb-1.5 uppercase tracking-wider">Quick Wins</p>
-                {enhancedCritique.quickWins.map((w, i) => (
-                  <p key={i} className="text-micro text-gray-300 leading-tight mb-1">
-                    → {w}
-                  </p>
-                ))}
-              </div>
-            )}
-
-            {/* Critical issues */}
             {enhancedCritique.criticalIssues.length > 0 && (
-              <div className="p-2.5 rounded-lg bg-red-500/5 border border-red-500/20">
-                <p className="text-micro font-bold text-red-400 mb-1.5 uppercase tracking-wider">Critical Issues</p>
-                {enhancedCritique.criticalIssues.map((issue, i) => (
-                  <p key={i} className="text-micro text-gray-300 leading-tight mb-1">
-                    ! {issue}
-                  </p>
+              <div className="p-2.5 rounded-xl bg-red-500/5 border border-red-500/20 space-y-1.5">
+                <p className="text-micro font-semibold text-red-400 uppercase tracking-wider">Critical Issues</p>
+                {enhancedCritique.criticalIssues.map((issue: string, i: number) => (
+                  <div key={i} className="flex items-start justify-between gap-2">
+                    <p className="text-micro text-zinc-300 leading-snug">{issue}</p>
+                    <button
+                      type="button"
+                      onClick={() => void sendMessage(`Fix this critical issue on the canvas: ${issue}`)}
+                      className="px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-white shrink-0 transition-colors"
+                    >
+                      Fix
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
 
-            {/* Dimension scores (compact) */}
+            {enhancedCritique.quickWins.length > 0 && (
+              <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-1.5">
+                <p className="text-micro font-semibold text-emerald-400 uppercase tracking-wider">Quick Wins</p>
+                {enhancedCritique.quickWins.map((w: string, i: number) => (
+                  <div key={i} className="flex items-start justify-between gap-2">
+                    <p className="text-micro text-zinc-300 leading-snug">{w}</p>
+                    <button
+                      type="button"
+                      onClick={() => void sendMessage(`Apply this improvement on the canvas: ${w}`)}
+                      className="px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-white shrink-0 transition-colors"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-1.5">
-              {enhancedCritique.dimensions.map((dim) => (
+              {enhancedCritique.dimensions.map((dim: any) => (
                 <div key={dim.id} className="flex items-center gap-1.5">
-                  <div className="w-8 h-1 bg-white/5 rounded-full overflow-hidden shrink-0">
+                  <div className="w-8 h-1 bg-white/10 rounded-full overflow-hidden shrink-0">
                     <div
-                      className={`h-full rounded-full ${dim.score >= 80 ? 'bg-green-500' : dim.score >= 60 ? 'bg-yellow-500' : dim.score >= 40 ? 'bg-orange-500' : 'bg-red-500'}`}
+                      className={`h-full rounded-full ${dim.score >= 80 ? 'bg-emerald-400' : dim.score >= 60 ? 'bg-amber-300' : 'bg-red-400'}`}
                       style={{ width: `${dim.score}%` }}
                     />
                   </div>
-                  <span className="text-micro text-gray-500 truncate">{dim.name}</span>
-                  <span className="text-micro font-bold text-gray-400 ml-auto">{dim.score}</span>
+                  <span className="text-micro text-zinc-500 truncate">{dim.name}</span>
+                  <span className="text-micro font-mono text-zinc-300 ml-auto">{dim.score}</span>
                 </div>
               ))}
             </div>
@@ -932,21 +1110,18 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
         )}
 
         {/* Workflow Status */}
-        {(agentStatus === 'strategy' ||
-          agentStatus === 'creative' ||
-          agentStatus === 'searching' ||
-          agentStatus === 'rendering' ||
-          agentStatus === 'critic' ||
-          agentStatus === 'performance') && (
+        {isBusyGenerating && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-micro font-black text-purple-400 uppercase">Orchestration in progress</span>
+            <div className="flex items-center justify-between">
+              <span className="text-micro font-semibold text-zinc-300 uppercase tracking-widest">
+                Generating Directions
+              </span>
               <button
                 type="button"
                 onClick={cancelAgenticWorkflow}
-                className="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-micro font-bold text-red-300 hover:text-white transition-colors"
+                className="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-micro font-semibold text-red-300 hover:text-white transition-colors"
               >
-                Stop Generating
+                Stop
               </button>
             </div>
             {renderStatus()}
@@ -954,16 +1129,16 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
         )}
 
         {(agentStatus === 'done' || agentVariants.length > 0) && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom duration-500">
+          <div className="space-y-4 animate-in fade-in slide-in-from-bottom duration-300">
             <div className="flex items-center justify-between">
-              <h3 className="text-micro font-black text-white uppercase tracking-[0.2em]">
-                {agentStatus === 'done' ? 'Curation Complete' : 'Streaming Live Drafts...'}
+              <h3 className="text-micro font-semibold text-zinc-300 uppercase tracking-[0.16em]">
+                {agentStatus === 'done' ? 'Canvas Directions' : 'Streaming Live Drafts...'}
               </h3>
-              <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-500 text-micro font-black rounded border border-emerald-500/20">
+              <span className="px-2 py-0.5 bg-white/10 text-zinc-200 text-micro font-mono rounded-md border border-white/15">
                 {agentVariants.length} {agentVariants.length === 1 ? 'DIRECTION' : 'DIRECTIONS'}
               </span>
             </div>
-            <div className="grid grid-cols-1 gap-6 pb-8" ref={scrollRef}>
+            <div className="grid grid-cols-1 gap-4 pb-6" ref={scrollRef}>
               {agentVariants.map((v) => (
                 <VariantCard
                   key={v.id}
@@ -977,42 +1152,71 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
         )}
 
         {agentStatus === 'error' && (
-          <div className="p-6 bg-red-500/10 border border-red-500/20 rounded-2xl text-center space-y-4">
-            <div className="w-12 h-12 bg-red-500/20 rounded-xl mx-auto flex items-center justify-center">
-              <span className="text-red-500 font-bold text-xl">!</span>
-            </div>
-            <p className="text-xs text-red-400 font-bold uppercase">{agentError || 'Neural Link Severed'}</p>
+          <div className="p-5 bg-red-500/10 border border-red-500/20 rounded-2xl text-center space-y-3">
+            <p className="text-xs text-red-300 font-medium leading-relaxed">
+              {getAIErrorMessage(agentError || 'Generation could not be completed.')}
+            </p>
             <Button
               onClick={() => {
                 if (agentIntent?.trim()) {
-                  submitUnifiedPrompt(agentIntent, { selectedStyleId });
+                  void submitUnifiedPrompt(agentIntent, { selectedStyleId });
                 } else {
                   handleStartWorkflow();
                 }
               }}
-              className="w-full bg-red-500 text-white"
+              className="w-full bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] font-semibold"
             >
-              Retry Loop
+              Try Again
             </Button>
           </div>
         )}
       </div>
 
-      {/* Input Tray */}
-      <div className="p-4 border-t border-white/10 bg-[#11111a]/95 backdrop-blur-xl space-y-2 shrink-0">
+      {/* Composer Input Tray */}
+      <div className="p-3.5 border-t border-white/10 bg-[#101013]/95 backdrop-blur-xl space-y-2 shrink-0">
         <div
-          onDragOver={(e) => {
-            e.preventDefault();
-          }}
+          onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
             const file = e.dataTransfer.files?.[0];
             if (file) {
-              handleReferenceUpload(file);
+              void handleReferenceUpload(file);
             }
           }}
-          className="relative group p-1 bg-surface-dark-2 rounded-xl border border-white/10 shadow-2xl overflow-hidden focus-within:border-brand-500 transition-colors"
+          className="relative group p-1 bg-[#141418] rounded-2xl border border-white/12 focus-within:border-white/35 transition-colors"
         >
+          {/* Inline @Layer Mention Autocomplete Menu */}
+          {mentionCandidates.length > 0 && (
+            <div
+              data-testid="layer-mention-menu"
+              className="absolute bottom-full left-2 right-2 mb-2 rounded-xl bg-[#101013] border border-white/15 shadow-[0_16px_48px_rgba(0,0,0,0.75)] overflow-hidden z-50"
+            >
+              <div className="px-2.5 py-1.5 border-b border-white/10 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Mention Layer
+              </div>
+              <div className="max-h-40 overflow-y-auto py-1">
+                {mentionCandidates.map((layer: any, idx: number) => (
+                  <button
+                    key={layer.id}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      insertLayerMention(layer);
+                    }}
+                    className={`w-full px-3 py-1.5 text-left flex items-center justify-between gap-2 text-xs transition-colors ${
+                      idx === mentionIndex ? 'bg-white/12 text-white' : 'text-zinc-300 hover:bg-white/5'
+                    }`}
+                  >
+                    <span className="truncate font-medium">{layer.name || layer.type}</span>
+                    <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white/10 text-zinc-400 shrink-0">
+                      {layer.type}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <input
             ref={fileInputRef}
             type="file"
@@ -1021,26 +1225,25 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) {
-                handleReferenceUpload(file);
+                void handleReferenceUpload(file);
               }
               e.target.value = '';
             }}
           />
+
           {styleReference && (
-            <div className="flex items-center gap-2 mb-2 p-2 bg-black/40 rounded-lg mx-2 mt-2">
+            <div className="flex items-center gap-2 mb-1.5 p-2 bg-black/40 rounded-xl mx-1.5 mt-1.5 border border-white/10">
               <img
                 src={styleReference.image}
                 alt="Reference"
-                className="w-8 h-8 rounded-md object-cover border border-white/10"
+                className="w-8 h-8 rounded-lg object-cover border border-white/10"
               />
               <div className="flex-1 min-w-0">
                 <div className="text-micro font-medium text-white truncate">
                   {styleReference.name || 'Visual Reference'}
                 </div>
-                <div className="text-micro text-brand-400">
-                  {styleReference.analysisStatus === 'analyzing'
-                    ? 'Reverse-engineering layout...'
-                    : 'Remix Mode Active'}
+                <div className="text-micro text-zinc-400">
+                  {styleReference.analysisStatus === 'analyzing' ? 'Reverse-engineering layout...' : 'Reference Active'}
                 </div>
               </div>
               <button
@@ -1051,21 +1254,23 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     Boolean(styleReference.extracted?.textBlocks?.length) ||
                     Boolean(styleReference.extracted?.subjectBox);
                   if (hasExtracted) {
-                    submitUnifiedPrompt('clone reference to canvas', { forceRoute: 'copilot_mutation' });
+                    void submitUnifiedPrompt('clone reference to canvas', { forceRoute: 'copilot_mutation' });
                   } else {
-                    submitUnifiedPrompt(
+                    void submitUnifiedPrompt(
                       'Reconstruct this uploaded reference design into an editable multi-layer Kreathief canvas matching its layout zones, z-index occlusion, typography hierarchy, palette, and hero cutout.',
                       { forceRoute: 'orchestrator_generate' }
                     );
                   }
                 }}
-                className="px-2.5 py-1 rounded-lg bg-brand-500/20 hover:bg-brand-500/35 border border-brand-500/40 text-micro font-bold text-brand-200 hover:text-white transition-colors disabled:opacity-40 shrink-0"
+                className="px-2.5 py-1 rounded-lg bg-[#FAFAFA] hover:bg-white text-micro font-semibold text-[#0A0A0C] transition-colors disabled:opacity-40 shrink-0"
               >
-                Clone to Canvas
+                Clone
               </button>
               <button
+                type="button"
                 onClick={clearStyleReference}
-                className="p-1 text-gray-500 hover:text-white rounded-full hover:bg-white/10"
+                aria-label="Remove visual reference"
+                className="p-1 text-zinc-500 hover:text-white rounded-full hover:bg-white/10"
               >
                 <AgentIcons.Close className="w-3 h-3" />
               </button>
@@ -1073,13 +1278,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           )}
 
           {(isRefining || spatialPin || lockedProductReference) && (
-            <div className="px-3 pt-2 flex items-center gap-1.5 flex-wrap text-micro">
+            <div className="px-2.5 pt-2 flex items-center gap-1.5 flex-wrap text-micro">
               {isRefining && (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-brand-500/15 border border-brand-500/30 text-brand-300 font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-brand-400" />
-                  Targeting:{' '}
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-zinc-200 font-medium">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
                   {selectedLayers.length === 1
-                    ? `${selectedLayers[0].name || selectedLayers[0].type} (${selectedLayers[0].type})`
+                    ? `${selectedLayers[0].name || selectedLayers[0].type}`
                     : `${selectedLayers.length} layers`}
                 </span>
               )}
@@ -1090,7 +1294,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     type="button"
                     data-testid="pin-selected-product-btn"
                     onClick={() => pinSelectedLayerAsProduct?.()}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-200 hover:text-white font-semibold transition-colors"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-zinc-200 hover:text-white font-medium transition-colors"
                     title="Lock selected product geometry and packaging labels across formats"
                   >
                     Pin Product Ref
@@ -1099,7 +1303,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               {lockedProductReference && (
                 <span
                   data-testid="locked-product-pill"
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 font-medium"
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 font-medium"
                 >
                   <img
                     src={lockedProductReference.src}
@@ -1118,14 +1322,13 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 </span>
               )}
               {spatialPin && (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  Pinned: ({Math.round(spatialPin.x)}, {Math.round(spatialPin.y)})
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/10 border border-white/20 text-zinc-200 font-medium">
+                  <AgentIcons.Pin className="w-2.5 h-2.5" />({Math.round(spatialPin.x)}, {Math.round(spatialPin.y)})
                   <button
                     type="button"
                     onClick={clearSpatialPin}
                     aria-label="Clear spatial pin"
-                    className="ml-0.5 text-emerald-300/70 hover:text-white"
+                    className="ml-0.5 text-zinc-400 hover:text-white"
                   >
                     x
                   </button>
@@ -1134,32 +1337,69 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </div>
           )}
 
-          <div className="flex items-start gap-2">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="mt-2 ml-2 p-2 bg-white/5 hover:bg-brand-500/20 rounded-xl text-gray-400 hover:text-brand-400 border border-white/5 hover:border-brand-500/50 transition-all shrink-0 group"
-              title="Add Visual Reference or Brand Asset"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="w-4 h-4 group-hover:scale-110 transition-transform"
+          <div className="flex items-start gap-1.5">
+            <div className="flex flex-col gap-1 mt-2 ml-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="p-1.5 bg-white/[0.05] hover:bg-white/12 rounded-lg text-zinc-400 hover:text-white border border-white/10 transition-colors"
+                title="Upload Visual Reference (or paste image with Ctrl+V)"
+                aria-label="Upload Visual Reference"
               >
-                <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-              </svg>
-            </button>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                </svg>
+              </button>
+              {typeof setSpatialPinMode === 'function' && (
+                <button
+                  type="button"
+                  onClick={() => setSpatialPinMode(!isSpatialPinMode)}
+                  className={`p-1.5 rounded-lg border transition-colors ${
+                    isSpatialPinMode
+                      ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                      : 'bg-white/[0.05] hover:bg-white/12 text-zinc-400 hover:text-white border-white/10'
+                  }`}
+                  title="Pin a point on the canvas to direct surgical edits"
+                  aria-label="Toggle Spatial Pin mode"
+                  aria-pressed={isSpatialPinMode}
+                >
+                  <AgentIcons.Pin className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
             <textarea
+              ref={textareaRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onPaste={handleComposerPaste}
               onKeyDown={(e) => {
+                if (mentionCandidates.length > 0) {
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setMentionIndex((i) => (i + 1) % mentionCandidates.length);
+                    return;
+                  }
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setMentionIndex((i) => (i - 1 + mentionCandidates.length) % mentionCandidates.length);
+                    return;
+                  }
+                  if (e.key === 'Enter' || e.key === 'Tab') {
+                    e.preventDefault();
+                    insertLayerMention(mentionCandidates[mentionIndex] || mentionCandidates[0]);
+                    return;
+                  }
+                }
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
                   handleStartWorkflow();
@@ -1167,31 +1407,23 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               }}
               placeholder={
                 agentStatus === 'clarifying'
-                  ? 'Type your answer, or tap an option above…'
-                  : 'Ask AI to design something, drop a reference flyer, or edit the canvas...'
+                  ? 'Type your answer, or tap an option above...'
+                  : 'Describe a design, paste a reference, or type @Layer to edit...'
               }
-              className="w-full h-24 bg-transparent resize-none py-3 pr-3 text-sm text-white placeholder-gray-500 focus:outline-none custom-scrollbar"
-              disabled={
-                agentStatus !== 'idle' &&
-                agentStatus !== 'done' &&
-                agentStatus !== 'clarifying' &&
-                agentStatus !== 'error'
-              }
+              className="w-full h-24 bg-transparent resize-none py-2.5 pr-3 text-sm text-white placeholder-zinc-500 focus:outline-none custom-scrollbar"
+              disabled={isBusyGenerating}
             />
           </div>
-          {input.trim().length > 0 && !isCanvasEditPreview(input) && agentStatus !== 'clarifying' && (
+
+          {input.trim().length > 0 && !isCanvasEdit && agentStatus !== 'clarifying' && (
             <div className="flex items-center gap-1.5 px-2 pb-1.5 overflow-x-auto no-scrollbar">
               {[
-                {
-                  label: '+ 9:16 Story',
-                  snippet: '9:16 vertical WhatsApp Status format',
-                  test: /9:16|story|whatsapp/i,
-                },
+                { label: '+ 9:16 Story', snippet: '9:16 vertical format', test: /9:16|story|whatsapp/i },
                 { label: '+ 3D Type', snippet: 'bold 3D extruded display typography', test: /3d|extrud/i },
                 { label: '+ Split Layout', snippet: 'split-screen layout with structured info card', test: /split/i },
                 {
-                  label: '+ Offer/Salary Badge',
-                  snippet: 'prominent price/salary pill badge and contact footer',
+                  label: '+ Offer Badge',
+                  snippet: 'prominent price pill badge and contact footer',
                   test: /badge|salary|price|offer/i,
                 },
                 { label: '+ Cutout Hero', snippet: 'isolated studio-lit hero subject cutout', test: /cutout|subject/i },
@@ -1202,17 +1434,18 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     key={chip.label}
                     type="button"
                     onClick={() => setInput((prev) => `${prev.trim().replace(/[,.]+$/, '')}, ${chip.snippet}`)}
-                    className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-brand-500/20 border border-white/10 hover:border-brand-400/50 text-micro font-semibold text-gray-300 hover:text-white whitespace-nowrap transition-colors shrink-0"
+                    className="px-2 py-0.5 rounded-full bg-white/[0.04] hover:bg-white/12 border border-white/10 text-micro font-medium text-zinc-300 hover:text-white whitespace-nowrap transition-colors shrink-0"
                   >
                     {chip.label}
                   </button>
                 ))}
             </div>
           )}
+
           {showStudioTools && (
             <div className="px-2.5 pt-2 pb-1.5 border-t border-white/5 space-y-2">
-              <div className="flex items-center justify-between gap-2 text-micro text-gray-400">
-                <span className="font-semibold uppercase tracking-wider text-gray-300">Remix Style</span>
+              <div className="flex items-center justify-between gap-2 text-micro text-zinc-400">
+                <span className="font-semibold uppercase tracking-wider text-zinc-300">Remix Controls</span>
                 <div className="flex items-center gap-1.5 flex-wrap justify-end">
                   <button
                     type="button"
@@ -1222,7 +1455,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                         colorMatch: cur.colorMatch === 'brand' ? 'reference' : 'brand',
                       });
                     }}
-                    className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200"
+                    className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200"
                     title="Toggle Color Match between Brand Kit and Reference"
                   >
                     Color: {remixFacetControls?.colorMatch ?? 'brand'}
@@ -1235,7 +1468,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                         typographyMood: cur.typographyMood === 'brand' ? 'reference' : 'brand',
                       });
                     }}
-                    className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200"
+                    className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200"
                     title="Toggle Typography between Brand Kit and Reference"
                   >
                     Type: {remixFacetControls?.typographyMood ?? 'brand'}
@@ -1248,29 +1481,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       const next = order[(order.indexOf(cur) + 1) % order.length];
                       useStore.getState().setRemixFacetControls({ surfaceFX: next });
                     }}
-                    className="px-1.5 py-0.5 rounded bg-brand-500/15 hover:bg-brand-500/25 border border-brand-500/30 text-brand-200"
+                    className="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/15 border border-white/15 text-white"
                     title="Cycle Surface FX applied to Remix drafts"
                   >
                     FX: {remixFacetControls?.surfaceFX ?? 'flat'}
                   </button>
                 </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {[
-                  { label: 'Darker', cmd: 'Make the background deeper obsidian dark mode' },
-                  { label: 'Liquid Chrome', cmd: 'Apply liquid chrome surface FX to the headline' },
-                  { label: '9:16 Vertical', cmd: 'Resize and recompose for 9:16 vertical story' },
-                ].map((pill) => (
-                  <button
-                    key={pill.label}
-                    type="button"
-                    onClick={() => useStore.getState().submitUnifiedPrompt(pill.cmd)}
-                    className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-brand-500/20 border border-white/10 text-micro font-medium text-gray-300 hover:text-white whitespace-nowrap shrink-0"
-                  >
-                    {pill.label}
-                  </button>
-                ))}
               </div>
 
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -1282,16 +1498,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       setInput(`Remix this layout structure with fresh copy: ${res.promptSpec.visualHierarchy}`);
                     }
                   }}
-                  className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-micro font-semibold text-gray-300 hover:text-white transition-colors whitespace-nowrap"
-                  title="Analyze active artboard structure into an editable remix brief"
+                  className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-micro font-medium text-zinc-300 hover:text-white transition-colors whitespace-nowrap"
                 >
                   Analyze Layout
                 </button>
                 <button
                   type="button"
                   onClick={() => useStore.getState().remixActiveCanvasWithBrandKit?.()}
-                  className="px-2 py-1 rounded-lg bg-brand-500/15 hover:bg-brand-500/30 border border-brand-500/30 text-micro font-semibold text-brand-200 hover:text-white transition-colors whitespace-nowrap"
-                  title="Restyle active canvas into 3 editable Brand Kit variants"
+                  className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-micro font-medium text-zinc-200 hover:text-white transition-colors whitespace-nowrap"
                 >
                   Brand Remix (3x)
                 </button>
@@ -1299,14 +1513,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                   type="button"
                   aria-label="Multiply Campaign"
                   onClick={() => useStore.getState().multiplyActiveArtboardCampaign?.()}
-                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-micro font-semibold text-emerald-200 hover:text-white transition-colors whitespace-nowrap"
-                  title="Multiply hero artboard into IG 3-Slide Carousel, 9:16 Reel, YouTube Thumbnail & A4 Flyer"
+                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-micro font-medium text-white transition-colors whitespace-nowrap"
+                  title="Multiply hero artboard into IG Carousel, 9:16 Reel, YouTube Thumbnail & A4 Flyer"
                 >
                   <span>Multiply Campaign</span>
                   <span
                     data-testid="credit-cost-badge"
                     aria-hidden="true"
-                    className="px-1 py-0.5 rounded bg-black/30 text-micro font-mono text-emerald-100"
+                    className="px-1 py-0.5 rounded bg-black/40 text-micro font-mono text-zinc-200"
                   >
                     {formatCreditCost(AI_CREDIT_COSTS.multiplyCampaign)}
                   </span>
@@ -1314,8 +1528,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 <button
                   type="button"
                   onClick={() => runBrandGuardrailA2UIAudit?.()}
-                  className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-micro font-semibold text-amber-200 hover:text-white transition-colors whitespace-nowrap"
-                  title="Run interactive Brand Guardrails and 300 DPI Print Preflight check"
+                  className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-micro font-medium text-zinc-300 hover:text-white transition-colors whitespace-nowrap"
                 >
                   Brand Preflight
                 </button>
@@ -1323,75 +1536,91 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </div>
           )}
 
-          <div className="flex items-center justify-between mt-1 pt-2 border-t border-white/5 px-2 pb-1 gap-2">
-            <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center justify-between mt-1 pt-2 border-t border-white/5 px-1.5 pb-1 gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setShowStudioTools((prev) => !prev)}
                 aria-expanded={showStudioTools}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-micro font-semibold transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-micro font-medium transition-colors whitespace-nowrap ${
                   showStudioTools
-                    ? 'bg-brand-500/20 border-brand-400/50 text-white'
-                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-300 hover:text-white'
+                    ? 'bg-white/15 border-white/30 text-white'
+                    : 'bg-white/[0.04] hover:bg-white/10 border-white/10 text-zinc-300 hover:text-white'
                 }`}
               >
                 <AgentIcons.Sliders className="w-3 h-3" />
-                <span>Studio Tools</span>
-                {showStudioTools ? (
-                  <AgentIcons.ChevronUp className="w-2.5 h-2.5 opacity-75" />
-                ) : (
-                  <AgentIcons.ChevronDown className="w-2.5 h-2.5 opacity-75" />
-                )}
+                <span>Tools</span>
               </button>
-              <span className="text-micro text-gray-500 truncate hidden sm:inline">Enter to send</span>
+
+              {brandKits.length > 0 && (
+                <button
+                  type="button"
+                  onClick={cycleBrandKit}
+                  data-testid="agent-brand-kit-pill"
+                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-micro font-medium transition-colors max-w-[130px] ${
+                    useBrandInPrompts && activeBrandKit
+                      ? 'bg-white/12 border-white/25 text-white'
+                      : 'bg-white/[0.04] hover:bg-white/10 border-white/10 text-zinc-400 hover:text-white'
+                  }`}
+                  title="Cycle or toggle active Brand Kit for AI prompts"
+                >
+                  {useBrandInPrompts && activeBrandKit?.colors?.length > 0 && (
+                    <span className="flex items-center -space-x-1 shrink-0">
+                      {activeBrandKit.colors.slice(0, 2).map((hex: string, i: number) => (
+                        <span
+                          key={i}
+                          className="w-2.5 h-2.5 rounded-full border border-black/40"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </span>
+                  )}
+                  <span className="truncate">
+                    {useBrandInPrompts && activeBrandKit ? activeBrandKit.name : 'Brand: Off'}
+                  </span>
+                </button>
+              )}
             </div>
+
             <div className="flex items-center gap-1.5 shrink-0">
-              {agentStatus !== 'idle' &&
-                agentStatus !== 'done' &&
-                agentStatus !== 'error' &&
-                agentStatus !== 'clarifying' && (
-                  <button
-                    type="button"
-                    onClick={() => useStore.getState().cancelAgenticWorkflow()}
-                    aria-label="Cancel active AI generation"
-                    className="px-3 py-1.5 bg-red-500/20 hover:bg-red-500/35 border border-red-500/40 rounded-full text-red-200 hover:text-white font-bold text-micro transition-all"
-                  >
-                    Stop
-                  </button>
-                )}
+              {isBusyGenerating && (
+                <button
+                  type="button"
+                  onClick={() => useStore.getState().cancelAgenticWorkflow()}
+                  aria-label="Cancel active AI generation"
+                  className="px-2.5 py-1.5 bg-red-500/20 hover:bg-red-500/35 border border-red-500/40 rounded-full text-red-200 hover:text-white font-semibold text-micro transition-all"
+                >
+                  Stop
+                </button>
+              )}
               <button
+                type="button"
                 onClick={handleStartWorkflow}
-                disabled={
-                  !input.trim() ||
-                  (agentStatus !== 'idle' &&
-                    agentStatus !== 'done' &&
-                    agentStatus !== 'error' &&
-                    agentStatus !== 'clarifying')
-                }
+                disabled={!input.trim() || isBusyGenerating}
                 aria-label={
                   agentStatus === 'clarifying'
                     ? 'Answer the agent'
-                    : isCanvasEditPreview(input)
+                    : isCanvasEdit
                       ? 'Apply AI Canvas Edit'
                       : 'Start AI Design Workflow'
                 }
                 title={
                   typeof credits === 'number' &&
                   agentStatus !== 'clarifying' &&
-                  credits < getGenerationCreditCost({ isCopilotEdit: isCanvasEditPreview(input) })
+                  credits < getGenerationCreditCost({ isCopilotEdit: isCanvasEdit })
                     ? 'Low AI credit balance — click to view options or upgrade'
                     : undefined
                 }
-                className="px-4 py-1.5 bg-brand-500 hover:bg-brand-400 rounded-full flex items-center justify-center text-white shadow-[0_0_15px_rgba(168,85,247,0.4)] hover:shadow-[0_0_20px_rgba(168,85,247,0.6)] font-bold text-micro gap-1.5 transition-all disabled:opacity-30 disabled:grayscale"
+                className="px-3.5 py-1.5 bg-[#FAFAFA] hover:bg-white rounded-full flex items-center justify-center text-[#0A0A0C] font-semibold text-micro gap-1.5 transition-all disabled:opacity-30"
               >
-                <span>{agentStatus === 'clarifying' ? 'Reply' : isCanvasEditPreview(input) ? 'Apply' : 'Send'}</span>
+                <span>{agentStatus === 'clarifying' ? 'Reply' : isCanvasEdit ? 'Apply' : 'Send'}</span>
                 {agentStatus !== 'clarifying' && (
                   <span
                     data-testid="credit-cost-badge"
                     aria-hidden="true"
-                    className="px-1.5 py-0.5 rounded-full bg-black/25 border border-white/15 text-micro font-mono text-white/90"
+                    className="px-1.5 py-0.5 rounded-full bg-black/10 text-micro font-mono text-[#0A0A0C]/80"
                   >
-                    {formatCreditCost(getGenerationCreditCost({ isCopilotEdit: isCanvasEditPreview(input) }))}
+                    {formatCreditCost(getGenerationCreditCost({ isCopilotEdit: isCanvasEdit }))}
                   </span>
                 )}
                 <AgentIcons.Sparkles className="w-3 h-3" />

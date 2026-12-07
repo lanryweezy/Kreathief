@@ -102,10 +102,39 @@ export const retryWithBackoff = async <T>(
  * Useful for handling raw LLM outputs which may occasionally be malformed.
  */
 export const safeParseJSON = <T>(text: string, fallback: T): T => {
+  if (!text || typeof text !== 'string') {
+    return fallback;
+  }
+  const trimmed = text.trim();
+  const stripped = trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
   try {
-    return JSON.parse(text) as T;
-  } catch (error) {
-    logError(error, { action: 'parse JSON output', text: text.substring(0, 100) });
+    return JSON.parse(stripped) as T;
+  } catch {
+    // Attempt extracting the outermost JSON object or array if prose surrounded it
+    const firstObj = stripped.indexOf('{');
+    const firstArr = stripped.indexOf('[');
+    let start = -1;
+    let end = -1;
+    if (firstArr !== -1 && (firstObj === -1 || firstArr < firstObj)) {
+      start = firstArr;
+      end = stripped.lastIndexOf(']');
+    } else if (firstObj !== -1) {
+      start = firstObj;
+      end = stripped.lastIndexOf('}');
+    }
+    if (start !== -1 && end > start) {
+      try {
+        return JSON.parse(stripped.slice(start, end + 1)) as T;
+      } catch (innerErr) {
+        logError(innerErr, { action: 'parse JSON output', text: stripped.substring(0, 100) });
+        return fallback;
+      }
+    }
+    logError(new Error('Invalid JSON payload'), { action: 'parse JSON output', text: stripped.substring(0, 100) });
     return fallback;
   }
 };

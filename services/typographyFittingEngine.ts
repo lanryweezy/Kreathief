@@ -459,9 +459,21 @@ export function fitAndMeasureTypographyLayers(
     tl.x = Math.max(padX, Math.min(tl.x, W - tl.width - padX));
     tl.y = Math.max(padX, Math.min(tl.y, H - tl.height - padX));
 
-    // Keep CTA text vertically and horizontally aligned with its parent button shape if present
+    // Keep CTA text vertically and horizontally aligned with its nearest button shape
     if (isCtaText && ctaShapes.length > 0) {
-      const btn = ctaShapes[0];
+      const tlCx = (tl.x || 0) + (tl.width || 0) / 2;
+      const tlCy = (tl.y || 0) + (tl.height || 0) / 2;
+      let btn = ctaShapes[0];
+      let bestDist = Infinity;
+      for (const candidate of ctaShapes) {
+        const cCx = (candidate.x || 0) + (candidate.width || 0) / 2;
+        const cCy = (candidate.y || 0) + (candidate.height || 0) / 2;
+        const dist = Math.hypot(cCx - tlCx, cCy - tlCy);
+        if (dist < bestDist) {
+          bestDist = dist;
+          btn = candidate;
+        }
+      }
       btn.width = Math.max(btn.width || 180, measured.maxLineWidth + 48);
       btn.x = Math.max(padX, Math.min(btn.x, W - btn.width - padX));
       tl.x = btn.x;

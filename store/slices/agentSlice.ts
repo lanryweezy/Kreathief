@@ -12,7 +12,8 @@ import type {
 import { auditGeometry } from '../../utils/geometryJudge';
 import { Layer, NavTab } from '../../types';
 import { v4 as uuidv4 } from 'uuid';
-import { placeDesignNonDestructively } from '../../utils/canvasPlacement';
+import { cloneLayersWithFreshIds, placeDesignNonDestructively } from '../../utils/canvasPlacement';
+import { computeFitRectViewport } from '../../utils/viewportZoom';
 import { analyticsService } from '../../services/analyticsService';
 import { unitEconomicsTelemetry } from '../../services/unitEconomicsTelemetry';
 import {
@@ -55,6 +56,8 @@ export interface AgentSlice {
   agentAnswers: Partial<Record<ClarificationKey, string>>;
   targetArtboardId: string | null;
   activeAbortController: AbortController | null;
+  conceptArtboardMap: Record<string, string>;
+  activeConceptCompareIds: string[];
 
   runAgenticWorkflow: (intent: string) => Promise<void>;
   cancelAgenticWorkflow: () => void;
@@ -65,6 +68,14 @@ export interface AgentSlice {
   proceedWithAssumptions: () => Promise<void>;
   dismissClarification: () => void;
   applyAgentVariant: (variantId: string) => void;
+  materializeConceptVariantsOnCanvas: (
+    variants: AgentVariant[],
+    options?: { fitViewport?: boolean; recordUndo?: boolean }
+  ) => void;
+  keepConceptDirection: (artboardIdOrVariantId: string) => void;
+  keepAllConceptDirections: () => void;
+  focusConceptArtboard: (artboardId: string) => void;
+  fitAllConceptArtboards: (viewportSize?: { width: number; height: number }) => void;
   branchAgentVariantDirection: (variantId: string) => Promise<void>;
   resetAgentState: () => void;
   addThinkingEvent: (agent: string, message: string) => void;
@@ -81,6 +92,8 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
   agentAnswers: {},
   targetArtboardId: null,
   activeAbortController: null,
+  conceptArtboardMap: {},
+  activeConceptCompareIds: [],
 
   cancelAgenticWorkflow: () => {
     const controller = get().activeAbortController;
@@ -134,7 +147,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
     return {
       hasExistingDesign,
       canvasSize: activeBoardSize,
-      hasBrandKit: Boolean(state.useBrandInPrompts && state.activeBrandKitId),
+      hasBrandKit: Boolean(state.activeBrandKitId && state.useBrandInPrompts !== false),
       brandName: activeKit?.name,
       brandPalette: activeKit?.colors,
       hasStyleReference: Boolean(state.styleReference),
@@ -165,15 +178,20 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       if (!intent.startsWith('Design brief') && intent !== get().agentIntent) {
         set({ agentAnswers: {} });
       }
+      const existingVariants = get().agentVariants || [];
+      const preserveSpeculative =
+        existingVariants.length === 1 && String(existingVariants[0]?.id || '').startsWith('spec_');
       set({
         agentStatus: 'creative',
         agentIntent: intent,
         agentError: null,
-        agentVariants: [],
+        agentVariants: preserveSpeculative ? existingVariants : [],
         thinkingLog: [],
         agentClarification: null,
         targetArtboardId: lockedTargetArtboardId,
         activeAbortController: abortController,
+        conceptArtboardMap: {},
+        activeConceptCompareIds: [],
       });
 
       const existingBoard = get().artboards.find((a: any) => a.id === lockedTargetArtboardId);
@@ -354,7 +372,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         canvasSize,
         // Agent designs are layered compositions — any raster feeding them must
         // stay typography-free so editable text layers never compete with baked-in text.
-        assetMode: false,
+        assetMode: true,
       });
 
       // Phase 0: Research & Strategy (always runs — provides the creative brief for Phase 1)
@@ -425,15 +443,24 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         plan: userPlan,
         strategy,
         variationSeed: createVariationSeed(),
+        signal: abortController.signal,
         onStreamingVariant: (streamed) => {
           const lockedStreamed = lockVariantProduct(streamed);
           set((s: any) => {
-            const existing = (s.agentVariants || []) as AgentVariant[];
+            const existing = ((s.agentVariants || []) as AgentVariant[]).filter(
+              (v) => !String(v.id || '').startsWith('spec_')
+            );
             const idx = existing.findIndex((v) => v.id === lockedStreamed.id);
             const next =
               idx >= 0 ? existing.map((v, i) => (i === idx ? lockedStreamed : v)) : [...existing, lockedStreamed];
             return { agentVariants: next };
           });
+          if (!String(lockedStreamed.id || '').startsWith('spec_') && (lockedStreamed.layers?.length || 0) > 0) {
+            get().materializeConceptVariantsOnCanvas([lockedStreamed], {
+              fitViewport: true,
+              recordUndo: false,
+            });
+          }
         },
         onProgress: (stage, message) => {
           if (stage === 'assets') {
@@ -463,10 +490,22 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       unitEconomicsTelemetry.markFirstPreviewReady(trackingProjectId);
       set({ agentVariants: draftedVariants });
 
-      // Free users: skip critic + performance for speed/cost
-      // Pro/Enterprise: full pipeline
+      // Stage all generated directions side-by-side onto live artboards on the infinite canvas
       if (draftedVariants.length > 0) {
-        (get() as any).deductCredit?.(1);
+        get().materializeConceptVariantsOnCanvas(draftedVariants, {
+          fitViewport: true,
+          recordUndo: true,
+        });
+        if (draftedVariants.length > 1) {
+          get().addThinkingEvent(
+            'Canvas Director',
+            `Placed ${draftedVariants.length} editable directions side by side on the canvas. Click any direction to refine or pick your favorite.`
+          );
+        }
+      }
+
+      // Server endpoints (/api/openrouter, /api/fal) meter credits atomically and sync via headers.
+      if (draftedVariants.length > 0) {
         void (get() as any).syncCreditsFromServer?.();
       }
       if (userPlan === 'free') {
@@ -738,8 +777,277 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
     set({ agentStatus: 'idle', agentClarification: null });
   },
 
+  materializeConceptVariantsOnCanvas: (variants, options = {}) => {
+    const validVariants = (variants || []).filter(
+      (v) => v && !String(v.id || '').startsWith('spec_') && Array.isArray(v.layers) && v.layers.length > 0
+    );
+    if (validVariants.length === 0) {
+      return;
+    }
+
+    const state = get() as any;
+    const fallbackSize = state.canvasSize || { width: 1080, height: 1080 };
+    if (options.recordUndo && typeof state.beginBatch === 'function') {
+      state.beginBatch();
+    }
+
+    let nextArtboards: any[] = [...(state.artboards || [])];
+    const nextMap: Record<string, string> = { ...(state.conceptArtboardMap || {}) };
+    const nextCompareIds: string[] = [...(state.activeConceptCompareIds || [])];
+    let preferredActiveId: string = state.targetArtboardId || state.activeArtboardId || nextArtboards[0]?.id || '';
+
+    const normalizeAndLintLayers = (rawLayers: Layer[], width: number, height: number, bg?: string) => {
+      const cloned = cloneLayersWithFreshIds(rawLayers);
+      const normalized = cloned.map((l: any, idx: number) => {
+        if (
+          l.type === 'image' &&
+          (idx === 0 || /background|backdrop|hero bg/i.test(l.name || '')) &&
+          l.width >= width * 0.85 &&
+          l.height < height * 0.95
+        ) {
+          return { ...l, x: 0, y: 0, width, height };
+        }
+        return l;
+      });
+      const qaBoard: any = {
+        id: 'qa_temp',
+        name: 'QA',
+        x: 0,
+        y: 0,
+        width,
+        height,
+        layers: normalized,
+        ...(bg ? { backgroundColor: bg } : {}),
+      };
+      const qaReport = lintCanvasMutations(qaBoard);
+      if (qaReport.autoFixes.length === 0) {
+        return normalized;
+      }
+      const fixMap = new Map<string, Partial<Layer>>();
+      qaReport.autoFixes.forEach((f) => {
+        fixMap.set(f.layerId, { ...(fixMap.get(f.layerId) || {}), ...f.patch });
+      });
+      return normalized.map((l: Layer) => {
+        const patch = fixMap.get(l.id);
+        return patch ? ({ ...l, ...patch } as Layer) : l;
+      });
+    };
+
+    validVariants.forEach((variant, idx) => {
+      const width = variant.width || fallbackSize.width || 1080;
+      const height = variant.height || fallbackSize.height || 1080;
+      const variantBg = (variant as any).backgroundColor;
+      const shortTitle = (variant.themeIdea || `Direction ${idx + 1}`).split(' — ')[0].slice(0, 40).trim();
+      const boardName = `Direction ${idx + 1}: ${shortTitle}`;
+      const healedLayers = normalizeAndLintLayers(variant.layers, width, height, variantBg);
+
+      const existingBoardId = nextMap[variant.id];
+      const existingBoardIdx = existingBoardId ? nextArtboards.findIndex((a: any) => a.id === existingBoardId) : -1;
+
+      if (existingBoardIdx !== -1) {
+        const currentBoard = nextArtboards[existingBoardIdx];
+        nextArtboards[existingBoardIdx] = {
+          ...currentBoard,
+          name: boardName,
+          width,
+          height,
+          layers: healedLayers,
+          ...(variantBg ? { backgroundColor: variantBg } : {}),
+        };
+        if (!nextCompareIds.includes(currentBoard.id)) {
+          nextCompareIds.push(currentBoard.id);
+        }
+      } else {
+        const placement = placeDesignNonDestructively(
+          nextArtboards,
+          preferredActiveId,
+          {
+            name: boardName,
+            layers: healedLayers,
+            width,
+            height,
+            ...(variantBg ? { backgroundColor: variantBg } : {}),
+          },
+          { width, height }
+        );
+        // Ensure placed artboard adopts the concept name even when filling an empty board
+        const placedIdx = placement.artboards.findIndex((a) => a.id === placement.activeArtboardId);
+        if (placedIdx !== -1) {
+          placement.artboards[placedIdx] = {
+            ...placement.artboards[placedIdx],
+            name: boardName,
+            ...(variantBg ? { backgroundColor: variantBg } : {}),
+          };
+        }
+        nextArtboards = placement.artboards;
+        nextMap[variant.id] = placement.activeArtboardId;
+        if (!nextCompareIds.includes(placement.activeArtboardId)) {
+          nextCompareIds.push(placement.activeArtboardId);
+        }
+        preferredActiveId = placement.activeArtboardId;
+      }
+    });
+
+    const firstConceptId = nextCompareIds[0] || preferredActiveId;
+    const firstBoard = nextArtboards.find((a) => a.id === firstConceptId);
+
+    set({
+      artboards: nextArtboards,
+      activeArtboardId: firstConceptId,
+      selectedLayerIds: [],
+      conceptArtboardMap: nextMap,
+      activeConceptCompareIds: nextCompareIds.length > 1 ? nextCompareIds : [],
+      ...(firstBoard?.backgroundColor ? { canvasBackgroundColor: firstBoard.backgroundColor } : {}),
+      ...(firstBoard
+        ? {
+            canvasSize: {
+              ...(state.canvasSize || { name: 'Custom' }),
+              width: firstBoard.width,
+              height: firstBoard.height,
+            },
+          }
+        : {}),
+    } as any);
+
+    if (options.recordUndo && typeof state.endBatch === 'function') {
+      state.endBatch();
+    }
+
+    if (options.fitViewport && typeof window !== 'undefined') {
+      get().fitAllConceptArtboards();
+    }
+  },
+
+  fitAllConceptArtboards: (viewportSize) => {
+    const state = get() as any;
+    const compareIds: string[] = state.activeConceptCompareIds || [];
+    const targets =
+      compareIds.length > 0
+        ? (state.artboards || []).filter((a: any) => compareIds.includes(a.id))
+        : (state.artboards || []).filter((a: any) => a.id === state.activeArtboardId);
+    if (targets.length === 0) {
+      return;
+    }
+
+    const minX = Math.min(...targets.map((a: any) => Number(a.x) || 0));
+    const minY = Math.min(...targets.map((a: any) => Number(a.y) || 0));
+    const maxX = Math.max(...targets.map((a: any) => (Number(a.x) || 0) + (Number(a.width) || 1080)));
+    const maxY = Math.max(...targets.map((a: any) => (Number(a.y) || 0) + (Number(a.height) || 1080)));
+
+    const vw =
+      viewportSize?.width ||
+      (typeof window !== 'undefined' ? Math.max(480, window.innerWidth - (state.showAIOverlay ? 460 : 80)) : 1200);
+    const vh = viewportSize?.height || (typeof window !== 'undefined' ? Math.max(420, window.innerHeight - 140) : 800);
+
+    const { zoom, pan } = computeFitRectViewport(
+      { x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) },
+      vw,
+      vh,
+      84,
+      128,
+      0.08,
+      1
+    );
+    state.setZoom?.(zoom);
+    state.setPanOffset?.(pan);
+  },
+
+  focusConceptArtboard: (artboardId: string) => {
+    const state = get() as any;
+    const target = (state.artboards || []).find((a: any) => a.id === artboardId);
+    if (!target) {
+      return;
+    }
+    set({
+      activeArtboardId: target.id,
+      selectedLayerIds: [],
+      ...(target.backgroundColor ? { canvasBackgroundColor: target.backgroundColor } : {}),
+      canvasSize: {
+        ...(state.canvasSize || { name: 'Custom' }),
+        width: target.width,
+        height: target.height,
+      },
+    } as any);
+
+    if (typeof window !== 'undefined') {
+      const vw = Math.max(480, window.innerWidth - (state.showAIOverlay ? 460 : 80));
+      const vh = Math.max(420, window.innerHeight - 140);
+      const { zoom, pan } = computeFitRectViewport(
+        {
+          x: Number(target.x) || 0,
+          y: Number(target.y) || 0,
+          width: target.width || 1080,
+          height: target.height || 1080,
+        },
+        vw,
+        vh,
+        96,
+        136,
+        0.1,
+        1
+      );
+      state.setZoom?.(zoom);
+      state.setPanOffset?.(pan);
+    }
+  },
+
+  keepConceptDirection: (artboardIdOrVariantId: string) => {
+    const state = get() as any;
+    const mappedBoardId = state.conceptArtboardMap?.[artboardIdOrVariantId] || artboardIdOrVariantId;
+    const compareIds: string[] = state.activeConceptCompareIds || [];
+    const chosen = (state.artboards || []).find((a: any) => a.id === mappedBoardId);
+    if (!chosen) {
+      return;
+    }
+
+    if (typeof state.beginBatch === 'function') {
+      state.beginBatch();
+    }
+
+    const dropSet = new Set(compareIds.filter((id) => id !== chosen.id));
+    const remaining = (state.artboards || []).filter((a: any) => !dropSet.has(a.id));
+
+    set({
+      artboards: remaining,
+      activeArtboardId: chosen.id,
+      selectedLayerIds: [],
+      conceptArtboardMap: {},
+      activeConceptCompareIds: [],
+      ...(chosen.backgroundColor ? { canvasBackgroundColor: chosen.backgroundColor } : {}),
+    } as any);
+
+    if (typeof state.endBatch === 'function') {
+      state.endBatch();
+    }
+    get().focusConceptArtboard(chosen.id);
+    state.addToast?.(`Kept "${chosen.name || 'Selected Direction'}" on canvas.`, 'success');
+  },
+
+  keepAllConceptDirections: () => {
+    const state = get() as any;
+    const count = (state.activeConceptCompareIds || []).length;
+    set({
+      conceptArtboardMap: {},
+      activeConceptCompareIds: [],
+    });
+    state.addToast?.(
+      count > 1 ? `Kept all ${count} concept artboards in your workspace.` : 'Kept all artboards.',
+      'success'
+    );
+  },
+
   applyAgentVariant: (variantId: string) => {
     const state = get();
+    const mappedBoardId = state.conceptArtboardMap?.[variantId];
+    if (mappedBoardId && state.artboards.some((a: any) => a.id === mappedBoardId)) {
+      if ((state.activeConceptCompareIds || []).length > 1) {
+        get().keepConceptDirection(variantId);
+      } else {
+        get().focusConceptArtboard(mappedBoardId);
+      }
+      return;
+    }
+
     const variant = state.agentVariants.find((v: AgentVariant) => v.id === variantId);
     const preferredBoardId = state.targetArtboardId || state.activeArtboardId;
     if (!variant || !preferredBoardId) {
@@ -943,6 +1251,8 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       agentBrief: null,
       agentClarification: null,
       agentAnswers: {},
+      conceptArtboardMap: {},
+      activeConceptCompareIds: [],
     });
   },
 });

@@ -1,14 +1,17 @@
 import { StateCreator } from 'zustand';
 import {
   AIAssistantState,
+  AgentToolStep,
   DesignCritique,
   DesignSuggestion,
   ChatMessage,
   DesignContext,
   SpatialPin,
+  TurnCheckpoint,
 } from '../../types';
 import type { DesignCritiqueResult } from '../../services/designCritiqueEngine';
 import { analyticsService } from '../../services/analyticsService';
+import { getAIErrorMessage } from '../../utils/errorMessages';
 import { log } from '../../utils/log';
 import { v4 as uuidv4 } from 'uuid';
 import type { StoreState } from '../useStore';
@@ -29,6 +32,8 @@ export interface AIAssistantSlice extends AIAssistantState {
   analyzeCurrentDesign: () => Promise<void>;
   sendMessage: (message: string, overridePin?: SpatialPin | null) => Promise<void>;
   clearConversation: () => void;
+  restoreTurnCheckpoint: (messageId: string) => boolean;
+  previewTurnCheckpoint: (messageId: string | null) => void;
 
   // Enhanced critique
   enhancedCritique: DesignCritiqueResult | null;
@@ -52,6 +57,8 @@ const initialState: AIAssistantState = {
   isAnalyzing: false,
   streamingResponseText: '',
   streamingStepStatus: null,
+  streamingToolSteps: [],
+  previewingCheckpointMessageId: null,
   currentCritique: undefined,
   enhancedCritique: null,
   conversationHistory: [],
@@ -63,391 +70,502 @@ const initialState: AIAssistantState = {
   spatialPin: null,
 };
 
-export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistantSlice> = (set, get) => ({
-  ...initialState,
+export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistantSlice> = (set, get) => {
+  let liveBeforePreviewSnapshot: TurnCheckpoint | null = null;
 
-  // Basic UI actions
-  toggleAssistant: () => {
-    const current = get().isActive;
-    set({ isActive: !current });
+  return {
+    ...initialState,
 
-    // If opening for the first time and there's a design, analyze it
-    if (!current && get().artboards?.length > 0) {
-      setTimeout(() => {
-        get().analyzeCurrentDesign();
-      }, 500);
-    }
-  },
+    // Basic UI actions
+    toggleAssistant: () => {
+      const current = get().isActive;
+      set({ isActive: !current });
 
-  minimizeAssistant: () => {
-    set({ isMinimized: !get().isMinimized });
-  },
+      // If opening for the first time and there's a design, analyze it
+      if (!current && get().artboards?.length > 0) {
+        setTimeout(() => {
+          get().analyzeCurrentDesign();
+        }, 500);
+      }
+    },
 
-  moveAssistant: (x: number, y: number) => {
-    set({ position: { x, y } });
-  },
+    minimizeAssistant: () => {
+      set({ isMinimized: !get().isMinimized });
+    },
 
-  setAutoSuggest: (enabled: boolean) => {
-    set({ autoSuggest: enabled });
-  },
+    moveAssistant: (x: number, y: number) => {
+      set({ position: { x, y } });
+    },
 
-  setSpatialPinMode: (enabled: boolean) => {
-    set({ isSpatialPinMode: enabled });
-  },
+    setAutoSuggest: (enabled: boolean) => {
+      set({ autoSuggest: enabled });
+    },
 
-  setSpatialPin: (pin: SpatialPin | null) => {
-    set({ spatialPin: pin });
-  },
+    setSpatialPinMode: (enabled: boolean) => {
+      set({ isSpatialPinMode: enabled });
+    },
 
-  clearSpatialPin: () => {
-    set({ spatialPin: null, isSpatialPinMode: false });
-  },
+    setSpatialPin: (pin: SpatialPin | null) => {
+      set({ spatialPin: pin });
+    },
 
-  // Analysis functions
-  analyzeCurrentDesign: async () => {
-    const state = get();
-    const activeArtboard = state.artboards?.find((a: any) => a.id === state.activeArtboardId);
+    clearSpatialPin: () => {
+      set({ spatialPin: null, isSpatialPinMode: false });
+    },
 
-    if (!activeArtboard) {
-      log.warn('[AI Assistant] No active artboard to analyze');
-      return;
-    }
+    // Analysis functions
+    analyzeCurrentDesign: async () => {
+      const state = get();
+      const activeArtboard = state.artboards?.find((a: any) => a.id === state.activeArtboardId);
 
-    set({ isAnalyzing: true });
-
-    try {
-      const context: DesignContext = {
-        canvasSize: state.canvasSize || { width: 1080, height: 1080, name: 'Square' },
-        layerCount: activeArtboard.layers.length,
-        hasText: activeArtboard.layers.some((l: any) => l.type === 'text'),
-        hasImages: activeArtboard.layers.some((l: any) => l.type === 'image'),
-        colorPalette: (state as any).documentColors || [],
-        fontFamilies: [
-          ...new Set(
-            activeArtboard.layers
-              .filter((l: any) => l.type === 'text')
-              .map((l: any) => l.fontFamily as string)
-              .filter(Boolean)
-          ),
-        ] as string[],
-        brandKit: state.brandKits?.find((bk: any) => bk.id === state.activeBrandKitId),
-        purpose: state.projectTitle?.toLowerCase().includes('social') ? 'social_post' : undefined,
-      };
-
-      const aiService = await import('../../services/aiService');
-      const critique = await aiService.analyzeDesign(activeArtboard, context, context.brandKit);
-
-      set({
-        currentCritique: critique,
-        lastAnalysis: Date.now(),
-        isAnalyzing: false,
-      });
-
-      // Add analysis result to conversation
-      const analysisMessage: ChatMessage = {
-        id: uuidv4(),
-        role: 'assistant',
-        content: `I've analyzed your design! Overall score: ${critique.overallScore}/100. ${
-          critique.suggestions.length > 0
-            ? `I found ${critique.suggestions.length} suggestions for improvement.`
-            : 'Looking great!'
-        }`,
-        timestamp: Date.now(),
-      };
-
-      get().addMessage(analysisMessage);
-    } catch (error) {
-      log.error('[AI Assistant] Analysis failed', error);
-      set({ isAnalyzing: false });
-
-      const errorMessage: ChatMessage = {
-        id: uuidv4(),
-        role: 'assistant',
-        content: 'Sorry, I had trouble analyzing your design. Please try again.',
-        timestamp: Date.now(),
-      };
-
-      get().addMessage(errorMessage);
-    }
-  },
-
-  enhancedCritique: null,
-
-  analyzeDesignEnhanced: async () => {
-    const state = get();
-    const activeArtboard = state.artboards?.find((a: any) => a.id === state.activeArtboardId);
-
-    if (!activeArtboard) {
-      log.warn('[AI Assistant] No active artboard to analyze');
-      return null;
-    }
-
-    set({ isAnalyzing: true });
-
-    try {
-      const context: DesignContext = {
-        canvasSize: state.canvasSize || { width: 1080, height: 1080, name: 'Square' },
-        layerCount: activeArtboard.layers.length,
-        hasText: activeArtboard.layers.some((l: any) => l.type === 'text'),
-        hasImages: activeArtboard.layers.some((l: any) => l.type === 'image'),
-        colorPalette: (state as any).documentColors || [],
-        fontFamilies: [
-          ...new Set(
-            activeArtboard.layers
-              .filter((l: any) => l.type === 'text')
-              .map((l: any) => l.fontFamily as string)
-              .filter(Boolean)
-          ),
-        ] as string[],
-        brandKit: state.brandKits?.find((bk: any) => bk.id === state.activeBrandKitId),
-        purpose: state.projectTitle?.toLowerCase().includes('social') ? 'social_post' : undefined,
-      };
-
-      const { critiqueDesign } = await import('../../services/designCritiqueEngine');
-      const result = await critiqueDesign(activeArtboard, context, context.brandKit);
-
-      set({
-        enhancedCritique: result,
-        isAnalyzing: false,
-        lastAnalysis: Date.now(),
-      });
-
-      const analysisMessage: ChatMessage = {
-        id: uuidv4(),
-        role: 'assistant',
-        content: `Design Critique: ${result.letterGrade} (${result.overallScore}/100)\n\n${result.summary}\n\nQuick wins:\n${result.quickWins.map((w) => `• ${w}`).join('\n')}`,
-        timestamp: Date.now(),
-      };
-
-      get().addMessage(analysisMessage);
-      return result;
-    } catch (error) {
-      log.error('[AI Assistant] Enhanced analysis failed', error);
-      set({ isAnalyzing: false });
-      return null;
-    }
-  },
-
-  sendMessage: async (message: string, overridePin?: SpatialPin | null) => {
-    const state = get();
-
-    analyticsService.track('agent_chat', { message_length: message.length });
-
-    // Add user message
-    const userMessage: ChatMessage = {
-      id: uuidv4(),
-      role: 'user',
-      content: message,
-      timestamp: Date.now(),
-    };
-
-    set((state: any) => ({
-      conversation: [...(state.conversation || []), userMessage],
-      conversationHistory: [...(state.conversationHistory || []), userMessage],
-      isAnalyzing: true,
-      streamingResponseText: '',
-      streamingStepStatus: 'Reading active canvas layers...',
-      lastAnalysisTimestamp: Date.now(),
-    }));
-
-    try {
-      // Capture pre-turn canvas state cleanly; ONLY push to Undo history if Copilot actually mutates canvas layers
-      const { agenticCopilot } = await import('../../services/agenticCopilot');
-      const targetPin = overridePin !== undefined ? overridePin : state.spatialPin;
-
-      const preSnapshot = {
-        artboards: JSON.parse(JSON.stringify(get().artboards || [])),
-        activeArtboardId: get().activeArtboardId,
-        canvasBackgroundColor: get().canvasBackgroundColor,
-        canvasFilters: get().canvasFilters ? { ...get().canvasFilters } : (undefined as any),
-        canvasSize: get().canvasSize ? { ...get().canvasSize } : undefined,
-        selectedLayerIds: [...(get().selectedLayerIds || [])],
-      };
-
-      if (typeof state.beginBatch === 'function') {
-        state.beginBatch();
+      if (!activeArtboard) {
+        log.warn('[AI Assistant] No active artboard to analyze');
+        return;
       }
 
-      const aiResult = await agenticCopilot.processCommandDetailed(message, targetPin, {
-        onStatus: (step) => set({ streamingStepStatus: step }),
-        onPartialResponse: (partialText) => set({ streamingResponseText: partialText }),
-      });
+      set({ isAnalyzing: true });
 
-      // Discard batch depth without polluting Undo stack when zero mutations occurred
-      set({ __batchDepth: Math.max(0, (get().__batchDepth || 1) - 1), __hasPendingBatchChange: false });
+      try {
+        const context: DesignContext = {
+          canvasSize: state.canvasSize || { width: 1080, height: 1080, name: 'Square' },
+          layerCount: activeArtboard.layers.length,
+          hasText: activeArtboard.layers.some((l: any) => l.type === 'text'),
+          hasImages: activeArtboard.layers.some((l: any) => l.type === 'image'),
+          colorPalette: (state as any).documentColors || [],
+          fontFamilies: [
+            ...new Set(
+              activeArtboard.layers
+                .filter((l: any) => l.type === 'text')
+                .map((l: any) => l.fontFamily as string)
+                .filter(Boolean)
+            ),
+          ] as string[],
+          brandKit: state.brandKits?.find((bk: any) => bk.id === state.activeBrandKitId),
+          purpose: state.projectTitle?.toLowerCase().includes('social') ? 'social_post' : undefined,
+        };
 
-      if (aiResult.didMutate) {
-        set((s: any) => ({
-          past: [
-            ...(s.past || []).slice(-49),
-            { timestamp: Date.now(), type: 'snapshot' as const, state: preSnapshot },
-          ],
-          future: [],
-          __lastStateSnapshot: preSnapshot,
-          hasUnsavedChanges: true,
-        }));
-      }
+        const aiService = await import('../../services/aiService');
+        const critique = await aiService.analyzeDesign(activeArtboard, context, context.brandKit);
 
-      if ((aiResult as any).error) {
-        set({ agentError: (aiResult as any).error } as any);
-      }
-
-      const aiMessage: ChatMessage = {
-        id: uuidv4(),
-        role: 'assistant',
-        content: aiResult.response,
-        timestamp: Date.now(),
-        didMutate: aiResult.didMutate,
-        needsClarification: aiResult.needsClarification,
-        selectionMode: aiResult.selectionMode,
-        quickReplies: aiResult.quickReplies,
-      };
-
-      set((state: any) => ({
-        conversation: [...(state.conversation || []), aiMessage],
-        conversationHistory: [...(state.conversationHistory || []), aiMessage],
-        isAnalyzing: false,
-        streamingResponseText: '',
-        streamingStepStatus: null,
-      }));
-    } catch (error: any) {
-      log.error('[aiAssistantSlice] Error in Agentic Copilot:', error);
-      set({ __batchDepth: Math.max(0, (get().__batchDepth || 1) - 1), __hasPendingBatchChange: false });
-      const errMsg = error?.message || 'Copilot request failed';
-      const errMessage: ChatMessage = {
-        id: uuidv4(),
-        role: 'assistant',
-        content: `I could not complete that request (${errMsg}). Try a direct command like changing font, color, or position.`,
-        timestamp: Date.now(),
-        didMutate: false,
-        needsClarification: true,
-      };
-      set((state: any) => ({
-        conversation: [...(state.conversation || []), errMessage],
-        conversationHistory: [...(state.conversationHistory || []), errMessage],
-        isAnalyzing: false,
-        streamingResponseText: '',
-        streamingStepStatus: null,
-        agentError: errMsg,
-      }));
-    }
-  },
-
-  clearConversation: () => {
-    set({
-      conversationHistory: [],
-      currentCritique: undefined,
-    });
-  },
-
-  // Suggestion management
-  dismissSuggestion: (suggestionId: string) => {
-    const critique = get().currentCritique;
-    if (!critique) {
-      return;
-    }
-
-    const updatedSuggestions = critique.suggestions.filter((s: any) => s.id !== suggestionId);
-
-    set({
-      currentCritique: {
-        ...critique,
-        suggestions: updatedSuggestions,
-      },
-    });
-  },
-
-  applySuggestion: async (suggestionId: string) => {
-    const critique = get().currentCritique;
-    if (!critique) {
-      return;
-    }
-
-    const suggestion = critique.suggestions.find((s: any) => s.id === suggestionId);
-    if (!suggestion?.autoFix) {
-      return;
-    }
-
-    try {
-      suggestion.autoFix();
-      get().dismissSuggestion(suggestionId);
-    } catch (error) {
-      log.error('[AI Assistant] Auto-fix failed', error);
-    }
-  },
-
-  // Real-time analysis
-  triggerRealtimeAnalysis: async (changeType?: string, layerId?: string) => {
-    const state = get();
-
-    if (!state.autoSuggest || !state.isActive) {
-      return;
-    }
-
-    // Throttle analysis - don't analyze more than once every 2 seconds
-    if (Date.now() - state.lastAnalysis < 2000) {
-      return;
-    }
-
-    const activeArtboard = state.artboards?.find((a: any) => a.id === state.activeArtboardId);
-    if (!activeArtboard) {
-      return;
-    }
-
-    try {
-      const context: DesignContext = {
-        canvasSize: state.canvasSize || { width: 1080, height: 1080, name: 'Square' },
-        layerCount: activeArtboard.layers.length,
-        hasText: activeArtboard.layers.some((l: any) => l.type === 'text'),
-        hasImages: activeArtboard.layers.some((l: any) => l.type === 'image'),
-        colorPalette: (state as any).documentColors || [],
-        fontFamilies: [
-          ...new Set(
-            activeArtboard.layers
-              .filter((l: any) => l.type === 'text')
-              .map((l: any) => l.fontFamily as string)
-              .filter(Boolean)
-          ),
-        ] as string[],
-      };
-
-      const aiService = await import('../../services/aiService');
-      const suggestions = await aiService.getRealtimeSuggestions(activeArtboard, context, {
-        type: changeType || 'unknown',
-        layerId,
-      });
-
-      if (suggestions.length > 0) {
-        const currentCritique = state.currentCritique;
         set({
-          currentCritique: {
-            overallScore: currentCritique?.overallScore || 75,
-            suggestions: suggestions,
-            strengths: currentCritique?.strengths || [],
-            areas_for_improvement: currentCritique?.areas_for_improvement || [],
-            timestamp: Date.now(),
-          },
+          currentCritique: critique,
+          lastAnalysis: Date.now(),
+          isAnalyzing: false,
+        });
+
+        // Add analysis result to conversation
+        const analysisMessage: ChatMessage = {
+          id: uuidv4(),
+          role: 'assistant',
+          content: `I've analyzed your design! Overall score: ${critique.overallScore}/100. ${
+            critique.suggestions.length > 0
+              ? `I found ${critique.suggestions.length} suggestions for improvement.`
+              : 'Looking great!'
+          }`,
+          timestamp: Date.now(),
+        };
+
+        get().addMessage(analysisMessage);
+      } catch (error) {
+        log.error('[AI Assistant] Analysis failed', error);
+        set({ isAnalyzing: false });
+
+        const errorMessage: ChatMessage = {
+          id: uuidv4(),
+          role: 'assistant',
+          content: 'Sorry, I had trouble analyzing your design. Please try again.',
+          timestamp: Date.now(),
+        };
+
+        get().addMessage(errorMessage);
+      }
+    },
+
+    enhancedCritique: null,
+
+    analyzeDesignEnhanced: async () => {
+      const state = get();
+      const activeArtboard = state.artboards?.find((a: any) => a.id === state.activeArtboardId);
+
+      if (!activeArtboard) {
+        log.warn('[AI Assistant] No active artboard to analyze');
+        return null;
+      }
+
+      set({ isAnalyzing: true });
+
+      try {
+        const context: DesignContext = {
+          canvasSize: state.canvasSize || { width: 1080, height: 1080, name: 'Square' },
+          layerCount: activeArtboard.layers.length,
+          hasText: activeArtboard.layers.some((l: any) => l.type === 'text'),
+          hasImages: activeArtboard.layers.some((l: any) => l.type === 'image'),
+          colorPalette: (state as any).documentColors || [],
+          fontFamilies: [
+            ...new Set(
+              activeArtboard.layers
+                .filter((l: any) => l.type === 'text')
+                .map((l: any) => l.fontFamily as string)
+                .filter(Boolean)
+            ),
+          ] as string[],
+          brandKit: state.brandKits?.find((bk: any) => bk.id === state.activeBrandKitId),
+          purpose: state.projectTitle?.toLowerCase().includes('social') ? 'social_post' : undefined,
+        };
+
+        const { critiqueDesign } = await import('../../services/designCritiqueEngine');
+        const result = await critiqueDesign(activeArtboard, context, context.brandKit);
+
+        set({
+          enhancedCritique: result,
+          isAnalyzing: false,
           lastAnalysis: Date.now(),
         });
+
+        const analysisMessage: ChatMessage = {
+          id: uuidv4(),
+          role: 'assistant',
+          content: `Design Critique: ${result.letterGrade} (${result.overallScore}/100)\n\n${result.summary}\n\nQuick wins:\n${result.quickWins.map((w) => `• ${w}`).join('\n')}`,
+          timestamp: Date.now(),
+        };
+
+        get().addMessage(analysisMessage);
+        return result;
+      } catch (error) {
+        log.error('[AI Assistant] Enhanced analysis failed', error);
+        set({ isAnalyzing: false });
+        return null;
       }
-    } catch (error) {
-      log.error('[AI Assistant] Real-time analysis failed', error);
-    }
-  },
+    },
 
-  // Internal state management
-  setAnalyzing: (analyzing: boolean) => {
-    set({ isAnalyzing: analyzing });
-  },
+    sendMessage: async (message: string, overridePin?: SpatialPin | null) => {
+      const state = get();
 
-  setCritique: (critique: DesignCritique | undefined) => {
-    set({ currentCritique: critique });
-  },
+      analyticsService.track('agent_chat', { message_length: message.length });
 
-  addMessage: (message: ChatMessage) => {
-    const history = get().conversationHistory;
-    set({
-      conversationHistory: [...history, message],
-    });
-  },
-});
+      // Add user message
+      const userMessage: ChatMessage = {
+        id: uuidv4(),
+        role: 'user',
+        content: message,
+        timestamp: Date.now(),
+      };
+
+      set((state: any) => ({
+        conversation: [...(state.conversation || []), userMessage],
+        conversationHistory: [...(state.conversationHistory || []), userMessage],
+        isAnalyzing: true,
+        streamingResponseText: '',
+        streamingStepStatus: 'Reading active canvas layers...',
+        streamingToolSteps: [],
+        lastAnalysisTimestamp: Date.now(),
+      }));
+
+      try {
+        // Capture pre-turn canvas state cleanly; ONLY push to Undo history if Copilot actually mutates canvas layers
+        const { agenticCopilot } = await import('../../services/agenticCopilot');
+        const targetPin = overridePin !== undefined ? overridePin : state.spatialPin;
+
+        const preSnapshot: TurnCheckpoint = {
+          artboards: JSON.parse(JSON.stringify(get().artboards || [])),
+          activeArtboardId: get().activeArtboardId,
+          canvasBackgroundColor: get().canvasBackgroundColor,
+          canvasFilters: get().canvasFilters ? { ...get().canvasFilters } : (undefined as any),
+          canvasSize: get().canvasSize ? { ...get().canvasSize } : undefined,
+          selectedLayerIds: [...(get().selectedLayerIds || [])],
+        };
+
+        if (typeof state.beginBatch === 'function') {
+          state.beginBatch();
+        }
+
+        const aiResult = await agenticCopilot.processCommandDetailed(message, targetPin, {
+          onStatus: (step) => set({ streamingStepStatus: step }),
+          onPartialResponse: (partialText) => set({ streamingResponseText: partialText }),
+          onToolStep: (step: AgentToolStep) =>
+            set((s: any) => {
+              const current: AgentToolStep[] = s.streamingToolSteps || [];
+              const idx = current.findIndex((item) => item.id === step.id);
+              const next = idx >= 0 ? current.map((item, i) => (i === idx ? step : item)) : [...current, step];
+              return { streamingToolSteps: next };
+            }),
+        });
+
+        // Discard batch depth without polluting Undo stack when zero mutations occurred
+        set({ __batchDepth: Math.max(0, (get().__batchDepth || 1) - 1), __hasPendingBatchChange: false });
+
+        if (aiResult.didMutate) {
+          set((s: any) => ({
+            past: [
+              ...(s.past || []).slice(-49),
+              { timestamp: Date.now(), type: 'snapshot' as const, state: preSnapshot as any },
+            ],
+            future: [],
+            __lastStateSnapshot: preSnapshot as any,
+            hasUnsavedChanges: true,
+          }));
+        }
+
+        if ((aiResult as any).error) {
+          set({ agentError: (aiResult as any).error } as any);
+        }
+
+        const aiMessage: ChatMessage = {
+          id: uuidv4(),
+          role: 'assistant',
+          content: aiResult.response,
+          timestamp: Date.now(),
+          didMutate: aiResult.didMutate,
+          needsClarification: aiResult.needsClarification,
+          selectionMode: aiResult.selectionMode,
+          quickReplies: aiResult.quickReplies,
+          toolSteps: aiResult.toolSteps,
+          touchedLayerIds: aiResult.touchedLayerIds,
+          turnCheckpoint: aiResult.didMutate ? preSnapshot : undefined,
+        };
+
+        set((state: any) => ({
+          conversation: [...(state.conversation || []), aiMessage],
+          conversationHistory: [...(state.conversationHistory || []), aiMessage],
+          isAnalyzing: false,
+          streamingResponseText: '',
+          streamingStepStatus: null,
+          streamingToolSteps: [],
+        }));
+      } catch (error: any) {
+        log.error('[aiAssistantSlice] Error in Agentic Copilot:', error);
+        set({ __batchDepth: Math.max(0, (get().__batchDepth || 1) - 1), __hasPendingBatchChange: false });
+        const errMsg = getAIErrorMessage(error);
+        const errMessage: ChatMessage = {
+          id: uuidv4(),
+          role: 'assistant',
+          content: errMsg,
+          timestamp: Date.now(),
+          didMutate: false,
+          needsClarification: false,
+        };
+        set((state: any) => ({
+          conversation: [...(state.conversation || []), errMessage],
+          conversationHistory: [...(state.conversationHistory || []), errMessage],
+          isAnalyzing: false,
+          streamingResponseText: '',
+          streamingStepStatus: null,
+          streamingToolSteps: [],
+          agentError: errMsg,
+        }));
+      }
+    },
+
+    restoreTurnCheckpoint: (messageId: string) => {
+      const state = get() as any;
+      const msg: ChatMessage | undefined = (state.conversationHistory || []).find(
+        (m: ChatMessage) => m.id === messageId
+      );
+      if (!msg?.turnCheckpoint) {
+        return false;
+      }
+
+      const currentSnapshot: TurnCheckpoint = {
+        artboards: JSON.parse(JSON.stringify(state.artboards || [])),
+        activeArtboardId: state.activeArtboardId,
+        canvasBackgroundColor: state.canvasBackgroundColor,
+        canvasFilters: state.canvasFilters ? { ...state.canvasFilters } : undefined,
+        canvasSize: state.canvasSize ? { ...state.canvasSize } : undefined,
+        selectedLayerIds: [...(state.selectedLayerIds || [])],
+      };
+
+      const cp = msg.turnCheckpoint;
+      liveBeforePreviewSnapshot = null;
+
+      set((s: any) => ({
+        artboards: JSON.parse(JSON.stringify(cp.artboards || [])),
+        activeArtboardId: cp.activeArtboardId,
+        canvasBackgroundColor: cp.canvasBackgroundColor,
+        ...(cp.canvasFilters ? { canvasFilters: { ...cp.canvasFilters } } : {}),
+        ...(cp.canvasSize ? { canvasSize: { ...cp.canvasSize } } : {}),
+        selectedLayerIds: [...(cp.selectedLayerIds || [])],
+        previewingCheckpointMessageId: null,
+        past: [
+          ...(s.past || []).slice(-49),
+          { timestamp: Date.now(), type: 'snapshot' as const, state: currentSnapshot },
+        ],
+        future: [],
+        hasUnsavedChanges: true,
+      }));
+      state.addToast?.('Reverted canvas to before this turn.', 'info');
+      return true;
+    },
+
+    previewTurnCheckpoint: (messageId: string | null) => {
+      const state = get() as any;
+      if (!messageId) {
+        if (liveBeforePreviewSnapshot) {
+          const restore = liveBeforePreviewSnapshot;
+          liveBeforePreviewSnapshot = null;
+          set({
+            artboards: restore.artboards,
+            activeArtboardId: restore.activeArtboardId,
+            canvasBackgroundColor: restore.canvasBackgroundColor,
+            ...(restore.canvasFilters ? { canvasFilters: restore.canvasFilters } : {}),
+            ...(restore.canvasSize ? { canvasSize: restore.canvasSize } : {}),
+            selectedLayerIds: restore.selectedLayerIds,
+            previewingCheckpointMessageId: null,
+          } as any);
+        } else {
+          set({ previewingCheckpointMessageId: null });
+        }
+        return;
+      }
+
+      const msg: ChatMessage | undefined = (state.conversationHistory || []).find(
+        (m: ChatMessage) => m.id === messageId
+      );
+      if (!msg?.turnCheckpoint) {
+        return;
+      }
+
+      if (!liveBeforePreviewSnapshot) {
+        liveBeforePreviewSnapshot = {
+          artboards: JSON.parse(JSON.stringify(state.artboards || [])),
+          activeArtboardId: state.activeArtboardId,
+          canvasBackgroundColor: state.canvasBackgroundColor,
+          canvasFilters: state.canvasFilters ? { ...state.canvasFilters } : undefined,
+          canvasSize: state.canvasSize ? { ...state.canvasSize } : undefined,
+          selectedLayerIds: [...(state.selectedLayerIds || [])],
+        };
+      }
+
+      const cp = msg.turnCheckpoint;
+      set({
+        artboards: JSON.parse(JSON.stringify(cp.artboards || [])),
+        activeArtboardId: cp.activeArtboardId,
+        canvasBackgroundColor: cp.canvasBackgroundColor,
+        ...(cp.canvasFilters ? { canvasFilters: { ...cp.canvasFilters } } : {}),
+        ...(cp.canvasSize ? { canvasSize: { ...cp.canvasSize } } : {}),
+        selectedLayerIds: [],
+        previewingCheckpointMessageId: messageId,
+      } as any);
+    },
+
+    clearConversation: () => {
+      liveBeforePreviewSnapshot = null;
+      set({
+        conversationHistory: [],
+        currentCritique: undefined,
+        streamingToolSteps: [],
+        previewingCheckpointMessageId: null,
+      });
+    },
+
+    // Suggestion management
+    dismissSuggestion: (suggestionId: string) => {
+      const critique = get().currentCritique;
+      if (!critique) {
+        return;
+      }
+
+      const updatedSuggestions = critique.suggestions.filter((s: any) => s.id !== suggestionId);
+
+      set({
+        currentCritique: {
+          ...critique,
+          suggestions: updatedSuggestions,
+        },
+      });
+    },
+
+    applySuggestion: async (suggestionId: string) => {
+      const critique = get().currentCritique;
+      if (!critique) {
+        return;
+      }
+
+      const suggestion = critique.suggestions.find((s: any) => s.id === suggestionId);
+      if (!suggestion?.autoFix) {
+        return;
+      }
+
+      try {
+        suggestion.autoFix();
+        get().dismissSuggestion(suggestionId);
+      } catch (error) {
+        log.error('[AI Assistant] Auto-fix failed', error);
+      }
+    },
+
+    // Real-time analysis
+    triggerRealtimeAnalysis: async (changeType?: string, layerId?: string) => {
+      const state = get();
+
+      if (!state.autoSuggest || !state.isActive) {
+        return;
+      }
+
+      // Throttle analysis - don't analyze more than once every 2 seconds
+      if (Date.now() - state.lastAnalysis < 2000) {
+        return;
+      }
+
+      const activeArtboard = state.artboards?.find((a: any) => a.id === state.activeArtboardId);
+      if (!activeArtboard) {
+        return;
+      }
+
+      try {
+        const context: DesignContext = {
+          canvasSize: state.canvasSize || { width: 1080, height: 1080, name: 'Square' },
+          layerCount: activeArtboard.layers.length,
+          hasText: activeArtboard.layers.some((l: any) => l.type === 'text'),
+          hasImages: activeArtboard.layers.some((l: any) => l.type === 'image'),
+          colorPalette: (state as any).documentColors || [],
+          fontFamilies: [
+            ...new Set(
+              activeArtboard.layers
+                .filter((l: any) => l.type === 'text')
+                .map((l: any) => l.fontFamily as string)
+                .filter(Boolean)
+            ),
+          ] as string[],
+        };
+
+        const aiService = await import('../../services/aiService');
+        const suggestions = await aiService.getRealtimeSuggestions(activeArtboard, context, {
+          type: changeType || 'unknown',
+          layerId,
+        });
+
+        if (suggestions.length > 0) {
+          const currentCritique = state.currentCritique;
+          set({
+            currentCritique: {
+              overallScore: currentCritique?.overallScore || 75,
+              suggestions: suggestions,
+              strengths: currentCritique?.strengths || [],
+              areas_for_improvement: currentCritique?.areas_for_improvement || [],
+              timestamp: Date.now(),
+            },
+            lastAnalysis: Date.now(),
+          });
+        }
+      } catch (error) {
+        log.error('[AI Assistant] Real-time analysis failed', error);
+      }
+    },
+
+    // Internal state management
+    setAnalyzing: (analyzing: boolean) => {
+      set({ isAnalyzing: analyzing });
+    },
+
+    setCritique: (critique: DesignCritique | undefined) => {
+      set({ currentCritique: critique });
+    },
+
+    addMessage: (message: ChatMessage) => {
+      const history = get().conversationHistory;
+      set({
+        conversationHistory: [...history, message],
+      });
+    },
+  };
+};

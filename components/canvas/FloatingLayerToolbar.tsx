@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { Layer } from '../../types';
@@ -14,9 +14,8 @@ interface FloatingLayerToolbarProps {
 
 /**
  * Non-intrusive floating contextual toolbar anchored directly above the active
- * selection. Smoothly fades out while dragging/resizing/rotating/panning so it
- * never lingers at stale bounds, batches opacity slider drags into a single Undo
- * step, and applies z-order actions cleanly across all selected layers.
+ * selection. Includes an inline Obsidian & Chalk AI Quick-Edit popover for
+ * instant layer-scoped agent instructions directly on the canvas.
  */
 export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.memo(
   ({ selectedLayerIds, selectedLayers, zoom, isInteracting = false, artboardOffset = { x: 0, y: 0 } }) => {
@@ -30,8 +29,14 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
     const beginBatch = useStore((s) => s.beginBatch);
     const endBatch = useStore((s) => s.endBatch);
     const setShowAIOverlay = useStore((s) => s.setShowAIOverlay);
+    const sendMessage = useStore((s) => s.sendMessage);
+    const isAnalyzing = useStore((s) => s.isAnalyzing);
+    const onRmBg = useStore((s) => s.onRmBg);
+    const onUpscale = useStore((s) => s.onUpscale);
 
     const [showOpacity, setShowOpacity] = useState(false);
+    const [showAIPopover, setShowAIPopover] = useState(false);
+    const [aiPrompt, setAiPrompt] = useState('');
     const isOpacityBatchOpenRef = useRef(false);
 
     const finishOpacityBatch = useCallback(() => {
@@ -48,13 +53,27 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
       }
     }, [beginBatch]);
 
-    // Close opacity popover & commit any in-flight slider batch if an interaction begins or selection clears
+    // Close popovers & commit any in-flight slider batch if an interaction begins
     useEffect(() => {
       if (isInteracting) {
         setShowOpacity(false);
+        setShowAIPopover(false);
         finishOpacityBatch();
       }
     }, [isInteracting, finishOpacityBatch]);
+
+    useEffect(() => {
+      if (!showAIPopover) {
+        return;
+      }
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          setShowAIPopover(false);
+        }
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }, [showAIPopover]);
 
     // Global safety net so releasing the mouse outside the slider always closes the Undo batch
     useEffect(() => {
@@ -106,7 +125,6 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
           moveLayers(selectedLayerIds, direction);
           return;
         }
-        // Fallback if moveLayers is unavailable in a mocked store
         beginBatch?.();
         const ordered = direction === 'forward' ? [...selectedLayerIds].reverse() : selectedLayerIds;
         for (const id of ordered) {
@@ -117,12 +135,66 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
       [selectedLayerIds, moveLayer, moveLayers, beginBatch, endBatch]
     );
 
+    const primary = selectedLayers[0];
+
+    const quickAiChips = useMemo(() => {
+      if (!primary) {
+        return [];
+      }
+      if (primary.type === 'text') {
+        return [
+          {
+            label: 'Punchier Copy',
+            action: () => void sendMessage('Rewrite this selected text to be punchier and higher impact'),
+          },
+          {
+            label: 'Fix Contrast',
+            action: () => void sendMessage('Audit and fix the contrast of this selected text against its backdrop'),
+          },
+          { label: 'Match Brand', action: () => void sendMessage('Apply brand kit to the canvas') },
+          { label: 'Larger + Bold', action: () => void sendMessage('Make text bigger and make it bold') },
+        ];
+      }
+      if (primary.type === 'image') {
+        return [
+          { label: 'Remove BG', action: () => void onRmBg(primary.id) },
+          { label: 'Upscale 2x', action: () => void onUpscale(primary.id) },
+          { label: 'Explode Layers', action: () => void sendMessage('Explode this image into editable layers') },
+          {
+            label: 'Pin Product',
+            action: () => {
+              (useStore.getState() as any).pinSelectedLayerAsProduct?.();
+            },
+          },
+        ];
+      }
+      return [
+        { label: 'Match Brand', action: () => void sendMessage('Apply brand kit to the canvas') },
+        { label: 'Center', action: () => void sendMessage('Center on canvas') },
+        { label: 'Soften Corners', action: () => void sendMessage('Round corners to 24px') },
+        { label: 'Add Shadow', action: () => void sendMessage('Add drop shadow to selected layer') },
+      ];
+    }, [primary, sendMessage, onRmBg, onUpscale]);
+
+    const handleQuickPromptSubmit = useCallback(
+      (e: React.FormEvent) => {
+        e.preventDefault();
+        const trimmed = aiPrompt.trim();
+        if (!trimmed || isAnalyzing) {
+          return;
+        }
+        setAiPrompt('');
+        setShowAIPopover(false);
+        void sendMessage(trimmed);
+      },
+      [aiPrompt, isAnalyzing, sendMessage]
+    );
+
     if (!selectedLayerIds || selectedLayerIds.length === 0 || selectedLayers.length === 0) {
       return null;
     }
 
     const bounds = GeometryOracle.getGroupBounds(selectedLayers);
-    const primary = selectedLayers[0];
     const isLocked = selectedLayers.every((l) => Boolean(l.locked));
     const currentOpacity = Math.round(((primary?.opacity ?? 1) as number) * 100);
     const safeZoom = Math.max(0.2, zoom || 1);
@@ -142,7 +214,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
         onPointerDown={stop}
         onMouseDown={stop}
         onClick={stop}
-        className={`absolute z-floating flex items-center gap-0.5 bg-surface-dark-2/95 backdrop-blur-md border border-hairline rounded-xl px-1.5 py-1 shadow-elevated transition-opacity duration-150 ${
+        className={`absolute z-floating flex items-center gap-0.5 bg-[#101013]/95 backdrop-blur-xl border border-white/15 rounded-xl px-1.5 py-1 shadow-[0_14px_40px_rgba(0,0,0,0.6)] transition-opacity duration-150 ${
           isInteracting ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
         }`}
         style={{
@@ -170,13 +242,16 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
             testId="flt-opacity"
             label="Layer opacity"
             active={showOpacity}
-            onClick={() => setShowOpacity((v) => !v)}
+            onClick={() => {
+              setShowAIPopover(false);
+              setShowOpacity((v) => !v);
+            }}
             icon={<Icons.Sliders className="w-3.5 h-3.5" />}
           />
           {showOpacity && !isInteracting && (
             <div
               data-testid="flt-opacity-popover"
-              className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-40 p-2.5 rounded-xl bg-surface-dark-2 border border-hairline shadow-elevated flex items-center gap-2"
+              className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-40 p-2.5 rounded-xl bg-[#101013] border border-white/15 shadow-[0_16px_44px_rgba(0,0,0,0.7)] flex items-center gap-2"
             >
               <input
                 type="range"
@@ -196,7 +271,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
                 }}
                 className="flex-1 accent-white"
               />
-              <span className="text-micro font-mono text-content-secondary w-8 text-right">{currentOpacity}%</span>
+              <span className="text-micro font-mono text-zinc-300 w-8 text-right">{currentOpacity}%</span>
             </div>
           )}
         </div>
@@ -213,17 +288,88 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
           icon={<Icons.ArrowDown className="w-3.5 h-3.5" />}
         />
         <div className="w-px h-4 bg-white/10 mx-0.5" />
-        <button
-          type="button"
-          data-testid="flt-ai-action"
-          onClick={() => setShowAIOverlay(true, 'assistant')}
-          aria-label="Open AI Action for selection"
-          title="AI Action"
-          className="px-2 py-1 rounded-lg bg-white/12 hover:bg-white/20 border border-white/20 text-[10px] font-bold text-white flex items-center gap-1 transition-colors"
-        >
-          <Icons.Sparkles className="w-3 h-3" />
-          <span>AI</span>
-        </button>
+        <div className="relative">
+          <button
+            type="button"
+            data-testid="flt-ai-action"
+            onClick={() => {
+              setShowOpacity(false);
+              setShowAIPopover((v) => !v);
+            }}
+            aria-label="Open AI quick actions for selection"
+            aria-expanded={showAIPopover}
+            title="AI Quick Edit"
+            className={`px-2 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1 transition-colors ${
+              showAIPopover
+                ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                : 'bg-white/12 hover:bg-white/20 border-white/20 text-white'
+            }`}
+          >
+            <Icons.Sparkles className="w-3 h-3" />
+            <span>AI</span>
+          </button>
+
+          {showAIPopover && !isInteracting && (
+            <div
+              data-testid="flt-ai-popover"
+              className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2.5 w-72 p-3 rounded-2xl bg-[#101013]/95 backdrop-blur-2xl border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.75)] space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-300 truncate">
+                  Edit{' '}
+                  {selectedLayers.length === 1 ? primary?.name || primary?.type : `${selectedLayers.length} layers`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAIPopover(false);
+                    setShowAIOverlay(true, 'assistant');
+                  }}
+                  className="text-[10px] font-medium text-zinc-400 hover:text-white transition-colors shrink-0"
+                >
+                  Full Agent
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                {quickAiChips.map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    disabled={isAnalyzing}
+                    onClick={() => {
+                      setShowAIPopover(false);
+                      chip.action();
+                    }}
+                    className="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[10px] font-medium text-zinc-200 hover:text-white transition-colors disabled:opacity-40"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+
+              <form onSubmit={handleQuickPromptSubmit} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder="Tell AI what to change..."
+                  disabled={isAnalyzing}
+                  autoFocus
+                  className="flex-1 min-w-0 bg-[#0A0A0C] border border-white/15 focus:border-white/40 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={isAnalyzing || !aiPrompt.trim()}
+                  aria-label="Run AI quick edit"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-semibold disabled:opacity-35 transition-colors shrink-0"
+                >
+                  Run
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
         <ToolbarBtn
           testId="flt-delete"
           label="Delete layer"
@@ -254,10 +400,10 @@ const ToolbarBtn: React.FC<{
     onClick={onClick}
     className={`p-1.5 rounded-lg transition-colors ${
       danger
-        ? 'text-gray-300 hover:text-red-300 hover:bg-red-500/15'
+        ? 'text-zinc-300 hover:text-red-300 hover:bg-red-500/15'
         : active
           ? 'bg-white/15 text-white'
-          : 'text-gray-300 hover:text-white hover:bg-white/10'
+          : 'text-zinc-300 hover:text-white hover:bg-white/10'
     }`}
   >
     {icon}

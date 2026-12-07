@@ -40,7 +40,9 @@ function loadImage(src: string, timeoutMs = 5000): Promise<HTMLImageElement | nu
 }
 
 function toCanvasGradient(ctx: CanvasRenderingContext2D, grad: Gradient, w: number, h: number): CanvasGradient | null {
-  if (!grad || !Array.isArray(grad.colors) || grad.colors.length === 0) return null;
+  if (!grad || !Array.isArray(grad.colors) || grad.colors.length === 0) {
+    return null;
+  }
   const norm = (p: number) => (p > 1 ? p / 100 : p);
   let canvasGrad: CanvasGradient;
   if (grad.type === 'radial') {
@@ -80,21 +82,31 @@ function traceShapePath(ctx: CanvasRenderingContext2D, type: string, w: number, 
   }
 }
 
-async function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer) {
+async function drawLayer(
+  ctx: CanvasRenderingContext2D,
+  layer: Layer,
+  preloadedImages?: Map<string, HTMLImageElement | null>
+) {
   const anyLayer = layer as any;
   const w = anyLayer.width || 0;
   const h = anyLayer.height || 0;
-  if (w <= 0 || h <= 0) return;
+  if (w <= 0 || h <= 0) {
+    return;
+  }
 
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, anyLayer.opacity ?? 1));
   const blend = BLENDABLE[anyLayer.blendMode as string];
-  if (blend) ctx.globalCompositeOperation = blend;
+  if (blend) {
+    ctx.globalCompositeOperation = blend;
+  }
 
   // Pivot transform: translate to center, rotate, draw from top-left origin.
   ctx.translate((anyLayer.x || 0) + w / 2, (anyLayer.y || 0) + h / 2);
   const rotation = (Number(anyLayer.rotation) || 0) * (Math.PI / 180);
-  if (rotation) ctx.rotate(rotation);
+  if (rotation) {
+    ctx.rotate(rotation);
+  }
   ctx.translate(-w / 2, -h / 2);
 
   if (layer.type === 'text') {
@@ -107,14 +119,28 @@ async function drawLayer(ctx: CanvasRenderingContext2D, layer: Layer) {
       ctx.fillText(String(textLayer.text || '').slice(0, 80), 0, 0);
     }
   } else if (layer.type === 'image') {
-    const img = await loadImage(anyLayer.src || '');
+    const src = anyLayer.src || '';
+    const img = preloadedImages && preloadedImages.has(src) ? preloadedImages.get(src) : await loadImage(src);
     if (img) {
       ctx.save();
       if (anyLayer.flipX || anyLayer.flipY) {
         ctx.translate(anyLayer.flipX ? w : 0, anyLayer.flipY ? h : 0);
         ctx.scale(anyLayer.flipX ? -1 : 1, anyLayer.flipY ? -1 : 1);
       }
-      ctx.drawImage(img, 0, 0, w, h);
+      // Preserve natural aspect ratio via cover-crop when non-cutout background proportions differ
+      const iw = img.naturalWidth || img.width || w;
+      const ih = img.naturalHeight || img.height || h;
+      const isCutout = anyLayer.aiProvenance?.role === 'hero-cutout';
+      if (!isCutout && iw > 0 && ih > 0 && Math.abs(iw / ih - w / h) > 0.08) {
+        const scaleRatio = Math.max(w / iw, h / ih);
+        const sw = w / scaleRatio;
+        const sh = h / scaleRatio;
+        const sx = Math.max(0, (iw - sw) / 2);
+        const sy = Math.max(0, (ih - sh) / 2);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+      } else {
+        ctx.drawImage(img, 0, 0, w, h);
+      }
       ctx.restore();
     } else {
       // Visible "asset missing" placeholder so the critic can flag it.
@@ -189,14 +215,116 @@ export async function renderLayersToDataUrl(
     .filter((l) => (l as any).visible !== false)
     .sort((a, b) => ((a as any).zIndex ?? 0) - ((b as any).zIndex ?? 0));
 
+  // Preload all unique image layer sources concurrently to avoid sequential decode waterfalls
+  const uniqueSrcs = Array.from(
+    new Set(
+      ordered
+        .filter((l) => l.type === 'image' && typeof (l as any).src === 'string' && (l as any).src.length > 0)
+        .map((l) => (l as any).src as string)
+    )
+  );
+  const preloadedImages = new Map<string, HTMLImageElement | null>();
+  if (uniqueSrcs.length > 0) {
+    const loaded = await Promise.all(uniqueSrcs.map((s) => loadImage(s, 4500)));
+    uniqueSrcs.forEach((s, i) => preloadedImages.set(s, loaded[i]));
+  }
+
   ctx.scale(scale, scale);
   for (const layer of ordered) {
     try {
-      await drawLayer(ctx, layer);
+      await drawLayer(ctx, layer, preloadedImages);
     } catch (_e) {
       /* one bad layer must not lose the whole snapshot */
     }
   }
 
   return canvas.toDataURL('image/jpeg', 0.82);
+}
+
+/**
+ * Pixel-true backdrop luminance sampler for text legibility verification.
+ * Renders all non-text layers to a compact offscreen canvas and computes mean WCAG
+ * relative luminance directly under each text layer's bounding box.
+ */
+export async function sampleBackdropLuminanceForTextBoxes(
+  layers: Layer[],
+  canvasWidth: number,
+  canvasHeight: number,
+  background?: string
+): Promise<Map<string, number>> {
+  const result = new Map<string, number>();
+  if (typeof document === 'undefined') {
+    return result;
+  }
+  const textLayers = layers.filter((l) => l.type === 'text' && (l as any).visible !== false);
+  if (textLayers.length === 0) {
+    return result;
+  }
+
+  const maxSide = 256;
+  const scale = Math.min(1, maxSide / Math.max(canvasWidth, canvasHeight, 1));
+  const outW = Math.max(1, Math.round(canvasWidth * scale));
+  const outH = Math.max(1, Math.round(canvasHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return result;
+  }
+
+  ctx.fillStyle = background || '#09090b';
+  ctx.fillRect(0, 0, outW, outH);
+
+  const nonText = layers
+    .filter((l) => l.type !== 'text' && (l as any).visible !== false)
+    .sort((a, b) => ((a as any).zIndex ?? 0) - ((b as any).zIndex ?? 0));
+
+  const uniqueSrcs = Array.from(
+    new Set(
+      nonText
+        .filter((l) => l.type === 'image' && typeof (l as any).src === 'string' && (l as any).src.length > 0)
+        .map((l) => (l as any).src as string)
+    )
+  );
+  const preloaded = new Map<string, HTMLImageElement | null>();
+  if (uniqueSrcs.length > 0) {
+    const imgs = await Promise.all(uniqueSrcs.map((s) => loadImage(s, 3000)));
+    uniqueSrcs.forEach((s, i) => preloaded.set(s, imgs[i]));
+  }
+
+  ctx.save();
+  ctx.scale(scale, scale);
+  for (const layer of nonText) {
+    try {
+      await drawLayer(ctx, layer, preloaded);
+    } catch (_e) {}
+  }
+  ctx.restore();
+
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+
+  for (const tl of textLayers) {
+    try {
+      const rx = Math.max(0, Math.min(outW - 1, Math.floor((tl.x || 0) * scale)));
+      const ry = Math.max(0, Math.min(outH - 1, Math.floor((tl.y || 0) * scale)));
+      const rw = Math.max(1, Math.min(outW - rx, Math.ceil((tl.width || 40) * scale)));
+      const rh = Math.max(1, Math.min(outH - ry, Math.ceil((tl.height || 24) * scale)));
+      const data = ctx.getImageData(rx, ry, rw, rh).data;
+      let lumSum = 0;
+      const count = data.length / 4;
+      for (let i = 0; i < data.length; i += 4) {
+        lumSum += 0.2126 * lin(data[i]) + 0.7152 * lin(data[i + 1]) + 0.0722 * lin(data[i + 2]);
+      }
+      if (count > 0) {
+        result.set(tl.id, lumSum / count);
+      }
+    } catch {
+      // Tainted canvas (CORS) — skip pixel sampling for this layer
+    }
+  }
+  return result;
 }

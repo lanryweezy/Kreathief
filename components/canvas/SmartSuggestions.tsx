@@ -161,10 +161,17 @@ export const SmartSuggestions: React.FC<SmartSuggestionsProps> = ({
         }
         break;
       }
-      case 'remove-bg':
-        setActiveTab(NavTab.MAGIC);
-        addToast?.('Opened AI Magic tools for background removal', 'info');
+      case 'remove-bg': {
+        const imgLayer = layers.find((l) => selectedIds.includes(l.id) && l.type === 'image');
+        if (imgLayer && typeof useStore.getState().onRmBg === 'function') {
+          void useStore.getState().onRmBg(imgLayer.id);
+          addToast?.('Removing background with AI...', 'info');
+        } else {
+          useStore.getState().setShowAIOverlay?.(true, 'assistant');
+          addToast?.('Opened Kreathief Agent for background removal', 'info');
+        }
         break;
+      }
       case 'match-colors':
         setActiveTab(NavTab.BRAND);
         addToast?.('Opened Brand Kit to match colors', 'info');

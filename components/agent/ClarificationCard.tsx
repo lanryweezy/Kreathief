@@ -38,7 +38,7 @@ const QuestionBlock: React.FC<{
           <button
             type="button"
             onClick={() => onClearAnswer(question.requirementKey)}
-            className="text-[9px] font-bold text-brand-300 hover:text-white shrink-0 px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10"
+            className="text-[9px] font-bold text-zinc-300 hover:text-white shrink-0 px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10"
           >
             Change
           </button>
@@ -63,7 +63,7 @@ const QuestionBlock: React.FC<{
             step={question.rangeConfig.step || 1}
             value={rangeVal}
             onChange={(e) => setRangeVal(Number(e.target.value))}
-            className="flex-1 accent-brand-500"
+            className="flex-1 accent-white"
           />
           <span className="text-[10px] font-bold text-white w-12 text-right">
             {rangeVal}
@@ -72,7 +72,7 @@ const QuestionBlock: React.FC<{
           <button
             type="button"
             onClick={() => onAnswer(question.requirementKey, `${rangeVal}${question.rangeConfig?.unit || ''}`)}
-            className="px-2 py-1 rounded bg-brand-600 text-[9px] font-bold text-white"
+            className="px-2 py-1 rounded bg-[#FAFAFA] hover:bg-white text-[9px] font-bold text-[#0A0A0C]"
           >
             Apply
           </button>
@@ -97,19 +97,19 @@ const QuestionBlock: React.FC<{
                 }}
                 className={`flex items-center gap-2 px-2.5 py-1.5 ${
                   checked
-                    ? 'bg-brand-500/25 border-brand-500/50 text-white'
-                    : 'bg-white/5 hover:bg-brand-500/25 border-white/10 text-gray-300'
-                } border hover:border-brand-500/40 rounded-lg text-[10px] font-bold hover:text-white transition-colors group text-left`}
+                    ? 'bg-white/15 border-white/40 text-white'
+                    : 'bg-white/5 hover:bg-white/12 border-white/10 text-zinc-300'
+                } border hover:border-white/30 rounded-lg text-[10px] font-bold hover:text-white transition-colors group text-left`}
               >
                 <span
                   className={`w-3.5 h-3.5 ${
                     isMultiChoice ? 'rounded-[4px]' : 'rounded-full'
-                  } border border-white/30 group-hover:border-brand-400 flex items-center justify-center shrink-0`}
+                  } border border-white/30 group-hover:border-white/60 flex items-center justify-center shrink-0`}
                 >
                   <span
                     className={`w-1.5 h-1.5 ${
                       isMultiChoice ? 'rounded-[2px]' : 'rounded-full'
-                    } bg-brand-400 ${checked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity`}
+                    } bg-white ${checked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity`}
                   />
                 </span>
                 {swatches && swatches.length > 0 && (
@@ -136,7 +136,7 @@ const QuestionBlock: React.FC<{
         <button
           type="button"
           onClick={() => onAnswer(question.requirementKey, selectedMulti.join(', '))}
-          className="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-[10px] font-bold"
+          className="px-2.5 py-1 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold"
         >
           Apply selections ({selectedMulti.length})
         </button>
@@ -152,8 +152,8 @@ const QuestionBlock: React.FC<{
                 setText('');
               }
             }}
-            placeholder={question.options.length ? 'Or type your own answer…' : 'Type the exact details…'}
-            className="flex-1 min-w-0 bg-black/30 border border-white/10 focus:border-brand-500/50 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-gray-600 focus:outline-none"
+            placeholder={question.options.length ? 'Or type your own answer...' : 'Type the exact details...'}
+            className="flex-1 min-w-0 bg-[#0A0A0C] border border-white/15 focus:border-white/40 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-600 focus:outline-none"
           />
           <button
             onClick={() => {
@@ -164,7 +164,7 @@ const QuestionBlock: React.FC<{
             }}
             disabled={!text.trim()}
             aria-label={`Answer: ${question.question}`}
-            className="px-2.5 py-1.5 bg-brand-600/30 hover:bg-brand-600 disabled:opacity-30 rounded-lg text-[10px] font-black text-brand-200 hover:text-white uppercase transition-colors"
+            className="px-2.5 py-1.5 bg-[#FAFAFA] hover:bg-white disabled:opacity-30 rounded-lg text-[10px] font-bold text-[#0A0A0C] uppercase transition-colors"
           >
             Send
           </button>
@@ -193,9 +193,9 @@ export const ClarificationCard: React.FC = () => {
   const hasBlocking = agentClarification.executionMode === 'require_clarification';
 
   return (
-    <div className="bg-surface-dark-2 border border-brand-500/25 rounded-2xl p-4 space-y-4 shadow-xl shadow-brand-900/20 animate-in fade-in slide-in-from-bottom-2 duration-300">
+    <div className="bg-[#101013] border border-white/15 rounded-2xl p-4 space-y-4 shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-300">
       <div className="flex items-start gap-3">
-        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-600 to-brand-400 flex items-center justify-center shrink-0 shadow-lg shadow-purple-500/20">
+        <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
           <AgentIcons.Sparkles className="w-4 h-4 text-white" />
         </div>
         <div className="min-w-0">

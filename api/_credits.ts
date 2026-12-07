@@ -16,8 +16,23 @@ export interface CreditRefundResult {
   remaining: number | null;
 }
 
-const CREDIT_TIMEOUT_MS = 2500;
+const CREDIT_TIMEOUT_MS = 4000;
 const DEFAULT_FREE_CREDITS = 50;
+
+/**
+ * Tiered AI credit cost by OpenRouter LLM model so heavy reasoning models are
+ * metered fairly while fast routing/editing models stay at 1 credit.
+ */
+export function getOpenRouterCreditCost(model?: string): number {
+  if (!model) {
+    return 1;
+  }
+  const lower = model.toLowerCase();
+  if (/opus|\/o3\b|gpt-6\.2/i.test(lower)) {
+    return 2;
+  }
+  return 1;
+}
 
 /**
  * Tiered AI credit cost by Fal endpoint so heavy multi-layer / video models are metered
@@ -28,11 +43,14 @@ export function getEndpointCreditCost(endpoint?: string): number {
     return 1;
   }
   const lower = endpoint.toLowerCase();
-  if (/kling|luma\/dream|minimax|wan|video/i.test(lower)) {
+  if (/kling|luma[-/]dream|minimax|wan|video/i.test(lower)) {
     return 5;
   }
   if (/qwen-image-layered|flux-pro|gpt-image-2|recraft\/v4|seedream\/v5/i.test(lower)) {
     return 3;
+  }
+  if (/flux-2-pro|flux-3-image|nano-banana-pro|ideogram\/v[34]|clarity-upscaler|creative-upscaler/i.test(lower)) {
+    return 2;
   }
   return 1;
 }
@@ -119,7 +137,8 @@ async function provisionFreeSubscriptionRow(
       errorMessage: err instanceof Error ? err.message : String(err),
     });
   }
-  return { allowed: true, remaining: initialRemaining, plan: 'free' };
+  const isProd = process.env.VERCEL_ENV === 'production';
+  return { allowed: !isProd, remaining: isProd ? 0 : initialRemaining, plan: 'free' };
 }
 
 export async function checkAndDeductCredits(userId: string | undefined, cost: number = 1): Promise<CreditCheckResult> {

@@ -302,7 +302,8 @@ export function analyzeRgbaPixelBuffer(
   bufHeight: number,
   canvasWidth: number,
   canvasHeight: number,
-  imageUrl: string = 'buffer://rgba'
+  imageUrl: string = 'buffer://rgba',
+  layerFrame?: { x: number; y: number; width: number; height: number }
 ): VisualAssetInspection {
   const luminanceGrid: number[][] = Array.from({ length: GRID_N }, () => Array(GRID_N).fill(0));
   const varianceGrid: number[][] = Array.from({ length: GRID_N }, () => Array(GRID_N).fill(0));
@@ -415,25 +416,31 @@ export function analyzeRgbaPixelBuffer(
     }
   }
 
+  const frameX = layerFrame ? layerFrame.x : 0;
+  const frameY = layerFrame ? layerFrame.y : 0;
+  const frameW = layerFrame && layerFrame.width > 0 ? layerFrame.width : canvasWidth;
+  const frameH = layerFrame && layerFrame.height > 0 ? layerFrame.height : canvasHeight;
+
   let subjectRect: Rect;
   if (maxR >= minR && maxC >= minC) {
     subjectRect = {
-      x: Math.round((minC / GRID_N) * canvasWidth),
-      y: Math.round((minR / GRID_N) * canvasHeight),
-      width: Math.round(((maxC - minC + 1) / GRID_N) * canvasWidth),
-      height: Math.round(((maxR - minR + 1) / GRID_N) * canvasHeight),
+      x: Math.round(frameX + (minC / GRID_N) * frameW),
+      y: Math.round(frameY + (minR / GRID_N) * frameH),
+      width: Math.round(((maxC - minC + 1) / GRID_N) * frameW),
+      height: Math.round(((maxR - minR + 1) / GRID_N) * frameH),
     };
   } else {
     // Fallback center subject assumption when uniform
     subjectRect = {
-      x: Math.round(canvasWidth * 0.25),
-      y: Math.round(canvasHeight * 0.2),
-      width: Math.round(canvasWidth * 0.5),
-      height: Math.round(canvasHeight * 0.6),
+      x: Math.round(frameX + frameW * 0.25),
+      y: Math.round(frameY + frameH * 0.2),
+      width: Math.round(frameW * 0.5),
+      height: Math.round(frameH * 0.6),
     };
   }
 
-  const coverageRatio = activeCells / (GRID_N * GRID_N);
+  const areaScale = (frameW * frameH) / Math.max(1, canvasWidth * canvasHeight);
+  const coverageRatio = (activeCells / (GRID_N * GRID_N)) * Math.min(1, areaScale);
   const subjectBounds = {
     ...subjectRect,
     centerX: Math.round(subjectRect.x + subjectRect.width / 2),
@@ -547,7 +554,12 @@ export async function inspectVisualAsset(
   imageUrl: string,
   canvasWidth: number,
   canvasHeight: number,
-  options: { hintPrompt?: string; isCutout?: boolean; timeoutMs?: number } = {}
+  options: {
+    hintPrompt?: string;
+    isCutout?: boolean;
+    timeoutMs?: number;
+    layerFrame?: { x: number; y: number; width: number; height: number };
+  } = {}
 ): Promise<VisualAssetInspection> {
   const isJsDom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
 
@@ -593,7 +605,17 @@ export async function inspectVisualAsset(
           }
           ctx.drawImage(img, 0, 0, SAMPLE_DIM, SAMPLE_DIM);
           const imageData = ctx.getImageData(0, 0, SAMPLE_DIM, SAMPLE_DIM);
-          finish(analyzeRgbaPixelBuffer(imageData.data, SAMPLE_DIM, SAMPLE_DIM, canvasWidth, canvasHeight, imageUrl));
+          finish(
+            analyzeRgbaPixelBuffer(
+              imageData.data,
+              SAMPLE_DIM,
+              SAMPLE_DIM,
+              canvasWidth,
+              canvasHeight,
+              imageUrl,
+              options.layerFrame
+            )
+          );
         } catch {
           finish(buildFallbackInspection(imageUrl, canvasWidth, canvasHeight, options.hintPrompt, options.isCutout));
         }

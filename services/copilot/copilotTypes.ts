@@ -1,8 +1,11 @@
-import type { ChatQuickReply } from '../../types';
+import type { AgentToolStep, ChatQuickReply } from '../../types';
+
+export type { AgentToolStep };
 
 export interface CopilotStreamCallbacks {
   onStatus?: (step: string) => void;
   onPartialResponse?: (text: string) => void;
+  onToolStep?: (step: AgentToolStep) => void;
 }
 
 export interface CopilotTurnResult {
@@ -11,6 +14,8 @@ export interface CopilotTurnResult {
   needsClarification?: boolean;
   selectionMode?: 'single' | 'multi';
   quickReplies?: ChatQuickReply[];
+  toolSteps?: AgentToolStep[];
+  touchedLayerIds?: string[];
   error?: string;
 }
 

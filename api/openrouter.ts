@@ -1,7 +1,7 @@
 import { noStoreHeaders } from '../utils/cacheHeaders.js';
 import { requireAuth } from './_auth.js';
 import { corsHeaders, getOrigin } from './_cors.js';
-import { checkAndDeductCredits, refundCredits } from './_credits.js';
+import { checkAndDeductCredits, getOpenRouterCreditCost, refundCredits } from './_credits.js';
 import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit.js';
 
 export const config = {
@@ -10,7 +10,69 @@ export const config = {
 };
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const MAX_REQUESTS_PER_WINDOW = 20;
+const MAX_REQUESTS_PER_WINDOW = 60;
+const ALLOWED_REASONING_EFFORTS = new Set(['minimal', 'low', 'medium']);
+
+function sanitizeReasoning(raw: unknown): { effort?: string; exclude?: boolean } | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  const obj = raw as Record<string, unknown>;
+  const out: { effort?: string; exclude?: boolean } = {};
+  if (typeof obj.effort === 'string' && ALLOWED_REASONING_EFFORTS.has(obj.effort)) {
+    out.effort = obj.effort;
+  }
+  if (typeof obj.exclude === 'boolean') {
+    out.exclude = obj.exclude;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function sanitizeTools(raw: unknown): any[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return undefined;
+  }
+  const clean: any[] = [];
+  for (const item of raw.slice(0, 40)) {
+    if (
+      item &&
+      typeof item === 'object' &&
+      item.type === 'function' &&
+      item.function &&
+      typeof item.function.name === 'string' &&
+      /^[a-zA-Z0-9_-]{1,64}$/.test(item.function.name)
+    ) {
+      clean.push({
+        type: 'function',
+        function: {
+          name: item.function.name,
+          description: typeof item.function.description === 'string' ? item.function.description.slice(0, 1000) : '',
+          parameters:
+            item.function.parameters && typeof item.function.parameters === 'object'
+              ? item.function.parameters
+              : { type: 'object', properties: {} },
+        },
+      });
+    }
+  }
+  return clean.length > 0 ? clean : undefined;
+}
+
+function sanitizeToolChoice(raw: unknown): unknown {
+  if (raw === 'auto' || raw === 'none' || raw === 'required') {
+    return raw;
+  }
+  if (
+    raw &&
+    typeof raw === 'object' &&
+    (raw as any).type === 'function' &&
+    typeof (raw as any).function?.name === 'string' &&
+    /^[a-zA-Z0-9_-]{1,64}$/.test((raw as any).function.name)
+  ) {
+    return { type: 'function', function: { name: (raw as any).function.name } };
+  }
+  return undefined;
+}
 
 function applyHeaders(res: any, headers: Record<string, string>) {
   for (const [k, v] of Object.entries(headers)) {
@@ -20,7 +82,7 @@ function applyHeaders(res: any, headers: Record<string, string>) {
 
 export default async function handler(req: any, res: any) {
   const origin = getOrigin(req);
-  applyHeaders(res, corsHeaders(origin, 'POST, OPTIONS', 'Content-Type, Authorization'));
+  applyHeaders(res, corsHeaders(origin, 'POST, OPTIONS', 'Content-Type, Authorization, X-Kreathief-Guest'));
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -53,12 +115,21 @@ export default async function handler(req: any, res: any) {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-    const { model, messages, max_tokens: rawMaxTokens = 4096, temperature, stream = false, reasoning } = body;
+    const {
+      model,
+      messages,
+      max_tokens: rawMaxTokens = 4096,
+      temperature,
+      stream = false,
+      reasoning,
+      tools,
+      tool_choice,
+    } = body;
     const max_tokens = Math.min(Math.max(1, Number(rawMaxTokens) || 4096), 8192);
 
-    if (!model || !messages) {
+    if (!model || !Array.isArray(messages) || messages.length === 0 || messages.length > 80) {
       applyHeaders(res, noStoreHeaders());
-      return res.status(400).json({ error: 'Missing required fields: model, messages' });
+      return res.status(400).json({ error: 'Missing or invalid required fields: model, messages' });
     }
 
     const ALLOWED_MODELS = [
@@ -102,7 +173,8 @@ export default async function handler(req: any, res: any) {
       return res.status(401).json({ error: 'OpenRouter API key not configured' });
     }
 
-    const creditCheck = await checkAndDeductCredits(authUser?.id, 1);
+    const creditCost = getOpenRouterCreditCost(model);
+    const creditCheck = await checkAndDeductCredits(authUser?.id, creditCost);
     if (!creditCheck.allowed) {
       applyHeaders(res, {
         'Access-Control-Expose-Headers': 'X-Credits-Remaining',
@@ -118,8 +190,10 @@ export default async function handler(req: any, res: any) {
     const isGemini3 = typeof model === 'string' && model.startsWith('google/gemini-3');
     const isGemini4 = typeof model === 'string' && model.startsWith('google/gemini-4');
     const resolvedReasoning =
-      reasoning ??
+      sanitizeReasoning(reasoning) ??
       (isGemini3 ? { effort: 'minimal', exclude: true } : isGemini4 ? { effort: 'low', exclude: true } : undefined);
+    const safeTools = sanitizeTools(tools);
+    const safeToolChoice = safeTools ? sanitizeToolChoice(tool_choice) : undefined;
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 55_000);
@@ -139,20 +213,23 @@ export default async function handler(req: any, res: any) {
           max_tokens,
           ...(stream ? { stream: true } : {}),
           ...(typeof temperature === 'number' && temperature >= 0 && temperature <= 2 && { temperature }),
-          ...(body.response_format && { response_format: body.response_format }),
+          ...(body.response_format &&
+            typeof body.response_format === 'object' && { response_format: body.response_format }),
           ...(resolvedReasoning && { reasoning: resolvedReasoning }),
+          ...(safeTools && { tools: safeTools }),
+          ...(safeToolChoice !== undefined && { tool_choice: safeToolChoice }),
         }),
         signal: controller.signal,
       });
     } catch (fetchErr) {
-      await refundCredits(authUser?.id, 1, 'openrouter_fetch_exception');
-      throw fetchErr;
-    } finally {
       clearTimeout(timeout);
+      await refundCredits(authUser?.id, creditCost, 'openrouter_fetch_exception');
+      throw fetchErr;
     }
 
     if (!response.ok) {
-      await refundCredits(authUser?.id, 1, `openrouter_http_${response.status}`);
+      clearTimeout(timeout);
+      await refundCredits(authUser?.id, creditCost, `openrouter_http_${response.status}`);
       const errorText = await response.text();
       console.error('[OpenRouter API] Error', { status: response.status, error: errorText });
       applyHeaders(res, noStoreHeaders());
@@ -169,20 +246,29 @@ export default async function handler(req: any, res: any) {
       });
       res.status(200);
       const reader = response.body.getReader();
+      let emittedBytes = 0;
       try {
         let chunk = await reader.read();
         while (!chunk.done) {
-          if (chunk.value) {
+          if (chunk.value && chunk.value.length > 0) {
+            emittedBytes += chunk.value.length;
             res.write(Buffer.from(chunk.value));
           }
           chunk = await reader.read();
         }
+      } catch (streamErr) {
+        if (emittedBytes === 0) {
+          await refundCredits(authUser?.id, creditCost, 'openrouter_stream_abort');
+        }
+        console.error('[OpenRouter API] Stream read failed', streamErr);
       } finally {
+        clearTimeout(timeout);
         res.end();
       }
       return;
     }
 
+    clearTimeout(timeout);
     const data = await response.json();
     applyHeaders(res, {
       'Access-Control-Expose-Headers': 'X-Credits-Remaining',

@@ -931,6 +931,26 @@ export interface GenerationContext {
   assetMode?: boolean;
 }
 
+export interface AgentToolStep {
+  id: string;
+  toolName: string;
+  label: string;
+  status: 'running' | 'success' | 'error';
+  summary?: string;
+  durationMs?: number;
+  touchedLayerIds?: string[];
+  timestamp: number;
+}
+
+export interface TurnCheckpoint {
+  artboards: Artboard[];
+  activeArtboardId: string;
+  canvasBackgroundColor: string;
+  canvasFilters?: CanvasFilters;
+  canvasSize?: CanvasSize;
+  selectedLayerIds: string[];
+}
+
 export interface ChatQuickReply {
   label: string;
   prompt: string;
@@ -946,6 +966,9 @@ export interface ChatMessage {
   selectionMode?: 'single' | 'multi';
   allowCustomInput?: boolean;
   quickReplies?: ChatQuickReply[];
+  toolSteps?: AgentToolStep[];
+  touchedLayerIds?: string[];
+  turnCheckpoint?: TurnCheckpoint;
   a2uiSurface?: import('./services/a2uiProtocol').A2UISurface;
 }
 
@@ -1072,6 +1095,8 @@ export interface AIAssistantState {
   isAnalyzing: boolean;
   streamingResponseText?: string;
   streamingStepStatus?: string | null;
+  streamingToolSteps?: AgentToolStep[];
+  previewingCheckpointMessageId?: string | null;
   currentCritique?: DesignCritique;
   enhancedCritique?: any; // DesignCritiqueResult from designCritiqueEngine
   conversationHistory: any[];

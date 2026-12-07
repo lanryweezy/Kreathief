@@ -3706,14 +3706,6 @@ export const processDesignBlueprint = async (
         generatedAssets.set(layer.id, imageUrl);
         options.onAssetGenerated?.(layer.id, imageUrl);
         log.info('[AssetGenerator] Progressive asset hydrated for layer:', layer.name);
-
-        // Progressively stream updated asset directly into the canvas store
-        if (typeof window !== 'undefined') {
-          try {
-            const { useStore } = await import('../store/useStore');
-            useStore.getState().updateLayer(layer.id, { src: imageUrl });
-          } catch (_e) {}
-        }
       }
     } catch (err) {
       log.warn(`[AssetGenerator] Failed to generate asset for layer: ${layer.name}`, { error: String(err) });
@@ -3754,6 +3746,12 @@ export const processDesignBlueprint = async (
         const inspection = await inspectVisualAsset(targetLayer.src, blueprint.canvas.width, blueprint.canvas.height, {
           hintPrompt: targetLayer.aiProvenance?.prompt || targetLayer.name,
           isCutout: targetLayer.aiProvenance?.role === 'hero-cutout',
+          layerFrame: {
+            x: targetLayer.x || 0,
+            y: targetLayer.y || 0,
+            width: targetLayer.width || blueprint.canvas.width,
+            height: targetLayer.height || blueprint.canvas.height,
+          },
         });
         const recomposed = recomposeLayersAroundAsset(
           canvasLayers,
@@ -3826,19 +3824,29 @@ export const processDesignBlueprint = async (
             color = pickHighContrastText(blueprint.canvas.background);
           }
         } else if (hasFullBleedImage && !backingShape && safeFontSize >= 36) {
-          // Insert a subtle dark scrim pill behind unprotected headline text over busy full-bleed photos
+          // Insert a subtle dark atmospheric scrim directly behind unprotected headline text (explicit zIndex)
           color = '#ffffff';
+          const textZ = typeof (layer as any).zIndex === 'number' ? (layer as any).zIndex : 8;
           scrimLayersToInsert.push({
             id: `scrim_${layer.id}`,
             type: 'rectangle',
             name: `${layer.name || 'Text'} Scrim`,
-            x: Math.max(8, clampedX - 16),
-            y: Math.max(8, clampedY - 12),
-            width: Math.min(cw - 16, clampedW + 32),
-            height: (layer.height || Math.round(safeFontSize * 1.3)) + 24,
-            color: '#090a0f',
-            cornerRadius: 16,
-            opacity: 0.58,
+            x: Math.max(8, clampedX - 20),
+            y: Math.max(8, clampedY - 14),
+            width: Math.min(cw - 16, clampedW + 40),
+            height: (layer.height || Math.round(safeFontSize * 1.3)) + 28,
+            color: '#09090b',
+            gradient: {
+              type: 'linear',
+              angle: 180,
+              colors: [
+                { color: 'rgba(9, 9, 11, 0.56)', position: 0 },
+                { color: 'rgba(9, 9, 11, 0.36)', position: 100 },
+              ],
+            },
+            cornerRadius: 20,
+            opacity: 0.72,
+            zIndex: Math.max(1.5, textZ - 0.5),
             rotation: 0,
             locked: false,
             visible: true,

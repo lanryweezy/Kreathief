@@ -52,6 +52,7 @@ import { useCollaboration } from '../hooks/useCollaboration';
 import { MlModelProgressToast } from './ui/MlModelProgressToast';
 import { computeStepZoom, computeZoomAroundPoint, computeFitRectViewport } from '../utils/viewportZoom';
 import { getUnionBoundingBox } from '../utils/distanceGuides';
+import { ConceptCompareBar } from './canvas/ConceptCompareBar';
 
 interface EditorProps {
   initialProject?: Project;
@@ -445,6 +446,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
           </div>
 
           <div className="flex-1 relative overflow-hidden flex flex-row">
+            <ConceptCompareBar canvasContainerRef={canvasContainerRef} />
             <ErrorBoundary componentName="Canvas" variant="widget">
               <Canvas
                 onDoubleClickLayer={handleLayerDoubleClick}

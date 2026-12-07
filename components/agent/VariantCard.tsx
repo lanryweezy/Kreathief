@@ -17,6 +17,8 @@ interface VariantCardProps {
 export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBranchDirection }) => {
   const [showLogic, setShowLogic] = React.useState(false);
   const [pixelScore, setPixelScore] = React.useState<number | null>(null);
+  const conceptArtboardMap = useStore((s) => s.conceptArtboardMap);
+  const isStagedOnCanvas = Boolean(conceptArtboardMap?.[variant.id]);
 
   const rawPreviewLayers =
     variant.artboards && variant.artboards.length > 0 ? variant.artboards[0].layers : variant.layers || [];
@@ -59,7 +61,7 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
   const displayScore = pixelScore ?? variant.performanceScore ?? quickLint.score;
 
   return (
-    <div className="flex flex-col bg-surface-dark-3 border border-white/10 rounded-2xl overflow-hidden shadow-2xl transition-all hover:border-purple-500/50 group">
+    <div className="flex flex-col bg-[#101013] border border-white/10 rounded-2xl overflow-hidden shadow-2xl transition-all hover:border-white/30 group">
       {/* Mini Preview Container */}
       <div
         onClick={() => onApply(variant.id)}
@@ -127,9 +129,9 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
           </div>
           <button
             onClick={() => setShowLogic(!showLogic)}
-            className={`p-1.5 rounded-lg border transition-all ${showLogic ? 'bg-purple-500 text-white border-purple-400' : 'bg-white/5 text-gray-500 border-white/5 hover:text-white hover:bg-white/10'}`}
-            title={showLogic ? 'Hide Logic Trace' : 'View Logic Trace'}
-            aria-label={showLogic ? 'Hide Logic Trace' : 'View Logic Trace'}
+            className={`p-1.5 rounded-lg border transition-all ${showLogic ? 'bg-white text-[#0A0A0C] border-white' : 'bg-white/5 text-zinc-400 border-white/10 hover:text-white hover:bg-white/10'}`}
+            title={showLogic ? 'Hide Audit Details' : 'View Audit Details'}
+            aria-label={showLogic ? 'Hide Audit Details' : 'View Audit Details'}
             aria-expanded={showLogic}
           >
             <AgentIcons.Search className="w-3 h-3" />
@@ -141,17 +143,17 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
           <div className="space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
             {/* Critic Feedback */}
             {variant.criticFeedback && variant.criticFeedback.length > 0 && (
-              <div className="bg-purple-500/5 border border-purple-500/10 rounded-xl p-3 space-y-2">
+              <div className="bg-white/[0.03] border border-white/10 rounded-xl p-3 space-y-2">
                 <div className="flex items-center gap-2">
-                  <AgentIcons.Bot className="w-3 h-3 text-purple-400" />
-                  <span className="text-[8px] font-black text-purple-400 uppercase tracking-[0.1em]">
+                  <AgentIcons.Bot className="w-3 h-3 text-zinc-300" />
+                  <span className="text-[9px] font-bold text-zinc-300 uppercase tracking-[0.1em]">
                     Critic Audit Log
                   </span>
                 </div>
                 <ul className="space-y-1.5">
                   {variant.criticFeedback.map((fb: string, i: number) => (
-                    <li key={i} className="text-[9px] text-gray-400 flex gap-2 leading-tight">
-                      <span className="text-purple-500/40 font-bold">{i + 1}.</span>
+                    <li key={i} className="text-[10px] text-zinc-400 flex gap-2 leading-tight">
+                      <span className="text-zinc-500 font-mono">{i + 1}.</span>
                       {fb}
                     </li>
                   ))}
@@ -161,8 +163,8 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
 
             {/* Metrics */}
             <div className="grid grid-cols-2 gap-2">
-              <div className="bg-white/5 border border-white/5 rounded-xl p-2 text-center">
-                <span className="block text-[8px] font-black text-gray-500 uppercase mb-0.5">Readability</span>
+              <div className="bg-white/5 border border-white/10 rounded-xl p-2 text-center">
+                <span className="block text-[9px] font-bold text-zinc-500 uppercase mb-0.5">Readability</span>
                 <span className="text-xs font-bold text-white">{displayScore > 80 ? 'High' : 'Optimal'}</span>
               </div>
               <button
@@ -176,10 +178,10 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
                   );
                   setPixelScore(res.score);
                 }}
-                className="bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/25 rounded-xl p-2 text-center transition-colors"
+                className="bg-white/5 hover:bg-white/10 border border-white/15 rounded-xl p-2 text-center transition-colors"
                 title="Render 512px offscreen snapshot and run pixel balance & negative-space QA"
               >
-                <span className="block text-[8px] font-black text-purple-300 uppercase mb-0.5">512px Vision QA</span>
+                <span className="block text-[9px] font-bold text-zinc-300 uppercase mb-0.5">512px Vision QA</span>
                 <span className="text-xs font-bold text-white">{pixelScore !== null ? `${pixelScore}%` : 'Run'}</span>
               </button>
             </div>
@@ -189,12 +191,14 @@ export const VariantCard: React.FC<VariantCardProps> = ({ variant, onApply, onBr
         <div className="flex items-center gap-2">
           <Button
             variant="primary"
-            className="flex-1 bg-brand-600 hover:bg-[#6b23c5] text-[10px] font-black uppercase py-2.5 shadow-lg shadow-purple-500/20 active:scale-95 transition-transform"
+            className="flex-1 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold uppercase tracking-wider py-2.5 active:scale-95 transition-transform"
             onClick={() => onApply(variant.id)}
           >
-            {variant.artboards && variant.artboards.length > 1
-              ? `+ Add Campaign (${variant.artboards.length} Boards)`
-              : '+ Add to Canvas'}
+            {isStagedOnCanvas
+              ? 'Keep This Direction'
+              : variant.artboards && variant.artboards.length > 1
+                ? `+ Add Campaign (${variant.artboards.length} Boards)`
+                : '+ Add to Canvas'}
           </Button>
           {onBranchDirection && (
             <button

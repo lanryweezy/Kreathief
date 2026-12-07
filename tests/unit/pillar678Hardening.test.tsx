@@ -131,6 +131,8 @@ describe('Pillar 6: UI/UX Clarity & Onboarding Consolidation', () => {
     fireEvent.click(screen.getByTestId('flt-lock'));
     fireEvent.click(screen.getByTestId('flt-bring-forward'));
     fireEvent.click(screen.getByTestId('flt-ai-action'));
+    expect(screen.getByTestId('flt-ai-popover')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Full Agent'));
     fireEvent.click(screen.getByTestId('flt-delete'));
 
     expect(duplicateSelected).toHaveBeenCalledTimes(1);

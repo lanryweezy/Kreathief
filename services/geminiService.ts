@@ -118,10 +118,11 @@ export const buildOpenRouterPayload = (payload: any) => {
     'gemini-3.5-flash-lite': 'google/gemini-3.5-flash-lite',
     'gemini-3.1-pro': 'google/gemini-3.1-pro-preview',
     'gemini-3-flash': 'google/gemini-3-flash-preview',
-    'gemini-2.5-flash': 'google/gemini-3.8-flash',
-    'gemini-2.5-flash-preview': 'google/gemini-3.8-flash',
-    'gemini-2.5-pro': 'google/gemini-4-hydrogen',
-    'gemini-2.5-pro-preview': 'google/gemini-4-hydrogen',
+    'gemini-2.0-flash': 'anthropic/claude-haiku-5.5',
+    'gemini-2.5-flash': 'anthropic/claude-haiku-5.5',
+    'gemini-2.5-flash-preview': 'anthropic/claude-haiku-5.5',
+    'gemini-2.5-pro': 'anthropic/claude-sonnet-5.5',
+    'gemini-2.5-pro-preview': 'anthropic/claude-sonnet-5.5',
     'claude-sonnet-4': 'anthropic/claude-sonnet-4',
     'claude-opus-4': 'anthropic/claude-opus-4',
     'claude-sonnet-5.5': 'anthropic/claude-sonnet-5.5',
@@ -142,10 +143,18 @@ export const buildOpenRouterPayload = (payload: any) => {
 
   const max_tokens = payload.generationConfig?.maxOutputTokens ?? 8192;
   const isJSON = payload.generationConfig?.responseMimeType === 'application/json';
+  const schemaType = String(payload.generationConfig?.responseSchema?.type || '').toUpperCase();
+  const useJsonObjectFormat = isJSON && schemaType !== 'ARRAY' && schemaType !== 'STRING';
 
   if (isJSON && payload.generationConfig?.responseSchema) {
     const schemaText = JSON.stringify(geminiSchemaToJsonSchema(payload.generationConfig.responseSchema));
-    const directive = `\n\nOUTPUT CONTRACT: respond with ONLY a single valid JSON object (no markdown fences, no commentary) that conforms to this JSON Schema. Include every required field:\n${schemaText}`;
+    const expectedKind =
+      schemaType === 'ARRAY'
+        ? 'a single valid JSON array'
+        : schemaType === 'STRING'
+          ? 'a single valid JSON string'
+          : 'a single valid JSON object';
+    const directive = `\n\nOUTPUT CONTRACT: respond with ONLY ${expectedKind} (no markdown fences, no commentary) that conforms to this JSON Schema. Include every required field:\n${schemaText}`;
     const sysIdx = messages.findIndex((m) => m.role === 'system');
     if (sysIdx >= 0 && typeof messages[sysIdx].content === 'string') {
       messages[sysIdx].content += directive;
@@ -156,7 +165,7 @@ export const buildOpenRouterPayload = (payload: any) => {
   const temperature =
     typeof payload.generationConfig?.temperature === 'number' ? payload.generationConfig.temperature : undefined;
 
-  return { endpoint, messages, model, max_tokens, isJSON, temperature };
+  return { endpoint, messages, model, max_tokens, isJSON, useJsonObjectFormat, temperature };
 };
 
 export async function parseOpenRouterSseStream(
@@ -292,15 +301,24 @@ export function extractStreamingActionHints(raw: string): string[] {
 }
 
 const stripJsonFences = (text: string, isJSON: boolean): string => {
-  if (isJSON && text.startsWith('```')) {
-    return text.replace(/^```[a-z]*\n/i, '').replace(/\n```$/i, '');
+  if (!isJSON || !text) {
+    return text;
   }
-  return text;
+  const trimmed = text.trim();
+  if (trimmed.startsWith('```')) {
+    return trimmed
+      .replace(/^```(?:json|[a-z]*)\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+  }
+  return trimmed;
 };
 
 // Helper to call backend serverless endpoint — routed through OpenRouter
 export const callBackendGeminiAPI = async (payload: any) => {
-  const { endpoint, messages, model, max_tokens, isJSON, temperature } = buildOpenRouterPayload(payload);
+  const { endpoint, messages, model, max_tokens, isJSON, useJsonObjectFormat, temperature } =
+    buildOpenRouterPayload(payload);
+  const externalSignal: AbortSignal | undefined = payload?.signal;
 
   const isTest = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
   const timeoutMs = isTest ? 100 : 60000;
@@ -310,7 +328,14 @@ export const callBackendGeminiAPI = async (payload: any) => {
   const executeRequest = async (targetModel: string) =>
     retryWithBackoff(
       async () => {
+        if (externalSignal?.aborted) {
+          const abortErr = new Error('Request cancelled');
+          abortErr.name = 'UserAbortError';
+          throw abortErr;
+        }
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const onExternalAbort = () => controller?.abort();
+        externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
         const timeoutId = setTimeout(() => controller?.abort(), timeoutMs);
 
         try {
@@ -318,7 +343,7 @@ export const callBackendGeminiAPI = async (payload: any) => {
           if (temperature !== undefined) {
             reqBody.temperature = temperature;
           }
-          if (isJSON) {
+          if (useJsonObjectFormat) {
             reqBody.response_format = { type: 'json_object' };
           }
 
@@ -331,6 +356,7 @@ export const callBackendGeminiAPI = async (payload: any) => {
           });
 
           clearTimeout(timeoutId);
+          externalSignal?.removeEventListener('abort', onExternalAbort);
           syncCreditsFromResponseHeaders(response);
           const callLatencyMs = Date.now() - callStartedAt;
 
@@ -368,6 +394,13 @@ export const callBackendGeminiAPI = async (payload: any) => {
           throw error;
         } catch (e: any) {
           clearTimeout(timeoutId);
+          externalSignal?.removeEventListener('abort', onExternalAbort);
+
+          if (externalSignal?.aborted || e?.name === 'UserAbortError') {
+            const abortErr = new Error('Request cancelled');
+            abortErr.name = 'UserAbortError';
+            throw abortErr;
+          }
 
           if (e.name === 'AbortError') {
             const timeoutError = new Error('AI API request timed out');
@@ -387,10 +420,13 @@ export const callBackendGeminiAPI = async (payload: any) => {
   try {
     return await executeRequest(model);
   } catch (err: any) {
+    if (externalSignal?.aborted || err?.name === 'UserAbortError') {
+      throw err;
+    }
     const status = err?.status;
-    if (model !== 'google/gemini-3.8-flash' && (status === 400 || status === 403 || status === 404)) {
-      log.warn(`[GeminiService] Model "${model}" unavailable (${status}), falling back to google/gemini-3.8-flash`);
-      return await executeRequest('google/gemini-3.8-flash');
+    if (model !== 'anthropic/claude-haiku-5.5' && (status === 400 || status === 403 || status === 404)) {
+      log.warn(`[GeminiService] Model "${model}" unavailable (${status}), falling back to anthropic/claude-haiku-5.5`);
+      return await executeRequest('anthropic/claude-haiku-5.5');
     }
     throw err;
   }
@@ -403,12 +439,21 @@ export const callBackendGeminiAPIStream = async (
     onStatus?: (status: string) => void;
   }
 ) => {
-  const { endpoint, messages, model, max_tokens, isJSON, temperature } = buildOpenRouterPayload(payload);
+  const { endpoint, messages, model, max_tokens, isJSON, useJsonObjectFormat, temperature } =
+    buildOpenRouterPayload(payload);
+  const externalSignal: AbortSignal | undefined = payload?.signal;
   const isTest = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
   const timeoutMs = isTest ? 100 : 60000;
 
   const executeStream = async (targetModel: string) => {
+    if (externalSignal?.aborted) {
+      const abortErr = new Error('Request cancelled');
+      abortErr.name = 'UserAbortError';
+      throw abortErr;
+    }
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const onExternalAbort = () => controller?.abort();
+    externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
     const timeoutId = setTimeout(() => controller?.abort(), timeoutMs);
 
     try {
@@ -416,7 +461,7 @@ export const callBackendGeminiAPIStream = async (
       if (temperature !== undefined) {
         reqBody.temperature = temperature;
       }
-      if (isJSON) {
+      if (useJsonObjectFormat) {
         reqBody.response_format = { type: 'json_object' };
       }
 
@@ -453,10 +498,17 @@ export const callBackendGeminiAPIStream = async (
       }
 
       clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
       const text = stripJsonFences(rawText, isJSON);
       return { text, candidates: [{ content: { parts: [{ text }] } }] };
     } catch (e: any) {
       clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+      if (externalSignal?.aborted || e?.name === 'UserAbortError') {
+        const abortErr = new Error('Request cancelled');
+        abortErr.name = 'UserAbortError';
+        throw abortErr;
+      }
       if (e?.name === 'AbortError') {
         const timeoutError = new Error('AI API stream timed out');
         timeoutError.name = 'TimeoutError';
@@ -469,10 +521,107 @@ export const callBackendGeminiAPIStream = async (
   try {
     return await executeStream(model);
   } catch (err: any) {
+    if (externalSignal?.aborted || err?.name === 'UserAbortError') {
+      throw err;
+    }
     const status = err?.status;
-    if (model !== 'google/gemini-3.8-flash' && (status === 400 || status === 403 || status === 404)) {
+    if (model !== 'anthropic/claude-haiku-5.5' && (status === 400 || status === 403 || status === 404)) {
       callbacks?.onStatus?.('Switching to fast fallback model...');
-      return await executeStream('google/gemini-3.8-flash');
+      return await executeStream('anthropic/claude-haiku-5.5');
+    }
+    throw err;
+  }
+};
+
+export interface OpenRouterToolCall {
+  id: string;
+  type: 'function';
+  function: {
+    name: string;
+    arguments: string;
+  };
+}
+
+export interface OpenRouterToolTurnResponse {
+  content: string;
+  tool_calls: OpenRouterToolCall[];
+  finish_reason?: string;
+  usage?: { total_tokens?: number };
+}
+
+/**
+ * Native OpenRouter function-calling turn for the autonomous ReAct Studio Agent.
+ * Supports multi-turn tool calls, observation messages, and AbortSignal cancellation.
+ */
+export const callOpenRouterWithTools = async (options: {
+  messages: Array<Record<string, any>>;
+  tools: Array<{ type: 'function'; function: { name: string; description: string; parameters: Record<string, any> } }>;
+  toolChoice?: 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } };
+  model?: string;
+  maxTokens?: number;
+  temperature?: number;
+  signal?: AbortSignal;
+}): Promise<OpenRouterToolTurnResponse> => {
+  const endpoint = process.env.NODE_ENV === 'test' ? 'http://localhost:3000/api/openrouter' : '/api/openrouter';
+  const targetModel = options.model || 'anthropic/claude-sonnet-5.5';
+  const maxTokens = options.maxTokens ?? 4096;
+  const externalSignal = options.signal;
+
+  if (externalSignal?.aborted) {
+    const abortErr = new Error('Request cancelled');
+    abortErr.name = 'UserAbortError';
+    throw abortErr;
+  }
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const onExternalAbort = () => controller?.abort();
+  externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+  const timeoutId = setTimeout(() => controller?.abort(), 55_000);
+
+  try {
+    const response = await authFetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: targetModel,
+        messages: options.messages,
+        max_tokens: maxTokens,
+        tools: options.tools,
+        tool_choice: options.toolChoice ?? 'auto',
+        ...(typeof options.temperature === 'number' ? { temperature: options.temperature } : {}),
+      }),
+      ...(controller?.signal ? { signal: controller.signal } : {}),
+    });
+
+    clearTimeout(timeoutId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+    syncCreditsFromResponseHeaders(response);
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      const error: any = new Error(`OpenRouter tool call failed (${response.status}): ${errText.slice(0, 240)}`);
+      error.status = response.status;
+      throw error;
+    }
+
+    const data = await response.json();
+    const choice = data?.choices?.[0];
+    const message = choice?.message || {};
+    const toolCalls: OpenRouterToolCall[] = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+    const content = typeof message.content === 'string' ? message.content : '';
+    return {
+      content,
+      tool_calls: toolCalls,
+      finish_reason: choice?.finish_reason,
+      usage: data?.usage,
+    };
+  } catch (err: any) {
+    clearTimeout(timeoutId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+    if (externalSignal?.aborted || err?.name === 'UserAbortError') {
+      const abortErr = new Error('Request cancelled');
+      abortErr.name = 'UserAbortError';
+      throw abortErr;
     }
     throw err;
   }

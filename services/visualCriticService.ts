@@ -50,11 +50,13 @@ export interface CritiqueOptions {
   brief: string;
   canvasWidth: number;
   canvasHeight: number;
+  background?: string;
   passes?: number;
   /** Stop early once the judge's score is at or above this. */
   targetScore?: number;
   /** Design Intent Graph digest — lets the critic judge causality, not just pixels. */
   intentContext?: string;
+  signal?: AbortSignal;
   onPass?: (pass: number, score: number, defects: string[]) => void;
 }
 
@@ -71,7 +73,7 @@ Find the REAL problems, in priority order:
 Then return the SMALLEST set of surgical fixes as property patches on existing layer ids.
 Rules:
 - Only patch layers that exist in the layer tree. Never invent ids.
-- Only these fields are allowed per patch: x, y, width, height, opacity, fontSize, color, text.
+- Only these fields are allowed per patch: x, y, width, height, opacity, fontSize, fontWeight, textAlign, letterSpacing, lineHeight, rotation, zIndex, color, text.
 - "color" is the layer's fill (text layers: text color). Use hex values.
 - Keep copy edits minimal and faithful to the brief; never change text unless it is wrong, unreadable, or generic filler.
 - Every issue MUST be LOCALIZED: give the canvas-pixel region where it is visible, a severity 0-1,
@@ -126,6 +128,12 @@ const CRITIC_RESPONSE_SCHEMA = {
               height: { type: SchemaType.NUMBER },
               opacity: { type: SchemaType.NUMBER },
               fontSize: { type: SchemaType.NUMBER },
+              fontWeight: { type: SchemaType.STRING },
+              textAlign: { type: SchemaType.STRING },
+              letterSpacing: { type: SchemaType.NUMBER },
+              lineHeight: { type: SchemaType.NUMBER },
+              rotation: { type: SchemaType.NUMBER },
+              zIndex: { type: SchemaType.NUMBER },
               color: { type: SchemaType.STRING },
               text: { type: SchemaType.STRING },
             },
@@ -158,7 +166,20 @@ function applyPatch(layer: Layer, changes: any): Layer {
   takeNumber('height', 4, 8192);
   takeNumber('opacity', 0, 1);
   takeNumber('fontSize', 6, 1000);
+  takeNumber('letterSpacing', -10, 40);
+  takeNumber('lineHeight', 0.7, 3.0);
+  takeNumber('rotation', -360, 360);
+  takeNumber('zIndex', 0, 100);
 
+  if (
+    typeof changes.fontWeight === 'string' &&
+    /^(100|200|300|400|500|600|700|800|900|normal|bold)$/.test(changes.fontWeight.trim())
+  ) {
+    patched.fontWeight = changes.fontWeight.trim();
+  }
+  if (typeof changes.textAlign === 'string' && /^(left|center|right|justify)$/.test(changes.textAlign.trim())) {
+    patched.textAlign = changes.textAlign.trim();
+  }
   if (typeof changes.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(changes.color.trim())) {
     patched.color = changes.color.trim();
   }
@@ -204,9 +225,14 @@ export async function runVisualCritiqueLoop(
   const history: CritiquePassRecord[] = [];
 
   for (let pass = 1; pass <= maxPasses; pass++) {
+    if (options.signal?.aborted) {
+      break;
+    }
     let dataUrl: string;
     try {
-      dataUrl = await renderLayersToDataUrl(layers, options.canvasWidth, options.canvasHeight);
+      dataUrl = await renderLayersToDataUrl(layers, options.canvasWidth, options.canvasHeight, {
+        background: options.background,
+      });
     } catch (err) {
       log.warn(`[VisualCritic] Snapshot render failed (pass ${pass})`, String(err));
       break;
@@ -216,37 +242,39 @@ export async function runVisualCritiqueLoop(
       break;
     }
 
+    const passController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const onAbort = () => passController?.abort();
+    options.signal?.addEventListener('abort', onAbort, { once: true });
+    const passTimeout = setTimeout(() => passController?.abort(), 8500);
+
     try {
       const intentBlock = options.intentContext
         ? `\n\nDESIGN INTENT GRAPH (judge against this — protected nodes must stay untouched):\n${options.intentContext.slice(0, 3500)}`
         : '';
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Visual critic pass timed out (6000ms plateau)')), 6000)
-      );
 
-      const response = await Promise.race([
-        callBackendGeminiAPI({
-          modelName: 'google/gemini-3.5-flash-lite',
-          systemInstruction: CRITIC_SYSTEM_INSTRUCTION,
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: CRITIC_RESPONSE_SCHEMA,
-            temperature: 0.2,
+      const response = await callBackendGeminiAPI({
+        modelName: 'google/gemini-3.5-flash-lite',
+        systemInstruction: CRITIC_SYSTEM_INSTRUCTION,
+        signal: passController?.signal,
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: CRITIC_RESPONSE_SCHEMA,
+          temperature: 0.2,
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `BRIEF: ${options.brief.slice(0, 800)}\nCANVAS: ${options.canvasWidth}x${options.canvasHeight}\nBACKGROUND: ${options.background || '#09090b'}${intentBlock}\n\nLAYER TREE (patch only these ids):\n${describeLayerTree(layers).slice(0, 6000)}\n\nThe image attached is the rendered design. Critique it and return your JSON.`,
+              },
+              { inlineData: { mimeType: 'image/jpeg', data: base64 } },
+            ],
           },
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `BRIEF: ${options.brief.slice(0, 800)}\nCANVAS: ${options.canvasWidth}x${options.canvasHeight}${intentBlock}\n\nLAYER TREE (patch only these ids):\n${describeLayerTree(layers).slice(0, 6000)}\n\nThe image attached is the rendered design. Critique it and return your JSON.`,
-                },
-                { inlineData: { mimeType: 'image/jpeg', data: base64 } },
-              ],
-            },
-          ],
-        }),
-        timeoutPromise,
-      ]);
+        ],
+      });
+      clearTimeout(passTimeout);
+      options.signal?.removeEventListener('abort', onAbort);
 
       const raw = await (response as any)?.text;
       const parsed = safeParseJSON<any | null>(raw || 'null', null);
@@ -277,6 +305,11 @@ export async function runVisualCritiqueLoop(
       layers = layers.map((l) => (byId.has(l.id) ? applyPatch(l, byId.get(l.id)) : l));
       history[history.length - 1].patchesApplied = byId.size;
     } catch (err) {
+      clearTimeout(passTimeout);
+      options.signal?.removeEventListener('abort', onAbort);
+      if (options.signal?.aborted || (err as any)?.name === 'UserAbortError') {
+        break;
+      }
       log.warn(`[VisualCritic] Critique pass ${pass} failed`, String(err));
       if (history.length === 0) {
         // Deterministic geometry & WCAG contrast fallback when VLM is offline / timed out
@@ -287,6 +320,7 @@ export async function runVisualCritiqueLoop(
           y: 0,
           width: options.canvasWidth,
           height: options.canvasHeight,
+          backgroundColor: options.background || '#09090b',
           layers,
         });
         const fixMap = new Map<string, Record<string, any>>();

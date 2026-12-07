@@ -107,7 +107,11 @@ const isShape = (t: string) => !['text', 'image', 'adjustment', 'group'].include
  * lower-z layer that covers the target's center point; falls back to the
  * canvas background color.
  */
-function findBackdropColor(ordered: Layer[], index: number, canvasBg: string): { r: number; g: number; b: number } {
+function findBackdropColor(
+  ordered: Layer[],
+  index: number,
+  canvasBg: string
+): { r: number; g: number; b: number } | null {
   const target = ordered[index];
   const cx = target.x + target.width / 2;
   const cy = target.y + target.height / 2;
@@ -117,10 +121,15 @@ function findBackdropColor(ordered: Layer[], index: number, canvasBg: string): {
     if (cand.visible === false) {
       continue;
     }
-    if (!isShape(cand.type)) {
-      continue;
-    }
     if (cx >= cand.x && cx <= cand.x + cand.width && cy >= cand.y && cy <= cand.y + cand.height) {
+      // If a raster image sits directly beneath the text (with no opaque shape above it),
+      // do not fall through to the canvas solid background color and wrongly invert text contrast.
+      if (cand.type === 'image') {
+        return null;
+      }
+      if (!isShape(cand.type)) {
+        continue;
+      }
       const parsed = parseColor(layerBaseColor(cand));
       if (parsed) {
         return parsed;
@@ -196,7 +205,7 @@ export function solveDesignLayers(
       }
       const textColor = parseColor(text.color);
       const backdrop = findBackdropColor(layers, index, canvasBg);
-      if (textColor && contrastRatio(textColor, backdrop) < CONTRAST_TARGET) {
+      if (textColor && backdrop && contrastRatio(textColor, backdrop) < CONTRAST_TARGET) {
         const replacement = bestTextColor(backdrop, [text.color, ...preferredTextColors]);
         if (replacement && replacement !== text.color) {
           text.color = replacement;

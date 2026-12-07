@@ -1,28 +1,43 @@
 import { log } from '../../utils/log';
 import { cacheHeaders, noStoreHeaders } from '../../utils/cacheHeaders';
+import { isPrivateOrBlockedHostname } from '../../utils/ssrfGuard';
 import { requireAuth } from '../_auth';
-import { checkAndDeductCredits } from '../_credits';
+import { corsHeaders, getOrigin, handleOptions } from '../_cors';
+import { checkAndDeductCredits, refundCredits } from '../_credits';
 import { fetchWithTimeout } from '../_fetch';
 import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 20;
 
-export default async function handler(req: Request) {
-  const origin = process.env.VITE_FRONTEND_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
-  if (!origin) {
-    return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500 });
+function isSafeMockupImageUrl(raw: unknown): boolean {
+  if (typeof raw !== 'string') {
+    return false;
   }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return false;
+  }
+  if (trimmed.startsWith('data:image/')) {
+    return trimmed.length <= 10 * 1024 * 1024;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      return false;
+    }
+    return !isPrivateOrBlockedHostname(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export default async function handler(req: Request) {
+  const origin = getOrigin(req);
+  const responseCors = corsHeaders(origin, 'GET, POST, OPTIONS', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 200,
-      headers: {
-        'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      },
-    });
+    return handleOptions(origin, 'GET, POST, OPTIONS', 'Content-Type, Authorization');
   }
 
   let userId: string | undefined;
@@ -117,6 +132,12 @@ export default async function handler(req: Request) {
         if (safePayload.height) {
           safePayload.height = Math.min(4096, Math.max(64, Number(safePayload.height) || 1200));
         }
+        if (safePayload.image_url !== undefined && !isSafeMockupImageUrl(safePayload.image_url)) {
+          return new Response(JSON.stringify({ error: 'Invalid or blocked image_url' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json', ...responseCors },
+          });
+        }
       }
 
       const creditCheck = await checkAndDeductCredits(userId, 1);
@@ -125,25 +146,32 @@ export default async function handler(req: Request) {
           status: 402,
           headers: {
             'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': origin,
+            ...responseCors,
           },
         });
       }
 
-      const response = await fetchWithTimeout(
-        `${BASE_URL}/generate`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
+      let response: Response;
+      try {
+        response = await fetchWithTimeout(
+          `${BASE_URL}/generate`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify(safePayload),
           },
-          body: JSON.stringify(safePayload),
-        },
-        25_000
-      );
+          20_000
+        );
+      } catch (err) {
+        await refundCredits(userId, 1, 'dynamic_mockups_exception');
+        throw err;
+      }
 
       if (!response.ok) {
+        await refundCredits(userId, 1, `dynamic_mockups_http_${response.status}`);
         throw new Error('Dynamic Mockups Generate failed');
       }
 
@@ -153,7 +181,7 @@ export default async function handler(req: Request) {
         status: 200,
         headers: {
           'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': origin,
+          ...responseCors,
           ...noStoreHeaders(),
         },
       });
@@ -178,7 +206,7 @@ export default async function handler(req: Request) {
         status: 200,
         headers: {
           'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': origin,
+          ...responseCors,
           ...cacheHeaders(),
         },
       });
@@ -188,7 +216,7 @@ export default async function handler(req: Request) {
       status: 400,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
+        ...responseCors,
       },
     });
   } catch (error: any) {
@@ -197,7 +225,7 @@ export default async function handler(req: Request) {
       status: 500,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
+        ...responseCors,
       },
     });
   }
