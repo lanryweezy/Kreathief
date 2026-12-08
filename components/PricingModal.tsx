@@ -14,6 +14,21 @@ interface PricingModalProps {
   onUpgrade?: () => void;
 }
 
+const COMPACT_STARTER_HIGHLIGHTS = [
+  '50 AI credits / month',
+  'Unlimited projects & Brand Kits',
+  'Free 4K PNG, SVG, CMYK PDF & PSD',
+  'Custom fonts, Dev Mode & 0 watermarks',
+];
+
+const COMPACT_PRO_HIGHLIGHTS = [
+  '500 fast-queue AI credits / month',
+  'AI Cutouts, Magic Erase & Generative Inpaint',
+  '300+ DPI Auto-Upscale & AI Video Reels',
+  'Priority GPU routing & 3-concept art direction',
+  '20 GB cloud sync + every Starter tool free forever',
+];
+
 export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
   const addToast = useStore((state) => (state as any).addToast);
   const [geoInfo, setGeoInfo] = useState<GeoLocationInfo>(() => geoService.detectSync());
@@ -77,11 +92,11 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     : billingCycle === 'annual'
       ? `$${PLANS.pro.annualPriceUsd}`
       : `$${PLANS.pro.monthlyPriceUsd}`;
-  const cycleLabel = billingCycle === 'annual' ? '/month (billed yearly)' : '/month';
+  const cycleLabel = billingCycle === 'annual' ? '/mo, billed yearly' : '/month';
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -90,198 +105,202 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="pricing-modal-title"
-        className="bg-surface-dark-1 border border-white/[0.08] rounded-2xl shadow-elevated-lg max-w-4xl w-full overflow-hidden flex flex-col relative my-8 outline-none"
+        className="bg-[#0C0C0F] border border-white/[0.1] rounded-2xl shadow-elevated-lg max-w-3xl w-full max-h-[92vh] overflow-y-auto flex flex-col relative outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="pricing-modal-title" className="sr-only">
-          Plans and Pricing
-        </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close pricing modal"
-          className="absolute top-4 right-4 text-gray-400 hover:text-white z-10 p-2 rounded-lg hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-        >
-          <Icons.X className="w-4 h-4" />
-        </button>
-
-        {/* Region & Payment Provider Selector Banner */}
-        <div className="bg-surface-dark-1 border-b border-white/[0.06] px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 pr-14">
-          <div className="flex items-center gap-2 text-xs text-gray-300">
-            <Icons.Globe className="w-4 h-4 text-zinc-300 shrink-0" />
-            <span>
-              Region detected:{' '}
-              <strong className="text-white">{geoInfo.isAfrica ? 'Africa (Nigeria & Continental)' : 'Global'}</strong>
-            </span>
-            <span className="hidden sm:inline text-gray-500">•</span>
-            <span className="hidden sm:inline text-gray-400">
-              {geoInfo.isAfrica
-                ? 'Paystack recommended for local cards, transfer & USSD'
-                : 'Stripe recommended for international cards'}
-            </span>
+        {/* Single Compact Header: Title + Billing Toggle + Gateway Toggle + Close */}
+        <div className="px-5 py-3.5 border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="pricing-modal-title" className="text-sm font-semibold text-[#FAFAFA] tracking-tight">
+              Plans and Pricing
+            </h2>
+            <p className="text-[11px] text-zinc-400 leading-tight mt-0.5">
+              All non-AI pro exports &amp; Brand Kits stay free forever.
+            </p>
           </div>
 
-          {/* Payment Gateway Toggle */}
-          <div
-            role="group"
-            aria-label="Payment gateway"
-            className="flex items-center bg-surface-dark-0 border border-white/10 rounded-lg p-1 text-xs"
-          >
-            <button
-              type="button"
-              aria-pressed={selectedProvider === 'stripe'}
-              onClick={() => setSelectedProvider('stripe')}
-              className={`px-3 py-1 rounded-md font-medium transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
-                selectedProvider === 'stripe'
-                  ? 'bg-white text-zinc-950 font-semibold shadow'
-                  : 'text-gray-400 hover:text-white'
-              }`}
+          <div className="flex items-center flex-wrap gap-2">
+            {/* Billing Cycle Toggle */}
+            <div
+              role="group"
+              aria-label="Billing cycle"
+              className="flex items-center bg-[#141418] border border-white/[0.08] rounded-lg p-0.5 text-[11px]"
             >
-              <span>Stripe</span>
-              <span className="text-[10px] opacity-75">(Card / Apple Pay)</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={selectedProvider === 'paystack'}
-              onClick={() => setSelectedProvider('paystack')}
-              className={`px-3 py-1 rounded-md font-medium transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
-                selectedProvider === 'paystack'
-                  ? 'bg-white text-zinc-950 font-semibold shadow'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <span>Paystack</span>
-              <span className="text-[10px] opacity-75">(Bank / Transfer / Verve)</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Free Non-AI Guarantee Banner */}
-        <div className="mx-8 mt-4 px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2.5 text-xs text-emerald-300">
-          <Icons.Check className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>
-            Every non-AI pro tool (CMYK Print PDF, SVG, Transparent PNG, Magic Resize, Brand Kits, Custom Fonts, Dev
-            Mode &amp; Bulk CSV) is 100% FREE forever. Upgrade only for more AI credits &amp; team sync.
-          </span>
-        </div>
-
-        {/* Monthly vs Annual Toggle */}
-        <div className="flex justify-center pt-6 pb-2">
-          <div
-            role="group"
-            aria-label="Billing cycle"
-            className="bg-surface-dark-1 border border-white/10 rounded-full p-1 flex items-center text-xs"
-          >
-            <button
-              type="button"
-              aria-pressed={billingCycle === 'monthly'}
-              onClick={() => setBillingCycle('monthly')}
-              className={`px-4 py-1.5 rounded-full font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
-                billingCycle === 'monthly' ? 'bg-white text-zinc-950' : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              Monthly billing
-            </button>
-            <button
-              type="button"
-              aria-pressed={billingCycle === 'annual'}
-              onClick={() => setBillingCycle('annual')}
-              className={`px-4 py-1.5 rounded-full font-semibold transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
-                billingCycle === 'annual' ? 'bg-white text-zinc-950 shadow-sm' : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <span>Annual billing</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                  billingCycle === 'annual' ? 'bg-black/15 text-zinc-950' : 'bg-white/10 text-zinc-200'
+              <button
+                type="button"
+                aria-pressed={billingCycle === 'monthly'}
+                onClick={() => setBillingCycle('monthly')}
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                  billingCycle === 'monthly'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C] font-semibold'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                Save 20%
-              </span>
+                Monthly billing
+              </button>
+              <button
+                type="button"
+                aria-pressed={billingCycle === 'annual'}
+                onClick={() => setBillingCycle('annual')}
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                  billingCycle === 'annual'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C] font-semibold'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <span>Annual billing</span>
+                <span
+                  className={`text-[10px] px-1 py-0.2 rounded font-bold ${
+                    billingCycle === 'annual' ? 'bg-black/15 text-[#0A0A0C]' : 'bg-white/10 text-zinc-200'
+                  }`}
+                >
+                  -20%
+                </span>
+              </button>
+            </div>
+
+            {/* Payment Gateway Toggle */}
+            <div
+              role="group"
+              aria-label="Payment gateway"
+              className="flex items-center bg-[#141418] border border-white/[0.08] rounded-lg p-0.5 text-[11px]"
+            >
+              <button
+                type="button"
+                aria-pressed={selectedProvider === 'stripe'}
+                onClick={() => setSelectedProvider('stripe')}
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                  selectedProvider === 'stripe'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C] font-semibold'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Stripe
+              </button>
+              <button
+                type="button"
+                aria-pressed={selectedProvider === 'paystack'}
+                onClick={() => setSelectedProvider('paystack')}
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                  selectedProvider === 'paystack'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C] font-semibold'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Paystack
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close pricing modal"
+              className="text-zinc-400 hover:text-white p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            >
+              <Icons.X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Tiers Container */}
-        <div className="flex flex-col md:flex-row">
-          {/* Free Tier */}
-          <div className="flex-1 p-8 border-b md:border-b-0 md:border-r border-white/10 flex flex-col">
-            <div className="mb-6">
-              <h3 className="text-xl font-bold text-white mb-2">{PLANS.free.name}</h3>
-              <p className="text-gray-400 text-sm">{PLANS.free.description}</p>
+        {/* Asymmetric 2-Column Plan Comparison (Fits cleanly in 1 viewport without scroll) */}
+        <div className="grid grid-cols-1 md:grid-cols-12">
+          {/* Starter (Free) — Compact Reference Column */}
+          <div className="md:col-span-5 p-5 border-b md:border-b-0 md:border-r border-white/[0.07] flex flex-col justify-between bg-[#0C0C0F]">
+            <div>
+              <div className="flex items-baseline justify-between mb-1">
+                <h3 className="text-base font-semibold text-white">{PLANS.free.name}</h3>
+                <div className="text-right">
+                  <span className="text-xl font-bold text-white">{isNgn ? 'NGN 0' : '$0'}</span>
+                  <span className="text-[11px] text-zinc-500 ml-1">/forever</span>
+                </div>
+              </div>
+              <p className="text-xs text-zinc-400 mb-4">Core studio design &amp; exports included free.</p>
+
+              <ul className="space-y-2.5 mb-5">
+                {COMPACT_STARTER_HIGHLIGHTS.map((feat, i) => (
+                  <li key={i} className="flex items-start gap-2 text-xs text-zinc-300 leading-snug">
+                    <Icons.Check className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
+                    <span>{feat}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div className="mb-8">
-              <span className="text-3xl font-bold text-white">{isNgn ? 'NGN 0' : '$0'}</span>
-              <span className="text-gray-500 text-sm ml-1">/forever</span>
-            </div>
-            <ul className="space-y-3 mb-8 flex-1">
-              {PLANS.free.features.map((feat, i) => (
-                <li key={i} className="flex items-center gap-2.5 text-sm text-gray-300">
-                  <div className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center shrink-0">
-                    <Icons.Check className="w-3 h-3 text-gray-300" />
-                  </div>
-                  {feat}
-                </li>
-              ))}
-            </ul>
+
             <button
+              type="button"
               disabled
-              className="w-full py-3 bg-white/5 text-gray-400 rounded-lg font-semibold text-sm cursor-default border border-white/5"
+              className="w-full py-2.5 bg-white/[0.04] text-zinc-500 rounded-xl font-medium text-xs cursor-default border border-white/[0.06]"
             >
               Current Plan
             </button>
           </div>
 
-          {/* Pro Tier */}
-          <div className="flex-1 p-8 bg-surface-dark-2/70 flex flex-col relative overflow-hidden">
-            <div className="absolute top-0 right-0 bg-white text-zinc-950 text-[10px] font-bold px-3 py-1 rounded-bl-lg uppercase tracking-wider">
-              {PLANS.pro.badge}
-            </div>
-            <div className="mb-6">
-              <h3 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
-                {PLANS.pro.name} <Icons.Sparkles className="w-4 h-4 text-zinc-300" />
-              </h3>
-              <p className="text-gray-400 text-sm">{PLANS.pro.description}</p>
-            </div>
-            <div className="mb-8" aria-live="polite" aria-atomic="true">
-              <span className="text-3xl font-extrabold text-white tracking-tight">{priceDisplay}</span>
-              <span className="text-gray-400 text-xs ml-1.5">{cycleLabel}</span>
-            </div>
-            <ul className="space-y-3 mb-8 flex-1">
-              {PLANS.pro.features.map((feat, i) => (
-                <li key={i} className="flex items-center gap-2.5 text-sm text-white">
-                  <div className="w-5 h-5 rounded-full bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                    <Icons.Check className="w-3 h-3 text-white" />
-                  </div>
-                  {feat}
-                </li>
-              ))}
-            </ul>
+          {/* Studio Pro — Primary Upgrade Focus */}
+          <div className="md:col-span-7 p-5 bg-[#121216] flex flex-col justify-between relative">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-semibold text-white">{PLANS.pro.name}</h3>
+                  {PLANS.pro.badge && (
+                    <span className="bg-[#FAFAFA] text-[#0A0A0C] text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                      {PLANS.pro.badge}
+                    </span>
+                  )}
+                </div>
+                <div className="text-right" aria-live="polite" aria-atomic="true">
+                  <span className="text-2xl font-bold text-white tracking-tight">{priceDisplay}</span>
+                  <span className="text-[11px] text-zinc-400 ml-1">{cycleLabel}</span>
+                </div>
+              </div>
+              <p className="text-xs text-zinc-400 mb-4">
+                10x AI credits, neural cutouts, upscaling, and priority GPU queue.
+              </p>
 
-            <button
-              type="button"
-              onClick={handleCheckout}
-              disabled={isLoading}
-              className="w-full py-3.5 bg-white hover:bg-zinc-200 text-zinc-950 rounded-xl font-semibold text-sm shadow-sm transition-all flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
-            >
-              {isLoading ? (
-                <>
-                  <Icons.RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Connecting to {selectedProvider === 'paystack' ? 'Paystack' : 'Stripe'}...</span>
-                </>
-              ) : (
-                <>
-                  <span>
-                    Upgrade to {PLANS.pro.name} with {selectedProvider === 'paystack' ? 'Paystack' : 'Stripe'}
-                  </span>
-                  <Icons.ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-            <p className="text-[11px] text-gray-400 text-center mt-3 flex items-center justify-center gap-1.5">
-              <Icons.Lock className="w-3.5 h-3.5 text-gray-500" />
-              <span>256-bit encrypted checkout. Cancel anytime with 1-click.</span>
-            </p>
+              <ul className="space-y-2.5 mb-5">
+                {COMPACT_PRO_HIGHLIGHTS.map((feat, i) => (
+                  <li key={i} className="flex items-start gap-2 text-[13px] text-zinc-100 leading-snug">
+                    <span className="w-4 h-4 rounded-full bg-white/[0.12] flex items-center justify-center shrink-0 mt-0.5">
+                      <Icons.Check className="w-2.5 h-2.5 text-white" />
+                    </span>
+                    <span>{feat}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={handleCheckout}
+                disabled={isLoading}
+                className="w-full py-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#0A0A0C] rounded-xl font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
+              >
+                {isLoading ? (
+                  <>
+                    <Icons.RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Connecting to {selectedProvider === 'paystack' ? 'Paystack' : 'Stripe'}...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      Upgrade to {PLANS.pro.name} with {selectedProvider === 'paystack' ? 'Paystack' : 'Stripe'}
+                    </span>
+                    <Icons.ArrowRight className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
+
+              <div className="mt-2.5 flex items-center justify-between text-[11px] text-zinc-500">
+                <span className="flex items-center gap-1">
+                  <Icons.Globe className="w-3 h-3 shrink-0" />
+                  <span>{geoInfo.isAfrica ? 'Africa (Transfer, Card, USSD)' : 'Global (Card, Apple Pay)'}</span>
+                </span>
+                <span className="flex items-center gap-1">
+                  <Icons.Lock className="w-3 h-3 shrink-0" />
+                  <span>Cancel anytime</span>
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
