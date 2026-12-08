@@ -288,12 +288,16 @@ export type SurfaceEffectPreset =
   | 'acid-duotone'
   | 'cobalt-chrome'
   | 'sunset-vapor'
-  | 'xerox-noir';
+  | 'xerox-noir'
+  | 'rhinestone'
+  | 'crystal-pave';
 
 export interface SurfaceEffectConfig {
   enabled: boolean;
   preset: SurfaceEffectPreset;
   intensity?: number;
+  /** Pattern cell size in layer pixels (rhinestone gem pitch). */
+  scale?: number;
 }
 
 export interface LayerInteraction {
@@ -543,6 +547,41 @@ export interface ColorTint {
   blendMode: 'color' | 'multiply' | 'screen' | 'overlay' | 'soft-light' | 'hard-light' | 'darken' | 'lighten';
 }
 
+/** Lo-fi print simulation baked into the image bitmap (exports with the pixels). */
+export type PrintEffectMode = 'dither' | 'halftone' | 'xerox';
+
+export interface PrintEffectConfig {
+  enabled: boolean;
+  mode: PrintEffectMode;
+  /** Dither pixel size / halftone cell pitch, in layer (screen) pixels. */
+  cellSize?: number;
+  /** Halftone screen angle in degrees. */
+  angle?: number;
+  /** Tonal contrast multiplier (1 = neutral). */
+  contrast?: number;
+  /** Dither tone count between paper and ink (2 = 1-bit). */
+  levels?: number;
+  inkColor?: string;
+  /** Paper tone, or 'transparent' to keep only the ink. */
+  paperColor?: string;
+  /** Xerox toner speckle / streak amount, 0..1. */
+  noise?: number;
+  seed?: number;
+}
+
+/** Torn / ripped paper edge cut, baked into the image bitmap. */
+export interface TornEdgeConfig {
+  enabled: boolean;
+  /** 0..1 jaggedness of the rip. */
+  roughness?: number;
+  edges?: { top?: boolean; right?: boolean; bottom?: boolean; left?: boolean };
+  /** Visible paper rim between the rip and the photo, in layer pixels. */
+  paperBorder?: number;
+  paperColor?: string;
+  shadow?: boolean;
+  seed?: number;
+}
+
 export interface ImageLayer extends LayerBase {
   type: 'image';
   src: string;
@@ -558,6 +597,8 @@ export interface ImageLayer extends LayerBase {
   altText?: string;
   inpaintNodes?: InpaintNode[];
   colorTint?: ColorTint;
+  printEffect?: PrintEffectConfig;
+  tornEdge?: TornEdgeConfig;
 }
 
 export interface AdjustmentLayer extends LayerBase {

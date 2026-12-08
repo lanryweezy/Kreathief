@@ -16,8 +16,8 @@ import {
 import { TEXT_EFFECT_STUDIO_CATEGORIES, getPresetsByCategory } from '../../services/textEffectPresets';
 
 describe('Kreathief Studio Asset Ecosystem (Premium Packs, Frames & 3D Vault)', () => {
-  it('provides 20 cohesive studio graphic packs with valid SVG and zero duplicate defs IDs', () => {
-    expect(PREMIUM_GRAPHIC_PACKS).toHaveLength(20);
+  it('provides 21 cohesive studio graphic packs with valid SVG and zero duplicate defs IDs', () => {
+    expect(PREMIUM_GRAPHIC_PACKS).toHaveLength(21);
 
     const seenPackIds = new Set<string>();
     const seenAssetIds = new Set<string>();
@@ -111,7 +111,7 @@ describe('Kreathief Studio Asset Ecosystem (Premium Packs, Frames & 3D Vault)', 
     }
   });
 
-  it('populates all 15 studio text effect categories (including Bubble) with valid presets', () => {
+  it('populates all 16 studio text effect categories (including Bubble and Bedazzled) with valid presets', () => {
     const requiredCategories = TEXT_EFFECT_STUDIO_CATEGORIES.filter((c) => c.id !== 'all').map((c) => c.id);
     expect(requiredCategories).toEqual([
       'featured',
@@ -129,6 +129,7 @@ describe('Kreathief Studio Asset Ecosystem (Premium Packs, Frames & 3D Vault)', 
       'melting',
       'liquid',
       'broken',
+      'bedazzled',
     ]);
 
     for (const cat of requiredCategories) {

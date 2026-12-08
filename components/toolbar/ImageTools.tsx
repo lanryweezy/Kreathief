@@ -11,6 +11,7 @@ import { regenerateSingleLayerAsset } from '../../services/aiDesignDirector';
 import { explodeImageToEditableLayers, type LayerExplodeMode } from '../../services/hybridLayerExploder';
 import { prewarmLamaWorker } from '../../services/inpaintService';
 import { AI_CREDIT_COSTS, formatCreditCost } from '../../config/creditCosts';
+import { CollageFxControls } from './CollageFxControls';
 
 interface ImageToolsProps {
   layer: ImageLayer;
@@ -918,6 +919,10 @@ export const ImageTools = React.memo(
                       </button>
                     ))}
                   </div>
+                </div>
+
+                <div className="mt-4 pt-4 border-t border-white/10">
+                  <CollageFxControls layer={layer} handleUpdateLayer={handleUpdateLayer} />
                 </div>
               </div>
             </Dropdown>

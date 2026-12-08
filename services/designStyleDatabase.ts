@@ -7,6 +7,26 @@
  */
 
 import { fuzzyMatch } from '../utils/search';
+import type { PrintEffectConfig, TornEdgeConfig } from '../types';
+
+/** Deterministic finishing the agent applies after layout when a style is explicitly requested. */
+export interface StyleFinishingSpec {
+  /** Surface effect for the dominant headline. */
+  headlineSurface?: 'rhinestone' | 'crystal-pave';
+  /** Baked print simulation for photographic image layers. */
+  imagePrintEffect?: Omit<PrintEffectConfig, 'enabled'>;
+  /** Torn paper cut for the hero (non-background) image. */
+  imageTornEdge?: Omit<TornEdgeConfig, 'enabled'>;
+  /** Collage Kit overlays pinned to the hero image. */
+  overlays?: Array<'tape' | 'washi' | 'staple' | 'pin'>;
+}
+
+/** Concrete, executable art direction (not just a mood): composition rules + image prompt + finishing. */
+export interface StyleArtDirection {
+  recipe: string[];
+  imagePrompt: string;
+  finishing?: StyleFinishingSpec;
+}
 
 export interface DesignStyleEntry {
   id: string;
@@ -38,6 +58,7 @@ export interface DesignStyleEntry {
     textTransform: 'uppercase' | 'none' | 'lowercase';
   };
   keywords: string[];
+  artDirection?: StyleArtDirection;
 }
 
 export type StyleCategory =
@@ -64,7 +85,7 @@ export const STYLE_CATEGORIES: Record<StyleCategory, { name: string; icon: strin
   typography: { name: 'Typography-Focused', icon: 'TYPE', description: 'Type as the hero element' },
   digital: { name: 'Digital & Contemporary', icon: 'DIGITAL', description: 'Modern, tech-forward, current' },
   fantasy: { name: 'Fantasy & Storytelling', icon: 'STORY', description: 'Narrative, mythical, atmospheric' },
-  trending: { name: '2026 Trending', icon: 'TREND', description: 'Current high-demand aesthetics' },
+  trending: { name: '2027 Trending', icon: 'TREND', description: 'Current high-demand aesthetics for 2027' },
 };
 
 // Helper to create a style entry with defaults
@@ -2230,6 +2251,397 @@ export const DESIGN_STYLE_DATABASE: Record<string, DesignStyleEntry> = {
     },
     keywords: ['neo-minimalism', 'minimal', 'clean bold', 'micro-maximalism', 'accent pop', 'refined minimal'],
   }),
+
+  // ═══════════════════════════════════════════════════════════════════
+  // 2027 TRENDING (explicit art directions with executable finishing)
+  // ═══════════════════════════════════════════════════════════════════
+
+  bedazzled: style({
+    id: 'bedazzled',
+    name: 'Bedazzled',
+    category: 'trending',
+    era: '2026–2027',
+    icon: 'GEM',
+    tagline: 'Rhinestone-encrusted glam that catches the light',
+    description:
+      'Gem-set display type and embellishments: rhinestone pave lettering, crystal studs, high-shine glamour against deep backgrounds. Maximalist, celebratory, unapologetically sparkly.',
+    badge: 'FULL SPARKLE',
+    mood: ['glamorous', 'celebratory', 'playful', 'luxe'],
+    bestFor: ['nightlife flyers', 'birthday posters', 'beauty brands', 'merch', 'album covers', 'party invites'],
+    palette: {
+      primary: '#ff4fa3',
+      secondary: '#c0c7d1',
+      accent: '#f5c542',
+      background: '#0b0710',
+      surface: '#1a1020',
+      text: '#fdf2f8',
+      textMuted: '#c4a5b8',
+      border: '#ff4fa3',
+    },
+    typography: {
+      headlineFont: 'Rubik',
+      bodyFont: 'Inter',
+      accentFont: 'Playfair Display',
+      headlineWeight: '900',
+      letterSpacing: 1,
+      textTransform: 'uppercase',
+    },
+    keywords: [
+      'bedazzled',
+      'bedazzle',
+      'rhinestone',
+      'rhinestones',
+      'diamante',
+      'gemstone',
+      'crystal studded',
+      'bling',
+      'sparkly',
+      'glitter glam',
+      'jewel encrusted',
+    ],
+    artDirection: {
+      recipe: [
+        'One dominant heavy display word set huge (it will be rhinestone-encrusted); keep secondary copy small and plain.',
+        'Deep, dark ground (near-black plum or navy) so the stones read as light, never a busy photo behind the headline.',
+        'Sparse crystal accents: 2-4 small star or sparkle elements, no more.',
+        'High contrast between gem-set type and supporting text; generous padding around the jeweled word.',
+      ],
+      imagePrompt:
+        'glamorous studio backdrop, deep jewel-tone gradient, soft specular sparkle bokeh, luxury nightlife mood, clean negative space',
+      finishing: { headlineSurface: 'rhinestone' },
+    },
+  }),
+
+  mixedMedia: style({
+    id: 'mixedMedia',
+    name: 'Mixed Media',
+    category: 'trending',
+    era: '2026–2027',
+    icon: 'MIX',
+    tagline: 'Photo, scanned paper and hand-made marks in one composition',
+    description:
+      'Layers distinct mediums: photography cut with torn paper edges, scanned paper textures, vector doodles, tape and handwritten annotations. Tactile, human and deliberately imperfect.',
+    badge: 'TACTILE LAYERS',
+    mood: ['tactile', 'authentic', 'creative', 'human'],
+    bestFor: ['editorial', 'social media', 'event posters', 'creative brands', 'music', 'cafes'],
+    palette: {
+      primary: '#1f1d1a',
+      secondary: '#c49a6c',
+      accent: '#e4572e',
+      background: '#f1ebdf',
+      surface: '#fbf8f1',
+      text: '#1f1d1a',
+      textMuted: '#6b6257',
+      border: '#1f1d1a',
+    },
+    typography: {
+      headlineFont: 'Archivo Black',
+      bodyFont: 'Inter',
+      accentFont: 'Caveat',
+      headlineWeight: '900',
+      letterSpacing: -0.5,
+      textTransform: 'uppercase',
+    },
+    keywords: [
+      'mixed media',
+      'mixed-media',
+      'multimedia collage',
+      'scanned paper',
+      'paper texture',
+      'tactile',
+      'handmade collage',
+      'doodles over photo',
+    ],
+    artDirection: {
+      recipe: [
+        'Hero photograph cut out with a torn paper edge, slightly rotated (2-5 degrees) and overlapping the headline.',
+        'Warm scanned-paper ground; layer one torn paper scrap or kraft piece behind the photo for depth.',
+        'Pin the photo with masking tape at the top corners; one handwritten annotation in a script accent font.',
+        'Bold condensed headline plus small typewriter-style micro copy; keep a clear reading path despite the layering.',
+      ],
+      imagePrompt:
+        'documentary style photograph, natural light, honest textures, subject isolated with clean edges suitable for paper collage',
+      finishing: {
+        imageTornEdge: { roughness: 0.55, paperBorder: 7, paperColor: '#f7f3ea', shadow: true },
+        overlays: ['tape'],
+      },
+    },
+  }),
+
+  photoCollage: style({
+    id: 'photoCollage',
+    name: 'Photo Collage',
+    category: 'trending',
+    era: '2026–2027',
+    icon: 'CUT',
+    tagline: 'Cut-and-paste photos, ripped edges and stapled scraps',
+    description:
+      'Zine and scrapbook energy: multiple ripped photographs overlapping at angles, washi tape and staples holding them down, cut-out letters and paper scraps. Energetic, personal, analog.',
+    badge: 'CUT AND PASTE',
+    mood: ['energetic', 'nostalgic', 'personal', 'rebellious'],
+    bestFor: ['mood boards', 'event recaps', 'fashion', 'music', 'travel', 'social carousels'],
+    palette: {
+      primary: '#111111',
+      secondary: '#f9c6d3',
+      accent: '#ff3b30',
+      background: '#ece6da',
+      surface: '#ffffff',
+      text: '#111111',
+      textMuted: '#5c5c5c',
+      border: '#111111',
+    },
+    typography: {
+      headlineFont: 'Anton',
+      bodyFont: 'Inter',
+      accentFont: 'Space Mono',
+      headlineWeight: '900',
+      letterSpacing: 0,
+      textTransform: 'uppercase',
+    },
+    keywords: [
+      'photo collage',
+      'collage',
+      'cut and paste',
+      'cut-out',
+      'ripped photo',
+      'torn photo',
+      'scrapbook',
+      'zine collage',
+      'stapled',
+      'washi tape',
+    ],
+    artDirection: {
+      recipe: [
+        'Two or three photos with ripped edges overlapping at contrasting angles (-6 to +6 degrees), never aligned to a grid.',
+        'Secure photos with washi tape and a staple; one torn notebook or newsprint scrap as a supporting layer.',
+        'Headline set like cut-out lettering or a bold condensed block that partially overlaps a photo edge.',
+        'Off-white paper ground with subtle grain; keep 20-30 percent open space so the pile breathes.',
+      ],
+      imagePrompt:
+        'candid 35mm film photograph, slightly faded colors, flash snapshot energy, subject centered with breathing room for torn edges',
+      finishing: {
+        imageTornEdge: { roughness: 0.65, paperBorder: 9, paperColor: '#fbfaf6', shadow: true },
+        overlays: ['washi', 'staple'],
+      },
+    },
+  }),
+
+  loFiXerox: style({
+    id: 'loFiXerox',
+    name: 'Lo-Fi Dither / Xerox',
+    category: 'trending',
+    era: '2026–2027',
+    icon: 'XRX',
+    tagline: 'Photocopied toner, bitmap dither and halftone grit',
+    description:
+      'Intentionally degraded print: crushed photocopy contrast, toner speckle and roller streaks, 1-bit ordered dither and coarse halftone screens. Raw underground zine and flyer culture.',
+    badge: 'COPY SHOP',
+    mood: ['raw', 'underground', 'gritty', 'rebellious'],
+    bestFor: ['gig posters', 'zines', 'streetwear', 'record labels', 'protest posters', 'club flyers'],
+    palette: {
+      primary: '#161618',
+      secondary: '#3a3a3a',
+      accent: '#ff2e2e',
+      background: '#efece4',
+      surface: '#ffffff',
+      text: '#161618',
+      textMuted: '#5a5a5a',
+      border: '#161618',
+    },
+    typography: {
+      headlineFont: 'Archivo Black',
+      bodyFont: 'Space Mono',
+      accentFont: 'Space Mono',
+      headlineWeight: '900',
+      letterSpacing: -0.5,
+      textTransform: 'uppercase',
+    },
+    keywords: [
+      'lo-fi',
+      'lofi',
+      'xerox',
+      'photocopy',
+      'photocopied',
+      'dither',
+      'dithered',
+      '1-bit',
+      'bitmap',
+      'halftone',
+      'zine',
+      'copy shop',
+      'toner',
+    ],
+    artDirection: {
+      recipe: [
+        'Black toner on off-white paper; one optional spot accent color (red) used for a single word or sticker.',
+        'Photography rendered as a high-contrast photocopy; let blacks crush and highlights blow out.',
+        'Heavy condensed headline, monospaced micro copy, tight crowded zine layout with a hand-cut feel.',
+        'Add copy-shop texture (toner smudge, speckle); avoid gradients, glow and glossy effects entirely.',
+      ],
+      imagePrompt:
+        'high contrast black and white photograph, hard flash, strong shadows, gritty documentary subject, simple background',
+      finishing: {
+        imagePrintEffect: { mode: 'xerox', contrast: 1.7, noise: 0.5 },
+      },
+    },
+  }),
+
+  aiHyperrealism: style({
+    id: 'aiHyperrealism',
+    name: 'AI Hyperrealism',
+    category: 'trending',
+    era: '2026–2027',
+    icon: 'LENS',
+    tagline: 'Art-directed photoreal imagery, not default AI gloss',
+    description:
+      'Ultra-polished photoreal imagery that succeeds through deliberate art direction: a chosen lens, motivated lighting, real materials and imperfect micro-detail. Minimal type lets the image do the work.',
+    badge: 'DIRECTED REAL',
+    mood: ['cinematic', 'premium', 'striking', 'immersive'],
+    bestFor: ['product launches', 'campaign key visuals', 'luxury', 'automotive', 'beauty', 'tech'],
+    palette: {
+      primary: '#0e0f12',
+      secondary: '#8b8f98',
+      accent: '#e8c38a',
+      background: '#0e0f12',
+      surface: '#1a1c21',
+      text: '#f5f5f4',
+      textMuted: '#a8a29e',
+      border: '#2a2d33',
+    },
+    typography: {
+      headlineFont: 'Inter',
+      bodyFont: 'Inter',
+      accentFont: 'Space Mono',
+      headlineWeight: '600',
+      letterSpacing: -0.5,
+      textTransform: 'none',
+    },
+    keywords: [
+      'hyperrealism',
+      'hyperrealistic',
+      'hyper-realistic',
+      'photoreal',
+      'photorealistic',
+      'ultra realistic',
+      'cinematic still',
+      'ai hyperrealism',
+    ],
+    artDirection: {
+      recipe: [
+        'Full-bleed hero image is the design; type occupies under 15 percent of the canvas in a clean corner.',
+        'Specify the shot: focal length, camera height, key light direction and color temperature, surface materials.',
+        'Keep imperfect micro-detail (dust, condensation, fabric weave, skin texture) to avoid plastic AI gloss.',
+        'Restrained neutral sans typography; one small accent line or price tag at most.',
+      ],
+      imagePrompt:
+        'hyperrealistic photograph, 85mm lens, f/2.8, motivated single key light from camera left, natural color grade, real material textures, subtle imperfections, no plastic sheen, no CGI look',
+    },
+  }),
+
+  whimsicalEditorial: style({
+    id: 'whimsicalEditorial',
+    name: 'Whimsical Editorial',
+    category: 'trending',
+    era: '2026–2027',
+    icon: 'WHIM',
+    tagline: 'Magazine structure with playful, storybook charm',
+    description:
+      'Editorial grids loosened with playful illustration, quirky characters, hand-lettered accents and soft pastel color. Structured enough to read like a magazine, light enough to feel like a picture book.',
+    badge: 'STORYBOOK PRESS',
+    mood: ['playful', 'charming', 'imaginative', 'warm'],
+    bestFor: ['kids brands', 'bakeries', 'bookshops', 'lifestyle editorial', 'event invites', 'newsletters'],
+    palette: {
+      primary: '#2b2a6b',
+      secondary: '#ffb4a2',
+      accent: '#ffd166',
+      background: '#fff7ec',
+      surface: '#ffffff',
+      text: '#2b2a6b',
+      textMuted: '#7a7896',
+      border: '#2b2a6b',
+    },
+    typography: {
+      headlineFont: 'Fraunces',
+      bodyFont: 'DM Sans',
+      accentFont: 'Caveat',
+      headlineWeight: '800',
+      letterSpacing: -0.5,
+      textTransform: 'none',
+    },
+    keywords: [
+      'whimsical',
+      'whimsical editorial',
+      'storybook',
+      'playful editorial',
+      'quirky',
+      'picture book',
+      'illustrated editorial',
+      'charming',
+    ],
+    artDirection: {
+      recipe: [
+        'Two-column editorial grid with one element deliberately breaking it (a character or doodle crossing the gutter).',
+        'Soft serif display headline with one hand-lettered script accent word; generous leading.',
+        'Pastel ground, one warm accent; small illustrated details (stars, squiggles) placed with restraint.',
+        'A washi-taped illustration or photo adds a handmade touch without turning into a full collage.',
+      ],
+      imagePrompt:
+        'charming storybook illustration, soft gouache texture, pastel palette, friendly characters, gentle lighting, clean background',
+      finishing: { overlays: ['washi'] },
+    },
+  }),
+
+  editorialMagazine: style({
+    id: 'editorialMagazine',
+    name: 'Editorial Magazine',
+    category: 'trending',
+    era: '2026–2027',
+    icon: 'MAG',
+    tagline: 'Masthead, grid and deliberate crops like a print magazine',
+    description:
+      'High-end magazine structure: a confident masthead, strict column grid, deliberate tight crops, generous whitespace and a refined typographic hierarchy from kicker to deck to folio.',
+    badge: 'COVER STORY',
+    mood: ['sophisticated', 'confident', 'refined', 'editorial'],
+    bestFor: ['fashion', 'lifestyle brands', 'real estate', 'architecture', 'portfolios', 'event programs'],
+    palette: {
+      primary: '#111111',
+      secondary: '#d9d4cc',
+      accent: '#b3261e',
+      background: '#f6f3ee',
+      surface: '#ffffff',
+      text: '#111111',
+      textMuted: '#6e6a63',
+      border: '#111111',
+    },
+    typography: {
+      headlineFont: 'Playfair Display',
+      bodyFont: 'Inter',
+      accentFont: 'Space Mono',
+      headlineWeight: '700',
+      letterSpacing: -1,
+      textTransform: 'none',
+    },
+    keywords: [
+      'editorial magazine',
+      'magazine cover',
+      'magazine layout',
+      'masthead',
+      'cover story',
+      'editorial layout',
+      'print magazine',
+      'vogue style',
+    ],
+    artDirection: {
+      recipe: [
+        'Masthead across the top in a high-contrast serif; cover line hierarchy: kicker, headline, deck, folio.',
+        'Strict 12-column grid; crop the hero image tightly and intentionally (eyes on a third line, never centered by default).',
+        'At least 35 percent whitespace; one accent color used only for a kicker or issue number.',
+        'Micro details: issue number, date and page folio in small monospaced caps.',
+      ],
+      imagePrompt:
+        'high fashion editorial photograph, medium format, soft directional window light, refined styling, uncluttered backdrop, room for masthead',
+    },
+  }),
 };
 
 // ═══════════════════════════════════════════════════════════════════
@@ -2295,6 +2707,41 @@ export function classifyStyleFromPrompt(prompt: string): string | null {
   }
 
   return bestScore > 0 ? bestId : null;
+}
+
+/**
+ * Returns the signature style (one with executable art direction) the prompt explicitly asks for,
+ * e.g. "bedazzled birthday flyer" -> Bedazzled. Only explicit keyword hits count, so generic briefs
+ * never get a heavy finishing treatment they did not request.
+ */
+export function getSignatureStyleForPrompt(prompt: string): DesignStyleEntry | null {
+  const p = (prompt || '').toLowerCase();
+  if (!p.trim()) {
+    return null;
+  }
+  let best: DesignStyleEntry | null = null;
+  let bestScore = 0;
+  for (const entry of Object.values(DESIGN_STYLE_DATABASE)) {
+    if (!entry.artDirection) {
+      continue;
+    }
+    let score = 0;
+    for (const kw of entry.keywords) {
+      const k = kw.toLowerCase();
+      const pattern = new RegExp(`(^|[^a-z0-9])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`);
+      if (pattern.test(p)) {
+        score += k.length;
+      }
+    }
+    if (p.includes(entry.name.toLowerCase())) {
+      score += 20;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = entry;
+    }
+  }
+  return best;
 }
 
 /**

@@ -6,6 +6,7 @@ import {
   TEXT_EFFECT_PRESET_LIST,
   TEXT_EFFECT_STUDIO_CATEGORIES,
   getPresetsByCategory,
+  applyTextEffectPreset,
   TextEffectCategory,
   TextEffectPreset,
 } from '../../services/textEffectPresets';
@@ -276,7 +277,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
 
       onChange({
         ...effects,
-        ...preset.changes,
+        ...applyTextEffectPreset({ fontSize: (effects as any)?.fontSize } as any, preset.id),
       });
     },
     [effects, onChange]

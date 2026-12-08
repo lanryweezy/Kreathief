@@ -9,6 +9,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Layer, ImageLayer } from '../types';
 import { maskWorkerService } from '../services/maskWorkerService';
 import { heavyService } from '../services/heavyService';
+import { isCollageFxActive, renderCollageImage } from '../utils/collageFx';
 
 const revokeBlobUrlSafely = (url: string | null) => {
   if (url && url.startsWith('blob:') && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
@@ -46,8 +47,22 @@ export const useProcessedImage = (layer: ImageLayer | null) => {
     return `${f.brightness}-${f.contrast}-${f.saturation}-${f.sepia}-${f.grayscale}-${f.blur}-${f.vignette || 0}-${f.hueRotate || 0}`;
   }, [layer?.filters]);
 
+  // Collage FX depend on the visible crop and on-screen scale (rip size and dither pitch are in layer px)
+  const collageKey = useMemo(() => {
+    if (!layer || !isCollageFxActive(layer)) {
+      return '';
+    }
+    const crop = layer.crop;
+    return JSON.stringify([
+      layer.printEffect?.enabled ? layer.printEffect : null,
+      layer.tornEdge?.enabled ? layer.tornEdge : null,
+      crop ? [crop.x, crop.y, crop.width, crop.height] : null,
+      Math.round(layer.width || 0),
+    ]);
+  }, [layer?.printEffect, layer?.tornEdge, layer?.crop, layer?.width]);
+
   useEffect(() => {
-    if (!layer || !layer.src || !layer.filters) {
+    if (!layer || !layer.src) {
       replaceProcessedUrl(null);
       return;
     }
@@ -55,47 +70,70 @@ export const useProcessedImage = (layer: ImageLayer | null) => {
     // Optimization: Skip if no filters are active (all at defaults)
     const f = layer.filters;
     const isDefault =
-      f.brightness === 100 &&
-      f.contrast === 100 &&
-      f.saturation === 100 &&
-      f.sepia === 0 &&
-      f.grayscale === 0 &&
-      f.blur === 0 &&
-      (f.vignette || 0) === 0 &&
-      (f.hueRotate || 0) === 0;
+      !f ||
+      (f.brightness === 100 &&
+        f.contrast === 100 &&
+        f.saturation === 100 &&
+        f.sepia === 0 &&
+        f.grayscale === 0 &&
+        f.blur === 0 &&
+        (f.vignette || 0) === 0 &&
+        (f.hueRotate || 0) === 0);
+    const hasCollageFx = collageKey !== '';
 
-    if (isDefault) {
+    if (isDefault && !hasCollageFx) {
       replaceProcessedUrl(null);
       return;
     }
 
     let isMounted = true;
-    const timeout = setTimeout(() => {
+    const timeout = setTimeout(async () => {
       setIsProcessing(true);
-      heavyService
-        .applyFilters(layer.src, layer.filters!)
-        .then((url) => {
-          if (isMounted) {
-            replaceProcessedUrl(url);
-            setIsProcessing(false);
-          } else {
-            // Revoke orphaned Blob URL returned after effect cleanup or unmount
-            revokeBlobUrlSafely(url);
+      let filteredUrl: string | null = null;
+      try {
+        filteredUrl = isDefault ? null : await heavyService.applyFilters(layer.src, layer.filters!);
+        let finalUrl = filteredUrl;
+        if (hasCollageFx) {
+          const naturalWidth = layer.naturalWidth || layer.width;
+          const naturalHeight = layer.naturalHeight || layer.height;
+          const crop = layer.crop || { x: 0, y: 0, width: naturalWidth, height: naturalHeight };
+          const collageUrl = await renderCollageImage({
+            src: filteredUrl || layer.src,
+            printEffect: layer.printEffect,
+            tornEdge: layer.tornEdge,
+            crop,
+            naturalPerLayerPx: crop.width / Math.max(1, layer.width || crop.width),
+          });
+          if (collageUrl) {
+            if (filteredUrl) {
+              revokeBlobUrlSafely(filteredUrl);
+            }
+            finalUrl = collageUrl;
           }
-        })
-        .catch((err) => {
-          log.error('Filter Worker Error:', err);
-          if (isMounted) {
-            setIsProcessing(false);
-          }
-        });
+        }
+        if (isMounted) {
+          replaceProcessedUrl(finalUrl);
+          setIsProcessing(false);
+        } else {
+          // Revoke orphaned Blob URL returned after effect cleanup or unmount
+          revokeBlobUrlSafely(finalUrl);
+        }
+      } catch (err) {
+        log.error('Filter Worker Error:', err);
+        if (filteredUrl && !isMounted) {
+          revokeBlobUrlSafely(filteredUrl);
+        }
+        if (isMounted) {
+          setIsProcessing(false);
+        }
+      }
     }, 150); // Debounce to prevent worker flooding during slider moves
 
     return () => {
       isMounted = false;
       clearTimeout(timeout);
     };
-  }, [layer?.src, filterKey, replaceProcessedUrl]);
+  }, [layer?.src, filterKey, collageKey, replaceProcessedUrl]);
 
   return { processedUrl, isProcessing };
 };

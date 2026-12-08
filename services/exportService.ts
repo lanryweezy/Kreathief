@@ -23,6 +23,7 @@ import { buildVariableStrokeOutline, profileWidthFn } from '../utils/variableStr
 import { cleanPathData, type CleanOptions } from '../geometry/simplify';
 import { type ExportOptions, resolveExportNodeType } from './export/exportTypes';
 import { authFetch } from '../utils/authFetch';
+import { buildRhinestoneFilterPrimitives, isRhinestonePreset } from '../utils/rhinestoneFilter';
 
 export type { ExportOptions };
 const resolveNodeType = resolveExportNodeType;
@@ -700,7 +701,14 @@ function renderEffectDefs(
         b: '0.04 0.04 0.92 0.95',
       },
     };
-    if (gradientMaps[surfaceEffect.preset]) {
+    if (isRhinestonePreset(surfaceEffect.preset)) {
+      filterPrimitives += buildRhinestoneFilterPrimitives({
+        variant: surfaceEffect.preset,
+        scale: surfaceEffect.scale,
+        intensity,
+        prefix: `rs${nodeId.replace(/[^a-zA-Z0-9]/g, '')}`,
+      });
+    } else if (gradientMaps[surfaceEffect.preset]) {
       const gm = gradientMaps[surfaceEffect.preset];
       filterPrimitives += `<feColorMatrix in="SourceGraphic" type="saturate" values="0" result="gmMono" /><feComponentTransfer in="gmMono" result="gmMapped"><feFuncR type="table" tableValues="${gm.r}" /><feFuncG type="table" tableValues="${gm.g}" /><feFuncB type="table" tableValues="${gm.b}" /></feComponentTransfer><feComposite in="gmMapped" in2="SourceAlpha" operator="in" />`;
     } else if (surfaceEffect.preset === 'bubble-gloss') {

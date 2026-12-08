@@ -90,13 +90,21 @@ describe('areCanvasLayerWrapperPropsEqual', () => {
     expect(rerenderCount).toBe(2);
   });
 
-  it('still re-renders when layer ref, zoom, interaction flag, or own selection changes', () => {
+  it('still re-renders when layer ref, zoom, interaction flag (on the hovered layer), or own selection changes', () => {
     const layer = makeShapeLayer('layer-a');
     const prev = makeProps('layer-a', { layer });
 
     expect(areCanvasLayerWrapperPropsEqual(prev, makeProps('layer-a', { layer: { ...layer, x: 20 } }))).toBe(false);
     expect(areCanvasLayerWrapperPropsEqual(prev, makeProps('layer-a', { layer, zoom: 1.5 }))).toBe(false);
-    expect(areCanvasLayerWrapperPropsEqual(prev, makeProps('layer-a', { layer, isInteracting: true }))).toBe(false);
+    // isInteracting only changes the hover outline, so it only re-renders the hovered layer
+    const hovered = makeProps('layer-a', { layer, hoveredLayerId: 'layer-a' });
+    expect(
+      areCanvasLayerWrapperPropsEqual(
+        hovered,
+        makeProps('layer-a', { layer, hoveredLayerId: 'layer-a', isInteracting: true })
+      )
+    ).toBe(false);
+    expect(areCanvasLayerWrapperPropsEqual(prev, makeProps('layer-a', { layer, isInteracting: true }))).toBe(true);
     expect(areCanvasLayerWrapperPropsEqual(prev, makeProps('layer-a', { layer, selectedLayerIds: ['layer-a'] }))).toBe(
       false
     );

@@ -14,7 +14,10 @@ import {
 import { inspectVisualAsset } from './visualAssetInspector';
 import { sampleBackdropLuminanceForTextBoxes } from '../utils/designSnapshot';
 import { AspectRatio, NavTab, type Artboard, type ChatQuickReply, type Layer, type SpatialPin } from '../types';
+import type { ImageLayer, PrintEffectMode } from '../types';
 import { log } from '../utils/log';
+import { defaultGemPitchForFontSize } from '../utils/rhinestoneFilter';
+import { buildCollageOverlaysForImage } from './collageFinishingEngine';
 
 export interface OpenRouterFunctionTool {
   type: 'function';
@@ -2091,6 +2094,143 @@ export function ensureStudioToolsRegistered(): void {
   });
 
   // 32. run_brand_guardrails
+  registerStudioTool({
+    name: 'apply_collage_fx',
+    label: 'Applying 2027 collage / print / bedazzle FX',
+    description:
+      'Applies 2027 tactile finishes: rhinestone or crystal-pave (bedazzled) to a text or shape layer; dither, halftone or xerox lo-fi print to an image; torn-edge paper rip to an image; tape, washi, staple or pin overlays pinned to an image; or clear to remove them.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+      effect: z.enum([
+        'rhinestone',
+        'crystal-pave',
+        'dither',
+        'halftone',
+        'xerox',
+        'torn-edge',
+        'tape',
+        'washi',
+        'staple',
+        'pin',
+        'clear',
+      ]),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['layerId', 'effect'],
+      properties: {
+        layerId: { type: 'string' },
+        effect: {
+          type: 'string',
+          enum: [
+            'rhinestone',
+            'crystal-pave',
+            'dither',
+            'halftone',
+            'xerox',
+            'torn-edge',
+            'tape',
+            'washi',
+            'staple',
+            'pin',
+            'clear',
+          ],
+        },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      const layer = board?.layers.find((l) => l.id === input.layerId);
+      if (!layer) {
+        return {
+          success: false,
+          summary: `Layer ${input.layerId} not found on the active artboard.`,
+          didMutate: false,
+          touchedLayerIds: [],
+        };
+      }
+      const effect = input.effect;
+      const needsImage = ['dither', 'halftone', 'xerox', 'torn-edge', 'tape', 'washi', 'staple', 'pin'].includes(
+        effect
+      );
+      if (needsImage && layer.type !== 'image') {
+        return {
+          success: false,
+          summary: `${effect} needs an image layer; ${input.layerId} is ${layer.type}.`,
+          didMutate: false,
+          touchedLayerIds: [],
+        };
+      }
+
+      if (effect === 'rhinestone' || effect === 'crystal-pave') {
+        if (layer.type === 'image' || layer.type === 'group' || layer.type === 'adjustment') {
+          return {
+            success: false,
+            summary: 'Rhinestones apply to text or shape layers.',
+            didMutate: false,
+            touchedLayerIds: [],
+          };
+        }
+        const fontSize = layer.type === 'text' ? (layer as any).fontSize : undefined;
+        state.updateLayer(input.layerId, {
+          surfaceEffect: {
+            enabled: true,
+            preset: effect,
+            intensity: 1.1,
+            scale: layer.type === 'text' ? defaultGemPitchForFontSize(fontSize) : 10,
+          },
+        } as Partial<Layer>);
+      } else if (effect === 'dither' || effect === 'halftone' || effect === 'xerox') {
+        const defaults: Record<PrintEffectMode, Record<string, number>> = {
+          dither: { cellSize: 3, contrast: 1.1, levels: 2 },
+          halftone: { cellSize: 7, contrast: 1.1, angle: 45 },
+          xerox: { contrast: 1.6, noise: 0.45 },
+        };
+        state.updateLayer(input.layerId, {
+          printEffect: { enabled: true, mode: effect, seed: Math.floor(Math.random() * 100000), ...defaults[effect] },
+        } as Partial<Layer>);
+      } else if (effect === 'torn-edge') {
+        state.updateLayer(input.layerId, {
+          tornEdge: {
+            enabled: true,
+            roughness: 0.55,
+            paperBorder: 6,
+            shadow: true,
+            seed: Math.floor(Math.random() * 100000),
+          },
+        } as Partial<Layer>);
+      } else if (effect === 'clear') {
+        const patch: Record<string, unknown> = { printEffect: undefined, tornEdge: undefined };
+        const preset = (layer as any).surfaceEffect?.preset;
+        if (preset === 'rhinestone' || preset === 'crystal-pave') {
+          patch.surfaceEffect = undefined;
+        }
+        state.updateLayer(input.layerId, patch as Partial<Layer>);
+      } else {
+        const overlays = buildCollageOverlaysForImage(layer as ImageLayer, [effect]);
+        for (const overlay of overlays) {
+          state.addLayer(overlay);
+        }
+        return {
+          success: true,
+          summary: `Pinned ${input.layerId} with ${effect}.`,
+          didMutate: overlays.length > 0,
+          touchedLayerIds: [input.layerId, ...overlays.map((o) => o.id)],
+        };
+      }
+      return {
+        success: true,
+        summary: `Applied ${effect} to ${input.layerId}.`,
+        didMutate: true,
+        touchedLayerIds: [input.layerId],
+      };
+    },
+  });
+
+  // 33. run_brand_guardrails
   registerStudioTool({
     name: 'run_brand_guardrails',
     label: 'Checking Brand Kit guardrails',

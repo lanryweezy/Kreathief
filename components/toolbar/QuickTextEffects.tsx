@@ -3,7 +3,7 @@ import { Icons } from '../../constants';
 import { Dropdown } from '../Dropdown';
 import { TextLayer } from '../../types';
 import { ScrubbableNumberInput } from '../ScrubbableNumberInput';
-import { TEXT_EFFECT_PRESETS, TEXT_EFFECT_PRESET_LIST } from '../../services/textEffectPresets';
+import { TEXT_EFFECT_PRESETS, TEXT_EFFECT_PRESET_LIST, applyTextEffectPreset } from '../../services/textEffectPresets';
 
 interface QuickTextEffectsProps {
   layer: TextLayer;
@@ -184,7 +184,7 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
                   key={preset.id}
                   data-testid={`quick-preset-${preset.id}`}
                   onClick={() => {
-                    onUpdateLayer(layer.id, preset.changes);
+                    onUpdateLayer(layer.id, applyTextEffectPreset(layer, preset.id));
                     setShowEffects(false);
                   }}
                   className="flex items-center gap-2 p-1.5 rounded-lg bg-white/5 hover:bg-purple-600/20 border border-white/10 hover:border-purple-500/40 text-left transition-all group"

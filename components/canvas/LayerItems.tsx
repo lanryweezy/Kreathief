@@ -23,6 +23,7 @@ import { SelectionHandles } from './SelectionHandles';
 import { BrushStrokeRenderer } from '../../services/brushEngine';
 import { formatFontVariationSettings, loadFont } from '../../services/FontLoader';
 import { useStore } from '../../store/useStore';
+import { buildRhinestoneFilterPrimitives, isRhinestonePreset } from '../../utils/rhinestoneFilter';
 
 function formatFontFamilyCss(family: unknown): string {
   const raw = safeStr(family, 'sans-serif');
@@ -75,6 +76,33 @@ export const SurfaceEffectFilter = ({
 
   const intensity = Math.max(0.4, Math.min(1.6, effect.intensity ?? 1));
   const filterId = scopeId ? `surface-${scopeId}-${layerId}` : `surface-${layerId}`;
+
+  if (isRhinestonePreset(effect.preset)) {
+    return (
+      <svg
+        width="0"
+        height="0"
+        className="absolute pointer-events-none"
+        style={{ position: 'absolute', width: 0, height: 0 }}
+      >
+        <filter
+          id={filterId}
+          x="-15%"
+          y="-15%"
+          width="130%"
+          height="130%"
+          colorInterpolationFilters="sRGB"
+          dangerouslySetInnerHTML={{
+            __html: buildRhinestoneFilterPrimitives({
+              variant: effect.preset,
+              scale: effect.scale,
+              intensity,
+            }),
+          }}
+        />
+      </svg>
+    );
+  }
 
   const GRADIENT_MAP_TABLES: Record<string, { r: string; g: string; b: string }> = {
     'thermal-heatmap': {

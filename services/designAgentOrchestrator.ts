@@ -42,7 +42,8 @@ import { auditGeometry, GeometryAudit } from '../utils/geometryJudge';
 import { applyDesignCommand, extractProtectedRoles, planDesignCommand } from './semanticTransformation';
 import { AgentVariant } from './aiService';
 import { evaluateVariantOnKDAB } from './kdabBenchmarkService';
-import { rankStylesForPrompt } from './designStyleDatabase';
+import { rankStylesForPrompt, getSignatureStyleForPrompt } from './designStyleDatabase';
+import { applySignatureStyleFinishing } from './collageFinishingEngine';
 import { inspectVisualAsset, VisualAssetInspection } from './visualAssetInspector';
 import { fitAndMeasureTypographyLayers, recomposeLayersAroundAsset } from './typographyFittingEngine';
 import { evaluateEngineeringQualityIndex, evaluateCreativeQualityIndex } from './designEvaluationIndices';
@@ -379,8 +380,35 @@ interface ResolvedCreativeDirection {
  * Resolves 3 genuinely divergent creative directions (Swiss Typographic Grid,
  * Full-Bleed Editorial Photo, Bold Kinetic Poster) — never mere color swaps —
  * merging AI Strategy Agent insights with structural Phase 2 art-direction modes.
+ * When the brief explicitly names a 2027 signature style (e.g. Bedazzled, Photo Collage,
+ * Lo-Fi Xerox), its executable recipe and image direction are layered onto every direction.
  */
 export function resolveDynamicCreativeDirections(
+  intent: string,
+  strategy?: any,
+  canvasSize: { width: number; height: number } = { width: 1080, height: 1080 }
+): ResolvedCreativeDirection[] {
+  const directions = resolveBaseCreativeDirections(intent, strategy, canvasSize);
+  const signature = getSignatureStyleForPrompt(intent);
+  if (!signature?.artDirection) {
+    return directions;
+  }
+  const recipeLines = [
+    `- Signature style (explicitly requested, MANDATORY): ${signature.name} — ${signature.tagline}`,
+    ...signature.artDirection.recipe.map((line) => `  - ${line}`),
+    `- ${signature.name} typography: Headline "${signature.typography.headlineFont}", Body "${signature.typography.bodyFont}", Accent "${signature.typography.accentFont}"`,
+  ].join('\n');
+  return directions.map((direction) => ({
+    ...direction,
+    summary: direction.summary.includes(signature.name)
+      ? direction.summary
+      : `${direction.summary} / ${signature.name}`,
+    brief: `${direction.brief}\n${recipeLines}`,
+    imagePrompt: `${direction.imagePrompt} ${signature.artDirection!.imagePrompt}.`,
+  }));
+}
+
+function resolveBaseCreativeDirections(
   intent: string,
   strategy?: any,
   canvasSize: { width: number; height: number } = { width: 1080, height: 1080 }
@@ -731,6 +759,17 @@ async function polishVariantLayers(
     variant.layers = grouped.layers;
     if (grouped.adjustments.length > 0) {
       variant.criticFeedback = [...(variant.criticFeedback || []), ...grouped.adjustments];
+    }
+
+    // 4. Signature style finishing: execute the requested 2027 style (rhinestones, print FX,
+    // torn photo, tape / staples) rather than only describing it in the brief.
+    const signature = getSignatureStyleForPrompt(intent);
+    if (signature?.artDirection?.finishing) {
+      const finished = applySignatureStyleFinishing(variant.layers, signature, canvasSize);
+      variant.layers = finished.layers;
+      if (finished.notes.length > 0) {
+        variant.criticFeedback = [...(variant.criticFeedback || []), ...finished.notes];
+      }
     }
   } catch (err) {
     log.warn('[AgentOrchestrator] Visual-first & Phase 2/3 art direction pass skipped', String(err));

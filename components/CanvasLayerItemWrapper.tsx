@@ -302,7 +302,9 @@ export function areCanvasLayerWrapperPropsEqual(
   if (prevHovered !== nextHovered) {
     return false;
   }
-  if (prev.isInteracting !== next.isInteracting) {
+  // isInteracting only affects the hover outline, which renders solely on the hovered layer.
+  // Gating on hover keeps drag start/end from re-rendering every layer on the artboard (O(N)).
+  if ((prevHovered || nextHovered) && prev.isInteracting !== next.isInteracting) {
     return false;
   }
   if ((prev.editingTextId === prev.layer.id) !== (next.editingTextId === next.layer.id)) {

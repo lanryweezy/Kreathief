@@ -4,6 +4,7 @@
  */
 
 import { TextLayer, TextGradient } from '../types';
+import { defaultGemPitchForFontSize, isRhinestonePreset } from '../utils/rhinestoneFilter';
 
 export type TextEffectCategory =
   | 'all'
@@ -22,6 +23,7 @@ export type TextEffectCategory =
   | 'melting'
   | 'liquid'
   | 'broken'
+  | 'bedazzled'
   | 'popular'
   | 'futuristic'
   | 'luxury';
@@ -43,6 +45,7 @@ export const TEXT_EFFECT_STUDIO_CATEGORIES: Array<{ id: TextEffectCategory; labe
   { id: 'melting', label: 'Melting' },
   { id: 'liquid', label: 'Liquid' },
   { id: 'broken', label: 'Broken' },
+  { id: 'bedazzled', label: 'Bedazzled' },
 ];
 
 export interface TextEffectPreset {
@@ -1268,6 +1271,99 @@ export const TEXT_EFFECT_PRESETS: Record<string, TextEffectPreset> = {
       textShadow: { offsetX: 5, offsetY: 5, blur: 0, color: '#09090b' },
     },
   },
+
+  // ── Bedazzled (2027): real tiled rhinestones via the shared rhinestone surface filter ──
+  crystalRhinestone: {
+    id: 'crystalRhinestone',
+    name: 'Crystal Rhinestone',
+    category: 'bedazzled',
+    featured: true,
+    tags: ['bedazzled', 'luxury', 'featured'],
+    icon: 'GEM',
+    tagline: 'Clear diamante pave on a dark silver setting with a soft sparkle halo',
+    previewColor: '#f8fafc',
+    previewBg: '#0b0b10',
+    previewTextShadow: '0 0 10px rgba(255, 255, 255, 0.65), 0 3px 6px rgba(0, 0, 0, 0.8)',
+    previewBorder: '1px solid #cbd5e1',
+    changes: {
+      color: '#e2e8f0',
+      gradient: undefined,
+      fontWeight: '900',
+      letterSpacing: 2,
+      textTransform: 'uppercase',
+      textStroke: { width: 2, color: '#94a3b8' },
+      textShadow: { offsetX: 0, offsetY: 4, blur: 10, color: 'rgba(0, 0, 0, 0.6)' },
+      neonGlow: { enabled: false, color: '#ffffff', intensity: 0, spread: 0, flicker: false },
+      surfaceEffect: { enabled: true, preset: 'crystal-pave', intensity: 1.1 },
+    },
+  },
+  pinkDiamante: {
+    id: 'pinkDiamante',
+    name: 'Pink Diamante',
+    category: 'bedazzled',
+    tags: ['bedazzled', 'popular'],
+    icon: 'PNK',
+    tagline: 'Hot-pink rhinestones tinted from the fill with glinting facets',
+    previewColor: '#f472b6',
+    previewBg: '#14070f',
+    previewTextShadow: '0 0 12px rgba(244, 114, 182, 0.7), 0 3px 6px rgba(0, 0, 0, 0.8)',
+    previewBorder: '1px solid #f472b6',
+    changes: {
+      color: '#ff4fa3',
+      gradient: undefined,
+      fontWeight: '900',
+      letterSpacing: 1,
+      textStroke: { width: 2, color: '#9d174d' },
+      textShadow: { offsetX: 0, offsetY: 4, blur: 12, color: 'rgba(157, 23, 77, 0.55)' },
+      neonGlow: { enabled: false, color: '#ff4fa3', intensity: 0, spread: 0, flicker: false },
+      surfaceEffect: { enabled: true, preset: 'rhinestone', intensity: 1.15 },
+    },
+  },
+  goldGemPave: {
+    id: 'goldGemPave',
+    name: 'Gold Gem Pave',
+    category: 'bedazzled',
+    tags: ['bedazzled', 'gold', 'luxury'],
+    icon: 'AU',
+    tagline: 'Champagne-gold stones set edge to edge for statement headlines',
+    previewColor: '#facc15',
+    previewBg: '#0c0a05',
+    previewTextShadow: '0 0 12px rgba(250, 204, 21, 0.6), 0 3px 6px rgba(0, 0, 0, 0.85)',
+    previewBorder: '1px solid #ca8a04',
+    changes: {
+      color: '#f5c542',
+      gradient: undefined,
+      fontWeight: '900',
+      letterSpacing: 2,
+      textTransform: 'uppercase',
+      textStroke: { width: 2, color: '#713f12' },
+      textShadow: { offsetX: 0, offsetY: 5, blur: 12, color: 'rgba(0, 0, 0, 0.7)' },
+      neonGlow: { enabled: false, color: '#f5c542', intensity: 0, spread: 0, flicker: false },
+      surfaceEffect: { enabled: true, preset: 'rhinestone', intensity: 1.05 },
+    },
+  },
+  sapphireBling: {
+    id: 'sapphireBling',
+    name: 'Sapphire Bling',
+    category: 'bedazzled',
+    tags: ['bedazzled', 'glow'],
+    icon: 'SAP',
+    tagline: 'Deep sapphire rhinestones with a cool icy sparkle halo',
+    previewColor: '#60a5fa',
+    previewBg: '#050a18',
+    previewTextShadow: '0 0 14px rgba(96, 165, 250, 0.7), 0 3px 6px rgba(0, 0, 0, 0.85)',
+    previewBorder: '1px solid #3b82f6',
+    changes: {
+      color: '#3b82f6',
+      gradient: undefined,
+      fontWeight: '900',
+      letterSpacing: 1,
+      textStroke: { width: 2, color: '#1e3a8a' },
+      textShadow: { offsetX: 0, offsetY: 4, blur: 14, color: 'rgba(30, 58, 138, 0.6)' },
+      neonGlow: { enabled: false, color: '#3b82f6', intensity: 0, spread: 0, flicker: false },
+      surfaceEffect: { enabled: true, preset: 'rhinestone', intensity: 1.25 },
+    },
+  },
 };
 
 export const TEXT_EFFECT_PRESET_LIST = Object.values(TEXT_EFFECT_PRESETS);
@@ -1289,7 +1385,13 @@ export function applyTextEffectPreset(layer: TextLayer, presetId: string): Parti
   if (!preset) {
     return {};
   }
-  return {
-    ...preset.changes,
-  };
+  const changes: Partial<TextLayer> = { ...preset.changes };
+  // Rhinestones scale with the glyphs so a 40px caption and a 300px headline both read as pave
+  if (changes.surfaceEffect && isRhinestonePreset(changes.surfaceEffect.preset) && !changes.surfaceEffect.scale) {
+    changes.surfaceEffect = {
+      ...changes.surfaceEffect,
+      scale: defaultGemPitchForFontSize(layer?.fontSize),
+    };
+  }
+  return changes;
 }
