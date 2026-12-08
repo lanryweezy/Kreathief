@@ -2,7 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { analyticsService } from '../../services/analyticsService';
 import type { StoreState } from '../useStore';
 import type { AgentSlice, ThinkingEvent } from './agentSlice';
-import type { AIAssistantSlice } from './aiAssistantSlice';
+import { createAssistantCore, type AIAssistantSlice } from './ai/assistantCore';
 import {
   classifyUserIntentFast,
   routeGenerativePathwayFast,
@@ -361,15 +361,17 @@ function resolveTargetLayerForCopilot(state: StoreState, prompt: string) {
 }
 
 /**
- * Composes AgentSlice and AIAssistantSlice into a single synchronized AI state layer
+ * Composes AgentSlice and internal assistant core into a single synchronized AI state layer
  * routed centrally through System One (zero circular imports).
  */
 export function createUnifiedAISlice(
   set: StoreSet,
   get: StoreGet,
   baseAgent: AgentSlice,
-  baseAssistant: AIAssistantSlice
+  baseAssistantOverride?: AIAssistantSlice
 ): UnifiedAISlice {
+  const baseAssistant: AIAssistantSlice =
+    baseAssistantOverride ?? createAssistantCore(set as any, get as any, {} as any);
   const appendTimelineEntry = (entry: UnifiedTimelineEntry) => {
     set((state) => ({
       unifiedTimeline: [...state.unifiedTimeline.slice(-149), entry],

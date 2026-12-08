@@ -16,7 +16,6 @@ export interface UISlice {
   isExpanding: boolean;
   isEraserActive: boolean;
   isShapeBuilderActive: boolean;
-  showPresentation: boolean;
   zoom: number;
   showGrid: boolean;
   showRulers: boolean;
@@ -110,7 +109,6 @@ export interface UISlice {
   setCredits: (credits: number) => void;
   deductCredit: (amount?: number) => boolean;
   syncCreditsFromServer: () => Promise<void>;
-  setShowPresentation: (show: boolean) => void;
   setShowVersionDiff: (show: boolean, snapshotId?: string | null) => void;
   setPreviewFontFamily: (font: string | null) => void;
   addCustomFont: (font: string) => void;
@@ -197,7 +195,6 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
   isCommandPaletteOpen: false,
   showAIOverlay: false,
   aiOverlayTab: 'generate' as const,
-  showPresentation: false,
   showVersionDiff: false,
   versionDiffSnapshotId: null,
   user: null,
@@ -389,7 +386,6 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
       /* keep optimistic local credit balance if offline */
     }
   },
-  setShowPresentation: (show) => set({ showPresentation: show }),
   setShowVersionDiff: (show: boolean, snapshotId: string | null = null) =>
     set({ showVersionDiff: show, versionDiffSnapshotId: snapshotId }),
   setPreviewFontFamily: (font) => set({ fontPreview: font }),

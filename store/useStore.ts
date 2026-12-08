@@ -9,7 +9,6 @@ import { createHistorySlice, HistorySlice } from './slices/historySlice';
 import { createAISlice, AISlice } from './slices/aiSlice';
 import { createBrandSlice, BrandSlice } from './slices/brandSlice';
 import { createAgentSlice } from './slices/agentSlice';
-import { createAIAssistantSlice } from './slices/aiAssistantSlice';
 import { createUnifiedAISlice, UnifiedAISlice } from './slices/unifiedAiSlice';
 import { createCollaborationSlice, CollaborationSlice } from './slices/collaborationSlice';
 import { createIntentSlice, IntentSlice } from './slices/intentSlice';
@@ -43,7 +42,7 @@ export const useStore = create<StoreState>()((set, get, store) => ({
   ...createHistorySlice(set, get, store),
   ...createAISlice(set, get, store),
   ...createBrandSlice(set, get, store),
-  ...createUnifiedAISlice(set, get, createAgentSlice(set, get, store), createAIAssistantSlice(set, get, store)),
+  ...createUnifiedAISlice(set, get, createAgentSlice(set, get, store)),
   ...createCollaborationSlice(set, get, store),
   ...createIntentSlice(set, get, store),
 
@@ -95,7 +94,6 @@ export const useStore = create<StoreState>()((set, get, store) => ({
       isLassoMode: false,
       lassoPoints: [],
       showVersionDiff: false,
-      showPresentation: false,
 
       // Canvas Slice
       canvasBackgroundColor: '#ffffff',

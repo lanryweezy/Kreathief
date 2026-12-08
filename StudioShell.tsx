@@ -30,9 +30,6 @@ const FeedbackModal = React.lazy(() =>
 const ProfileModal = React.lazy(() =>
   import('./components/modals/ProfileModal').then((m) => ({ default: m.ProfileModal }))
 );
-const PresentationModal = React.lazy(() =>
-  import('./components/modals/PresentationModal').then((m) => ({ default: m.PresentationModal }))
-);
 const VersionDiffModal = React.lazy(() =>
   import('./components/modals/VersionDiffModal').then((m) => ({ default: m.VersionDiffModal }))
 );
@@ -119,7 +116,6 @@ export const StudioShell: React.FC<StudioShellProps> = ({
   const removeToast = useStore((state) => state.removeToast);
   const showFeedbackModal = useStore((state) => state.showFeedbackModal);
   const showProfileModal = useStore((state) => state.showProfileModal);
-  const showPresentation = useStore((state) => state.showPresentation);
   const showVersionDiff = useStore((state) => state.showVersionDiff);
   const [currentProject, setCurrentProject] = useState<Project | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -608,7 +604,6 @@ export const StudioShell: React.FC<StudioShellProps> = ({
         <OnboardingTour />
         {showFeedbackModal && <FeedbackModal />}
         {showProfileModal && <ProfileModal />}
-        {showPresentation && <PresentationModal />}
         {showVersionDiff && <VersionDiffModal />}
       </Suspense>
     </>

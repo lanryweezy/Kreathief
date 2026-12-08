@@ -8,13 +8,13 @@ import {
   DesignContext,
   SpatialPin,
   TurnCheckpoint,
-} from '../../types';
-import type { DesignCritiqueResult } from '../../services/designCritiqueEngine';
-import { analyticsService } from '../../services/analyticsService';
-import { getAIErrorMessage } from '../../utils/errorMessages';
-import { log } from '../../utils/log';
+} from '../../../types';
+import type { DesignCritiqueResult } from '../../../services/designCritiqueEngine';
+import { analyticsService } from '../../../services/analyticsService';
+import { getAIErrorMessage } from '../../../utils/errorMessages';
+import { log } from '../../../utils/log';
 import { v4 as uuidv4 } from 'uuid';
-import type { StoreState } from '../useStore';
+import type { StoreState } from '../../useStore';
 
 export interface AIAssistantSlice extends AIAssistantState {
   // Actions
@@ -70,7 +70,7 @@ const initialState: AIAssistantState = {
   spatialPin: null,
 };
 
-export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistantSlice> = (set, get) => {
+export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSlice> = (set, get) => {
   let liveBeforePreviewSnapshot: TurnCheckpoint | null = null;
 
   return {
@@ -144,7 +144,7 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
           purpose: state.projectTitle?.toLowerCase().includes('social') ? 'social_post' : undefined,
         };
 
-        const aiService = await import('../../services/aiService');
+        const aiService = await import('../../../services/aiService');
         const critique = await aiService.analyzeDesign(activeArtboard, context, context.brandKit);
 
         set({
@@ -213,7 +213,7 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
           purpose: state.projectTitle?.toLowerCase().includes('social') ? 'social_post' : undefined,
         };
 
-        const { critiqueDesign } = await import('../../services/designCritiqueEngine');
+        const { critiqueDesign } = await import('../../../services/designCritiqueEngine');
         const result = await critiqueDesign(activeArtboard, context, context.brandKit);
 
         set({
@@ -263,7 +263,7 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
 
       try {
         // Capture pre-turn canvas state cleanly; ONLY push to Undo history if Copilot actually mutates canvas layers
-        const { agenticCopilot } = await import('../../services/agenticCopilot');
+        const { agenticCopilot } = await import('../../../services/agenticCopilot');
         const targetPin = overridePin !== undefined ? overridePin : state.spatialPin;
 
         const preSnapshot: TurnCheckpoint = {
@@ -528,7 +528,7 @@ export const createAIAssistantSlice: StateCreator<StoreState, [], [], AIAssistan
           ] as string[],
         };
 
-        const aiService = await import('../../services/aiService');
+        const aiService = await import('../../../services/aiService');
         const suggestions = await aiService.getRealtimeSuggestions(activeArtboard, context, {
           type: changeType || 'unknown',
           layerId,

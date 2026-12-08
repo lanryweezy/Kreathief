@@ -270,45 +270,11 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       return;
     }
 
-    const deducted = (get() as any).deductCredit?.(5);
-    if (deducted === false) {
-      return;
-    }
-
+    // Route through the unified autonomous Agent workflow (multi-artboard streaming,
+    // native media + vector layers, single server-side credit billing).
     set({ isGenerating: true });
     try {
-      const state = get();
-      const activeArtboard = state.artboards?.find((a: any) => a.id === state.activeArtboardId);
-      const w = activeArtboard?.width || 1080;
-      const h = activeArtboard?.height || 1080;
-
-      const { generateMultiLayerDesign } = await import('../../services/aiDesignDirector');
-      const design = await generateMultiLayerDesign(promptText, w, h);
-
-      if (design && design.layers.length > 0) {
-        state.saveToHistory?.();
-
-        set((s: any) => ({
-          artboards: s.artboards.map((a: any) =>
-            a.id === s.activeArtboardId
-              ? {
-                  ...a,
-                  name: design.title || a.name,
-                  backgroundColor: design.backgroundColor || a.backgroundColor,
-                  backgroundGradient: design.backgroundGradient,
-                  width: design.width || a.width,
-                  height: design.height || a.height,
-                  layers: design.layers,
-                }
-              : a
-          ),
-          selectedLayerIds: design.layers.length > 0 ? [design.layers[design.layers.length - 1].id] : [],
-        }));
-
-        get().addToast?.(`Generated editable design with ${design.layers.length} vector & text layers.`, 'success');
-      } else {
-        get().addToast?.('Could not generate editable design layers.', 'warning');
-      }
+      await get().runAgenticWorkflow(promptText);
     } catch (err) {
       log.error('generateLayerAwareDesign failed', err);
       get().addToast?.('Layer-aware design generation failed. Please try again.', 'error');
