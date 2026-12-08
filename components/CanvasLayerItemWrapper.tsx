@@ -302,7 +302,7 @@ export function areCanvasLayerWrapperPropsEqual(
   if (prevHovered !== nextHovered) {
     return false;
   }
-  if ((prevHovered || nextHovered) && prev.isInteracting !== next.isInteracting) {
+  if (prev.isInteracting !== next.isInteracting) {
     return false;
   }
   if ((prev.editingTextId === prev.layer.id) !== (next.editingTextId === next.layer.id)) {

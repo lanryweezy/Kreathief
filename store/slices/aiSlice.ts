@@ -25,6 +25,14 @@ import { DEFAULT_CORNER_RADIUS } from '../../constants';
 import { getErrorDetails, getAIErrorMessage } from '../../utils/errorMessages';
 import { DEFAULT_IMAGE_MODEL } from '../../config/imageModels';
 
+let geminiServiceModulePromise: Promise<typeof import('../../services/geminiService')> | null = null;
+const loadGeminiService = () => {
+  if (!geminiServiceModulePromise) {
+    geminiServiceModulePromise = import('../../services/geminiService');
+  }
+  return geminiServiceModulePromise;
+};
+
 export interface AISlice {
   prompt: string;
   negativePrompt: string;
@@ -177,7 +185,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ styleReference: reference });
 
     try {
-      const geminiService = await import('../../services/geminiService');
+      const geminiService = await loadGeminiService();
       const extracted = await geminiService.analyzeReferenceImage(image);
       // Guard against a newer reference having replaced this one mid-flight.
       if (get().styleReference?.id !== reference.id) {

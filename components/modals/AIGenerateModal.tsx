@@ -68,16 +68,16 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
 
       loadPreset(preset.id);
       // Inject the user's prompt into all prompt/text input nodes of the loaded preset
-      const graphState = useNodeGraph.getState();
+      const graphState = typeof (useNodeGraph as any).getState === 'function' ? useNodeGraph.getState() : null;
       const userPrompt = prompt.trim();
-      for (const node of graphState.graph.nodes) {
+      for (const node of graphState?.graph?.nodes || []) {
         const hasPromptField =
           node.type === 'prompt' ||
           node.type === 'text-input' ||
           typeof node.settings?.prompt === 'string' ||
           typeof node.settings?.text === 'string';
         if (hasPromptField) {
-          graphState.updateNodeSettings(node.id, {
+          graphState?.updateNodeSettings(node.id, {
             ...(typeof node.settings?.prompt === 'string' || node.type === 'prompt' ? { prompt: userPrompt } : {}),
             ...(typeof node.settings?.text === 'string' || node.type === 'text-input' ? { text: userPrompt } : {}),
           });
@@ -85,7 +85,8 @@ export const AIGenerateModal: React.FC<AIGenerateModalProps> = ({
       }
       await executeGraph();
 
-      const freshOutputs = useNodeGraph.getState().nodeOutputs;
+      const freshOutputs =
+        (typeof (useNodeGraph as any).getState === 'function' ? useNodeGraph.getState()?.nodeOutputs : null) || {};
       const outputs = Object.values(freshOutputs);
       const lastOutput = outputs[outputs.length - 1];
       const generated: { image?: string; text?: string; layers?: any[] } = {};

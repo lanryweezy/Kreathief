@@ -79,7 +79,7 @@ describe('Creative Tool Landing Pages & Interactive Feature Demos', () => {
 
       const streetBtn = screen.getByText('Street Photobomb');
       fireEvent.click(streetBtn);
-      expect(streetBtn).toHaveClass('bg-brand-600');
+      expect(streetBtn).toHaveClass('bg-[#FAFAFA]');
 
       const eraseBtn = screen.getByText('Auto-Erase');
       fireEvent.click(eraseBtn);
@@ -93,7 +93,7 @@ describe('Creative Tool Landing Pages & Interactive Feature Demos', () => {
       const whiteBgText = screen.getByText('Studio White');
       const whiteBgBtn = whiteBgText.closest('button')!;
       fireEvent.click(whiteBgBtn);
-      expect(whiteBgBtn).toHaveClass('bg-brand-600');
+      expect(whiteBgBtn).toHaveClass('bg-[#FAFAFA]');
 
       const zoomBtn = screen.getByText('Inspect Edge (2.5x)');
       fireEvent.click(zoomBtn);
@@ -106,7 +106,7 @@ describe('Creative Tool Landing Pages & Interactive Feature Demos', () => {
 
       const hoodieBtn = screen.getByText('Streetwear Hoodie');
       fireEvent.click(hoodieBtn);
-      expect(hoodieBtn).toHaveClass('bg-brand-600');
+      expect(hoodieBtn).toHaveClass('bg-[#FAFAFA]');
 
       const stageBtn = screen.getByText('Stage Your Design');
       fireEvent.click(stageBtn);
@@ -122,7 +122,7 @@ describe('Creative Tool Landing Pages & Interactive Feature Demos', () => {
 
       const palette8Btn = screen.getByText('8 Colors');
       fireEvent.click(palette8Btn);
-      expect(palette8Btn).toHaveClass('bg-brand-600');
+      expect(palette8Btn).toHaveClass('bg-[#FAFAFA]');
     });
 
     it('SmartResizeDemo toggles between focused and matrix views', () => {

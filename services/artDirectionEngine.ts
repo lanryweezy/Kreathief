@@ -14,7 +14,7 @@
  * 10. Safe-Zone & Platform Overlay Awareness (9:16 Reels/Stories/TikTok bottom 20% + right rail)
  */
 
-import type { Layer, ShapeLayer, TextLayer } from '../types';
+import type { BrandKit, Layer, ShapeLayer, TextLayer } from '../types';
 import {
   rectIntersectionArea,
   rgbToRelativeLuminance,
@@ -1000,15 +1000,19 @@ export function applyMicroDetailFinishingPass(
     addedDetails.push('hairline 1px editorial divider');
   }
 
-  // 3. Corner metadata stamp (only when breathing room allows and not already present)
+  // 3. Corner metadata stamp (only for explicit magazine/fashion/poster/streetwear/editorial briefs,
+  // never injecting unrequested text onto birthday invites, church flyers, real estate, or corporate docs)
   const hasMetadataStamp = nextLayers.some((l) => /micro metadata|editorial stamp|edition/i.test(l.name || ''));
-  if (
-    !hasMetadataStamp &&
-    (options.mode === 'swiss-grid' ||
-      options.mode === 'editorial-photo' ||
-      isEditorialOrLuxuryBrief(options.prompt || '', options.mode))
-  ) {
-    const stampW = Math.round(cw * 0.28);
+  const promptExplicitlyFitsStamp =
+    /\b(editorial|magazine|fashion|perfume|oud|streetwear|poster|exhibition|gallery|lookbook|drop|atelier|swiss)\b/i.test(
+      options.prompt || ''
+    );
+  const promptExcludesStamp =
+    /\b(birthday|wedding|church|funeral|invoice|resume|menu|real estate|hiring|job|medical|school)\b/i.test(
+      options.prompt || ''
+    );
+  if (!hasMetadataStamp && !promptExcludesStamp && (promptExplicitlyFitsStamp || options.mode === 'swiss-grid')) {
+    const stampW = Math.round(cw * 0.24);
     const stampH = 22;
     const isTall = ch / cw >= 1.5;
     const stampY = isTall ? Math.round(ch * 0.13) : Math.round(ch * 0.045);
@@ -1017,7 +1021,7 @@ export function applyMicroDetailFinishingPass(
       id: 'micro_corner_metadata_stamp',
       type: 'text',
       name: 'Micro Metadata Stamp',
-      text: 'EDITION 01 // STUDIO',
+      text: 'NO. 01 // 2026',
       x: stampX,
       y: stampY,
       width: stampW,
@@ -1289,18 +1293,39 @@ export function applyPhase2ArtDirection(params: {
   mode?: ArtDirectionArchetypeId;
   assetInspection?: VisualAssetInspection;
   allowDepthSandwich?: boolean;
+  activeBrandKit?: BrandKit | null;
 }): Phase2ArtDirectionResult {
-  const { canvasSize, prompt, assetInspection } = params;
+  const { canvasSize, prompt, assetInspection, activeBrandKit } = params;
   const mode = params.mode;
   const feedback: string[] = [];
 
-  // 1. #9 Typography Pairing Intelligence
-  const pairing = selectContrastTypographyPairing(prompt, mode);
+  // 1. #9 Typography Pairing Intelligence (respect explicit opt-in Brand Kit fonts when active)
+  const basePairing = selectContrastTypographyPairing(prompt, mode);
+  const pairing =
+    activeBrandKit && activeBrandKit.fonts?.length
+      ? {
+          ...basePairing,
+          heading: activeBrandKit.fonts[0] || basePairing.heading,
+          body: activeBrandKit.fonts[1] || basePairing.body,
+          accent: activeBrandKit.fonts[2] || basePairing.accent,
+        }
+      : basePairing;
 
   // 2. #6 Dynamic Color Grading from Hero Photo + #5 Palette Role Assignment (60-30-10)
-  const paletteRoles = assetInspection?.sampledPalette
+  // When an opt-in Brand Kit is explicitly active, honor its primary color as the 10% accent.
+  let paletteRoles = assetInspection?.sampledPalette
     ? gradePaletteFromHeroPhoto(assetInspection.sampledPalette, params.backgroundColor)
     : assignPaletteRoles603010(params.backgroundColor || '#0E1015');
+
+  if (activeBrandKit?.colors?.length) {
+    paletteRoles = assignPaletteRoles603010(
+      activeBrandKit.colors[1] || paletteRoles.ground60,
+      activeBrandKit.colors[0],
+      paletteRoles.surface30,
+      paletteRoles.gradedFromHeroPhoto
+    );
+    feedback.push(`Opt-in Brand Kit "${activeBrandKit.name}" tokens applied to 60-30-10 palette`);
+  }
 
   if (paletteRoles.gradedFromHeroPhoto) {
     feedback.push(

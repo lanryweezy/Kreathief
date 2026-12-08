@@ -52,7 +52,7 @@ import {
   type ArtDirectionArchetypeId,
 } from './artDirectionEngine';
 import { applyPhase3CopyAndBrandIntelligence } from './copyBrandIntelligenceEngine';
-import { applySemanticNamingAndGrouping } from './canvasSurgeryEngine';
+import { applySemanticNamingAndGrouping, autoReflowSiblingsAfterTextEdit } from './canvasSurgeryEngine';
 import {
   applyRubricTargetedRefinement,
   buildCreativeRationale,
@@ -673,6 +673,26 @@ async function polishVariantLayers(
       }
     }
 
+    // Ordered Phase 3 -> Phase 2 -> Phase 4 Geometry Lock (eliminates headline-size & 9:16 safe-zone collisions):
+    // 1. Phase 3 runs copy distillation, fact preservation, smart headline length, and script safety first.
+    const preCopyLayers = variant.layers.map((l) => ({ ...l }));
+    const phase3 = applyPhase3CopyAndBrandIntelligence({
+      layers: variant.layers,
+      canvasSize,
+      prompt: intent,
+      activeBrandKit,
+    });
+    variant.layers = phase3.layers;
+    variant.copyAbSuggestions = phase3.copyAbSuggestions;
+    if (phase3.brandKitExplanation) {
+      variant.brandKitExplanation = phase3.brandKitExplanation;
+    }
+    if (phase3.feedback.length > 0) {
+      variant.criticFeedback = [...(variant.criticFeedback || []), ...phase3.feedback.slice(0, 5)];
+    }
+
+    // 2. Phase 2 applies depth sandwiching, subject gaze alignment, opt-in Brand Kit / photo 60-30-10 palette,
+    // negative space budget, micro-details, and FINAL 9:16 platform safe-zone enforcement.
     const phase2 = applyPhase2ArtDirection({
       layers: variant.layers,
       canvasSize,
@@ -680,6 +700,7 @@ async function polishVariantLayers(
       backgroundColor: variant.backgroundColor,
       mode: variant.artDirectionMode,
       assetInspection,
+      activeBrandKit,
     });
     variant.layers = phase2.layers;
     variant.backgroundColor = phase2.backgroundColor;
@@ -702,24 +723,10 @@ async function polishVariantLayers(
       variant.criticFeedback = [...(variant.criticFeedback || []), ...phase2.feedback.slice(0, 6)];
     }
 
-    // Phase 3: Copy Distillation, Fact-Preservation Guardrail, Smart Headline Length Adaptation,
-    // Multi-Language Script-Safe Typography, Opt-In Brand Kit Reasoning & Copy A/B Alternatives.
-    const phase3 = applyPhase3CopyAndBrandIntelligence({
-      layers: variant.layers,
-      canvasSize,
-      prompt: intent,
-      activeBrandKit,
-    });
-    variant.layers = phase3.layers;
-    variant.copyAbSuggestions = phase3.copyAbSuggestions;
-    if (phase3.brandKitExplanation) {
-      variant.brandKitExplanation = phase3.brandKitExplanation;
-    }
-    if (phase3.feedback.length > 0) {
-      variant.criticFeedback = [...(variant.criticFeedback || []), ...phase3.feedback.slice(0, 5)];
-    }
-
-    // Phase 4 #8: Smart Layer Grouping & Semantic Naming (clean names + draggable CTA/badge groups)
+    // 3. Phase 4 auto-reflows siblings if any headline expanded + applies semantic naming & draggable CTA groups.
+    const editedTextIds = variant.layers.filter((l) => l.type === 'text').map((l) => l.id);
+    const reflowed = autoReflowSiblingsAfterTextEdit(preCopyLayers, variant.layers, editedTextIds, canvasSize);
+    variant.layers = reflowed.layers;
     const grouped = applySemanticNamingAndGrouping(variant.layers, canvasSize);
     variant.layers = grouped.layers;
     if (grouped.adjustments.length > 0) {
@@ -795,6 +802,8 @@ async function polishVariantLayers(
 
   // Artistic pass second (VLM sees the render), deterministic solver last:
   // whatever the critic proposes is still clamped, snapped and contrast-checked.
+  let visionCritiqueRubric: import('./visionUxCoachingEngine').FiveDimensionRubric | undefined;
+  let visionCritiqueScore = 0;
   if (critiquePasses > 0) {
     try {
       const critique = await runVisualCritiqueLoop(variant.layers, {
@@ -807,6 +816,8 @@ async function polishVariantLayers(
         signal,
       });
       variant.layers = critique.layers;
+      visionCritiqueRubric = critique.rubric;
+      visionCritiqueScore = critique.score;
       if (critique.score > 0) {
         variant.criticFeedback = [
           ...(variant.criticFeedback || []),
@@ -890,32 +901,39 @@ async function polishVariantLayers(
     log.warn('[AgentOrchestrator] KDAB rubric evaluation skipped', String(err));
   }
 
-  // Judge 5 — Independent Engineering Quality Index (EQI), CQI & Phase 5 5-Dimension Rubric + Creative Rationale
+  // Judge 5 — Independent Engineering Quality Index (EQI), CQI & Creative Rationale
+  // Deduplicated: reuse 5-dimension rubric when Judge 2 Vision Critic already evaluated & refined it.
   try {
-    const rubricEval = scoreDesignAestheticRubric(variant.layers, canvasSize, variant.backgroundColor || '#0E1015');
-    if (rubricEval.needsTargetedRefinement) {
-      const refined = applyRubricTargetedRefinement(variant.layers, rubricEval);
-      if (refined.appliedCount > 0) {
-        variant.layers = refined.layers;
-        variant.criticFeedback = [
-          ...(variant.criticFeedback || []),
-          formatCreativeDirectorNarration('rubric_refinement', {
-            weakDimension: rubricEval.weakestDimension,
-            score: rubricEval.dimensions[rubricEval.weakestDimension],
-          }),
-        ];
+    let finalRubricDimensions = visionCritiqueRubric;
+    let finalRubricOverall = visionCritiqueScore;
+    if (!finalRubricDimensions) {
+      const rubricEval = scoreDesignAestheticRubric(variant.layers, canvasSize, variant.backgroundColor || '#0E1015');
+      if (rubricEval.needsTargetedRefinement) {
+        const refined = applyRubricTargetedRefinement(variant.layers, rubricEval);
+        if (refined.appliedCount > 0) {
+          variant.layers = refined.layers;
+          variant.criticFeedback = [
+            ...(variant.criticFeedback || []),
+            formatCreativeDirectorNarration('rubric_refinement', {
+              weakDimension: rubricEval.weakestDimension,
+              score: rubricEval.dimensions[rubricEval.weakestDimension],
+            }),
+          ];
+        }
       }
+      const postEval = scoreDesignAestheticRubric(variant.layers, canvasSize, variant.backgroundColor || '#0E1015');
+      finalRubricDimensions = postEval.dimensions;
+      finalRubricOverall = postEval.overallScore;
+      variant.criticFeedback = [...(variant.criticFeedback || []), postEval.summary];
     }
-    const finalRubric = scoreDesignAestheticRubric(variant.layers, canvasSize, variant.backgroundColor || '#0E1015');
-    variant.aestheticRubric = finalRubric.dimensions;
+    variant.aestheticRubric = finalRubricDimensions;
     variant.creativeRationale = buildCreativeRationale({
       layers: variant.layers,
       canvasSize,
       paletteRoles: variant.artDirectionSummary?.paletteRoles,
       artDirectionMode: variant.artDirectionMode,
-      rubricScore: finalRubric.overallScore,
+      rubricScore: finalRubricOverall || undefined,
     });
-    variant.criticFeedback = [...(variant.criticFeedback || []), finalRubric.summary];
 
     const eqi = evaluateEngineeringQualityIndex(variant.layers, canvasSize, assetInspection);
     const cqi = evaluateCreativeQualityIndex(intent, variant.layers, canvasSize);
@@ -946,9 +964,9 @@ export async function draftAgentVariants(
 ): Promise<AgentVariant[]> {
   const strategyContext = strategy ? buildStrategyContext(strategy, intent) : undefined;
 
-  // Generate 3 genuinely divergent art directions side-by-side in parallel
-  // (Swiss Typographic Grid, Full-Bleed Editorial Photo, Bold Kinetic Poster).
-  const dynamicDirections = resolveDynamicCreativeDirections(intent, strategy, canvasSize).slice(0, 3);
+  // Generate 3 genuinely divergent art directions on Pro/paid plans (2 on free plan to keep latency & credits lean).
+  const directionBudget = options.plan === 'free' ? 2 : 3;
+  const dynamicDirections = resolveDynamicCreativeDirections(intent, strategy, canvasSize).slice(0, directionBudget);
 
   options.onProgress?.(
     'planning',

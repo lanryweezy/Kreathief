@@ -368,9 +368,6 @@ export default defineConfig(({ mode }) => {
             if (id.includes('/services/stickerService')) {
               return 'chunk-stickers';
             }
-            if (id.includes('/services/designStyleDatabase')) {
-              return 'chunk-style-db';
-            }
             if (
               id.includes('/services/geminiService') ||
               id.includes('/services/promptArchetypes') ||
@@ -392,7 +389,8 @@ export default defineConfig(({ mode }) => {
               id.includes('/services/visionUxCoachingEngine') ||
               id.includes('/services/preFlightBriefEngine') ||
               id.includes('/services/visualAssetInspector') ||
-              id.includes('/services/typographyPairingEngine')
+              id.includes('/services/typographyPairingEngine') ||
+              id.includes('/services/designStyleDatabase')
             ) {
               return 'chunk-ai-intelligence';
             }

@@ -14,6 +14,7 @@ describe('SmartSuggestions wired canvas actions', () => {
     groupSelected: vi.fn(),
     convertToComponent: vi.fn(),
     setActiveTab: vi.fn(),
+    setShowAIOverlay: vi.fn(),
     addToast: vi.fn(),
   };
 
@@ -102,8 +103,8 @@ describe('SmartSuggestions wired canvas actions', () => {
     expect(mocks.updateLayer).toHaveBeenCalledWith('shp-1', { lockProportions: true });
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove background' }));
-    expect(mocks.setActiveTab).toHaveBeenCalledWith(NavTab.MAGIC);
-    expect(mocks.addToast).toHaveBeenCalledWith('Opened AI Magic tools for background removal', 'info');
+    expect(mocks.setShowAIOverlay).toHaveBeenCalledWith(true, 'assistant');
+    expect(mocks.addToast).toHaveBeenCalledWith('Opened Kreathief Agent for background removal', 'info');
 
     fireEvent.click(screen.getByRole('button', { name: 'Match brand colors' }));
     expect(mocks.setActiveTab).toHaveBeenCalledWith(NavTab.BRAND);

@@ -243,47 +243,26 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
       return;
     }
 
-    const packFormats = [
-      { width: 1080, height: 1080, name: 'Feed Post (1:1)' },
-      { width: 1080, height: 1920, name: 'Story / Reel (9:16)' },
-      { width: 1200, height: 630, name: 'Web Banner (16:9)' },
-    ];
-
-    const targets = packFormats.filter((f) => f.width !== currentArtboard.width || f.height !== currentArtboard.height);
-    if (targets.length === 0) {
-      return;
-    }
-
     get().saveToHistory?.();
-    analyticsService.track('magic_resize', { campaign_pack: true, format_count: targets.length });
+    analyticsService.track('magic_resize', { campaign_pack: true, format_count: 4 });
 
-    const lastArtboard = state.artboards[state.artboards.length - 1];
-    let nextX = lastArtboard ? lastArtboard.x + lastArtboard.width + 100 : 0;
-
-    const newArtboards: Artboard[] = targets.map((f) => {
-      const adapted = smartResizeArtboard(currentArtboard, f.width, f.height, {
-        preserveHierarchy: true,
-        reflowMultiColumn: true,
-      });
-      const artboard: Artboard = {
-        ...adapted,
-        id: uuidv4(),
-        name: f.name,
-        x: nextX,
-        y: 0,
-        width: f.width,
-        height: f.height,
-      };
-      nextX += f.width + 100;
-      return artboard;
+    void import('../../../services/canvasSurgeryEngine').then(({ expandHeroToCampaignPack }) => {
+      const latest = get();
+      const activeKit =
+        latest.activeBrandKitId && latest.useBrandInPrompts !== false
+          ? (latest.brandKits || []).find((b: any) => b.id === latest.activeBrandKitId) || null
+          : null;
+      const expanded = expandHeroToCampaignPack(currentArtboard, activeKit, (latest as any).lockedProductReference);
+      if (expanded.artboards.length === 0) {
+        return;
+      }
+      set((s) => ({
+        artboards: [...s.artboards, ...expanded.artboards],
+        activeArtboardId: expanded.artboards[0].id,
+        selectedLayerIds: [],
+      }));
+      latest.addToast?.(expanded.summary, 'success');
     });
-
-    set((s) => ({
-      artboards: [...s.artboards, ...newArtboards],
-      activeArtboardId: newArtboards[0].id,
-      selectedLayerIds: [],
-    }));
-    state.addToast?.(`Campaign pack recomposed into ${newArtboards.length} coordinated formats!`, 'success');
   },
 
   duplicateArtboard: (id: string) => {

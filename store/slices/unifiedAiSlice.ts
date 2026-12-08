@@ -58,7 +58,6 @@ import {
 } from '../../services/brandGuardrailsEngine';
 import { computeWcagContrastRatio } from '../../services/canvasDesignLinter';
 import { log } from '../../utils/log';
-import { extractNegativeConstraints } from '../../services/preFlightBriefEngine';
 
 export type UnifiedExecutionRoute =
   | 'copilot_mutation'
@@ -1045,11 +1044,18 @@ export function createUnifiedAISlice(
         await runA2UIActionBody();
       } finally {
         if (tracksGroupedUndo) {
+          // captureGroupedSnapshot already recorded the single pre-surface snapshot;
+          // release the batch suppression without pushing a duplicate per-action entry.
+          set((cur: any) => {
+            const nextDepth = Math.max(0, (cur.__batchDepth || 1) - 1);
+            return {
+              __batchDepth: nextDepth,
+              __hasPendingBatchChange: false,
+              __batchPreSnapshot: nextDepth === 0 ? null : cur.__batchPreSnapshot,
+            };
+          });
           if (mutatedCanvas) {
-            get().endBatch?.();
             replaceSurfaceInState(surfaceId, (surf) => (surf.hasMutations ? surf : { ...surf, hasMutations: true }));
-          } else {
-            set({ __batchDepth: Math.max(0, (get().__batchDepth || 1) - 1), __hasPendingBatchChange: false });
           }
         }
       }
@@ -1700,6 +1706,7 @@ export function createUnifiedAISlice(
       }
 
       // Always extract & lock negative constraints ("no neon", "don't cover the face") into persistent session memory (#10)
+      const { extractNegativeConstraints } = await import('../../services/preFlightBriefEngine');
       const negativeConstraints = extractNegativeConstraints(trimmed);
       if (negativeConstraints.length > 0) {
         get().updateCreativeBriefMemory({

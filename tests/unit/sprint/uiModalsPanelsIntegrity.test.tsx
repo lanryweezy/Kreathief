@@ -97,7 +97,7 @@ import { SettingsModal } from '../../../components/modals/SettingsModal';
 import { MediaPanel } from '../../../components/panels/MediaPanel';
 import { DrawPanel } from '../../../components/panels/DrawPanel';
 import { MotionPanel } from '../../../components/panels/MotionPanel';
-import feedbackApiHandler from '../../../api/feedback';
+import feedbackApiHandler from '../../../api/_routes/feedback';
 import { communityService } from '../../../services/communityService';
 import { iconScoutService } from '../../../services/iconScoutService';
 import * as stickerService from '../../../services/stickerService';

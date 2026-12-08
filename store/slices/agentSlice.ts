@@ -23,11 +23,7 @@ import {
 } from '../../services/systemOneDecisionEngine';
 import { lintCanvasMutations } from '../../services/canvasDesignLinter';
 import { enforceLockedProductReferenceOnLayers } from '../../services/productReferenceLock';
-import {
-  extractNegativeConstraints,
-  formatReasoningScratchpadDirective,
-  type UploadedAssetSummary,
-} from '../../services/preFlightBriefEngine';
+import type { UploadedAssetSummary } from '../../services/preFlightBriefEngine';
 
 export type AgentStatus =
   | 'idle'
@@ -348,6 +344,8 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       }
 
       // Constraint & Negative-Preference Extraction (#10): lock user prohibitions into session memory immediately
+      const { extractNegativeConstraints, formatReasoningScratchpadDirective } =
+        await import('../../services/preFlightBriefEngine');
       const immediateNegatives = extractNegativeConstraints(intent);
       if (immediateNegatives.length > 0) {
         (get() as any).updateCreativeBriefMemory?.({
@@ -529,16 +527,18 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         signal: abortController.signal,
         onStreamingVariant: (streamed) => {
           const lockedStreamed = lockVariantProduct(streamed);
+          const isPlaceholder =
+            String(lockedStreamed.id || '').startsWith('spec_') || String(lockedStreamed.id || '').startsWith('prog_');
           set((s: any) => {
             const existing = ((s.agentVariants || []) as AgentVariant[]).filter(
-              (v) => !String(v.id || '').startsWith('spec_')
+              (v) => !String(v.id || '').startsWith('spec_') && !String(v.id || '').startsWith('prog_')
             );
             const idx = existing.findIndex((v) => v.id === lockedStreamed.id);
             const next =
               idx >= 0 ? existing.map((v, i) => (i === idx ? lockedStreamed : v)) : [...existing, lockedStreamed];
             return { agentVariants: next };
           });
-          if (!String(lockedStreamed.id || '').startsWith('spec_') && (lockedStreamed.layers?.length || 0) > 0) {
+          if (!isPlaceholder && (lockedStreamed.layers?.length || 0) > 0) {
             get().materializeConceptVariantsOnCanvas([lockedStreamed], {
               fitViewport: true,
               recordUndo: false,
@@ -597,58 +597,12 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         return;
       }
 
-      // Publish drafted variants immediately so the user can inspect/apply in <1s;
-      // run Critic Review + Performance Scoring non-blockingly in the background.
+      // Publish drafted variants immediately — Geometry, Vision Critic, 5-Dimension Rubric,
+      // KDAB, and EQI/CQI already ran inside draftAgentVariants (redundant background critic removed).
       if (abortController.signal.aborted) {
         return;
       }
       set({ agentVariants: draftedVariants, agentStatus: 'done', activeAbortController: null });
-
-      const draftIdSignature = draftedVariants.map((v) => v.id).join(',');
-      void (async () => {
-        try {
-          get().addThinkingEvent('Critic Agent', 'Auditing alignment and visual balance in background...');
-          const { criticAgentReview, performanceAgentScore } = await import('../../services/aiService');
-          let critiquedVariants = draftedVariants;
-          try {
-            critiquedVariants = await criticAgentReview(draftedVariants);
-          } catch (cErr) {
-            log.warn('[Agent] Critic review fallback to drafts', cErr);
-          }
-          if (abortController.signal.aborted) {
-            return;
-          }
-          if (
-            get()
-              .agentVariants.map((v) => v.id)
-              .join(',') !== draftIdSignature
-          ) {
-            return;
-          }
-          set({ agentVariants: critiquedVariants });
-
-          let scoredVariants = critiquedVariants;
-          try {
-            scoredVariants = await performanceAgentScore(critiquedVariants);
-          } catch (pErr) {
-            log.warn('[Agent] Performance score fallback', pErr);
-          }
-          if (abortController.signal.aborted) {
-            return;
-          }
-          if (
-            get()
-              .agentVariants.map((v) => v.id)
-              .join(',') !== draftIdSignature
-          ) {
-            return;
-          }
-          set({ agentVariants: scoredVariants });
-          get().addThinkingEvent('Growth Agent', 'Updated live conversion & hierarchy scores.');
-        } catch {
-          // Non-fatal background scoring error
-        }
-      })();
     } catch (err: any) {
       if (abortController.signal.aborted) {
         return;
@@ -684,54 +638,17 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         }
       }
 
-      const [{ creativeAgentRefine, criticAgentReview, performanceAgentScore }, { artboards, activeArtboardId }] = [
+      const [{ creativeAgentRefine }, { artboards, activeArtboardId }] = [
         await import('../../services/aiService'),
         get(),
       ];
       void artboards;
       void activeArtboardId;
+      void userPlan;
       // Stage 1: Creative Refinement (always runs)
       const draftedVariants = await creativeAgentRefine(intent, targetLayers, contextLayers, canvasSize);
       get().addThinkingEvent('Creative Agent', 'Generated improved versions of selected elements.');
-      set({ agentVariants: draftedVariants });
-
-      // Free users: skip critic + performance
-      if (userPlan === 'free') {
-        get().addThinkingEvent('Creative Agent', 'Skipping review (Free plan — upgrade to Pro for full pipeline)');
-        set({ agentVariants: draftedVariants, agentStatus: 'done' });
-        return;
-      }
-
-      // Publish refined drafts immediately for sub-second interaction; score in background
       set({ agentVariants: draftedVariants, agentStatus: 'done' });
-
-      const refineSignature = draftedVariants.map((v) => v.id).join(',');
-      void (async () => {
-        try {
-          const critiquedVariants = await criticAgentReview(draftedVariants);
-          if (
-            get()
-              .agentVariants.map((v) => v.id)
-              .join(',') !== refineSignature
-          ) {
-            return;
-          }
-          set({ agentVariants: critiquedVariants });
-
-          const scoredVariants = await performanceAgentScore(critiquedVariants);
-          if (
-            get()
-              .agentVariants.map((v) => v.id)
-              .join(',') !== refineSignature
-          ) {
-            return;
-          }
-          set({ agentVariants: scoredVariants });
-          get().addThinkingEvent('Growth Agent', 'Finalized background refinement scoring.');
-        } catch {
-          // Non-fatal background scoring error
-        }
-      })();
     } catch (err: any) {
       log.error('Agent Refine Failed:', err);
       set({ agentStatus: 'error', agentError: err.message || 'Refinement failed' });
@@ -802,6 +719,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       get().addThinkingEvent('Clarification', 'Operation cancelled — preserved your current design.');
       return;
     }
+    const { extractNegativeConstraints } = await import('../../services/preFlightBriefEngine');
     const answerNegatives = extractNegativeConstraints(trimmed);
     if (answerNegatives.length > 0) {
       state.updateCreativeBriefMemory?.({ negative_constraints: answerNegatives });
@@ -859,15 +777,10 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       set({ agentClarification: next, agentBrief: next.brief });
       return;
     }
-    if (next.status === 'needs_plan_approval') {
-      set({ agentStatus: 'planning', agentClarification: next, agentBrief: next.brief });
-      get().addThinkingEvent(
-        'Art Direction Plan',
-        'Brief questions resolved — review the 4-line Art Direction Plan before I build.'
-      );
-      return;
-    }
-    set({ agentClarification: null, agentBrief: next.brief });
+    // Never double-pause after the user already answered clarification questions:
+    // auto-approve the plan and flow straight into generation.
+    answers.planApproved = 'true';
+    set({ agentAnswers: answers, agentClarification: null, agentBrief: next.brief });
     get().addThinkingEvent('Clarification', 'Brief complete — generating from the answered design brief.');
     await get().runAgenticWorkflow(next.enrichedIntent);
   },
@@ -898,6 +811,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       return;
     }
     const state = get() as any;
+    const { extractNegativeConstraints } = await import('../../services/preFlightBriefEngine');
     const negs = extractNegativeConstraints(trimmed);
     if (negs.length > 0) {
       state.updateCreativeBriefMemory?.({ negative_constraints: negs });

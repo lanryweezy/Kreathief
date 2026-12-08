@@ -272,7 +272,7 @@ describe('Test 2 — native conditioning', () => {
       'p',
       'data:image/png;base64,AAAA',
       'image_url',
-      { image_size: 'square' }
+      { image_size: 'square_hd' }
     );
   });
 
@@ -415,7 +415,7 @@ describe('sizing vocabulary is per-endpoint data, not a global assumption', () =
 
   it("translates to Fal's named presets for image_size endpoints", () => {
     const model = IMAGE_GEN_MODELS.find((m) => m.id === 'flux-schnell');
-    expect(buildSizePayload(model, '1:1')).toEqual({ image_size: 'square' });
+    expect(buildSizePayload(model, '1:1')).toEqual({ image_size: 'square_hd' });
     expect(buildSizePayload(model, '16:9')).toEqual({ image_size: 'landscape_16_9' });
     expect(buildSizePayload(model, '9:16')).toEqual({ image_size: 'portrait_16_9' });
   });

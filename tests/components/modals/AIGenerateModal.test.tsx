@@ -35,12 +35,17 @@ describe('AIGenerateModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    // Setup default hook return value
+    // Setup default hook return value and Zustand getState helper
     (useNodeGraph as any).mockReturnValue({
       loadPreset: mockLoadPreset,
       executeGraph: mockExecuteGraph,
       nodeOutputs: {},
     });
+    (useNodeGraph as any).getState = vi.fn(() => ({
+      graph: { nodes: [] },
+      nodeOutputs: {},
+      updateNodeSettings: vi.fn(),
+    }));
   });
 
   it('displays a specific error message when AI generation fails due to a network error', async () => {

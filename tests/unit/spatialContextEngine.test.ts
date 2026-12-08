@@ -221,7 +221,9 @@ describe('Spatial Context Engine & Interactive Agentic Pinning', () => {
       expect(snapshot).toContain('ACTIVE SPATIAL PIN CONTEXT');
       expect(snapshot).toContain('(x: 200px, y: 150px)');
       expect(snapshot).toContain('Target Layer directly under pin: [headline_text]');
-      expect(snapshot).toContain('CRITICAL INSTRUCTION: When creating or modifying elements, anchor them at or near (200, 150)');
+      expect(snapshot).toContain(
+        'CRITICAL INSTRUCTION: When creating or modifying elements, anchor them at or near (200, 150)'
+      );
     });
 
     it('executes ADD_TEXT anchored right at spatial pin coordinates', () => {
@@ -264,7 +266,7 @@ describe('Spatial Context Engine & Interactive Agentic Pinning', () => {
       const addedShape = currentBoard.layers.find((l) => (l as any).fill === '#10b981');
 
       expect(addedShape).toBeDefined();
-      expect(addedShape?.type).toBe('shape');
+      expect(addedShape?.type).toBe('rectangle');
       // x should be centered around 540 - 220/2 = 430
       expect(addedShape?.x).toBe(430);
     });
