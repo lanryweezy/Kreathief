@@ -37,6 +37,17 @@ export interface NegativeSpaceRegion {
   score: number;
 }
 
+export interface SampledPhotoPalette {
+  /** Most prevalent opaque pigment in the hero visual */
+  dominantHex: string;
+  /** Highest-chroma distinct accent pigment sampled from the hero visual */
+  accentHex: string;
+  /** Harmonized tonal surface color derived from the dominant pigment */
+  surfaceHex: string;
+  /** Whether the hero visual reads overall dark */
+  isDark: boolean;
+}
+
 export interface VisualAssetInspection {
   imageUrl: string;
   canvasWidth: number;
@@ -55,6 +66,8 @@ export interface VisualAssetInspection {
   negativeSpaceRegions: NegativeSpaceRegion[];
   /** Overall mean luminance of the asset [0..1] */
   overallLuminance: number;
+  /** Dominant, accent, and surface pigments sampled directly from the hero image pixels */
+  sampledPalette?: SampledPhotoPalette;
 }
 
 export interface TextRegionEvaluation {
@@ -83,6 +96,131 @@ export function wcagContrastFromLuminance(lumA: number, lumB: number): number {
   const lighter = Math.max(lumA, lumB);
   const darker = Math.min(lumA, lumB);
   return (lighter + 0.05) / (darker + 0.05);
+}
+
+function clampByte(n: number): number {
+  return Math.max(0, Math.min(255, Math.round(n)));
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const toHex = (v: number) => clampByte(v).toString(16).padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+function rgbSaturation(r: number, g: number, b: number): number {
+  const max = Math.max(r, g, b) / 255;
+  const min = Math.min(r, g, b) / 255;
+  if (max === 0) {
+    return 0;
+  }
+  return (max - min) / max;
+}
+
+/**
+ * Extracts dominant, accent, and tonal surface pigments directly from an RGBA pixel buffer
+ * so buttons, badges, and gradients harmonize automatically with the hero photo.
+ */
+export function extractSampledPaletteFromPixels(
+  rgba: Uint8ClampedArray,
+  bufWidth: number,
+  bufHeight: number
+): SampledPhotoPalette {
+  const totalPixels = Math.max(1, bufWidth * bufHeight);
+  const buckets = new Map<number, { count: number; rSum: number; gSum: number; bSum: number }>();
+
+  for (let i = 0; i < totalPixels; i++) {
+    const a = rgba[i * 4 + 3];
+    if (a < 40) {
+      continue;
+    }
+    const r = rgba[i * 4];
+    const g = rgba[i * 4 + 1];
+    const b = rgba[i * 4 + 2];
+    // 4-bit per channel quantization (4096 bins) for fast, deterministic color clustering
+    const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.count++;
+      existing.rSum += r;
+      existing.gSum += g;
+      existing.bSum += b;
+    } else {
+      buckets.set(key, { count: 1, rSum: r, gSum: g, bSum: b });
+    }
+  }
+
+  if (buckets.size === 0) {
+    return {
+      dominantHex: '#121318',
+      accentHex: '#d4a373',
+      surfaceHex: '#1d1f27',
+      isDark: true,
+    };
+  }
+
+  const clusters = Array.from(buckets.values())
+    .map((b) => {
+      const r = b.rSum / b.count;
+      const g = b.gSum / b.count;
+      const bl = b.bSum / b.count;
+      return {
+        count: b.count,
+        r,
+        g,
+        b: bl,
+        sat: rgbSaturation(r, g, bl),
+        lum: rgbToRelativeLuminance(r, g, bl),
+      };
+    })
+    .sort((a, b) => b.count - a.count);
+
+  const dominant = clusters[0];
+  const isDark = dominant.lum < 0.34;
+
+  // Pick the most chromatic cluster that is visibly distinct from dominant
+  let bestAccent = clusters[0];
+  let bestAccentScore = -1;
+  for (const c of clusters) {
+    const dist = Math.hypot(c.r - dominant.r, c.g - dominant.g, c.b - dominant.b);
+    const prominence = Math.min(1, c.count / Math.max(1, totalPixels * 0.04));
+    // Prefer vivid pigments with at least modest presence and clear separation from dominant
+    const separationBonus = dist >= 55 ? 1.0 : dist / 55;
+    const luminancePenalty = c.lum < 0.03 || c.lum > 0.94 ? 0.35 : 1.0;
+    const score = (c.sat * 1.8 + 0.15) * separationBonus * (0.4 + 0.6 * prominence) * luminancePenalty;
+    if (score > bestAccentScore) {
+      bestAccentScore = score;
+      bestAccent = c;
+    }
+  }
+
+  // If photo is nearly monochrome, craft a warm editorial accent harmonized with its tone
+  let accentR = bestAccent.r;
+  let accentG = bestAccent.g;
+  let accentB = bestAccent.b;
+  const accentDist = Math.hypot(accentR - dominant.r, accentG - dominant.g, accentB - dominant.b);
+  if (bestAccent.sat < 0.14 || accentDist < 32) {
+    if (isDark) {
+      accentR = clampByte(dominant.r + 175);
+      accentG = clampByte(dominant.g + 135);
+      accentB = clampByte(dominant.b + 85);
+    } else {
+      accentR = clampByte(dominant.r * 0.25 + 18);
+      accentG = clampByte(dominant.g * 0.28 + 20);
+      accentB = clampByte(dominant.b * 0.32 + 28);
+    }
+  }
+
+  // Tonal surface step derived from dominant pigment (lifted on dark, gently deepened on light)
+  const surfaceR = isDark ? clampByte(dominant.r + 22) : clampByte(dominant.r - 18);
+  const surfaceG = isDark ? clampByte(dominant.g + 22) : clampByte(dominant.g - 18);
+  const surfaceB = isDark ? clampByte(dominant.b + 26) : clampByte(dominant.b - 16);
+
+  return {
+    dominantHex: rgbToHex(dominant.r, dominant.g, dominant.b),
+    accentHex: rgbToHex(accentR, accentG, accentB),
+    surfaceHex: rgbToHex(surfaceR, surfaceG, surfaceB),
+    isDark,
+  };
 }
 
 export function rectIntersectionArea(a: Rect, b: Rect): number {
@@ -456,6 +594,8 @@ export function analyzeRgbaPixelBuffer(
     varianceGrid
   );
 
+  const sampledPalette = extractSampledPaletteFromPixels(rgba, bufWidth, bufHeight);
+
   return {
     imageUrl,
     canvasWidth,
@@ -468,6 +608,7 @@ export function analyzeRgbaPixelBuffer(
     subjectBounds,
     negativeSpaceRegions,
     overallLuminance: Math.round(overallLuminance * 1000) / 1000,
+    sampledPalette,
   };
 }
 
@@ -530,6 +671,20 @@ export function buildFallbackInspection(
     varianceGrid
   );
 
+  const sampledPalette: SampledPhotoPalette = isLight
+    ? {
+        dominantHex: '#f4f1ea',
+        accentHex: '#b45309',
+        surfaceHex: '#e6e1d6',
+        isDark: false,
+      }
+    : {
+        dominantHex: '#101218',
+        accentHex: '#e07a5f',
+        surfaceHex: '#1c1f29',
+        isDark: true,
+      };
+
   return {
     imageUrl,
     canvasWidth,
@@ -542,6 +697,7 @@ export function buildFallbackInspection(
     subjectBounds,
     negativeSpaceRegions,
     overallLuminance: baseLum,
+    sampledPalette,
   };
 }
 

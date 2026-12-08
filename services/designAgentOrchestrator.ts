@@ -46,6 +46,11 @@ import { rankStylesForPrompt } from './designStyleDatabase';
 import { inspectVisualAsset, VisualAssetInspection } from './visualAssetInspector';
 import { fitAndMeasureTypographyLayers, recomposeLayersAroundAsset } from './typographyFittingEngine';
 import { evaluateEngineeringQualityIndex, evaluateCreativeQualityIndex } from './designEvaluationIndices';
+import {
+  applyPhase2ArtDirection,
+  buildThreeDivergentDirections,
+  type ArtDirectionArchetypeId,
+} from './artDirectionEngine';
 
 export type DraftProgressStage = 'planning' | 'assets' | 'critique' | 'fallback';
 
@@ -355,46 +360,68 @@ interface ResolvedCreativeDirection {
   summary: string;
   brief: string;
   imagePrompt: string;
+  artDirectionMode?: ArtDirectionArchetypeId;
   depthDecision?: LayerDepthDecision;
 }
 
 /**
- * Resolves 3 bespoke creative directions decided by the AI Strategy Agent
- * (or dynamically synthesized from the 65+ Design Style Database when strategy
- * directions are absent). Never falls back to a static 3-template list.
+ * Resolves 3 genuinely divergent creative directions (Swiss Typographic Grid,
+ * Full-Bleed Editorial Photo, Bold Kinetic Poster) — never mere color swaps —
+ * merging AI Strategy Agent insights with structural Phase 2 art-direction modes.
  */
 export function resolveDynamicCreativeDirections(
   intent: string,
   strategy?: any,
   canvasSize: { width: number; height: number } = { width: 1080, height: 1080 }
 ): ResolvedCreativeDirection[] {
+  const divergentPillars = buildThreeDivergentDirections(intent, canvasSize);
+
   if (Array.isArray(strategy?.creativeDirections) && strategy.creativeDirections.length > 0) {
-    return strategy.creativeDirections.slice(0, 3).map((dir: any, idx: number) => {
-      if (typeof dir === 'string') {
-        const depthDecision = decideLayerDepthStrategy(intent, dir);
+    return divergentPillars.map((pillar, idx) => {
+      const dir = strategy.creativeDirections[idx];
+      if (!dir) {
         return {
-          summary: `Direction ${idx + 1}`,
-          brief: `${dir}\n- Depth strategy (${depthDecision.mode}): ${depthDecision.reason}`,
-          imagePrompt: `${intent}. ${dir}. High detail, studio art direction, no text or watermarks.`,
+          summary: pillar.summary,
+          brief: pillar.brief,
+          imagePrompt: pillar.imagePrompt,
+          artDirectionMode: pillar.id,
+          depthDecision: {
+            needsDepth: pillar.needsDepthSandwich,
+            mode: pillar.needsDepthSandwich ? 'cutout-over-masthead' : 'flat-stage',
+            reason: `Divergent pillar (${pillar.archetypeLabel}) depth posture.`,
+          },
+        };
+      }
+      if (typeof dir === 'string') {
+        const depthDecision = decideLayerDepthStrategy(intent, `${dir} ${pillar.archetypeLabel}`);
+        return {
+          summary: `${pillar.archetypeLabel} — Direction ${idx + 1}`,
+          brief: `${pillar.brief}\n- Strategy nuance: ${dir}\n- Depth strategy (${depthDecision.mode}): ${depthDecision.reason}`,
+          imagePrompt: `${intent}. ${dir}. ${pillar.archetypeLabel} art direction, studio quality, no text or watermarks.`,
+          artDirectionMode: pillar.id,
           depthDecision,
         };
       }
-      const name = dir.name || `Bespoke Direction ${idx + 1}`;
+      const name = dir.name ? `${dir.name} (${pillar.archetypeLabel})` : pillar.summary;
       const styleInspiration = dir.styleInspiration ? ` (${dir.styleInspiration})` : '';
       const paletteStr = Array.isArray(dir.palette) && dir.palette.length > 0 ? dir.palette.join(', ') : '';
-      const depthDecision = decideLayerDepthStrategy(
-        intent,
-        `${name} ${dir.spatialComposition || ''} ${dir.aiImageDirection || ''}`
-      );
+      const depthDecision: LayerDepthDecision = {
+        needsDepth: pillar.needsDepthSandwich,
+        mode: pillar.needsDepthSandwich ? 'cutout-over-masthead' : 'flat-stage',
+        reason: pillar.needsDepthSandwich
+          ? '4-plane editorial depth sandwich (background -> display type -> cutout -> micro-copy/CTA).'
+          : 'Clean Swiss typographic flat grid without cutout overlap.',
+      };
       const briefLines = [
         `Creative Direction ${idx + 1} — ${name}${styleInspiration}`,
+        `- Structural Pillar (MANDATORY divergence): ${pillar.archetypeLabel} (${pillar.macroGrid}, reading order: ${pillar.readingOrder})`,
         dir.whatUserWantsToSee ? `- What the user wants to see: ${dir.whatUserWantsToSee}` : '',
         dir.spatialComposition ? `- Spatial composition & layout: ${dir.spatialComposition}` : '',
         dir.aiImageDirection ? `- AI image art direction: ${dir.aiImageDirection}` : '',
-        dir.headlineFont || dir.bodyFont
-          ? `- Typography pairing: Headline "${dir.headlineFont || 'Kreathief023'}", Body "${dir.bodyFont || 'Inter'}"`
-          : '',
-        paletteStr ? `- Direction palette (hex): ${paletteStr}` : '',
+        `- Typography pairing (${pillar.typographyPairing.era || 'Contrast'}): Headline "${dir.headlineFont || pillar.typographyPairing.heading}", Body "${dir.bodyFont || pillar.typographyPairing.body}", Micro "${pillar.typographyPairing.accent || 'JetBrains Mono'}"`,
+        paletteStr
+          ? `- Direction palette (hex): ${paletteStr}`
+          : `- 60-30-10 Palette Roles: ground ${pillar.paletteRoles.ground60}, surface ${pillar.paletteRoles.surface30}, accent ${pillar.paletteRoles.accent10}`,
         `- Layer depth strategy (${depthDecision.mode}): ${depthDecision.reason}`,
       ].filter(Boolean);
 
@@ -402,8 +429,9 @@ export function resolveDynamicCreativeDirections(
         summary: name,
         brief: briefLines.join('\n'),
         imagePrompt: dir.aiImageDirection
-          ? `${intent}. ${dir.aiImageDirection}. High detail, studio quality, no text or watermarks.`
-          : `${intent}. ${name} aesthetic. High detail, studio quality, no text or watermarks.`,
+          ? `${intent}. ${dir.aiImageDirection}. ${pillar.archetypeLabel} framing, studio quality, no text or watermarks.`
+          : pillar.imagePrompt,
+        artDirectionMode: pillar.id,
         depthDecision,
       };
     });
@@ -418,30 +446,31 @@ export function resolveDynamicCreativeDirections(
     3
   );
   const matchedStyles = rankStylesForPrompt(intent, 6).slice(0, 3);
-  return matchedStyles.map((style, idx) => {
+  return divergentPillars.map((pillar, idx) => {
+    const style = matchedStyles[idx];
     const recipe = diverseRecipes[idx] || diverseRecipes[0];
-    const headlineFont = idx === 0 ? 'Kreathief023' : style.typography.headlineFont;
-    const paletteHex = [
-      style.palette.background,
-      style.palette.surface,
-      style.palette.text,
-      style.palette.primary,
-      style.palette.accent,
-    ].join(', ');
-    const depthDecision = decideLayerDepthStrategy(intent, `${style.name} ${style.category} ${style.mood.join(' ')}`);
+    const depthDecision: LayerDepthDecision = {
+      needsDepth: pillar.needsDepthSandwich,
+      mode: pillar.needsDepthSandwich ? 'cutout-over-masthead' : 'flat-stage',
+      reason: pillar.needsDepthSandwich
+        ? '4-plane editorial depth sandwich (background -> display type -> cutout -> micro-copy/CTA).'
+        : 'Clean Swiss typographic flat grid without forced cutout overlap.',
+    };
     return {
-      summary: `${style.name} (${style.tagline})`,
+      summary: style ? `${pillar.archetypeLabel} / ${style.name}` : pillar.summary,
       brief: [
-        `Creative Direction ${idx + 1} — ${style.name}: ${style.tagline} (${style.category}, ${style.era})`,
-        `- Parametric Layout Recipe (MANDATORY distinct skeleton): Macro-Grid "${recipe.macroGrid}", Typography "${recipe.typography}", Surface "${recipe.surface}", Accent "${recipe.accent}"`,
-        `- What the user wants to see: ${style.description} Mood: ${style.mood.join(', ')}.`,
-        `- Spatial composition & layout: Intentional ${style.name} visual architecture following the "${recipe.macroGrid}" macro-grid with ${style.typography.textTransform} display typography (${style.typography.headlineWeight} weight) and expressive focal hierarchy.`,
-        `- AI image art direction: Bespoke AI-generated hero visual of "${intent}" in ${style.name} style (${style.mood.join(', ')}).`,
-        `- Typography pairing: Headline "${headlineFont}", Body "${style.typography.bodyFont}"`,
-        `- Direction palette (hex): ${paletteHex}`,
-        `- Layer depth strategy (${depthDecision.mode}): ${depthDecision.reason}`,
-      ].join('\n'),
-      imagePrompt: `${intent}. ${style.name} aesthetic (${style.tagline}), mood: ${style.mood.join(', ')}, color harmony ${style.palette.primary} and ${style.palette.accent}, high detail, no text or watermarks.`,
+        pillar.brief,
+        recipe
+          ? `- Parametric Layout Recipe: Macro-Grid "${recipe.macroGrid}", Surface "${recipe.surface}", Accent "${recipe.accent}"`
+          : '',
+        style ? `- Aesthetic reference nuance: ${style.name} (${style.tagline}) — ${style.mood.join(', ')}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      imagePrompt: style
+        ? `${pillar.imagePrompt} Subtle ${style.name} tonal atmosphere (${style.mood.slice(0, 2).join(', ')}).`
+        : pillar.imagePrompt,
+      artDirectionMode: pillar.id,
       depthDecision,
     };
   });
@@ -593,9 +622,11 @@ async function polishVariantLayers(
     (variant as any).backgroundColor = bgShape?.color || bgShape?.fill || '#0B0B0D';
   }
 
-  // ── STAGE 0.5 — Visual Understanding & Physical Typography Fitting (K04 & K05)
-  // Inspect the primary visual asset so typography never obscures the primary focal subject
-  // and every text block is physically measured and fitted to its font metrics.
+  // ── STAGE 0.5 — Visual Understanding & Phase 2 Art Direction Engine
+  // Inspect the primary visual asset for focal bounds + sampled photo pigments,
+  // then execute the 10-pillar Phase 2 Art Direction pass (depth sandwiching,
+  // 60-30-10 palette grading, subject alignment, optical typography hierarchy,
+  // negative space budget, micro-detail finishing, and 9:16 safe zones).
   let assetInspection: VisualAssetInspection | undefined;
   try {
     const primaryImage = (variant.layers.find(
@@ -604,7 +635,7 @@ async function polishVariantLayers(
       variant.layers.find((l) => l.type === 'image' && l.aiProvenance?.role !== 'background' && (l as any).src) ||
       variant.layers.find((l) => l.type === 'image' && (l as any).src)) as (Layer & { src?: string }) | undefined;
 
-    if (primaryImage?.src && variant.source !== 'blueprint') {
+    if (primaryImage?.src) {
       assetInspection = await inspectVisualAsset(primaryImage.src, canvasSize.width, canvasSize.height, {
         hintPrompt: primaryImage.aiProvenance?.prompt || primaryImage.name || intent,
         isCutout: primaryImage.aiProvenance?.role === 'hero-cutout',
@@ -615,20 +646,51 @@ async function polishVariantLayers(
           height: primaryImage.height || canvasSize.height,
         },
       });
-      const recomposed = recomposeLayersAroundAsset(variant.layers, canvasSize, assetInspection);
-      variant.layers = recomposed.layers;
-      if (recomposed.adjustments.length > 0) {
-        variant.criticFeedback = [...(variant.criticFeedback || []), ...recomposed.adjustments.slice(0, 4)];
+      if (variant.source !== 'blueprint') {
+        const recomposed = recomposeLayersAroundAsset(variant.layers, canvasSize, assetInspection);
+        variant.layers = recomposed.layers;
+        if (recomposed.adjustments.length > 0) {
+          variant.criticFeedback = [...(variant.criticFeedback || []), ...recomposed.adjustments.slice(0, 4)];
+        }
       }
-    } else if (!primaryImage?.src) {
+    } else {
       const fitted = fitAndMeasureTypographyLayers(variant.layers, canvasSize);
       variant.layers = fitted.layers;
       if (fitted.adjustments.length > 0) {
         variant.criticFeedback = [...(variant.criticFeedback || []), ...fitted.adjustments.slice(0, 4)];
       }
     }
+
+    const phase2 = applyPhase2ArtDirection({
+      layers: variant.layers,
+      canvasSize,
+      prompt: intent,
+      backgroundColor: variant.backgroundColor,
+      mode: variant.artDirectionMode,
+      assetInspection,
+    });
+    variant.layers = phase2.layers;
+    variant.backgroundColor = phase2.backgroundColor;
+    if (phase2.microDetails.textureOverlay) {
+      variant.textureOverlay = phase2.microDetails.textureOverlay;
+    }
+    variant.artDirectionSummary = {
+      mode: variant.artDirectionMode || 'editorial-photo',
+      paletteRoles: {
+        ground60: phase2.paletteRoles.ground60,
+        surface30: phase2.paletteRoles.surface30,
+        accent10: phase2.paletteRoles.accent10,
+        gradedFromHeroPhoto: phase2.paletteRoles.gradedFromHeroPhoto,
+      },
+      breathingRoomRatio: phase2.negativeSpace.breathingRoomRatioAfter,
+      depthPlanesUsed: phase2.depthSandwich.planesUsed.length,
+      safeZoneApplied: phase2.safeZone.isVerticalSocialFormat,
+    };
+    if (phase2.feedback.length > 0) {
+      variant.criticFeedback = [...(variant.criticFeedback || []), ...phase2.feedback.slice(0, 6)];
+    }
   } catch (err) {
-    log.warn('[AgentOrchestrator] Visual-first composition pass skipped', String(err));
+    log.warn('[AgentOrchestrator] Visual-first & Phase 2 art direction pass skipped', String(err));
   }
 
   const intentContext = describeIntentGraphForPrompt(graphOf(variant.layers));
@@ -823,9 +885,9 @@ export async function draftAgentVariants(
 ): Promise<AgentVariant[]> {
   const strategyContext = strategy ? buildStrategyContext(strategy, intent) : undefined;
 
-  // Generate 2 distinct high-craft directions on initial submit to cut Fal.ai calls & latency by ~60%
-  // (users can click "More Like This" for additional variations on demand).
-  const dynamicDirections = resolveDynamicCreativeDirections(intent, strategy, canvasSize).slice(0, 2);
+  // Generate 3 genuinely divergent art directions side-by-side in parallel
+  // (Swiss Typographic Grid, Full-Bleed Editorial Photo, Bold Kinetic Poster).
+  const dynamicDirections = resolveDynamicCreativeDirections(intent, strategy, canvasSize).slice(0, 3);
 
   options.onProgress?.(
     'planning',
@@ -893,6 +955,7 @@ export async function draftAgentVariants(
         canvasSize
       );
       finalVariant.id = streamVariantId;
+      finalVariant.artDirectionMode = direction.artDirectionMode;
       return finalVariant;
     })
   );

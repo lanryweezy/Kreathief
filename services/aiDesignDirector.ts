@@ -13,6 +13,7 @@ import { classifyDesignMovement, buildCompositionByStyleId, GraphicDesignStyleId
 import { classifyStyleFromPrompt, getStyleById, DesignStyleEntry } from './designStyleDatabase';
 import { generateImageWithModel } from './imageGenService';
 import { buildCreativePlanProposal, formatReasoningScratchpadDirective } from './preFlightBriefEngine';
+import { formatPhase2ArtDirectionDirective } from './artDirectionEngine';
 import {
   DEFAULT_CUTOUT_MODEL,
   DEFAULT_VECTOR_ACCENT_MODEL,
@@ -244,18 +245,18 @@ export function getMatchedStyle(prompt: string): DesignStyleEntry | null {
 // â”€â”€â”€ Typography Pairing Rules â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const TYPOGRAPHY_PAIRINGS: Record<string, { headline: string; body: string; accent: string }> = {
-  cyberpunk: { headline: 'Outfit', body: 'Inter', accent: 'Space Mono' },
-  editorial: { headline: 'Playfair Display', body: 'Inter', accent: 'Inter' },
-  saas: { headline: 'Outfit', body: 'Inter', accent: 'Space Mono' },
-  luxury: { headline: 'Cinzel', body: 'Cormorant Garamond', accent: 'Cinzel' },
-  food: { headline: 'Outfit', body: 'Inter', accent: 'Inter' },
-  africanMarket: { headline: 'Outfit', body: 'Inter', accent: 'Inter' },
-  fitness: { headline: 'Montserrat', body: 'Inter', accent: 'Space Grotesk' },
-  fashion: { headline: 'DM Sans', body: 'Inter', accent: 'Bebas Neue' },
-  realEstate: { headline: 'Playfair Display', body: 'Inter', accent: 'Inter' },
-  event: { headline: 'Outfit', body: 'Inter', accent: 'Space Mono' },
-  education: { headline: 'Sora', body: 'Inter', accent: 'Inter' },
-  ecommerce: { headline: 'Outfit', body: 'Inter', accent: 'Inter' },
+  cyberpunk: { headline: 'Orbitron', body: 'Rajdhani', accent: 'Share Tech Mono' },
+  editorial: { headline: 'Fraunces', body: 'Plus Jakarta Sans', accent: 'IBM Plex Mono' },
+  saas: { headline: 'Space Grotesk', body: 'Plus Jakarta Sans', accent: 'JetBrains Mono' },
+  luxury: { headline: 'Cormorant Garamond', body: 'Plus Jakarta Sans', accent: 'Cinzel' },
+  food: { headline: 'Fraunces', body: 'DM Sans', accent: 'IBM Plex Mono' },
+  africanMarket: { headline: 'Syne', body: 'Plus Jakarta Sans', accent: 'JetBrains Mono' },
+  fitness: { headline: 'Bebas Neue', body: 'Space Grotesk', accent: 'JetBrains Mono' },
+  fashion: { headline: 'Playfair Display', body: 'DM Sans', accent: 'IBM Plex Mono' },
+  realEstate: { headline: 'Cormorant Garamond', body: 'DM Sans', accent: 'IBM Plex Mono' },
+  event: { headline: 'Bebas Neue', body: 'JetBrains Mono', accent: 'Syne' },
+  education: { headline: 'Sora', body: 'DM Sans', accent: 'IBM Plex Mono' },
+  ecommerce: { headline: 'Syne', body: 'Plus Jakarta Sans', accent: 'JetBrains Mono' },
 };
 
 export function getTypographyConstraint(archetype: string): string {
@@ -629,6 +630,7 @@ export const generateDesignBlueprint = async (
   // Explicit "Do Not Rush" Reasoning Scratchpad (#4) + Goal-First (#6) + Channel Framing (#9)
   const preFlightPlan = buildCreativePlanProposal(prompt, { canvasSize: { width, height } });
   const preFlightScratchpad = formatReasoningScratchpadDirective(preFlightPlan);
+  const phase2ArtDirectionDirective = formatPhase2ArtDirectionDirective(prompt, { width, height });
 
   const userMessage = `Create a bespoke, studio-grade editable design blueprint that STRICTLY fulfills the user's exact request below:
 
@@ -638,6 +640,8 @@ USER REQUEST (NON-NEGOTIABLE — every visual, headline, and subject must direct
 Canvas size: ${width}x${height}px
 
 ${preFlightScratchpad}
+
+${phase2ArtDirectionDirective}
 ${
   strategyContext
     ? `\nART DIRECTION BRIEF (supporting guidance — never override the user's requested subject or copy):\n${strategyContext}\n`

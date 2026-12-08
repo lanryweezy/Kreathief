@@ -73,6 +73,27 @@ export interface AgentVariant {
   artboards?: Artboard[];
   width?: number;
   height?: number;
+  backgroundColor?: string;
+  textureOverlay?: {
+    type: string;
+    opacity: number;
+    blendMode?: string;
+  };
+  /** Art direction archetype used to generate this divergent concept. */
+  artDirectionMode?: 'swiss-grid' | 'editorial-photo' | 'kinetic-poster';
+  /** Phase 2 art-direction audit summary. */
+  artDirectionSummary?: {
+    mode?: string;
+    paletteRoles?: {
+      ground60: string;
+      surface30: string;
+      accent10: string;
+      gradedFromHeroPhoto?: boolean;
+    };
+    breathingRoomRatio?: number;
+    depthPlanesUsed?: number;
+    safeZoneApplied?: boolean;
+  };
   /** Which engine authored this variant (merged agent pipeline). */
   source?: 'blueprint' | 'procedural' | 'transformed';
   performanceScore?: number;
