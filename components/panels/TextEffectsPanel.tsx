@@ -289,20 +289,20 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
       <PanelHeader
         title="Text Effects"
         action={
-          <span className="px-2 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-[8px] font-black text-purple-400 uppercase tracking-widest">
+          <span className="px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[8px] font-black text-zinc-200 uppercase tracking-widest">
             PRO
           </span>
         }
       />
       <div className="flex-1 overflow-y-auto p-4 custom-scrollbar space-y-6 flex flex-col">
         {/* Signature Style Presets */}
-        <div className="space-y-3 bg-gradient-to-b from-purple-500/10 to-transparent p-3 rounded-2xl border border-purple-500/20">
+        <div className="space-y-3 bg-white/[0.03] p-3 rounded-2xl border border-white/10">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Icons.Zap className="w-3.5 h-3.5 text-amber-400" />
               <label className="text-[10px] font-black text-white uppercase tracking-widest">Style Presets</label>
             </div>
-            <span className="text-[9px] font-bold text-purple-400 font-mono">{displayedPresets.length} Styles</span>
+            <span className="text-[9px] font-bold text-zinc-400 font-mono">{displayedPresets.length} Styles</span>
           </div>
 
           {/* Category Filter Pills */}
@@ -314,7 +314,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                 onClick={() => setPresetCategory(cat)}
                 className={`px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider whitespace-nowrap transition-all ${
                   presetCategory === cat
-                    ? 'bg-purple-600 text-white shadow-sm'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm'
                     : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
                 }`}
               >
@@ -334,8 +334,8 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   onClick={() => handleApplyPreset(preset)}
                   className={`group relative flex flex-col p-2 rounded-xl border text-left transition-all duration-200 ${
                     isSelected
-                      ? 'bg-purple-600/20 border-purple-500 ring-2 ring-purple-500/30'
-                      : 'bg-black/30 border-white/10 hover:border-purple-500/40 hover:bg-white/5'
+                      ? 'bg-white/12 border-white/50 ring-1 ring-white/25'
+                      : 'bg-black/30 border-white/10 hover:border-white/30 hover:bg-white/5'
                   }`}
                 >
                   {/* Live Typographic Preview Badge */}
@@ -382,7 +382,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                 onClick={() => handleStyleTypeChange(type.id as any)}
                 className={`h-10 rounded-xl text-sm font-black transition-all flex items-center justify-center border ${
                   styleType === type.id
-                    ? 'bg-brand-600 text-white border-purple-400/50 shadow-glow-brand'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white shadow-sm'
                     : 'bg-white/5 text-gray-500 border-white/5 hover:border-white/10 hover:text-gray-300'
                 }`}
               >
@@ -406,14 +406,14 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
               max="20"
               value={depth || 3}
               onChange={(e) => handleDepthChange(parseInt(e.target.value))}
-              className="w-full accent-brand-600"
+              className="w-full accent-white"
             />
           </div>
         )}
 
         {/* Warp Effects */}
-        <div className="space-y-3 bg-indigo-500/5 p-3 rounded-xl border border-indigo-500/20">
-          <label className="text-[10px] font-black text-indigo-400 uppercase tracking-widest block flex items-center gap-2">
+        <div className="space-y-3 bg-white/[0.03] p-3 rounded-xl border border-white/10">
+          <label className="text-[10px] font-black text-zinc-200 uppercase tracking-widest block flex items-center gap-2">
             Mesh Warp / Transformation
           </label>
           <div className="grid grid-cols-3 gap-2">
@@ -433,7 +433,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                 onClick={() => handleWarpStyleChange(type.id as any)}
                 className={`py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all border ${
                   warpStyle === type.id
-                    ? 'bg-accent text-white border-cyan-400/50 shadow-[0_0_15px_rgba(0,196,204,0.3)]'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white shadow-sm'
                     : 'bg-white/5 text-gray-500 border-white/5 hover:border-white/10 hover:text-gray-300'
                 }`}
               >
@@ -450,7 +450,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
               onClick={handleWarpEditingToggle}
               className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border transition-all ${
                 warpEditing
-                  ? 'bg-accent text-white border-cyan-400/50'
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
                   : 'bg-white/5 text-gray-500 border-white/5 hover:border-white/10 hover:text-gray-300'
               }`}
             >
@@ -473,7 +473,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
               max="100"
               value={curve}
               onChange={(e) => handleCurveChange(parseInt(e.target.value))}
-              className="w-full accent-accent"
+              className="w-full accent-white"
             />
           </div>
         )}
@@ -492,7 +492,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
               max="20"
               value={depth}
               onChange={(e) => handleDepthChange(parseInt(e.target.value))}
-              className="w-full accent-brand-600"
+              className="w-full accent-white"
             />
           </div>
         )}
@@ -515,7 +515,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                 max="90"
                 value={warpRotateX}
                 onChange={(e) => handleWarpParamsChange({ rotateX: parseInt(e.target.value) })}
-                className="w-full accent-accent"
+                className="w-full accent-white"
               />
             </div>
             <div className="space-y-2">
@@ -530,7 +530,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                 max="90"
                 value={warpRotateY}
                 onChange={(e) => handleWarpParamsChange({ rotateY: parseInt(e.target.value) })}
-                className="w-full accent-accent"
+                className="w-full accent-white"
               />
             </div>
             <div className="space-y-2">
@@ -545,7 +545,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                 max="2000"
                 value={warpPerspective}
                 onChange={(e) => handleWarpParamsChange({ perspective: parseInt(e.target.value) })}
-                className="w-full accent-accent"
+                className="w-full accent-white"
               />
             </div>
           </div>
@@ -558,10 +558,10 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
             <button
               data-testid="toggle-3d-extrusion"
               onClick={() => handleExtrusionChange({ is3dExtrusion: !extrusion3d })}
-              className={`w-10 h-5 rounded-full relative transition-colors ${extrusion3d ? 'bg-brand-600' : 'bg-white/10'}`}
+              className={`w-10 h-5 rounded-full relative transition-colors ${extrusion3d ? 'bg-[#FAFAFA]' : 'bg-white/10'}`}
             >
               <div
-                className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${extrusion3d ? 'left-6' : 'left-1'}`}
+                className={`absolute top-1 w-3 h-3 rounded-full transition-all ${extrusion3d ? 'left-6 bg-[#0A0A0C]' : 'left-1 bg-white'}`}
               />
             </button>
           </div>
@@ -583,7 +583,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   max="60"
                   value={depth3d}
                   onChange={(e) => handleExtrusionChange({ depth3d: parseInt(e.target.value, 10) })}
-                  className="w-full accent-brand-600"
+                  className="w-full accent-white"
                 />
               </div>
               <div className="space-y-2">
@@ -598,7 +598,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   max="360"
                   value={lightAngle}
                   onChange={(e) => handleExtrusionChange({ lightAngle: parseInt(e.target.value, 10) })}
-                  className="w-full accent-brand-600"
+                  className="w-full accent-white"
                 />
               </div>
             </>
@@ -617,10 +617,10 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   return next;
                 });
               }}
-              className={`w-10 h-5 rounded-full relative transition-colors ${shadowEnabled ? 'bg-brand-600' : 'bg-white/10'}`}
+              className={`w-10 h-5 rounded-full relative transition-colors ${shadowEnabled ? 'bg-[#FAFAFA]' : 'bg-white/10'}`}
             >
               <div
-                className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${shadowEnabled ? 'left-6' : 'left-1'}`}
+                className={`absolute top-1 w-3 h-3 rounded-full transition-all ${shadowEnabled ? 'left-6 bg-[#0A0A0C]' : 'left-1 bg-white'}`}
               />
             </button>
           </div>
@@ -658,7 +658,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                     setShadowX(parseInt(e.target.value));
                     handleShadowChange();
                   }}
-                  className="w-full accent-brand-600"
+                  className="w-full accent-white"
                 />
               </div>
               <div className="space-y-2">
@@ -676,7 +676,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                     setShadowY(parseInt(e.target.value));
                     handleShadowChange();
                   }}
-                  className="w-full accent-brand-600"
+                  className="w-full accent-white"
                 />
               </div>
               <div className="space-y-2">
@@ -694,7 +694,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                     setShadowBlur(parseInt(e.target.value));
                     handleShadowChange();
                   }}
-                  className="w-full accent-brand-600"
+                  className="w-full accent-white"
                 />
               </div>
             </div>
@@ -713,10 +713,10 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   return next;
                 });
               }}
-              className={`w-10 h-5 rounded-full relative transition-colors ${strokeEnabled ? 'bg-brand-600' : 'bg-white/10'}`}
+              className={`w-10 h-5 rounded-full relative transition-colors ${strokeEnabled ? 'bg-[#FAFAFA]' : 'bg-white/10'}`}
             >
               <div
-                className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${strokeEnabled ? 'left-6' : 'left-1'}`}
+                className={`absolute top-1 w-3 h-3 rounded-full transition-all ${strokeEnabled ? 'left-6 bg-[#0A0A0C]' : 'left-1 bg-white'}`}
               />
             </button>
           </div>
@@ -755,7 +755,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                     setStrokeWidth(parseFloat(e.target.value));
                     handleStrokeChange();
                   }}
-                  className="w-full accent-brand-600"
+                  className="w-full accent-white"
                 />
               </div>
             </div>
@@ -774,10 +774,10 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   return next;
                 });
               }}
-              className={`w-10 h-5 rounded-full relative transition-colors ${neonEnabled ? 'bg-brand-600' : 'bg-white/10'}`}
+              className={`w-10 h-5 rounded-full relative transition-colors ${neonEnabled ? 'bg-[#FAFAFA]' : 'bg-white/10'}`}
             >
               <div
-                className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${neonEnabled ? 'left-6' : 'left-1'}`}
+                className={`absolute top-1 w-3 h-3 rounded-full transition-all ${neonEnabled ? 'left-6 bg-[#0A0A0C]' : 'left-1 bg-white'}`}
               />
             </button>
           </div>
@@ -818,7 +818,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                     setNeonIntensity(parseInt(e.target.value));
                     handleNeonChange();
                   }}
-                  className="w-full accent-brand-600"
+                  className="w-full accent-white"
                 />
               </div>
 
@@ -837,7 +837,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                     setNeonSpread(parseInt(e.target.value));
                     handleNeonChange();
                   }}
-                  className="w-full accent-brand-600"
+                  className="w-full accent-white"
                 />
               </div>
 
@@ -848,10 +848,10 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                     setNeonFlicker(!neonFlicker);
                     handleNeonChange();
                   }}
-                  className={`w-8 h-4 rounded-full relative transition-colors ${neonFlicker ? 'bg-accent' : 'bg-white/10'}`}
+                  className={`w-8 h-4 rounded-full relative transition-colors ${neonFlicker ? 'bg-[#FAFAFA]' : 'bg-white/10'}`}
                 >
                   <div
-                    className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${neonFlicker ? 'left-4.5' : 'left-0.5'}`}
+                    className={`absolute top-0.5 w-3 h-3 rounded-full transition-all ${neonFlicker ? 'left-4.5 bg-[#0A0A0C]' : 'left-0.5 bg-white'}`}
                   />
                 </button>
               </div>

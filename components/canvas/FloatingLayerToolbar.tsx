@@ -33,6 +33,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
     const isAnalyzing = useStore((s) => s.isAnalyzing);
     const onRmBg = useStore((s) => s.onRmBg);
     const onUpscale = useStore((s) => s.onUpscale);
+    const spatialPin = useStore((s) => s.spatialPin);
 
     const [showOpacity, setShowOpacity] = useState(false);
     const [showAIPopover, setShowAIPopover] = useState(false);
@@ -190,7 +191,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
       [aiPrompt, isAnalyzing, sendMessage]
     );
 
-    if (!selectedLayerIds || selectedLayerIds.length === 0 || selectedLayers.length === 0) {
+    if (!selectedLayerIds || selectedLayerIds.length === 0 || selectedLayers.length === 0 || Boolean(spatialPin)) {
       return null;
     }
 

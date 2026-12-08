@@ -13,6 +13,8 @@ export const CanvasHealthPill: React.FC = () => {
     artboards,
     activeArtboardId,
     canvasBackgroundColor,
+    activeConceptCompareIds,
+    spatialPin,
     setActiveTab,
     updateLayer,
     setSelectedLayerIds,
@@ -23,6 +25,8 @@ export const CanvasHealthPill: React.FC = () => {
       artboards: state.artboards,
       activeArtboardId: state.activeArtboardId,
       canvasBackgroundColor: state.canvasBackgroundColor,
+      activeConceptCompareIds: state.activeConceptCompareIds || [],
+      spatialPin: state.spatialPin,
       setActiveTab: state.setActiveTab,
       updateLayer: state.updateLayer,
       setSelectedLayerIds: state.setSelectedLayerIds,
@@ -56,7 +60,7 @@ export const CanvasHealthPill: React.FC = () => {
     return lintArtboardDesign(activeArtboard, canvasBackgroundColor);
   }, [activeArtboard, canvasBackgroundColor]);
 
-  if (!lintReport) {
+  if (!lintReport || activeConceptCompareIds.length > 1 || Boolean(spatialPin)) {
     return null;
   }
 

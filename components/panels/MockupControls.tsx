@@ -133,7 +133,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
     return (
       <div className="w-[320px] flex flex-col border-l border-gray-800 bg-surface-dark-2 shrink-0 overflow-y-auto custom-scrollbar">
         <div className="p-4 border-b border-gray-800 flex justify-between items-center">
-          <h3 className="text-[10px] font-black uppercase tracking-widest text-brand-600">Settings</h3>
+          <h3 className="text-[10px] font-black uppercase tracking-widest text-zinc-200">Settings</h3>
           <div className="flex gap-2">
             <button
               onClick={handleDownload}
@@ -144,7 +144,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
             </button>
             <button
               onClick={handleAddToCanvas}
-              className="p-1.5 bg-brand-600/20 hover:bg-brand-600/30 rounded-md text-brand-600 transition-all"
+              className="p-1.5 bg-white/10 hover:bg-white/20 rounded-md text-white transition-all"
               title="Add to Canvas"
             >
               <Icons.Plus className="w-4 h-4" />
@@ -165,7 +165,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   onClick={() =>
                     setPlacement((prev) => ({ ...prev, top: z.top, left: z.left, width: z.width, rotate: 0 }))
                   }
-                  className="px-2.5 py-1 bg-surface-dark-3 hover:bg-brand-600/20 border border-white/10 hover:border-brand-500 rounded-md text-[10px] font-bold text-gray-300 hover:text-white transition-colors"
+                  className="px-2.5 py-1 bg-surface-dark-3 hover:bg-white/10 border border-white/10 hover:border-white/30 rounded-md text-[10px] font-bold text-gray-300 hover:text-white transition-colors"
                 >
                   {z.label}
                 </button>
@@ -186,7 +186,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                     onClick={() => setPrintFinish(opt.id)}
                     className={`px-2.5 py-2 rounded-lg border text-left transition-colors ${
                       printFinish === opt.id
-                        ? 'bg-brand-600/20 border-brand-500 text-white'
+                        ? 'bg-white/15 border-white/40 text-white'
                         : 'bg-surface-dark-3 border-white/10 text-gray-300 hover:border-white/25'
                     }`}
                   >
@@ -218,7 +218,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                     step="1"
                     value={displacementIntensity}
                     onChange={(e) => setDisplacementIntensity(Number(e.target.value))}
-                    className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-brand-500"
+                    className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-white"
                   />
                 </div>
               )}
@@ -230,7 +230,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   <button
                     onClick={() => setUseCylindricalWrap(!useCylindricalWrap)}
                     className={`px-3 py-1 rounded-md text-[10px] font-black transition-colors ${
-                      useCylindricalWrap ? 'bg-brand-600 text-white' : 'bg-white/5 text-gray-400 hover:text-white'
+                      useCylindricalWrap ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'bg-white/5 text-gray-400 hover:text-white'
                     }`}
                   >
                     {useCylindricalWrap ? 'ON' : 'OFF'}
@@ -248,7 +248,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                 {substrateColor && (
                   <button
                     onClick={() => setSubstrateColor('')}
-                    className="text-[10px] text-brand-400 hover:underline font-bold"
+                    className="text-[10px] text-zinc-300 hover:text-white hover:underline font-bold"
                   >
                     Reset
                   </button>
@@ -262,7 +262,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                     title={swatch.name}
                     aria-label={`Product color: ${swatch.name}`}
                     className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${
-                      substrateColor === swatch.hex ? 'border-brand-400 scale-110' : 'border-white/20'
+                      substrateColor === swatch.hex ? 'border-white scale-110' : 'border-white/20'
                     }`}
                     style={{
                       background:
@@ -287,7 +287,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
             </div>
           )}
 
-          <div className="p-4 bg-gradient-to-br from-brand-600/10 to-transparent border border-brand-600/20 rounded-xl space-y-4">
+          <div className="p-4 bg-white/[0.04] border border-white/10 rounded-xl space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase tracking-widest text-white">
                 Corner Pinning (4-Point Perspective)
@@ -305,7 +305,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   }
                 }}
                 className={`px-3 py-1 rounded-md text-[9px] font-black transition-all ${
-                  useCornerPinning ? 'bg-brand-600 text-white shadow-lg' : 'bg-white/5 text-gray-500'
+                  useCornerPinning ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm' : 'bg-white/5 text-gray-500'
                 }`}
               >
                 {useCornerPinning ? 'ON' : 'OFF'}
@@ -345,7 +345,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                 <div className="space-y-2">
                   <div className="flex justify-between text-[9px] font-bold text-gray-500 uppercase">
                     <span>Curve Intensity</span>
-                    <span className="text-brand-600">{curve}&deg;</span>
+                    <span className="text-white font-mono">{curve}&deg;</span>
                   </div>
                   <input
                     aria-label="Curve Intensity"
@@ -354,7 +354,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                     max="30"
                     value={curve}
                     onChange={(e) => setCurve(Number(e.target.value))}
-                    className="w-full h-1.5 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-brand-600"
+                    className="w-full h-1.5 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-white"
                   />
                 </div>
               </div>
@@ -365,7 +365,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
             <div className="space-y-3">
               <div className="flex justify-between items-center mb-1">
                 <span className="text-[10px] font-black uppercase tracking-widest text-gray-500">Position (X / Y)</span>
-                <span className="text-[10px] font-mono text-brand-600">
+                <span className="text-[10px] font-mono text-zinc-200">
                   {Math.round(placement.left)}%, {Math.round(placement.top)}%
                 </span>
               </div>
@@ -430,7 +430,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                     max="45"
                     value={placement.skewX || 0}
                     onChange={(e) => updatePlacement('skewX', Number(e.target.value))}
-                    className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-accent"
+                    className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-white"
                   />
                   <input
                     aria-label="Perspective Skew Y"
@@ -439,7 +439,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                     max="45"
                     value={placement.skewY || 0}
                     onChange={(e) => updatePlacement('skewY', Number(e.target.value))}
-                    className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-accent"
+                    className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-white"
                   />
                 </div>
               </div>
@@ -463,7 +463,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   step="0.1"
                   value={shadowIntensity}
                   onChange={(e) => setShadowIntensity(Number(e.target.value))}
-                  className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-brand-600"
+                  className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-white"
                 />
               </div>
 
@@ -486,7 +486,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   step="0.05"
                   value={reflectionIntensity}
                   onChange={(e) => setReflectionIntensity(Number(e.target.value))}
-                  className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-brand-600"
+                  className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-white"
                 />
               </div>
 
@@ -509,7 +509,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   step="1"
                   value={lightingBrightness}
                   onChange={(e) => setLightingBrightness(Number(e.target.value))}
-                  className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-brand-600"
+                  className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-white"
                 />
               </div>
 
@@ -532,7 +532,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   step="1"
                   value={lightingContrast}
                   onChange={(e) => setLightingContrast(Number(e.target.value))}
-                  className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-brand-600"
+                  className="w-full h-1 bg-surface-dark-3 rounded-full appearance-none cursor-pointer accent-white"
                 />
               </div>
             </div>
@@ -542,7 +542,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
               <select
                 value={placement.blendMode}
                 onChange={(e) => updatePlacement('blendMode', e.target.value)}
-                className="w-full bg-surface-dark-3 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-600 appearance-none"
+                className="w-full bg-surface-dark-3 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-white/40 appearance-none"
               >
                 <option value="source-over">Normal</option>
                 <option value="multiply">Multiply (Realistic)</option>
@@ -558,16 +558,14 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
               onClick={handleProRender}
               disabled={isProGenerating}
               className={`w-full py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 ${
-                isProGenerating
-                  ? 'bg-white/5 text-gray-600'
-                  : 'bg-gradient-to-r from-brand-600 to-accent text-white shadow-lg shadow-purple-500/10'
+                isProGenerating ? 'bg-white/5 text-gray-600' : 'bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] shadow-sm'
               }`}
             >
               {isProGenerating ? (
                 'Rendering 2400px Master...'
               ) : (
                 <>
-                  <Icons.Zap className="w-3.5 h-3.5 text-yellow-300" /> Render 2400px Studio Master
+                  <Icons.Zap className="w-3.5 h-3.5 text-[#0A0A0C]" /> Render 2400px Studio Master
                 </>
               )}
             </button>
@@ -577,9 +575,9 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                 type="button"
                 onClick={handleSocialPack}
                 disabled={isGeneratingPack}
-                className="w-full py-2.5 bg-surface-dark-3 hover:bg-brand-600/15 border border-white/10 hover:border-brand-500/50 rounded-xl text-[10px] font-black uppercase tracking-widest text-gray-200 hover:text-white transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-2.5 bg-surface-dark-3 hover:bg-white/10 border border-white/10 hover:border-white/30 rounded-xl text-[10px] font-black uppercase tracking-widest text-gray-200 hover:text-white transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                <Icons.Layers className="w-3.5 h-3.5 text-brand-400" />
+                <Icons.Layers className="w-3.5 h-3.5 text-zinc-200" />
                 {isGeneratingPack ? 'Building 3-Slide Lookbook...' : '3-Slide Lookbook Pack (Hero + Macro + Campaign)'}
               </button>
             )}
@@ -589,7 +587,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
           {onGenerateAIScene && setAiScenePrompt && (
             <div className="pt-4 border-t border-gray-800 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-widest text-cyan-300 flex items-center gap-1.5">
+                <span className="text-[10px] font-black uppercase tracking-widest text-zinc-200 flex items-center gap-1.5">
                   <Icons.Magic className="w-3.5 h-3.5" /> AI Scene Director
                 </span>
                 {hasAISceneOverride && onResetAIScene && (
@@ -625,7 +623,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                       onGenerateAIScene(chip.p);
                     }}
                     disabled={isGeneratingAIScene}
-                    className="px-2 py-1 bg-surface-dark-3 hover:bg-cyan-500/15 border border-white/10 hover:border-cyan-400/50 rounded text-[9px] font-bold text-gray-300 hover:text-white transition-colors disabled:opacity-50"
+                    className="px-2 py-1 bg-surface-dark-3 hover:bg-white/10 border border-white/10 hover:border-white/30 rounded text-[9px] font-bold text-gray-300 hover:text-white transition-colors disabled:opacity-50"
                   >
                     {chip.label}
                   </button>
@@ -638,13 +636,13 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   onChange={(e) => setAiScenePrompt(e.target.value)}
                   placeholder="Describe custom scene (logo-safe)..."
                   aria-label="AI Scene Prompt"
-                  className="flex-1 bg-surface-dark-3 border border-white/10 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder:text-gray-500 focus:border-cyan-400 focus:outline-none"
+                  className="flex-1 bg-surface-dark-3 border border-white/10 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder:text-gray-500 focus:border-white/40 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => onGenerateAIScene()}
                   disabled={isGeneratingAIScene || !aiScenePrompt.trim()}
-                  className="px-3 py-1.5 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 rounded-lg text-[10px] font-black uppercase tracking-wider disabled:opacity-40"
+                  className="px-3 py-1.5 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded-lg text-[10px] font-black uppercase tracking-wider disabled:opacity-40"
                 >
                   {isGeneratingAIScene ? '...' : 'Go'}
                 </button>
@@ -665,9 +663,9 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
             role="tab"
             aria-selected={activeTab === tab}
             onClick={() => setActiveTab(tab)}
-            className={`flex-1 py-2.5 text-[10px] font-black uppercase tracking-widest transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-[-2px] ${
+            className={`flex-1 py-2.5 text-[10px] font-black uppercase tracking-widest transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-[-2px] ${
               activeTab === tab
-                ? 'text-brand-600 border-b-2 border-brand-600 bg-brand-600/5'
+                ? 'text-white border-b-2 border-white bg-white/[0.04]'
                 : 'text-gray-500 hover:text-gray-300'
             }`}
           >
@@ -691,7 +689,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                     onClick={() =>
                       setPlacement((prev) => ({ ...prev, top: z.top, left: z.left, width: z.width, rotate: 0 }))
                     }
-                    className="px-2 py-1 bg-surface-dark-3 hover:bg-brand-600/20 border border-white/10 hover:border-brand-500 rounded text-[10px] font-bold text-gray-300 hover:text-white transition-colors"
+                    className="px-2 py-1 bg-surface-dark-3 hover:bg-white/10 border border-white/10 hover:border-white/30 rounded text-[10px] font-bold text-gray-300 hover:text-white transition-colors"
                   >
                     {z.label}
                   </button>
@@ -714,7 +712,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   max="100"
                   value={placement.left}
                   onChange={(e) => updatePlacement('left', Number(e.target.value))}
-                  className="h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brand-600"
+                  className="h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white"
                 />
                 <input
                   aria-label="Position Y"
@@ -723,7 +721,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   max="100"
                   value={placement.top}
                   onChange={(e) => updatePlacement('top', Number(e.target.value))}
-                  className="h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brand-600"
+                  className="h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white"
                 />
               </div>
             </div>
@@ -738,7 +736,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   max="150"
                   value={placement.width}
                   onChange={(e) => updatePlacement('width', Number(e.target.value))}
-                  className="h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brand-600"
+                  className="h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white"
                 />
                 <input
                   aria-label="Rotate"
@@ -747,16 +745,14 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   max="180"
                   value={placement.rotate}
                   onChange={(e) => updatePlacement('rotate', Number(e.target.value))}
-                  className="h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brand-600"
+                  className="h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white"
                 />
               </div>
             </div>
 
-            <div className="p-3 bg-gradient-to-r from-purple-900/20 to-blue-900/20 border border-purple-500/30 rounded-lg">
+            <div className="p-3 bg-white/[0.04] border border-white/10 rounded-lg">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[9px] font-bold text-purple-300 uppercase tracking-wider">
-                  4-Point Perspective
-                </span>
+                <span className="text-[9px] font-bold text-zinc-200 uppercase tracking-wider">4-Point Perspective</span>
                 <button
                   onClick={() => {
                     setUseCornerPinning(!useCornerPinning);
@@ -771,8 +767,8 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   }}
                   className={`px-3 py-1 rounded text-[9px] font-bold border transition-all ${
                     useCornerPinning
-                      ? 'bg-purple-600 border-purple-500 text-white'
-                      : 'bg-gray-700 border-gray-600 text-gray-300'
+                      ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                      : 'bg-white/5 border-white/15 text-gray-300'
                   }`}
                 >
                   {useCornerPinning ? 'ON' : 'OFF'}
@@ -791,7 +787,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                     max="30"
                     value={curve}
                     onChange={(e) => setCurve(Number(e.target.value))}
-                    className="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-purple-500"
+                    className="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white"
                   />
                 </div>
               )}
@@ -846,7 +842,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                       step="1"
                       value={displacementIntensity}
                       onChange={(e) => setDisplacementIntensity(Number(e.target.value))}
-                      className="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brand-500"
+                      className="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white"
                     />
                   </div>
                 )}
@@ -858,7 +854,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                     <button
                       onClick={() => setUseCylindricalWrap(!useCylindricalWrap)}
                       className={`px-3 py-1 rounded text-[10px] font-black transition-colors ${
-                        useCylindricalWrap ? 'bg-brand-600 text-white' : 'bg-white/5 text-gray-400 hover:text-white'
+                        useCylindricalWrap ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'bg-white/5 text-gray-400 hover:text-white'
                       }`}
                     >
                       {useCylindricalWrap ? 'ON' : 'OFF'}
@@ -876,7 +872,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   {substrateColor && (
                     <button
                       onClick={() => setSubstrateColor('')}
-                      className="text-[10px] text-brand-400 hover:underline font-bold"
+                      className="text-[10px] text-zinc-300 hover:text-white hover:underline font-bold"
                     >
                       Reset
                     </button>
@@ -890,7 +886,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                       title={swatch.name}
                       aria-label={`Product color: ${swatch.name}`}
                       className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
-                        substrateColor === swatch.hex ? 'border-brand-400 scale-110' : 'border-white/20'
+                        substrateColor === swatch.hex ? 'border-white scale-110' : 'border-white/20'
                       }`}
                       style={{
                         background:
@@ -925,12 +921,12 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                     onClick={() => updatePlacement('blendMode', mode)}
                     className={`px-3 py-2 text-[10px] font-bold rounded-lg border transition-all text-left flex justify-between items-center ${
                       placement.blendMode === mode
-                        ? 'bg-brand-600/20 border-brand-600 text-white'
+                        ? 'bg-white/15 border-white/40 text-white'
                         : 'bg-black border-gray-800 text-gray-500 hover:border-gray-600'
                     }`}
                   >
                     <span className="capitalize">{mode.replace('-', ' ')}</span>
-                    {placement.blendMode === mode && <Icons.Check className="w-3 h-3 text-brand-600" />}
+                    {placement.blendMode === mode && <Icons.Check className="w-3 h-3 text-white" />}
                   </button>
                 ))}
               </div>
@@ -1007,7 +1003,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
         {onGenerateAIScene && setAiScenePrompt && (
           <div className="pb-2 mb-1 border-b border-gray-800 space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">
+              <span className="text-[10px] font-black uppercase tracking-wider text-zinc-200">
                 AI Scene (Logo-Safe)
               </span>
               {hasAISceneOverride && onResetAIScene && (
@@ -1023,13 +1019,13 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                 onChange={(e) => setAiScenePrompt(e.target.value)}
                 placeholder="e.g. Lagos golden hour studio..."
                 aria-label="AI Scene Prompt"
-                className="flex-1 bg-surface-dark-3 border border-white/10 rounded px-2 py-1 text-[11px] text-white placeholder:text-gray-500 focus:border-cyan-400 focus:outline-none"
+                className="flex-1 bg-surface-dark-3 border border-white/10 rounded px-2 py-1 text-[11px] text-white placeholder:text-gray-500 focus:border-white/40 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => onGenerateAIScene()}
                 disabled={isGeneratingAIScene || !aiScenePrompt.trim()}
-                className="px-2.5 py-1 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 rounded text-[10px] font-black uppercase disabled:opacity-40"
+                className="px-2.5 py-1 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded text-[10px] font-black uppercase disabled:opacity-40"
               >
                 {isGeneratingAIScene ? '...' : 'Go'}
               </button>
@@ -1049,7 +1045,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
           className={`w-full py-2 rounded text-xs font-bold transition-all flex items-center justify-center gap-2 ${
             isProGenerating
               ? 'bg-gray-800 text-gray-500 cursor-not-allowed'
-              : 'bg-gradient-to-r from-brand-600 to-accent hover:from-brand-700 hover:to-accent-dark text-white shadow-lg'
+              : 'bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] shadow-sm'
           }`}
         >
           {isProGenerating ? (
@@ -1059,7 +1055,7 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
             </>
           ) : (
             <>
-              <Icons.Zap className="w-4 h-4 text-yellow-300" />
+              <Icons.Zap className="w-4 h-4 text-[#0A0A0C]" />
               Pro Render (Dynamic)
             </>
           )}

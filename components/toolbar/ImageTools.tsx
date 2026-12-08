@@ -81,8 +81,6 @@ export const ImageTools = React.memo(
     const mockupButtonRef = useRef<HTMLButtonElement>(null);
     const [showMockupQuickSelect, setShowMockupQuickSelect] = React.useState(false);
     const [showMagicMenu, setShowMagicMenu] = React.useState(false);
-    const [magicFillPrompt, setMagicFillPrompt] = React.useState('');
-    const [isMagicFilling, setIsMagicFilling] = React.useState(false);
     const magicButtonRef = useRef<HTMLButtonElement>(null);
     const [showCutoutMenu, setShowCutoutMenu] = React.useState(false);
     const [cutoutPrompt, setCutoutPrompt] = React.useState('');
@@ -229,8 +227,8 @@ export const ImageTools = React.memo(
     const pillBase =
       'relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap';
     const pillIdle =
-      'bg-black/20 border-white/10 text-gray-300 hover:border-white/20 hover:bg-black/30 hover:text-white';
-    const pillActive = 'bg-brand-600 border-brand-600 text-white shadow-lg shadow-brand-600/30';
+      'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-white/[0.06] hover:text-white';
+    const pillActive = 'bg-[#FAFAFA] border-white text-[#0A0A0C] shadow-sm';
 
     return (
       <div className="flex items-center gap-2 flex-nowrap">
@@ -243,9 +241,9 @@ export const ImageTools = React.memo(
             className={`${pillBase} ${pillIdle} disabled:opacity-50`}
           >
             {isRemovingBg ? (
-              <Icons.RefreshCw className="w-3.5 h-3.5 animate-spin text-purple-400" />
+              <Icons.RefreshCw className="w-3.5 h-3.5 animate-spin text-zinc-200" />
             ) : (
-              <Icons.Scissors className="w-3.5 h-3.5 text-purple-400" />
+              <Icons.Scissors className="w-3.5 h-3.5 text-zinc-300" />
             )}
             <span>Remove BG</span>
             {!isPro && <Icons.Lock className="w-2.5 h-2.5 text-amber-400 ml-0.5" />}
@@ -257,7 +255,7 @@ export const ImageTools = React.memo(
             title="Steal Like an Artist: Extract editable typography & clipping frame into 3 Brand Kit drafts"
             className={`${pillBase} ${pillIdle}`}
           >
-            <Icons.Sparkles className="w-3.5 h-3.5 text-brand-400" />
+            <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-200" />
             <span>Brand Remix (3x)</span>
           </button>
 
@@ -270,7 +268,7 @@ export const ImageTools = React.memo(
               title="Match an object by description and cut it out as a transparent layer"
               className={`${pillBase} ${showCutoutMenu ? pillActive : pillIdle}`}
             >
-              <Icons.Target className={`w-3.5 h-3.5 ${showCutoutMenu ? 'text-white' : 'text-emerald-400'}`} />
+              <Icons.Target className={`w-3.5 h-3.5 ${showCutoutMenu ? 'text-[#0A0A0C]' : 'text-zinc-300'}`} />
               <span>Object Cutout</span>
               <Icons.ChevronDown className="w-3 h-3 opacity-60" />
             </button>
@@ -295,12 +293,12 @@ export const ImageTools = React.memo(
                     setIsCuttingOut(false);
                   }
                 }}
-                className="w-64 p-3 bg-surface-dark-3 border border-white/10 rounded-xl shadow-2xl space-y-2"
+                className="w-64 p-3 bg-[#101013] border border-white/10 rounded-xl shadow-2xl space-y-2"
               >
-                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block">
+                <span className="text-[10px] font-black text-zinc-400 uppercase tracking-widest block">
                   Match & Cut Out Object
                 </span>
-                <p className="text-[10px] text-gray-400 leading-relaxed">
+                <p className="text-[10px] text-zinc-400 leading-relaxed">
                   Describe the object to extract (e.g. "red sneaker", "sunglasses", "person on the left").
                 </p>
                 <input
@@ -308,13 +306,13 @@ export const ImageTools = React.memo(
                   value={cutoutPrompt}
                   onChange={(e) => setCutoutPrompt(e.target.value)}
                   placeholder="Object to match & cut out..."
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-black/30 border border-white/10 focus:border-emerald-500 text-xs text-white placeholder-gray-500 outline-none"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/10 focus:border-white/40 text-xs text-white placeholder-zinc-500 outline-none"
                   autoFocus
                 />
                 <button
                   type="submit"
                   disabled={!cutoutPrompt.trim() || isCuttingOut}
-                  className="w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold disabled:opacity-40 transition-colors"
+                  className="w-full py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[11px] font-bold disabled:opacity-40 transition-colors"
                 >
                   {isCuttingOut ? 'Cutting out...' : 'Match & Cut Out'}
                 </button>
@@ -333,7 +331,7 @@ export const ImageTools = React.memo(
             }
             className={`${pillBase} ${pillIdle} disabled:opacity-50`}
           >
-            <Icons.RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${isRerolling ? 'animate-spin' : ''}`} />
+            <Icons.RefreshCw className={`w-3.5 h-3.5 text-zinc-300 ${isRerolling ? 'animate-spin' : ''}`} />
             <span>{isRerolling ? 'Re-Rolling...' : 'Re-Roll AI'}</span>
           </button>
 
@@ -348,15 +346,17 @@ export const ImageTools = React.memo(
               className={`${pillBase} ${showExplodeMenu ? pillActive : pillIdle} disabled:opacity-50`}
             >
               {isDecomposing ? (
-                <Icons.RefreshCw className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
+                <Icons.RefreshCw className="w-3.5 h-3.5 text-zinc-200 animate-spin" />
               ) : (
-                <Icons.Layers className="w-3.5 h-3.5 text-cyan-400" />
+                <Icons.Layers className={`w-3.5 h-3.5 ${showExplodeMenu ? 'text-[#0A0A0C]' : 'text-zinc-200'}`} />
               )}
               <span>{isDecomposing ? 'Exploding...' : 'Explode Layers'}</span>
               <span
                 data-testid="credit-cost-badge"
                 aria-hidden="true"
-                className="ml-1 px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/30 text-cyan-200 text-[9px] font-mono"
+                className={`ml-1 px-1.5 py-0.5 rounded text-[9px] font-mono ${
+                  showExplodeMenu ? 'bg-black/15 text-[#0A0A0C]' : 'bg-white/10 border border-white/15 text-zinc-200'
+                }`}
               >
                 {formatCreditCost(AI_CREDIT_COSTS.explodeFull)}
               </span>
@@ -378,8 +378,8 @@ export const ImageTools = React.memo(
                       onClick={() => setExplodeLayerCount(cnt)}
                       className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors ${
                         explodeLayerCount === cnt
-                          ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/40'
-                          : 'bg-white/5 text-gray-400 hover:text-white border border-white/10'
+                          ? 'bg-[#FAFAFA] text-[#0A0A0C] border border-white'
+                          : 'bg-white/5 text-zinc-400 hover:text-white border border-white/10'
                       }`}
                     >
                       {cnt}L
@@ -392,19 +392,19 @@ export const ImageTools = React.memo(
                 <button
                   type="button"
                   onClick={() => handleDecomposeLayers('full', explodeLayerCount)}
-                  className="w-full text-left p-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 transition-colors"
+                  className="w-full text-left p-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-cyan-100">Explode Objects + Live Text</span>
+                    <span className="text-[11px] font-semibold text-white">Explode Objects + Live Text</span>
                     <span
                       data-testid="credit-cost-badge"
                       aria-hidden="true"
-                      className="px-1.5 py-0.5 rounded bg-black/30 text-[9px] font-mono text-cyan-200"
+                      className="px-1.5 py-0.5 rounded bg-black/40 text-[9px] font-mono text-zinc-200"
                     >
                       {formatCreditCost(AI_CREDIT_COSTS.explodeFull)}
                     </span>
                   </div>
-                  <div className="text-[10px] text-gray-400 mt-0.5">
+                  <div className="text-[10px] text-zinc-400 mt-0.5">
                     Split {explodeLayerCount} RGBA objects + editable typography, then reveal tailored studio actions
                   </div>
                 </button>
@@ -415,16 +415,16 @@ export const ImageTools = React.memo(
                   className="w-full text-left p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-gray-100">Grab Editable Text Only</span>
+                    <span className="text-[11px] font-semibold text-zinc-100">Grab Editable Text Only</span>
                     <span
                       data-testid="credit-cost-badge"
                       aria-hidden="true"
-                      className="px-1.5 py-0.5 rounded bg-black/30 text-[9px] font-mono text-gray-300"
+                      className="px-1.5 py-0.5 rounded bg-black/40 text-[9px] font-mono text-zinc-300"
                     >
                       {formatCreditCost(AI_CREDIT_COSTS.explodeTextOnly)}
                     </span>
                   </div>
-                  <div className="text-[10px] text-gray-400 mt-0.5">
+                  <div className="text-[10px] text-zinc-400 mt-0.5">
                     Extract embedded typography into live editable TextLayers with matched studio fonts
                   </div>
                 </button>
@@ -435,18 +435,18 @@ export const ImageTools = React.memo(
                   className="w-full text-left p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-gray-100">
+                    <span className="text-[11px] font-semibold text-zinc-100">
                       RGBA Objects Only (Qwen {explodeLayerCount}L)
                     </span>
                     <span
                       data-testid="credit-cost-badge"
                       aria-hidden="true"
-                      className="px-1.5 py-0.5 rounded bg-black/30 text-[9px] font-mono text-gray-300"
+                      className="px-1.5 py-0.5 rounded bg-black/40 text-[9px] font-mono text-zinc-300"
                     >
                       {formatCreditCost(AI_CREDIT_COSTS.explodeRgbaOnly)}
                     </span>
                   </div>
-                  <div className="text-[10px] text-gray-400 mt-0.5">
+                  <div className="text-[10px] text-zinc-400 mt-0.5">
                     Split foreground, midground, and inpainted background. Run again on any layer to split deeper.
                   </div>
                 </button>
@@ -460,10 +460,10 @@ export const ImageTools = React.memo(
               type="button"
               onClick={() => setShowMagicMenu(!showMagicMenu)}
               aria-expanded={showMagicMenu}
-              title="Image AI Tools (Upscale, Expand, Generative Fill)"
+              title="Image AI Tools (Upscale, Expand, Edit with Agent)"
               className={`${pillBase} ${showMagicMenu ? pillActive : pillIdle}`}
             >
-              <Icons.Sparkles className={`w-3.5 h-3.5 ${showMagicMenu ? 'text-white' : 'text-purple-400'}`} />
+              <Icons.Sparkles className={`w-3.5 h-3.5 ${showMagicMenu ? 'text-[#0A0A0C]' : 'text-zinc-200'}`} />
               <span>Magic AI</span>
               <Icons.ChevronDown className="w-3 h-3 opacity-60" />
             </button>
@@ -473,8 +473,8 @@ export const ImageTools = React.memo(
               onClose={() => setShowMagicMenu(false)}
               align="left"
             >
-              <div className="w-64 p-3 bg-surface-dark-3 border border-white/10 rounded-xl shadow-2xl space-y-2.5">
-                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest block">
+              <div className="w-64 p-3 bg-[#101013] border border-white/10 rounded-xl shadow-2xl space-y-2.5">
+                <span className="text-[10px] font-black text-zinc-400 uppercase tracking-widest block">
                   Image AI Actions
                 </span>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -484,10 +484,10 @@ export const ImageTools = React.memo(
                       useStore.getState().onUpscale(layer.id);
                       setShowMagicMenu(false);
                     }}
-                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-brand-600/20 border border-white/10 hover:border-brand-500/40 text-left transition-all"
+                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
                   >
                     <span className="text-[11px] font-bold text-white block">Upscale 4x</span>
-                    <span className="text-[9px] text-gray-400">Crisp high-res</span>
+                    <span className="text-[9px] text-zinc-400">Crisp high-res</span>
                   </button>
                   <button
                     type="button"
@@ -495,47 +495,25 @@ export const ImageTools = React.memo(
                       useStore.getState().onMagicExpand(layer.id);
                       setShowMagicMenu(false);
                     }}
-                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-brand-600/20 border border-white/10 hover:border-brand-500/40 text-left transition-all"
+                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
                   >
                     <span className="text-[11px] font-bold text-white block">AI Expand</span>
-                    <span className="text-[9px] text-gray-400">Outpaint edges</span>
+                    <span className="text-[9px] text-zinc-400">Outpaint edges</span>
                   </button>
                 </div>
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!magicFillPrompt.trim() || isMagicFilling) {
-                      return;
-                    }
-                    setIsMagicFilling(true);
-                    try {
-                      await useStore.getState().onRemix(layer.id, magicFillPrompt.trim());
-                      addToast?.('Generative Fill applied', 'success');
-                      setMagicFillPrompt('');
-                      setShowMagicMenu(false);
-                    } catch (err: any) {
-                      addToast?.(err?.message || 'Generative Fill failed', 'error');
-                    } finally {
-                      setIsMagicFilling(false);
-                    }
-                  }}
-                  className="pt-2 border-t border-white/10 space-y-1.5"
-                >
-                  <input
-                    type="text"
-                    value={magicFillPrompt}
-                    onChange={(e) => setMagicFillPrompt(e.target.value)}
-                    placeholder="Generative fill / remix prompt..."
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-black/30 border border-white/10 focus:border-brand-500 text-xs text-white placeholder-gray-500 outline-none"
-                  />
+                <div className="pt-2 border-t border-white/10">
                   <button
-                    type="submit"
-                    disabled={!magicFillPrompt.trim() || isMagicFilling}
-                    className="w-full py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-bold disabled:opacity-40 transition-colors"
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(NavTab.ASSISTANT);
+                      setShowMagicMenu(false);
+                    }}
+                    className="w-full py-1.5 px-2.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5"
                   >
-                    {isMagicFilling ? 'Applying...' : 'Apply Generative Fill'}
+                    <Icons.Sparkles className="w-3.5 h-3.5" />
+                    <span>Edit or Remix with Agent</span>
                   </button>
-                </form>
+                </div>
               </div>
             </Dropdown>
           </div>
@@ -547,7 +525,7 @@ export const ImageTools = React.memo(
             title="Smart Mask (Hover & Click)"
             className={`${pillBase} ${isSmartMaskMode ? pillActive : pillIdle}`}
           >
-            <Icons.Target className={`w-3.5 h-3.5 ${isSmartMaskMode ? 'text-white' : 'text-pink-400'}`} />
+            <Icons.Target className={`w-3.5 h-3.5 ${isSmartMaskMode ? 'text-[#0A0A0C]' : 'text-zinc-300'}`} />
             <span>Smart Mask</span>
           </button>
 
@@ -558,7 +536,7 @@ export const ImageTools = React.memo(
             title="Lasso Cut Out"
             className={`${pillBase} ${isLassoMode ? pillActive : pillIdle}`}
           >
-            <Icons.Brush className={`w-3.5 h-3.5 ${isLassoMode ? 'text-white' : 'text-gray-400'}`} />
+            <Icons.Brush className={`w-3.5 h-3.5 ${isLassoMode ? 'text-[#0A0A0C]' : 'text-zinc-400'}`} />
             <span>Lasso</span>
           </button>
 
@@ -569,7 +547,9 @@ export const ImageTools = React.memo(
             title="Manual Cleanup Brush (Erase / Restore parts of image)"
             className={`${pillBase} ${refineBrushMode !== 'none' ? pillActive : pillIdle}`}
           >
-            <Icons.Eraser className={`w-3.5 h-3.5 ${refineBrushMode !== 'none' ? 'text-white' : 'text-rose-400'}`} />
+            <Icons.Eraser
+              className={`w-3.5 h-3.5 ${refineBrushMode !== 'none' ? 'text-[#0A0A0C]' : 'text-zinc-300'}`}
+            />
             <span>Clean Up</span>
           </button>
 
@@ -579,7 +559,7 @@ export const ImageTools = React.memo(
             title="Vectorize Image (AI)"
             className={`${pillBase} ${pillIdle}`}
           >
-            <Icons.Zap className="w-3.5 h-3.5 text-indigo-400" />
+            <Icons.Zap className="w-3.5 h-3.5 text-zinc-300" />
             <span>Vectorize</span>
           </button>
         </div>
@@ -587,7 +567,7 @@ export const ImageTools = React.memo(
         {layer.maskPath && (
           <>
             <Divider />
-            <div className="flex bg-surface-dark-4 rounded-lg border border-pink-500/50 p-0.5 shadow-lg shadow-pink-900/10 animate-slideIn gap-1">
+            <div className="flex bg-[#16161A] rounded-lg border border-white/25 p-0.5 shadow-lg animate-slideIn gap-1">
               <IconButton
                 onClick={() => handleEraseObject(layer, layer.maskPath!)}
                 loading={isProcessing}
@@ -595,7 +575,7 @@ export const ImageTools = React.memo(
                 className="px-3"
               >
                 <div className="flex items-center gap-1.5">
-                  <Icons.Trash2 className="w-4 h-4 text-pink-400" />
+                  <Icons.Trash2 className="w-4 h-4 text-zinc-200" />
                   <span className="text-[10px] font-bold text-white uppercase tracking-wider">Erase</span>
                 </div>
               </IconButton>
@@ -606,7 +586,7 @@ export const ImageTools = React.memo(
                 className="px-3"
               >
                 <div className="flex items-center gap-1.5">
-                  <Icons.Layers className="w-4 h-4 text-pink-400" />
+                  <Icons.Layers className="w-4 h-4 text-zinc-200" />
                   <span className="text-[10px] font-bold text-white uppercase tracking-wider">Extract</span>
                 </div>
               </IconButton>
@@ -621,7 +601,7 @@ export const ImageTools = React.memo(
               <button
                 ref={patchNodesButtonRef}
                 onClick={() => setShowPatchNodes(!showPatchNodes)}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${showPatchNodes ? 'bg-brand-600 border-brand-600 text-white shadow-lg shadow-brand-600/30' : 'bg-black/20 border-white/10 text-brand-300 hover:border-white/20 hover:bg-black/30'}`}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${showPatchNodes ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-white/[0.06]'}`}
               >
                 <Icons.Layers className="w-3.5 h-3.5" /> Patches ({layer.inpaintNodes.length})
               </button>
@@ -680,7 +660,7 @@ export const ImageTools = React.memo(
         {(isLassoMode || refineBrushMode !== 'none') && (
           <>
             <Divider />
-            <div className="flex bg-surface-dark-4 rounded-lg border-2 border-indigo-500/50 p-0.5 gap-0.5 shadow-lg shadow-indigo-900/20 animate-slideIn">
+            <div className="flex bg-[#16161A] rounded-lg border border-white/25 p-0.5 gap-0.5 shadow-lg animate-slideIn">
               <IconButton
                 onClick={() => setRefineBrushMode(refineBrushMode === 'erase' ? 'none' : 'erase')}
                 active={refineBrushMode === 'erase'}
@@ -689,7 +669,7 @@ export const ImageTools = React.memo(
               >
                 <div className="relative">
                   <Icons.Eraser className={`w-4 h-4 ${refineBrushMode === 'erase' ? 'text-white' : 'text-red-400'}`} />
-                  <div className="absolute -bottom-1 -right-1 bg-red-500 rounded-full border border-surface-dark-3">
+                  <div className="absolute -bottom-1 -right-1 bg-red-500 rounded-full border border-[#101013]">
                     <Icons.Minus className="w-1.5 h-1.5 text-white" />
                   </div>
                 </div>
@@ -704,15 +684,15 @@ export const ImageTools = React.memo(
                   <Icons.Brush
                     className={`w-4 h-4 ${refineBrushMode === 'restore' ? 'text-white' : 'text-emerald-400'}`}
                   />
-                  <div className="absolute -bottom-1 -right-1 bg-emerald-500 rounded-full border border-surface-dark-3">
+                  <div className="absolute -bottom-1 -right-1 bg-emerald-500 rounded-full border border-[#101013]">
                     <Icons.Plus className="w-1.5 h-1.5 text-white" />
                   </div>
                 </div>
               </IconButton>
             </div>
 
-            <div className="flex items-center gap-2 px-3 h-8 bg-black/20 rounded-lg border border-white/10 animate-fadeIn">
-              <span className="text-[9px] text-gray-500 uppercase font-black">Size</span>
+            <div className="flex items-center gap-2 px-3 h-8 bg-black/25 rounded-lg border border-white/10 animate-fadeIn">
+              <span className="text-[9px] text-zinc-500 uppercase font-black">Size</span>
               <input
                 type="range"
                 min="5"
@@ -720,14 +700,14 @@ export const ImageTools = React.memo(
                 value={refineBrushSize}
                 aria-label="Refine brush size"
                 onChange={(e) => setRefineBrushSize(parseInt(e.target.value))}
-                className="w-20 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                className="w-20 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
               />
-              <span className="text-[9px] text-indigo-400 font-mono w-6">{refineBrushSize}</span>
+              <span className="text-[9px] text-zinc-300 font-mono w-6">{refineBrushSize}</span>
               {refineBrushMode !== 'none' && (
                 <button
                   type="button"
                   onClick={() => setRefineBrushMode('none')}
-                  className="ml-1 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition-colors"
+                  className="ml-1 px-2 py-0.5 rounded bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold transition-colors"
                 >
                   Done
                 </button>
@@ -736,42 +716,42 @@ export const ImageTools = React.memo(
 
             <Divider />
 
-            <div className="flex bg-surface-dark-4 rounded-lg border border-gray-700 p-0.5 gap-0.5 animate-fadeIn">
+            <div className="flex bg-[#16161A] rounded-lg border border-white/10 p-0.5 gap-0.5 animate-fadeIn">
               <IconButton
                 onClick={() => handleUpdateLayer({ rotation: (layer.rotation + 90) % 360 })}
                 title="Rotate 90°"
               >
-                <Icons.RotateCw className="w-4 h-4 text-blue-400" />
+                <Icons.RotateCw className="w-4 h-4 text-zinc-300" />
               </IconButton>
               <IconButton
                 onClick={() => handleUpdateLayer({ flipX: !layer.flipX })}
                 active={layer.flipX}
                 title="Flip Horizontal"
               >
-                <Icons.FlipHorizontal className="w-4 h-4 text-cyan-400" />
+                <Icons.FlipHorizontal className="w-4 h-4 text-zinc-300" />
               </IconButton>
               <IconButton
                 onClick={() => handleUpdateLayer({ flipY: !layer.flipY })}
                 active={layer.flipY}
                 title="Flip Vertical"
               >
-                <Icons.FlipVertical className="w-4 h-4 text-cyan-400" />
+                <Icons.FlipVertical className="w-4 h-4 text-zinc-300" />
               </IconButton>
             </div>
 
-            <div className="flex bg-surface-dark-4 rounded-lg border border-gray-700 p-0.5 gap-1 animate-fadeIn">
+            <div className="flex bg-[#16161A] rounded-lg border border-white/10 p-0.5 gap-1 animate-fadeIn">
               <button
                 onClick={doneLasso}
-                className="px-3 h-8 flex items-center gap-1.5 bg-indigo-500 hover:bg-indigo-600 text-white text-[11px] font-bold rounded-md transition-all shadow-sm shadow-indigo-500/20 active:scale-95"
+                className="px-3 h-8 flex items-center gap-1.5 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[11px] font-bold rounded-md transition-all active:scale-95"
               >
                 <Icons.Check className="w-3.5 h-3.5" />
                 Done
               </button>
               <button
                 onClick={cancelLasso}
-                className="px-3 h-8 flex items-center gap-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 text-[11px] font-bold rounded-md transition-all active:scale-95"
+                className="px-3 h-8 flex items-center gap-1.5 bg-white/5 hover:bg-white/10 text-zinc-300 text-[11px] font-bold rounded-md transition-all active:scale-95"
               >
-                <Icons.X className="w-3.5 h-3.5 text-gray-500" />
+                <Icons.X className="w-3.5 h-3.5 text-zinc-400" />
                 Cancel
               </button>
             </div>
@@ -784,7 +764,7 @@ export const ImageTools = React.memo(
           title="Expand"
           className="relative"
         >
-          <Icons.Maximize className="w-4 h-4 text-purple-400" />
+          <Icons.Maximize className="w-4 h-4 text-zinc-300" />
           {!isPro && (
             <div className="absolute -top-1 -right-1 bg-amber-500 rounded-full p-0.5">
               <Icons.Lock className="w-2 h-2 text-white" />
@@ -792,7 +772,7 @@ export const ImageTools = React.memo(
           )}
         </IconButton>
         <IconButton onClick={() => onRemix && onRemix(layer.id)} title="Remix">
-          <Icons.RefreshCw className="w-4 h-4 text-emerald-400" />
+          <Icons.RefreshCw className="w-4 h-4 text-zinc-300" />
         </IconButton>
 
         <Divider />
@@ -802,10 +782,14 @@ export const ImageTools = React.memo(
           <button
             ref={mockupButtonRef}
             onClick={() => setShowMockupQuickSelect(!showMockupQuickSelect)}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border border-white/10 bg-gradient-to-r from-brand-600/20 to-accent/20 text-white hover:border-brand-600 transition-all shadow-lg shadow-purple-900/20"
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${
+              showMockupQuickSelect
+                ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                : 'border-white/15 bg-white/[0.06] text-white hover:border-white/30 hover:bg-white/10'
+            }`}
             title="Apply Mockup"
           >
-            <Icons.Image className="w-4 h-4 text-brand-600" />
+            <Icons.Image className={`w-4 h-4 ${showMockupQuickSelect ? 'text-[#0A0A0C]' : 'text-zinc-200'}`} />
             <span className="uppercase tracking-wider">Mockup</span>
           </button>
           <Dropdown
@@ -814,9 +798,9 @@ export const ImageTools = React.memo(
             onClose={() => setShowMockupQuickSelect(false)}
             align="left"
           >
-            <div className="w-64 bg-surface-dark-3 rounded-xl shadow-2xl border border-white/10 p-4 animate-fadeIn backdrop-blur-xl">
+            <div className="w-64 bg-[#101013] rounded-xl shadow-2xl border border-white/10 p-4 animate-fadeIn backdrop-blur-xl">
               <h4 className="text-[11px] font-bold text-white uppercase tracking-widest mb-3 flex items-center gap-2">
-                <Icons.Image className="w-4 h-4 text-brand-600" />
+                <Icons.Image className="w-4 h-4 text-zinc-200" />
                 Quick Mockups
               </h4>
               <div className="grid grid-cols-2 gap-2 mb-3">
@@ -831,16 +815,16 @@ export const ImageTools = React.memo(
                   <button
                     key={mockup.id}
                     onClick={handleApplyMockup}
-                    className="p-2 bg-surface-dark-4 hover:bg-brand-600/20 border border-gray-700 hover:border-brand-600 rounded-lg transition-all text-left"
+                    className="p-2 bg-white/[0.04] hover:bg-white/10 border border-white/10 hover:border-white/25 rounded-lg transition-all text-left"
                   >
-                    <span className="text-lg block mb-1">{mockup.icon}</span>
-                    <span className="text-[9px] font-bold text-gray-300">{mockup.name}</span>
+                    <span className="text-lg block mb-1 text-zinc-200">{mockup.icon}</span>
+                    <span className="text-[9px] font-bold text-zinc-300">{mockup.name}</span>
                   </button>
                 ))}
               </div>
               <button
                 onClick={handleApplyMockup}
-                className="w-full py-2 bg-brand-600 hover:bg-brand-700 text-white text-[10px] font-bold rounded-lg transition-all flex items-center justify-center gap-2"
+                className="w-full py-2 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold rounded-lg transition-all flex items-center justify-center gap-2"
               >
                 <Icons.Grid className="w-3.5 h-3.5" />
                 View All 50+ Mockups
@@ -852,13 +836,13 @@ export const ImageTools = React.memo(
         <Divider />
 
         <IconButton onClick={() => onEnhance?.(layer.id)} title="Auto Enhance">
-          <Icons.Sparkles className="w-4 h-4 text-yellow-400" />
+          <Icons.Sparkles className="w-4 h-4 text-zinc-300" />
         </IconButton>
         <IconButton onClick={() => onUpscale?.(layer.id)} title="Upscale 2x">
-          <Icons.TrendingUp className="w-4 h-4 text-cyan-400" />
+          <Icons.TrendingUp className="w-4 h-4 text-zinc-300" />
         </IconButton>
         <IconButton onClick={() => onRetouch?.(layer.id)} title="Face Retouch">
-          <Icons.User className="w-4 h-4 text-pink-400" />
+          <Icons.User className="w-4 h-4 text-zinc-300" />
         </IconButton>
 
         <Divider />
@@ -868,7 +852,7 @@ export const ImageTools = React.memo(
             <button
               ref={filtersButtonRef}
               onClick={() => setShowFilters(!showFilters)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${showFilters ? 'bg-brand-600 border-brand-600 text-white shadow-lg shadow-brand-600/30' : 'bg-black/20 border-white/10 text-gray-300 hover:border-white/20 hover:bg-black/30'}`}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${showFilters ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-white/[0.06]'}`}
             >
               <Icons.Filter className="w-3.5 h-3.5" /> Presets
             </button>
@@ -878,9 +862,9 @@ export const ImageTools = React.memo(
               onClose={() => setShowFilters(false)}
               align="left"
             >
-              <div className="w-80 bg-surface-dark-3 rounded-xl shadow-2xl border border-white/10 p-3 animate-fadeIn backdrop-blur-xl max-h-[60vh] overflow-y-auto custom-scrollbar">
+              <div className="w-80 bg-[#101013] rounded-xl shadow-2xl border border-white/10 p-3 animate-fadeIn backdrop-blur-xl max-h-[60vh] overflow-y-auto custom-scrollbar">
                 <div className="mb-4">
-                  <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2 px-1">Standard</h4>
+                  <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">Standard</h4>
                   <div className="grid grid-cols-3 gap-2">
                     {FILTER_PRESETS.map((preset) => (
                       <button
@@ -895,8 +879,8 @@ export const ImageTools = React.memo(
                           Object.keys(preset.filters || {}).every(
                             (k) => (layer.filters as any)?.[k] === (preset.filters as any)[k]
                           )
-                            ? 'border-brand-600 bg-brand-600/10 text-white'
-                            : 'border-white/5 hover:border-brand-600 bg-black/20 text-gray-400 hover:text-white'
+                            ? 'border-white bg-white/15 text-white'
+                            : 'border-white/10 hover:border-white/25 bg-black/30 text-zinc-400 hover:text-white'
                         }`}
                       >
                         {preset.name}
@@ -906,7 +890,7 @@ export const ImageTools = React.memo(
                 </div>
 
                 <div>
-                  <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2 px-1">
+                  <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">
                     Artistic Effects
                   </h4>
                   <div className="grid grid-cols-2 gap-2">
@@ -923,8 +907,8 @@ export const ImageTools = React.memo(
                         }}
                         className={`py-3 rounded-lg border flex items-center justify-center text-[11px] transition-all font-bold tracking-tight ${
                           layer.filters?.artisticFilter === effect.id
-                            ? 'border-brand-600 bg-brand-600 text-white shadow-lg shadow-brand-600/40'
-                            : 'border-white/5 hover:border-brand-600/50 bg-black/20 text-gray-300 hover:text-white hover:bg-brand-600/10'
+                            ? 'border-white bg-[#FAFAFA] text-[#0A0A0C]'
+                            : 'border-white/10 hover:border-white/25 bg-black/30 text-zinc-300 hover:text-white hover:bg-white/[0.06]'
                         }`}
                       >
                         <span className="flex items-center gap-1.5">
@@ -943,7 +927,7 @@ export const ImageTools = React.memo(
             <button
               ref={adjustmentsButtonRef}
               onClick={() => setShowAdjustments(!showAdjustments)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${showAdjustments ? 'bg-brand-600 border-brand-600 text-white shadow-lg shadow-brand-600/30' : 'bg-black/20 border-white/10 text-gray-300 hover:border-white/20 hover:bg-black/30'}`}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${showAdjustments ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-white/[0.06]'}`}
             >
               <Icons.Sliders className="w-3.5 h-3.5" /> Adjust
             </button>
@@ -953,8 +937,8 @@ export const ImageTools = React.memo(
               onClose={() => setShowAdjustments(false)}
               align="left"
             >
-              <div className="w-64 bg-surface-dark-3 rounded-xl shadow-2xl border border-white/10 p-4 animate-fadeIn backdrop-blur-xl flex flex-col gap-4">
-                <div className="text-[9px] text-gray-500 text-center uppercase tracking-widest font-bold mb-1">
+              <div className="w-64 bg-[#101013] rounded-xl shadow-2xl border border-white/10 p-4 animate-fadeIn backdrop-blur-xl flex flex-col gap-4">
+                <div className="text-[9px] text-zinc-500 text-center uppercase tracking-widest font-bold mb-1">
                   Double-click sliders to reset
                 </div>
                 {[
@@ -972,10 +956,10 @@ export const ImageTools = React.memo(
                   return (
                     <div key={adj.prop} className="flex flex-col gap-1.5">
                       <div className="flex justify-between items-center">
-                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                        <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">
                           {adj.label}
                         </label>
-                        <span className="text-[10px] font-mono text-brand-400 font-bold bg-brand-900/30 px-1.5 rounded">
+                        <span className="text-[10px] font-mono text-zinc-200 font-bold bg-white/10 px-1.5 rounded">
                           {(layer.filters as any)?.[adj.prop] ?? defaultValue}
                         </span>
                       </div>
@@ -990,7 +974,7 @@ export const ImageTools = React.memo(
                         onChange={(e) => {
                           handleUpdateLayer({ filters: { ...layer.filters, [adj.prop]: parseInt(e.target.value) } });
                         }}
-                        className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-brand-600 hover:accent-brand-500 transition-all"
+                        className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white transition-all"
                         title="Double-click to reset"
                       />
                     </div>
@@ -1006,15 +990,15 @@ export const ImageTools = React.memo(
               ref={tintButtonRef}
               onClick={() => setShowTint(!showTint)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${
-                layer.colorTint?.enabled && layer.colorTint.color
-                  ? 'bg-gradient-to-r from-pink-500/20 to-purple-500/20 border-pink-500/40 text-pink-200 shadow-lg shadow-pink-900/20'
-                  : showTint
-                    ? 'bg-brand-600 border-brand-600 text-white shadow-lg shadow-brand-600/30'
-                    : 'bg-black/20 border-white/10 text-gray-300 hover:border-white/20 hover:bg-black/30'
+                showTint
+                  ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                  : layer.colorTint?.enabled && layer.colorTint.color
+                    ? 'bg-white/12 border-white/30 text-white'
+                    : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-white/[0.06]'
               }`}
               title="Photo Filter / Color Tint"
             >
-              <Icons.Palette className="w-3.5 h-3.5 text-pink-400" />
+              <Icons.Palette className={`w-3.5 h-3.5 ${showTint ? 'text-[#0A0A0C]' : 'text-zinc-300'}`} />
               <span>Tint</span>
               {layer.colorTint?.enabled && layer.colorTint.color && (
                 <span
@@ -1024,10 +1008,10 @@ export const ImageTools = React.memo(
               )}
             </button>
             <Dropdown anchorRef={tintButtonRef} isOpen={showTint} onClose={() => setShowTint(false)} align="left">
-              <div className="w-72 bg-surface-dark-3 rounded-xl shadow-2xl border border-white/10 p-3.5 animate-fadeIn backdrop-blur-xl flex flex-col gap-3">
+              <div className="w-72 bg-[#101013] rounded-xl shadow-2xl border border-white/10 p-3.5 animate-fadeIn backdrop-blur-xl flex flex-col gap-3">
                 <div className="flex items-center justify-between pb-2 border-b border-white/10">
                   <div className="flex items-center gap-2">
-                    <Icons.Palette className="w-4 h-4 text-pink-400" />
+                    <Icons.Palette className="w-4 h-4 text-zinc-200" />
                     <span className="text-[11px] font-bold text-white uppercase tracking-wider">
                       Photo Filter / Tint
                     </span>
@@ -1044,7 +1028,7 @@ export const ImageTools = React.memo(
 
                 {/* Presets */}
                 <div>
-                  <label className="text-[9px] font-bold text-gray-400 uppercase tracking-widest block mb-1.5">
+                  <label className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest block mb-1.5">
                     Palette Presets
                   </label>
                   <div className="grid grid-cols-4 gap-1.5">
@@ -1075,15 +1059,15 @@ export const ImageTools = React.memo(
                           }}
                           className={`flex flex-col items-center gap-1 p-1.5 rounded-lg border transition-all ${
                             isActive
-                              ? 'border-pink-500 bg-pink-500/20'
-                              : 'border-white/5 hover:border-white/20 bg-black/20 hover:bg-black/40'
+                              ? 'border-white bg-white/15'
+                              : 'border-white/5 hover:border-white/20 bg-black/25 hover:bg-black/40'
                           }`}
                         >
                           <span
                             className="w-5 h-5 rounded-full border border-white/20 shadow-inner"
                             style={{ backgroundColor: p.color }}
                           />
-                          <span className="text-[9px] text-gray-300 font-medium truncate w-full text-center">
+                          <span className="text-[9px] text-zinc-300 font-medium truncate w-full text-center">
                             {p.name}
                           </span>
                         </button>
@@ -1093,8 +1077,8 @@ export const ImageTools = React.memo(
                 </div>
 
                 {/* Custom Color Picker */}
-                <div className="flex items-center justify-between gap-2 bg-black/20 p-2 rounded-lg border border-white/5">
-                  <span className="text-[10px] text-gray-300 font-bold uppercase tracking-wider">Custom Color</span>
+                <div className="flex items-center justify-between gap-2 bg-black/25 p-2 rounded-lg border border-white/5">
+                  <span className="text-[10px] text-zinc-300 font-bold uppercase tracking-wider">Custom Color</span>
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
@@ -1111,7 +1095,7 @@ export const ImageTools = React.memo(
                       }}
                       className="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0"
                     />
-                    <span className="text-[10px] font-mono text-gray-400 uppercase">
+                    <span className="text-[10px] font-mono text-zinc-400 uppercase">
                       {layer.colorTint?.color || '#EC4899'}
                     </span>
                   </div>
@@ -1120,8 +1104,8 @@ export const ImageTools = React.memo(
                 {/* Blend Mode */}
                 <div>
                   <div className="flex justify-between items-center mb-1.5">
-                    <label className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Blend Mode</label>
-                    <span className="text-[9px] font-mono text-pink-400 capitalize">
+                    <label className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Blend Mode</label>
+                    <span className="text-[9px] font-mono text-zinc-200 capitalize">
                       {layer.colorTint?.blendMode || 'color'}
                     </span>
                   </div>
@@ -1141,8 +1125,8 @@ export const ImageTools = React.memo(
                         }}
                         className={`px-2 py-1 text-[9px] font-bold rounded border capitalize transition-all ${
                           (layer.colorTint?.blendMode || 'color') === mode
-                            ? 'bg-pink-500/20 border-pink-500/60 text-white'
-                            : 'bg-black/20 border-white/5 text-gray-400 hover:text-white hover:border-white/10'
+                            ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                            : 'bg-black/25 border-white/5 text-zinc-400 hover:text-white hover:border-white/15'
                         }`}
                       >
                         {mode.replace('-', ' ')}
@@ -1154,10 +1138,10 @@ export const ImageTools = React.memo(
                 {/* Opacity Slider */}
                 <div>
                   <div className="flex justify-between items-center mb-1">
-                    <label className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">
+                    <label className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">
                       Intensity / Opacity
                     </label>
-                    <span className="text-[9px] font-mono text-pink-400 font-bold bg-pink-900/30 px-1.5 rounded">
+                    <span className="text-[9px] font-mono text-zinc-200 font-bold bg-white/10 px-1.5 rounded">
                       {Math.round((layer.colorTint?.opacity ?? 0.5) * 100)}%
                     </span>
                   </div>
@@ -1176,7 +1160,7 @@ export const ImageTools = React.memo(
                         },
                       });
                     }}
-                    className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-pink-500 hover:accent-pink-400 transition-all"
+                    className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white transition-all"
                   />
                 </div>
               </div>
@@ -1186,7 +1170,7 @@ export const ImageTools = React.memo(
         <Divider />
 
         <IconButton onClick={onCrop} title="Crop Image">
-          <Icons.Crop className="w-4 h-4 text-emerald-400" />
+          <Icons.Crop className="w-4 h-4 text-zinc-300" />
         </IconButton>
         <div className="relative">
           <IconButton
@@ -1195,11 +1179,11 @@ export const ImageTools = React.memo(
             active={showResize}
             title="Resize Image"
           >
-            <Icons.Maximize className="w-4 h-4 text-blue-400" />
+            <Icons.Maximize className="w-4 h-4 text-zinc-300" />
           </IconButton>
           <Dropdown anchorRef={resizeButtonRef} isOpen={showResize} onClose={() => setShowResize(false)} align="left">
-            <div className="w-48 bg-surface-dark-3 rounded-xl shadow-2xl border border-white/10 p-3 animate-fadeIn space-y-3 backdrop-blur-xl">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block text-center">
+            <div className="w-48 bg-[#101013] rounded-xl shadow-2xl border border-white/10 p-3 animate-fadeIn space-y-3 backdrop-blur-xl">
+              <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block text-center">
                 Dimensions
               </span>
               <div className="flex gap-2 items-center">
@@ -1230,7 +1214,7 @@ export const ImageTools = React.memo(
               </div>
               <button
                 onClick={() => setShowResize(false)}
-                className="w-full py-1.5 bg-brand-600 text-white text-[10px] font-bold rounded-lg"
+                className="w-full py-1.5 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold rounded-lg transition-colors"
               >
                 Done
               </button>

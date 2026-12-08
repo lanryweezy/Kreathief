@@ -274,16 +274,16 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
               <button
                 key={pa.id}
                 onClick={() => applyPageAnimation(pa.id)}
-                className="w-full flex items-center gap-3 p-2.5 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/5 hover:border-brand-500/50 rounded-xl transition-all group cursor-pointer"
+                className="w-full flex items-center gap-3 p-2.5 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/5 hover:border-white/25 rounded-xl transition-all group cursor-pointer"
               >
-                <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-brand-500/20 group-hover:text-brand-400 shrink-0">
+                <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-white/15 group-hover:text-white shrink-0">
                   <pa.icon className="w-4 h-4" />
                 </div>
                 <div className="flex-1 text-left min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs font-bold text-white truncate">{pa.label}</span>
                     {pa.badge && (
-                      <span className="px-1.5 py-0.5 text-[8px] font-black uppercase rounded bg-brand-500/25 text-brand-300 border border-brand-400/30">
+                      <span className="px-1.5 py-0.5 text-[8px] font-black uppercase rounded bg-white/10 text-zinc-200 border border-white/15">
                         {pa.badge}
                       </span>
                     )}
@@ -308,7 +308,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                         onPreviewMotion?.(first);
                       }
                     }}
-                    className="px-2 py-0.5 rounded bg-brand-600/30 hover:bg-brand-600/50 text-[9px] font-bold text-brand-200 border border-brand-400/30 cursor-pointer"
+                    className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[9px] font-bold text-white border border-white/15 cursor-pointer"
                   >
                     Play Preview
                   </button>
@@ -326,12 +326,12 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                     const widthPct = Math.max(dur > 0 ? 8 : 0, Math.min(100 - leftPct, (dur / maxTimelineSec) * 100));
                     const barColor =
                       role === 'hero-image'
-                        ? 'bg-purple-500'
+                        ? 'bg-white'
                         : role === 'cta'
-                          ? 'bg-emerald-500'
+                          ? 'bg-emerald-400'
                           : role === 'headline' || role === 'macro-text'
-                            ? 'bg-brand-500'
-                            : 'bg-sky-500/70';
+                            ? 'bg-zinc-300'
+                            : 'bg-zinc-500';
                     return (
                       <button
                         key={layer.id}
@@ -379,14 +379,14 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                 } catch {}
                 window.dispatchEvent(new CustomEvent('open-export-modal'));
               }}
-              className="w-full flex items-center justify-center gap-2 p-3 bg-brand-600 hover:bg-brand-500 text-white rounded-xl transition-all text-xs font-black uppercase tracking-wider shadow-lg shadow-brand-600/25 mt-2 cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 p-3 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded-xl transition-all text-xs font-black uppercase tracking-wider shadow-sm mt-2 cursor-pointer"
             >
               <Icons.Play className="w-3.5 h-3.5" />
               <span>Export Animated MP4 Video</span>
               <span
                 data-testid="credit-cost-badge"
                 aria-hidden="true"
-                className="ml-1 px-1.5 py-0.5 rounded bg-black/30 border border-white/15 text-[9px] font-mono text-emerald-200 normal-case tracking-normal"
+                className="ml-1 px-1.5 py-0.5 rounded bg-black/10 border border-black/15 text-[9px] font-mono text-[#0A0A0C] normal-case tracking-normal"
               >
                 {formatCreditCost(AI_CREDIT_COSTS.videoReelLocal)}
               </span>
@@ -404,8 +404,8 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                     onClick={() => setSelectedMotionPreset(preset.id)}
                     className={`px-2 py-1.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
                       selectedMotionPreset === preset.id
-                        ? 'bg-purple-600/30 border-purple-400 text-white'
-                        : 'bg-surface-dark-3 border-white/10 text-gray-300 hover:border-purple-400/50'
+                        ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                        : 'bg-surface-dark-3 border-white/10 text-gray-300 hover:border-white/30'
                     }`}
                   >
                     {preset.label}
@@ -471,14 +471,14 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                   setReelStatus('');
                 }
               }}
-              className="w-full flex items-center justify-center gap-2 p-2.5 bg-purple-600/20 hover:bg-purple-600/35 border border-purple-400/35 text-purple-100 rounded-xl transition-all text-xs font-bold uppercase tracking-wider mt-1.5 cursor-pointer disabled:opacity-50"
+              className="w-full flex items-center justify-center gap-2 p-2.5 bg-white/[0.08] hover:bg-white/[0.14] border border-white/20 text-white rounded-xl transition-all text-xs font-bold uppercase tracking-wider mt-1.5 cursor-pointer disabled:opacity-50"
             >
-              <Icons.Sparkles className="w-3.5 h-3.5 text-purple-300" />
+              <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-200" />
               <span>{isGeneratingReel ? reelStatus || 'Generating AI Reel...' : 'AI Video Reel'}</span>
               <span
                 data-testid="credit-cost-badge"
                 aria-hidden="true"
-                className="ml-1 px-1.5 py-0.5 rounded bg-black/40 border border-purple-300/30 text-[9px] font-mono text-purple-200 normal-case tracking-normal"
+                className="ml-1 px-1.5 py-0.5 rounded bg-black/40 border border-white/15 text-[9px] font-mono text-zinc-200 normal-case tracking-normal"
               >
                 {formatCreditCost(AI_CREDIT_COSTS.videoReelAi)}
               </span>
@@ -491,9 +491,9 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
           <div className="space-y-3 p-4 bg-surface-dark-3/60 rounded-xl border border-white/5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Icons.Activity className="w-3.5 h-3.5 text-brand-400" /> Beat Sync
+                <Icons.Activity className="w-3.5 h-3.5 text-zinc-200" /> Beat Sync
               </span>
-              <span className="text-[10px] font-mono text-brand-400 bg-brand-500/10 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-mono text-zinc-200 bg-white/10 px-2 py-0.5 rounded-full">
                 {bpm} BPM
               </span>
             </div>
@@ -514,7 +514,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                 step="1"
                 value={bpm}
                 onChange={(e) => setBpm(parseInt(e.target.value, 10))}
-                className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-brand-600"
+                className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
               />
             </div>
 
@@ -527,7 +527,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                     onClick={() => setSubdivision(sub)}
                     className={`text-[9px] py-1 rounded font-bold capitalize transition-all ${
                       subdivision === sub
-                        ? 'bg-brand-600 text-white'
+                        ? 'bg-[#FAFAFA] text-[#0A0A0C]'
                         : 'bg-surface-dark-4 text-gray-400 hover:text-white'
                     }`}
                   >
@@ -549,7 +549,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
               </button>
               <button
                 onClick={applyBeatSyncToArtboard}
-                className="flex-1 py-2 bg-brand-600 hover:bg-brand-500 rounded-lg text-[10px] font-bold text-white transition-all flex items-center justify-center gap-1.5"
+                className="flex-1 py-2 bg-[#FAFAFA] hover:bg-white rounded-lg text-[10px] font-bold text-[#0A0A0C] transition-all flex items-center justify-center gap-1.5"
               >
                 <Icons.Zap className="w-3 h-3" />
                 Apply Sync
@@ -612,7 +612,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
               onClick={() => updateAnim({ type: t.type as any })}
               className={`flex flex-col items-center justify-center p-3 rounded-lg border transition-all aspect-square ${
                 anim.type === t.type
-                  ? 'bg-brand-600/20 border-brand-600 text-white'
+                  ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
                   : 'bg-surface-dark-3 border-transparent text-gray-400 hover:bg-surface-dark-5 hover:text-white'
               }`}
             >
@@ -645,7 +645,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                       });
                     }
                   }}
-                  className="w-full bg-surface-dark-4 border border-white/10 text-white text-xs rounded p-2 outline-none focus:border-brand-600"
+                  className="w-full bg-surface-dark-4 border border-white/10 text-white text-xs rounded p-2 outline-none focus:border-white/40"
                 >
                   <option value="">-- Choose a path layer --</option>
                   {availablePathLayers.map((pl) => (
@@ -667,7 +667,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                 type="checkbox"
                 checked={anim.autoRotate !== false}
                 onChange={(e) => updateAnim({ autoRotate: e.target.checked })}
-                className="rounded text-brand-600 focus:ring-0 w-4 h-4 cursor-pointer"
+                className="rounded accent-white focus:ring-0 w-4 h-4 cursor-pointer"
               />
             </div>
           </div>
@@ -697,7 +697,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                   onPointerUp={endAnimSliderBatch}
                   onBlur={endAnimSliderBatch}
                   onChange={(e) => updateAnim({ duration: parseFloat(e.target.value) })}
-                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-brand-600"
+                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
                 />
               </div>
 
@@ -717,7 +717,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                   onPointerUp={endAnimSliderBatch}
                   onBlur={endAnimSliderBatch}
                   onChange={(e) => updateAnim({ delay: parseFloat(e.target.value) })}
-                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-brand-600"
+                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
                 />
               </div>
             </div>
@@ -730,7 +730,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                 <select
                   value={anim.easing}
                   onChange={(e) => updateAnim({ easing: e.target.value as any })}
-                  className="w-full bg-surface-dark-3 border border-white/10 text-white text-xs rounded p-2 outline-none focus:border-brand-600"
+                  className="w-full bg-surface-dark-3 border border-white/10 text-white text-xs rounded p-2 outline-none focus:border-white/40"
                 >
                   {EASING_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -750,7 +750,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                         onClick={() => updateAnim({ direction: dir as any })}
                         className={`text-[10px] py-1.5 rounded capitalize transition-all ${
                           anim.direction === dir
-                            ? 'bg-brand-600 text-white'
+                            ? 'bg-[#FAFAFA] text-[#0A0A0C]'
                             : 'bg-surface-dark-3 text-gray-400 hover:bg-surface-dark-5'
                         }`}
                       >
@@ -765,7 +765,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
             <div className="pt-2">
               <button
                 onClick={() => onPreviewMotion?.(anim)}
-                className="w-full py-2.5 bg-brand-600 hover:bg-brand-500 rounded-lg text-xs font-bold text-white transition-all flex items-center justify-center gap-2 shadow-lg shadow-brand-500/20"
+                className="w-full py-2.5 bg-[#FAFAFA] hover:bg-white rounded-lg text-xs font-bold text-[#0A0A0C] transition-all flex items-center justify-center gap-2 shadow-sm"
               >
                 <Icons.Play className="w-3.5 h-3.5 fill-current" /> Preview Motion
               </button>

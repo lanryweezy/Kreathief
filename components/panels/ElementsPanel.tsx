@@ -891,7 +891,7 @@ export const ElementsPanel = () => {
 
   const renderBadge = (type: string) => {
     const badgeColors: Record<string, string> = {
-      '3d': 'bg-purple-500/80 text-white',
+      '3d': 'bg-white/15 text-white border border-white/20',
       lottie: 'bg-emerald-500/80 text-white',
       gif: 'bg-amber-500/80 text-white',
       svg: 'bg-blue-500/80 text-white',
@@ -1146,7 +1146,7 @@ export const ElementsPanel = () => {
                       onClick={() => setFluent3DCat(cat)}
                       className={`px-2.5 py-1 rounded-lg text-[10px] font-bold capitalize transition-all shrink-0 cursor-pointer ${
                         fluent3DCat === cat
-                          ? 'bg-purple-500/30 text-purple-200 border border-purple-400/50'
+                          ? 'bg-[#FAFAFA] text-[#0A0A0C] border border-white'
                           : 'bg-white/5 text-gray-400 hover:text-white'
                       }`}
                     >
@@ -1162,7 +1162,7 @@ export const ElementsPanel = () => {
                     <button
                       key={asset.id}
                       onClick={() => internalAddImageLayer(asset.url, asset.name, 280, 280)}
-                      className="group relative aspect-square bg-surface-dark-3 border border-gray-800 hover:border-purple-400 rounded-xl flex flex-col items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
+                      className="group relative aspect-square bg-surface-dark-3 border border-gray-800 hover:border-white/40 rounded-xl flex flex-col items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
                       title={asset.name}
                     >
                       {renderBadge('3d')}
@@ -1288,7 +1288,7 @@ export const ElementsPanel = () => {
                               setQrFgColor(activeBrandKit.colors[0] || '#0B0D14');
                               setQrBgColor('#FFFFFF');
                             }}
-                            className="text-[9px] font-bold px-2 py-0.5 rounded bg-brand-600/20 text-brand-300 hover:bg-brand-600/35"
+                            className="text-[9px] font-bold px-2 py-0.5 rounded bg-white/10 text-zinc-200 hover:bg-white/20"
                           >
                             Sync Brand Color
                           </button>
@@ -1396,7 +1396,9 @@ export const ElementsPanel = () => {
                             type="button"
                             onClick={() => setQrStyle(st)}
                             className={`py-1 rounded-lg text-[10px] font-bold capitalize cursor-pointer ${
-                              qrStyle === st ? 'bg-brand-600 text-white' : 'bg-white/5 text-gray-400 hover:text-white'
+                              qrStyle === st
+                                ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                                : 'bg-white/5 text-gray-400 hover:text-white'
                             }`}
                           >
                             {st}
@@ -1462,14 +1464,14 @@ export const ElementsPanel = () => {
                   <div className="flex flex-col gap-3">
                     <div className="p-3.5 rounded-xl bg-surface-dark-3 border border-white/10 flex flex-col gap-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-zinc-200">
                           Vector Chart &amp; KPI Studio
                         </span>
                         {activeBrandKit && activeBrandKit.colors?.length >= 2 && (
                           <button
                             type="button"
                             onClick={() => setChartPalette(activeBrandKit.colors)}
-                            className="text-[9px] font-bold px-2 py-0.5 rounded bg-brand-600/20 text-brand-300 hover:bg-brand-600/35"
+                            className="text-[9px] font-bold px-2 py-0.5 rounded bg-white/10 text-zinc-200 hover:bg-white/20"
                           >
                             Sync Brand Colors
                           </button>
@@ -1500,7 +1502,7 @@ export const ElementsPanel = () => {
                             onClick={() => setChartType(ct.id)}
                             className={`py-1 rounded-lg text-[9px] font-bold transition-all cursor-pointer ${
                               chartType === ct.id
-                                ? 'bg-cyan-500 text-black'
+                                ? 'bg-[#FAFAFA] text-[#0A0A0C]'
                                 : 'bg-white/5 text-gray-400 hover:text-white'
                             }`}
                           >
@@ -1514,7 +1516,7 @@ export const ElementsPanel = () => {
                         value={chartTitle}
                         onChange={(e) => setChartTitle(e.target.value)}
                         placeholder="Chart headline..."
-                        className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-cyan-400"
+                        className="w-full px-3 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs font-bold text-white focus:outline-none focus:border-white/40"
                       />
 
                       <div>
@@ -1525,7 +1527,7 @@ export const ElementsPanel = () => {
                           value={chartDataRaw}
                           onChange={(e) => setChartDataRaw(e.target.value)}
                           rows={4}
-                          className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-xs font-mono text-gray-200 focus:outline-none focus:border-cyan-400 resize-none"
+                          className="w-full px-3 py-2 rounded-lg bg-black/40 border border-white/15 text-xs font-mono text-gray-200 focus:outline-none focus:border-white/40 resize-none"
                         />
                       </div>
 
@@ -1537,7 +1539,7 @@ export const ElementsPanel = () => {
                             onClick={() => setChartTheme(th)}
                             className={`py-1 rounded-lg text-[10px] font-bold capitalize cursor-pointer ${
                               chartTheme === th
-                                ? 'bg-brand-600 text-white'
+                                ? 'bg-[#FAFAFA] text-[#0A0A0C]'
                                 : 'bg-white/5 text-gray-400 hover:text-white'
                             }`}
                           >
@@ -1551,7 +1553,7 @@ export const ElementsPanel = () => {
                         onClick={() =>
                           internalAddImageLayer(liveChartUrl, `Chart: ${chartTitle || chartType}`, 540, 360)
                         }
-                        className="w-full py-2 px-3 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-all cursor-pointer"
+                        className="w-full py-2 px-3 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-xs font-bold transition-all cursor-pointer"
                       >
                         Add Vector Chart to Canvas
                       </button>
@@ -1600,7 +1602,7 @@ export const ElementsPanel = () => {
             ) : activeFilter === '3d-type' ? (
               <div className="flex flex-col gap-3">
                 <div className="p-3 rounded-xl bg-surface-dark-3 border border-white/10 flex flex-col gap-2.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-300">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-200">
                     Custom 3D Letter / Number
                   </span>
                   <div className="flex items-center gap-2">
@@ -1610,7 +1612,7 @@ export const ElementsPanel = () => {
                       value={custom3DChar}
                       onChange={(e) => setCustom3DChar(e.target.value.toUpperCase())}
                       placeholder="A"
-                      className="w-14 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-center text-sm font-black text-white focus:outline-none focus:border-purple-400"
+                      className="w-14 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-center text-sm font-black text-white focus:outline-none focus:border-white/40"
                     />
                     <button
                       onClick={() => {
@@ -1618,7 +1620,7 @@ export const ElementsPanel = () => {
                         const svg = build3DTypographySvg(char, custom3DMaterial);
                         internalAddImageLayer(svgToDataUrl(svg), `3D ${custom3DMaterial} ${char}`, 260, 260);
                       }}
-                      className="flex-1 py-1.5 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition-colors cursor-pointer"
+                      className="flex-1 py-1.5 px-3 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-xs font-bold transition-colors cursor-pointer"
                     >
                       Insert 3D "{custom3DChar || 'A'}"
                     </button>
@@ -1640,7 +1642,7 @@ export const ElementsPanel = () => {
                         onClick={() => setCustom3DMaterial(mat.id)}
                         className={`px-2 py-1 rounded-md text-[9px] font-bold transition-all cursor-pointer ${
                           custom3DMaterial === mat.id
-                            ? 'bg-purple-500 text-white'
+                            ? 'bg-[#FAFAFA] text-[#0A0A0C]'
                             : 'bg-white/5 text-gray-400 hover:text-white'
                         }`}
                       >
@@ -1657,7 +1659,7 @@ export const ElementsPanel = () => {
                       <button
                         key={preset.id}
                         onClick={() => internalAddImageLayer(dataUrl, preset.name, 260, 260)}
-                        className="group relative aspect-square bg-surface-dark-3 border border-gray-800 hover:border-purple-400 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.04] cursor-pointer"
+                        className="group relative aspect-square bg-surface-dark-3 border border-gray-800 hover:border-white/40 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.04] cursor-pointer"
                         title={preset.name}
                       >
                         {renderBadge('3d')}
@@ -1725,8 +1727,8 @@ export const ElementsPanel = () => {
               </div>
             ) : activeFilter === 'ai-generate' ? (
               <div className="flex flex-col gap-3">
-                <div className="p-3.5 rounded-xl bg-surface-dark-3 border border-purple-500/25 flex flex-col gap-2.5">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                <div className="p-3.5 rounded-xl bg-surface-dark-3 border border-white/10 flex flex-col gap-2.5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
                     <Icons.Magic className="w-3.5 h-3.5" />
                     AI Isolated Asset Generator
                   </span>
@@ -1738,7 +1740,7 @@ export const ElementsPanel = () => {
                     value={aiAssetPrompt}
                     onChange={(e) => setAiAssetPrompt(e.target.value)}
                     placeholder="e.g. 3D holographic boombox, stippled palm tree..."
-                    className="w-full px-2.5 py-2 rounded-lg bg-black/40 border border-white/15 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-400 resize-none"
+                    className="w-full px-2.5 py-2 rounded-lg bg-black/40 border border-white/15 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-white/40 resize-none"
                   />
                   <div className="grid grid-cols-2 gap-1.5">
                     {(
@@ -1754,7 +1756,7 @@ export const ElementsPanel = () => {
                         onClick={() => setAiAssetStyle(st.id)}
                         className={`py-1.5 px-2 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
                           aiAssetStyle === st.id
-                            ? 'bg-purple-600 text-white'
+                            ? 'bg-[#FAFAFA] text-[#0A0A0C]'
                             : 'bg-white/5 text-gray-400 hover:text-white'
                         }`}
                       >
@@ -1765,7 +1767,7 @@ export const ElementsPanel = () => {
                   <button
                     onClick={handleGenerateAIAsset}
                     disabled={isGeneratingAsset || !aiAssetPrompt.trim()}
-                    className="w-full py-2 px-3 rounded-lg bg-accent hover:bg-accent/90 disabled:opacity-50 text-white text-xs font-bold transition-all cursor-pointer"
+                    className="w-full py-2 px-3 rounded-lg bg-[#FAFAFA] hover:bg-white disabled:opacity-50 text-[#0A0A0C] text-xs font-bold transition-all cursor-pointer"
                   >
                     {isGeneratingAsset ? 'Generating & Cutting Out...' : 'Generate Transparent Asset'}
                   </button>
@@ -1782,7 +1784,7 @@ export const ElementsPanel = () => {
                         <button
                           key={item.id}
                           onClick={() => internalAddImageLayer(item.src, item.name, 300, 300)}
-                          className="aspect-square rounded-xl bg-surface-dark-3 border border-gray-800 hover:border-purple-400 p-1.5 flex items-center justify-center overflow-hidden cursor-pointer"
+                          className="aspect-square rounded-xl bg-surface-dark-3 border border-gray-800 hover:border-white/40 p-1.5 flex items-center justify-center overflow-hidden cursor-pointer"
                           title={item.name}
                         >
                           <img src={item.src} alt={item.name} className="w-full h-full object-contain" />
@@ -1917,13 +1919,13 @@ export const ElementsPanel = () => {
             {/* Lane 0B: Microsoft Fluent 3D Render Vault */}
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
-                  <Icons.Box className="w-3.5 h-3.5 text-purple-400" />
+                <span className="text-xs font-black uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
+                  <Icons.Box className="w-3.5 h-3.5 text-zinc-300" />
                   Fluent 3D Render Vault ({FLUENT_3D_CATALOG.length}+)
                 </span>
                 <button
                   onClick={() => handleFilterClick('fluent-3d')}
-                  className="text-[10px] font-bold text-purple-400 hover:underline cursor-pointer flex items-center gap-1"
+                  className="text-[10px] font-bold text-zinc-300 hover:text-white hover:underline cursor-pointer flex items-center gap-1"
                 >
                   Browse all <Icons.ChevronRight className="w-3 h-3" />
                 </button>
@@ -1933,7 +1935,7 @@ export const ElementsPanel = () => {
                   <button
                     key={asset.id}
                     onClick={() => internalAddImageLayer(asset.url, asset.name, 280, 280)}
-                    className="group relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-purple-400 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
+                    className="group relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-white/40 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
                     title={asset.name}
                   >
                     {renderBadge('3d')}
@@ -2094,13 +2096,13 @@ export const ElementsPanel = () => {
             {/* Lane 2B: 3D Typography & Numbers */}
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
-                  <Icons.Type className="w-3.5 h-3.5 text-purple-400" />
+                <span className="text-xs font-black uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
+                  <Icons.Type className="w-3.5 h-3.5 text-zinc-300" />
                   3D Typography &amp; Numbers
                 </span>
                 <button
                   onClick={() => handleFilterClick('3d-type')}
-                  className="text-[10px] font-bold text-purple-400 hover:underline cursor-pointer flex items-center gap-1"
+                  className="text-[10px] font-bold text-zinc-300 hover:text-white hover:underline cursor-pointer flex items-center gap-1"
                 >
                   Customize <Icons.ChevronRight className="w-3 h-3" />
                 </button>
@@ -2113,7 +2115,7 @@ export const ElementsPanel = () => {
                     <button
                       key={preset.id}
                       onClick={() => internalAddImageLayer(dataUrl, preset.name, 260, 260)}
-                      className="group relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-purple-400 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
+                      className="group relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-white/40 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
                       title={preset.name}
                     >
                       {renderBadge('3d')}
@@ -2160,13 +2162,13 @@ export const ElementsPanel = () => {
             {/* Lane 2D: Atmospheric Gradients & Vignettes */}
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
-                  <Icons.Palette className="w-3.5 h-3.5 text-cyan-400" />
+                <span className="text-xs font-black uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
+                  <Icons.Palette className="w-3.5 h-3.5 text-zinc-300" />
                   Atmospheric Gradients
                 </span>
                 <button
                   onClick={() => handleFilterClick('gradients')}
-                  className="text-[10px] font-bold text-cyan-400 hover:underline cursor-pointer flex items-center gap-1"
+                  className="text-[10px] font-bold text-zinc-300 hover:text-white hover:underline cursor-pointer flex items-center gap-1"
                 >
                   See all <Icons.ChevronRight className="w-3 h-3" />
                 </button>
@@ -2177,7 +2179,7 @@ export const ElementsPanel = () => {
                   <button
                     key={grad.id}
                     onClick={() => internalAddGradientOverlay(grad)}
-                    className="group relative w-20 h-20 shrink-0 rounded-xl border border-gray-800 hover:border-cyan-400 overflow-hidden transition-all hover:scale-[1.05] cursor-pointer"
+                    className="group relative w-20 h-20 shrink-0 rounded-xl border border-gray-800 hover:border-white/40 overflow-hidden transition-all hover:scale-[1.05] cursor-pointer"
                     title={`${grad.name} - ${grad.description}`}
                     style={{
                       backgroundImage: `${grad.previewCss}, repeating-conic-gradient(#1f2937 0% 25%, #111827 0% 50%)`,
@@ -2272,8 +2274,8 @@ export const ElementsPanel = () => {
             {/* Lane 3: Organic Blobs */}
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-purple-400 flex items-center gap-1.5">
-                  <Icons.Circle className="w-3.5 h-3.5 text-purple-400" />
+                <span className="text-xs font-black uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
+                  <Icons.Circle className="w-3.5 h-3.5 text-zinc-300" />
                   Organic Blobs
                 </span>
                 <button
@@ -2281,7 +2283,7 @@ export const ElementsPanel = () => {
                     setSelectedCategory('blobs');
                     handleFilterClick('shapes');
                   }}
-                  className="text-[10px] font-bold text-purple-400 hover:underline cursor-pointer flex items-center gap-1"
+                  className="text-[10px] font-bold text-zinc-300 hover:text-white hover:underline cursor-pointer flex items-center gap-1"
                 >
                   See all <Icons.ChevronRight className="w-3 h-3" />
                 </button>
@@ -2292,7 +2294,7 @@ export const ElementsPanel = () => {
                   <button
                     key={idx}
                     onClick={() => internalAddShape(item.type, { ...item.props, name: item.name }, item.name)}
-                    className="w-16 h-16 shrink-0 bg-surface-dark-3 border border-purple-500/20 hover:border-purple-400 rounded-xl flex flex-col items-center justify-center gap-1 transition-all hover:scale-[1.05] cursor-pointer"
+                    className="w-16 h-16 shrink-0 bg-surface-dark-3 border border-white/10 hover:border-white/40 rounded-xl flex flex-col items-center justify-center gap-1 transition-all hover:scale-[1.05] cursor-pointer"
                     title={item.name}
                   >
                     <div className="w-9 h-9 flex items-center justify-center">
@@ -2300,7 +2302,7 @@ export const ElementsPanel = () => {
                         viewBox={(item.props as any).viewBox || '0 0 100 100'}
                         width="100%"
                         height="100%"
-                        className="w-full h-full text-purple-400 fill-purple-500/30 stroke-purple-400 stroke-[1.5]"
+                        className="w-full h-full text-zinc-300 fill-white/15 stroke-zinc-300 stroke-[1.5]"
                       >
                         <path d={(item.props as any).pathData} />
                       </svg>
@@ -2314,12 +2316,12 @@ export const ElementsPanel = () => {
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
-                  <Icons.Box className="w-3.5 h-3.5 text-purple-400" />
+                  <Icons.Box className="w-3.5 h-3.5 text-zinc-300" />
                   3D Assets & Objects
                 </span>
                 <button
                   onClick={() => handleFilterClick('3d')}
-                  className="text-[10px] font-bold text-accent hover:underline cursor-pointer flex items-center gap-1"
+                  className="text-[10px] font-bold text-zinc-300 hover:text-white hover:underline cursor-pointer flex items-center gap-1"
                 >
                   See all <Icons.ChevronRight className="w-3 h-3" />
                 </button>
@@ -2331,7 +2333,7 @@ export const ElementsPanel = () => {
                     <div
                       key={asset.id}
                       onClick={() => handleAssetClick(asset)}
-                      className="relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-purple-500 rounded-xl overflow-hidden cursor-pointer flex items-center justify-center p-1.5 transition-all hover:scale-[1.05]"
+                      className="relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-white/40 rounded-xl overflow-hidden cursor-pointer flex items-center justify-center p-1.5 transition-all hover:scale-[1.05]"
                     >
                       {renderBadge('3d')}
                       <AssetThumbnail

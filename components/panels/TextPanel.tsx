@@ -351,7 +351,7 @@ export const FontPreviewItem = ({
           </span>
           <span className="text-micro text-gray-500">{font}</span>
         </div>
-        <div className="w-6 h-6 rounded-full bg-brand-600/20 text-brand-600 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity transform translate-x-2 group-hover:translate-x-0">
+        <div className="w-6 h-6 rounded-full bg-white/10 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity transform translate-x-2 group-hover:translate-x-0">
           <Icons.Plus className="w-3.5 h-3.5" />
         </div>
       </div>
@@ -612,7 +612,7 @@ export const TextPanel: React.FC = () => {
                     }}
                     className={`px-2.5 py-1.5 rounded-lg text-micro font-bold transition-all ${
                       (selectedTextLayer.fontWeight || '400') === weight
-                        ? 'bg-brand-600 text-white'
+                        ? 'bg-[#FAFAFA] text-[#0A0A0C]'
                         : 'bg-surface-dark-3 text-gray-400 hover:text-white hover:bg-surface-dark-4'
                     }`}
                   >
@@ -671,7 +671,7 @@ export const TextPanel: React.FC = () => {
                           ...(axis.tag === 'wght' ? { fontWeight: String(Math.round(nextVal)) } : {}),
                         });
                       }}
-                      className="w-full accent-brand-500 h-1.5 cursor-pointer"
+                      className="w-full accent-white h-1.5 cursor-pointer"
                     />
                   </div>
                 );
@@ -693,7 +693,7 @@ export const TextPanel: React.FC = () => {
                 onClick={() => setActiveTextTab(tab)}
                 className={`px-2 py-1.5 rounded-lg text-[10px] font-bold capitalize transition-all duration-150 cursor-pointer ${
                   activeTextTab === tab
-                    ? 'bg-brand-600 text-white shadow-[0_2px_10px_rgba(139,92,246,0.35)] border border-brand-400/40'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C] border border-white'
                     : 'text-gray-400 hover:text-white hover:bg-white/5'
                 }`}
               >
@@ -710,7 +710,7 @@ export const TextPanel: React.FC = () => {
               <button
                 data-testid="add-heading-btn"
                 onClick={() => handleAddText({ text: 'Heading', fontSize: 68, fontWeight: '900', width: 460 })}
-                className="py-2.5 px-2 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/10 hover:border-brand-500/60 rounded-xl text-center transition-all cursor-pointer"
+                className="py-2.5 px-2 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/10 hover:border-white/30 rounded-xl text-center transition-all cursor-pointer"
               >
                 <span className="block text-sm font-black text-white leading-tight">Heading</span>
                 <span className="block text-[9px] text-gray-500 mt-0.5">68px</span>
@@ -718,7 +718,7 @@ export const TextPanel: React.FC = () => {
               <button
                 data-testid="add-subheading-btn"
                 onClick={() => handleAddText({ text: 'Subheading', fontSize: 38, fontWeight: '700' })}
-                className="py-2.5 px-2 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/10 hover:border-brand-500/60 rounded-xl text-center transition-all cursor-pointer"
+                className="py-2.5 px-2 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/10 hover:border-white/30 rounded-xl text-center transition-all cursor-pointer"
               >
                 <span className="block text-xs font-bold text-gray-200 leading-tight">Subhead</span>
                 <span className="block text-[9px] text-gray-500 mt-0.5">38px</span>
@@ -726,7 +726,7 @@ export const TextPanel: React.FC = () => {
               <button
                 data-testid="add-body-text-btn"
                 onClick={() => handleAddText({ text: 'Body text', fontSize: 22, fontWeight: '400' })}
-                className="py-2.5 px-2 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/10 hover:border-brand-500/60 rounded-xl text-center transition-all cursor-pointer"
+                className="py-2.5 px-2 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/10 hover:border-white/30 rounded-xl text-center transition-all cursor-pointer"
               >
                 <span className="block text-xs font-medium text-gray-300 leading-tight">Body</span>
                 <span className="block text-[9px] text-gray-500 mt-0.5">22px</span>
@@ -739,7 +739,7 @@ export const TextPanel: React.FC = () => {
                 <span className="text-[10px] font-black uppercase tracking-widest text-gray-300">
                   Studio Text Lockups
                 </span>
-                <span className="text-[9px] font-bold text-brand-300 px-1.5 py-0.5 rounded bg-brand-500/15 border border-brand-400/25">
+                <span className="text-[9px] font-bold text-zinc-200 px-1.5 py-0.5 rounded bg-white/10 border border-white/15">
                   12 PRO
                 </span>
               </div>
@@ -755,7 +755,7 @@ export const TextPanel: React.FC = () => {
                       handleAddText(lockup.layerProps);
                       addToast(`Added "${lockup.label}" typography lockup`, 'success');
                     }}
-                    className={`p-2.5 rounded-xl border ${lockup.bgClass} hover:scale-[1.02] hover:border-brand-400 transition-all text-left group cursor-pointer overflow-hidden`}
+                    className={`p-2.5 rounded-xl border ${lockup.bgClass} hover:scale-[1.02] hover:border-white/40 transition-all text-left group cursor-pointer overflow-hidden`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-[8px] font-black uppercase tracking-wider text-gray-400">{lockup.tag}</span>
@@ -773,13 +773,13 @@ export const TextPanel: React.FC = () => {
             </div>
 
             {/* Featured Badges Callout */}
-            <div className="mb-6 p-3 bg-gradient-to-r from-purple-500/10 via-brand-500/10 to-transparent border border-purple-500/20 rounded-xl flex items-center justify-between">
+            <div className="mb-6 p-3 bg-white/[0.04] border border-white/10 rounded-xl flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <Icons.Sparkles className="w-5 h-5 text-purple-400 shrink-0" />
+                <Icons.Sparkles className="w-5 h-5 text-zinc-200 shrink-0" />
                 <div>
                   <div className="text-xs font-bold text-white flex items-center gap-1.5">
                     <span>Curved Badges & Stamps</span>
-                    <span className="px-1.5 py-0.5 rounded-full bg-purple-500/20 text-micro text-purple-400 font-black">
+                    <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-micro text-zinc-200 font-black">
                       NEW
                     </span>
                   </div>
@@ -799,7 +799,7 @@ export const TextPanel: React.FC = () => {
             {/* AI Text Generation */}
             <div className="mb-6 p-3 bg-surface-dark-3 border border-gray-700/50 rounded-xl">
               <div className="flex items-center gap-2 mb-2">
-                <Icons.Magic className="w-4 h-4 text-brand-600" />
+                <Icons.Magic className="w-4 h-4 text-zinc-200" />
                 <span className="text-micro font-bold text-gray-400 uppercase tracking-wider">AI Text Generator</span>
               </div>
               <div className="flex gap-2">
@@ -827,8 +827,8 @@ export const TextPanel: React.FC = () => {
                 </Button>
               </div>
               {isGeneratingText && (
-                <div className="mt-2 flex items-center gap-2 text-micro text-brand-600">
-                  <div className="animate-spin w-3 h-3 border-2 border-brand-600 border-t-transparent rounded-full" />
+                <div className="mt-2 flex items-center gap-2 text-micro text-zinc-300">
+                  <div className="animate-spin w-3 h-3 border-2 border-white border-t-transparent rounded-full" />
                   <span>AI is generating text options...</span>
                 </div>
               )}
@@ -838,7 +838,7 @@ export const TextPanel: React.FC = () => {
                     <button
                       key={i}
                       onClick={() => handleAddText({ text: result, fontSize: 24, fontWeight: '400' })}
-                      className="w-full text-left px-3 py-2 bg-surface-dark-1 border border-gray-700/50 rounded-lg text-xs text-gray-300 hover:border-brand-600 hover:text-white transition-all"
+                      className="w-full text-left px-3 py-2 bg-surface-dark-1 border border-gray-700/50 rounded-lg text-xs text-gray-300 hover:border-white/30 hover:text-white transition-all"
                     >
                       {result}
                     </button>
@@ -994,7 +994,7 @@ export const TextPanel: React.FC = () => {
                     <button
                       key={cat}
                       onClick={() => setActiveCategory(cat)}
-                      className={`px-3 py-1.5 rounded-full text-micro font-bold whitespace-nowrap transition-colors ${activeCategory === cat ? 'bg-brand-600 text-white shadow-lg shadow-purple-900/20' : 'bg-surface-dark-4 text-gray-400 hover:text-white hover:bg-gray-700'}`}
+                      className={`px-3 py-1.5 rounded-full text-micro font-bold whitespace-nowrap transition-colors ${activeCategory === cat ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm' : 'bg-surface-dark-4 text-gray-400 hover:text-white hover:bg-gray-700'}`}
                     >
                       {cat}
                     </button>
@@ -1018,9 +1018,9 @@ export const TextPanel: React.FC = () => {
                 <div className="mb-6">
                   <button
                     onClick={() => fontInputRef.current?.click()}
-                    className="w-full py-4 border-2 border-dashed border-gray-700 rounded-xl hover:border-purple-500 transition-colors flex flex-col items-center justify-center gap-2 mb-4 bg-purple-500/5"
+                    className="w-full py-4 border-2 border-dashed border-gray-700 rounded-xl hover:border-white/40 transition-colors flex flex-col items-center justify-center gap-2 mb-4 bg-white/[0.03]"
                   >
-                    <Icons.Uploads className="w-6 h-6 text-purple-400" />
+                    <Icons.Uploads className="w-6 h-6 text-zinc-300" />
                     <div className="text-center">
                       <span className="text-xs font-bold text-white block">Upload Custom Font</span>
                       <span className="text-micro text-gray-500">Supports OTF, TTF, WOFF</span>
@@ -1110,7 +1110,7 @@ export const TextPanel: React.FC = () => {
                   Badge & Stamp Generator
                 </label>
               </div>
-              <span className="text-micro font-bold text-purple-400 font-mono">4 Archetypes</span>
+              <span className="text-micro font-bold text-zinc-300 font-mono">4 Archetypes</span>
             </div>
 
             <p className="text-micro text-gray-400 leading-relaxed">
@@ -1123,13 +1123,13 @@ export const TextPanel: React.FC = () => {
                 <div
                   key={badge.id}
                   data-testid={`badge-card-${badge.id}`}
-                  className="p-3 bg-surface-dark-3 border border-white/10 hover:border-purple-500/40 rounded-xl space-y-2.5 transition-all group"
+                  className="p-3 bg-surface-dark-3 border border-white/10 hover:border-white/30 rounded-xl space-y-2.5 transition-all group"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="text-base">{badge.icon}</span>
                       <div>
-                        <h4 className="text-xs font-bold text-white group-hover:text-purple-300">{badge.name}</h4>
+                        <h4 className="text-xs font-bold text-white">{badge.name}</h4>
                         <span className="text-micro font-bold text-gray-500 uppercase tracking-wider">
                           {badge.category} • {badge.fontFamily}
                         </span>
@@ -1139,7 +1139,7 @@ export const TextPanel: React.FC = () => {
                       type="button"
                       data-testid={`add-badge-btn-${badge.id}`}
                       onClick={() => handleAddBadge(badge)}
-                      className="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-micro font-black uppercase tracking-wider transition-all shadow-sm"
+                      className="px-3 py-1.5 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded-lg text-micro font-black uppercase tracking-wider transition-all shadow-sm"
                     >
                       Add Emblem +
                     </button>

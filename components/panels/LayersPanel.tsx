@@ -164,9 +164,9 @@ const LayerItem = React.memo(
           onMouseLeave={() => setHoveredLayerId?.(null)}
           className={`group relative flex items-center gap-3 px-4 py-3 border-b border-white/[0.03] cursor-pointer transition-all duration-200 ${
             isSelected
-              ? 'bg-white/[0.08] border-l-4 border-l-brand-600 shadow-inner'
+              ? 'bg-white/[0.08] border-l-4 border-l-white shadow-inner'
               : isHovered
-                ? 'bg-brand-600/20 border-l-4 border-l-brand-400'
+                ? 'bg-white/[0.05] border-l-4 border-l-zinc-400'
                 : 'hover:bg-white/[0.03]'
           }`}
           style={{ paddingLeft: isGrouped && !layer.isGroup ? '42px' : '16px' }}
@@ -175,8 +175,8 @@ const LayerItem = React.memo(
           <div className="w-8 h-8 rounded bg-surface-dark-2 border border-gray-700 flex items-center justify-center overflow-hidden shrink-0 relative shadow-sm">
             {getThumbnail()}
             {(layer.maskLayerId || layer.isMasking) && (
-              <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-brand-600 rounded-tl flex items-center justify-center shadow-lg">
-                <Icons.Layers className="w-2.5 h-2.5 text-white" />
+              <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-[#FAFAFA] rounded-tl flex items-center justify-center shadow-sm">
+                <Icons.Layers className="w-2.5 h-2.5 text-[#0A0A0C]" />
               </div>
             )}
           </div>
@@ -189,7 +189,7 @@ const LayerItem = React.memo(
             }}
           >
             <div className="flex items-center gap-2">
-              {layer.maskLayerId && <Icons.ArrowRight className="w-2.5 h-2.5 text-brand-600 rotate-90" />}
+              {layer.maskLayerId && <Icons.ArrowRight className="w-2.5 h-2.5 text-zinc-300 rotate-90" />}
               {isRenaming ? (
                 <input
                   type="text"
@@ -214,7 +214,7 @@ const LayerItem = React.memo(
                     }
                   }}
                   autoFocus
-                  className="w-full bg-black/60 border border-brand-500 rounded px-1.5 py-0.5 text-xs text-white focus:outline-none"
+                  className="w-full bg-black/60 border border-white/40 rounded px-1.5 py-0.5 text-xs text-white focus:outline-none"
                   onClick={(e) => e.stopPropagation()}
                 />
               ) : (
@@ -273,7 +273,7 @@ const LayerItem = React.memo(
                 e.stopPropagation();
                 onToggleSettings?.();
               }}
-              className={`p-1 rounded ${isExpandedSettings ? 'bg-brand-600 text-white' : 'text-gray-500'}`}
+              className={`p-1 rounded ${isExpandedSettings ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'text-gray-500'}`}
             >
               <Icons.Settings className="w-3.5 h-3.5" />
             </button>
@@ -295,7 +295,7 @@ const LayerItem = React.memo(
                 value={layer.name || ''}
                 placeholder={getLayerNameFallback(layer)}
                 onChange={(e) => onUpdate({ name: e.target.value })}
-                className="w-full bg-black/40 border border-white/10 rounded px-2.5 py-1 text-xs text-white focus:border-brand-500 focus:outline-none"
+                className="w-full bg-black/40 border border-white/10 rounded px-2.5 py-1 text-xs text-white focus:border-white/40 focus:outline-none"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -314,14 +314,14 @@ const LayerItem = React.memo(
                   step="0.01"
                   value={layer.opacity}
                   onChange={(e) => onUpdate({ opacity: parseFloat(e.target.value) })}
-                  className="w-full accent-brand-600 h-1 bg-white/10 rounded-full appearance-none cursor-pointer"
+                  className="w-full accent-white h-1 bg-white/10 rounded-full appearance-none cursor-pointer"
                 />
               </div>
               <div className="space-y-2">
                 <label className="text-gray-500 uppercase font-black tracking-widest text-micro">Masking</label>
                 <button
                   onClick={() => onUpdate({ isMasking: !layer.isMasking, clippingMaskType: 'clipping' })}
-                  className={`w-full py-1.5 rounded-lg border text-micro font-bold uppercase transition-all ${layer.isMasking ? 'bg-brand-600 border-brand-600 text-white shadow-lg' : 'border-white/10 text-gray-400 hover:border-white/20'}`}
+                  className={`w-full py-1.5 rounded-lg border text-micro font-bold uppercase transition-all ${layer.isMasking ? 'bg-[#FAFAFA] border-white text-[#0A0A0C] shadow-sm' : 'border-white/10 text-gray-400 hover:border-white/20'}`}
                 >
                   {layer.isMasking ? 'Masking Active' : 'Use as Mask'}
                 </button>
@@ -616,13 +616,9 @@ export const LayersPanel = () => {
             onClick={() => useStore.getState().autoRenameLayers?.()}
             title="AI Rename Layers"
             aria-label="AI Rename Layers"
-            className="p-1 text-gray-500 hover:text-brand-400 hover:bg-brand-500/10 rounded transition-all group relative ml-2"
+            className="p-1 text-gray-500 hover:text-white hover:bg-white/10 rounded transition-all group relative ml-2"
           >
             <Icons.Wand className="w-4 h-4" />
-            <span className="absolute -top-1 -right-1 flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-brand-500"></span>
-            </span>
           </button>
         )}
       </PanelHeader>
@@ -638,7 +634,7 @@ export const LayersPanel = () => {
               placeholder="Search layers…"
               aria-label="Search layers"
               data-testid="layer-search-input"
-              className="w-full bg-surface-dark-3 border border-gray-700 rounded-lg pl-8 pr-7 py-1.5 text-[11px] text-gray-200 placeholder-gray-500 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all"
+              className="w-full bg-surface-dark-3 border border-gray-700 rounded-lg pl-8 pr-7 py-1.5 text-[11px] text-gray-200 placeholder-gray-500 focus:outline-none focus:border-white/40 focus:ring-2 focus:ring-white/15 transition-all"
             />
             {layerSearch && (
               <button
@@ -654,14 +650,14 @@ export const LayersPanel = () => {
           <div className="flex gap-1 mt-2">
             <button
               onClick={() => setShowOverlapping(false)}
-              className={`flex-1 py-1 rounded-md text-micro font-bold transition-all ${!showOverlapping ? 'bg-brand-600 text-white' : 'bg-surface-dark-3 text-gray-500 hover:text-gray-300'}`}
+              className={`flex-1 py-1 rounded-md text-micro font-bold transition-all ${!showOverlapping ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'bg-surface-dark-3 text-gray-500 hover:text-gray-300'}`}
             >
               All ({layers.length})
             </button>
             <button
               onClick={() => setShowOverlapping(true)}
               title="Show only layers that overlap with the selected layer"
-              className={`flex-1 py-1 rounded-md text-micro font-bold transition-all ${showOverlapping ? 'bg-brand-600 text-white' : 'bg-surface-dark-3 text-gray-500 hover:text-gray-300'}`}
+              className={`flex-1 py-1 rounded-md text-micro font-bold transition-all ${showOverlapping ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'bg-surface-dark-3 text-gray-500 hover:text-gray-300'}`}
             >
               Overlapping{showOverlapping && selectedLayerIds.length > 0 ? ` (${filteredLayers.length})` : ''}
             </button>

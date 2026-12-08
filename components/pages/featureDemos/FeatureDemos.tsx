@@ -67,7 +67,7 @@ export const EraserDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => {
               }}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
                 selectedScene === idx
-                  ? 'bg-brand-600 text-white shadow-sm'
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm'
                   : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
               }`}
             >
@@ -92,7 +92,7 @@ export const EraserDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => {
           <button
             onClick={handleSimulateErase}
             disabled={isScanning}
-            className="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white shadow transition-all flex items-center gap-1.5 active:scale-95"
+            className="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] shadow transition-all flex items-center gap-1.5 active:scale-95"
           >
             <Icons.Wand className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`} />
             <span>{isScanning ? 'AI Inpainting...' : 'Auto-Erase'}</span>
@@ -103,10 +103,7 @@ export const EraserDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => {
       {/* Main Split Slider Canvas */}
       <div className="relative h-80 sm:h-[420px] rounded-xl overflow-hidden select-none bg-surface-dark-3 border border-white/10 shadow-inner group">
         {/* Clean / Inpainted Layer (After) */}
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url(${current.after})` }}
-        >
+        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${current.after})` }}>
           <div className="absolute top-4 right-4 bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 text-xs px-3 py-1.5 rounded-lg font-bold backdrop-blur-md flex items-center gap-1.5 shadow-lg">
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
             <span>AI Generative Fill (Clean)</span>
@@ -114,10 +111,7 @@ export const EraserDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => {
         </div>
 
         {/* Original / Masked Layer (Before) clipped by slider */}
-        <div
-          className="absolute inset-0 overflow-hidden"
-          style={{ width: `${sliderPos}%` }}
-        >
+        <div className="absolute inset-0 overflow-hidden" style={{ width: `${sliderPos}%` }}>
           <div
             className="absolute inset-0 bg-cover bg-center"
             style={{
@@ -154,7 +148,7 @@ export const EraserDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => {
         {/* Scanning beam effect when Erase is triggered */}
         {isScanning && (
           <div className="absolute inset-0 z-20 pointer-events-none overflow-hidden">
-            <div className="w-full h-1 bg-gradient-to-r from-transparent via-brand-400 to-transparent shadow-[0_0_15px_#a855f7] animate-bounce" />
+            <div className="w-full h-1 bg-gradient-to-r from-transparent via-white to-transparent shadow-[0_0_15px_rgba(255,255,255,0.6)] animate-bounce" />
           </div>
         )}
 
@@ -181,10 +175,10 @@ export const EraserDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => {
 
         {/* Bottom Status Pill */}
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 bg-surface-dark-1/80 backdrop-blur-md border border-white/10 px-4 py-1.5 rounded-full text-xs text-gray-300 flex items-center gap-2 pointer-events-none">
-          <Icons.Sparkles className="w-3.5 h-3.5 text-brand-400" />
+          <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-200" />
           <span>{current.label}</span>
           <span className="text-gray-500">•</span>
-          <span className="text-brand-300 font-mono text-[11px]">Drag slider to compare</span>
+          <span className="text-zinc-200 font-mono text-[11px]">Drag slider to compare</span>
         </div>
       </div>
     </div>
@@ -240,7 +234,7 @@ export const BgRemoveDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => 
               onClick={() => setSelectedSubject(key)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all capitalize ${
                 selectedSubject === key
-                  ? 'bg-brand-600 text-white shadow-sm'
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm'
                   : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
               }`}
             >
@@ -254,9 +248,7 @@ export const BgRemoveDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => 
           <button
             onClick={() => setZoomEdge(!zoomEdge)}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-all flex items-center gap-1.5 ${
-              zoomEdge
-                ? 'border-brand-500 text-brand-300 bg-brand-500/10'
-                : 'border-white/10 text-gray-400 bg-white/5'
+              zoomEdge ? 'border-white/40 text-white bg-white/12' : 'border-white/10 text-gray-400 bg-white/5'
             }`}
           >
             <Icons.Eye className="w-3.5 h-3.5" />
@@ -294,7 +286,7 @@ export const BgRemoveDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => 
           </div>
 
           {zoomEdge && (
-            <div className="bg-brand-950/90 border border-brand-500/40 text-brand-300 text-xs px-2.5 py-1 rounded-md font-bold">
+            <div className="bg-black/85 border border-white/20 text-white text-xs px-2.5 py-1 rounded-md font-bold">
               Sub-Pixel 2.5x Inspection
             </div>
           )}
@@ -303,9 +295,7 @@ export const BgRemoveDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => 
         {/* Subject Cutout Image with Zoom and Contact Shadow */}
         <div className="relative z-10 flex-1 flex items-center justify-center p-4">
           <div
-            className={`relative transition-all duration-300 ${
-              zoomEdge ? 'scale-[2.2] translate-y-6' : 'scale-100'
-            }`}
+            className={`relative transition-all duration-300 ${zoomEdge ? 'scale-[2.2] translate-y-6' : 'scale-100'}`}
           >
             {/* Soft Contact Floor Shadow */}
             <div
@@ -326,22 +316,20 @@ export const BgRemoveDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => 
 
         {/* Backdrop Switcher Bar (Bottom) */}
         <div className="relative z-10 flex items-center justify-center gap-2 bg-surface-dark-1/90 backdrop-blur-md border border-white/10 p-2 rounded-xl max-w-fit mx-auto shadow-2xl">
-          <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider px-2">
-            Backdrop:
-          </span>
+          <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider px-2">Backdrop:</span>
           {backgrounds.map((bg) => (
             <button
               key={bg.id}
               onClick={() => setBgType(bg.id)}
               className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
                 bgType === bg.id
-                  ? 'bg-brand-600 text-white shadow-md ring-2 ring-brand-400/50'
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm'
                   : 'bg-white/5 text-gray-300 hover:bg-white/15'
               }`}
             >
               <span
                 className={`w-3 h-3 rounded-full border border-white/20 ${
-                  bg.id === 'white' ? 'bg-white' : bg.id === 'dark' ? 'bg-slate-900' : 'bg-brand-400'
+                  bg.id === 'white' ? 'bg-white' : bg.id === 'dark' ? 'bg-slate-900' : 'bg-zinc-400'
                 }`}
               />
               <span>{bg.name}</span>
@@ -413,7 +401,7 @@ export const MockupDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => {
               onClick={() => setSelectedProduct(key)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all capitalize ${
                 selectedProduct === key
-                  ? 'bg-brand-600 text-white shadow-sm'
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm'
                   : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
               }`}
             >
@@ -431,7 +419,7 @@ export const MockupDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => {
                 title={c.name}
                 onClick={() => setFabricColor(c.hex)}
                 className={`w-6 h-6 rounded-full border border-white/30 transition-all ${
-                  fabricColor === c.hex ? 'scale-125 ring-2 ring-brand-400' : 'hover:scale-110'
+                  fabricColor === c.hex ? 'scale-125 ring-2 ring-white' : 'hover:scale-110'
                 }`}
                 style={{ backgroundColor: c.hex }}
               />
@@ -471,24 +459,16 @@ export const MockupDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => {
           >
             {selectedArt === 0 && (
               <div className="bg-gradient-to-tr from-brand-600 via-pink-500 to-amber-400 p-4 rounded-xl text-center shadow-lg border border-white/20 transform rotate-[-2deg]">
-                <div className="text-[10px] font-black tracking-widest text-black/80 uppercase">
-                  Kreathief Dept.
-                </div>
-                <div className="text-sm font-black text-white uppercase tracking-tighter">
-                  CYBER DISRUPT
-                </div>
+                <div className="text-[10px] font-black tracking-widest text-black/80 uppercase">Kreathief Dept.</div>
+                <div className="text-sm font-black text-white uppercase tracking-tighter">CYBER DISRUPT</div>
                 <div className="text-[8px] font-mono text-white/90">TOKYO • LONDON • NYC</div>
               </div>
             )}
 
             {selectedArt === 1 && (
               <div className="border-2 border-black p-3 bg-white/90 rounded-none text-center shadow-md transform rotate-1">
-                <div className="text-[12px] font-black uppercase text-black tracking-widest">
-                  TOKYO 2026
-                </div>
-                <div className="text-[9px] font-semibold text-gray-800">
-                  STUDIO ARCHIVE • NO. 402
-                </div>
+                <div className="text-[12px] font-black uppercase text-black tracking-widest">TOKYO 2026</div>
+                <div className="text-[9px] font-semibold text-gray-800">STUDIO ARCHIVE • NO. 402</div>
               </div>
             )}
 
@@ -504,16 +484,14 @@ export const MockupDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => {
         {/* Bottom Artwork & Physics Toolbar */}
         <div className="absolute bottom-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-3 bg-surface-dark-1/90 backdrop-blur-md border border-white/10 px-4 py-2.5 rounded-xl shadow-2xl">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
-              Artwork:
-            </span>
+            <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Artwork:</span>
             {artworks.map((art, idx) => (
               <button
                 key={art.id}
                 onClick={() => setSelectedArt(idx)}
                 className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 ${
                   selectedArt === idx
-                    ? 'bg-brand-600 text-white shadow'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm'
                     : 'bg-white/5 text-gray-300 hover:bg-white/10'
                 }`}
               >
@@ -531,14 +509,14 @@ export const MockupDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) => {
                 max="100"
                 value={displacementAmount}
                 onChange={(e) => setDisplacementAmount(Number(e.target.value))}
-                className="w-20 accent-brand-500 cursor-pointer"
+                className="w-20 accent-white cursor-pointer"
               />
-              <span className="text-[11px] text-brand-300 font-mono">{displacementAmount}%</span>
+              <span className="text-[11px] text-white font-mono">{displacementAmount}%</span>
             </div>
 
             <button
               onClick={() => onLaunchEditor('mockup')}
-              className="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white shadow flex items-center gap-1.5"
+              className="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] shadow-sm flex items-center gap-1.5"
             >
               <span>Stage Your Design</span>
               <Icons.ArrowRight className="w-3.5 h-3.5" />
@@ -583,7 +561,7 @@ export const VectorizerDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) =
               onClick={() => setColorsCount(num)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
                 colorsCount === num
-                  ? 'bg-brand-600 text-white shadow-sm'
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm'
                   : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
               }`}
             >
@@ -596,12 +574,10 @@ export const VectorizerDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) =
           <button
             onClick={() => setShowNodes(!showNodes)}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-all flex items-center gap-1.5 ${
-              showNodes
-                ? 'border-brand-500 text-brand-300 bg-brand-500/10'
-                : 'border-white/10 text-gray-400 bg-white/5'
+              showNodes ? 'border-white/40 text-white bg-white/12' : 'border-white/10 text-gray-400 bg-white/5'
             }`}
           >
-            <span className="w-2 h-2 rounded-full bg-cyan-400" />
+            <span className="w-2 h-2 rounded-full bg-white" />
             <span>{showNodes ? 'Anchor Points ON' : 'Show Bezier Nodes'}</span>
           </button>
 
@@ -621,10 +597,7 @@ export const VectorizerDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) =
         <div className="absolute inset-0 bg-[#0c0d14] flex items-center justify-center p-8">
           <div className="relative w-64 h-64 flex items-center justify-center">
             {/* SVG Crisp Vector Graphics */}
-            <svg
-              viewBox="0 0 200 200"
-              className="w-full h-full drop-shadow-[0_10px_30px_rgba(124,58,237,0.4)]"
-            >
+            <svg viewBox="0 0 200 200" className="w-full h-full drop-shadow-[0_10px_30px_rgba(124,58,237,0.4)]">
               {/* Outer Geometric Shape */}
               <circle cx="100" cy="100" r="85" fill="#6d28d9" stroke="#a78bfa" strokeWidth="4" />
               {/* Diamond Inner Shield */}
@@ -649,7 +622,7 @@ export const VectorizerDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) =
                 ].map((pt, i) => (
                   <div
                     key={i}
-                    className="absolute w-2.5 h-2.5 bg-cyan-400 border border-black shadow-[0_0_8px_#22d3ee] rounded-xs -translate-x-1/2 -translate-y-1/2"
+                    className="absolute w-2.5 h-2.5 bg-white border border-black shadow-sm rounded-xs -translate-x-1/2 -translate-y-1/2"
                     style={{ left: `${(pt.x / 200) * 100}%`, top: `${(pt.y / 200) * 100}%` }}
                   />
                 ))}
@@ -664,10 +637,7 @@ export const VectorizerDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) =
         </div>
 
         {/* Left Half: Pixelated Low-Res Raster (Clipped by slider) */}
-        <div
-          className="absolute inset-0 overflow-hidden"
-          style={{ width: `${sliderPos}%` }}
-        >
+        <div className="absolute inset-0 overflow-hidden" style={{ width: `${sliderPos}%` }}>
           <div
             className="absolute inset-0 bg-[#0c0d14] flex items-center justify-center p-8"
             style={{ minWidth: '700px' }}
@@ -689,9 +659,7 @@ export const VectorizerDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) =
               </div>
 
               {/* Pixel Grid Overlay Texture */}
-              <div
-                className="absolute inset-0 pointer-events-none opacity-40 bg-[linear-gradient(to_right,#ffffff15_1px,transparent_1px),linear-gradient(to_bottom,#ffffff15_1px,transparent_1px)] bg-[size:10px_10px]"
-              />
+              <div className="absolute inset-0 pointer-events-none opacity-40 bg-[linear-gradient(to_right,#ffffff15_1px,transparent_1px),linear-gradient(to_bottom,#ffffff15_1px,transparent_1px)] bg-[size:10px_10px]" />
             </div>
 
             <div className="absolute top-4 left-4 bg-red-950/90 border border-red-500/40 text-red-300 text-xs px-3 py-1.5 rounded-lg font-bold backdrop-blur-md flex items-center gap-1.5 shadow-lg">
@@ -724,7 +692,7 @@ export const VectorizerDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) =
 
         {/* Bottom Vector Metrics Bar */}
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 bg-surface-dark-1/90 backdrop-blur-md border border-white/10 px-4 py-1.5 rounded-full text-xs text-gray-300 flex items-center gap-3 pointer-events-none">
-          <span className="text-cyan-400 font-mono font-bold">142 Bezier Points</span>
+          <span className="text-white font-mono font-bold">142 Bezier Points</span>
           <span className="text-gray-500">•</span>
           <span className="text-emerald-400 font-mono font-bold">4.2 KB Clean SVG</span>
           <span className="text-gray-500">•</span>
@@ -744,9 +712,24 @@ export const SmartResizeDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) 
 
   const formats = [
     { id: '1:1', name: 'Instagram Post', dims: '1080 × 1080', aspect: 'aspect-square max-w-[280px] sm:max-w-[320px]' },
-    { id: '9:16', name: 'Story / Reel / TikTok', dims: '1080 × 1920', aspect: 'aspect-[9/16] max-w-[190px] sm:max-w-[220px]' },
-    { id: '16:9', name: 'YouTube / Banner', dims: '1920 × 1080', aspect: 'aspect-[16/9] max-w-[360px] sm:max-w-[440px]' },
-    { id: '4:5', name: 'Instagram Portrait', dims: '1080 × 1350', aspect: 'aspect-[4/5] max-w-[240px] sm:max-w-[270px]' },
+    {
+      id: '9:16',
+      name: 'Story / Reel / TikTok',
+      dims: '1080 × 1920',
+      aspect: 'aspect-[9/16] max-w-[190px] sm:max-w-[220px]',
+    },
+    {
+      id: '16:9',
+      name: 'YouTube / Banner',
+      dims: '1920 × 1080',
+      aspect: 'aspect-[16/9] max-w-[360px] sm:max-w-[440px]',
+    },
+    {
+      id: '4:5',
+      name: 'Instagram Portrait',
+      dims: '1080 × 1350',
+      aspect: 'aspect-[4/5] max-w-[240px] sm:max-w-[270px]',
+    },
   ];
 
   return (
@@ -764,7 +747,7 @@ export const SmartResizeDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) 
               }}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
                 selectedRatio === f.id && !isMatrixView
-                  ? 'bg-brand-600 text-white shadow-sm'
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm'
                   : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
               }`}
             >
@@ -777,9 +760,7 @@ export const SmartResizeDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) 
           <button
             onClick={() => setIsMatrixView(!isMatrixView)}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-all flex items-center gap-1.5 ${
-              isMatrixView
-                ? 'border-brand-500 text-brand-300 bg-brand-500/10'
-                : 'border-white/10 text-gray-400 bg-white/5'
+              isMatrixView ? 'border-white/40 text-white bg-white/12' : 'border-white/10 text-gray-400 bg-white/5'
             }`}
           >
             <Icons.Grid className="w-3.5 h-3.5" />
@@ -788,7 +769,7 @@ export const SmartResizeDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) 
 
           <button
             onClick={() => onLaunchEditor('resize')}
-            className="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-brand-600 hover:bg-brand-500 text-white shadow flex items-center gap-1.5"
+            className="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] shadow-sm flex items-center gap-1.5"
           >
             <span>Batch Auto-Resize</span>
             <Icons.ArrowRight className="w-3.5 h-3.5" />
@@ -825,11 +806,7 @@ export const SmartResizeDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) 
               </div>
               <h4
                 className={`font-black text-white leading-tight tracking-tight ${
-                  selectedRatio === '9:16'
-                    ? 'text-2xl'
-                    : selectedRatio === '16:9'
-                    ? 'text-xl'
-                    : 'text-2xl sm:text-3xl'
+                  selectedRatio === '9:16' ? 'text-2xl' : selectedRatio === '16:9' ? 'text-xl' : 'text-2xl sm:text-3xl'
                 }`}
               >
                 FUTURE SOUNDS LIVE
@@ -858,7 +835,7 @@ export const SmartResizeDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) 
             {formats.map((f) => (
               <div
                 key={f.id}
-                className="bg-surface-dark-2/90 border border-white/10 rounded-xl p-3 flex flex-col items-center justify-between text-center shadow-lg hover:border-brand-500/50 transition-all group"
+                className="bg-surface-dark-2/90 border border-white/10 rounded-xl p-3 flex flex-col items-center justify-between text-center shadow-lg hover:border-white/30 transition-all group"
               >
                 <div className="text-xs font-bold text-gray-300 mb-2">{f.name}</div>
                 <div
@@ -881,7 +858,7 @@ export const SmartResizeDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor }) 
             <span>Safe Zones Preserved</span>
           </span>
           <span className="text-gray-500">•</span>
-          <span className="text-brand-300">Optical Font Auto-Scale</span>
+          <span className="text-zinc-200">Optical Font Auto-Scale</span>
           <span className="text-gray-500">•</span>
           <span className="text-gray-400">Zero Aspect Stretching</span>
         </div>
@@ -963,7 +940,7 @@ export const DesignStylesDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor })
               onClick={() => setSelectedStyle(s.id)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 shrink-0 ${
                 selectedStyle === s.id
-                  ? 'bg-brand-600 text-white shadow-sm ring-2 ring-brand-400/40'
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm'
                   : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
               }`}
             >
@@ -975,7 +952,7 @@ export const DesignStylesDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor })
 
         <button
           onClick={() => onLaunchEditor('styles')}
-          className="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white shadow flex items-center gap-1.5 shrink-0"
+          className="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] shadow-sm flex items-center gap-1.5 shrink-0"
         >
           <span>Use in Canvas</span>
           <Icons.ArrowRight className="w-3.5 h-3.5" />
@@ -1002,10 +979,8 @@ export const DesignStylesDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor })
           {/* Movement Palette Swatches */}
           <div>
             <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">
-                Harmonized Palette
-              </span>
-              <span className="text-xs font-mono text-brand-300">5 Curated Swatches</span>
+              <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Harmonized Palette</span>
+              <span className="text-xs font-mono text-zinc-300">5 Curated Swatches</span>
             </div>
             <div className="flex items-center gap-2 mb-6">
               {current.palette.map((hex, i) => (
@@ -1025,22 +1000,20 @@ export const DesignStylesDemo: React.FC<FeatureDemoProps> = ({ onLaunchEditor })
               <h3 className="text-lg sm:text-xl font-black mb-2 leading-tight tracking-tight text-white">
                 {current.headline}
               </h3>
-              <p className="text-gray-300 text-xs leading-relaxed">
-                {current.sub}
-              </p>
+              <p className="text-gray-300 text-xs leading-relaxed">{current.sub}</p>
             </div>
           </div>
 
           {/* Bottom Art Direction Meta */}
           <div className="pt-4 border-t border-white/10 flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs text-gray-400">
-              <Icons.Sparkles className="w-3.5 h-3.5 text-brand-400" />
+              <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-200" />
               <span>Full font pairing & grain textures included</span>
             </div>
 
             <button
               onClick={() => onLaunchEditor('styles')}
-              className="text-xs font-bold text-brand-400 hover:text-brand-300 transition-colors flex items-center gap-1"
+              className="text-xs font-bold text-white hover:text-zinc-300 transition-colors flex items-center gap-1"
             >
               <span>Explore 60+ Movements</span>
               <Icons.ArrowRight className="w-3 h-3" />

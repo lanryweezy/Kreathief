@@ -16,7 +16,6 @@ const INSERT_TABS = [
   { id: NavTab.TEXT, icon: Icons.Text, label: 'Text' },
   { id: NavTab.ELEMENTS, icon: Icons.Shapes, label: 'Elements' },
   { id: NavTab.MEDIA, icon: Icons.Image, label: 'Media' },
-  { id: NavTab.DRAW, icon: Icons.Brush, label: 'Draw' },
 ];
 
 const SYSTEM_TABS = [
@@ -30,8 +29,8 @@ const STAGE_TABS = [
 ];
 
 const MORE_TABS = [
+  { id: NavTab.DRAW, icon: Icons.Brush, label: 'Draw' },
   { id: NavTab.TEXTURES, icon: Icons.Sparkles, label: 'Textures' },
-  { id: NavTab.ACCESSIBILITY, icon: Icons.Help, label: 'Design Linter' },
   { id: NavTab.COMPONENTS, icon: Icons.LayoutGrid, label: 'Saved Assets' },
 ];
 
@@ -149,7 +148,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
             onClick={() => setShowMoreMenu((prev) => !prev)}
             aria-label="More tools"
             aria-expanded={showMoreMenu}
-            title="More tools (Textures, Design Linter, Saved Assets)"
+            title="More tools (Draw, Textures, Saved Assets)"
             className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-lg transition-all duration-150 relative ${
               isMoreActive || showMoreMenu
                 ? 'text-white bg-white/10'

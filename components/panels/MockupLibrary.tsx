@@ -131,10 +131,10 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
             <button
               onClick={suggestMockups}
               disabled={isAnalyzing}
-              className="flex-1 min-w-[120px] px-3 py-2 bg-gradient-to-r from-brand-600 to-accent rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-purple-900/30"
+              className="flex-1 min-w-[120px] px-3 py-2 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm"
             >
               {isAnalyzing ? (
-                <div className="animate-spin w-3 h-3 border-2 border-white border-t-transparent rounded-full" />
+                <div className="animate-spin w-3 h-3 border-2 border-[#0A0A0C] border-t-transparent rounded-full" />
               ) : (
                 <Icons.Magic className="w-3.5 h-3.5" />
               )}
@@ -144,7 +144,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
               onClick={toggleBatchMode}
               className={`flex-1 min-w-[120px] px-3 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
                 batchMode
-                  ? 'bg-brand-600 text-white shadow-lg'
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm'
                   : 'bg-surface-dark-3 text-gray-400 border border-gray-700 hover:border-white/20'
               }`}
             >
@@ -164,9 +164,9 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
             </button>
           </div>
 
-          <div className="p-3 bg-gradient-to-br from-brand-600/10 to-accent/10 border border-brand-600/20 rounded-lg">
+          <div className="p-3 bg-white/[0.04] border border-white/10 rounded-lg">
             <h4 className="text-[9px] font-black text-white uppercase tracking-wider mb-2 flex items-center gap-1">
-              <Icons.Zap className="w-3 h-3 text-brand-600" />
+              <Icons.Zap className="w-3 h-3 text-zinc-200" />
               Quick Sets
             </h4>
             <div className="flex flex-wrap gap-1.5">
@@ -174,7 +174,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
                 <button
                   key={preset}
                   onClick={() => generatePreset(preset)}
-                  className="px-2 py-1 bg-surface-dark-3 hover:bg-brand-600/20 border border-gray-700 hover:border-brand-600 rounded text-[8px] font-bold text-gray-400 hover:text-white transition-all"
+                  className="px-2 py-1 bg-surface-dark-3 hover:bg-white/10 border border-gray-700 hover:border-white/30 rounded text-[8px] font-bold text-gray-400 hover:text-white transition-all"
                 >
                   {preset}
                 </button>
@@ -201,7 +201,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
               <button
                 onClick={handleAutoDetect}
                 disabled={isDetecting}
-                className="px-2 py-1 bg-brand-600/20 border border-brand-600/50 rounded hover:border-brand-600 transition-colors text-brand-600 flex items-center gap-1 disabled:opacity-50"
+                className="px-2 py-1 bg-white/10 border border-white/25 rounded hover:border-white/50 transition-colors text-white flex items-center gap-1 disabled:opacity-50"
                 title="AI Auto-Detect optimal placement"
               >
                 {isDetecting ? (
@@ -213,7 +213,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
               </button>
               <button
                 onClick={() => setPlacement({ ...placement, skewX: 0, skewY: 0, rotate: 0 })}
-                className="px-2 py-1 bg-surface-dark-3 border border-gray-700 rounded hover:border-brand-600 transition-colors"
+                className="px-2 py-1 bg-surface-dark-3 border border-gray-700 rounded hover:border-white/30 transition-colors"
               >
                 Reset Perspective
               </button>
@@ -224,7 +224,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
                     setPlacement(current.defaultPlacement);
                   }
                 }}
-                className="px-2 py-1 bg-surface-dark-3 border border-gray-700 rounded hover:border-brand-600 transition-colors"
+                className="px-2 py-1 bg-surface-dark-3 border border-gray-700 rounded hover:border-white/30 transition-colors"
               >
                 Reset All
               </button>
@@ -232,10 +232,8 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
           </div>
 
           {batchMode && (
-            <div className="p-3 bg-brand-600/10 border border-brand-600/30 rounded-lg">
-              <p className="text-[9px] text-brand-600 font-bold mb-2">
-                Batch Mode: Select multiple mockups to generate
-              </p>
+            <div className="p-3 bg-white/[0.05] border border-white/15 rounded-lg">
+              <p className="text-[9px] text-zinc-200 font-bold mb-2">Batch Mode: Select multiple mockups to generate</p>
               {isBatchGenerating && (
                 <div className="mb-2">
                   <div className="flex justify-between text-[9px] text-gray-400 mb-1">
@@ -246,7 +244,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
                   </div>
                   <div className="w-full h-1.5 bg-surface-dark-3 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-brand-600 rounded-full transition-all duration-300"
+                      className="h-full bg-[#FAFAFA] rounded-full transition-all duration-300"
                       style={{ width: `${(batchProgress.current / batchProgress.total) * 100 || 0}%` }}
                     />
                   </div>
@@ -255,10 +253,10 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
               <button
                 onClick={generateBatchMockups}
                 disabled={selectedMockupIds.length === 0 || isBatchGenerating}
-                className="w-full py-2 bg-brand-600 hover:bg-brand-700 text-white rounded font-bold text-[10px] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-2 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded font-bold text-[10px] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isBatchGenerating ? (
-                  <div className="animate-spin w-3 h-3 border-2 border-white border-t-transparent rounded-full" />
+                  <div className="animate-spin w-3 h-3 border-2 border-[#0A0A0C] border-t-transparent rounded-full" />
                 ) : (
                   <Icons.Download className="w-3.5 h-3.5" />
                 )}
@@ -274,7 +272,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
                 onClick={() => setActiveCategory(cat)}
                 className={`px-2 py-1 text-[10px] font-bold rounded-md transition-all ${
                   activeCategory === cat
-                    ? 'bg-brand-600 text-white'
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C]'
                     : 'bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white'
                 }`}
               >
@@ -287,9 +285,9 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
 
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="w-full aspect-square rounded-lg border-2 border-dashed border-gray-700 hover:border-brand-600 transition-all flex flex-col items-center justify-center gap-2 bg-surface-dark-2 group"
+            className="w-full aspect-square rounded-lg border-2 border-dashed border-gray-700 hover:border-white/40 transition-all flex flex-col items-center justify-center gap-2 bg-surface-dark-2 group"
           >
-            <Icons.Upload className="w-6 h-6 text-gray-500 group-hover:text-brand-600 transition-colors" />
+            <Icons.Upload className="w-6 h-6 text-gray-500 group-hover:text-white transition-colors" />
             <span className="text-[9px] font-bold text-gray-500 group-hover:text-white transition-colors">
               Upload Your Own
             </span>
@@ -311,12 +309,12 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
               <button
                 onClick={() => setActiveMockupId('custom')}
                 className={`relative aspect-square rounded-lg overflow-hidden border-2 transition-all ${
-                  activeMockupId === 'custom' ? 'border-brand-600' : 'border-transparent hover:border-gray-600'
+                  activeMockupId === 'custom' ? 'border-white' : 'border-transparent hover:border-gray-600'
                 }`}
               >
                 <AssetThumbnail src={customMockup} alt="Custom mockup" className="w-full h-full object-cover" />
-                <div className="absolute inset-x-0 bottom-0 bg-brand-600/90 p-1.5 backdrop-blur-sm">
-                  <span className="text-[8px] font-bold text-white block truncate">Your Upload</span>
+                <div className="absolute inset-x-0 bottom-0 bg-[#FAFAFA]/90 p-1.5 backdrop-blur-sm">
+                  <span className="text-[8px] font-bold text-[#0A0A0C] block truncate">Your Upload</span>
                 </div>
               </button>
             )}
@@ -329,7 +327,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
                       type="checkbox"
                       checked={selectedMockupIds.includes(m.id)}
                       onChange={() => toggleMockupSelection(m.id)}
-                      className="w-4 h-4 rounded border-2 border-white/50 accent-brand-600 bg-black/50"
+                      className="w-4 h-4 rounded border-2 border-white/50 accent-white bg-black/50"
                     />
                   </label>
                 )}
@@ -347,7 +345,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
                 </button>
 
                 {suggestedMockups.includes(m.id) && !showFavoritesOnly && (
-                  <div className="absolute bottom-12 right-1 z-20 px-1.5 py-0.5 bg-brand-600 text-white text-[7px] font-black uppercase rounded-sm shadow-lg">
+                  <div className="absolute bottom-12 right-1 z-20 px-1.5 py-0.5 bg-[#FAFAFA] text-[#0A0A0C] text-[7px] font-black uppercase rounded-sm shadow-lg">
                     Suggested
                   </div>
                 )}
@@ -355,7 +353,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
                 <button
                   onClick={() => !batchMode && setActiveMockupId(m.id)}
                   className={`relative w-full aspect-square rounded-lg overflow-hidden border-2 transition-all group ${
-                    activeMockupId === m.id ? 'border-brand-600' : 'border-transparent hover:border-gray-600'
+                    activeMockupId === m.id ? 'border-white' : 'border-transparent hover:border-gray-600'
                   }`}
                 >
                   <AssetThumbnail src={m.bg} alt={m.name} className="w-full h-full object-cover" />
@@ -399,14 +397,14 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
                 {showFavoritesOnly ? (
                   <>
                     <p>No favorite mockups yet. Hover a mockup and tap the heart to save it.</p>
-                    <button onClick={() => setShowFavoritesOnly(false)} className="mt-2 text-brand-600 hover:underline">
+                    <button onClick={() => setShowFavoritesOnly(false)} className="mt-2 text-white hover:underline">
                       Show all mockups
                     </button>
                   </>
                 ) : searchQuery ? (
                   <>
                     <p>No mockups found for &quot;{searchQuery}&quot;</p>
-                    <button onClick={() => setSearchQuery('')} className="mt-2 text-brand-600 hover:underline">
+                    <button onClick={() => setSearchQuery('')} className="mt-2 text-white hover:underline">
                       Clear search
                     </button>
                   </>
@@ -486,7 +484,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
           <div className="flex gap-2">
             <button
               onClick={() => setPlacement({ ...placement, skewX: 0, skewY: 0, rotate: 0 })}
-              className="px-2 py-1 bg-surface-dark-3 border border-gray-700 rounded hover:border-brand-600 transition-colors"
+              className="px-2 py-1 bg-surface-dark-3 border border-gray-700 rounded hover:border-white/30 transition-colors"
               title="Reset perspective"
             >
               Reset Perspective
@@ -498,7 +496,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
                   setPlacement(current.defaultPlacement);
                 }
               }}
-              className="px-2 py-1 bg-surface-dark-3 border border-gray-700 rounded hover:border-brand-600 transition-colors"
+              className="px-2 py-1 bg-surface-dark-3 border border-gray-700 rounded hover:border-white/30 transition-colors"
               title="Reset all"
             >
               Reset All
@@ -517,7 +515,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
                 onClick={() => setActiveMockupId(m.id)}
                 className={`relative aspect-video rounded-lg overflow-hidden border-2 transition-all ${
                   activeMockupId === m.id
-                    ? 'border-brand-600 ring-2 ring-brand-600/20'
+                    ? 'border-white ring-2 ring-white/20'
                     : 'border-gray-800 hover:border-gray-600'
                 }`}
               >
@@ -563,7 +561,7 @@ export const MockupLibrary: React.FC<MockupLibraryProps> = ({
             <div className="text-center py-8 text-gray-500 text-xs">
               <Icons.Search className="w-8 h-8 mx-auto mb-2 opacity-50" />
               <p>No mockups found for &quot;{searchQuery}&quot;</p>
-              <button onClick={() => setSearchQuery('')} className="mt-2 text-brand-600 hover:underline">
+              <button onClick={() => setSearchQuery('')} className="mt-2 text-white hover:underline">
                 Clear search
               </button>
             </div>

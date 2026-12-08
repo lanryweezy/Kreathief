@@ -39,7 +39,6 @@ const PanelLoading = ({ tab }: { tab: NavTab }) => {
     case NavTab.MEDIA:
     case NavTab.TEXTURES:
       return <GridSkeleton items={6} />;
-    case NavTab.MAGIC:
     case NavTab.MOCKUP:
     case NavTab.ASSISTANT:
       return (
@@ -51,7 +50,7 @@ const PanelLoading = ({ tab }: { tab: NavTab }) => {
     default:
       return (
         <div className="flex h-full w-full items-center justify-center bg-surface-dark-2">
-          <div className="w-6 h-6 rounded-full border-2 border-brand-600 border-t-transparent animate-spin"></div>
+          <div className="w-6 h-6 rounded-full border-2 border-white/70 border-t-transparent animate-spin"></div>
         </div>
       );
   }
