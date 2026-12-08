@@ -14,6 +14,7 @@ import { classifyStyleFromPrompt, getStyleById, DesignStyleEntry } from './desig
 import { generateImageWithModel } from './imageGenService';
 import { buildCreativePlanProposal, formatReasoningScratchpadDirective } from './preFlightBriefEngine';
 import { formatPhase2ArtDirectionDirective } from './artDirectionEngine';
+import { formatPhase3CopyBrandDirective } from './copyBrandIntelligenceEngine';
 import {
   DEFAULT_CUTOUT_MODEL,
   DEFAULT_VECTOR_ACCENT_MODEL,
@@ -631,6 +632,7 @@ export const generateDesignBlueprint = async (
   const preFlightPlan = buildCreativePlanProposal(prompt, { canvasSize: { width, height } });
   const preFlightScratchpad = formatReasoningScratchpadDirective(preFlightPlan);
   const phase2ArtDirectionDirective = formatPhase2ArtDirectionDirective(prompt, { width, height });
+  const phase3CopyBrandDirective = formatPhase3CopyBrandDirective(prompt);
 
   const userMessage = `Create a bespoke, studio-grade editable design blueprint that STRICTLY fulfills the user's exact request below:
 
@@ -642,6 +644,8 @@ Canvas size: ${width}x${height}px
 ${preFlightScratchpad}
 
 ${phase2ArtDirectionDirective}
+
+${phase3CopyBrandDirective}
 ${
   strategyContext
     ? `\nART DIRECTION BRIEF (supporting guidance — never override the user's requested subject or copy):\n${strategyContext}\n`

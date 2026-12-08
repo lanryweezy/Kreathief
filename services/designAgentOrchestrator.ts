@@ -15,7 +15,7 @@
  * Output is `AgentVariant[]`, consumed unchanged by the agentSlice
  * critic / performance / applyAgentVariant stages.
  */
-import { Layer } from '../types';
+import { Layer, type BrandKit } from '../types';
 import { log } from '../utils/log';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -51,6 +51,7 @@ import {
   buildThreeDivergentDirections,
   type ArtDirectionArchetypeId,
 } from './artDirectionEngine';
+import { applyPhase3CopyAndBrandIntelligence } from './copyBrandIntelligenceEngine';
 
 export type DraftProgressStage = 'planning' | 'assets' | 'critique' | 'fallback';
 
@@ -63,6 +64,8 @@ export interface DraftStageOptions {
   onStreamingVariant?: (variant: AgentVariant) => void;
   /** Optional strategy brief from the Strategy Agent (forward-looking hook). */
   strategy?: any;
+  /** Explicit opt-in Brand Kit (null/undefined when unselected — never auto-hijacked). */
+  activeBrandKit?: BrandKit | null;
   /** Creative variation seed for procedural variation engine. */
   variationSeed?: number;
   /** Optional abort signal so clicking Cancel immediately halts LLM & visual critique work. */
@@ -570,7 +573,8 @@ async function polishVariantLayers(
   critiquePasses: number,
   strategy?: any,
   skipTransformation = false,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  activeBrandKit?: BrandKit | null
 ): Promise<void> {
   const graphOf = (layers: Layer[]): DesignIntentGraph => {
     const { protectedRoles } = intentContextFor(layers, canvasSize, intent, strategy);
@@ -689,8 +693,25 @@ async function polishVariantLayers(
     if (phase2.feedback.length > 0) {
       variant.criticFeedback = [...(variant.criticFeedback || []), ...phase2.feedback.slice(0, 6)];
     }
+
+    // Phase 3: Copy Distillation, Fact-Preservation Guardrail, Smart Headline Length Adaptation,
+    // Multi-Language Script-Safe Typography, Opt-In Brand Kit Reasoning & Copy A/B Alternatives.
+    const phase3 = applyPhase3CopyAndBrandIntelligence({
+      layers: variant.layers,
+      canvasSize,
+      prompt: intent,
+      activeBrandKit,
+    });
+    variant.layers = phase3.layers;
+    variant.copyAbSuggestions = phase3.copyAbSuggestions;
+    if (phase3.brandKitExplanation) {
+      variant.brandKitExplanation = phase3.brandKitExplanation;
+    }
+    if (phase3.feedback.length > 0) {
+      variant.criticFeedback = [...(variant.criticFeedback || []), ...phase3.feedback.slice(0, 5)];
+    }
   } catch (err) {
-    log.warn('[AgentOrchestrator] Visual-first & Phase 2 art direction pass skipped', String(err));
+    log.warn('[AgentOrchestrator] Visual-first & Phase 2/3 art direction pass skipped', String(err));
   }
 
   const intentContext = describeIntentGraphForPrompt(graphOf(variant.layers));
@@ -1038,7 +1059,16 @@ async function polishAll(
       return;
     }
     const passes = variant.source === 'blueprint' ? (paid ? 2 : 1) : 1;
-    await polishVariantLayers(variant, intent, canvasSize, passes, options.strategy, false, options.signal);
+    await polishVariantLayers(
+      variant,
+      intent,
+      canvasSize,
+      passes,
+      options.strategy,
+      false,
+      options.signal,
+      options.activeBrandKit
+    );
   });
   await Promise.allSettled(polishJobs);
 }

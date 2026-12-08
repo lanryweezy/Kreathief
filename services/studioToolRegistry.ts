@@ -4,6 +4,7 @@ import { useStore } from '../store/useStore';
 import { generateLayerId } from '../utils/layers/layerUtils';
 import { lintArtboardDesign } from './canvasDesignLinter';
 import { auditArtboardAgainstBrandKit, enforceBrandKitGuardrails } from './brandGuardrailsEngine';
+import { extractBrandDnaFromInput, formatBrandKitApplicationExplanation } from './copyBrandIntelligenceEngine';
 import { sampleBackdropLuminanceForTextBoxes } from '../utils/designSnapshot';
 import { AspectRatio, NavTab, type Artboard, type ChatQuickReply, type Layer, type SpatialPin } from '../types';
 import { log } from '../utils/log';
@@ -1255,12 +1256,60 @@ export function ensureStudioToolsRegistered(): void {
         }
       }
 
+      const explanation = formatBrandKitApplicationExplanation(kit, {
+        ctaColor: primaryColor,
+        headlineFont: headingFont,
+        bodyFont: bodyFont,
+      });
+
       return {
         success: true,
-        summary: `Applied "${kit.name}" Brand Kit (${kit.colors?.slice(0, 3).join(', ') || 'palette'} / ${kit.fonts?.slice(0, 2).join(', ') || 'fonts'}).`,
+        summary: explanation,
         didMutate: touched.length > 0,
         touchedLayerIds: touched,
-        data: { brandKitName: kit.name, updatedCount: touched.length },
+        data: { brandKitName: kit.name, updatedCount: touched.length, explanation },
+      };
+    },
+  });
+
+  // 19b. extract_brand_dna (Phase 3 #7: Auto-Extract Brand DNA from Logo or URL)
+  registerStudioTool({
+    name: 'extract_brand_dna',
+    label: 'Extracting Brand DNA',
+    description:
+      'Infers a complete temporary Brand Kit (palette, contrast pair, font personality, and tone of voice) from a brand URL, brand description, or uploaded logo without hijacking saved Brand Kits.',
+    permissionLevel: 'safe',
+    mutatesCanvas: false,
+    inputSchema: z.object({
+      brandName: z.string().optional(),
+      url: z.string().optional(),
+      brandDescription: z.string().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        brandName: { type: 'string', description: 'Optional brand name.' },
+        url: { type: 'string', description: 'Optional brand website URL (e.g. https://paystack.com).' },
+        brandDescription: { type: 'string', description: 'Short brand/industry description.' },
+      },
+    },
+    run: async (input) => {
+      const extracted = extractBrandDnaFromInput({
+        brandName: input.brandName,
+        url: input.url,
+        brandDescription: input.brandDescription,
+      });
+      return {
+        success: true,
+        summary: extracted.rationale,
+        didMutate: false,
+        touchedLayerIds: [],
+        data: {
+          temporary: true,
+          source: extracted.source,
+          brandKit: extracted.brandKit,
+          tone: extracted.tone.label,
+        },
       };
     },
   });

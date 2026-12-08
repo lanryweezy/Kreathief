@@ -15,6 +15,12 @@ import {
   inferChannelFraming,
   inferDesignGoal,
 } from './preFlightBriefEngine';
+import {
+  formatPhase3CopyBrandDirective,
+  generateCopyAbAlternatives,
+  recordTasteSignalFromPrompt,
+  resolveOptInBrandKit,
+} from './copyBrandIntelligenceEngine';
 import { safeParseJSON } from '../utils/errorHandling';
 import { log } from '../utils/log';
 import type { AgentToolStep, Artboard, BrandKit, Layer, SpatialPin } from '../types';
@@ -225,10 +231,12 @@ function buildRuntimeSystemPrompt(
     briefBlock = `\nCREATIVE BRIEF MEMORY:\n- Objective: ${briefMem.objective || 'Unset'}\n- Audience: ${briefMem.audience || 'General'}\n- Direction: ${briefMem.creative_direction || 'Unset'}\n- Palette: ${Array.isArray(briefMem.palette) && briefMem.palette.length ? briefMem.palette.join(', ') : 'Unset'}\n- NEVER USE / REJECTED: ${rejected.length ? rejected.join(' | ') : 'None'}\n`;
   }
 
-  const activeKit =
-    state.activeBrandKitId && state.useBrandInPrompts !== false
-      ? (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || null
-      : null;
+  const activeKit = resolveOptInBrandKit({
+    brandKits: state.brandKits,
+    activeBrandKitId: state.activeBrandKitId,
+    useBrandInPrompts: state.useBrandInPrompts,
+    explicitMentionedBrandKitId: mentions?.matchedBrandKits?.[0]?.brandKitId,
+  });
   const brandBlock = activeKit ? `\n${formatBrandKitPromptDigest(activeKit)}\n` : '';
 
   const lockedProduct = (state as any).lockedProductReference;
@@ -241,9 +249,12 @@ function buildRuntimeSystemPrompt(
     userPrompt,
     activeArtboard ? { width: activeArtboard.width, height: activeArtboard.height } : undefined
   );
+  const phase3Directive = formatPhase3CopyBrandDirective(userPrompt, { activeBrandKit: activeKit });
   const preFlightReasoningBlock = `\nPRE-FLIGHT ART DIRECTION SCRATCHPAD (THINK BEFORE MUTATING):
 - Design Goal: ${goalProfile.label} (${goalProfile.readingOrder}, target negative space ${goalProfile.negativeSpaceTarget}) — ${goalProfile.directive}
-- Channel Framing: ${channelProfile.label} — ${channelProfile.directive}\n`;
+- Channel Framing: ${channelProfile.label} — ${channelProfile.directive}
+
+${phase3Directive}\n`;
 
   return `You are Kreathief Creative Director — an autonomous, world-class graphic design agent operating directly on a live multi-layer vector and raster studio canvas.
 
@@ -284,11 +295,12 @@ export async function runStudioAgentTurn(
     parsedMentions.matchedArtboards.length > 0 ||
     parsedMentions.matchedBrandKits.length > 0;
 
-  // Constraint & Negative-Preference Extraction (#10): lock user prohibitions into persistent memory immediately
+  // Constraint & Negative-Preference Extraction (#10) + Phase 3 Persistent Taste Memory (#4)
   const extractedNegatives = extractNegativeConstraints(userPrompt);
   if (extractedNegatives.length > 0) {
     (state as any).updateCreativeBriefMemory?.({ negative_constraints: extractedNegatives });
   }
+  recordTasteSignalFromPrompt(userPrompt);
 
   // Ambiguity Detection on Edits (#5): pause and ask WHICH element + HOW on vague multi-layer edits with no selection/pin/@mention
   const editAmbiguity = detectEditAmbiguity(
@@ -613,10 +625,29 @@ export async function runStudioAgentTurn(
         : 'Done.';
   }
 
+  // Phase 3 #10: Copy A/B Alternative Suggestions whenever headline copy was placed or modified
+  let copyQuickReplies: Array<{ label: string; prompt: string }> | undefined;
+  if (didMutate && touchedVisualOrText) {
+    const latestState = useStore.getState();
+    const latestBoard =
+      latestState.artboards.find((a) => a.id === latestState.activeArtboardId) || latestState.artboards[0];
+    const touchedTextHeadlines = (latestBoard?.layers || [])
+      .filter((l: any) => l.type === 'text' && touchedLayerIds.has(l.id) && (l.fontSize || 0) >= 32 && l.text)
+      .sort((a: any, b: any) => (b.fontSize || 0) - (a.fontSize || 0));
+    if (touchedTextHeadlines.length > 0) {
+      const headlineText = String((touchedTextHeadlines[0] as any).text || '');
+      copyQuickReplies = generateCopyAbAlternatives(headlineText, userPrompt).map((alt) => ({
+        label: alt.label,
+        prompt: alt.prompt,
+      }));
+    }
+  }
+
   return {
     response: finalResponse,
     didMutate,
     needsClarification: false,
+    ...(copyQuickReplies?.length ? { quickReplies: copyQuickReplies } : {}),
     toolSteps,
     touchedLayerIds: Array.from(touchedLayerIds),
   };

@@ -378,8 +378,21 @@ export default defineConfig(({ mode }) => {
             ) {
               return 'chunk-llm-client';
             }
-            if (id.includes('/services/agenticCopilot')) {
+            if (
+              id.includes('/services/agenticCopilot') ||
+              id.includes('/services/studioAgentRuntime') ||
+              id.includes('/services/studioToolRegistry')
+            ) {
               return 'chunk-ai-copilot';
+            }
+            if (
+              id.includes('/services/artDirectionEngine') ||
+              id.includes('/services/copyBrandIntelligenceEngine') ||
+              id.includes('/services/preFlightBriefEngine') ||
+              id.includes('/services/visualAssetInspector') ||
+              id.includes('/services/typographyPairingEngine')
+            ) {
+              return 'chunk-ai-intelligence';
             }
             if (
               id.includes('/services/designAgentOrchestrator') ||

@@ -94,6 +94,15 @@ export interface AgentVariant {
     depthPlanesUsed?: number;
     safeZoneApplied?: boolean;
   };
+  /** Phase 3 1-click Copy A/B alternative chips for the placed headline. */
+  copyAbSuggestions?: Array<{
+    label: string;
+    prompt: string;
+    variantText: string;
+    angle: 'bolder' | 'more-luxury' | 'shorter';
+  }>;
+  /** Phase 3 explicit opt-in Brand Kit explanation when applied. */
+  brandKitExplanation?: string;
   /** Which engine authored this variant (merged agent pipeline). */
   source?: 'blueprint' | 'procedural' | 'transformed';
   performanceScore?: number;

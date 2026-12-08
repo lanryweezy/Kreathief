@@ -511,13 +511,20 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         };
       };
 
-      const [{ draftAgentVariants }, { createVariationSeed }] = await Promise.all([
+      const [{ draftAgentVariants }, { createVariationSeed }, { resolveOptInBrandKit }] = await Promise.all([
         import('../../services/designAgentOrchestrator'),
         import('../../services/creativeVariation'),
+        import('../../services/copyBrandIntelligenceEngine'),
       ]);
+      const optInBrandKit = resolveOptInBrandKit({
+        brandKits: (get() as any).brandKits,
+        activeBrandKitId: (get() as any).activeBrandKitId,
+        useBrandInPrompts: (get() as any).useBrandInPrompts,
+      });
       const rawVariants = await draftAgentVariants(composedIntent, canvasSize, strategy, {
         plan: userPlan,
         strategy,
+        activeBrandKit: optInBrandKit,
         variationSeed: createVariationSeed(),
         signal: abortController.signal,
         onStreamingVariant: (streamed) => {

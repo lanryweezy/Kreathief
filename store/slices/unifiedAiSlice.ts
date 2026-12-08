@@ -1821,17 +1821,26 @@ export function createUnifiedAISlice(
             });
             await get().runAgenticWorkflow(finalPrompt);
             if (get().agentStatus === 'done') {
-              const count = (get().agentVariants || []).length;
+              const variants = get().agentVariants || [];
+              const count = variants.length;
               if (count > 0) {
+                const primaryVariant = variants[0];
+                const brandNote = primaryVariant?.brandKitExplanation ? ` ${primaryVariant.brandKitExplanation}` : '';
+                const copyChips = (primaryVariant?.copyAbSuggestions || []).map((alt) => ({
+                  label: alt.label,
+                  prompt: alt.prompt,
+                }));
                 get().addMessage({
                   id: uuidv4(),
                   role: 'assistant',
                   content:
-                    count > 1
+                    (count > 1
                       ? `Staged ${count} distinct editable directions side by side on the canvas. Use the comparison bar above the canvas to focus, refine, or keep your favorite direction.`
-                      : `Placed the generated design directly onto the canvas. Every layer is live and editable.`,
+                      : `Placed the generated design directly onto the canvas. Every layer is live and editable.`) +
+                    brandNote,
                   timestamp: Date.now(),
                   didMutate: true,
+                  ...(copyChips.length > 0 ? { quickReplies: copyChips } : {}),
                 });
               }
             }
@@ -1848,6 +1857,9 @@ export function createUnifiedAISlice(
       const chosen = (state.agentVariants || []).find((v) => v.id === variantId);
       baseAgent.applyAgentVariant(variantId);
       if (chosen) {
+        void import('../../services/copyBrandIntelligenceEngine').then(({ recordTasteSignalFromPrompt }) => {
+          recordTasteSignalFromPrompt(chosen.themeIdea || '', chosen.artDirectionMode || chosen.themeIdea);
+        });
         get().updateCreativeBriefMemory({
           user_approved: [`Applied variant "${chosen.themeIdea}" (${chosen.source || 'procedural'})`],
           creative_direction: chosen.performanceReasoning || state.creativeBriefMemory?.creative_direction,
