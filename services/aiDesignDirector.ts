@@ -12,6 +12,7 @@ import { PARAMETRIC_LAYOUT_GRAMMAR_PROMPT } from './parametricLayoutEngine';
 import { classifyDesignMovement, buildCompositionByStyleId, GraphicDesignStyleId } from './graphicDesignStyles';
 import { classifyStyleFromPrompt, getStyleById, DesignStyleEntry } from './designStyleDatabase';
 import { generateImageWithModel } from './imageGenService';
+import { buildCreativePlanProposal, formatReasoningScratchpadDirective } from './preFlightBriefEngine';
 import {
   DEFAULT_CUTOUT_MODEL,
   DEFAULT_VECTOR_ACCENT_MODEL,
@@ -625,15 +626,21 @@ export const generateDesignBlueprint = async (
 
   const systemInstruction = DESIGN_PLANNER_SYSTEM_INSTRUCTION;
 
+  // Explicit "Do Not Rush" Reasoning Scratchpad (#4) + Goal-First (#6) + Channel Framing (#9)
+  const preFlightPlan = buildCreativePlanProposal(prompt, { canvasSize: { width, height } });
+  const preFlightScratchpad = formatReasoningScratchpadDirective(preFlightPlan);
+
   const userMessage = `Create a bespoke, studio-grade editable design blueprint that STRICTLY fulfills the user's exact request below:
 
-USER REQUEST (NON-NEGOTIABLE â€” every visual, headline, and subject must directly match what the user asked for):
+USER REQUEST (NON-NEGOTIABLE — every visual, headline, and subject must directly match what the user asked for):
 "${prompt}"
 
 Canvas size: ${width}x${height}px
+
+${preFlightScratchpad}
 ${
   strategyContext
-    ? `\nART DIRECTION BRIEF (supporting guidance â€” never override the user's requested subject or copy):\n${strategyContext}\n`
+    ? `\nART DIRECTION BRIEF (supporting guidance — never override the user's requested subject or copy):\n${strategyContext}\n`
     : ''
 }${
     creativeDirection
@@ -641,6 +648,7 @@ ${
       : ''
   }
 FIRST-PRINCIPLES ART DIRECTION (STUDIO-GRADE EDITORIAL STANDARD):
+0. THINK BEFORE PLACING COORDINATES: First populate "artDirectionScratchpad" (focalPoint, readingOrder, negativeSpaceRatio, layoutRationale) before generating "canvas" and "layers". Every layer coordinate must obey that reasoning scratchpad and every negative constraint.
 1. UNDERSTAND THE REAL-WORLD OUTCOME: Infer what this design must accomplish for its creator (emotion, desire, cultural authority, or action) and let that drive every layout, palette, camera angle, and typography decision.
 2. ORIGINAL, CONTEXT-SPECIFIC COPY: Write sharp, editorial copy rooted in the subject (short 1-2 word masthead + evocative pull-quote + crisp corner micro-anchors like date/location/edition). Never echo the user's raw prompt instructions or use generic filler.
 3. STUDIO VISUAL BENCHMARK: Match the craft of magazine-grade graphic design:
@@ -674,6 +682,16 @@ ${PARAMETRIC_LAYOUT_GRAMMAR_PROMPT}`;
         responseSchema: {
           type: SchemaType.OBJECT,
           properties: {
+            artDirectionScratchpad: {
+              type: SchemaType.OBJECT,
+              properties: {
+                focalPoint: { type: SchemaType.STRING },
+                readingOrder: { type: SchemaType.STRING },
+                negativeSpaceRatio: { type: SchemaType.STRING },
+                layoutRationale: { type: SchemaType.STRING },
+              },
+              required: ['focalPoint', 'readingOrder', 'negativeSpaceRatio', 'layoutRationale'],
+            },
             canvas: {
               type: SchemaType.OBJECT,
               properties: {

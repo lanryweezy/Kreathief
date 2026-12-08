@@ -23,6 +23,17 @@ interface LlmTriagePayload {
   needsQuestions: boolean;
   questions?: LlmTriageQuestion[];
   assumptions?: Array<{ category: string; statement: string }>;
+  creativePlan?: {
+    concept?: string;
+    palette?: Array<{ role: string; hex: string; name?: string }>;
+    displayFont?: string;
+    bodyFont?: string;
+    typographyNote?: string;
+    heroVisual?: string;
+    focalPoint?: string;
+    readingOrder?: 'Z-pattern' | 'F-pattern' | 'Central Focal';
+    negativeSpaceRatio?: string;
+  };
 }
 
 /**
@@ -41,13 +52,14 @@ export async function triageDesignBriefWithLLM(
 
   // Fast path: clear briefs or test environments execute immediately with 0 extra LLM latency
   const isTest = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
-  if (baseline.status !== 'needs_questions' || isTest || externalSignal?.aborted) {
+  const wantsLlmEnrichment = baseline.status === 'needs_questions' || baseline.status === 'needs_plan_approval';
+  if (!wantsLlmEnrichment || isTest || externalSignal?.aborted) {
     return baseline;
   }
 
-  // If the user already wrote a detailed brief (12+ words with concrete intent), don't slow them down
+  // If the user already wrote a detailed brief (14+ words) and only needs minor questions, skip LLM delay
   const wordCount = intent.trim().split(/\s+/).filter(Boolean).length;
-  if (wordCount >= 14) {
+  if (baseline.status === 'needs_questions' && wordCount >= 14) {
     return baseline;
   }
 
@@ -58,7 +70,33 @@ export async function triageDesignBriefWithLLM(
 
   try {
     const allowedKeys = baseline.questions.map((q) => q.requirementKey);
-    const systemInstruction = `You are a $500/hr Senior Creative Director triaging a graphic design request before drafting.
+    const isPlanMode = baseline.status === 'needs_plan_approval';
+    const systemInstruction = isPlanMode
+      ? `You are a $500/hr Senior Creative Director preparing a 4-line Art Direction Plan BEFORE spending generation credits.
+Return strict JSON:
+{
+  "needsQuestions": false,
+  "creativePlan": {
+    "concept": "1 crisp sentence defining the visual concept and metaphor",
+    "palette": [
+      { "role": "Ground (60%)", "hex": "#09090B", "name": "Obsidian" },
+      { "role": "Surface (30%)", "hex": "#18181B", "name": "Charcoal" },
+      { "role": "Accent (10%)", "hex": "#D4AF37", "name": "Warm Gold" }
+    ],
+    "displayFont": "Playfair Display",
+    "bodyFont": "Inter",
+    "typographyNote": "1 short line explaining hierarchy & tracking",
+    "heroVisual": "1 crisp sentence describing the focal visual, lighting, and depth separation",
+    "focalPoint": "Where the viewer's eye lands first",
+    "readingOrder": "Z-pattern",
+    "negativeSpaceRatio": "35%"
+  }
+}
+RULES:
+- Zero emojis.
+- Honor every negative constraint strictly (${(baseline.extractedNegativeConstraints || []).join(', ') || 'None'}).
+- Tailor palette, fonts, and hero visual specifically to the topic and goal (${baseline.designGoal?.label || 'Brand Awareness'}).`
+      : `You are a $500/hr Senior Creative Director triaging a graphic design request before drafting.
 Your job: ask AT MOST 2 razor-sharp, domain-specific taste questions (never robotic forms) that materially elevate the artwork.
 Return strict JSON:
 {
@@ -81,6 +119,8 @@ RULES:
 - Zero emojis.
 - Tailor every option and hex swatch specifically to the user's topic (e.g. artisanal espresso tones for coffee, editorial obsidian/ivory for luxury fashion).
 - Keep options to 3-4 crisp labels (2-4 words each).
+- Honor negative constraints strictly: ${(baseline.extractedNegativeConstraints || []).join(', ') || 'None'}.
+- Never drop formatMismatch or assetAvailability questions when they are in allowedKeys.
 - If the prompt is actually clear enough to design boldly right now, set "needsQuestions": false.`;
 
     const res = await callBackendGeminiAPI({
@@ -92,7 +132,7 @@ RULES:
           role: 'user',
           parts: [
             {
-              text: `USER BRIEF: "${intent.trim()}"\nCANVAS: ${context.canvasSize?.width || 1080}x${context.canvasSize?.height || 1080}\nBRAND KIT: ${context.hasBrandKit ? context.brandName || 'Active' : 'None'}\nMISSING DIMENSIONS: ${allowedKeys.join(', ')}`,
+              text: `USER BRIEF: "${intent.trim()}"\nCANVAS: ${context.canvasSize?.width || 1080}x${context.canvasSize?.height || 1080}\nBRAND KIT: ${context.hasBrandKit ? context.brandName || 'Active' : 'None'}\nCOMPLETENESS: ${baseline.completenessScore?.thinkingAloudSummary || 'N/A'}\nGOAL: ${baseline.designGoal?.label || 'Awareness'}\nCHANNEL: ${baseline.channelFraming?.label || 'Digital'}\nMISSING DIMENSIONS: ${allowedKeys.join(', ')}`,
             },
           ],
         },
@@ -112,7 +152,62 @@ RULES:
       return baseline;
     }
 
-    if (parsed.needsQuestions === false) {
+    if (isPlanMode && parsed.creativePlan && baseline.creativePlan) {
+      const cp = parsed.creativePlan;
+      const enrichedPlan = {
+        ...baseline.creativePlan,
+        concept:
+          typeof cp.concept === 'string' && cp.concept.trim() ? cp.concept.trim() : baseline.creativePlan.concept,
+        palette:
+          Array.isArray(cp.palette) && cp.palette.length >= 2
+            ? cp.palette.slice(0, 4).map((p) => ({
+                role: String(p.role || 'Accent'),
+                hex: /^#[0-9a-f]{3,8}$/i.test(String(p.hex || '')) ? String(p.hex) : '#FAFAFA',
+                name: p.name ? String(p.name) : undefined,
+              }))
+            : baseline.creativePlan.palette,
+        typographyPairing: {
+          displayFont:
+            typeof cp.displayFont === 'string' && cp.displayFont.trim()
+              ? cp.displayFont.trim()
+              : baseline.creativePlan.typographyPairing.displayFont,
+          bodyFont:
+            typeof cp.bodyFont === 'string' && cp.bodyFont.trim()
+              ? cp.bodyFont.trim()
+              : baseline.creativePlan.typographyPairing.bodyFont,
+          note:
+            typeof cp.typographyNote === 'string' && cp.typographyNote.trim()
+              ? cp.typographyNote.trim()
+              : baseline.creativePlan.typographyPairing.note,
+        },
+        heroVisual:
+          typeof cp.heroVisual === 'string' && cp.heroVisual.trim()
+            ? cp.heroVisual.trim()
+            : baseline.creativePlan.heroVisual,
+        scratchpad: {
+          ...baseline.creativePlan.scratchpad,
+          focalPoint:
+            typeof cp.focalPoint === 'string' && cp.focalPoint.trim()
+              ? cp.focalPoint.trim()
+              : baseline.creativePlan.scratchpad.focalPoint,
+          readingOrder:
+            cp.readingOrder === 'Z-pattern' || cp.readingOrder === 'F-pattern' || cp.readingOrder === 'Central Focal'
+              ? cp.readingOrder
+              : baseline.creativePlan.scratchpad.readingOrder,
+          negativeSpaceRatio:
+            typeof cp.negativeSpaceRatio === 'string' && cp.negativeSpaceRatio.trim()
+              ? cp.negativeSpaceRatio.trim()
+              : baseline.creativePlan.scratchpad.negativeSpaceRatio,
+        },
+      };
+      return {
+        ...baseline,
+        creativePlan: enrichedPlan,
+        brief: { ...baseline.brief, creativePlan: enrichedPlan },
+      };
+    }
+
+    if (parsed.needsQuestions === false && !baseline.formatMismatch && !baseline.assetCheck) {
       return {
         ...baseline,
         status: 'ready_with_assumptions',

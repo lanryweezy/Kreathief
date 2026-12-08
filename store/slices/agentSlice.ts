@@ -23,10 +23,16 @@ import {
 } from '../../services/systemOneDecisionEngine';
 import { lintCanvasMutations } from '../../services/canvasDesignLinter';
 import { enforceLockedProductReferenceOnLayers } from '../../services/productReferenceLock';
+import {
+  extractNegativeConstraints,
+  formatReasoningScratchpadDirective,
+  type UploadedAssetSummary,
+} from '../../services/preFlightBriefEngine';
 
 export type AgentStatus =
   | 'idle'
   | 'clarifying'
+  | 'planning'
   | 'strategy'
   | 'creative'
   | 'searching'
@@ -65,6 +71,8 @@ export interface AgentSlice {
   runMotionDirector: (intent?: string) => Promise<void>;
   buildClarificationContext: () => ClarificationContext;
   answerClarification: (requirementKey: ClarificationKey | null, answer: string) => Promise<void>;
+  approveCreativePlan: () => Promise<void>;
+  adjustCreativePlan: (feedback: string) => Promise<void>;
   proceedWithAssumptions: () => Promise<void>;
   dismissClarification: () => void;
   applyAgentVariant: (variantId: string) => void;
@@ -144,6 +152,29 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         /* geometry judge is optional context */
       }
     }
+    const uploadedAssets: UploadedAssetSummary[] = [];
+    if (Array.isArray(state.uploads)) {
+      state.uploads.slice(-4).forEach((u: any, idx: number) => {
+        const src = typeof u === 'string' ? u : u?.url || u?.src;
+        if (src) {
+          uploadedAssets.push({
+            id: typeof u === 'object' && u?.id ? u.id : `upload_${idx}`,
+            name: typeof u === 'object' && u?.name ? u.name : `Uploaded Photo ${idx + 1}`,
+            src,
+            kind: 'upload',
+          });
+        }
+      });
+    }
+    if (activeKit?.logo) {
+      uploadedAssets.push({
+        id: `brand_logo_${activeKit.id}`,
+        name: `${activeKit.name || 'Brand'} Logo`,
+        src: activeKit.logo,
+        kind: 'logo',
+      });
+    }
+
     return {
       hasExistingDesign,
       canvasSize: activeBoardSize,
@@ -152,6 +183,10 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       brandPalette: activeKit?.colors,
       hasStyleReference: Boolean(state.styleReference),
       styleReferenceName: state.styleReference?.name,
+      hasLockedProduct: Boolean(state.lockedProductReference),
+      uploadedAssets: uploadedAssets.length > 0 ? uploadedAssets : undefined,
+      selectedLayerIds: state.selectedLayerIds || [],
+      existingNegativeConstraints: state.creativeBriefMemory?.negative_constraints || [],
       designWeaknesses,
       sessionAnswers: state.agentAnswers,
       projectId: state.projectId || board?.id || 'project_active',
@@ -312,10 +347,20 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         }
       }
 
+      // Constraint & Negative-Preference Extraction (#10): lock user prohibitions into session memory immediately
+      const immediateNegatives = extractNegativeConstraints(intent);
+      if (immediateNegatives.length > 0) {
+        (get() as any).updateCreativeBriefMemory?.({
+          negative_constraints: immediateNegatives,
+        });
+        get().addThinkingEvent('Pre-Flight Guard', `Locked constraints: ${immediateNegatives.join(' | ')}`);
+      }
+
       // ── Design Clarification Engine gate: a materially underspecified brief
       // gets questions, not guesses (research §1-§9). Context was already
-      // inspected (canvas, geometry, brand kit, session answers) — only
-      // unresolvable gaps reach the user, max 3 at a time.
+      // inspected (canvas, geometry, brand kit, uploads, session answers) —
+      // only unresolvable gaps reach the user, max 2 at a time.
+      let scratchpadDirective = '';
       const alreadyClarified = intent.startsWith('Design brief') || Object.keys(get().agentAnswers).length > 0;
       if (!alreadyClarified) {
         const { triageDesignBriefWithLLM } = await import('../../services/briefTriageService');
@@ -326,6 +371,14 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         );
         if (abortController.signal.aborted) {
           return;
+        }
+        if (assessment.completenessScore?.thinkingAloudSummary) {
+          get().addThinkingEvent('Pre-Flight Audit', assessment.completenessScore.thinkingAloudSummary);
+        }
+        if (assessment.extractedNegativeConstraints?.length) {
+          (get() as any).updateCreativeBriefMemory?.({
+            negative_constraints: assessment.extractedNegativeConstraints,
+          });
         }
         if (assessment.status === 'needs_questions') {
           set({ agentStatus: 'clarifying', agentClarification: assessment, agentBrief: assessment.brief });
@@ -338,6 +391,17 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
           );
           return;
         }
+        if (assessment.status === 'needs_plan_approval') {
+          set({ agentStatus: 'planning', agentClarification: assessment, agentBrief: assessment.brief });
+          get().addThinkingEvent(
+            'Art Direction Plan',
+            'Drafted a 4-line Art Direction Plan for your review before spending generation credits.'
+          );
+          return;
+        }
+        if (assessment.creativePlan) {
+          scratchpadDirective = formatReasoningScratchpadDirective(assessment.creativePlan);
+        }
         if (assessment.status === 'ready_with_assumptions') {
           set({ agentBrief: assessment.brief });
           get().addThinkingEvent(
@@ -345,6 +409,8 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
             `Working on disclosed assumptions: ${assessment.assumptions.map((a) => a.category.toLowerCase()).join(', ')} — all reversible.`
           );
         }
+      } else if (get().agentBrief?.creativePlan) {
+        scratchpadDirective = formatReasoningScratchpadDirective(get().agentBrief!.creativePlan);
       }
 
       // Stage 1: Creative Generation (always runs)
@@ -371,7 +437,7 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       }
 
       const { composeGenerationPrompt } = await import('../../services/imageGenService');
-      const composedIntent = composeGenerationPrompt({
+      const baseComposedIntent = composeGenerationPrompt({
         prompt: intent,
         brandKit,
         styleReference,
@@ -381,6 +447,9 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
         // stay typography-free so editable text layers never compete with baked-in text.
         assetMode: true,
       });
+      const composedIntent = scratchpadDirective
+        ? `${baseComposedIntent}\n\n${scratchpadDirective}`
+        : baseComposedIntent;
 
       // Phase 0: Research & Strategy (always runs — provides the creative brief for Phase 1)
       set({ agentStatus: 'strategy' });
@@ -726,6 +795,38 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       get().addThinkingEvent('Clarification', 'Operation cancelled — preserved your current design.');
       return;
     }
+    const answerNegatives = extractNegativeConstraints(trimmed);
+    if (answerNegatives.length > 0) {
+      state.updateCreativeBriefMemory?.({ negative_constraints: answerNegatives });
+    }
+
+    // Format-Aware Rethinking (#7): resize active canvas immediately if user approved format switch
+    if (key === 'formatMismatch' && current.formatMismatch && /^switch\b/i.test(trimmed)) {
+      const rec = current.formatMismatch.recommendedSize;
+      if (state.activeArtboardId && typeof state.updateArtboard === 'function') {
+        state.updateArtboard(state.activeArtboardId, { width: rec.width, height: rec.height });
+      }
+      state.setCanvasSize?.({
+        name: current.formatMismatch.requestedLabel,
+        width: rec.width,
+        height: rec.height,
+      });
+      get().addThinkingEvent('Format Rethink', `Switched canvas to ${rec.width}x${rec.height} (${rec.aspectLabel}).`);
+    }
+
+    // Asset Availability Check (#8): lock uploaded image as hero reference if user confirmed
+    if (key === 'assetAvailability' && current.assetCheck && /^yes\b/i.test(trimmed)) {
+      const asset = current.assetCheck.asset;
+      state.lockProductReference?.({
+        id: asset.id || `upload_hero_${Date.now()}`,
+        name: asset.name,
+        src: asset.src,
+        preservePackagingLabels: true,
+        lockedAt: Date.now(),
+      });
+      get().addThinkingEvent('Asset Check', `Locked "${asset.name}" as the hero visual.`);
+    }
+
     const { parseMultiFieldClarificationAnswer, assessDesignRequest } =
       await import('../../services/clarificationEngine');
     const parsedReply = parseMultiFieldClarificationAnswer(trimmed, answers, key);
@@ -751,9 +852,67 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       set({ agentClarification: next, agentBrief: next.brief });
       return;
     }
+    if (next.status === 'needs_plan_approval') {
+      set({ agentStatus: 'planning', agentClarification: next, agentBrief: next.brief });
+      get().addThinkingEvent(
+        'Art Direction Plan',
+        'Brief questions resolved — review the 4-line Art Direction Plan before I build.'
+      );
+      return;
+    }
     set({ agentClarification: null, agentBrief: next.brief });
     get().addThinkingEvent('Clarification', 'Brief complete — generating from the answered design brief.');
     await get().runAgenticWorkflow(next.enrichedIntent);
+  },
+
+  /** Interactive Creative Plan Approval (#3): user clicked "Looks Good — Build It". */
+  approveCreativePlan: async () => {
+    const state = get() as any;
+    const current: ClarificationResult | null = state.agentClarification;
+    const answers: Partial<Record<ClarificationKey, string>> = {
+      ...state.agentAnswers,
+      planApproved: 'true',
+    };
+    const { briefToPrompt } = await import('../../services/clarificationEngine');
+    const approvedBrief: DesignBrief = {
+      ...(current?.brief || state.agentBrief || {}),
+      creativePlan: current?.creativePlan || state.agentBrief?.creativePlan,
+      clarificationStatus: 'user_approved',
+    };
+    set({ agentAnswers: answers, agentClarification: null, agentBrief: approvedBrief });
+    get().addThinkingEvent('Art Direction Plan', 'Plan approved — executing build from locked art direction.');
+    await get().runAgenticWorkflow(briefToPrompt(state.agentIntent, approvedBrief));
+  },
+
+  /** Interactive Creative Plan Adjustment (#3): refines the 4-line plan without spending build credits. */
+  adjustCreativePlan: async (feedback: string) => {
+    const trimmed = (feedback || '').trim();
+    if (!trimmed) {
+      return;
+    }
+    const state = get() as any;
+    const negs = extractNegativeConstraints(trimmed);
+    if (negs.length > 0) {
+      state.updateCreativeBriefMemory?.({ negative_constraints: negs });
+    }
+    const updatedIntent = `${state.agentIntent}\nPlan adjustment: ${trimmed}`;
+    const { triageDesignBriefWithLLM } = await import('../../services/briefTriageService');
+    const ctx: ClarificationContext = {
+      ...(state.buildClarificationContext() as ClarificationContext),
+      sessionAnswers: { ...(state.agentAnswers || {}), designDirection: trimmed },
+    };
+    const updated = await triageDesignBriefWithLLM(updatedIntent, ctx);
+    set({
+      agentIntent: updatedIntent,
+      agentStatus: 'planning',
+      agentClarification: {
+        ...updated,
+        status: 'needs_plan_approval',
+        executionMode: 'require_plan_approval',
+      },
+      agentBrief: updated.brief,
+    });
+    get().addThinkingEvent('Art Direction Plan', `Updated plan with your feedback: "${trimmed.slice(0, 70)}".`);
   },
 
   /** "Use your judgment": proceed NOW, with every assumption disclosed and

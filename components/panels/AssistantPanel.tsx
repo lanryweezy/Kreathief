@@ -603,7 +603,11 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   };
 
   const isBusyGenerating =
-    agentStatus !== 'idle' && agentStatus !== 'done' && agentStatus !== 'clarifying' && agentStatus !== 'error';
+    agentStatus !== 'idle' &&
+    agentStatus !== 'done' &&
+    agentStatus !== 'clarifying' &&
+    agentStatus !== 'planning' &&
+    agentStatus !== 'error';
 
   return (
     <div className="flex flex-col h-full bg-[#0A0A0C] z-[110]">
@@ -777,7 +781,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
 
         {/* Unified Clarification Round */}
         {(() => {
-          if (agentStatus !== 'clarifying') {
+          if (agentStatus !== 'clarifying' && agentStatus !== 'planning') {
             return null;
           }
           const artDirectionSurf = (activeA2UISurfaces || []).find((s) => s.kind === 'art_direction' && !s.dismissed);
@@ -1463,16 +1467,18 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 }
               }}
               placeholder={
-                agentStatus === 'clarifying'
-                  ? 'Type your answer, or tap an option above...'
-                  : 'Describe a design, paste a reference, or type @Layer to edit...'
+                agentStatus === 'planning'
+                  ? 'Type plan adjustments, or tap Looks Good — Build It above...'
+                  : agentStatus === 'clarifying'
+                    ? 'Type your answer, or tap an option above...'
+                    : 'Describe a design, paste a reference, or type @Layer to edit...'
               }
               className="w-full h-24 bg-transparent resize-none py-2.5 pr-3 text-sm text-white placeholder-zinc-500 focus:outline-none custom-scrollbar"
               disabled={isBusyGenerating}
             />
           </div>
 
-          {input.trim().length > 0 && !isCanvasEdit && agentStatus !== 'clarifying' && (
+          {input.trim().length > 0 && !isCanvasEdit && agentStatus !== 'clarifying' && agentStatus !== 'planning' && (
             <div className="flex items-center gap-1.5 px-2 pb-1.5 overflow-x-auto no-scrollbar">
               {[
                 { label: '+ 9:16 Story', snippet: '9:16 vertical format', test: /9:16|story|whatsapp/i },
@@ -1655,23 +1661,34 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 onClick={handleStartWorkflow}
                 disabled={!input.trim() || isBusyGenerating}
                 aria-label={
-                  agentStatus === 'clarifying'
-                    ? 'Answer the agent'
-                    : isCanvasEdit
-                      ? 'Apply AI Canvas Edit'
-                      : 'Start AI Design Workflow'
+                  agentStatus === 'planning'
+                    ? 'Adjust art direction plan'
+                    : agentStatus === 'clarifying'
+                      ? 'Answer the agent'
+                      : isCanvasEdit
+                        ? 'Apply AI Canvas Edit'
+                        : 'Start AI Design Workflow'
                 }
                 title={
                   typeof credits === 'number' &&
                   agentStatus !== 'clarifying' &&
+                  agentStatus !== 'planning' &&
                   credits < getGenerationCreditCost({ isCopilotEdit: isCanvasEdit })
                     ? 'Low AI credit balance — click to view options or upgrade'
                     : undefined
                 }
                 className="px-3.5 py-1.5 bg-[#FAFAFA] hover:bg-white rounded-full flex items-center justify-center text-[#0A0A0C] font-semibold text-micro gap-1.5 transition-all disabled:opacity-30"
               >
-                <span>{agentStatus === 'clarifying' ? 'Reply' : isCanvasEdit ? 'Apply' : 'Send'}</span>
-                {agentStatus !== 'clarifying' && (
+                <span>
+                  {agentStatus === 'planning'
+                    ? 'Adjust'
+                    : agentStatus === 'clarifying'
+                      ? 'Reply'
+                      : isCanvasEdit
+                        ? 'Apply'
+                        : 'Send'}
+                </span>
+                {agentStatus !== 'clarifying' && agentStatus !== 'planning' && (
                   <span
                     data-testid="credit-cost-badge"
                     aria-hidden="true"

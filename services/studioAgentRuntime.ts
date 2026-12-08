@@ -9,6 +9,12 @@ import {
 } from './studioToolRegistry';
 import { formatBrandKitPromptDigest } from './brandGuardrailsEngine';
 import { runVisualCritiqueLoop } from './visualCriticService';
+import {
+  detectEditAmbiguity,
+  extractNegativeConstraints,
+  inferChannelFraming,
+  inferDesignGoal,
+} from './preFlightBriefEngine';
 import { safeParseJSON } from '../utils/errorHandling';
 import { log } from '../utils/log';
 import type { AgentToolStep, Artboard, BrandKit, Layer, SpatialPin } from '../types';
@@ -129,7 +135,11 @@ export function parseLayerMentions(
   return { cleanPrompt: res.cleanPrompt, matchedLayers: res.matchedLayers };
 }
 
-function buildRuntimeSystemPrompt(spatialPin?: SpatialPin | null, mentions?: ParsedCanvasMentions): string {
+function buildRuntimeSystemPrompt(
+  userPrompt: string,
+  spatialPin?: SpatialPin | null,
+  mentions?: ParsedCanvasMentions
+): string {
   const state = useStore.getState();
   const activeArtboard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
   const selectedIds = new Set(state.selectedLayerIds || []);
@@ -226,18 +236,28 @@ function buildRuntimeSystemPrompt(spatialPin?: SpatialPin | null, mentions?: Par
     ? `\nLOCKED PRODUCT REFERENCE: "${lockedProduct.name}" — NEVER stretch, alter packaging labels, or substitute this product.\n`
     : '';
 
+  const goalProfile = inferDesignGoal(userPrompt);
+  const channelProfile = inferChannelFraming(
+    userPrompt,
+    activeArtboard ? { width: activeArtboard.width, height: activeArtboard.height } : undefined
+  );
+  const preFlightReasoningBlock = `\nPRE-FLIGHT ART DIRECTION SCRATCHPAD (THINK BEFORE MUTATING):
+- Design Goal: ${goalProfile.label} (${goalProfile.readingOrder}, target negative space ${goalProfile.negativeSpaceTarget}) — ${goalProfile.directive}
+- Channel Framing: ${channelProfile.label} — ${channelProfile.directive}\n`;
+
   return `You are Kreathief Creative Director — an autonomous, world-class graphic design agent operating directly on a live multi-layer vector and raster studio canvas.
 
 ${artboardLines.join('\n')}
-${mentionsBlock}${lassoBlock}${pinBlock}${briefBlock}${brandBlock}${productBlock}
+${mentionsBlock}${lassoBlock}${pinBlock}${briefBlock}${brandBlock}${productBlock}${preFlightReasoningBlock}
 
 OPERATING STANDARDS:
-1. ACT, DO NOT JUST TALK: Use your tools to make real, precise edits directly on the canvas. Chain multiple tools in sequence or parallel when the goal requires research, asset placement, layout composition, copywriting, and contrast verification.
-2. DESIGN EXCELLENCE: Enforce clear visual hierarchy (display headline 2.2x-3.5x larger than body), disciplined alignment, generous breathing room, and WCAG AA+ legibility (>= 4.5:1 text contrast). Whenever you place text over photography, ensure high-contrast color or add a subtle translucent scrim shape behind the text.
-3. SMART CLARIFICATION: Only call \`ask_clarifying_questions\` when a request is genuinely ambiguous (multiple un-selected targets could match, or critical copy/style facts are missing). When intent is clear, execute immediately and deliver polished work.
-4. NEVER INVENT BUSINESS FACTS: Do not fabricate phone numbers, prices, dates, or addresses not given by the user.
-5. VERIFY YOUR WORK: After significant layout, color, or image edits involving typography, call \`audit_and_fix_contrast\` with \`autoFix: true\` if legibility might be affected.
-6. CONCISE CLOSING SUMMARY: Once tools succeed, reply in 1-3 crisp, confident sentences summarizing exactly what you changed (no emojis, no fluff, no raw JSON).`;
+1. THINK BEFORE MUTATING (DO NOT RUSH): Before calling any mutating tool, silently determine the focal point, reading order (${goalProfile.readingOrder}), negative space ratio (${goalProfile.negativeSpaceTarget}), and exact target layer IDs so every move is deliberate.
+2. ACT, DO NOT JUST TALK: Use your tools to make real, precise edits directly on the canvas. Chain multiple tools in sequence or parallel when the goal requires research, asset placement, layout composition, copywriting, and contrast verification.
+3. DESIGN EXCELLENCE: Enforce clear visual hierarchy (display headline 2.2x-3.5x larger than body), disciplined alignment, generous breathing room, and WCAG AA+ legibility (>= 4.5:1 text contrast). Whenever you place text over photography, ensure high-contrast color or add a subtle translucent scrim shape behind the text.
+4. SMART CLARIFICATION: Only call \`ask_clarifying_questions\` when a request is genuinely ambiguous (multiple un-selected targets could match, or critical copy/style facts are missing). When intent is clear, execute immediately and deliver polished work.
+5. NEVER INVENT BUSINESS FACTS OR VIOLATE NEGATIVE CONSTRAINTS: Do not fabricate phone numbers, prices, dates, or addresses not given by the user, and NEVER violate anything listed under NEVER USE / REJECTED.
+6. VERIFY YOUR WORK: After significant layout, color, or image edits involving typography, call \`audit_and_fix_contrast\` with \`autoFix: true\` if legibility might be affected.
+7. CONCISE CLOSING SUMMARY: Once tools succeed, reply in 1-3 crisp, confident sentences summarizing exactly what you changed (no emojis, no fluff, no raw JSON).`;
 }
 
 export interface StudioAgentRuntimeOptions {
@@ -259,8 +279,36 @@ export async function runStudioAgentTurn(
   const state = useStore.getState();
   const activeArtboard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0] || null;
   const parsedMentions = parseCanvasMentions(userPrompt, activeArtboard, state.artboards || [], state.brandKits || []);
+  const hasExplicitMention =
+    parsedMentions.matchedLayers.length > 0 ||
+    parsedMentions.matchedArtboards.length > 0 ||
+    parsedMentions.matchedBrandKits.length > 0;
 
-  const systemPrompt = buildRuntimeSystemPrompt(spatialPin, parsedMentions);
+  // Constraint & Negative-Preference Extraction (#10): lock user prohibitions into persistent memory immediately
+  const extractedNegatives = extractNegativeConstraints(userPrompt);
+  if (extractedNegatives.length > 0) {
+    (state as any).updateCreativeBriefMemory?.({ negative_constraints: extractedNegatives });
+  }
+
+  // Ambiguity Detection on Edits (#5): pause and ask WHICH element + HOW on vague multi-layer edits with no selection/pin/@mention
+  const editAmbiguity = detectEditAmbiguity(
+    userPrompt,
+    activeArtboard,
+    state.selectedLayerIds || [],
+    spatialPin,
+    hasExplicitMention
+  );
+  if (editAmbiguity.isAmbiguous && editAmbiguity.question) {
+    callbacks?.onStatus?.('Clarifying target element before editing...');
+    return {
+      response: editAmbiguity.question,
+      didMutate: false,
+      needsClarification: true,
+      quickReplies: editAmbiguity.quickReplies || [],
+    };
+  }
+
+  const systemPrompt = buildRuntimeSystemPrompt(userPrompt, spatialPin, parsedMentions);
   const tools = getOpenRouterStudioTools();
 
   const history = (state.conversationHistory || [])

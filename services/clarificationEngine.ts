@@ -5,10 +5,41 @@ import {
   CreativeBriefDimensions,
 } from '../types/brief';
 import { rankStylesForPrompt } from './designStyleDatabase';
+import {
+  buildCreativePlanProposal,
+  detectFormatMismatch,
+  detectUploadedHeroAssetOpportunity,
+  extractNegativeConstraints,
+  formatReasoningScratchpadDirective,
+  inferChannelFraming,
+  inferDesignGoal,
+  isComplexBriefForPlanApproval,
+  scoreBriefCompleteness,
+  type AssetOpportunityProposal,
+  type BriefCompletenessScore,
+  type ChannelFramingProfile,
+  type CreativePlanProposal,
+  type DesignGoalProfile,
+  type FormatMismatchProposal,
+  type UploadedAssetSummary,
+} from './preFlightBriefEngine';
+
+export type {
+  AssetOpportunityProposal,
+  BriefCompletenessScore,
+  ChannelFramingProfile,
+  CreativePlanProposal,
+  DesignGoalProfile,
+  FormatMismatchProposal,
+  UploadedAssetSummary,
+};
 
 export type ClarificationKey =
   | 'subject'
   | 'format'
+  | 'formatMismatch'
+  | 'assetAvailability'
+  | 'planApproved'
   | 'tone'
   | 'audience'
   | 'callToAction'
@@ -26,6 +57,10 @@ export interface ClarificationContext {
   brandPalette?: string[];
   hasStyleReference?: boolean;
   styleReferenceName?: string;
+  hasLockedProduct?: boolean;
+  uploadedAssets?: UploadedAssetSummary[];
+  selectedLayerIds?: string[];
+  existingNegativeConstraints?: string[];
   designWeaknesses?: string[];
   sessionAnswers?: Record<string, string>;
   projectId?: string;
@@ -109,17 +144,24 @@ export interface Assumption {
 }
 
 export interface ClarificationResult {
-  status: 'ready' | 'ready_with_assumptions' | 'needs_questions';
-  executionMode: 'direct' | 'require_clarification' | 'ask_targeted_questions';
+  status: 'ready' | 'ready_with_assumptions' | 'needs_questions' | 'needs_plan_approval';
+  executionMode: 'direct' | 'require_clarification' | 'ask_targeted_questions' | 'require_plan_approval';
   vaguenessLevel?: PromptVaguenessLevel;
   responseStrategy?: ResponseStrategy;
-  nextAction?: 'generate' | 'clarify';
+  nextAction?: 'generate' | 'clarify' | 'approve_plan';
   confidence: number;
   brief: DesignBrief;
   questions: ClarificationQuestion[];
   assumptions: Assumption[];
   missingRequirements: Array<{ key: string; importance: 'blocking' | 'important' | 'nice_to_have' }>;
   enrichedIntent: string;
+  completenessScore?: BriefCompletenessScore;
+  designGoal?: DesignGoalProfile;
+  channelFraming?: ChannelFramingProfile;
+  extractedNegativeConstraints?: string[];
+  creativePlan?: CreativePlanProposal;
+  formatMismatch?: FormatMismatchProposal | null;
+  assetCheck?: AssetOpportunityProposal | null;
 }
 
 /**
@@ -183,6 +225,15 @@ export function briefToPrompt(prompt: string, brief: DesignBrief): string {
   }
   if (brief.callToAction) {
     parts.push(`Call to Action: ${brief.callToAction}`);
+  }
+  if (brief.designGoal?.directive) {
+    parts.push(`Design Goal: ${brief.designGoal.label} — ${brief.designGoal.directive}`);
+  }
+  if (brief.channelFraming?.directive) {
+    parts.push(`Channel Framing: ${brief.channelFraming.label} — ${brief.channelFraming.directive}`);
+  }
+  if (brief.creativePlan) {
+    parts.push(formatReasoningScratchpadDirective(brief.creativePlan));
   }
   return parts.join('\n');
 }
@@ -399,6 +450,14 @@ export function buildCreativeBriefMemory(
     value,
   }));
 
+  const negativeConstraints = Array.from(
+    new Set([
+      ...(context.existingNegativeConstraints || []),
+      ...extractNegativeConstraints(prompt),
+      ...Object.values(answers).flatMap((v) => extractNegativeConstraints(String(v || ''))),
+    ])
+  );
+
   return {
     project_id: context.projectId || 'project_active',
     objective: brief.subject || prompt.slice(0, 80) || 'graphic_design',
@@ -412,6 +471,7 @@ export function buildCreativeBriefMemory(
     assumptions,
     unresolved_questions: questions.map((q) => q.requirementKey),
     user_approved: assumptions.filter((a) => a.userConfirmed).map((a) => a.id),
+    ...(negativeConstraints.length > 0 ? { negative_constraints: negativeConstraints } : {}),
     revision_history: revisionHistory,
   };
 }
@@ -441,6 +501,45 @@ export function assessDesignRequest(
   const lower = raw.toLowerCase();
   const answers = context.sessionAnswers || {};
 
+  // Phase 1 Pre-Flight Intelligence: 5-axis score, goal, channel framing, negative constraints, format/asset checks
+  const extractedNegativeConstraints = Array.from(
+    new Set([
+      ...(context.existingNegativeConstraints || []),
+      ...extractNegativeConstraints(raw),
+      ...Object.values(answers).flatMap((v) => extractNegativeConstraints(String(v || ''))),
+    ])
+  );
+  const designGoal = inferDesignGoal(raw);
+  const channelFraming = inferChannelFraming(raw, context.canvasSize);
+  const completenessScore = scoreBriefCompleteness(raw, context);
+  const formatMismatch =
+    !answers['formatMismatch'] && !answers['judgment'] ? detectFormatMismatch(raw, context.canvasSize) : null;
+  const assetCheck =
+    !answers['assetAvailability'] && !answers['judgment']
+      ? detectUploadedHeroAssetOpportunity(raw, context.uploadedAssets, context.hasLockedProduct)
+      : null;
+  const chosenUploadedHeroName =
+    answers['assetAvailability'] && /^yes\b/i.test(answers['assetAvailability'])
+      ? context.uploadedAssets?.[0]?.name
+      : undefined;
+  const creativePlan = buildCreativePlanProposal(raw, {
+    canvasSize: context.canvasSize,
+    brandName: answers['subject'] || context.brandName,
+    brandPalette: context.brandPalette,
+    negativeConstraints: extractedNegativeConstraints,
+    uploadedHeroName: chosenUploadedHeroName,
+  });
+
+  const phase1Meta = {
+    completenessScore,
+    designGoal,
+    channelFraming,
+    extractedNegativeConstraints,
+    creativePlan,
+    formatMismatch,
+    assetCheck,
+  };
+
   const brief: DesignBrief = {
     subject: answers['subject'] || undefined,
     format: answers['format'] || undefined,
@@ -448,6 +547,9 @@ export function assessDesignRequest(
     callToAction: answers['callToAction'] || undefined,
     designDirection: answers['designDirection'] || undefined,
     headline: answers['headline'] || undefined,
+    designGoal,
+    channelFraming,
+    creativePlan,
     confidence: {},
   };
 
@@ -811,6 +913,7 @@ export function assessDesignRequest(
     }
 
     const assumptionText = describeAssumptions(assumptions).join('\n• ');
+    brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, []);
     return {
       status: 'ready_with_assumptions',
       executionMode: 'direct',
@@ -821,7 +924,34 @@ export function assessDesignRequest(
       assumptions,
       missingRequirements: [],
       enrichedIntent: `Design brief (from user request): ${raw}\n\nWorking assumptions:\n• ${assumptionText}`,
+      ...phase1Meta,
     };
+  }
+
+  // 3b. Format-Aware Rethinking (#7): proactively catch format vs canvas mismatch before designing
+  if (formatMismatch && !context.hasExistingDesign) {
+    questions.push({
+      requirementKey: 'formatMismatch',
+      question: formatMismatch.question,
+      options: [formatMismatch.switchOption, formatMismatch.keepOption],
+      suggestedDefault: formatMismatch.switchOption,
+      interactionType: 'format_selector',
+      allowFreeText: false,
+    });
+    missingRequirements.push({ key: 'formatMismatch', importance: 'blocking' });
+  }
+
+  // 3c. Asset Availability Check (#8): ask before generating synthetic photos when user already uploaded an asset
+  if (assetCheck && !context.hasExistingDesign && questions.length < 2) {
+    questions.push({
+      requirementKey: 'assetAvailability',
+      question: assetCheck.question,
+      options: [assetCheck.useUploadedOption, assetCheck.generateFreshOption],
+      suggestedDefault: assetCheck.useUploadedOption,
+      interactionType: 'single_choice',
+      allowFreeText: true,
+    });
+    missingRequirements.push({ key: 'assetAvailability', importance: 'important' });
   }
 
   // 4. Missing exact content request (e.g. "include the date and price" without providing them)
@@ -921,7 +1051,7 @@ export function assessDesignRequest(
     /\b(?:targeting|aimed\s+at|built\s+for|geared\s+toward)\s+[a-z0-9\s]{3,}/i.test(lower) ||
     Boolean(answers['audience']);
 
-  if (!hasAudience && questions.length < 3) {
+  if (!hasAudience && questions.length < 2) {
     questions.push({
       requirementKey: 'audience',
       question: 'Who is the target audience?',
@@ -932,6 +1062,41 @@ export function assessDesignRequest(
     missingRequirements.push({ key: 'audience', importance: 'important' });
   }
 
+  // 5b. Pre-Flight 5-Axis Completeness Check (#1 + #2): if 2+ axes are missing (e.g. missing Mood + Goal/CTA)
+  // and no taste question has been queued yet, ask ONE visual mood board question (capped at 2 total).
+  if (
+    completenessScore.shouldPauseAndThink &&
+    !context.hasExistingDesign &&
+    !answers['designDirection'] &&
+    !answers['judgment'] &&
+    questions.length < 2 &&
+    completenessScore.missingAxes.includes('mood_tone') &&
+    !questions.some((q) => q.requirementKey === 'designDirection')
+  ) {
+    const matchedStyles = rankStylesForPrompt(raw, 3);
+    const optionSwatches: Record<string, string[]> = {};
+    const optionDescriptions: Record<string, string> = {};
+    const styleLabels = matchedStyles.map((s) => {
+      const label = s.name;
+      optionSwatches[label] = [s.palette.background, s.palette.primary, s.palette.accent];
+      optionDescriptions[label] = s.tagline;
+      return label;
+    });
+    if (styleLabels.length >= 2) {
+      questions.push({
+        requirementKey: 'designDirection',
+        question: 'Which visual mood fits best before I lay this out?',
+        options: styleLabels,
+        optionSwatches,
+        optionDescriptions,
+        interactionType: 'visual_board',
+        suggestedDefault: styleLabels[0],
+        allowFreeText: true,
+      });
+      missingRequirements.push({ key: 'designDirection', importance: 'important' });
+    }
+  }
+
   // Check if complete brief with subject & context
   const isDetailedPrompt =
     !isVagueSubject &&
@@ -939,6 +1104,30 @@ export function assessDesignRequest(
 
   if (isDetailedPrompt && questions.length === 0) {
     brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, []);
+
+    // Interactive Creative Plan Approval (Plan -> Build) (#3) for complex multi-deliverable / launch briefs
+    if (
+      isComplexBriefForPlanApproval(raw) &&
+      !context.hasExistingDesign &&
+      !answers['planApproved'] &&
+      !answers['judgment']
+    ) {
+      return {
+        status: 'needs_plan_approval',
+        executionMode: 'require_plan_approval',
+        vaguenessLevel: 1,
+        responseStrategy: 'confirm',
+        nextAction: 'approve_plan',
+        confidence: 0.92,
+        brief,
+        questions: [],
+        assumptions,
+        missingRequirements: [],
+        enrichedIntent: briefToPrompt(raw, brief),
+        ...phase1Meta,
+      };
+    }
+
     return {
       status: 'ready',
       executionMode: 'direct',
@@ -951,14 +1140,15 @@ export function assessDesignRequest(
       assumptions,
       missingRequirements: [],
       enrichedIntent: `Design brief (from user request): ${raw}`,
+      ...phase1Meta,
     };
   }
 
   if (questions.length > 0) {
-    // If the blocking subject has been resolved, downgrade to ask_targeted_questions
+    // Enforce 2-Question Maximum Creative Intake (#2)
     const hasBlockingGap = missingRequirements.some((m) => m.importance === 'blocking');
     const executionMode = hasBlockingGap ? 'require_clarification' : 'ask_targeted_questions';
-    const trimmedQuestions = questions.slice(0, 3);
+    const trimmedQuestions = questions.slice(0, 2);
     brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, trimmedQuestions);
 
     return {
@@ -966,16 +1156,42 @@ export function assessDesignRequest(
       executionMode,
       vaguenessLevel,
       responseStrategy,
+      nextAction: 'clarify',
       confidence: 0.6,
       brief,
       questions: trimmedQuestions,
       assumptions,
       missingRequirements,
       enrichedIntent: raw,
+      ...phase1Meta,
     };
   }
 
   brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, []);
+
+  // Interactive Creative Plan Approval (Plan -> Build) (#3) for complex briefs once questions are resolved
+  if (
+    isComplexBriefForPlanApproval(raw) &&
+    !context.hasExistingDesign &&
+    !answers['planApproved'] &&
+    !answers['judgment']
+  ) {
+    return {
+      status: 'needs_plan_approval',
+      executionMode: 'require_plan_approval',
+      vaguenessLevel: 1,
+      responseStrategy: 'confirm',
+      nextAction: 'approve_plan',
+      confidence: 0.9,
+      brief,
+      questions: [],
+      assumptions,
+      missingRequirements: [],
+      enrichedIntent: briefToPrompt(raw, brief),
+      ...phase1Meta,
+    };
+  }
+
   return {
     status: assumptions.length > 0 ? 'ready_with_assumptions' : 'ready',
     executionMode: 'direct',
@@ -988,6 +1204,7 @@ export function assessDesignRequest(
     assumptions,
     missingRequirements: [],
     enrichedIntent: `Design brief (from user request): ${raw}`,
+    ...phase1Meta,
   };
 }
 
@@ -1052,7 +1269,22 @@ export function applyClarificationAnswer(
     result.executionMode = 'ask_targeted_questions';
   }
 
-  if (result.status !== 'needs_questions') {
+  if (key === 'formatMismatch') {
+    const dim = answer.match(/(\d{3,4})\s*[x×]\s*(\d{3,4})/i);
+    if (dim) {
+      result.brief.format = `${dim[1]}×${dim[2]}`;
+    }
+  }
+
+  if (key === 'planApproved') {
+    if (result.status === 'needs_plan_approval') {
+      result.status = 'ready';
+      result.executionMode = 'direct';
+      result.nextAction = 'generate';
+    }
+  }
+
+  if (result.status !== 'needs_questions' && result.status !== 'needs_plan_approval') {
     result.enrichedIntent = briefToPrompt(prompt, result.brief);
   }
 

@@ -175,19 +175,207 @@ const QuestionBlock: React.FC<{
 };
 
 export const ClarificationCard: React.FC = () => {
-  const { agentClarification, agentAnswers, answerClarification, proceedWithAssumptions, dismissClarification } =
-    useStore(
-      useShallow((state) => ({
-        agentClarification: state.agentClarification,
-        agentAnswers: state.agentAnswers,
-        answerClarification: state.answerClarification,
-        proceedWithAssumptions: state.proceedWithAssumptions,
-        dismissClarification: state.dismissClarification,
-      }))
-    );
+  const [showAdjustInput, setShowAdjustInput] = useState(false);
+  const [adjustText, setAdjustText] = useState('');
 
-  if (!agentClarification || agentClarification.questions.length === 0) {
+  const {
+    agentStatus,
+    agentClarification,
+    agentAnswers,
+    answerClarification,
+    approveCreativePlan,
+    adjustCreativePlan,
+    proceedWithAssumptions,
+    dismissClarification,
+  } = useStore(
+    useShallow((state) => ({
+      agentStatus: state.agentStatus,
+      agentClarification: state.agentClarification,
+      agentAnswers: state.agentAnswers,
+      answerClarification: state.answerClarification,
+      approveCreativePlan: state.approveCreativePlan,
+      adjustCreativePlan: state.adjustCreativePlan,
+      proceedWithAssumptions: state.proceedWithAssumptions,
+      dismissClarification: state.dismissClarification,
+    }))
+  );
+
+  if (!agentClarification) {
     return null;
+  }
+
+  const isPlanApproval =
+    (agentStatus === 'planning' || agentClarification.status === 'needs_plan_approval') &&
+    Boolean(agentClarification.creativePlan);
+
+  if (!isPlanApproval && agentClarification.questions.length === 0) {
+    return null;
+  }
+
+  const completeness = agentClarification.completenessScore;
+  const negativeConstraints = agentClarification.extractedNegativeConstraints || [];
+  const axisBadges: Array<{ key: 'subject' | 'audience' | 'goal_cta' | 'mood_tone' | 'format'; label: string }> = [
+    { key: 'subject', label: 'Subject' },
+    { key: 'audience', label: 'Audience' },
+    { key: 'goal_cta', label: 'Goal' },
+    { key: 'mood_tone', label: 'Mood' },
+    { key: 'format', label: 'Format' },
+  ];
+
+  if (isPlanApproval && agentClarification.creativePlan) {
+    const plan = agentClarification.creativePlan;
+    return (
+      <div
+        data-testid="creative-plan-approval-card"
+        className="bg-[#101013] border border-white/15 rounded-2xl p-4 space-y-3.5 shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-300"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
+              <AgentIcons.Sparkles className="w-4 h-4 text-white" />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-[10px] font-black text-white uppercase tracking-widest">
+                Art Direction Plan — Review Before Building
+              </h4>
+              <p className="text-[10px] text-zinc-400 mt-0.5 leading-snug">
+                {plan.goalLabel} &middot; {plan.formatLabel}
+              </p>
+            </div>
+          </div>
+          {completeness && (
+            <span className="px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[9px] font-mono text-zinc-200 shrink-0">
+              {completeness.total}/5 Brief
+            </span>
+          )}
+        </div>
+
+        {/* 4-Line Art Direction Plan */}
+        <div className="space-y-2 bg-[#0A0A0C] border border-white/10 rounded-xl p-3 text-left">
+          <div className="flex items-start gap-2">
+            <span className="text-[9px] font-black uppercase tracking-wider text-zinc-500 w-16 shrink-0 pt-0.5">
+              Concept
+            </span>
+            <p className="text-[11px] text-zinc-100 leading-snug">{plan.concept}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[9px] font-black uppercase tracking-wider text-zinc-500 w-16 shrink-0">Palette</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {plan.palette.map((swatch, idx) => (
+                <span
+                  key={`${swatch.hex}-${idx}`}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-mono text-zinc-200"
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full border border-white/25"
+                    style={{ backgroundColor: swatch.hex }}
+                  />
+                  <span>{swatch.hex}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-start gap-2">
+            <span className="text-[9px] font-black uppercase tracking-wider text-zinc-500 w-16 shrink-0 pt-0.5">
+              Type
+            </span>
+            <p className="text-[11px] text-zinc-200 leading-snug">
+              <span className="font-bold text-white">{plan.typographyPairing.displayFont}</span> +{' '}
+              <span className="font-semibold text-zinc-300">{plan.typographyPairing.bodyFont}</span> &mdash;{' '}
+              <span className="text-zinc-400">{plan.typographyPairing.note}</span>
+            </p>
+          </div>
+          <div className="flex items-start gap-2">
+            <span className="text-[9px] font-black uppercase tracking-wider text-zinc-500 w-16 shrink-0 pt-0.5">
+              Hero
+            </span>
+            <p className="text-[11px] text-zinc-200 leading-snug">{plan.heroVisual}</p>
+          </div>
+        </div>
+
+        {negativeConstraints.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500 mr-1">Avoid:</span>
+            {negativeConstraints.map((c) => (
+              <span
+                key={c}
+                className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[9px] text-zinc-300"
+              >
+                {c}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Collapsible Art Direction Scratchpad */}
+        <details className="group">
+          <summary className="cursor-pointer text-[9px] font-black text-zinc-500 uppercase tracking-widest hover:text-zinc-300 transition-colors list-none flex items-center gap-1.5">
+            <AgentIcons.Zap className="w-3 h-3 text-zinc-400" />
+            Layout reasoning ({plan.scratchpad.readingOrder}, {plan.scratchpad.negativeSpaceRatio} open space)
+            <span className="group-open:rotate-90 transition-transform text-[8px]">&#9656;</span>
+          </summary>
+          <div className="mt-2 space-y-1 pl-2.5 border-l border-white/10 text-[10px] text-zinc-400 leading-snug">
+            <p>
+              <span className="font-bold text-zinc-200">Focal Point:</span> {plan.scratchpad.focalPoint}
+            </p>
+            <p>
+              <span className="font-bold text-zinc-200">Channel Framing:</span> {plan.scratchpad.channelAdaptation}
+            </p>
+          </div>
+        </details>
+
+        {showAdjustInput && (
+          <div className="flex gap-1.5 pt-1">
+            <input
+              value={adjustText}
+              onChange={(e) => setAdjustText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && adjustText.trim()) {
+                  void adjustCreativePlan(adjustText.trim());
+                  setAdjustText('');
+                  setShowAdjustInput(false);
+                }
+              }}
+              placeholder="e.g. Use warmer sand tones, no serif fonts..."
+              className="flex-1 min-w-0 bg-[#0A0A0C] border border-white/15 focus:border-white/40 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-600 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (adjustText.trim()) {
+                  void adjustCreativePlan(adjustText.trim());
+                  setAdjustText('');
+                  setShowAdjustInput(false);
+                }
+              }}
+              disabled={!adjustText.trim()}
+              className="px-2.5 py-1.5 bg-white/10 hover:bg-white/20 disabled:opacity-30 rounded-lg text-[10px] font-bold text-white transition-colors"
+            >
+              Update
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/5">
+          <button
+            type="button"
+            onClick={() => setShowAdjustInput((prev) => !prev)}
+            className="px-2.5 py-1.5 text-[10px] font-bold text-zinc-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg transition-colors"
+          >
+            Adjust Plan
+          </button>
+          <button
+            type="button"
+            data-testid="approve-creative-plan-btn"
+            onClick={() => void approveCreativePlan()}
+            className="px-3.5 py-1.5 bg-[#FAFAFA] hover:bg-white rounded-lg text-[10px] font-black text-[#0A0A0C] transition-colors flex items-center gap-1.5"
+          >
+            <span>Looks Good — Build It</span>
+            <AgentIcons.Sparkles className="w-3 h-3" />
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const hasBlocking = agentClarification.executionMode === 'require_clarification';
@@ -198,18 +386,64 @@ export const ClarificationCard: React.FC = () => {
         <div className="w-8 h-8 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
           <AgentIcons.Sparkles className="w-4 h-4 text-white" />
         </div>
-        <div className="min-w-0">
-          <h4 className="text-[10px] font-black text-white uppercase tracking-widest">
-            Before I design — {agentClarification.questions.length} quick question
-            {agentClarification.questions.length > 1 ? 's' : ''}
-          </h4>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-[10px] font-black text-white uppercase tracking-widest">
+              Before I design — {agentClarification.questions.length} quick question
+              {agentClarification.questions.length > 1 ? 's' : ''}
+            </h4>
+            {completeness && (
+              <span
+                data-testid="brief-completeness-badge"
+                className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-[9px] font-mono text-zinc-200 shrink-0"
+              >
+                {completeness.total}/5
+              </span>
+            )}
+          </div>
           <p className="text-[10px] text-gray-400 font-medium mt-1 leading-relaxed">
-            {hasBlocking
-              ? 'Your brief is missing something that would materially change the result. Answer, or let me draft on disclosed assumptions.'
-              : 'I can already start — these answers just sharpen the first draft.'}
+            {completeness?.thinkingAloudSummary ||
+              (hasBlocking
+                ? 'Your brief is missing something that would materially change the result. Answer, or let me draft on disclosed assumptions.'
+                : 'I can already start — these answers just sharpen the first draft.')}
           </p>
         </div>
       </div>
+
+      {/* 5-Axis Pre-Flight Completeness Bar */}
+      {completeness && (
+        <div className="flex flex-wrap gap-1">
+          {axisBadges.map((axis) => {
+            const ok = completeness.axes[axis.key]?.present;
+            return (
+              <span
+                key={axis.key}
+                className={`px-2 py-0.5 rounded-full text-[9px] font-semibold border ${
+                  ok
+                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                    : 'bg-white/5 border-white/10 text-zinc-400'
+                }`}
+              >
+                {ok ? 'OK' : 'Need'} &middot; {axis.label}
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      {negativeConstraints.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500 mr-1">Locked Constraints:</span>
+          {negativeConstraints.map((c) => (
+            <span
+              key={c}
+              className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[9px] text-zinc-300"
+            >
+              {c}
+            </span>
+          ))}
+        </div>
+      )}
 
       <div className="space-y-4 pl-1">
         {agentClarification.questions.map((question, i) => (
@@ -256,7 +490,7 @@ export const ClarificationCard: React.FC = () => {
         </button>
         <button
           onClick={proceedWithAssumptions}
-          className="px-3 py-1.5 bg-white/10 hover:bg-brand-600 border border-white/10 rounded-lg text-[10px] font-bold text-white transition-colors flex items-center gap-1.5"
+          className="px-3 py-1.5 bg-[#FAFAFA] hover:bg-white rounded-lg text-[10px] font-bold text-[#0A0A0C] transition-colors flex items-center gap-1.5"
         >
           Use your judgment
           <AgentIcons.Sparkles className="w-3 h-3" />

@@ -58,6 +58,7 @@ import {
 } from '../../services/brandGuardrailsEngine';
 import { computeWcagContrastRatio } from '../../services/canvasDesignLinter';
 import { log } from '../../utils/log';
+import { extractNegativeConstraints } from '../../services/preFlightBriefEngine';
 
 export type UnifiedExecutionRoute =
   | 'copilot_mutation'
@@ -1557,6 +1558,14 @@ export function createUnifiedAISlice(
         });
       }
 
+      // Always extract & lock negative constraints ("no neon", "don't cover the face") into persistent session memory (#10)
+      const negativeConstraints = extractNegativeConstraints(trimmed);
+      if (negativeConstraints.length > 0) {
+        get().updateCreativeBriefMemory({
+          negative_constraints: negativeConstraints,
+        });
+      }
+
       const skillProfile = detectUserSkillProfile(trimmed);
       set({ detectedSkillMode: skillProfile.level });
 
@@ -1636,15 +1645,23 @@ export function createUnifiedAISlice(
         return decision;
       }
 
-      // 1. Active clarification turn takes priority over starting a fresh classification
-      if (state.agentStatus === 'clarifying' && !options?.forceRoute) {
+      // 1. Active clarification or plan-approval turn takes priority over starting a fresh classification
+      if ((state.agentStatus === 'clarifying' || state.agentStatus === 'planning') && !options?.forceRoute) {
+        const isPlanning = state.agentStatus === 'planning';
+        const isApprovalReply =
+          isPlanning &&
+          /^(?:looks?\s+good|build\s+it|approve|approved|go\s+ahead|yes|ship\s+it|proceed|confirm)\b/i.test(trimmed);
         const decision: LastRoutingDecision = {
           prompt: trimmed,
           intent: {
             decision: 'fresh_composition',
             confidence: 1.0,
             latencyMs: 0,
-            reasoningBrief: 'Active clarification session: routing natural-language answer to clarification engine',
+            reasoningBrief: isPlanning
+              ? isApprovalReply
+                ? 'Art direction plan approved: launching build'
+                : 'Art direction plan adjustment requested'
+              : 'Active clarification session: routing natural-language answer to clarification engine',
             source: 'local_fast_kernel',
           },
           route: 'clarification_turn',
@@ -1657,7 +1674,15 @@ export function createUnifiedAISlice(
           timestamp: now,
           decision,
         });
-        await get().answerClarification(null, trimmed);
+        if (isPlanning) {
+          if (isApprovalReply) {
+            await get().approveCreativePlan();
+          } else {
+            await get().adjustCreativePlan(trimmed);
+          }
+        } else {
+          await get().answerClarification(null, trimmed);
+        }
         return decision;
       }
 
