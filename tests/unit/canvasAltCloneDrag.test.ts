@@ -248,9 +248,9 @@ describe('Improvement #3: Alt + Drag Duplicate & Mid-Drag Cloning', () => {
       expect(clone.x).toBe(200);
       expect(clone.y).toBe(130);
 
-      expect(collaborationService.broadcastLayerChange).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'create', layerId: cloneId })
-      );
+      // Live sync is owned by the store-level collaboration middleware (diffs artboards and emits
+      // batched ops); gestures no longer broadcast ad-hoc per-layer packets.
+      expect(collaborationService.broadcastLayerChange).not.toHaveBeenCalled();
 
       // Single atomic Undo removes the clone and restores original selection
       expect(stAfter.past).toHaveLength(1);

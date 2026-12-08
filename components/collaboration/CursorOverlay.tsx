@@ -3,6 +3,107 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
 
 const CURSOR_SIZE = 20;
+/** Fraction of the remaining distance covered per 60fps frame (frame-rate independent below). */
+const CURSOR_LERP_PER_FRAME = 0.35;
+/** World-space jumps larger than this snap instead of gliding across the canvas. */
+const CURSOR_TELEPORT_DISTANCE = 1500;
+const CURSOR_SETTLE_EPSILON = 0.1;
+
+interface InterpolatedCursorProps {
+  x: number;
+  y: number;
+  zoom: number;
+  panX: number;
+  panY: number;
+  children: React.ReactNode;
+}
+
+/**
+ * Remote cursor that glides between ~30Hz network samples with a requestAnimationFrame lerp.
+ * Position is written straight to the DOM transform, so animation frames never re-render React.
+ */
+const InterpolatedCursor: React.FC<InterpolatedCursorProps> = ({ x, y, zoom, panX, panY, children }) => {
+  const elRef = React.useRef<HTMLDivElement>(null);
+  const positionRef = React.useRef<{ x: number; y: number } | null>(null);
+  const targetRef = React.useRef({ x, y });
+  const viewRef = React.useRef({ zoom, panX, panY });
+  const rafRef = React.useRef<number | null>(null);
+  const lastFrameRef = React.useRef<number | null>(null);
+
+  targetRef.current = { x, y };
+  viewRef.current = { zoom, panX, panY };
+
+  const paint = React.useCallback(() => {
+    const el = elRef.current;
+    const pos = positionRef.current;
+    if (!el || !pos) {
+      return;
+    }
+    const view = viewRef.current;
+    el.style.transform = `translate3d(${pos.x * view.zoom + view.panX - 2}px, ${pos.y * view.zoom + view.panY - 2}px, 0)`;
+  }, []);
+
+  const step = React.useCallback(
+    (now: number) => {
+      const pos = positionRef.current;
+      if (!pos) {
+        rafRef.current = null;
+        return;
+      }
+      const target = targetRef.current;
+      const elapsed = lastFrameRef.current === null ? 16.67 : Math.min(100, now - lastFrameRef.current);
+      lastFrameRef.current = now;
+      const alpha = 1 - Math.pow(1 - CURSOR_LERP_PER_FRAME, elapsed / 16.67);
+      const nextX = pos.x + (target.x - pos.x) * alpha;
+      const nextY = pos.y + (target.y - pos.y) * alpha;
+      if (Math.abs(target.x - nextX) < CURSOR_SETTLE_EPSILON && Math.abs(target.y - nextY) < CURSOR_SETTLE_EPSILON) {
+        positionRef.current = { x: target.x, y: target.y };
+        paint();
+        rafRef.current = null;
+        lastFrameRef.current = null;
+        return;
+      }
+      positionRef.current = { x: nextX, y: nextY };
+      paint();
+      rafRef.current = requestAnimationFrame(step);
+    },
+    [paint]
+  );
+
+  React.useLayoutEffect(() => {
+    const pos = positionRef.current;
+    if (!pos || Math.hypot(x - pos.x, y - pos.y) > CURSOR_TELEPORT_DISTANCE) {
+      positionRef.current = { x, y };
+      paint();
+      return;
+    }
+    if (rafRef.current === null && typeof requestAnimationFrame === 'function') {
+      lastFrameRef.current = null;
+      rafRef.current = requestAnimationFrame(step);
+    }
+  }, [x, y, paint, step]);
+
+  // Pan / zoom must move the cursor with the canvas immediately, not glide.
+  React.useLayoutEffect(() => {
+    paint();
+  }, [zoom, panX, panY, paint]);
+
+  React.useEffect(
+    () => () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    },
+    []
+  );
+
+  return (
+    <div ref={elRef} data-testid="remote-cursor" className="absolute left-0 top-0 will-change-transform">
+      {children}
+    </div>
+  );
+};
 
 /**
  * Enhanced CursorOverlay — shows remote users' cursors (world -> screen transformed),
@@ -163,19 +264,9 @@ export const CursorOverlay: React.FC = () => {
         const layerName = activeLayerId
           ? layers.find((l) => l.id === activeLayerId)?.name || layerById[activeLayerId]?.name
           : null;
-        const screenX = cursor.x * zoom + panOffset.x;
-        const screenY = cursor.y * zoom + panOffset.y;
 
         return (
-          <div
-            key={userId}
-            className="absolute transition-all duration-100 ease-out"
-            style={{
-              left: screenX,
-              top: screenY,
-              transform: 'translate(-2px, -2px)',
-            }}
-          >
+          <InterpolatedCursor key={userId} x={cursor.x} y={cursor.y} zoom={zoom} panX={panOffset.x} panY={panOffset.y}>
             <div className="relative">
               <svg
                 width={CURSOR_SIZE}
@@ -214,7 +305,7 @@ export const CursorOverlay: React.FC = () => {
                 editing: {layerName}
               </div>
             )}
-          </div>
+          </InterpolatedCursor>
         );
       })}
     </div>

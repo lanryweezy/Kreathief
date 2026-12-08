@@ -3,6 +3,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase/client';
 import type { Layer, LayerSoftLock, ReviewApprovalRecord } from '../types';
 import { log } from '../utils/log';
 import type { CanvasComment } from './commentService';
+import type { SyncOp } from './collaborationSync';
 
 export type { CanvasComment };
 
@@ -17,12 +18,54 @@ export interface PresenceState {
   lastSeen: number;
 }
 
+export type LayerChangeType = 'update' | 'create' | 'delete' | 'reorder' | 'artboard_update' | 'batch';
+
+const LAYER_CHANGE_TYPES = new Set<LayerChangeType>([
+  'update',
+  'create',
+  'delete',
+  'reorder',
+  'artboard_update',
+  'batch',
+]);
+
 export interface LayerChange {
-  type: 'update' | 'create' | 'delete' | 'reorder';
+  type: LayerChangeType;
   userId: string;
+  /** Target layer, or '*' for batches / artboard-level ops. */
   layerId: string;
+  /** Owning artboard. Required to avoid writing into the receiver's active artboard by mistake. */
+  artboardId?: string;
+  /** Monotonic per-sender-session sequence number (dedupe + ordering guard). */
+  opSeq?: number;
+  /** Random per-page-load id so a reloaded sender restarts opSeq safely. */
+  sessionId?: string;
+  /** Ops carried by a 'batch' change. */
+  ops?: SyncOp[];
   data: Layer | Partial<Layer> | Record<string, unknown> | null;
   timestamp: number;
+}
+
+export interface StateSyncSnapshot {
+  artboards: unknown[];
+}
+
+/** Stay comfortably under the Supabase Realtime per-message payload ceiling. */
+const MAX_BROADCAST_PAYLOAD_CHARS = 180_000;
+const SNAPSHOT_CHUNK_CHARS = 150_000;
+const STATE_SYNC_FIRST_RESPONSE_TIMEOUT_MS = 1500;
+const STATE_SYNC_TRANSFER_TIMEOUT_MS = 10_000;
+const CURSOR_BROADCAST_INTERVAL_MS = 33;
+
+function createSessionId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // Fall through to Math.random
+  }
+  return `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export interface RealtimeReviewEvent {
@@ -90,6 +133,213 @@ class CollaborationService {
   private cursorThrottleTimer: ReturnType<typeof setTimeout> | null = null;
   private lastCursorBroadcast: { x: number; y: number } | null = null;
 
+  // Op sequencing & dedupe
+  private readonly sessionId = createSessionId();
+  private opSeq = 0;
+  private lastOpSeqBySender = new Map<string, number>();
+
+  // Late-join state sync handshake
+  private syncState: 'idle' | 'awaiting' | 'synced' = 'idle';
+  private syncRequestId: string | null = null;
+  private syncTimer: ReturnType<typeof setTimeout> | null = null;
+  private snapshotTransfer: { responderKey: string; total: number; parts: string[]; received: number } | null = null;
+  private pendingSnapshotResponses = new Map<string, ReturnType<typeof setTimeout>>();
+  private getStateSnapshot: (() => StateSyncSnapshot | null) | null = null;
+  private onStateSnapshot: ((snapshot: StateSyncSnapshot) => void) | null = null;
+  private onSyncReady: (() => void) | null = null;
+
+  private safeSend(event: string, payload: Record<string, unknown>): void {
+    const channel = this.channel;
+    if (!channel) {
+      return;
+    }
+    try {
+      void Promise.resolve(channel.send({ type: 'broadcast', event, payload })).catch((err: unknown) => {
+        log.warn('[Collaboration] Broadcast failed', { event, err });
+      });
+    } catch (err) {
+      log.warn('[Collaboration] Broadcast threw', { event, err });
+    }
+  }
+
+  private resetSyncHandshake(): void {
+    if (this.syncTimer) {
+      clearTimeout(this.syncTimer);
+      this.syncTimer = null;
+    }
+    for (const timer of this.pendingSnapshotResponses.values()) {
+      clearTimeout(timer);
+    }
+    this.pendingSnapshotResponses.clear();
+    this.snapshotTransfer = null;
+    this.syncRequestId = null;
+    this.syncState = 'idle';
+    this.lastOpSeqBySender.clear();
+  }
+
+  private markSynced(): void {
+    if (this.syncTimer) {
+      clearTimeout(this.syncTimer);
+      this.syncTimer = null;
+    }
+    this.snapshotTransfer = null;
+    this.syncRequestId = null;
+    if (this.syncState !== 'synced') {
+      this.syncState = 'synced';
+      try {
+        this.onSyncReady?.();
+      } catch (err) {
+        log.warn('[Collaboration] onSyncReady handler failed', { err });
+      }
+    }
+  }
+
+  /** Ask peers already in the room for the live in-memory document instead of trusting stale DB rows. */
+  private startStateSyncHandshake(): void {
+    this.syncState = 'awaiting';
+    this.syncRequestId = createSessionId();
+    this.snapshotTransfer = null;
+    this.safeSend('request_state_sync', {
+      userId: this.userId,
+      sessionId: this.sessionId,
+      requestId: this.syncRequestId,
+      timestamp: Date.now(),
+    });
+    if (this.syncTimer) {
+      clearTimeout(this.syncTimer);
+    }
+    // Nobody answered -> we are the first editor in the room; our state is authoritative.
+    this.syncTimer = setTimeout(() => this.markSynced(), STATE_SYNC_FIRST_RESPONSE_TIMEOUT_MS);
+  }
+
+  private handleStateSyncRequest(payload: Record<string, unknown>): void {
+    const requestId = typeof payload.requestId === 'string' ? payload.requestId : null;
+    const targetSessionId = typeof payload.sessionId === 'string' ? payload.sessionId : null;
+    if (!requestId || !targetSessionId || targetSessionId === this.sessionId) {
+      return;
+    }
+    if (this.syncState !== 'synced' || !this.getStateSnapshot || this.pendingSnapshotResponses.has(requestId)) {
+      return;
+    }
+    // Jitter so a single peer answers; others cancel when they observe the first answer.
+    const delay = 40 + Math.floor(Math.random() * 260);
+    const timer = setTimeout(() => {
+      this.pendingSnapshotResponses.delete(requestId);
+      this.sendStateSnapshot(requestId, targetSessionId);
+    }, delay);
+    this.pendingSnapshotResponses.set(requestId, timer);
+  }
+
+  private sendStateSnapshot(requestId: string, targetSessionId: string): void {
+    if (!this.channel || !this.userId || !this.getStateSnapshot) {
+      return;
+    }
+    let serialized: string;
+    try {
+      const snapshot = this.getStateSnapshot();
+      if (!snapshot || !Array.isArray(snapshot.artboards)) {
+        return;
+      }
+      serialized = JSON.stringify(snapshot);
+    } catch (err) {
+      log.warn('[Collaboration] Could not serialize state snapshot', { err });
+      return;
+    }
+    const total = Math.max(1, Math.ceil(serialized.length / SNAPSHOT_CHUNK_CHARS));
+    for (let part = 0; part < total; part++) {
+      this.safeSend('state_sync_snapshot', {
+        requestId,
+        targetSessionId,
+        responderId: this.userId,
+        responderSessionId: this.sessionId,
+        part,
+        total,
+        chunk: serialized.slice(part * SNAPSHOT_CHUNK_CHARS, (part + 1) * SNAPSHOT_CHUNK_CHARS),
+      });
+    }
+  }
+
+  private handleStateSyncSnapshot(payload: Record<string, unknown>): void {
+    const requestId = typeof payload.requestId === 'string' ? payload.requestId : null;
+    if (!requestId) {
+      return;
+    }
+    // Another peer is already answering this request -> cancel our pending answer.
+    const pending = this.pendingSnapshotResponses.get(requestId);
+    if (pending) {
+      clearTimeout(pending);
+      this.pendingSnapshotResponses.delete(requestId);
+    }
+
+    if (
+      payload.targetSessionId !== this.sessionId ||
+      this.syncState !== 'awaiting' ||
+      requestId !== this.syncRequestId ||
+      typeof payload.chunk !== 'string' ||
+      typeof payload.part !== 'number' ||
+      typeof payload.total !== 'number' ||
+      payload.total < 1 ||
+      payload.part < 0 ||
+      payload.part >= payload.total
+    ) {
+      return;
+    }
+
+    const responderKey = `${String(payload.responderId)}:${String(payload.responderSessionId)}`;
+    if (!this.snapshotTransfer) {
+      this.snapshotTransfer = {
+        responderKey,
+        total: payload.total,
+        parts: new Array(payload.total).fill(''),
+        received: 0,
+      };
+      // Allow time for multi-chunk transfers once a responder has committed.
+      if (this.syncTimer) {
+        clearTimeout(this.syncTimer);
+      }
+      this.syncTimer = setTimeout(() => {
+        log.warn('[Collaboration] Late-join snapshot transfer timed out; keeping loaded state');
+        this.markSynced();
+      }, STATE_SYNC_TRANSFER_TIMEOUT_MS);
+    }
+    const transfer = this.snapshotTransfer;
+    if (transfer.responderKey !== responderKey || transfer.total !== payload.total) {
+      return;
+    }
+    if (transfer.parts[payload.part] === '') {
+      transfer.parts[payload.part] = payload.chunk;
+      transfer.received += 1;
+    }
+    if (transfer.received < transfer.total) {
+      return;
+    }
+
+    try {
+      const snapshot = JSON.parse(transfer.parts.join('')) as StateSyncSnapshot;
+      if (snapshot && Array.isArray(snapshot.artboards)) {
+        this.onStateSnapshot?.(snapshot);
+        log.info('[Collaboration] Hydrated live session state from peer', { projectId: this.projectId });
+      }
+    } catch (err) {
+      log.warn('[Collaboration] Invalid late-join snapshot payload', { err });
+    }
+    this.markSynced();
+  }
+
+  /** Drops duplicates / stale replays. Returns false when the change must be ignored. */
+  private acceptSequencedChange(payload: Record<string, unknown>): boolean {
+    if (typeof payload.sessionId !== 'string' || typeof payload.opSeq !== 'number') {
+      return true; // Legacy clients without sequencing
+    }
+    const key = `${String(payload.userId)}:${payload.sessionId}`;
+    const last = this.lastOpSeqBySender.get(key) ?? 0;
+    if (payload.opSeq <= last) {
+      return false;
+    }
+    this.lastOpSeqBySender.set(key, payload.opSeq);
+    return true;
+  }
+
   private async teardownChannels(): Promise<void> {
     const channelsToRemove = new Set<RealtimeChannel>();
     if (this.pendingChannel) {
@@ -135,6 +385,12 @@ class CollaborationService {
       onReviewEvent?: (event: RealtimeReviewEvent) => void;
       onUserJoined?: (user: PresenceState) => void;
       onUserLeft?: (userId: string) => void;
+      /** Live document provider used to answer late joiners. */
+      getStateSnapshot?: () => StateSyncSnapshot | null;
+      /** Receives the live document from a peer when we join an active room. */
+      onStateSnapshot?: (snapshot: StateSyncSnapshot) => void;
+      /** Fired once live sync is safe (snapshot applied or no peers answered). */
+      onSyncReady?: () => void;
     }
   ): Promise<void> {
     if (!isSupabaseConfigured || !projectId || !user.id) {
@@ -179,6 +435,10 @@ class CollaborationService {
     this.onReviewEvent = callbacks.onReviewEvent || null;
     this.onUserJoined = callbacks.onUserJoined || null;
     this.onUserLeft = callbacks.onUserLeft || null;
+    this.getStateSnapshot = callbacks.getStateSnapshot || null;
+    this.onStateSnapshot = callbacks.onStateSnapshot || null;
+    this.onSyncReady = callbacks.onSyncReady || null;
+    this.resetSyncHandshake();
 
     const channelName = `project:${projectId}`;
     const channel = supabase.channel(channelName, {
@@ -245,12 +505,24 @@ class CollaborationService {
         typeof payload.userId === 'string' &&
         payload.userId !== user.id &&
         typeof payload.layerId === 'string' &&
-        (payload.type === 'update' ||
-          payload.type === 'create' ||
-          payload.type === 'delete' ||
-          payload.type === 'reorder')
+        LAYER_CHANGE_TYPES.has(payload.type as LayerChangeType) &&
+        (payload.type !== 'batch' || Array.isArray(payload.ops)) &&
+        this.acceptSequencedChange(payload)
       ) {
         this.onLayerChange?.(payload as unknown as LayerChange);
+      }
+    });
+
+    // Late-join live state handshake
+    channel.on('broadcast', { event: 'request_state_sync' }, ({ payload }: { payload?: unknown }) => {
+      if (isRecord(payload) && payload.userId !== undefined) {
+        this.handleStateSyncRequest(payload);
+      }
+    });
+
+    channel.on('broadcast', { event: 'state_sync_snapshot' }, ({ payload }: { payload?: unknown }) => {
+      if (isRecord(payload)) {
+        this.handleStateSyncSnapshot(payload);
       }
     });
 
@@ -363,6 +635,7 @@ class CollaborationService {
             log.warn('[Collaboration] Presence track failed after subscribe', { err, projectId });
           }
           log.info('[Collaboration] Joined private project channel', { projectId });
+          this.startStateSyncHandshake();
           finish();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           clearTimeout(timeout);
@@ -382,9 +655,13 @@ class CollaborationService {
 
   async leaveProject(): Promise<void> {
     this.joinSeq += 1;
+    this.resetSyncHandshake();
     await this.teardownChannels();
     this.projectId = null;
     this.userId = null;
+    this.getStateSnapshot = null;
+    this.onStateSnapshot = null;
+    this.onSyncReady = null;
     this.onPresenceChange = null;
     this.onCursorMove = null;
     this.onLayerChange = null;
@@ -396,7 +673,7 @@ class CollaborationService {
     this.onUserLeft = null;
   }
 
-  // Throttled cursor broadcast (max 10 per second)
+  // Throttled cursor broadcast (~30 per second); receivers interpolate between samples
   broadcastCursor(cursor: { x: number; y: number }): void {
     if (!this.channel || !this.userId) {
       return;
@@ -417,23 +694,73 @@ class CollaborationService {
           payload: { userId: this.userId, cursor: this.lastCursorBroadcast },
         });
       }
-    }, 100);
+    }, CURSOR_BROADCAST_INTERVAL_MS);
   }
 
-  broadcastLayerChange(change: Omit<LayerChange, 'userId' | 'timestamp'>): void {
+  /** True when local edits may be broadcast: joined, late-join sync resolved, same project. */
+  isLiveSyncReady(projectId?: string | null): boolean {
+    return Boolean(
+      this.channel && this.userId && this.syncState === 'synced' && (!projectId || projectId === this.projectId)
+    );
+  }
+
+  broadcastLayerChange(change: Omit<LayerChange, 'userId' | 'timestamp' | 'opSeq' | 'sessionId'>): void {
     if (!this.channel || !this.userId) {
       return;
     }
 
-    this.channel.send({
-      type: 'broadcast',
-      event: 'layer_change',
-      payload: {
-        ...change,
-        userId: this.userId,
-        timestamp: Date.now(),
-      },
+    this.safeSend('layer_change', {
+      ...change,
+      userId: this.userId,
+      sessionId: this.sessionId,
+      opSeq: ++this.opSeq,
+      timestamp: Date.now(),
     });
+  }
+
+  /** Broadcast store-derived ops as size-bounded 'batch' changes. */
+  broadcastSyncOps(ops: SyncOp[]): void {
+    if (!this.channel || !this.userId || ops.length === 0) {
+      return;
+    }
+    let batch: SyncOp[] = [];
+    let batchChars = 0;
+    const flushBatch = () => {
+      if (batch.length === 0) {
+        return;
+      }
+      const artboardIds = new Set(batch.map((op) => op.artboardId));
+      this.broadcastLayerChange({
+        type: 'batch',
+        layerId: '*',
+        artboardId: artboardIds.size === 1 ? batch[0]!.artboardId : '*',
+        ops: batch,
+        data: null,
+      });
+      batch = [];
+      batchChars = 0;
+    };
+    for (const op of ops) {
+      let opChars = 0;
+      try {
+        opChars = JSON.stringify(op).length;
+      } catch {
+        continue;
+      }
+      if (opChars > MAX_BROADCAST_PAYLOAD_CHARS) {
+        log.warn('[Collaboration] Single sync op exceeds realtime payload budget', {
+          type: op.type,
+          layerId: op.layerId,
+          chars: opChars,
+        });
+      }
+      if (batch.length > 0 && batchChars + opChars > MAX_BROADCAST_PAYLOAD_CHARS) {
+        flushBatch();
+      }
+      batch.push(op);
+      batchChars += opChars;
+    }
+    flushBatch();
   }
 
   broadcastSelection(

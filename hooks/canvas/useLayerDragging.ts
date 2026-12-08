@@ -616,9 +616,7 @@ export const useLayerDragging = ({
           } else {
             recordDuplicateStep(sourceBoard.id, clonedRootIds, finalDx, finalDy);
           }
-          for (const clone of clonedLayers) {
-            collaborationService.broadcastLayerChange({ type: 'create', layerId: clone.id, data: clone });
-          }
+          // Clone creation is broadcast by the store-level collaboration middleware
           haptics.medium();
         }
       }
@@ -639,9 +637,7 @@ export const useLayerDragging = ({
         clearDuplicateStep();
       }
       bulkDragPreviewRef.current = {};
-      for (const [id, data] of Object.entries(finalUpdates)) {
-        collaborationService.broadcastLayerChange({ type: 'update', layerId: id, data });
-      }
+      // Final positions are broadcast by the store-level collaboration middleware
       import('../../store/useStore')
         .then(({ useStore }) => {
           const st: any = useStore.getState();

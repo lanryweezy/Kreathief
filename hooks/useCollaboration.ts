@@ -6,8 +6,29 @@ import {
   RealtimeReviewEvent,
 } from '../services/collaborationService';
 import { isLayerSoftLockedByOther } from '../store/slices/collaborationSlice';
-import { useStore } from '../store/useStore';
-import { Layer, LayerSoftLock, User } from '../types';
+import { useStore, collaborationSyncEngine } from '../store/useStore';
+import { Artboard, LayerSoftLock, User } from '../types';
+import { applySyncOps, type SyncOp, type SyncOpType } from '../services/collaborationSync';
+
+const LEGACY_OP_TYPES = new Set<SyncOpType>(['create', 'update', 'delete', 'reorder', 'artboard_update']);
+
+/** Normalize any inbound change (batch or legacy single op) into SyncOps. */
+function toSyncOps(change: LayerChange): SyncOp[] {
+  if (change.type === 'batch') {
+    return Array.isArray(change.ops) ? change.ops : [];
+  }
+  if (!LEGACY_OP_TYPES.has(change.type as SyncOpType)) {
+    return [];
+  }
+  return [
+    {
+      type: change.type as SyncOpType,
+      artboardId: change.artboardId && change.artboardId !== '*' ? change.artboardId : '',
+      layerId: change.layerId,
+      data: change.data ?? undefined,
+    },
+  ];
+}
 
 export function useCollaboration(projectId: string | null, user: User | null) {
   const setOnlineUsers = useStore((s) => s.setOnlineUsers);
@@ -21,9 +42,6 @@ export function useCollaboration(projectId: string | null, user: User | null) {
   const pruneExpiredLayerLocks = useStore((s) => s.pruneExpiredLayerLocks);
   const addReviewCommentLocal = useStore((s) => s.addReviewCommentLocal);
   const setReviewApproval = useStore((s) => s.setReviewApproval);
-  const updateLayer = useStore((s) => s.updateLayer);
-  const addLayer = useStore((s) => s.addLayer);
-  const deleteLayer = useStore((s) => s.deleteLayer);
   const clearCollaborationState = useStore((s) => s.clearCollaborationState);
   const addToast = useStore((s) => s.addToast);
   const onlineUsers = useStore((s) => s.onlineUsers);
@@ -68,27 +86,46 @@ export function useCollaboration(projectId: string | null, user: User | null) {
           releaseLayerLock(layerId, userId);
         },
         onLayerChange: (change: LayerChange) => {
-          const state = useStore.getState();
-          const currentLock = change.layerId ? state.layerLocks?.[change.layerId] : undefined;
-          // Do not let a remote update overwrite a layer actively locked by our own session
-          if (currentLock && currentLock.userId === user.id && currentLock.expiresAt > Date.now()) {
+          const ops = toSyncOps(change);
+          if (ops.length === 0) {
             return;
           }
-          // Skip updates if a different remote lock wasn't already held by the sender
-          const otherLock = change.layerId
-            ? isLayerSoftLockedByOther(state.layerLocks, change.layerId, change.userId)
-            : null;
-          if (otherLock) {
-            return;
+          const state = useStore.getState();
+          const now = Date.now();
+          const skipLayerIds = new Set<string>();
+          for (const [layerId, lock] of Object.entries(state.layerLocks || {})) {
+            // Never let a remote write clobber a layer this session is actively manipulating
+            if (lock && lock.userId === user.id && lock.expiresAt > now) {
+              skipLayerIds.add(layerId);
+            }
+          }
+          for (const op of ops) {
+            // Ignore writes to layers soft-locked by a third collaborator (not the sender)
+            if (op.layerId && isLayerSoftLockedByOther(state.layerLocks, op.layerId, change.userId)) {
+              skipLayerIds.add(op.layerId);
+            }
           }
 
-          if (change.type === 'update' && change.layerId && change.data) {
-            updateLayer(change.layerId, change.data as Partial<Layer>, { remoteUserId: change.userId });
-          } else if (change.type === 'create' && change.data) {
-            addLayer(change.data as Layer);
-          } else if (change.type === 'delete' && change.layerId) {
-            deleteLayer(change.layerId, { remoteUserId: change.userId });
+          collaborationSyncEngine.applyRemote((current) =>
+            applySyncOps(current, ops, {
+              skipLayerIds,
+              fallbackArtboardId: useStore.getState().activeArtboardId ?? null,
+            })
+          );
+        },
+        getStateSnapshot: () => ({ artboards: useStore.getState().artboards || [] }),
+        onStateSnapshot: (snapshot) => {
+          const incoming = (snapshot.artboards || []).filter(
+            (board): board is Artboard =>
+              Boolean(board) && typeof (board as Artboard).id === 'string' && Array.isArray((board as Artboard).layers)
+          );
+          if (incoming.length === 0) {
+            return;
           }
+          collaborationSyncEngine.applyRemote(() => incoming);
+        },
+        onSyncReady: () => {
+          collaborationSyncEngine.rebaseline();
         },
         onReviewEvent: (event: RealtimeReviewEvent) => {
           addToast(event.summary, event.kind === 'approval' ? 'success' : 'info');
@@ -114,6 +151,7 @@ export function useCollaboration(projectId: string | null, user: User | null) {
 
     return () => {
       clearInterval(pruneInterval);
+      collaborationSyncEngine.reset();
       collaborationService.leaveProject();
       clearCollaborationState();
       joinedRef.current = false;
@@ -154,9 +192,12 @@ export function useCollaboration(projectId: string | null, user: User | null) {
     []
   );
 
-  const broadcastLayerChange = useCallback((change: Omit<LayerChange, 'userId' | 'timestamp'>) => {
-    collaborationService.broadcastLayerChange(change);
-  }, []);
+  const broadcastLayerChange = useCallback(
+    (change: Omit<LayerChange, 'userId' | 'timestamp' | 'opSeq' | 'sessionId'>) => {
+      collaborationService.broadcastLayerChange(change);
+    },
+    []
+  );
 
   const updatePresence = useCallback((updates: Partial<PresenceState>) => {
     collaborationService.updatePresence(updates);

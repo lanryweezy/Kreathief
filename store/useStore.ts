@@ -15,7 +15,10 @@ import { createIntentSlice, IntentSlice } from './slices/intentSlice';
 import { DEFAULT_CANVAS_FILTERS, DEFAULT_CANVAS_SIZE } from './slices/canvasSlice';
 import { DEFAULT_BRAND_KITS } from '../config/defaultBrandKits';
 import { v4 as uuidv4 } from 'uuid';
-import type { NavTab } from '../types';
+import type { Artboard, NavTab } from '../types';
+import { collaborationService } from '../services/collaborationService';
+import { storageService } from '../services/storageService';
+import { ArtboardSyncEngine, mergeArtboardsThreeWay } from '../services/collaborationSync';
 
 // Merged type for the full store state
 export type StoreState = UISlice &
@@ -173,6 +176,61 @@ export const useStore = create<StoreState>()((set, get, store) => ({
 export const useKreathiefStore = useStore;
 
 registerSelectedAiModelGetter(() => useStore.getState().selectedAiModel);
+
+// ---------------------------------------------------------------------------
+// Collaboration sync middleware (Stage 1 integrity bridge)
+//
+// Every local `artboards` mutation -- inspector edits, deletes, grouping, reordering, Auto Layout,
+// undo/redo and AI Agent output -- is observed here at the store level, coalesced, diffed against
+// the last synced baseline and broadcast as minimal per-artboard / per-layer ops. Remote ops are
+// committed through the engine so they are never echoed back into the room.
+// ---------------------------------------------------------------------------
+
+function commitRemoteArtboards(artboards: Artboard[]): void {
+  useStore.setState((state) => {
+    const liveLayerIds = new Set<string>();
+    for (const board of artboards) {
+      for (const layer of board.layers || []) {
+        liveLayerIds.add(layer.id);
+      }
+    }
+    const selectedLayerIds = (state.selectedLayerIds || []).filter((id) => liveLayerIds.has(id));
+    const activeStillExists = artboards.some((board) => board.id === state.activeArtboardId);
+    return {
+      artboards,
+      ...(selectedLayerIds.length !== (state.selectedLayerIds || []).length ? { selectedLayerIds } : {}),
+      ...(!activeStillExists && artboards.length > 0 ? { activeArtboardId: artboards[0]!.id } : {}),
+    };
+  });
+}
+
+export const collaborationSyncEngine = new ArtboardSyncEngine({
+  getArtboards: () => useStore.getState().artboards || [],
+  commitRemoteArtboards,
+  isLive: () => collaborationService?.isLiveSyncReady?.(useStore.getState().projectId) === true,
+  broadcast: (ops) => collaborationService?.broadcastSyncOps?.(ops),
+});
+
+useStore.subscribe((state, prev) => {
+  if (state.artboards !== prev.artboards) {
+    collaborationSyncEngine.notifyLocalChange();
+  }
+});
+
+// Concurrent cloud saves are merged per layer instead of overwritten. When the merge pulled in
+// another writer's changes, fold them into the open document (keeping edits made mid-save).
+try {
+  storageService?.onProjectMerged?.(({ projectId, sentArtboards, mergedArtboards }) => {
+    const state = useStore.getState();
+    if (state.projectId !== projectId) {
+      return;
+    }
+    const next = mergeArtboardsThreeWay(sentArtboards, state.artboards || [], mergedArtboards);
+    useStore.setState({ artboards: next });
+  });
+} catch {
+  // Storage may be mocked without merge support in isolated tests
+}
 
 if (typeof window !== 'undefined' && (import.meta.env.DEV || import.meta.env.VITE_QA_BYPASS === 'true')) {
   (window as any).__KREATHIEF_STORE__ = useStore;

@@ -14,10 +14,11 @@ import {
 import { logger } from './logger';
 import { log } from '../utils/log';
 import { mergeDefaultBrandKits } from '../config/defaultBrandKits';
-import type { Project, HistoryState } from '../types';
+import type { Project, HistoryState, Artboard } from '../types';
 import { db as supabase } from '../lib/supabase/client';
 import { authService } from './authService';
 import { storage as storageConfig } from '../config';
+import { mergeArtboardsThreeWay } from './collaborationSync';
 
 const DB_NAME = storageConfig.indexedDB.name;
 const DB_VERSION = storageConfig.indexedDB.version;
@@ -83,6 +84,24 @@ export interface SyncConflictRecord {
 type StatusChangeCallback = (status: ConnectionStatus) => void;
 type ToastCallback = (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
 
+export interface ProjectMergeEvent {
+  projectId: string;
+  /** Artboards this client attempted to save. */
+  sentArtboards: Artboard[];
+  /** Artboards actually persisted after merging a concurrent writer's changes. */
+  mergedArtboards: Artboard[];
+}
+type ProjectMergeListener = (event: ProjectMergeEvent) => void;
+
+interface CloudRevision {
+  /** Exact `updated_at` text last observed for the row (optimistic concurrency token). */
+  updatedAt: string;
+  /** Artboards as persisted at that revision (common ancestor for three-way merges). */
+  artboards: Artboard[];
+}
+
+const MAX_CONCURRENT_SAVE_ATTEMPTS = 3;
+
 class StorageService {
   private db: IDBDatabase | null = null;
   private initPromise: Promise<void> | null = null;
@@ -95,6 +114,8 @@ class StorageService {
   private toastCallback: ToastCallback | null = null;
   private syncConflict: SyncConflictRecord | null = null;
   private forceOverwriteIds = new Set<string>();
+  private cloudRevisions = new Map<string, CloudRevision>();
+  private mergeListeners = new Set<ProjectMergeListener>();
 
   // In-memory cache for Supabase queries (reduces redundant network calls)
   private _projectsCache: { data: Project[]; timestamp: number } | null = null;
@@ -146,6 +167,175 @@ class StorageService {
 
   setToastCallback(callback: ToastCallback): void {
     this.toastCallback = callback;
+  }
+
+  /** Subscribe to concurrent-save merges so the open document can absorb the other writer's edits. */
+  onProjectMerged(listener: ProjectMergeListener): () => void {
+    this.mergeListeners.add(listener);
+    return () => this.mergeListeners.delete(listener);
+  }
+
+  private rememberCloudRevision(projectId: string, updatedAt: unknown, artboards: Artboard[], force = false): void {
+    if (!projectId || typeof updatedAt !== 'string' || !updatedAt) {
+      return;
+    }
+    const existing = this.cloudRevisions.get(projectId);
+    if (!force && existing) {
+      const existingMs = Date.parse(existing.updatedAt);
+      const incomingMs = Date.parse(updatedAt);
+      if (Number.isFinite(existingMs) && Number.isFinite(incomingMs) && existingMs > incomingMs) {
+        return;
+      }
+    }
+    // Normalize exactly like cloud reads so base/remote comparisons never see phantom diffs.
+    this.cloudRevisions.set(projectId, { updatedAt, artboards: this.sanitizeArtboards(artboards || []) });
+  }
+
+  /** Strictly increasing revision timestamp so the next conditional write has a fresh token. */
+  private nextRevisionTimestamp(previous: string | null, localUpdatedAt: number): string {
+    let ms = Math.max(Date.now(), Number.isFinite(localUpdatedAt) ? localUpdatedAt : 0);
+    const previousMs = previous ? Date.parse(previous) : NaN;
+    if (Number.isFinite(previousMs) && previousMs >= ms) {
+      ms = previousMs + 1;
+    }
+    return new Date(ms).toISOString();
+  }
+
+  private buildProjectRowFields(project: Project, updatedAt: string) {
+    return {
+      name: project.name,
+      state: toDbProjectState(project.state),
+      canvas_size: toDbCanvasSize(project.state.canvasSize),
+      background_color: project.state.canvasBackgroundColor || null,
+      canvas_filters: toDbCanvasFilters(project.state.canvasFilters),
+      updated_at: updatedAt,
+      ...(typeof project.isPublic === 'boolean' ? { is_public: project.isPublic } : {}),
+    };
+  }
+
+  private async fetchCloudRevision(projectId: string): Promise<{ row: CloudRevision | null; error: string | null }> {
+    const { data, error } = await (supabase.from('projects') as any)
+      .select('updated_at, state')
+      .eq('id', projectId)
+      .maybeSingle();
+    if (error) {
+      return { row: null, error: error.message || 'Failed to read cloud revision' };
+    }
+    if (!data?.updated_at) {
+      return { row: null, error: null };
+    }
+    return {
+      row: { updatedAt: data.updated_at, artboards: this.sanitizeArtboards(data.state?.artboards || []) },
+      error: null,
+    };
+  }
+
+  /**
+   * Optimistic-concurrency cloud write. The row is only updated if its `updated_at` still equals the
+   * revision we last observed; otherwise the concurrent writer's artboards are merged per layer and
+   * per property (three-way against the last common revision) and the write is retried. Never
+   * blindly overwrites another collaborator's work.
+   */
+  private async writeProjectWithConcurrencyControl(
+    project: Project,
+    userId: string
+  ): Promise<{ error: string | null }> {
+    const table = supabase.from('projects') as any;
+    if (typeof table?.update !== 'function' || typeof table?.select !== 'function') {
+      // Minimal clients (and isolated test doubles) without conditional update support
+      const legacyPayload: ProjectInsert = {
+        id: project.id,
+        user_id: userId,
+        ...this.buildProjectRowFields(project, new Date(project.updatedAt).toISOString()),
+      };
+      const { error } = await supabase.from('projects').upsert(legacyPayload, { onConflict: 'id' });
+      return { error: error ? error.message : null };
+    }
+
+    const localArtboards: Artboard[] = project.state.artboards || [];
+    let candidate = localArtboards;
+    let known: CloudRevision | null = this.cloudRevisions.get(project.id) || null;
+    let written = false;
+
+    for (let attempt = 0; attempt < MAX_CONCURRENT_SAVE_ATTEMPTS && !written; attempt++) {
+      if (!known) {
+        const discovered = await this.fetchCloudRevision(project.id);
+        if (discovered.error) {
+          return { error: discovered.error };
+        }
+        if (!discovered.row) {
+          // Row does not exist yet: creating it cannot overwrite anyone.
+          const createdAt = this.nextRevisionTimestamp(null, project.updatedAt);
+          const insertPayload: ProjectInsert = {
+            id: project.id,
+            user_id: userId,
+            ...this.buildProjectRowFields({ ...project, state: { ...project.state, artboards: candidate } }, createdAt),
+          };
+          const { error } = await supabase.from('projects').upsert(insertPayload, { onConflict: 'id' });
+          if (error) {
+            return { error: error.message };
+          }
+          this.rememberCloudRevision(project.id, createdAt, candidate, true);
+          written = true;
+          break;
+        }
+        // Row exists but this session never observed a revision: local-wins union (drops nothing).
+        candidate = mergeArtboardsThreeWay(null, candidate, discovered.row.artboards);
+        known = discovered.row;
+      }
+
+      const nextUpdatedAt = this.nextRevisionTimestamp(known.updatedAt, project.updatedAt);
+      const { data, error } = await (supabase.from('projects') as any)
+        .update(
+          this.buildProjectRowFields({ ...project, state: { ...project.state, artboards: candidate } }, nextUpdatedAt)
+        )
+        .eq('id', project.id)
+        .eq('updated_at', known.updatedAt)
+        .select('updated_at');
+      if (error) {
+        return { error: error.message };
+      }
+      if (Array.isArray(data) && data.length > 0) {
+        this.rememberCloudRevision(project.id, data[0]?.updated_at || nextUpdatedAt, candidate, true);
+        written = true;
+        break;
+      }
+
+      // Precondition failed: another writer committed first. Merge against the last common revision.
+      const latest = await this.fetchCloudRevision(project.id);
+      if (latest.error) {
+        return { error: latest.error };
+      }
+      if (!latest.row) {
+        known = null;
+        continue;
+      }
+      candidate = mergeArtboardsThreeWay(known.artboards, candidate, latest.row.artboards);
+      known = latest.row;
+      log.info('[Storage] Concurrent cloud edit detected; merged per layer before retrying', {
+        id: project.id,
+        attempt: attempt + 1,
+      });
+    }
+
+    if (!written) {
+      return { error: 'Cloud copy kept changing during save; will retry' };
+    }
+    if (candidate !== localArtboards) {
+      const event: ProjectMergeEvent = {
+        projectId: project.id,
+        sentArtboards: localArtboards,
+        mergedArtboards: candidate,
+      };
+      for (const listener of this.mergeListeners) {
+        try {
+          listener(event);
+        } catch (err) {
+          log.warn('[Storage] Project merge listener failed', { err });
+        }
+      }
+    }
+    return { error: null };
   }
 
   private showToast(message: string, type: 'success' | 'error' | 'warning' | 'info'): void {
@@ -466,24 +656,32 @@ class StorageService {
         }
       }
     }
+    const forceOverwrite = this.forceOverwriteIds.has(project.id);
     this.forceOverwriteIds.delete(project.id);
 
-    const upsertPayload: ProjectInsert = {
-      id: project.id,
-      user_id: userId,
-      name: project.name,
-      state,
-      canvas_size: toDbCanvasSize(project.state.canvasSize),
-      background_color: project.state.canvasBackgroundColor || null,
-      canvas_filters: toDbCanvasFilters(project.state.canvasFilters),
-      updated_at: new Date(project.updatedAt).toISOString(),
-      ...(typeof project.isPublic === 'boolean' ? { is_public: project.isPublic } : {}),
-    };
-
-    const { error } = await supabase.from('projects').upsert(upsertPayload, { onConflict: 'id' });
-
-    if (error) {
-      throw new Error(`Supabase upsert failed: ${error.message}`);
+    if (forceOverwrite) {
+      // Explicit user choice ("keep local"): intentional overwrite of the cloud copy.
+      const upsertPayload: ProjectInsert = {
+        id: project.id,
+        user_id: userId,
+        name: project.name,
+        state,
+        canvas_size: toDbCanvasSize(project.state.canvasSize),
+        background_color: project.state.canvasBackgroundColor || null,
+        canvas_filters: toDbCanvasFilters(project.state.canvasFilters),
+        updated_at: new Date(project.updatedAt).toISOString(),
+        ...(typeof project.isPublic === 'boolean' ? { is_public: project.isPublic } : {}),
+      };
+      const { error } = await supabase.from('projects').upsert(upsertPayload, { onConflict: 'id' });
+      if (error) {
+        throw new Error(`Supabase upsert failed: ${error.message}`);
+      }
+      this.cloudRevisions.delete(project.id);
+    } else {
+      const { error } = await this.writeProjectWithConcurrencyControl(project, userId);
+      if (error) {
+        throw new Error(`Supabase upsert failed: ${error}`);
+      }
     }
 
     log.debug('[Storage] Project synced to Supabase', { id: project.id });
@@ -774,19 +972,8 @@ class StorageService {
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (this.isOnline && userId && (isTest || UUID_RE.test(project.id))) {
       try {
-        const upsertPayload: ProjectInsert = {
-          id: project.id,
-          user_id: userId,
-          name: project.name,
-          state: toDbProjectState(project.state),
-          canvas_size: toDbCanvasSize(project.state.canvasSize),
-          background_color: project.state.canvasBackgroundColor || null,
-          canvas_filters: toDbCanvasFilters(project.state.canvasFilters),
-          updated_at: new Date(project.updatedAt).toISOString(),
-          ...(typeof project.isPublic === 'boolean' ? { is_public: project.isPublic } : {}),
-        };
-
-        const { error } = await supabase.from('projects').upsert(upsertPayload, { onConflict: 'id' });
+        const { error: saveError } = await this.writeProjectWithConcurrencyControl(project, userId);
+        const error = saveError ? { message: saveError } : null;
 
         if (!error) {
           logger.debug('Project saved to Supabase', { id: project.id });
@@ -1140,6 +1327,11 @@ class StorageService {
     }
     if (typeof dbProject.is_public === 'boolean') {
       project.isPublic = dbProject.is_public;
+    }
+
+    // Record the observed cloud revision: the optimistic-concurrency token and merge ancestor.
+    if (typeof dbProject.updated_at === 'string' && Array.isArray(dbProject.state?.artboards)) {
+      this.rememberCloudRevision(dbProject.id, dbProject.updated_at, project.state.artboards || []);
     }
 
     return project;

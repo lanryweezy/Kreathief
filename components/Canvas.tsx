@@ -921,8 +921,8 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
             width: currentLayer.groupId ? estimatedWidth : currentLayer.width || estimatedWidth,
             name: newText.length > 20 ? newText.slice(0, 20) + '…' : newText,
           };
+          // Live sync is emitted by the store-level collaboration middleware
           onUpdateLayers?.({ [editingTextId]: updates });
-          collaborationService.broadcastLayerChange({ type: 'update', layerId: editingTextId, data: updates });
         }
       }
     }

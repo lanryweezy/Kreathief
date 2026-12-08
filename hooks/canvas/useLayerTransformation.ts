@@ -671,11 +671,9 @@ export const useLayerTransformation = ({
     const finalUpdates = { ...transformPreviewRef.current };
     if (Object.keys(finalUpdates).length > 0) {
       useStore.getState().saveToHistory?.();
+      // Final transform is broadcast by the store-level collaboration middleware
       onUpdateLayers(finalUpdates);
       transformPreviewRef.current = {};
-      for (const [id, data] of Object.entries(finalUpdates)) {
-        collaborationService.broadcastLayerChange({ type: 'update', layerId: id, data });
-      }
     }
     if (activeLockIdsRef.current.length > 0) {
       const st = useStore.getState();
