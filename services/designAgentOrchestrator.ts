@@ -52,6 +52,7 @@ import {
   type ArtDirectionArchetypeId,
 } from './artDirectionEngine';
 import { applyPhase3CopyAndBrandIntelligence } from './copyBrandIntelligenceEngine';
+import { applySemanticNamingAndGrouping } from './canvasSurgeryEngine';
 
 export type DraftProgressStage = 'planning' | 'assets' | 'critique' | 'fallback';
 
@@ -709,6 +710,13 @@ async function polishVariantLayers(
     }
     if (phase3.feedback.length > 0) {
       variant.criticFeedback = [...(variant.criticFeedback || []), ...phase3.feedback.slice(0, 5)];
+    }
+
+    // Phase 4 #8: Smart Layer Grouping & Semantic Naming (clean names + draggable CTA/badge groups)
+    const grouped = applySemanticNamingAndGrouping(variant.layers, canvasSize);
+    variant.layers = grouped.layers;
+    if (grouped.adjustments.length > 0) {
+      variant.criticFeedback = [...(variant.criticFeedback || []), ...grouped.adjustments];
     }
   } catch (err) {
     log.warn('[AgentOrchestrator] Visual-first & Phase 2/3 art direction pass skipped', String(err));

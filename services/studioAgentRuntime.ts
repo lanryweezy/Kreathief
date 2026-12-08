@@ -21,12 +21,19 @@ import {
   recordTasteSignalFromPrompt,
   resolveOptInBrandKit,
 } from './copyBrandIntelligenceEngine';
+import {
+  bindMentionTargetsToToolArgs,
+  buildSpatialLayerTreeSnapshot,
+  classifyToolFailureAndPlanRecovery,
+  enforceSpatialPinScope,
+  planAutonomousToolChain,
+} from './canvasSurgeryEngine';
 import { safeParseJSON } from '../utils/errorHandling';
 import { log } from '../utils/log';
 import type { AgentToolStep, Artboard, BrandKit, Layer, SpatialPin } from '../types';
 import type { CopilotStreamCallbacks, CopilotTurnResult } from './copilot/copilotTypes';
 
-const MAX_REACT_STEPS = 6;
+const MAX_REACT_STEPS = 10;
 const PARALLEL_READ_TOOLS = new Set(['inspect_canvas', 'search_stock_photos', 'search_vector_icons']);
 
 export interface ParsedLayerMention {
@@ -244,6 +251,11 @@ function buildRuntimeSystemPrompt(
     ? `\nLOCKED PRODUCT REFERENCE: "${lockedProduct.name}" — NEVER stretch, alter packaging labels, or substitute this product.\n`
     : '';
 
+  const spatialSnapshot = buildSpatialLayerTreeSnapshot(activeArtboard || null);
+  const spatialTreeBlock = spatialSnapshot ? `\n${spatialSnapshot.digest}\n` : '';
+  const chainPlan = planAutonomousToolChain(userPrompt);
+  const chainBlock = chainPlan.directive ? `\n${chainPlan.directive}\n` : '';
+
   const goalProfile = inferDesignGoal(userPrompt);
   const channelProfile = inferChannelFraming(
     userPrompt,
@@ -253,7 +265,7 @@ function buildRuntimeSystemPrompt(
   const preFlightReasoningBlock = `\nPRE-FLIGHT ART DIRECTION SCRATCHPAD (THINK BEFORE MUTATING):
 - Design Goal: ${goalProfile.label} (${goalProfile.readingOrder}, target negative space ${goalProfile.negativeSpaceTarget}) — ${goalProfile.directive}
 - Channel Framing: ${channelProfile.label} — ${channelProfile.directive}
-
+${spatialTreeBlock}${chainBlock}
 ${phase3Directive}\n`;
 
   return `You are Kreathief Creative Director — an autonomous, world-class graphic design agent operating directly on a live multi-layer vector and raster studio canvas.
@@ -507,7 +519,92 @@ export async function runStudioAgentTurn(
       callbacks?.onToolStep?.(runningStep);
 
       const parsedArgs = safeParseJSON<Record<string, any>>(tc.function.arguments || '{}', {});
-      const outcome = await executeStudioTool(toolName, parsedArgs, spatialPin);
+      const latestStateNow = useStore.getState();
+      const latestBoardNow =
+        latestStateNow.artboards.find((a) => a.id === latestStateNow.activeArtboardId) ||
+        latestStateNow.artboards[0] ||
+        null;
+
+      // Phase 4 #4: Deterministic @Layer / @Artboard / @BrandKit ID binding
+      const { args: groundedArgs } = bindMentionTargetsToToolArgs(toolName, parsedArgs, parsedMentions, latestBoardNow);
+
+      // Phase 4 #3: Spatial Pin Precision ("Edit Right Here") scope guard
+      const pinCheck = enforceSpatialPinScope(
+        toolName,
+        groundedArgs,
+        spatialPin,
+        latestBoardNow,
+        parsedMentions.matchedLayers.map((m) => m.layerId)
+      );
+      let outcome: StudioToolExecutionOutcome;
+      if (!pinCheck.allowed) {
+        outcome = {
+          success: false,
+          summary: pinCheck.reason || 'Edit blocked by Spatial Pin precision scope.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: pinCheck.reason,
+        };
+      } else {
+        outcome = await executeStudioTool(toolName, groundedArgs, spatialPin);
+
+        // Phase 4 #10: Failure-Aware Self-Recovery (graceful fallback instead of crashing or leaving broken placeholders)
+        if (!outcome.success) {
+          const recovery = classifyToolFailureAndPlanRecovery(
+            toolName,
+            groundedArgs,
+            outcome.error || outcome.summary || 'Tool execution error',
+            latestBoardNow
+          );
+          if (recovery.recoverable && recovery.suggestedTool && recovery.suggestedArgs) {
+            const recStepId = uuidv4().slice(0, 8);
+            const recStart = Date.now();
+            callbacks?.onStatus?.(`Self-recovering (${recovery.category})...`);
+            const fallbackOutcome = await executeStudioTool(recovery.suggestedTool, recovery.suggestedArgs, spatialPin);
+            let recoveredFinal = fallbackOutcome;
+
+            // If generate_image_asset fell back to search_stock_photos, automatically place the top stock photo
+            if (
+              recovery.strategy === 'fallback_stock_photo' &&
+              fallbackOutcome.success &&
+              Array.isArray(fallbackOutcome.data?.photos) &&
+              fallbackOutcome.data.photos[0]?.url
+            ) {
+              recoveredFinal = await executeStudioTool(
+                'add_image_layer',
+                {
+                  src: fallbackOutcome.data.photos[0].url,
+                  name: groundedArgs.name || 'Recovered Stock Visual',
+                  x: groundedArgs.x ?? 80,
+                  y: groundedArgs.y ?? 120,
+                  width: groundedArgs.width ?? 640,
+                  height: groundedArgs.height ?? 640,
+                },
+                spatialPin
+              );
+            }
+
+            if (recoveredFinal.success) {
+              const recoveryStep: AgentToolStep = {
+                id: recStepId,
+                toolName: recovery.suggestedTool,
+                label: `Self-recovery (${recovery.strategy.replace(/_/g, ' ')})`,
+                status: 'success',
+                summary: `${recovery.reason} ${recoveredFinal.summary}`,
+                durationMs: Date.now() - recStart,
+                touchedLayerIds: recoveredFinal.touchedLayerIds,
+                timestamp: recStart,
+              };
+              toolSteps.push(recoveryStep);
+              callbacks?.onToolStep?.(recoveryStep);
+              outcome = {
+                ...recoveredFinal,
+                summary: `${recovery.reason} ${recoveredFinal.summary}`,
+              };
+            }
+          }
+        }
+      }
       const durationMs = Date.now() - startedAt;
 
       const finishedStep: AgentToolStep = {

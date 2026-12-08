@@ -5,6 +5,13 @@ import { generateLayerId } from '../utils/layers/layerUtils';
 import { lintArtboardDesign } from './canvasDesignLinter';
 import { auditArtboardAgainstBrandKit, enforceBrandKitGuardrails } from './brandGuardrailsEngine';
 import { extractBrandDnaFromInput, formatBrandKitApplicationExplanation } from './copyBrandIntelligenceEngine';
+import {
+  autoReflowSiblingsAfterTextEdit,
+  deconstructReferenceImageDna,
+  expandHeroToCampaignPack,
+  guardLockedProductMutations,
+} from './canvasSurgeryEngine';
+import { inspectVisualAsset } from './visualAssetInspector';
 import { sampleBackdropLuminanceForTextBoxes } from '../utils/designSnapshot';
 import { AspectRatio, NavTab, type Artboard, type ChatQuickReply, type Layer, type SpatialPin } from '../types';
 import { log } from '../utils/log';
@@ -501,7 +508,8 @@ export function ensureStudioToolsRegistered(): void {
     run: async (input) => {
       const state = useStore.getState();
       const board = getActiveArtboard();
-      const validIds = new Set((board?.layers || []).map((l) => l.id));
+      const beforeLayers = (board?.layers || []).map((l) => ({ ...l }));
+      const validIds = new Set(beforeLayers.map((l) => l.id));
       const touched: string[] = [];
       const missing: string[] = [];
 
@@ -527,12 +535,48 @@ export function ensureStudioToolsRegistered(): void {
           error: `Unknown layer IDs: ${missing.join(', ')}`,
         };
       }
+
+      // Phase 4 #5 Product Packaging Lock + #7 Intelligent Auto-Reflow on Content Change
+      const refreshedBoard = getActiveArtboard();
+      const extraNotes: string[] = [];
+      if (refreshedBoard) {
+        const canvasDims = { width: refreshedBoard.width || 1080, height: refreshedBoard.height || 1080 };
+        let nextLayers = refreshedBoard.layers;
+        let replacedLayerStack = false;
+
+        const lockedProduct = (useStore.getState() as any).lockedProductReference;
+        if (lockedProduct) {
+          const guarded = guardLockedProductMutations(nextLayers, canvasDims, lockedProduct);
+          if (guarded.protected) {
+            nextLayers = guarded.layers;
+            replacedLayerStack = true;
+            extraNotes.push(...guarded.adjustments);
+          }
+        }
+
+        const reflowed = autoReflowSiblingsAfterTextEdit(beforeLayers, nextLayers, touched, canvasDims);
+        if (reflowed.reflowedLayerIds.length > 0) {
+          nextLayers = reflowed.layers;
+          replacedLayerStack = true;
+          for (const rid of reflowed.reflowedLayerIds) {
+            if (!touched.includes(rid)) {
+              touched.push(rid);
+            }
+          }
+          extraNotes.push(...reflowed.adjustments);
+        }
+
+        if (replacedLayerStack && typeof state.setLayers === 'function') {
+          state.setLayers(nextLayers);
+        }
+      }
+
       return {
         success: true,
-        summary: `Updated ${touched.length} layer(s).`,
+        summary: `Updated ${touched.length} layer(s).${extraNotes.length ? ` ${extraNotes.join(' ')}` : ''}`,
         didMutate: true,
         touchedLayerIds: touched,
-        data: { updatedCount: touched.length, missingIds: missing },
+        data: { updatedCount: touched.length, missingIds: missing, reflowNotes: extraNotes },
       };
     },
   });
@@ -1419,33 +1463,110 @@ export function ensureStudioToolsRegistered(): void {
     },
   });
 
-  // 21. generate_campaign_pack
+  // 21. generate_campaign_pack (Phase 4 #9: One-Command Campaign Pack Expansion)
   registerStudioTool({
     name: 'generate_campaign_pack',
-    label: 'Generating omnichannel campaign pack',
+    label: 'Expanding omnichannel campaign pack',
     description:
-      'Reflows the active artboard into synchronized multi-format artboards (1:1 Feed, 9:16 Story, and 16:9 Web Banner) side by side on the canvas.',
+      'Autonomously re-composes (never blindly stretches) the active hero artboard into 9:16 Story (safe-zone aware), 16:9 Banner, 4:5 Portrait, and a 3D Product Mockup artboard with reflowed typography.',
     permissionLevel: 'safe',
     mutatesCanvas: true,
     inputSchema: z.object({}),
     parameters: { type: 'object', properties: {} },
     run: async () => {
       const state = useStore.getState();
-      if (typeof state.recomposeCampaignPack !== 'function') {
+      const board = getActiveArtboard();
+      if (!board) {
         return {
           success: false,
-          summary: 'Campaign pack generator unavailable.',
+          summary: 'No active hero artboard to expand.',
           didMutate: false,
           touchedLayerIds: [],
-          error: 'recomposeCampaignPack unavailable',
+          error: 'No active artboard',
         };
       }
-      state.recomposeCampaignPack();
+      const activeKit =
+        state.activeBrandKitId && state.useBrandInPrompts !== false
+          ? (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || null
+          : null;
+      const expanded = expandHeroToCampaignPack(board, activeKit, (state as any).lockedProductReference);
+      useStore.setState((s: any) => ({
+        artboards: [...(s.artboards || []), ...expanded.artboards],
+      }));
       return {
         success: true,
-        summary: 'Generated synchronized 1:1 Feed, 9:16 Story, and 16:9 Banner artboards.',
+        summary: expanded.summary,
         didMutate: true,
         touchedLayerIds: [],
+        data: {
+          formatsGenerated: expanded.formatsGenerated,
+          artboardIds: expanded.artboards.map((a) => a.id),
+        },
+      };
+    },
+  });
+
+  // 21b. deconstruct_reference_dna (Phase 4 #6: Reference-Image DNA Deconstruction)
+  registerStudioTool({
+    name: 'deconstruct_reference_dna',
+    label: 'Deconstructing reference poster DNA',
+    description:
+      'Analyzes a reference poster image for layout geometry, font weight contrast, lighting mood, and 60-30-10 color ratios, then reconstructs a fresh editable composition using strictly the user content (never copying reference text or logos).',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      referenceImageUrl: z.string().optional(),
+      headline: z.string().min(1),
+      eyebrow: z.string().optional(),
+      subhead: z.string().optional(),
+      ctaText: z.string().optional(),
+      prompt: z.string().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['headline'],
+      properties: {
+        referenceImageUrl: { type: 'string', description: 'Optional reference poster URL or data URI.' },
+        headline: { type: 'string', description: 'Original user headline to place into the reconstructed DNA.' },
+        eyebrow: { type: 'string', description: 'Optional original eyebrow label.' },
+        subhead: { type: 'string', description: 'Optional original subhead copy.' },
+        ctaText: { type: 'string', description: 'Optional original CTA button text.' },
+        prompt: { type: 'string', description: 'Optional brief context for typography mood.' },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      const width = board?.width || 1080;
+      const height = board?.height || 1080;
+      const refImgLayer = (board?.layers || []).find((l) => l.type === 'image') as any;
+      const srcUrl = input.referenceImageUrl || refImgLayer?.src || 'reference://poster';
+      const inspection = await inspectVisualAsset(srcUrl, width, height, {
+        hintPrompt: input.prompt || input.headline,
+      });
+      const dna = deconstructReferenceImageDna(inspection, {
+        eyebrow: input.eyebrow,
+        headline: input.headline,
+        subhead: input.subhead,
+        ctaText: input.ctaText,
+        prompt: input.prompt,
+      });
+      if (typeof state.setLayers === 'function') {
+        state.setLayers(dna.originalLayers);
+      }
+      if (typeof state.setCanvasBackgroundColor === 'function') {
+        state.setCanvasBackgroundColor(dna.paletteRoles.ground60);
+      }
+      return {
+        success: true,
+        summary: dna.summary,
+        didMutate: true,
+        touchedLayerIds: dna.originalLayers.map((l) => l.id),
+        data: {
+          lightingMood: dna.lightingMood,
+          paletteRoles: dna.paletteRoles,
+          copiedReferenceTextOrLogos: dna.copiedReferenceTextOrLogos,
+        },
       };
     },
   });
