@@ -53,6 +53,13 @@ import {
 } from './artDirectionEngine';
 import { applyPhase3CopyAndBrandIntelligence } from './copyBrandIntelligenceEngine';
 import { applySemanticNamingAndGrouping } from './canvasSurgeryEngine';
+import {
+  applyRubricTargetedRefinement,
+  buildCreativeRationale,
+  buildProgressiveCanvasSkeleton,
+  formatCreativeDirectorNarration,
+  scoreDesignAestheticRubric,
+} from './visionUxCoachingEngine';
 
 export type DraftProgressStage = 'planning' | 'assets' | 'critique' | 'fallback';
 
@@ -883,8 +890,33 @@ async function polishVariantLayers(
     log.warn('[AgentOrchestrator] KDAB rubric evaluation skipped', String(err));
   }
 
-  // Judge 5 — Independent Engineering Quality Index (EQI) & Creative Quality Index (CQI)
+  // Judge 5 — Independent Engineering Quality Index (EQI), CQI & Phase 5 5-Dimension Rubric + Creative Rationale
   try {
+    const rubricEval = scoreDesignAestheticRubric(variant.layers, canvasSize, variant.backgroundColor || '#0E1015');
+    if (rubricEval.needsTargetedRefinement) {
+      const refined = applyRubricTargetedRefinement(variant.layers, rubricEval);
+      if (refined.appliedCount > 0) {
+        variant.layers = refined.layers;
+        variant.criticFeedback = [
+          ...(variant.criticFeedback || []),
+          formatCreativeDirectorNarration('rubric_refinement', {
+            weakDimension: rubricEval.weakestDimension,
+            score: rubricEval.dimensions[rubricEval.weakestDimension],
+          }),
+        ];
+      }
+    }
+    const finalRubric = scoreDesignAestheticRubric(variant.layers, canvasSize, variant.backgroundColor || '#0E1015');
+    variant.aestheticRubric = finalRubric.dimensions;
+    variant.creativeRationale = buildCreativeRationale({
+      layers: variant.layers,
+      canvasSize,
+      paletteRoles: variant.artDirectionSummary?.paletteRoles,
+      artDirectionMode: variant.artDirectionMode,
+      rubricScore: finalRubric.overallScore,
+    });
+    variant.criticFeedback = [...(variant.criticFeedback || []), finalRubric.summary];
+
     const eqi = evaluateEngineeringQualityIndex(variant.layers, canvasSize, assetInspection);
     const cqi = evaluateCreativeQualityIndex(intent, variant.layers, canvasSize);
     variant.eqiScore = eqi.overallScore;
@@ -896,7 +928,7 @@ async function polishVariantLayers(
       `EQI: ${eqi.overallScore}/100 (${eqi.passed ? 'PASS' : 'NEEDS REVIEW'}) | CQI: ${cqi.averageScore}/5.0 (${cqi.passed ? 'PASS' : 'NEEDS REVIEW'})`,
     ];
   } catch (err) {
-    log.warn('[AgentOrchestrator] EQI/CQI evaluation skipped', String(err));
+    log.warn('[AgentOrchestrator] EQI/CQI/Rubric evaluation skipped', String(err));
   }
 }
 
@@ -920,8 +952,25 @@ export async function draftAgentVariants(
 
   options.onProgress?.(
     'planning',
-    `Art-directing ${dynamicDirections.length} AI-decided directions: ${dynamicDirections.map((d) => d.summary).join(' | ')}`
+    formatCreativeDirectorNarration('layout_architecture', {
+      directionName: dynamicDirections.map((d) => d.summary).join(' / '),
+    })
   );
+
+  // Phase 5 #4: Progressive Canvas Assembly — immediately stage ground, typography hierarchy,
+  // and shimmer placeholder within milliseconds so the user sees zero blank waiting.
+  if (options.onStreamingVariant) {
+    const progressive = buildProgressiveCanvasSkeleton(intent, canvasSize);
+    options.onStreamingVariant({
+      id: `prog_${uuidv4().slice(0, 6)}`,
+      themeIdea: dynamicDirections[0]?.summary || 'Progressive Artboard',
+      layers: progressive.layers,
+      width: canvasSize.width,
+      height: canvasSize.height,
+      backgroundColor: progressive.backgroundColor,
+      source: 'procedural',
+    });
+  }
 
   const blueprintResults = await Promise.allSettled(
     dynamicDirections.map(async (direction, dirIdx) => {
@@ -1060,7 +1109,7 @@ async function polishAll(
   options: DraftStageOptions
 ): Promise<void> {
   const paid = options.plan !== 'free';
-  options.onProgress?.('critique', 'Visual critic is reviewing every render before delivery...');
+  options.onProgress?.('critique', formatCreativeDirectorNarration('vision_critique'));
   // Parallel execution across variants bounded by 2.5s plateau timeout per pass
   const polishJobs = variants.map(async (variant) => {
     if (options.signal?.aborted) {

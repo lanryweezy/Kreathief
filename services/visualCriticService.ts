@@ -15,6 +15,11 @@ import { SchemaType } from '@google/generative-ai';
 import { callBackendGeminiAPI } from './geminiService';
 import { renderLayersToDataUrl, analyzeRenderedCanvasPixels } from '../utils/designSnapshot';
 import { lintArtboardDesign } from './canvasDesignLinter';
+import {
+  applyRubricTargetedRefinement,
+  scoreDesignAestheticRubric,
+  type FiveDimensionRubric,
+} from './visionUxCoachingEngine';
 
 export interface CritiqueIssue {
   /** Stable issue code, e.g. weak_hierarchy, cramped_spacing, low_contrast. */
@@ -44,6 +49,10 @@ export interface CritiquePassResult {
   passes: number;
   issues: CritiqueIssue[];
   history: CritiquePassRecord[];
+  /** Phase 5 5-dimension aesthetic rubric (0..10 each). */
+  rubric?: FiveDimensionRubric;
+  /** True when any dimension scored < 7/10 and triggered a targeted refinement pass. */
+  triggeredRubricRefinement?: boolean;
 }
 
 export interface CritiqueOptions {
@@ -88,6 +97,16 @@ const CRITIC_RESPONSE_SCHEMA = {
   properties: {
     score: { type: SchemaType.NUMBER },
     summary: { type: SchemaType.STRING },
+    rubric: {
+      type: SchemaType.OBJECT,
+      properties: {
+        hierarchy: { type: SchemaType.NUMBER },
+        contrast: { type: SchemaType.NUMBER },
+        alignment: { type: SchemaType.NUMBER },
+        balance: { type: SchemaType.NUMBER },
+        visualImpact: { type: SchemaType.NUMBER },
+      },
+    },
     defects: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
     issues: {
       type: SchemaType.ARRAY,
@@ -217,14 +236,17 @@ export async function runVisualCritiqueLoop(
   options: CritiqueOptions
 ): Promise<CritiquePassResult> {
   const maxPasses = Math.max(1, Math.min(3, options.passes ?? 1));
+  let dynamicPassCap = maxPasses;
   const targetScore = options.targetScore ?? 85;
   let layers = inputLayers;
   let lastScore = 0;
+  let lastRubric: FiveDimensionRubric | undefined;
+  let triggeredRubricRefinement = false;
   const allDefects: string[] = [];
   const allIssues: CritiqueIssue[] = [];
   const history: CritiquePassRecord[] = [];
 
-  for (let pass = 1; pass <= maxPasses; pass++) {
+  for (let pass = 1; pass <= dynamicPassCap; pass++) {
     if (options.signal?.aborted) {
       break;
     }
@@ -283,6 +305,16 @@ export async function runVisualCritiqueLoop(
       }
 
       lastScore = Math.round(parsed.score);
+      if (parsed.rubric && typeof parsed.rubric === 'object') {
+        const r = parsed.rubric;
+        lastRubric = {
+          hierarchy: Number(r.hierarchy ?? lastScore / 10),
+          contrast: Number(r.contrast ?? lastScore / 10),
+          alignment: Number(r.alignment ?? lastScore / 10),
+          balance: Number(r.balance ?? lastScore / 10),
+          visualImpact: Number(r.visualImpact ?? lastScore / 10),
+        };
+      }
       const defects = Array.isArray(parsed.defects) ? parsed.defects.slice(0, 6).map(String) : [];
       const issues = normalizeIssues(parsed.issues, options.canvasWidth, options.canvasHeight);
       allDefects.push(...(defects.length ? defects : issues.map((i) => `${i.issue}: ${i.reason}`)));
@@ -292,9 +324,15 @@ export async function runVisualCritiqueLoop(
       history.push({ pass, score: lastScore, delta, patchesApplied: 0 });
       options.onPass?.(pass, lastScore, defects);
 
+      const anyDimBelowSeven = lastRubric && Object.values(lastRubric).some((v) => typeof v === 'number' && v < 7);
+      if (anyDimBelowSeven && !triggeredRubricRefinement && dynamicPassCap < 3) {
+        triggeredRubricRefinement = true;
+        dynamicPassCap = Math.min(3, dynamicPassCap + 1);
+      }
+
       // Temporal plateau: a previous repair that moved the needle by <= 2
       // points means another critique pass buys nothing — stop spending.
-      if (lastScore >= targetScore || (delta !== null && delta <= 2 && pass > 1)) {
+      if ((!anyDimBelowSeven && lastScore >= targetScore) || (delta !== null && delta <= 2 && pass > 1)) {
         break;
       }
       if (!Array.isArray(parsed.patches) || parsed.patches.length === 0) {
@@ -352,7 +390,39 @@ export async function runVisualCritiqueLoop(
     }
   }
 
-  return { layers, score: lastScore, defects: allDefects, passes: history.length, issues: allIssues, history };
+  // Phase 5 #2: Always verify the 5-dimension aesthetic rubric before reveal;
+  // if any dimension scores < 7/10, trigger one targeted surgical refinement pass automatically.
+  const rubricEval = scoreDesignAestheticRubric(
+    layers,
+    { width: options.canvasWidth, height: options.canvasHeight },
+    options.background || '#09090b'
+  );
+  if (rubricEval.needsTargetedRefinement) {
+    const refined = applyRubricTargetedRefinement(layers, rubricEval);
+    if (refined.appliedCount > 0) {
+      layers = refined.layers;
+      triggeredRubricRefinement = true;
+      allDefects.push(rubricEval.summary);
+    }
+  }
+  const postRubric = triggeredRubricRefinement
+    ? scoreDesignAestheticRubric(
+        layers,
+        { width: options.canvasWidth, height: options.canvasHeight },
+        options.background || '#09090b'
+      )
+    : rubricEval;
+
+  return {
+    layers,
+    score: lastScore || postRubric.overallScore,
+    defects: allDefects,
+    passes: history.length,
+    issues: allIssues,
+    history,
+    rubric: lastRubric || postRubric.dimensions,
+    triggeredRubricRefinement,
+  };
 }
 
 export interface RenderedPixelAuditResult {

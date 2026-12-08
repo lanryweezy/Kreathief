@@ -389,6 +389,7 @@ export default defineConfig(({ mode }) => {
               id.includes('/services/artDirectionEngine') ||
               id.includes('/services/copyBrandIntelligenceEngine') ||
               id.includes('/services/canvasSurgeryEngine') ||
+              id.includes('/services/visionUxCoachingEngine') ||
               id.includes('/services/preFlightBriefEngine') ||
               id.includes('/services/visualAssetInspector') ||
               id.includes('/services/typographyPairingEngine')

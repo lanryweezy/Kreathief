@@ -103,6 +103,16 @@ export interface AgentVariant {
   }>;
   /** Phase 3 explicit opt-in Brand Kit explanation when applied. */
   brandKitExplanation?: string;
+  /** Phase 5 grounded 2-sentence Creative Rationale ("Explain Why"). */
+  creativeRationale?: string;
+  /** Phase 5 5-dimension aesthetic scoring rubric (0..10 each). */
+  aestheticRubric?: {
+    hierarchy: number;
+    contrast: number;
+    alignment: number;
+    balance: number;
+    visualImpact: number;
+  };
   /** Which engine authored this variant (merged agent pipeline). */
   source?: 'blueprint' | 'procedural' | 'transformed';
   performanceScore?: number;

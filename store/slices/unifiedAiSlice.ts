@@ -1536,14 +1536,41 @@ export function createUnifiedAISlice(
     },
 
     submitUnifiedPrompt: async (prompt: string, options?: SubmitUnifiedPromptOptions) => {
-      const trimmed = prompt.trim();
+      let trimmed = prompt.trim();
       if (!trimmed) {
         return null;
       }
 
       const state = get();
       analyticsService.trackFunnelStep('first_ai_or_explode');
-      const activeArtboard = (state.artboards || []).find((a: any) => a.id === state.activeArtboardId);
+
+      // Phase 5 #9: Interruptible Mid-Flight Steering — abort in-flight work cleanly without losing partial layers
+      const isBusyNow =
+        state.agentStatus === 'strategy' ||
+        state.agentStatus === 'creative' ||
+        state.agentStatus === 'searching' ||
+        state.agentStatus === 'rendering' ||
+        state.agentStatus === 'critic' ||
+        state.agentStatus === 'performance' ||
+        Boolean((state as any).isTyping);
+      const liveBoardForSteer = (state.artboards || []).find((a: any) => a.id === state.activeArtboardId);
+      if (isBusyNow) {
+        const { evaluateMidFlightSteering } = await import('../../services/visionUxCoachingEngine');
+        const steer = evaluateMidFlightSteering({
+          isCurrentlyBusy: true,
+          newPrompt: trimmed,
+          activeLayers: liveBoardForSteer?.layers || [],
+        });
+        if (steer.isMidFlightSteer) {
+          get().cancelAgenticWorkflow?.();
+          get().saveToHistory?.();
+          trimmed = steer.correctedPrompt;
+          get().addThinkingEvent?.('Steering', steer.narration);
+        }
+      }
+      const effectivePrompt = trimmed;
+
+      const activeArtboard = (get().artboards || []).find((a: any) => a.id === get().activeArtboardId);
       const activeLayerCount = activeArtboard ? activeArtboard.layers.length : 0;
       const selectedLayerIds = state.selectedLayerIds || [];
       const hasStyleReference = Boolean(state.styleReference);
@@ -1551,6 +1578,120 @@ export function createUnifiedAISlice(
         ? { name: activeArtboard.name || 'Custom', width: activeArtboard.width, height: activeArtboard.height }
         : state.canvasSize || { name: 'Square', width: 1080, height: 1080 };
       const now = Date.now();
+
+      // Phase 5 #8: Explicit Credit & Cost Transparency Before Heavy Actions
+      const {
+        estimateHeavyWorkflowCreditCost,
+        isDesignCritiqueCoachingRequest,
+        runSeniorArtDirectorCritique,
+        applyCritiqueFixAll,
+        createAtomicTurnCheckpoint,
+        buildProactiveNextStepChips,
+      } = await import('../../services/visionUxCoachingEngine');
+
+      const costEstimate = estimateHeavyWorkflowCreditCost(effectivePrompt);
+      if (costEstimate.requiresConfirmation && !options?.forceRoute) {
+        get().addMessage({ id: uuidv4(), role: 'user', content: effectivePrompt, timestamp: now });
+        get().addMessage({
+          id: uuidv4(),
+          role: 'assistant',
+          content: `${costEstimate.workflowLabel} will use ${costEstimate.breakdown}. Confirm to proceed or choose a faster, lighter option below.`,
+          timestamp: Date.now(),
+          didMutate: false,
+          needsClarification: true,
+          quickReplies: [costEstimate.confirmChip, costEstimate.fasterCheaperChip],
+        });
+        return {
+          prompt: effectivePrompt,
+          intent: {
+            decision: 'fresh_composition',
+            confidence: 0.95,
+            latencyMs: 1,
+            reasoningBrief: `Explicit credit transparency gate (${costEstimate.estimatedCredits} credits)`,
+            source: 'local_fast_kernel',
+          },
+          route: 'clarification_turn',
+          timestamp: now,
+        };
+      }
+
+      // Phase 5 #10: Design Critique & Coaching Mode (Pinpoint top 3 visual weaknesses + 1-click "Fix All 3")
+      const isFixAllCritiqueReply = /^apply\s+all\s+3\s+senior\s+art\s+director\s+critique\s+fixes/i.test(
+        effectivePrompt
+      );
+      if (isFixAllCritiqueReply && activeArtboard && activeLayerCount > 0) {
+        const beforeArtboards = structuredClone(get().artboards || []);
+        const beforeLayers = structuredClone(activeArtboard.layers);
+        const beforeBg = activeArtboard.backgroundColor || '#0E1015';
+        const report = runSeniorArtDirectorCritique(activeArtboard);
+        const applied = applyCritiqueFixAll(activeArtboard.layers, report.weaknesses);
+        get().saveToHistory?.();
+        get().setLayers?.(applied.layers);
+        const checkpoint = createAtomicTurnCheckpoint({
+          artboardId: activeArtboard.id,
+          beforeArtboards,
+          selectedLayerIds: get().selectedLayerIds || [],
+          beforeLayers,
+          beforeBackground: beforeBg,
+          afterLayers: applied.layers,
+          afterBackground: beforeBg,
+        });
+        get().addMessage({ id: uuidv4(), role: 'user', content: effectivePrompt, timestamp: now });
+        get().addMessage({
+          id: uuidv4(),
+          role: 'assistant',
+          content: `Applied all ${report.weaknesses.length} Senior Art Director fixes across ${applied.fixedIds.length} layer(s). Hold Compare to flash Before vs. After or click Revert anytime.`,
+          timestamp: Date.now(),
+          didMutate: true,
+          turnCheckpoint: checkpoint,
+          quickReplies: buildProactiveNextStepChips(
+            { ...activeArtboard, layers: applied.layers },
+            (get().artboards || []).length
+          ),
+        });
+        return {
+          prompt: effectivePrompt,
+          intent: {
+            decision: 'in_place_transform',
+            confidence: 1.0,
+            latencyMs: 1,
+            reasoningBrief: 'Executed 1-click Fix All 3 Senior Art Director critique repairs',
+            source: 'local_fast_kernel',
+          },
+          route: 'critique_audit',
+          timestamp: now,
+        };
+      }
+
+      if (
+        isDesignCritiqueCoachingRequest(effectivePrompt) &&
+        activeArtboard &&
+        activeLayerCount > 0 &&
+        !options?.forceRoute
+      ) {
+        const report = runSeniorArtDirectorCritique(activeArtboard);
+        get().addMessage({ id: uuidv4(), role: 'user', content: effectivePrompt, timestamp: now });
+        get().addMessage({
+          id: uuidv4(),
+          role: 'assistant',
+          content: report.coachingMessage,
+          timestamp: Date.now(),
+          didMutate: false,
+          quickReplies: report.quickReplies,
+        });
+        return {
+          prompt: effectivePrompt,
+          intent: {
+            decision: 'accessibility_audit',
+            confidence: 0.98,
+            latencyMs: 1,
+            reasoningBrief: `Senior Art Director Critique Mode (${report.rubric.overallScore}/100, ${report.weaknesses.length} weaknesses pinpointed)`,
+            source: 'local_fast_kernel',
+          },
+          route: 'critique_audit',
+          timestamp: now,
+        };
+      }
 
       if (state.styleReference?.name) {
         get().updateCreativeBriefMemory({
@@ -1813,10 +1954,15 @@ export function createUnifiedAISlice(
             });
             await get().runAgenticRefine(finalPrompt, selectedLayerIds);
           } else {
+            const beforeGenArtboards = structuredClone(get().artboards || []);
+            const beforeGenBoard = (get().artboards || []).find((a: any) => a.id === get().activeArtboardId);
+            const beforeGenLayers = beforeGenBoard ? structuredClone(beforeGenBoard.layers) : [];
+            const beforeGenBg = beforeGenBoard?.backgroundColor || get().canvasBackgroundColor || '#0E1015';
+
             get().addMessage({
               id: uuidv4(),
               role: 'user',
-              content: trimmed,
+              content: effectivePrompt,
               timestamp: Date.now(),
             });
             await get().runAgenticWorkflow(finalPrompt);
@@ -1825,11 +1971,30 @@ export function createUnifiedAISlice(
               const count = variants.length;
               if (count > 0) {
                 const primaryVariant = variants[0];
+                const rationaleNote = primaryVariant?.creativeRationale
+                  ? `\n\n${primaryVariant.creativeRationale}`
+                  : '';
                 const brandNote = primaryVariant?.brandKitExplanation ? ` ${primaryVariant.brandKitExplanation}` : '';
-                const copyChips = (primaryVariant?.copyAbSuggestions || []).map((alt) => ({
+                const afterBoard = (get().artboards || []).find((a: any) => a.id === get().activeArtboardId);
+                const turnCheckpoint = afterBoard
+                  ? createAtomicTurnCheckpoint({
+                      artboardId: afterBoard.id,
+                      beforeArtboards: beforeGenArtboards,
+                      selectedLayerIds: get().selectedLayerIds || [],
+                      beforeLayers: beforeGenLayers,
+                      beforeBackground: beforeGenBg,
+                      afterLayers: afterBoard.layers || [],
+                      afterBackground: afterBoard.backgroundColor || '#0E1015',
+                    })
+                  : undefined;
+
+                const nextStepChips = buildProactiveNextStepChips(afterBoard || null, (get().artboards || []).length);
+                const copyChips = (primaryVariant?.copyAbSuggestions || []).slice(0, 2).map((alt) => ({
                   label: alt.label,
                   prompt: alt.prompt,
                 }));
+                const combinedChips = [...nextStepChips, ...copyChips].slice(0, 5);
+
                 get().addMessage({
                   id: uuidv4(),
                   role: 'assistant',
@@ -1837,10 +2002,12 @@ export function createUnifiedAISlice(
                     (count > 1
                       ? `Staged ${count} distinct editable directions side by side on the canvas. Use the comparison bar above the canvas to focus, refine, or keep your favorite direction.`
                       : `Placed the generated design directly onto the canvas. Every layer is live and editable.`) +
-                    brandNote,
+                    brandNote +
+                    rationaleNote,
                   timestamp: Date.now(),
                   didMutate: true,
-                  ...(copyChips.length > 0 ? { quickReplies: copyChips } : {}),
+                  ...(turnCheckpoint ? { turnCheckpoint } : {}),
+                  ...(combinedChips.length > 0 ? { quickReplies: combinedChips } : {}),
                 });
               }
             }
