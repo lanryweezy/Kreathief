@@ -198,13 +198,19 @@ export const aiModelsService = {
   },
 
   /**
-   * FLUX.2 [pro] Edit with multi-tier fallback:
-   * 1) fal-ai/flux-2-pro/edit
-   * 2) fal-ai/nano-banana-2/edit
-   * 3) fal-ai/qwen-image-edit
+   * Prompt-driven image editing with multi-tier fallback:
+   * 1) google/nano-banana-3/edit (default: hex-exact & product fidelity)
+   * 2) fal-ai/flux-2-pro/edit
+   * 3) fal-ai/nano-banana-2/edit
+   * 4) fal-ai/qwen-image-edit
    */
   async editImageFlux2(imageUrl: string, prompt: string) {
     const attempts: Array<{ endpoint: string; body: Record<string, any>; label: string }> = [
+      {
+        endpoint: 'https://fal.run/google/nano-banana-3/edit',
+        body: { image_urls: [imageUrl], prompt },
+        label: 'Nano Banana 3 Edit',
+      },
       {
         endpoint: 'https://fal.run/fal-ai/flux-2-pro/edit',
         body: { image_urls: [imageUrl], prompt },
@@ -467,6 +473,34 @@ export const aiModelsService = {
       ? data.images
       : Array.isArray(data?.layers)
         ? data.layers
+        : data?.image?.url
+          ? [data.image]
+          : [];
+
+    return rawList
+      .map((item) => (typeof item === 'string' ? item : item?.url || item?.image?.url || ''))
+      .filter((u): u is string => typeof u === 'string' && u.length > 0);
+  },
+
+  /**
+   * Google Nano Banana 3 Layer Decomposition (`https://fal.run/google/nano-banana-3/layer-decomposition`):
+   * Splits a flat image into 3-6 aligned RGBA full-canvas PNG layers with occluded background inpainting.
+   */
+  async decomposeImageIntoLayersWithNB3(imageUrl: string, numLayers: number = 4): Promise<string[]> {
+    const clampedLayers = Math.max(3, Math.min(6, Math.round(numLayers)));
+    const data: any = await callFalAPI(
+      'https://fal.run/google/nano-banana-3/layer-decomposition',
+      {
+        image_url: imageUrl,
+        num_layers: clampedLayers,
+      },
+      'Nano Banana 3 layer decomposition failed'
+    );
+
+    const rawList: any[] = Array.isArray(data?.layers)
+      ? data.layers
+      : Array.isArray(data?.images)
+        ? data.images
         : data?.image?.url
           ? [data.image]
           : [];

@@ -548,7 +548,7 @@ export interface ColorTint {
 }
 
 /** Lo-fi print simulation baked into the image bitmap (exports with the pixels). */
-export type PrintEffectMode = 'dither' | 'halftone' | 'xerox';
+export type PrintEffectMode = 'dither' | 'halftone' | 'xerox' | 'ink';
 
 export interface PrintEffectConfig {
   enabled: boolean;

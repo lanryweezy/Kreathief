@@ -29,6 +29,7 @@ export type LayerExplodeMode = 'full' | 'rgba_only' | 'text_only';
 
 export interface HybridExplodeOptions {
   mode?: LayerExplodeMode;
+  decomposeProvider?: 'qwen' | 'nano-banana-3';
   numLayers?: number; // 3..8 (default 4)
   trimTransparentBounds?: boolean; // default true
   deduplicateRasterText?: boolean; // default true
@@ -77,6 +78,7 @@ export interface HybridExplodeStats {
   localizedLanguage?: string;
   persistedAssetCount: number;
   usedQwen: boolean;
+  decomposeProvider?: 'qwen' | 'nano-banana-3';
   usedVisionOCR: boolean;
   usedOfflineFallback: boolean;
   elapsedMs: number;
@@ -671,8 +673,13 @@ export async function explodeImageToEditableLayers(
   const cleanBackgroundText = options.cleanBackgroundText !== false;
   const extractVectorShapes = options.extractVectorShapes !== false;
 
+  const decomposeProvider = options.decomposeProvider || 'qwen';
   const decomposeFn =
-    options.decomposeFn || ((url: string, count: number) => aiModelsService.decomposeImageIntoLayers(url, count));
+    options.decomposeFn ||
+    ((url: string, count: number) =>
+      decomposeProvider === 'nano-banana-3'
+        ? aiModelsService.decomposeImageIntoLayersWithNB3(url, count)
+        : aiModelsService.decomposeImageIntoLayers(url, count));
   const decompileVisionFn = options.decompileVisionFn || ((src: string) => decompileFlatImageWithLLM(src));
   const trimRgbaFn = options.trimRgbaFn || trimRgbaLayerToTightBounds;
   const inpaintFn =
@@ -957,6 +964,7 @@ export async function explodeImageToEditableLayers(
       localizedLanguage,
       persistedAssetCount,
       usedQwen,
+      decomposeProvider,
       usedVisionOCR,
       usedOfflineFallback,
       elapsedMs,

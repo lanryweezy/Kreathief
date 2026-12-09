@@ -413,4 +413,61 @@ Treat icons as part of your typographic system:
 Open **Elements -> Iconify Vector Packs (300K+)** in Kreathief to explore all 12 curated multi-color and monochrome packs, or combine them with our built-in **Christmas (64 assets)** and **Lagos Danfo (40 assets)** Studio Packs.
     `,
   },
+  {
+    id: 'nano-banana-3-kreathief-press-ready-campaign',
+    slug: 'nano-banana-3-kreathief-press-ready-campaign',
+    title: 'Nano Banana 3 + Kreathief: From Layered AI Output to Press-Ready Campaign',
+    excerpt:
+      'Nano Banana 3 brings native RGBA layers and editable SVG output. See how Kreathief turns any model output into finished, on-brand, print-ready campaign work.',
+    author: 'Sulaiman Adebayo',
+    date: 'December 9, 2026',
+    image: '/images/blog_nano_banana_3_layers.jpg',
+    category: 'AI & Design',
+    readTime: '7 min read',
+    tags: ['Nano Banana 3', 'AI Design', 'Layered SVG', 'CMYK Print', 'Brand Kit'],
+    content: `
+# Nano Banana 3 + Kreathief: From Layered Output to Press-Ready Campaign
+
+For years, every AI image model shared the same flaw: it handed you one flat bitmap. If the headline had a typo, the bottle was slightly off-center, or you needed a 9:16 Story and a 300 DPI print flyer, you had to start over.
+
+**Nano Banana 3** changes the raw material. It can output native transparent RGBA cutouts, decompose a scene into 3 to 6 aligned layers, follow hex-exact recolor instructions, and emit layered SVGs with live \`<text>\` nodes.
+
+But raw layered output is still only half the job. A model does not know your Brand Kit, your WCAG contrast floor, your Instagram Reels safe zones, or your printer's CMYK bleed margin. That is why Kreathief is built as **the studio that turns any model's output into finished, on-brand, print-ready work.**
+
+![Nano Banana 3 Layered Output in Kreathief](/images/blog_nano_banana_3_layers.jpg)
+
+---
+
+## 1. Where Nano Banana 3 Fits in Kreathief's Model Router
+
+Instead of forcing one model to do everything, Kreathief routes each layer role to the engine that handles it best:
+
+| Task | Model / Engine | Why It Wins |
+| :--- | :--- | :--- |
+| **Editing & Hex-Exact Recolors** | **Nano Banana 3 Edit** (default) | Preserves product labels, lighting, and surrounding pixels while hitting exact brand hex codes |
+| **Product-Fidelity Hero Cutouts** | **Nano Banana 3** (native RGBA) | Emits clean transparent cutouts without checkerboard artifacts or extra background-removal passes |
+| **Explode Image to Layers** | **Qwen-Image-Layered** or **Nano Banana 3** | Pick your splitter engine directly in the toolbar to separate flat images into movable RGBA layers + live text |
+| **Crisp Brand Vectors** | **Recraft V4 + Iconify** | Clean vector paths without node bloat |
+
+---
+
+## 2. Live Text From Layered SVG (Not Dead Pixels)
+
+When a flat generator renders text inside a PNG, you cannot fix a price, swap a font, or translate the copy for a new market. Kreathief's SVG ingest engine parses both vector shapes (\`<path>\`, \`<rect>\`, \`<circle>\`, \`<ellipse>\`) and live \`<text>\` elements directly into editable studio text nodes—preserving font family, size, weight, alignment, and fill color.
+
+Once inside Kreathief, you can restyle every layer against your **Brand Kit**, check **WCAG contrast**, or add **2027 tactile finishes** like 1-Bit Dither, Halftone, Xerox, Hand-Drawn Ink Roughness, or Torn Paper edges.
+
+---
+
+## 3. From One Approved Composition to a Full Print & Social Pack
+
+Getting a good-looking image is step one. Shipping a real campaign means delivering every channel format without distortion:
+
+1. **Brand Guardrails & Packaging Lock**: Keep your real uploaded product photo locked pixel-for-pixel while generating studio lighting and backdrops around it.
+2. **One-Click Campaign Pack**: Re-compose your 1:1 hero into **9:16 Story / Reels** (with bottom 20% and right-rail safe zones), **16:9 Banner**, **4:5 Portrait**, and **3D Product Mockups**.
+3. **300 DPI CMYK Print PDF**: Soft-proof out-of-gamut neon RGB colors and export press-ready PDFs with bleed and crop marks straight from the browser.
+
+Ready to test Nano Banana 3 inside a real layered studio? Open the **Kreathief Editor**, pick **Nano Banana 3** as your edit or layer-splitter engine, and ship your next campaign with editable layers from start to finish.
+    `,
+  },
 ];

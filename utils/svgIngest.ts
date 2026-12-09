@@ -44,11 +44,13 @@ export interface IngestedSvg {
 type Attrs = Record<string, string>;
 
 const ELEMENT_RE = /<(path|rect|circle|ellipse)\b([^>]*?)\/?>/gi;
+const TEXT_EL_RE = /<text\b([^>]*)>([\s\S]*?)<\/text>/gi;
 const GROUP_OPEN_RE = /<g\b([^>]*?)>/gi;
 const GROUP_CLOSE_RE = /<\/g>/i;
 const ATTR_RE = /([\w:.-]+)\s*=\s*"([^"]*)"|([\w:.-]+)\s*=\s*'([^']*)'/g;
 const SVG_ROOT_RE = /<svg\b[^>]*>/i;
-const GRADIENT_STOP_RE = /<stop\b[^>]*?(?:stop-color|stopColor)\s*=\s*["']([^"']+)["'][^>]*?(?:offset\s*=\s*["']([^"']+)["'])?[^>]*\/?>/gi;
+const GRADIENT_STOP_RE =
+  /<stop\b[^>]*?(?:stop-color|stopColor)\s*=\s*["']([^"']+)["'][^>]*?(?:offset\s*=\s*["']([^"']+)["'])?[^>]*\/?>/gi;
 const GRADIENT_RE = /<(linearGradient|radialGradient)\b[^>]*\bid\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/\1>/gi;
 
 function parseAttrs(chunk: string): Attrs {
@@ -58,25 +60,39 @@ function parseAttrs(chunk: string): Attrs {
   while ((m = ATTR_RE.exec(chunk)) !== null) {
     const key = (m[1] || m[3] || '').toLowerCase();
     const value = m[2] !== undefined ? m[2] : m[4];
-    if (key) attrs[key] = value;
+    if (key) {
+      attrs[key] = value;
+    }
   }
   return attrs;
 }
 
 /** Returns {x,y} offset from a leading translate(...) in a transform, else {0,0}. */
 function readTranslate(transform?: string): { x: number; y: number } {
-  if (!transform) return { x: 0, y: 0 };
+  if (!transform) {
+    return { x: 0, y: 0 };
+  }
   const m = /translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)\s*\)/i.exec(transform);
-  if (m) return { x: Number(m[1]) || 0, y: Number(m[2]) || 0 };
+  if (m) {
+    return { x: Number(m[1]) || 0, y: Number(m[2]) || 0 };
+  }
   const single = /translate\(\s*(-?[\d.]+)\s*\)/i.exec(transform);
-  if (single) return { x: Number(single[1]) || 0, y: 0 };
+  if (single) {
+    return { x: Number(single[1]) || 0, y: 0 };
+  }
   return { x: 0, y: 0 };
 }
 
 function numAttr(attrs: Attrs, key: string, fallback = 0): number {
   const raw = attrs[key];
-  if (raw === undefined) return fallback;
-  const n = Number(String(raw).replace(/(px|pt)$/i, '').trim());
+  if (raw === undefined) {
+    return fallback;
+  }
+  const n = Number(
+    String(raw)
+      .replace(/(px|pt)$/i, '')
+      .trim()
+  );
   return Number.isFinite(n) ? n : fallback;
 }
 
@@ -92,12 +108,20 @@ const NAMED: Record<string, string> = {
 
 function normalizePaint(attrs: Attrs, key: string): string | null {
   const raw = attrs[key];
-  if (raw === undefined) return null;
+  if (raw === undefined) {
+    return null;
+  }
   const v = raw.trim();
-  if (!v) return null;
+  if (!v) {
+    return null;
+  }
   const lower = norm(v);
-  if (lower === 'none') return null;
-  if (NAMED[lower]) return NAMED[lower];
+  if (lower === 'none') {
+    return null;
+  }
+  if (NAMED[lower]) {
+    return NAMED[lower];
+  }
   return v;
 }
 
@@ -111,16 +135,28 @@ function pathBBox(d: string): { x: number; y: number; width: number; height: num
   for (let i = 0; i + 1 < nums.length; i += 2) {
     const x = nums[i];
     const y = nums[i + 1];
-    if (x < minX) minX = x;
-    if (y < minY) minY = y;
-    if (x > maxX) maxX = x;
-    if (y > maxY) maxY = y;
+    if (x < minX) {
+      minX = x;
+    }
+    if (y < minY) {
+      minY = y;
+    }
+    if (x > maxX) {
+      maxX = x;
+    }
+    if (y > maxY) {
+      maxY = y;
+    }
   }
-  if (!Number.isFinite(minX)) return { x: 0, y: 0, width: 0, height: 0 };
+  if (!Number.isFinite(minX)) {
+    return { x: 0, y: 0, width: 0, height: 0 };
+  }
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
-function resolveGradients(source: string): Record<string, { type: 'linear' | 'radial'; stops: Array<{ color: string; offset: number }> }> {
+function resolveGradients(
+  source: string
+): Record<string, { type: 'linear' | 'radial'; stops: Array<{ color: string; offset: number }> }> {
   const map: Record<string, { type: 'linear' | 'radial'; stops: Array<{ color: string; offset: number }> }> = {};
   let m: RegExpExecArray | null;
   GRADIENT_RE.lastIndex = 0;
@@ -135,10 +171,18 @@ function resolveGradients(source: string): Record<string, { type: 'linear' | 'ra
       const color = s[1];
       const offsetRaw = s[2];
       const offset =
-        offsetRaw === undefined ? (stops.length === 0 ? 0 : 1) : offsetRaw.includes('%') ? Number(offsetRaw) / 100 : Number(offsetRaw);
+        offsetRaw === undefined
+          ? stops.length === 0
+            ? 0
+            : 1
+          : offsetRaw.includes('%')
+            ? Number(offsetRaw) / 100
+            : Number(offsetRaw);
       stops.push({ color, offset: Number.isFinite(offset) ? offset : 0 });
     }
-    if (stops.length > 0) map[id] = { type, stops };
+    if (stops.length > 0) {
+      map[id] = { type, stops };
+    }
   }
   return map;
 }
@@ -165,7 +209,9 @@ export function svgToDesignNodes(svg: string, options: SvgIngestOptions = {}): I
   const rootH = numAttr(rootAttrs, 'height', 0);
   const width = vb.width || rootW || 512;
   const height = vb.height || rootH || 512;
-  if (!vb.width || !vb.height) vb = { x: 0, y: 0, width, height };
+  if (!vb.width || !vb.height) {
+    vb = { x: 0, y: 0, width, height };
+  }
 
   const gradients = resolveGradients(source);
 
@@ -179,6 +225,7 @@ export function svgToDesignNodes(svg: string, options: SvgIngestOptions = {}): I
     kind: 'gopen' | 'gclose' | 'el';
     tag?: string;
     attrs?: Attrs;
+    textContent?: string;
     index: number;
   }
   const tokens: Token[] = [];
@@ -196,6 +243,17 @@ export function svgToDesignNodes(svg: string, options: SvgIngestOptions = {}): I
   ELEMENT_RE.lastIndex = 0;
   while ((em = ELEMENT_RE.exec(source)) !== null) {
     tokens.push({ kind: 'el', tag: em[1].toLowerCase(), attrs: parseAttrs(em[2] || ''), index: em.index });
+  }
+  let tm: RegExpExecArray | null;
+  TEXT_EL_RE.lastIndex = 0;
+  while ((tm = TEXT_EL_RE.exec(source)) !== null) {
+    const plainText = (tm[2] || '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (plainText) {
+      tokens.push({ kind: 'el', tag: 'text', attrs: parseAttrs(tm[1] || ''), textContent: plainText, index: tm.index });
+    }
   }
   tokens.sort((a, b) => a.index - b.index);
 
@@ -217,7 +275,9 @@ export function svgToDesignNodes(svg: string, options: SvgIngestOptions = {}): I
       continue;
     }
     if (tok.kind === 'gclose') {
-      if (translateStack.length > 1) translateStack.pop();
+      if (translateStack.length > 1) {
+        translateStack.pop();
+      }
       continue;
     }
 
@@ -251,7 +311,9 @@ export function svgToDesignNodes(svg: string, options: SvgIngestOptions = {}): I
 
     if (tok.tag === 'path') {
       const rawD = attrs.d || '';
-      if (!rawD) continue;
+      if (!rawD) {
+        continue;
+      }
       const bb = pathBBox(rawD);
       base.type = 'path';
       base.pathData = clean ? cleanPathData(rawD, cleanOpts) : rawD;
@@ -264,14 +326,18 @@ export function svgToDesignNodes(svg: string, options: SvgIngestOptions = {}): I
       const y = numAttr(attrs, 'y', 0);
       const w = numAttr(attrs, 'width', 0);
       const h = numAttr(attrs, 'height', 0);
-      if (w <= 0 || h <= 0) continue;
+      if (w <= 0 || h <= 0) {
+        continue;
+      }
       base.type = 'rect';
       base.x = x + offset.x;
       base.y = y + offset.y;
       base.width = w;
       base.height = h;
       const rx = numAttr(attrs, 'rx', 0);
-      if (rx > 0) base.cornerRadius = rx;
+      if (rx > 0) {
+        base.cornerRadius = rx;
+      }
     } else if (tok.tag === 'circle' || tok.tag === 'ellipse') {
       let cx = 0;
       let cy = 0;
@@ -288,12 +354,31 @@ export function svgToDesignNodes(svg: string, options: SvgIngestOptions = {}): I
         rx = numAttr(attrs, 'rx', 0);
         ry = numAttr(attrs, 'ry', 0);
       }
-      if (rx <= 0 || ry <= 0) continue;
+      if (rx <= 0 || ry <= 0) {
+        continue;
+      }
       base.type = 'ellipse';
       base.x = cx - rx + offset.x;
       base.y = cy - ry + offset.y;
       base.width = rx * 2;
       base.height = ry * 2;
+    } else if (tok.tag === 'text' && tok.textContent) {
+      const fontSize = Math.max(8, numAttr(attrs, 'font-size', 24));
+      const x = numAttr(attrs, 'x', 0);
+      const y = numAttr(attrs, 'y', fontSize);
+      const anchor = (attrs['text-anchor'] || '').toLowerCase();
+      const textAlign = anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left';
+      const estWidth = Math.max(fontSize, Math.round(tok.textContent.length * fontSize * 0.58));
+      base.type = 'text';
+      base.text = tok.textContent;
+      base.fontSize = fontSize;
+      base.fontFamily = attrs['font-family'] || 'Inter';
+      base.fontWeight = attrs['font-weight'] || '400';
+      base.textAlign = textAlign;
+      base.x = (anchor === 'middle' ? x - estWidth / 2 : anchor === 'end' ? x - estWidth : x) + offset.x;
+      base.y = Math.max(0, y - fontSize * 0.85) + offset.y;
+      base.width = estWidth;
+      base.height = Math.round(fontSize * 1.25);
     } else {
       continue;
     }

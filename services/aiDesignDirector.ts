@@ -913,10 +913,16 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
   ASSET_ROLE_TELEMETRY[roleKey].attempts++;
 
   try {
-    // Hero Cutout: match prompt style to model alpha capability to prevent painted checkerboards
+    // Hero Cutout: route product-fidelity, photoreal, or hex-exact prompts to Nano Banana 3 (native RGBA),
+    // otherwise use DEFAULT_CUTOUT_MODEL; match prompt style to model alpha capability to prevent checkerboards
     if (layer.role === 'hero-cutout') {
-      const modelHasAlpha = Boolean(getImageModel(DEFAULT_CUTOUT_MODEL)?.capabilities.nativeTransparency);
-      log.info(`[AssetRouter] hero-cutout -> ${DEFAULT_CUTOUT_MODEL} (alpha=${modelHasAlpha})`, { name: layer.name });
+      const wantsProductFidelity =
+        /#[0-9a-f]{3,8}\b|\b(product|bottle|packaging|label|photoreal|studio\s+shot|recolor|realistic|photo)\b/i.test(
+          prompt
+        );
+      const cutoutModelId = wantsProductFidelity ? 'nano-banana-3' : DEFAULT_CUTOUT_MODEL;
+      const modelHasAlpha = Boolean(getImageModel(cutoutModelId)?.capabilities.nativeTransparency);
+      log.info(`[AssetRouter] hero-cutout -> ${cutoutModelId} (alpha=${modelHasAlpha})`, { name: layer.name });
       const isSculpturalType =
         /\b(lettering|typography|3d\s+text|chrome\s+type|chrome\s+letters|wordmark|bubble\s+letters|inflatable\s+letters|metallic\s+letters|3d\s+font)\b/i.test(
           prompt
@@ -929,7 +935,7 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
         : `${prompt} â€” ${isolationClause}. This is ONE layer of an editable composition; contain absolutely NO text, letters, or watermarks.`;
       try {
         const imageUrl = await generateImageWithModel(cutoutPrompt, {
-          modelId: DEFAULT_CUTOUT_MODEL,
+          modelId: cutoutModelId,
           aspectRatio,
         });
         if (imageUrl) {

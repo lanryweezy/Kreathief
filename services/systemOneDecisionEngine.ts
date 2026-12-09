@@ -477,6 +477,18 @@ export const FAL_MODELS_DIRECTORY: Record<string, FalModelEntry> = {
     outputType: 'svg',
     typicalLatencySeconds: 2.8,
   },
+  'nano-banana-3': {
+    id: 'nano-banana-3',
+    name: 'Google Nano Banana 3',
+    provider: 'Google',
+    category: 'image',
+    falEndpoint: 'google/nano-banana-3',
+    bestFor: 'Photorealistic hero layers, hex-exact recolors, product-fidelity cutouts, and layer decomposition.',
+    speedRating: 'fast',
+    strengths: ['Hex-exact editing', 'Native transparency', 'Product fidelity', 'Photorealism'],
+    outputType: 'image',
+    typicalLatencySeconds: 2.0,
+  },
   'nano-banana-pro': {
     id: 'nano-banana-pro',
     name: 'Google Nano Banana Pro',
@@ -844,6 +856,13 @@ export function selectOptimalFalModel(
       FAL_MODELS_DIRECTORY['gpt-image-2-6-sunburst'],
       0.96,
       'Selected GPT-Image-2.6 Sunburst for detailed composition and markup-guided editing'
+    );
+  }
+  if (/\b(nano\s+banana\s+3|hex[\s-]?exact|product\s+fidelity|recolor\s+product)\b/i.test(lower)) {
+    return finalizeResult(
+      FAL_MODELS_DIRECTORY['nano-banana-3'],
+      0.97,
+      'Selected Google Nano Banana 3 for product-fidelity editing and hex-exact recoloring'
     );
   }
   if (/\b(nano\s+banana\s+2\.?1|conversational\s+edit|4k\s+character\s+consistency)\b/i.test(lower)) {

@@ -163,6 +163,21 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     icon: CompanyLogos.GoogleLogo,
     capabilities: REFERENCE_CAPABLE,
   },
+  {
+    id: 'nano-banana-3',
+    name: 'Nano Banana 3',
+    provider: 'Google',
+    category: 'google',
+    falEndpoint: 'https://fal.run/google/nano-banana-3',
+    editEndpoint: 'https://fal.run/google/nano-banana-3/edit',
+    imageInputField: 'image_urls',
+    sizeField: 'aspect_ratio',
+    description: "Google's latest — photorealism, native transparency, hex-exact editing & layer decomposition",
+    supportsAspectRatio: true,
+    outputType: 'image',
+    icon: CompanyLogos.GoogleLogo,
+    capabilities: { ...REFERENCE_CAPABLE, nativeTransparency: true },
+  },
 
   // ─── Chinese Models ─────────────────────────────────────────────────────────
   {
@@ -487,7 +502,7 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
 export const DEFAULT_IMAGE_MODEL = 'flux-1-1-pro-ultra';
 
 /** Default backend for prompt-driven edits when the caller has no model preference. */
-export const DEFAULT_EDIT_MODEL = 'nano-banana-2';
+export const DEFAULT_EDIT_MODEL = 'nano-banana-3';
 
 /**
 

@@ -46,10 +46,16 @@ export function getEndpointCreditCost(endpoint?: string): number {
   if (/kling|luma[-/]dream|minimax|wan|video/i.test(lower)) {
     return 5;
   }
-  if (/qwen-image-layered|flux-pro|gpt-image-2|recraft\/v4|seedream\/v5/i.test(lower)) {
+  if (
+    /qwen-image-layered|nano-banana-3\/layer-decomposition|flux-pro|gpt-image-2|recraft\/v4|seedream\/v5/i.test(lower)
+  ) {
     return 3;
   }
-  if (/flux-2-pro|flux-3-image|nano-banana-pro|ideogram\/v[34]|clarity-upscaler|creative-upscaler/i.test(lower)) {
+  if (
+    /flux-2-pro|flux-3-image|nano-banana-3|nano-banana-pro|ideogram\/v[34]|clarity-upscaler|creative-upscaler/i.test(
+      lower
+    )
+  ) {
     return 2;
   }
   return 1;

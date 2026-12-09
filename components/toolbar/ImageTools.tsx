@@ -92,6 +92,7 @@ export const ImageTools = React.memo(
     const [isDecomposing, setIsDecomposing] = React.useState(false);
     const [showExplodeMenu, setShowExplodeMenu] = React.useState(false);
     const [explodeLayerCount, setExplodeLayerCount] = React.useState<4 | 6 | 8>(4);
+    const [explodeProvider, setExplodeProvider] = React.useState<'qwen' | 'nano-banana-3'>('qwen');
     const explodeButtonRef = useRef<HTMLButtonElement>(null);
     const patchNodesButtonRef = useRef<HTMLButtonElement>(null);
     const setActiveTab = useStore((state) => state.setActiveTab);
@@ -112,6 +113,7 @@ export const ImageTools = React.memo(
       try {
         const result = await explodeImageToEditableLayers(layer, {
           mode,
+          decomposeProvider: explodeProvider,
           numLayers: count,
           trimTransparentBounds: true,
           deduplicateRasterText: true,
@@ -389,6 +391,31 @@ export const ImageTools = React.memo(
                 </div>
               </div>
 
+              <div className="flex items-center justify-between gap-1.5 text-[10px]">
+                <span className="text-zinc-400">Splitter Engine</span>
+                <div className="flex items-center gap-1">
+                  {(
+                    [
+                      { id: 'qwen', label: 'Qwen Layered' },
+                      { id: 'nano-banana-3', label: 'Nano Banana 3' },
+                    ] as const
+                  ).map((eng) => (
+                    <button
+                      key={eng.id}
+                      type="button"
+                      onClick={() => setExplodeProvider(eng.id)}
+                      className={`px-1.5 py-0.5 rounded font-semibold transition-colors ${
+                        explodeProvider === eng.id
+                          ? 'bg-[#FAFAFA] text-[#0A0A0C] border border-white'
+                          : 'bg-white/5 text-zinc-400 hover:text-white border border-white/10'
+                      }`}
+                    >
+                      {eng.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="space-y-1.5">
                 <button
                   type="button"
@@ -437,7 +464,7 @@ export const ImageTools = React.memo(
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-zinc-100">
-                      RGBA Objects Only (Qwen {explodeLayerCount}L)
+                      RGBA Objects Only ({explodeProvider === 'nano-banana-3' ? 'NB3' : 'Qwen'} {explodeLayerCount}L)
                     </span>
                     <span
                       data-testid="credit-cost-badge"

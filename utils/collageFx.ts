@@ -207,6 +207,51 @@ export function applyXerox(src: ImageDataLike, params: ResolvedPrintParams): Ima
 }
 
 // ---------------------------------------------------------------------------
+// Hand-drawn ink roughness (organic edge wobble + dry-brush grain)
+// ---------------------------------------------------------------------------
+
+/** Organic hand-drawn ink finish: wobbles luminance edges and adds dry-brush ink bleed. */
+export function applyInkRoughness(src: ImageDataLike, params: ResolvedPrintParams): ImageDataLike {
+  const { width, height, data } = src;
+  const out = new Uint8ClampedArray(data.length);
+  const rng = mulberry32(params.seed);
+  const roughness = params.noise;
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const alpha = data[i + 3]!;
+      if (alpha === 0) {
+        continue;
+      }
+      // Subtle deterministic organic jitter along x/y so straight edges feel hand-inked
+      const jx = Math.round((hashNoise(params.seed, y * 131 + (x >> 2)) - 0.5) * 2.5 * roughness);
+      const jy = Math.round((hashNoise(params.seed + 77, x * 131 + (y >> 2)) - 0.5) * 2.5 * roughness);
+      const sx = Math.min(width - 1, Math.max(0, x + jx));
+      const sy = Math.min(height - 1, Math.max(0, y + jy));
+      const si = (sy * width + sx) * 4;
+      const sAlpha = data[si + 3]!;
+      if (sAlpha === 0) {
+        continue;
+      }
+
+      const l = applyContrast(luminance01(data, si), params.contrast);
+      // Edge emphasis: darken strokes/contours and add dry-brush ink breaks
+      const nx = Math.min(width - 1, sx + 1);
+      const ny = Math.min(height - 1, sy + 1);
+      const edge =
+        Math.abs(l - luminance01(data, (sy * width + nx) * 4)) + Math.abs(l - luminance01(data, (ny * width + sx) * 4));
+      let tone = smoothstep(0.32, 0.72, l - edge * 0.65);
+      if (tone < 0.85 && rng() < 0.08 * roughness) {
+        tone = Math.min(1, tone + 0.35);
+      }
+      writeTone(out, i, tone, params.ink, params.paper, sAlpha);
+    }
+  }
+  return { data: out, width, height };
+}
+
+// ---------------------------------------------------------------------------
 // AM halftone screen
 // ---------------------------------------------------------------------------
 
@@ -444,6 +489,14 @@ function applyPrintEffectToCanvas(
   if (config.mode === 'xerox') {
     const img = source.getImageData(0, 0, W, H);
     const result = applyXerox(img, params);
+    img.data.set(result.data);
+    source.putImageData(img, 0, 0);
+    return canvas;
+  }
+
+  if (config.mode === 'ink') {
+    const img = source.getImageData(0, 0, W, H);
+    const result = applyInkRoughness(img, params);
     img.data.set(result.data);
     source.putImageData(img, 0, 0);
     return canvas;

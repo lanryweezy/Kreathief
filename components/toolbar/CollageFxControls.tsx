@@ -13,12 +13,14 @@ const PRINT_MODES: Array<{ id: PrintEffectMode | 'off'; label: string }> = [
   { id: 'dither', label: '1-Bit Dither' },
   { id: 'halftone', label: 'Halftone' },
   { id: 'xerox', label: 'Xerox' },
+  { id: 'ink', label: 'Ink Rough' },
 ];
 
 const MODE_DEFAULTS: Record<PrintEffectMode, Partial<PrintEffectConfig>> = {
   dither: { cellSize: 3, contrast: 1.1, levels: 2 },
   halftone: { cellSize: 7, contrast: 1.1, angle: 45 },
   xerox: { contrast: 1.6, noise: 0.45 },
+  ink: { contrast: 1.35, noise: 0.55 },
 };
 
 const chip = (active: boolean) =>
@@ -111,7 +113,7 @@ export const CollageFxControls: React.FC<CollageFxControlsProps> = ({ layer, han
     <div className="flex flex-col gap-4" data-testid="collage-fx-controls">
       <div>
         <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">Lo-Fi Print</h4>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-5 gap-1">
           {PRINT_MODES.map((m) => (
             <button
               key={m.id}
@@ -145,11 +147,11 @@ export const CollageFxControls: React.FC<CollageFxControlsProps> = ({ layer, han
               step={0.05}
               onChange={(v) => setPrint({ contrast: v })}
             />
-            {print.mode === 'xerox' && (
+            {(print.mode === 'xerox' || print.mode === 'ink') && (
               <SliderRow
-                label="Toner Noise"
+                label={print.mode === 'ink' ? 'Ink Roughness' : 'Toner Noise'}
                 testId="print-noise"
-                value={print.noise ?? 0.45}
+                value={print.noise ?? (print.mode === 'ink' ? 0.55 : 0.45)}
                 min={0}
                 max={1}
                 step={0.05}
@@ -241,7 +243,7 @@ export const CollageFxControls: React.FC<CollageFxControlsProps> = ({ layer, han
               step={1}
               onChange={(v) => setTorn({ paperBorder: v })}
             />
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-5 gap-1">
               {(['top', 'right', 'bottom', 'left'] as const).map((edge) => (
                 <button
                   key={edge}
@@ -274,7 +276,7 @@ export const CollageFxControls: React.FC<CollageFxControlsProps> = ({ layer, han
 
       <div>
         <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">Pin It Down</h4>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-5 gap-1">
           <button data-testid="collage-add-tape" onClick={() => addOverlays(['tape'])} className={chip(false)}>
             Tape
           </button>

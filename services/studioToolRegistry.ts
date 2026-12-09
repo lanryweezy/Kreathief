@@ -2109,6 +2109,7 @@ export function ensureStudioToolsRegistered(): void {
         'dither',
         'halftone',
         'xerox',
+        'ink',
         'torn-edge',
         'tape',
         'washi',
@@ -2130,6 +2131,7 @@ export function ensureStudioToolsRegistered(): void {
             'dither',
             'halftone',
             'xerox',
+            'ink',
             'torn-edge',
             'tape',
             'washi',
@@ -2183,11 +2185,12 @@ export function ensureStudioToolsRegistered(): void {
             scale: layer.type === 'text' ? defaultGemPitchForFontSize(fontSize) : 10,
           },
         } as Partial<Layer>);
-      } else if (effect === 'dither' || effect === 'halftone' || effect === 'xerox') {
+      } else if (effect === 'dither' || effect === 'halftone' || effect === 'xerox' || effect === 'ink') {
         const defaults: Record<PrintEffectMode, Record<string, number>> = {
           dither: { cellSize: 3, contrast: 1.1, levels: 2 },
           halftone: { cellSize: 7, contrast: 1.1, angle: 45 },
           xerox: { contrast: 1.6, noise: 0.45 },
+          ink: { contrast: 1.35, noise: 0.55 },
         };
         state.updateLayer(input.layerId, {
           printEffect: { enabled: true, mode: effect, seed: Math.floor(Math.random() * 100000), ...defaults[effect] },

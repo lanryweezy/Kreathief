@@ -385,6 +385,7 @@ describe('sizing vocabulary is per-endpoint data, not a global assumption', () =
     'nano-banana-2': 'aspect_ratio',
     'nano-banana-2-1': 'aspect_ratio',
     'nano-banana-pro': 'aspect_ratio',
+    'nano-banana-3': 'aspect_ratio',
     'flux-1-1-pro-ultra': 'aspect_ratio',
     'qwen-image-layered': 'none',
   };

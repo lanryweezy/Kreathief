@@ -249,6 +249,9 @@ export default async function handler(req: any, res: any) {
     'https://fal.run/fal-ai/nano-banana-2-1/edit',
     'https://fal.run/fal-ai/nano-banana-pro',
     'https://fal.run/fal-ai/nano-banana-pro/edit',
+    'https://fal.run/google/nano-banana-3',
+    'https://fal.run/google/nano-banana-3/edit',
+    'https://fal.run/google/nano-banana-3/layer-decomposition',
     // Seedream / Qwen / Ideogram (dead 403 seedream v5.5 & v5/flash pruned)
     'https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image',
     'https://fal.run/fal-ai/bytedance/seedream/v4.5/text-to-image',
@@ -319,6 +322,7 @@ export default async function handler(req: any, res: any) {
       'resemblance',
       'detail',
       'output_format',
+      'background',
       'num_layers',
     ];
 
