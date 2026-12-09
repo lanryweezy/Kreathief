@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /api/
 
-Sitemap: https://kreathief.com/sitemap.xml
+Sitemap: https://www.kreathief.com/sitemap.xml

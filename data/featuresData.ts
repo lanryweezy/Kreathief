@@ -34,6 +34,8 @@ export interface FeaturePageData {
   steps: FeatureStep[];
   faqs: FeatureFAQ[];
   relatedSlugs: string[];
+  /** Long-form, plain-text overview paragraphs (rendered on the page and in the static HTML). */
+  overview?: string[];
 }
 
 export const FEATURES_DATA: Record<string, FeaturePageData> = {
@@ -42,7 +44,7 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     title: 'AI Magic Object Eraser',
     metaTitle: 'Free AI Magic Object Eraser Online — Remove People & Blemishes | Kreathief',
     metaDescription:
-      'Effortlessly erase unwanted objects, people, watermarks, and photo blemishes in seconds with Kreathief AI Magic Eraser. 100% free, browser-based, and non-destructive.',
+      'Erase unwanted objects, people, watermarks and blemishes from photos in seconds with the free, browser-based Kreathief AI Magic Eraser. Non-destructive.',
     badge: 'AI Generative Inpainting',
     headline: 'Erase unwanted objects from photos like magic.',
     subheadline:
@@ -349,7 +351,7 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     title: 'Smart Canvas Auto-Resize',
     metaTitle: '1-Click Social Media Smart Resize — Multi-Format Campaigns | Kreathief',
     metaDescription:
-      'Automatically adapt 1 design into Instagram, TikTok, YouTube, and LinkedIn formats. Intelligent layer constraint preservation prevents warped images or squashed text.',
+      'Resize one design into Instagram, TikTok, YouTube and LinkedIn formats automatically. Layer constraints prevent warped images and squashed text.',
     badge: 'Responsive Layout Engine',
     headline: '1 design adapted to every social media format in 1 click.',
     subheadline:
@@ -494,7 +496,7 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     title: 'AI Image Upscaler',
     metaTitle: 'Free AI Image Upscaler — Enhance Resolution to 4K & 8K | Kreathief',
     metaDescription:
-      'Upscale and enhance image resolution by 2x, 4x, and 8x without quality loss. Deep-learning super-resolution sharpens details, eliminates compression artifacts, and restores skin textures.',
+      'Upscale images 2x, 4x or 8x without quality loss. AI super-resolution sharpens detail, removes compression artifacts and restores natural textures.',
     badge: 'AI Super-Resolution',
     headline: 'Upscale and enhance image quality up to 8K resolution.',
     subheadline:
@@ -557,7 +559,7 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     title: 'AI Image Generator',
     metaTitle: 'AI Image Generator — Text to Image & Editable Artboards | Kreathief',
     metaDescription:
-      'Generate stunning photorealistic visuals, 3D renders, and fully editable multi-layer graphic designs from natural text descriptions. Powered by Fal Flux, SDXL, and Recraft V3.',
+      'Generate photorealistic images, 3D renders and fully editable multi-layer designs from text prompts, with the right AI model picked for each layer.',
     badge: 'Multi-Model Generative AI',
     headline: 'Turn any prompt into breathtaking imagery & editable designs.',
     subheadline:
@@ -629,7 +631,7 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     title: 'AI Expand Image (Outpainting)',
     metaTitle: 'AI Image Expander Online — Outpaint & Extend Canvas | Kreathief',
     metaDescription:
-      'Extend and uncrop images beyond their original borders using AI outpainting. Expand horizontal photos to vertical 9:16 reels, enlarge backgrounds, and fill canvas margins.',
+      'Extend images beyond their borders with AI outpainting. Turn horizontal photos into 9:16 reels, enlarge backgrounds and fill empty canvas margins.',
     badge: 'Generative Canvas Outpainting',
     headline: 'Extend any photo beyond its original borders.',
     subheadline:
@@ -1028,7 +1030,7 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     title: 'Streetwear & Merch Mockup Studio',
     metaTitle: '300GSM Streetwear Mockup Generator — 3D Puff Print & Hoodies | Kreathief',
     metaDescription:
-      'Create drop-ready streetwear mockups on 300GSM boxy tees, 480GSM loopback hoodies, and acid-wash blanks. Simulate raised 3D puff ink, cracked plastisol, garment dye recoloring, and logo-safe AI lookbooks.',
+      'Create drop-ready streetwear mockups on boxy tees, heavyweight hoodies and acid-wash blanks, with 3D puff ink, cracked plastisol and AI lookbooks.',
     badge: 'For Streetwear Brands & Labels',
     headline: 'Drop-ready 300GSM streetwear mockups with real 3D puff ink.',
     subheadline:
@@ -1114,7 +1116,7 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     title: 'Brand Identity & Studio Presentation Suite',
     metaTitle: 'Brand Identity Mockups & Packaging Renders for Creative Studios | Kreathief',
     metaDescription:
-      'Win client pitch decks with 2400px luxury packaging, 600GSM cotton print, gold foil stamping, vector typography warp, and multi-client brand kits in one browser studio.',
+      'Win client pitches with luxury packaging mockups, gold foil stamping, typography warps and multi-client brand kits in one browser design studio.',
     badge: 'For Creative Studios & Brand Designers',
     headline: 'Win client pitch decks with 2400px studio packaging & identity renders.',
     subheadline:
@@ -1199,7 +1201,7 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     title: 'DTC Product Staging & Ad Creative Studio',
     metaTitle: 'AI Product Staging & Multi-Format Ad Creative for DTC Brands | Kreathief',
     metaDescription:
-      'Turn one product photo or label into high-converting Shopify PDP scenes and Meta/TikTok ad creatives. 100% pixel-locked product labels with zero AI text distortion.',
+      'Turn one product photo into Shopify product scenes and Meta or TikTok ad creatives, with pixel-locked labels and zero AI text distortion.',
     badge: 'For E-Commerce & DTC Growth Teams',
     headline: 'Turn one product shot into studio lifestyle scenes & paid social ads.',
     subheadline:
@@ -1343,14 +1345,19 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
   'cmyk-print-pdf': {
     slug: 'cmyk-print-pdf',
     category: 'tool',
-    title: 'CMYK Print PDF & Soft-Proofing',
-    metaTitle: 'Online CMYK Print PDF Export & Soft-Proofing Tool | Kreathief',
+    title: 'Print Design & CMYK PDF Export',
+    metaTitle: 'Print Design Tool: 300 DPI CMYK PDF Export | Kreathief',
     metaDescription:
-      'Preview out-of-gamut colors with live CMYK soft-proofing and export 300 DPI print-ready PDFs with bleed and crop marks directly in your browser.',
+      'Online print design tool for flyers, posters and business cards. Soft-proof CMYK colors and export 300 DPI print-ready PDFs with bleed and crop marks.',
     badge: 'Print Production',
-    headline: '300 DPI CMYK Print PDFs Without Acrobat.',
+    headline: 'Print Design, Press-Ready: 300 DPI CMYK PDFs in Your Browser.',
     subheadline:
-      'Preview out-of-gamut neon RGB colors before going to press and export press-ready CMYK PDFs with bleed and crop marks.',
+      'Kreathief is a browser-based print design studio. Lay out flyers, posters, business cards and packaging, soft-proof CMYK colors on the canvas, and export press-ready 300 DPI PDFs with bleed and crop marks, no Acrobat or desktop software required.',
+    overview: [
+      'Print design is where screen colors meet ink on paper. Bright RGB greens, electric blues and neon pinks often look dull once printed, small text near the trim line gets cut off, and low-resolution photos turn soft. Kreathief catches these problems before you send a file to the printer, so the job comes back looking the way you designed it.',
+      'Start from a print size preset such as A4, A5, US Letter, a 3.5 x 2 inch business card or an A3 poster, or upload an existing layout. Design with editable text, vector shapes and photos, or let the AI Design Director draft a layout from a short brief. Everything stays editable, so last-minute price or date changes take seconds.',
+      'When you are ready, turn on CMYK soft-proofing to see out-of-gamut colors on the canvas, run Print Preflight to check bleed, safe zones and image resolution, and export a 300 DPI print PDF with 3 mm bleed, crop marks and a FOGRA39, SWOP or GRACoL output profile. The PDF works with commercial printers and online print services.',
+    ],
     heroCta: 'Open CMYK Print Studio',
     editorToolParam: 'cmyk-pdf',
     demoType: 'resize',
@@ -1371,32 +1378,76 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
           'Built-in print margins and interactive pixel-distance guides keep critical copy away from trim lines.',
         iconName: 'Layers',
       },
+      {
+        title: 'Print Preflight Checks',
+        description:
+          'One-click checks for missing bleed, low-resolution images and low-contrast text, with automatic fixes.',
+        iconName: 'Check',
+      },
     ],
     steps: [
       {
         step: '01',
         title: 'Design or Import Artwork',
-        description: 'Start from a print preset or upload an existing layout.',
+        description: 'Start from a print size preset or upload an existing layout.',
       },
       {
         step: '02',
-        title: 'Enable CMYK Soft-Proof',
-        description: 'Inspect color accuracy and out-of-gamut warnings on the canvas.',
+        title: 'Soft-Proof and Preflight',
+        description: 'Check CMYK color accuracy, bleed, safe zones and image resolution on the canvas.',
       },
       {
         step: '03',
         title: 'Export Print PDF',
-        description: 'Download a 300 DPI CMYK PDF ready for commercial printers.',
+        description: 'Download a 300 DPI CMYK PDF with bleed and crop marks, ready for commercial printers.',
       },
     ],
     faqs: [
       {
-        question: 'Does Kreathief convert RGB designs to CMYK on export?',
-        answer: 'Yes. Our CMYK export pipeline converts your artwork for print and pairs with on-canvas soft-proofing.',
+        question: 'What file format and specifications do I need to provide for printing?',
+        answer:
+          "Most printers ask for a high-resolution PDF with bleed. Kreathief exports print PDFs at 300 DPI with 3 mm bleed, crop marks and a CMYK output profile (FOGRA39, SWOP or GRACoL). Set your trim size first using a preset such as A4, A5, US Letter, a business card or an A3 poster, and check your printer's spec sheet for any special bleed or color requirements.",
       },
       {
-        question: 'What DPI does Kreathief export for print PDFs?',
-        answer: 'Print PDFs export at 300 DPI with optional bleed and trim settings.',
+        question: 'Do I need to supply the copy, images, logo and brand guidelines, or can the tool create them?',
+        answer:
+          'Either works. Upload your own logo, photos and brand guidelines to build a Brand Kit, or let the AI Design Director draft headlines, generate imagery and compose a layout from a short brief. Every element stays editable.',
+      },
+      {
+        question: 'How many design revisions are included, and what happens if I need more?',
+        answer:
+          'Revisions are unlimited. Kreathief is a self-serve design tool rather than an agency, so you can edit and re-export as often as you need, and version history lets you roll back to an earlier version.',
+      },
+      {
+        question: 'How can I check that colors, fonts, images and layout will reproduce correctly in print?',
+        answer:
+          'Turn on CMYK soft-proofing to highlight out-of-gamut colors on the canvas, then run Print Preflight to check bleed, safe-zone margins, image resolution and text contrast. Text is flattened into the 300 DPI print PDF, so fonts print exactly as you see them even if your printer does not have them installed.',
+      },
+      {
+        question: 'What should I review carefully before approving the final artwork?',
+        answer:
+          'Check spelling, names, phone numbers, dates, prices and web addresses; confirm the trim size and that backgrounds extend into the bleed; keep important text inside the safe zone; make sure photos pass the 300 DPI check; and review the CMYK soft-proof for color shifts.',
+      },
+      {
+        question: 'Will I receive editable source files as well as print-ready files, and who can use them afterward?',
+        answer:
+          'Yes. Your project stays fully editable in Kreathief, and you can also export SVG and layered PSD files alongside the print PDF. Everything you create is yours with full commercial rights, with no royalties or attribution required.',
+      },
+      {
+        question: 'What happens if the printer finds a problem with the supplied artwork?',
+        answer:
+          'The most common rejections are missing bleed, low-resolution images and RGB color files. Print Preflight flags these before you export, and if a printer still asks for a change you can fix the layer and re-export a new PDF in seconds.',
+      },
+      {
+        question:
+          'Do I need to arrange a proof before the full print run, and how could it differ from the final result?',
+        answer:
+          'For color-critical jobs such as brand colors or packaging, order a hard proof from your printer. On-screen soft-proofing simulates standard ink profiles, but paper stock, coatings and press calibration can still shift colors slightly, especially bright neons and deep blues.',
+      },
+      {
+        question: 'How much does print design in Kreathief cost?',
+        answer:
+          'Designing in the browser is free with no credit card required. High-resolution CMYK print PDF export is included in Kreathief Pro; see the pricing section on the homepage for current plans.',
       },
     ],
     relatedSlugs: ['psd-editor-online', 'ai-brand-poster-maker', 'smart-resize'],

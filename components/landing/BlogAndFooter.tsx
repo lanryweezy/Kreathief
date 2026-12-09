@@ -96,14 +96,14 @@ export const Footer: React.FC = () => {
   ];
 
   const designStudio = [
+    { label: 'Print Design & CMYK PDFs', href: '/tools/cmyk-print-pdf' },
     { label: '3D Mockup Generator', href: '/tools/mockup-generator' },
     { label: 'Smart Format Auto-Resize', href: '/tools/smart-resize' },
     { label: '60+ Aesthetic Movements', href: '/tools/design-styles' },
-    { label: 'Typography Harmonizer', href: '/editor?tool=text' },
-    { label: 'Multi-Artboard Canvas', href: '/editor' },
-    { label: 'Vector Pen & Anchors', href: '/editor?tool=draw' },
-    { label: 'Presentation Slides', href: '/editor?tool=slides' },
-    { label: 'WCAG Design Linter', href: '/editor' },
+    { label: 'AI Brand Poster Maker', href: '/tools/ai-brand-poster-maker' },
+    { label: 'Online PSD Editor', href: '/tools/psd-editor-online' },
+    { label: 'Image to Editable Layers', href: '/tools/explode-image-to-layers' },
+    { label: 'AI Product Staging', href: '/tools/product-staging' },
   ];
 
   const useCases = [

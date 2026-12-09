@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { BLOG_POSTS } from '../../data/blogPosts';
 import { Icons } from '../../constants';
 import { SEO } from '../SEO';
+import { clampMetaDescription } from '../../seo/siteSeo';
 
 export const BlogPostView: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -57,9 +58,9 @@ export const BlogPostView: React.FC = () => {
     <div className="min-h-dvh bg-surface-dark-0 text-white selection:bg-brand-600 pt-32 pb-32">
       <SEO
         title={post.title}
-        description={post.excerpt}
-        image={`https://kreathief.app${post.image}`}
-        url={`https://kreathief.app/blog/${post.id}`}
+        description={clampMetaDescription(post.excerpt)}
+        image={`https://www.kreathief.com${post.image}`}
+        url={`https://www.kreathief.com/blog/${post.id}`}
         type="article"
       />
       {/* JSON-LD Schema for Blog Posting */}
@@ -68,13 +69,13 @@ export const BlogPostView: React.FC = () => {
           '@context': 'https://schema.org',
           '@type': 'BlogPosting',
           headline: post.title,
-          image: [`https://kreathief.app${post.image}`],
+          image: [`https://www.kreathief.com${post.image}`],
           datePublished: new Date(post.date).toISOString(),
           author: [
             {
               '@type': 'Person',
               name: post.author,
-              url: 'https://kreathief.app/',
+              url: 'https://www.kreathief.com/about',
             },
           ],
         })}

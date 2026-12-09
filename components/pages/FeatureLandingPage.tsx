@@ -238,6 +238,18 @@ export const FeatureLandingPage: React.FC = () => {
           </div>
         </section>
 
+        {/* Long-form overview: plain-text substance for readers and search engines */}
+        {feature.overview && feature.overview.length > 0 && (
+          <section className="max-w-3xl mx-auto mb-24" data-testid="feature-overview">
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-6">About {feature.title}</h2>
+            <div className="space-y-4 text-gray-300 text-sm sm:text-base leading-relaxed">
+              {feature.overview.map((paragraph, idx) => (
+                <p key={idx}>{paragraph}</p>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* FAQ Accordion Section (Schema.org Microdata Backed) */}
         <section className="max-w-3xl mx-auto mb-24">
           <div className="text-center mb-12">
@@ -255,16 +267,19 @@ export const FeatureLandingPage: React.FC = () => {
                 >
                   <button
                     onClick={() => setOpenFaq(isOpen ? null : i)}
+                    aria-expanded={isOpen}
                     className="w-full text-left px-6 py-4 flex items-center justify-between font-bold text-sm text-gray-200 hover:text-white"
                   >
                     <span>{faq.question}</span>
                     <span className="text-brand-400 text-lg ml-4">{isOpen ? '−' : '+'}</span>
                   </button>
-                  {isOpen && (
-                    <div className="px-6 pb-5 text-gray-400 text-xs sm:text-sm leading-relaxed border-t border-white/5 pt-3">
-                      {faq.answer}
-                    </div>
-                  )}
+                  {/* Answers stay in the DOM (hidden when collapsed) so search engines can read every one */}
+                  <div
+                    hidden={!isOpen}
+                    className="px-6 pb-5 text-gray-400 text-xs sm:text-sm leading-relaxed border-t border-white/5 pt-3"
+                  >
+                    {faq.answer}
+                  </div>
                 </div>
               );
             })}

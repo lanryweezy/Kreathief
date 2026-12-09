@@ -16,7 +16,7 @@ export const ContentPage: React.FC<ContentPageProps> = ({ title, children }) => 
 
   return (
     <div className="min-h-dvh bg-surface-dark-0 text-white selection:bg-brand-600 selection:text-white font-sans overflow-x-hidden">
-      <SEO />
+      <SEO title={title} />
 
       {/* Navigation */}
       <nav className="py-6 bg-surface-dark-0/90 backdrop-blur-2xl border-b border-white/5 sticky top-0 z-50">

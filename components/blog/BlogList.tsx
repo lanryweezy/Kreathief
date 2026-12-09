@@ -8,9 +8,9 @@ export const BlogList: React.FC = () => {
   return (
     <div className="min-h-dvh bg-surface-dark-0 text-white selection:bg-brand-600 pt-32 pb-20">
       <SEO
-        title="Blog | Creative Insights & Tutorials"
-        description="Learn how to master generative design, AI cutouts, and professional vector tools with the Kreathief blog."
-        url="https://kreathief.app/blog"
+        title="Kreathief Blog: Design Trends, AI Workflows & Print Tutorials"
+        description="Practical guides on graphic design trends, AI image workflows, typography, brand kits, print production and CMYK proofing from the Kreathief team."
+        url="https://www.kreathief.com/blog"
         type="website"
       />
 
