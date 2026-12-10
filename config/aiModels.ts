@@ -87,8 +87,8 @@ export const AI_MODELS: AIModel[] = [
     icon: 'MAX',
   },
   {
-    id: 'anthropic/claude-opus-4',
-    name: 'Claude Opus 4',
+    id: 'anthropic/claude-opus-5.5',
+    name: 'Claude Opus 5.5',
     provider: 'Anthropic',
     category: 'creative',
     maxTokens: 32000,

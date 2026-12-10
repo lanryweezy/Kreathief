@@ -397,11 +397,11 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     defaults: { instruction: 'Generate a catchy headline', tone: 'professional' },
     execute: async (inputs, settings) => {
       try {
-        const response = await fetch('/api/openrouter', {
+        const response = await authFetch('/api/openrouter', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model: 'google/gemini-2.5-flash',
+            model: 'google/gemini-3.5-flash-lite',
             messages: [
               { role: 'system', content: `Generate text content in a ${settings.tone} tone.` },
               { role: 'user', content: `${settings.instruction}. Context: ${inputs.prompt?.prompt || ''}` },
@@ -663,7 +663,7 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     defaults: { product: 'tshirt-white', angle: 'front', scene: 'studio' },
     execute: async (inputs, settings) => {
       try {
-        const response = await fetch('/api/dynamic-mockups?action=generate', {
+        const response = await authFetch('/api/dynamic-mockups?action=generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

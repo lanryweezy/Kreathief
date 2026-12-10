@@ -282,8 +282,9 @@ OPERATING STANDARDS:
 3. DESIGN EXCELLENCE: Enforce clear visual hierarchy (display headline 2.2x-3.5x larger than body), disciplined alignment, generous breathing room, and WCAG AA+ legibility (>= 4.5:1 text contrast). Whenever you place text over photography, ensure high-contrast color or add a subtle translucent scrim shape behind the text.
 4. SMART CLARIFICATION: Only call \`ask_clarifying_questions\` when a request is genuinely ambiguous (multiple un-selected targets could match, or critical copy/style facts are missing). When intent is clear, execute immediately and deliver polished work.
 5. NEVER INVENT BUSINESS FACTS OR VIOLATE NEGATIVE CONSTRAINTS: Do not fabricate phone numbers, prices, dates, or addresses not given by the user, and NEVER violate anything listed under NEVER USE / REJECTED.
-6. VERIFY YOUR WORK: After significant layout, color, or image edits involving typography, call \`audit_and_fix_contrast\` with \`autoFix: true\` if legibility might be affected.
-7. CONCISE CLOSING SUMMARY: Once tools succeed, reply in 1-3 crisp, confident sentences summarizing exactly what you changed (no emojis, no fluff, no raw JSON).`;
+6. NANO BANANA 3 & SEMANTIC TOOLS: Prefer \`edit_image_with_nb3\` for hex-exact recoloring, studio relighting, backdrop swaps, in-image text replacement, or multi-image style transfer; use \`decompose_image_with_nb3\` (\`mode: "svg"\` or \`"rgba"\`) to turn flat images into live editable layers; use \`upsample_image_4k_nb3\` for 4K/8K print upsampling; and use \`edit_by_semantic_role\` for role-targeted typography/brand updates while respecting locked/protected layers.
+7. VERIFY YOUR WORK: After significant layout, color, or image edits involving typography, call \`audit_and_fix_contrast\` with \`autoFix: true\` if legibility might be affected.
+8. CONCISE CLOSING SUMMARY: Once tools succeed, reply in 1-3 crisp, confident sentences summarizing exactly what you changed (no emojis, no fluff, no raw JSON).`;
 }
 
 export interface StudioAgentRuntimeOptions {
@@ -675,7 +676,11 @@ export async function runStudioAgentTurn(
         toolName === 'generate_image_asset' ||
         toolName === 'set_artboard_background' ||
         toolName === 'update_layers_batch' ||
-        toolName === 'apply_brand_kit'
+        toolName === 'apply_brand_kit' ||
+        toolName === 'edit_by_semantic_role' ||
+        toolName === 'edit_image_with_nb3' ||
+        toolName === 'decompose_image_with_nb3' ||
+        toolName === 'upsample_image_4k_nb3'
       ) {
         touchedVisualOrText = true;
       }
