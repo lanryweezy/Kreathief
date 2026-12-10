@@ -893,3 +893,85 @@ h4,
   width: max-content;
   animation: marqueeReverseRow 35s linear infinite;
 }
+
+/* ===== Brand Loader (animated Kreathief mark, replaces generic spinners) ===== */
+.kt-loader__stem,
+.kt-loader__chevron {
+  stroke-dasharray: 520;
+  stroke-dashoffset: 520;
+  animation: kt-loader-draw 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.kt-loader__chevron {
+  animation-delay: 0.18s;
+}
+.kt-loader__dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kt-loader-dot 1.6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+.kt-loader__tile {
+  animation: kt-loader-tile 1.6s ease-in-out infinite;
+}
+@keyframes kt-loader-draw {
+  0% {
+    stroke-dashoffset: 520;
+  }
+  45%,
+  75% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -520;
+  }
+}
+@keyframes kt-loader-dot {
+  0%,
+  30% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  62%,
+  80% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+@keyframes kt-loader-tile {
+  0%,
+  100% {
+    stroke-opacity: 0.14;
+  }
+  50% {
+    stroke-opacity: 0.32;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-loader__stem,
+  .kt-loader__chevron {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .kt-loader__dot {
+    animation: none;
+  }
+  .kt-loader {
+    animation: kt-loader-breathe 2.4s ease-in-out infinite;
+  }
+  @keyframes kt-loader-breathe {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+}

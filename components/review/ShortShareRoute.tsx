@@ -5,6 +5,7 @@ import { useStore } from '../../store/useStore';
 import { User } from '../../types';
 import { resolveShortShareLink, type ResolvedShortShare } from '../../utils/shareUtils';
 import { EditorSkeleton } from '../EditorSkeleton';
+import { BrandLoader } from '../BrandLoader';
 
 const Editor = React.lazy(() => import('../Editor').then((m) => ({ default: m.Editor })));
 
@@ -91,12 +92,7 @@ export const ShortShareRoute: React.FC = () => {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex h-dvh w-full items-center justify-center bg-[#09090d] text-white flex-col gap-3">
-        <div className="w-7 h-7 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin" />
-        <p className="text-xs text-gray-400 font-medium">Loading shared review link...</p>
-      </div>
-    );
+    return <BrandLoader fullScreen size="lg" label="Loading shared review link..." />;
   }
 
   if (resolution?.status === 'ok') {

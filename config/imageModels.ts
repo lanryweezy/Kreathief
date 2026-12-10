@@ -268,12 +268,27 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
     name: 'Ideogram V4',
     provider: 'Ideogram',
     category: 'chinese',
-    falEndpoint: 'https://fal.run/fal-ai/ideogram/v4',
+    // Fal moved Ideogram V4 out of the fal-ai/ namespace; fal-ai/ideogram/v4 now 404s.
+    falEndpoint: 'https://fal.run/ideogram/v4',
     description: 'Latest Ideogram — crisp visuals, accurate text, full creative control',
     supportsAspectRatio: true,
     outputType: 'image',
     icon: CompanyLogos.IdeogramLogo,
     capabilities: { ...TEXT_ONLY, rasterToVector: true },
+  },
+  {
+    id: 'ideogram-4-6',
+    name: 'Ideogram 4.6',
+    provider: 'Ideogram',
+    category: 'quality',
+    falEndpoint: 'https://fal.run/ideogram/v4.6',
+    editEndpoint: 'https://fal.run/ideogram/v4.6/edit',
+    imageInputField: 'image_url',
+    description: 'Native 4K, top multi-step editing, changes only what you ask for',
+    supportsAspectRatio: true,
+    outputType: 'image',
+    icon: CompanyLogos.IdeogramLogo,
+    capabilities: { ...REFERENCE_CAPABLE, rasterToVector: true },
   },
 
   // ─── Fast — Quick generation ───────────────────────────────────────────────

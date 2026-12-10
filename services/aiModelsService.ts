@@ -509,4 +509,69 @@ export const aiModelsService = {
       .map((item) => (typeof item === 'string' ? item : item?.url || item?.image?.url || ''))
       .filter((u): u is string => typeof u === 'string' && u.length > 0);
   },
+
+  /**
+   * Google Nano Banana 3 SVG Layering (`https://fal.run/google/nano-banana-3/svg-layering`):
+   * Converts an input image into a layered W3C SVG with live editable `<text>` and `<g>` elements.
+   */
+  async generateLayeredSvgWithNB3(imageUrl: string, prompt?: string): Promise<string> {
+    const payload: Record<string, unknown> = {
+      image_url: imageUrl,
+      // Fal's svg-layering endpoint rejects requests without a prompt (HTTP 422 "Field required").
+      prompt:
+        prompt && prompt.trim()
+          ? prompt.trim()
+          : 'Convert this design into clean editable SVG layers: keep every piece of typography as live <text> elements with exact hex fills, and separate background, hero subject and graphic elements into named <g> groups.',
+    };
+    const data: any = await callFalAPI(
+      'https://fal.run/google/nano-banana-3/svg-layering',
+      payload,
+      'Nano Banana 3 SVG layering failed'
+    );
+
+    if (typeof data?.svg === 'string' && data.svg.includes('<svg')) {
+      return data.svg;
+    }
+    if (typeof data?.svg_content === 'string' && data.svg_content.includes('<svg')) {
+      return data.svg_content;
+    }
+
+    const svgUrl =
+      data?.svg?.url ||
+      data?.file?.url ||
+      data?.image?.url ||
+      (Array.isArray(data?.images) ? data.images[0]?.url : '') ||
+      '';
+    if (typeof svgUrl === 'string' && svgUrl.startsWith('http')) {
+      const res = await fetch(svgUrl);
+      if (!res.ok) {
+        throw new Error(`Failed to fetch NB3 layered SVG (${res.status})`);
+      }
+      const text = await res.text();
+      if (text.includes('<svg')) {
+        return text;
+      }
+    }
+    throw new Error('Nano Banana 3 did not return valid SVG markup');
+  },
+
+  /**
+   * Google Nano Banana 3 High-Fidelity Prepress Upsampler (`https://fal.run/google/nano-banana-3/upsample`):
+   * Upscales artwork to 4K or 8K for 300 DPI commercial print production.
+   */
+  async upsampleWithNB3(imageUrl: string, resolution: '4K' | '8K' = '4K'): Promise<string> {
+    const data: any = await callFalAPI(
+      'https://fal.run/google/nano-banana-3/upsample',
+      {
+        image_url: imageUrl,
+        resolution,
+      },
+      'Nano Banana 3 upsample failed'
+    );
+    const outUrl = data?.image?.url || data?.images?.[0]?.url || data?.url;
+    if (!outUrl || typeof outUrl !== 'string') {
+      throw new Error('Nano Banana 3 upsample did not return an image URL');
+    }
+    return outUrl;
+  },
 };

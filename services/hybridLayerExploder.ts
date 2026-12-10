@@ -116,7 +116,13 @@ export function matchBestStudioFont(rawFont?: string): string {
   if (!rawFont || !rawFont.trim()) {
     return 'Inter';
   }
-  const trimmed = rawFont.trim();
+  const trimmed = rawFont.trim().replace(/^["']|["']$/g, '');
+  // An exact studio font name (e.g. "Cormorant Garamond" from a model's SVG) is kept as-is;
+  // only fuzzy/foreign names go through the pattern table, which would otherwise remap it.
+  const exact = STUDIO_FONT_MAP.find((entry) => entry.font.toLowerCase() === trimmed.toLowerCase());
+  if (exact) {
+    return exact.font;
+  }
   for (const entry of STUDIO_FONT_MAP) {
     if (entry.pattern.test(trimmed)) {
       return entry.font;

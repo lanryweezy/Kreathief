@@ -10,6 +10,7 @@ import { isSupabaseConfigured } from './lib/supabase/client';
 import { User, Project } from './types';
 import { performanceService } from './services/performanceService';
 import { log } from './utils/log';
+import { BrandLoader } from './components/BrandLoader';
 
 const OnboardingTour = React.lazy(() =>
   import('./components/OnboardingTour').then((m) => ({ default: m.OnboardingTour }))
@@ -92,12 +93,7 @@ const AuthCallback = React.lazy(() =>
   }))
 );
 
-const LoadingFallback = () => (
-  <div className="flex h-dvh w-full items-center justify-center bg-surface-dark-0 flex-col gap-3">
-    <div className="w-7 h-7 rounded-full border-2 border-brand-500 border-t-transparent animate-spin"></div>
-    <div className="text-xs text-gray-400 font-medium tracking-wide">Loading workspace...</div>
-  </div>
-);
+const LoadingFallback = () => <BrandLoader fullScreen size="lg" label="Loading workspace..." />;
 
 interface StudioShellProps {
   deferredInstallPrompt?: any;

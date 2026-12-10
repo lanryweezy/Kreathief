@@ -1,5 +1,6 @@
 import { NodeDefinition, NodeCategory } from '../types/nodes';
 import { log } from '../utils/log';
+import { authFetch } from '../utils/authFetch';
 
 function buildNodePreviewSvg(
   label: string,
@@ -148,7 +149,7 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
       try {
         const endpoint =
           settings.model === 'flux-dev' ? 'https://fal.run/fal-ai/flux/dev' : 'https://fal.run/fal-ai/flux/schnell';
-        const response = await fetch('/api/fal', {
+        const response = await authFetch('/api/fal', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -230,28 +231,39 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     type: 'ai-gemini',
     category: 'ai',
     label: 'Gemini Image Gen',
-    description: 'Generate images with Google Gemini (Nano Banana)',
+    description: 'Generate and edit images with Google Nano Banana 3 (palette-aware, reference-aware)',
     icon: 'Sparkles',
     inputs: [
       { id: 'prompt', label: 'Prompt', dataType: 'text' },
       { id: 'image', label: 'Image', dataType: 'image', multiple: true },
+      { id: 'colors', label: 'Palette', dataType: 'color' },
     ],
     outputs: [{ id: 'image', label: 'Image', dataType: 'image' }],
-    defaults: { model: 'nano-banana-2', width: 1024, height: 1024 },
+    defaults: { model: 'nano-banana-3', width: 1024, height: 1024 },
     execute: async (inputs, settings) => {
       try {
-        const response = await fetch('/api/fal', {
+        const model = settings.model === 'nano-banana-2' ? 'nano-banana-2' : 'nano-banana-3';
+        const baseEndpoint =
+          model === 'nano-banana-3' ? 'https://fal.run/google/nano-banana-3' : 'https://fal.run/fal-ai/nano-banana-2';
+        const refs = (Array.isArray(inputs.image) ? inputs.image : inputs.image ? [inputs.image] : [])
+          .map((img: any) => img?.src)
+          .filter((src: unknown): src is string => typeof src === 'string' && src.length > 0)
+          .slice(0, 8);
+        const palette: string[] = Array.isArray(inputs.colors?.colors)
+          ? inputs.colors.colors.filter((c: unknown) => typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c))
+          : [];
+        const basePrompt = inputs.prompt?.prompt || '';
+        const prompt = palette.length
+          ? `${basePrompt}. Use this exact brand palette, hex-accurate: ${palette.join(', ')}.`
+          : basePrompt;
+        const response = await authFetch('/api/fal', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            endpoint: 'https://fal.run/fal-ai/nano-banana-2',
+            endpoint: refs.length > 0 ? `${baseEndpoint}/edit` : baseEndpoint,
             body: {
-              prompt: inputs.prompt?.prompt || '',
-              image_url: inputs.image
-                ? Array.isArray(inputs.image)
-                  ? inputs.image[0]?.src
-                  : inputs.image?.src
-                : undefined,
+              prompt,
+              ...(refs.length > 0 ? { image_urls: refs } : {}),
             },
           }),
         });
@@ -291,14 +303,13 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     defaults: { style: 'digital_illustration', width: 1024, height: 1024 },
     execute: async (inputs, settings) => {
       try {
-        const response = await fetch('/api/fal', {
+        const response = await authFetch('/api/fal', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            endpoint: 'https://fal.run/fal-ai/recraft-v3',
+            endpoint: 'https://fal.run/fal-ai/recraft/v4/pro/text-to-image',
             body: {
               prompt: inputs.prompt?.prompt || '',
-              style: settings.style,
               image_size: { width: settings.width, height: settings.height },
             },
           }),
@@ -339,7 +350,7 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     defaults: { model: 'seedream-v4.5', width: 1024, height: 1024 },
     execute: async (inputs, settings) => {
       try {
-        const response = await fetch('/api/fal', {
+        const response = await authFetch('/api/fal', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -422,7 +433,7 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     defaults: {},
     execute: async (inputs, settings) => {
       try {
-        const response = await fetch('/api/fal', {
+        const response = await authFetch('/api/fal', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -451,7 +462,7 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     defaults: { scale: 2 },
     execute: async (inputs, settings) => {
       try {
-        const response = await fetch('/api/fal', {
+        const response = await authFetch('/api/fal', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -586,16 +597,22 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     defaults: { detail: 'high', colors: 16 },
     execute: async (inputs, settings) => {
       try {
-        const response = await fetch('/api/fal', {
+        const response = await authFetch('/api/fal', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            endpoint: 'https://fal.run/fal-ai/recraft-v3',
-            body: { image_url: inputs.image?.src, mode: 'vector' },
+            endpoint: 'https://fal.run/fal-ai/recraft/vectorize',
+            body: { image_url: inputs.image?.src },
           }),
         });
         const data = await response.json();
-        return { image: { ...inputs.image, src: data.images?.[0]?.url || inputs.image?.src, isVector: true } };
+        return {
+          image: {
+            ...inputs.image,
+            src: data.image?.url || data.images?.[0]?.url || inputs.image?.src,
+            isVector: true,
+          },
+        };
       } catch (err) {
         log.warn('[Vectorize] API unavailable, passing through');
         return { image: { ...inputs.image, isVector: true } };

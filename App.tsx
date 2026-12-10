@@ -2,6 +2,7 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { User } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { BrandLoader } from './components/BrandLoader';
 
 const StudioShell = React.lazy(() => import('./StudioShell'));
 const LandingPage = React.lazy(() => import('./components/LandingPage').then((m) => ({ default: m.LandingPage })));
@@ -34,12 +35,7 @@ const PwaInstallBanner = React.lazy(() =>
   import('./components/ui/PwaInstallBanner').then((m) => ({ default: m.PwaInstallBanner }))
 );
 
-const LoadingFallback = () => (
-  <div className="flex h-dvh w-full items-center justify-center bg-surface-dark-0 flex-col gap-3">
-    <div className="w-7 h-7 rounded-full border-2 border-brand-500 border-t-transparent animate-spin"></div>
-    <div className="text-xs text-gray-400 font-medium tracking-wide">Loading workspace...</div>
-  </div>
-);
+const LoadingFallback = () => <BrandLoader fullScreen size="lg" label="Loading workspace..." />;
 
 const PUBLIC_STATIC_PATHS = new Set([
   '/',

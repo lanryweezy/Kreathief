@@ -76,6 +76,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
   const [styleFormat, setStyleFormat] = useState<'instagram' | 'story' | 'presentation'>('instagram');
   const [styleCategory, setStyleCategory] = useState<StyleCategory | 'all'>('all');
   const [visibleStylesLimit, setVisibleStylesLimit] = useState(15);
+  const [visibleStarterLimit, setVisibleStarterLimit] = useState(12);
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -395,9 +396,13 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                   <>
                     <h4 className="text-xs font-bold text-gray-400 uppercase mb-3">Professional Templates</h4>
                     <div className="grid grid-cols-1 gap-4">
-                      {starterTemplates.map((tmpl) => (
+                      {(searchQuery.trim() || showFavoritesOnly
+                        ? starterTemplates
+                        : starterTemplates.slice(0, visibleStarterLimit)
+                      ).map((tmpl) => (
                         <button
                           key={tmpl.id}
+                          style={{ contentVisibility: 'auto', containIntrinsicSize: '0 180px' }}
                           data-testid={`template-panel-btn-${tmpl.id}`}
                           onClick={() => {
                             if (!onApplyTemplate) {
@@ -449,6 +454,16 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                         </button>
                       ))}
                     </div>
+                    {!searchQuery.trim() && !showFavoritesOnly && starterTemplates.length > visibleStarterLimit && (
+                      <button
+                        type="button"
+                        data-testid="template-panel-show-more"
+                        onClick={() => setVisibleStarterLimit((prev) => prev + 16)}
+                        className="mt-3 w-full py-2.5 bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white text-xs font-bold rounded-xl transition-all border border-white/5 cursor-pointer"
+                      >
+                        Show More Templates ({starterTemplates.length - visibleStarterLimit} remaining)
+                      </button>
+                    )}
                   </>
                 ) : (
                   <div className="text-center py-8 border-2 border-dashed border-gray-800 rounded-2xl">

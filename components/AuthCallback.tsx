@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db as supabase } from '../lib/supabase/client';
 import { useStore } from '../store/useStore';
+import { BrandLoader } from './BrandLoader';
 
 export const AuthCallback: React.FC = () => {
   const navigate = useNavigate();
@@ -43,10 +44,7 @@ export const AuthCallback: React.FC = () => {
 
   return (
     <div className="min-h-dvh w-full bg-surface-dark-0 flex flex-col items-center justify-center gap-6">
-      <div className="w-16 h-16 relative">
-        <div className="absolute inset-0 rounded-full border-4 border-purple-500/20"></div>
-        <div className="absolute inset-0 rounded-full border-4 border-t-purple-500 animate-spin"></div>
-      </div>
+      <BrandLoader size="lg" />
       <div className="flex flex-col items-center gap-2">
         <h2 className="text-2xl font-black text-white uppercase italic tracking-tighter">Finalizing Login</h2>
         <p className="text-gray-500 font-medium animate-pulse">Syncing your creative workspace...</p>

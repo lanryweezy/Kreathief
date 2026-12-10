@@ -92,7 +92,7 @@ export const ImageTools = React.memo(
     const [isDecomposing, setIsDecomposing] = React.useState(false);
     const [showExplodeMenu, setShowExplodeMenu] = React.useState(false);
     const [explodeLayerCount, setExplodeLayerCount] = React.useState<4 | 6 | 8>(4);
-    const [explodeProvider, setExplodeProvider] = React.useState<'qwen' | 'nano-banana-3'>('qwen');
+    const [explodeProvider, setExplodeProvider] = React.useState<'qwen' | 'nano-banana-3' | 'nb3-svg'>('qwen');
     const explodeButtonRef = useRef<HTMLButtonElement>(null);
     const patchNodesButtonRef = useRef<HTMLButtonElement>(null);
     const setActiveTab = useStore((state) => state.setActiveTab);
@@ -106,6 +106,10 @@ export const ImageTools = React.memo(
 
     const handleDecomposeLayers = async (mode: LayerExplodeMode = 'full', count: number = explodeLayerCount) => {
       if (isDecomposing || !layer.src) {
+        return;
+      }
+      if (explodeProvider === 'nb3-svg') {
+        await handleExplodeViaLayeredSvg();
         return;
       }
       setShowExplodeMenu(false);
@@ -188,6 +192,64 @@ export const ImageTools = React.memo(
         }
       } catch {
         addToast?.('Failed to explode image into editable layers.', 'error');
+      } finally {
+        setIsDecomposing(false);
+      }
+    };
+
+    const handleExplodeViaLayeredSvg = async () => {
+      setShowExplodeMenu(false);
+      setIsDecomposing(true);
+      try {
+        const [{ aiModelsService }, { compileSvgToKreathiefLayers }] = await Promise.all([
+          import('../../services/aiModelsService'),
+          import('../../services/svgDocumentCompiler'),
+        ]);
+        const svg = await aiModelsService.generateLayeredSvgWithNB3(layer.src);
+        const compiled = compileSvgToKreathiefLayers(svg, Math.round(layer.width), Math.round(layer.height), {
+          modelId: 'nano-banana-3-svg',
+        });
+        if (compiled.layers.length === 0) {
+          addToast?.('Nano Banana 3 returned an SVG with no editable layers.', 'error');
+          return;
+        }
+        // Compiled coordinates are local to the source image; shift them onto the artboard.
+        const placed = compiled.layers.map((l) => ({ ...l, x: l.x + layer.x, y: l.y + layer.y }));
+        const store = useStore.getState();
+        store.beginBatch?.();
+        const activeBoardId = store.activeArtboardId;
+        const updatedArtboards = store.artboards.map((board: any) => {
+          if (board.id !== activeBoardId) {
+            return board;
+          }
+          const origIdx = board.layers.findIndex((l: any) => l.id === layer.id);
+          const nextLayers = [...board.layers];
+          if (origIdx === -1) {
+            nextLayers.push(...placed);
+          } else {
+            // Hide (not delete) the flat source so the user can compare or restore it.
+            nextLayers[origIdx] = { ...nextLayers[origIdx], visible: false };
+            nextLayers.splice(origIdx + 1, 0, ...placed);
+          }
+          return { ...board, layers: nextLayers };
+        });
+        const firstText = placed.find((l) => l.type === 'text');
+        useStore.setState({
+          artboards: updatedArtboards,
+          ...(firstText ? { selectedLayerIds: [firstText.id] } : {}),
+        } as any);
+        store.endBatch?.();
+        const { textCount, shapeCount, imageCount, wcagHealedCount } = compiled.stats;
+        const healed = wcagHealedCount > 0 ? `, ${wcagHealedCount} contrast-fixed` : '';
+        addToast?.(
+          `Rebuilt as layered SVG: ${textCount} live text, ${shapeCount} vector shapes, ${imageCount} image plates${healed}.`,
+          'success'
+        );
+      } catch (err) {
+        addToast?.(
+          err instanceof Error && err.message ? `Layered SVG failed: ${err.message}` : 'Layered SVG failed.',
+          'error'
+        );
       } finally {
         setIsDecomposing(false);
       }
@@ -396,8 +458,9 @@ export const ImageTools = React.memo(
                 <div className="flex items-center gap-1">
                   {(
                     [
-                      { id: 'qwen', label: 'Qwen Layered' },
-                      { id: 'nano-banana-3', label: 'Nano Banana 3' },
+                      { id: 'qwen', label: 'Qwen' },
+                      { id: 'nano-banana-3', label: 'NB3 RGBA' },
+                      { id: 'nb3-svg', label: 'NB3 SVG' },
                     ] as const
                   ).map((eng) => (
                     <button
@@ -464,7 +527,9 @@ export const ImageTools = React.memo(
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-zinc-100">
-                      RGBA Objects Only ({explodeProvider === 'nano-banana-3' ? 'NB3' : 'Qwen'} {explodeLayerCount}L)
+                      RGBA Objects Only (
+                      {explodeProvider === 'nano-banana-3' ? 'NB3' : explodeProvider === 'nb3-svg' ? 'NB3 SVG' : 'Qwen'}{' '}
+                      {explodeLayerCount}L)
                     </span>
                     <span
                       data-testid="credit-cost-badge"

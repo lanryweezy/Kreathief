@@ -54,6 +54,7 @@ import { computeStepZoom, computeZoomAroundPoint, computeFitRectViewport } from 
 import { getUnionBoundingBox } from '../utils/distanceGuides';
 import { ConceptCompareBar } from './canvas/ConceptCompareBar';
 import { CanvasHealthPill } from './canvas/CanvasHealthPill';
+import { BrandLoader } from './BrandLoader';
 const VersionDiffModal = React.lazy(() =>
   import('./modals/VersionDiffModal').then((m) => ({ default: m.VersionDiffModal }))
 );
@@ -732,7 +733,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               <React.Suspense
                 fallback={
                   <div className="flex items-center justify-center h-32">
-                    <div className="w-5 h-5 rounded-full border-2 border-brand-600 border-t-transparent animate-spin" />
+                    <BrandLoader size="sm" />
                   </div>
                 }
               >

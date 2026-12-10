@@ -252,6 +252,8 @@ export default async function handler(req: any, res: any) {
     'https://fal.run/google/nano-banana-3',
     'https://fal.run/google/nano-banana-3/edit',
     'https://fal.run/google/nano-banana-3/layer-decomposition',
+    'https://fal.run/google/nano-banana-3/svg-layering',
+    'https://fal.run/google/nano-banana-3/upsample',
     // Seedream / Qwen / Ideogram (dead 403 seedream v5.5 & v5/flash pruned)
     'https://fal.run/fal-ai/bytedance/seedream/v5/lite/text-to-image',
     'https://fal.run/fal-ai/bytedance/seedream/v4.5/text-to-image',
@@ -262,7 +264,9 @@ export default async function handler(req: any, res: any) {
     'https://fal.run/fal-ai/qwen-image-2-1/edit',
     'https://fal.run/fal-ai/qwen-image-layered',
     'https://fal.run/fal-ai/ideogram/v3',
-    'https://fal.run/fal-ai/ideogram/v4',
+    'https://fal.run/ideogram/v4',
+    'https://fal.run/ideogram/v4.6',
+    'https://fal.run/ideogram/v4.6/edit',
     // OpenAI & Luma
     'https://fal.run/fal-ai/gpt-image-2',
     'https://fal.run/fal-ai/gpt-image-2-5',

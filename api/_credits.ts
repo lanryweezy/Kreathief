@@ -47,7 +47,9 @@ export function getEndpointCreditCost(endpoint?: string): number {
     return 5;
   }
   if (
-    /qwen-image-layered|nano-banana-3\/layer-decomposition|flux-pro|gpt-image-2|recraft\/v4|seedream\/v5/i.test(lower)
+    /qwen-image-layered|nano-banana-3\/(layer-decomposition|svg-layering)|flux-pro|gpt-image-2|recraft\/v4|seedream\/v5/i.test(
+      lower
+    )
   ) {
     return 3;
   }

@@ -1,0 +1,69 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200" width="900" height="1200">
+  <defs>
+    <style>@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400');@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600');@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400');@import url('https://fonts.googleapis.com/css2?family=Inter:wght@500');</style>
+
+    <filter id="cutout-clean" filterUnits="userSpaceOnUse" x="-20%" y="-20%" width="140%" height="140%">
+      <feMorphology in="SourceAlpha" operator="erode" radius="0.6" result="erodedAlpha" />
+      <feGaussianBlur in="erodedAlpha" stdDeviation="0.5" result="softAlpha" />
+      <feComposite in="SourceGraphic" in2="softAlpha" operator="in" />
+    </filter>
+
+    <filter id="vessel-shadow" filterUnits="userSpaceOnUse" x="-30%" y="-30%" width="160%" height="160%">
+      <feOffset in="SourceAlpha" dx="28" dy="16" result="castOffset" />
+      <feGaussianBlur in="castOffset" stdDeviation="18" result="castBlur" />
+      <feFlood flood-color="#3B2D23" flood-opacity="0.26" result="castColor" />
+      <feComposite in="castColor" in2="castBlur" operator="in" result="castShadow" />
+
+      <feOffset in="SourceAlpha" dx="4" dy="5" result="contactOffset" />
+      <feGaussianBlur in="contactOffset" stdDeviation="4" result="contactBlur" />
+      <feFlood flood-color="#2A1E17" flood-opacity="0.34" result="contactColor" />
+      <feComposite in="contactColor" in2="contactBlur" operator="in" result="contactShadow" />
+
+      <feMerge>
+        <feMergeNode in="castShadow" />
+        <feMergeNode in="contactShadow" />
+      </feMerge>
+    </filter>
+
+    <g id="subject-vessel" transform="translate(0, 0)">
+      <image href="data:image/png;base64,iVBORw0KGgo=" x="0" y="0" width="900" height="1200" filter="url(#cutout-clean)" />
+    </g>
+
+    <g id="title-headline" transform="translate(0, 0)">
+      <text x="64" y="172" font-family="'Cormorant Garamond', Georgia, serif" font-size="118" font-weight="600" letter-spacing="4" text-rendering="geometricPrecision">TERRA</text>
+      <text x="64" y="276" font-family="'Cormorant Garamond', Georgia, serif" font-size="118" font-weight="400" letter-spacing="4" text-rendering="geometricPrecision">FORM</text>
+    </g>
+  </defs>
+
+  <g id="background">
+    <image href="data:image/jpeg;base64,iVBORw0KGgo=" x="0" y="0" width="900" height="1200" />
+  </g>
+
+  <g id="graphic-elements">
+    <line x1="64" y1="68" x2="836" y2="68" stroke="#2C2520" stroke-width="1.2" />
+    <circle cx="814" cy="118" r="20" fill="none" stroke="#A65D43" stroke-width="1.5" />
+    <circle cx="814" cy="118" r="5" fill="#A65D43" />
+    <line x1="64" y1="312" x2="432" y2="312" stroke="#A65D43" stroke-width="1.5" />
+    <rect x="64" y="334" width="168" height="28" rx="14" fill="#2C2520" />
+    <line x1="64" y1="1104" x2="836" y2="1104" stroke="#2C2520" stroke-width="1.2" />
+  </g>
+
+  <g id="hero-subject">
+    <use href="#subject-vessel" filter="url(#vessel-shadow)" style="mix-blend-mode: multiply;" pointer-events="none" />
+    <use href="#subject-vessel" />
+  </g>
+
+  <g id="typography">
+    <text x="64" y="54" fill="#2C2520" font-family="'Inter', sans-serif" font-size="13" font-weight="500" letter-spacing="3" text-rendering="geometricPrecision">EXHIBITION NO. 04</text>
+    <text x="836" y="54" text-anchor="end" fill="#2C2520" font-family="'Inter', sans-serif" font-size="13" font-weight="500" letter-spacing="3" text-rendering="geometricPrecision">2025</text>
+
+    <use href="#title-headline" fill="#231D19" />
+
+    <text x="148" y="352" text-anchor="middle" fill="#F4EFE9" font-family="'Inter', sans-serif" font-size="11" font-weight="500" letter-spacing="2.2" text-rendering="geometricPrecision">AUTUMN ARCHIVE</text>
+    <text x="64" y="396" fill="#4A3F37" font-family="'Inter', sans-serif" font-size="15" font-weight="400" letter-spacing="1.5" text-rendering="geometricPrecision">CERAMIC OBJECTS &amp; SPATIAL STUDIES</text>
+
+    <text x="64" y="1138" fill="#231D19" font-family="'Inter', sans-serif" font-size="13" font-weight="500" letter-spacing="2.5" text-rendering="geometricPrecision">KUNSTHALLE BASEL</text>
+    <text x="836" y="1138" text-anchor="end" fill="#A65D43" font-family="'Inter', sans-serif" font-size="13" font-weight="500" letter-spacing="2.5" text-rendering="geometricPrecision">OCT 14 â€” NOV 28</text>
+  </g>
+</svg>
