@@ -295,8 +295,16 @@ export class AuthService {
   /**
    * Sign in with Google OAuth
    */
-  async signInWithGoogle(): Promise<AuthResult> {
+  async signInWithGoogle(redirectPath?: string | null): Promise<AuthResult> {
     try {
+      try {
+        localStorage.removeItem('kreathief_guest_session');
+        if (redirectPath && redirectPath.startsWith('/') && !redirectPath.startsWith('//')) {
+          sessionStorage.setItem('kreathief_post_auth_redirect', redirectPath);
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -366,11 +374,9 @@ export class AuthService {
         localStorage.removeItem('kreathief_qa_session');
       }
 
-      // Check for Guest session
-      const guestSession = localStorage.getItem('kreathief_guest_session');
-      if (guestSession) {
-        log.debug('[AuthService] Found Guest session');
-        return JSON.parse(guestSession);
+      // Purge any legacy Guest session so it can never shadow a real authenticated account
+      if (localStorage.getItem('kreathief_guest_session')) {
+        localStorage.removeItem('kreathief_guest_session');
       }
 
       // Check Supabase session

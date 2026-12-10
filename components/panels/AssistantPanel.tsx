@@ -8,11 +8,12 @@ import { A2UISurfaceRenderer } from '../agent/A2UISurfaceRenderer';
 import { Icons as AgentIcons } from '../../constants';
 import { AgentToolStep, ChatQuickReply } from '../../types';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
-import { GraphicDesignStyleId } from '../../services/graphicDesignStyles';
 import { classifyUserIntentFast } from '../../services/systemOneDecisionEngine';
 import { resolveUnifiedExecutionRoute } from '../../store/slices/unifiedAiSlice';
 import { AI_CREDIT_COSTS, formatCreditCost, getGenerationCreditCost } from '../../config/creditCosts';
 import { getAIErrorMessage } from '../../utils/errorMessages';
+import { BrandLoader } from '../BrandLoader';
+import { getStyleById, getStylesByCategory } from '../../services/designStyleDatabase';
 
 const ToolStepsFeed: React.FC<{ steps: AgentToolStep[]; defaultExpanded?: boolean }> = ({
   steps,
@@ -347,8 +348,29 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
 
   const [input, setInput] = useState(agentIntent || '');
   const [showStudioTools, setShowStudioTools] = useState(false);
-  const [selectedStyleId] = useState<GraphicDesignStyleId | null>(null);
+  const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null);
+  const [showStylePicker, setShowStylePicker] = useState(false);
   const [mentionIndex, setMentionIndex] = useState(0);
+
+  const curatedStyles = useMemo(() => {
+    const trending = getStylesByCategory('trending');
+    const classics = ['swiss', 'neo-brutalism', 'editorial-luxury', 'japandi', 'y2k']
+      .map((id) => getStyleById(id))
+      .filter((s): s is NonNullable<typeof s> => Boolean(s));
+    const seen = new Set<string>();
+    return [...trending, ...classics].filter((s) => {
+      if (seen.has(s.id)) {
+        return false;
+      }
+      seen.add(s.id);
+      return true;
+    });
+  }, []);
+
+  const selectedStyleEntry = useMemo(
+    () => (selectedStyleId ? getStyleById(selectedStyleId) || null : null),
+    [selectedStyleId]
+  );
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const logEndRef = useRef<HTMLDivElement>(null);
@@ -779,46 +801,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
         )}
 
-        {/* Unified Clarification Round */}
-        {(() => {
-          if (agentStatus !== 'clarifying' && agentStatus !== 'planning') {
-            return null;
-          }
-          const artDirectionSurf = (activeA2UISurfaces || []).find((s) => s.kind === 'art_direction' && !s.dismissed);
-          if (artDirectionSurf) {
-            return (
-              <A2UISurfaceRenderer
-                key={artDirectionSurf.surfaceId}
-                surface={artDirectionSurf}
-                onAction={handleA2UIAction}
-                onDismiss={dismissA2UISurface}
-                onRevertSurface={revertA2UISurface}
-              />
-            );
-          }
-          return <ClarificationCard />;
-        })()}
-
-        {/* Standalone active A2UI Surfaces */}
-        {(activeA2UISurfaces || [])
-          .filter(
-            (s) =>
-              !s.dismissed &&
-              !(agentStatus === 'clarifying' && s.kind === 'art_direction') &&
-              !conversationHistory.some((m) => m.a2uiSurface?.surfaceId === s.surfaceId)
-          )
-          .map((surf) => (
-            <A2UISurfaceRenderer
-              key={surf.surfaceId}
-              surface={surf}
-              onAction={handleA2UIAction}
-              onDismiss={dismissA2UISurface}
-              onRevertSurface={revertA2UISurface}
-            />
-          ))}
-
-        {/* Quick Surgical Refinement Chips */}
+        {/* Quick Surgical Refinement Chips (shown above chat only when idle & no history) */}
         {isRefining &&
+          conversationHistory.length === 0 &&
           !(activeA2UISurfaces || []).some(
             (s) =>
               s.kind === 'live_properties' &&
@@ -996,8 +981,8 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             {/* Live ReAct / SSE Streaming State */}
             {isAnalyzing && (
               <div className="flex gap-3 items-start animate-in fade-in duration-300">
-                <div className="w-7 h-7 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-                  <AgentIcons.Sparkles className="w-3.5 h-3.5 text-white animate-pulse" />
+                <div className="w-7 h-7 rounded-xl bg-white/[0.06] border border-white/15 flex items-center justify-center shrink-0">
+                  <BrandLoader size="xs" />
                 </div>
                 <div className="flex-1 min-w-0 space-y-1.5 mt-0.5">
                   <div
@@ -1010,7 +995,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
 
                   {streamingToolSteps.length > 0 && <ToolStepsFeed steps={streamingToolSteps} defaultExpanded />}
 
-                  {streamingResponseText ? (
+                  {streamingResponseText && (
                     <div
                       data-testid="agent-stream-tokens"
                       className="text-[12px] text-zinc-200 leading-relaxed whitespace-pre-wrap"
@@ -1018,14 +1003,6 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       {streamingResponseText}
                       <span className="inline-block w-1.5 h-3.5 bg-white ml-1 align-middle animate-pulse" />
                     </div>
-                  ) : (
-                    streamingToolSteps.length === 0 && (
-                      <div className="flex gap-1.5 items-center pt-1">
-                        <div className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce [animation-delay:-0.3s]" />
-                        <div className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce [animation-delay:-0.15s]" />
-                        <div className="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-bounce" />
-                      </div>
-                    )
                   )}
                 </div>
               </div>
@@ -1033,6 +1010,27 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             <div ref={chatEndRef} />
           </div>
         )}
+
+        {/* Active Clarification / Plan Approval rendered chronologically at the live end of the thread */}
+        {(agentStatus === 'clarifying' || agentStatus === 'planning') && <ClarificationCard />}
+
+        {/* Standalone active A2UI Surfaces (guardrails, billing, post-explode) */}
+        {(activeA2UISurfaces || [])
+          .filter(
+            (s) =>
+              !s.dismissed &&
+              s.kind !== 'art_direction' &&
+              !conversationHistory.some((m) => m.a2uiSurface?.surfaceId === s.surfaceId)
+          )
+          .map((surf) => (
+            <A2UISurfaceRenderer
+              key={surf.surfaceId}
+              surface={surf}
+              onAction={handleA2UIAction}
+              onDismiss={dismissA2UISurface}
+              onRevertSurface={revertA2UISurface}
+            />
+          ))}
 
         {/* Critique Suggestions */}
         {currentCritique && currentCritique.suggestions.length > 0 && (
@@ -1599,11 +1597,60 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </div>
           )}
 
+          {showStylePicker && (
+            <div
+              data-testid="agent-style-picker-popover"
+              className="px-2.5 pt-2 pb-2 border-t border-white/5 space-y-1.5"
+            >
+              <div className="flex items-center justify-between text-micro text-zinc-400">
+                <span className="font-semibold uppercase tracking-wider text-zinc-300">2027 Art Direction Style</span>
+                {selectedStyleEntry && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStyleId(null)}
+                    className="text-zinc-400 hover:text-white underline underline-offset-2"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scrollbar">
+                {curatedStyles.slice(0, 14).map((style) => {
+                  const isActive = selectedStyleId === style.id;
+                  return (
+                    <button
+                      key={style.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedStyleId(isActive ? null : style.id);
+                        setShowStylePicker(false);
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-micro font-medium transition-colors ${
+                        isActive
+                          ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white font-semibold'
+                          : 'bg-white/[0.04] hover:bg-white/10 border-white/10 text-zinc-200'
+                      }`}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-black/30 shrink-0"
+                        style={{ backgroundColor: style.palette.accent || style.palette.primary }}
+                      />
+                      <span className="truncate max-w-[120px]">{style.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="flex items-center justify-between mt-1 pt-2 border-t border-white/5 px-1.5 pb-1 gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <button
                 type="button"
-                onClick={() => setShowStudioTools((prev) => !prev)}
+                onClick={() => {
+                  setShowStudioTools((prev) => !prev);
+                  setShowStylePicker(false);
+                }}
                 aria-expanded={showStudioTools}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-micro font-medium transition-colors whitespace-nowrap ${
                   showStudioTools
@@ -1613,6 +1660,30 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               >
                 <AgentIcons.Sliders className="w-3 h-3" />
                 <span>Tools</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowStylePicker((prev) => !prev);
+                  setShowStudioTools(false);
+                }}
+                data-testid="agent-style-picker-pill"
+                aria-expanded={showStylePicker}
+                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-micro font-medium transition-colors max-w-[125px] ${
+                  selectedStyleEntry
+                    ? 'bg-white/12 border-white/25 text-white'
+                    : 'bg-white/[0.04] hover:bg-white/10 border-white/10 text-zinc-400 hover:text-white'
+                }`}
+                title="Choose a 2027 art direction style preset"
+              >
+                {selectedStyleEntry && (
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: selectedStyleEntry.palette.accent || selectedStyleEntry.palette.primary }}
+                  />
+                )}
+                <span className="truncate">{selectedStyleEntry ? selectedStyleEntry.name : 'Style'}</span>
               </button>
 
               {brandKits.length > 0 && (

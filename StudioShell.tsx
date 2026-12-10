@@ -167,22 +167,17 @@ export const StudioShell: React.FC<StudioShellProps> = ({
         } else if (
           !cancelled &&
           window.location.pathname === '/editor' &&
-          (new URLSearchParams(window.location.search).has('tool') ||
-            new URLSearchParams(window.location.search).get('guest') === '1' ||
-            new URLSearchParams(window.location.search).get('review') === '1' ||
+          (new URLSearchParams(window.location.search).get('review') === '1' ||
             new URLSearchParams(window.location.search).get('mode')?.toLowerCase() === 'comment')
         ) {
-          const guestSession = await authService.signInAsGuest();
-          if (!cancelled && guestSession.user) {
-            const isReview =
-              new URLSearchParams(window.location.search).get('review') === '1' ||
-              new URLSearchParams(window.location.search).get('mode')?.toLowerCase() === 'comment';
-            setUser({
-              ...guestSession.user,
-              ...(isReview ? { name: 'Client Reviewer' } : {}),
-              isGuest: true,
-            });
-          }
+          // Preserve anonymous read/comment review sessions for shared client proof links
+          setUser({
+            id: `reviewer_${crypto.randomUUID().slice(0, 7)}`,
+            email: 'reviewer@kreathief.app',
+            name: 'Client Reviewer',
+            plan: 'free',
+            isGuest: true,
+          });
         }
 
         // Restore unsaved session mirror if landing on /editor
@@ -291,23 +286,35 @@ export const StudioShell: React.FC<StudioShellProps> = ({
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
-  const handleLogin = (loggedInUser: User) => {
-    setUser(loggedInUser);
-    navigate('/dashboard');
+  const resolvePostAuthRedirect = () => {
+    const queryRedirect = new URLSearchParams(location.search).get('redirect');
+    if (queryRedirect && queryRedirect.startsWith('/') && !queryRedirect.startsWith('//')) {
+      return queryRedirect;
+    }
+    try {
+      const saved = sessionStorage.getItem('kreathief_post_auth_redirect');
+      if (saved && saved.startsWith('/') && !saved.startsWith('//')) {
+        sessionStorage.removeItem('kreathief_post_auth_redirect');
+        return saved;
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+    return '/dashboard';
   };
 
-  const handleGuestEntry = () => {
-    const guestUser: User = {
-      id: `guest_${crypto.randomUUID().slice(0, 7)}`,
-      email: 'guest@kreathief.local',
-      name: 'Guest Creator',
-      avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=guest`,
-      plan: 'free',
-      isGuest: true,
-    };
-    setUser(guestUser);
-    localStorage.setItem('kreathief_guest_session', JSON.stringify(guestUser));
-    navigate('/editor');
+  const handleLogin = (loggedInUser: User) => {
+    try {
+      localStorage.removeItem('kreathief_guest_session');
+    } catch {
+      // Ignore storage restrictions
+    }
+    setUser(loggedInUser);
+    navigate(resolvePostAuthRedirect(), { replace: true });
+  };
+
+  const handleStartAuth = () => {
+    navigate('/auth?redirect=/editor');
   };
 
   const handleLogout = async () => {
@@ -390,7 +397,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             path="/"
             element={
               <Suspense fallback={<LoadingFallback />}>
-                <LandingPage onGetStarted={handleGuestEntry} onTryGuest={handleGuestEntry} />
+                <LandingPage onGetStarted={handleStartAuth} onTryGuest={handleStartAuth} />
               </Suspense>
             }
           />
@@ -431,7 +438,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
                   />
                 </Suspense>
               ) : (
-                <Navigate to="/auth" />
+                <Navigate to={`/auth?redirect=${encodeURIComponent(location.pathname + location.search)}`} replace />
               )
             }
           />
@@ -447,7 +454,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
                   />
                 </Suspense>
               ) : (
-                <Navigate to="/auth" />
+                <Navigate to={`/auth?redirect=${encodeURIComponent(location.pathname + location.search)}`} replace />
               )
             }
           />

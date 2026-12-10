@@ -1,6 +1,5 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import type { User } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BrandLoader } from './components/BrandLoader';
 
@@ -55,7 +54,7 @@ const PUBLIC_STATIC_PATHS = new Set([
 
 function hasPersistedSession(): boolean {
   try {
-    if (localStorage.getItem('kreathief_guest_session') || localStorage.getItem('kreathief_qa_session')) {
+    if (localStorage.getItem('kreathief_qa_session')) {
       return true;
     }
     for (let i = 0; i < localStorage.length; i++) {
@@ -97,17 +96,8 @@ const App: React.FC = () => {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
-  const handlePublicGuestEntry = () => {
-    const guestUser: User = {
-      id: `guest_${crypto.randomUUID().slice(0, 7)}`,
-      email: 'guest@kreathief.local',
-      name: 'Guest Creator',
-      avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=guest`,
-      plan: 'free',
-      isGuest: true,
-    };
-    localStorage.setItem('kreathief_guest_session', JSON.stringify(guestUser));
-    navigate('/editor');
+  const handleStartAuth = () => {
+    navigate('/auth?redirect=/editor');
   };
 
   if (!isPublicMarketingRoute(location.pathname, location.search)) {
@@ -127,10 +117,7 @@ const App: React.FC = () => {
     <ErrorBoundary componentName="Kreathief Studio" variant="fullscreen">
       <Suspense fallback={<LoadingFallback />}>
         <Routes>
-          <Route
-            path="/"
-            element={<LandingPage onGetStarted={handlePublicGuestEntry} onTryGuest={handlePublicGuestEntry} />}
-          />
+          <Route path="/" element={<LandingPage onGetStarted={handleStartAuth} onTryGuest={handleStartAuth} />} />
           <Route path="/node" element={<NodeWorkspaceLanding />} />
           <Route path="/blog" element={<BlogList />} />
           <Route path="/blog/:id" element={<BlogPostView />} />

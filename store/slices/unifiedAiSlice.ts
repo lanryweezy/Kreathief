@@ -1493,18 +1493,10 @@ export function createUnifiedAISlice(
           clarification: after.agentClarification,
           resolved: false,
         });
-        const artSurface = buildArtDirectionA2UISurface({
-          prompt: intent,
-          brandKit: getActiveBrandKit(after),
-          currentSize: after.canvasSize,
-          clarification: after.agentClarification,
-        });
-        upsertActiveSurface(artSurface, 'art_direction');
-      } else {
-        set((s: any) => ({
-          activeA2UISurfaces: (s.activeA2UISurfaces || []).filter((surf: A2UISurface) => surf.kind !== 'art_direction'),
-        }));
       }
+      set((s: any) => ({
+        activeA2UISurfaces: (s.activeA2UISurfaces || []).filter((surf: A2UISurface) => surf.kind !== 'art_direction'),
+      }));
     },
 
     answerClarification: async (requirementKey, answer) => {
@@ -1844,9 +1836,17 @@ export function createUnifiedAISlice(
 
       const pathwayResult = routeGenerativePathwayFast(intentResult.decision);
       const hasLayerMention = /(?:^|\s)@(?:"[^"]{1,60}"|[A-Za-z0-9_-]{2,40})/.test(trimmed);
+      const isSingleElementCanvasEdit =
+        activeLayerCount > 0 &&
+        /\b(add|insert|place|put|drop|create|make)\s+(a|an|the)?\s*(badge|pill|button|cta|qr|divider|line|icon|logo|label|tag|price|date|watermark|caption|subhead|headline|border|frame|shape|circle|box|sticker)\b/i.test(
+          trimmed
+        ) &&
+        !/\b(poster|flyer|banner|thumbnail|story|reel|carousel|deck|brochure|campaign|invitation|card|cover|billboard)\b/i.test(
+          trimmed
+        );
       const route: UnifiedExecutionRoute =
         options?.forceRoute ||
-        (options?.overridePin || (hasLayerMention && activeLayerCount > 0)
+        (options?.overridePin || (hasLayerMention && activeLayerCount > 0) || isSingleElementCanvasEdit
           ? 'copilot_mutation'
           : resolveUnifiedExecutionRoute(intentResult.decision));
 
@@ -1914,13 +1914,39 @@ export function createUnifiedAISlice(
         case 'specialized_panel': {
           const curState = get();
           if (intentResult.decision === 'product_mockup') {
+            curState.addMessage({ id: uuidv4(), role: 'user', content: trimmed, timestamp: now });
             curState.setActiveTab?.(NavTab.MOCKUP);
+            curState.addMessage({
+              id: uuidv4(),
+              role: 'assistant',
+              content:
+                'Opened the 3D Mockup Studio for your active design. Pick a product surface to preview lighting, perspective warp, and print finishes.',
+              timestamp: Date.now(),
+              didMutate: false,
+            });
             break;
           } else if (intentResult.decision === 'text_effects_agent') {
+            curState.addMessage({ id: uuidv4(), role: 'user', content: trimmed, timestamp: now });
             curState.setActiveTab?.(NavTab.TEXT_AGENT);
+            curState.addMessage({
+              id: uuidv4(),
+              role: 'assistant',
+              content:
+                'Opened the Text Effects studio so you can apply curved warps, metallic/rhinestone finishes, and custom lettering.',
+              timestamp: Date.now(),
+              didMutate: false,
+            });
             break;
           } else if (intentResult.decision === 'video_generation') {
+            curState.addMessage({ id: uuidv4(), role: 'user', content: trimmed, timestamp: now });
             curState.setActiveTab?.(NavTab.MOTION);
+            curState.addMessage({
+              id: uuidv4(),
+              role: 'assistant',
+              content: 'Opened the Motion Studio so you can choreograph layer entrances or export a short video reel.',
+              timestamp: Date.now(),
+              didMutate: false,
+            });
             break;
           } else if (intentResult.decision === 'omnichannel_campaign' && activeLayerCount > 0) {
             curState.multiplyActiveArtboardCampaign();

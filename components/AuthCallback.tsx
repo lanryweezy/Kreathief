@@ -20,6 +20,12 @@ export const AuthCallback: React.FC = () => {
       }
 
       if (data.session?.user) {
+        try {
+          localStorage.removeItem('kreathief_guest_session');
+        } catch {
+          // Ignore storage restrictions
+        }
+
         // Fetch profile
         const { data: profile } = await supabase.from('profiles').select('*').eq('id', data.session.user.id).single();
 
@@ -28,12 +34,29 @@ export const AuthCallback: React.FC = () => {
         setUser({
           id: data.session.user.id,
           email: data.session.user.email || '',
-          name: p?.name || data.session.user.email?.split('@')[0] || 'User',
+          name:
+            p?.name || data.session.user.user_metadata?.full_name || data.session.user.email?.split('@')[0] || 'User',
           plan: p?.plan || 'free',
+          avatar:
+            p?.avatar_url ||
+            data.session.user.user_metadata?.avatar_url ||
+            data.session.user.user_metadata?.picture ||
+            undefined,
         });
 
-        addToast('Successfully signed in with Google!', 'success');
-        navigate('/dashboard');
+        let targetRoute = '/dashboard';
+        try {
+          const savedRedirect = sessionStorage.getItem('kreathief_post_auth_redirect');
+          if (savedRedirect && savedRedirect.startsWith('/') && !savedRedirect.startsWith('//')) {
+            targetRoute = savedRedirect;
+          }
+          sessionStorage.removeItem('kreathief_post_auth_redirect');
+        } catch {
+          // Ignore storage restrictions
+        }
+
+        addToast('Signed in with Google.', 'success');
+        navigate(targetRoute, { replace: true });
       } else {
         navigate('/auth');
       }

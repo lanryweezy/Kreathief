@@ -319,6 +319,7 @@ export default defineConfig(({ mode }) => {
             }
             if (
               normalizedId.includes('preload-helper') ||
+              normalizedId.includes('/components/BrandLoader') ||
               normalizedId.includes('/components/ErrorBoundary') ||
               normalizedId.includes('/services/logger') ||
               normalizedId.includes('/utils/log') ||

@@ -28,18 +28,18 @@ export interface A2UISurfaceRendererProps {
 }
 
 const TONE_BADGE_MAP: Record<string, string> = {
-  brand: 'bg-brand-500/20 border-brand-400/40 text-brand-200',
-  cyan: 'bg-cyan-500/20 border-cyan-400/40 text-cyan-200',
-  amber: 'bg-amber-500/20 border-amber-400/40 text-amber-200',
-  emerald: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200',
-  red: 'bg-red-500/20 border-red-400/40 text-red-200',
+  brand: 'bg-white/10 border-white/20 text-zinc-100',
+  cyan: 'bg-white/10 border-white/20 text-zinc-200',
+  amber: 'bg-amber-500/15 border-amber-400/35 text-amber-200',
+  emerald: 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200',
+  red: 'bg-red-500/15 border-red-400/35 text-red-200',
 };
 
 const ACTION_BUTTON_MAP: Record<string, string> = {
-  primary: 'bg-brand-600 hover:bg-brand-500 border-brand-400/50 text-white shadow-lg shadow-brand-600/20',
-  secondary: 'bg-white/10 hover:bg-white/15 border-white/15 text-gray-100',
-  amber: 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/40 text-amber-100',
-  ghost: 'bg-white/5 hover:bg-white/10 border-white/10 text-gray-300 hover:text-white',
+  primary: 'bg-[#FAFAFA] hover:bg-white border-white text-[#0A0A0C] font-semibold shadow-sm',
+  secondary: 'bg-white/10 hover:bg-white/15 border-white/15 text-zinc-100',
+  amber: 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/35 text-amber-100',
+  ghost: 'bg-white/5 hover:bg-white/10 border-white/10 text-zinc-300 hover:text-white',
 };
 
 export const A2UISurfaceRenderer: React.FC<A2UISurfaceRendererProps> = ({

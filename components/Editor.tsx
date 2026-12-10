@@ -25,6 +25,9 @@ const ReviewCommentsPanel = React.lazy(() =>
   import('./panels/ReviewCommentsPanel').then((m) => ({ default: m.ReviewCommentsPanel }))
 );
 const MockupPanel = React.lazy(() => import('./panels/MockupPanel').then((m) => ({ default: m.MockupPanel })));
+const CanvasQuickAiBar = React.lazy(() =>
+  import('./canvas/CanvasQuickAiBar').then((m) => ({ default: m.CanvasQuickAiBar }))
+);
 const ComponentPropertiesPanel = React.lazy(() =>
   import('./panels/ComponentPropertiesPanel').then((m) => ({ default: m.ComponentPropertiesPanel }))
 );
@@ -716,6 +719,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         {!isMobile && (
           <React.Suspense fallback={null}>
             <ComponentPropertiesPanel />
+            {!showAIOverlay && <CanvasQuickAiBar onOpenFullPanel={() => setShowAIOverlay(true)} />}
           </React.Suspense>
         )}
 

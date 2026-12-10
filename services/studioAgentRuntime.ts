@@ -22,6 +22,7 @@ import {
   resolveOptInBrandKit,
 } from './copyBrandIntelligenceEngine';
 import {
+  autoReflowSiblingsAfterTextEdit,
   bindMentionTargetsToToolArgs,
   buildSpatialLayerTreeSnapshot,
   classifyToolFailureAndPlanRecovery,
@@ -359,6 +360,9 @@ export async function runStudioAgentTurn(
     ...history,
     { role: 'user', content: userPrompt },
   ];
+
+  const initialBoard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+  const initialLayersSnapshot: Layer[] = initialBoard ? structuredClone(initialBoard.layers || []) : [];
 
   const toolSteps: AgentToolStep[] = [];
   const touchedLayerIds = new Set<string>();
@@ -699,6 +703,44 @@ export async function runStudioAgentTurn(
           ...(outcome.error ? { error: outcome.error } : {}),
         }),
       });
+    }
+  }
+
+  // Automatic post-edit sibling reflow when text content or font size expanded during the turn
+  if (didMutate && touchedLayerIds.size > 0 && initialLayersSnapshot.length > 0 && !signal?.aborted) {
+    try {
+      const latestState = useStore.getState();
+      const latestBoard =
+        latestState.artboards.find((a) => a.id === latestState.activeArtboardId) || latestState.artboards[0];
+      if (latestBoard && latestBoard.layers.length > 0) {
+        const reflowStart = Date.now();
+        const reflowResult = autoReflowSiblingsAfterTextEdit(
+          initialLayersSnapshot,
+          latestBoard.layers,
+          Array.from(touchedLayerIds),
+          { width: latestBoard.width || 1080, height: latestBoard.height || 1080 }
+        );
+        if (reflowResult.reflowedLayerIds.length > 0) {
+          latestState.setLayers?.(reflowResult.layers);
+          const reflowStep: AgentToolStep = {
+            id: uuidv4().slice(0, 8),
+            toolName: 'auto_reflow_siblings',
+            label: 'Auto-reflowing sibling spacing',
+            status: 'success',
+            summary: `Reflowed ${reflowResult.reflowedLayerIds.length} sibling layer(s) to prevent text overlap.`,
+            durationMs: Date.now() - reflowStart,
+            touchedLayerIds: reflowResult.reflowedLayerIds,
+            timestamp: reflowStart,
+          };
+          toolSteps.push(reflowStep);
+          callbacks?.onToolStep?.(reflowStep);
+          for (const id of reflowResult.reflowedLayerIds) {
+            touchedLayerIds.add(id);
+          }
+        }
+      }
+    } catch (err) {
+      log.debug('[StudioAgentRuntime] Post-turn sibling reflow skipped', err);
     }
   }
 

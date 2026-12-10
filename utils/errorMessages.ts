@@ -113,13 +113,22 @@ export function getErrorDetails(error: Error | unknown): ErrorDetails {
     };
   }
 
-  // API key / local dev authentication errors (must match before generic "invalid" input check)
-  if (/api[_\s]?key|openrouter_api_key|gemini_api_key|\.env\.local|\b401\b/.test(errorMessage)) {
+  // Authentication required (401) — never expose internal .env instructions to end users
+  if (/\b401\b|authentication required|unauthorized/.test(errorMessage)) {
     return {
       code: ErrorCode.PERMISSION_DENIED,
-      message: 'AI API key is missing or invalid',
-      suggestion:
-        'Add a valid OPENROUTER_API_KEY (or GEMINI_API_KEY) to .env.local and restart dev server, or test live on https://kreathief.com.',
+      message: 'Sign in required',
+      suggestion: 'Please sign in with Google or email to run AI studio tools.',
+      recoverable: true,
+    };
+  }
+
+  // Provider configuration errors
+  if (/api[_\s]?key|openrouter_api_key|gemini_api_key|\.env\.local/.test(errorMessage)) {
+    return {
+      code: ErrorCode.PERMISSION_DENIED,
+      message: 'AI service is temporarily unavailable',
+      suggestion: 'Please try again shortly or contact support if this persists.',
       recoverable: true,
     };
   }
