@@ -697,7 +697,9 @@ export const editImage = async (
   prompt: string,
   quality: GenerationQuality = 'standard'
 ): Promise<string> => {
-  const model = getImageModel(quality === 'hd' ? 'nano-banana-pro' : DEFAULT_EDIT_MODEL);
+  // Always use Nano Banana 3 (DEFAULT_EDIT_MODEL) for both standard and HD edits — never downgrade HD to nano-banana-pro.
+  const model =
+    getImageModel(DEFAULT_EDIT_MODEL) || getImageModel(quality === 'hd' ? 'nano-banana-pro' : DEFAULT_EDIT_MODEL);
   if (!model?.editEndpoint) {
     throw new Error('Image editing unavailable: no edit-capable model is configured.');
   }

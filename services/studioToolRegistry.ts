@@ -2597,6 +2597,263 @@ export function ensureStudioToolsRegistered(): void {
       };
     },
   });
+
+  // 28. edit_image_with_nb3 — Flagship Google Nano Banana 3 prompt-driven hex-exact editing & relighting
+  registerStudioTool({
+    name: 'edit_image_with_nb3',
+    label: 'Editing image with Nano Banana 3',
+    description:
+      'Edits an existing ImageLayer on the active artboard using Google Nano Banana 3 (hex-exact recoloring, studio relighting, background/scene replacement, material swaps, or object cleanup while preserving product labels and composition).',
+    permissionLevel: 'cost_incurring',
+    baseCostEstimate: 2,
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+      instruction: z.string().min(3),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        layerId: { type: 'string', description: 'ID of the ImageLayer to edit with Nano Banana 3.' },
+        instruction: {
+          type: 'string',
+          description:
+            'Specific visual edit instruction, including exact hex colors if recoloring (e.g. "Recolor the jacket to #D4AF37 and add crisp studio rim lighting while preserving the logo").',
+        },
+      },
+      required: ['layerId', 'instruction'],
+    },
+    run: async (input) => {
+      const board = getActiveArtboard();
+      const target = board?.layers.find((l) => l.id === input.layerId && l.type === 'image') as ImageLayer | undefined;
+      if (!board || !target || !target.src) {
+        return {
+          success: false,
+          summary: `Image layer "${input.layerId}" not found.`,
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Image layer not found',
+        };
+      }
+      const [{ aiModelsService }, { persistTemporaryMediaUrl }] = await Promise.all([
+        import('./aiModelsService'),
+        import('./assetPersistenceService'),
+      ]);
+      const editedUrl = await aiModelsService.editImageFlux2(target.src, input.instruction);
+      if (!editedUrl) {
+        return {
+          success: false,
+          summary: 'Nano Banana 3 edit returned no image.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'No image returned',
+        };
+      }
+      const persisted = await persistTemporaryMediaUrl(editedUrl, {
+        folder: 'nb3-edits',
+      }).catch(() => editedUrl);
+      const state = useStore.getState();
+      state.saveToHistory?.();
+      state.updateLayer(target.id, { src: persisted } as Partial<Layer>);
+      return {
+        success: true,
+        summary: `Applied Nano Banana 3 edit to "${target.name || target.id}".`,
+        didMutate: true,
+        touchedLayerIds: [target.id],
+        data: { layerId: target.id, src: persisted },
+      };
+    },
+  });
+
+  // 29. decompose_image_with_nb3 — Explode any flat ImageLayer into editable NB3 SVG vector+text layers or RGBA cutouts
+  registerStudioTool({
+    name: 'decompose_image_with_nb3',
+    label: 'Decomposing image with Nano Banana 3',
+    description:
+      'Explodes a flat ImageLayer into live editable native Kreathief layers using Google Nano Banana 3: mode="svg" emits compiled W3C vector paths, nested groups, and editable TextLayers (Universal SVG Compiler 2.0); mode="rgba" splits foreground/midground/background transparent RGBA cutouts.',
+    permissionLevel: 'cost_incurring',
+    baseCostEstimate: 3,
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+      mode: z.enum(['svg', 'rgba']).optional(),
+      prompt: z.string().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        layerId: { type: 'string', description: 'ID of the ImageLayer to decompose.' },
+        mode: {
+          type: 'string',
+          enum: ['svg', 'rgba'],
+          description: 'svg (default): live editable vector + text layers; rgba: separated transparent RGBA cutouts.',
+        },
+        prompt: { type: 'string', description: 'Optional structural guidance for Nano Banana 3 layering.' },
+      },
+      required: ['layerId'],
+    },
+    run: async (input) => {
+      const board = getActiveArtboard();
+      const target = board?.layers.find((l) => l.id === input.layerId && l.type === 'image') as ImageLayer | undefined;
+      if (!board || !target || !target.src) {
+        return {
+          success: false,
+          summary: `Image layer "${input.layerId}" not found.`,
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Image layer not found',
+        };
+      }
+      const mode = input.mode || 'svg';
+      const state = useStore.getState();
+
+      if (mode === 'svg') {
+        const [{ aiModelsService }, { compileSvgToKreathiefLayers }] = await Promise.all([
+          import('./aiModelsService'),
+          import('./svgDocumentCompiler'),
+        ]);
+        const svgText = await aiModelsService.generateLayeredSvgWithNB3(target.src, input.prompt);
+        if (!svgText) {
+          return {
+            success: false,
+            summary: 'Nano Banana 3 SVG layering returned empty SVG.',
+            didMutate: false,
+            touchedLayerIds: [],
+            error: 'Empty SVG output',
+          };
+        }
+        const compiled = compileSvgToKreathiefLayers(
+          svgText,
+          target.width || board.width || 1080,
+          target.height || board.height || 1080,
+          {
+            modelId: 'nano-banana-3-svg',
+          }
+        );
+        const ox = target.x || 0;
+        const oy = target.y || 0;
+        const newLayers: Layer[] = (compiled.layers || []).map((l: Layer) =>
+          ox || oy ? ({ ...l, x: (l.x || 0) + ox, y: (l.y || 0) + oy } as Layer) : l
+        );
+        if (newLayers.length === 0) {
+          return {
+            success: false,
+            summary: 'Compiled NB3 SVG produced 0 editable layers.',
+            didMutate: false,
+            touchedLayerIds: [],
+            error: 'No layers compiled',
+          };
+        }
+        state.saveToHistory?.();
+        const idx = board.layers.findIndex((l) => l.id === target.id);
+        const nextLayers = [...board.layers.slice(0, idx), ...newLayers, ...board.layers.slice(idx + 1)];
+        state.setLayers?.(nextLayers);
+        return {
+          success: true,
+          summary: `Decomposed "${target.name || target.id}" with Nano Banana 3 SVG into ${newLayers.length} native editable layer(s).`,
+          didMutate: true,
+          touchedLayerIds: newLayers.map((l: Layer) => l.id),
+          data: { layerCount: newLayers.length, mode: 'svg' },
+        };
+      }
+
+      const { explodeImageToEditableLayers } = await import('./hybridLayerExploder');
+      const exploded = await explodeImageToEditableLayers(target, {
+        mode: 'full',
+        numLayers: 4,
+        decomposeProvider: 'nano-banana-3',
+      });
+      const built: Layer[] = [
+        ...(exploded.backgroundLayer ? [exploded.backgroundLayer] : []),
+        ...(exploded.objectLayers || []),
+        ...(exploded.shapeLayers || []),
+        ...(exploded.textLayers || []),
+      ];
+      if (built.length === 0) {
+        return {
+          success: false,
+          summary: 'Nano Banana 3 RGBA decomposition returned no layers.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'No layers returned',
+        };
+      }
+      state.saveToHistory?.();
+      const idx = board.layers.findIndex((l) => l.id === target.id);
+      const nextLayers = [...board.layers.slice(0, idx), ...built, ...board.layers.slice(idx + 1)];
+      state.setLayers?.(nextLayers);
+      return {
+        success: true,
+        summary: `Decomposed "${target.name || target.id}" with Nano Banana 3 RGBA into ${built.length} editable layer(s).`,
+        didMutate: true,
+        touchedLayerIds: built.map((l: Layer) => l.id),
+        data: { layerCount: built.length, mode: 'rgba' },
+      };
+    },
+  });
+
+  // 30. upsample_image_4k_nb3 — Prepress 2x/4x upsampling via Google Nano Banana 3
+  registerStudioTool({
+    name: 'upsample_image_4k_nb3',
+    label: 'Upsampling image to 4K (Nano Banana 3)',
+    description:
+      'Upsamples an ImageLayer to high-resolution prepress quality (2x or 4x) using Google Nano Banana 3 Upsample while preserving fine typography, textures, and packaging labels.',
+    permissionLevel: 'cost_incurring',
+    baseCostEstimate: 2,
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+      scaleFactor: z.number().min(2).max(4).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        layerId: { type: 'string', description: 'ID of the ImageLayer to upsample.' },
+        scaleFactor: { type: 'number', description: 'Upsample multiplier: 2 (default) or 4.' },
+      },
+      required: ['layerId'],
+    },
+    run: async (input) => {
+      const board = getActiveArtboard();
+      const target = board?.layers.find((l) => l.id === input.layerId && l.type === 'image') as ImageLayer | undefined;
+      if (!board || !target || !target.src) {
+        return {
+          success: false,
+          summary: `Image layer "${input.layerId}" not found.`,
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Image layer not found',
+        };
+      }
+      const [{ aiModelsService }, { persistTemporaryMediaUrl }] = await Promise.all([
+        import('./aiModelsService'),
+        import('./assetPersistenceService'),
+      ]);
+      const upsampled = await aiModelsService.upsampleWithNB3(target.src, input.scaleFactor === 4 ? '8K' : '4K');
+      if (!upsampled) {
+        return {
+          success: false,
+          summary: 'Nano Banana 3 upsampling returned no image.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Upsample failed',
+        };
+      }
+      const persisted = await persistTemporaryMediaUrl(upsampled, {
+        folder: 'upscaled-assets',
+      }).catch(() => upsampled);
+      const state = useStore.getState();
+      state.saveToHistory?.();
+      state.updateLayer(target.id, { src: persisted } as Partial<Layer>);
+      return {
+        success: true,
+        summary: `Upsampled "${target.name || target.id}" with Nano Banana 3 (${input.scaleFactor === 4 ? '4x' : '2x'}).`,
+        didMutate: true,
+        touchedLayerIds: [target.id],
+        data: { layerId: target.id, src: persisted },
+      };
+    },
+  });
 }
 
 export function getOpenRouterStudioTools(): OpenRouterFunctionTool[] {

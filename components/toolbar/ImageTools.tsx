@@ -92,8 +92,12 @@ export const ImageTools = React.memo(
     const [isDecomposing, setIsDecomposing] = React.useState(false);
     const [showExplodeMenu, setShowExplodeMenu] = React.useState(false);
     const [explodeLayerCount, setExplodeLayerCount] = React.useState<4 | 6 | 8>(4);
-    const [explodeProvider, setExplodeProvider] = React.useState<'qwen' | 'nano-banana-3' | 'nb3-svg'>('qwen');
+    const [explodeProvider, setExplodeProvider] = React.useState<'qwen' | 'nano-banana-3' | 'nb3-svg'>('nb3-svg');
     const explodeButtonRef = useRef<HTMLButtonElement>(null);
+    const [showNb3EditMenu, setShowNb3EditMenu] = React.useState(false);
+    const [nb3EditPrompt, setNb3EditPrompt] = React.useState('');
+    const [isNb3Editing, setIsNb3Editing] = React.useState(false);
+    const nb3EditButtonRef = useRef<HTMLButtonElement>(null);
     const patchNodesButtonRef = useRef<HTMLButtonElement>(null);
     const setActiveTab = useStore((state) => state.setActiveTab);
     const addToast = useStore((state) => state.addToast);
@@ -103,6 +107,37 @@ export const ImageTools = React.memo(
     React.useEffect(() => {
       prewarmLamaWorker();
     }, []);
+
+    const handleNb3SmartEdit = async (instructionRaw?: string) => {
+      const instruction = (instructionRaw ?? nb3EditPrompt).trim();
+      if (isNb3Editing || !instruction || !layer.src) {
+        return;
+      }
+      setShowNb3EditMenu(false);
+      setIsNb3Editing(true);
+      addToast('Editing image with Nano Banana 3...', 'info');
+      try {
+        const [{ aiModelsService }, { persistTemporaryMediaUrl }] = await Promise.all([
+          import('../../services/aiModelsService'),
+          import('../../services/assetPersistenceService'),
+        ]);
+        const editedUrl = await aiModelsService.editImageFlux2(layer.src, instruction);
+        if (!editedUrl) {
+          throw new Error('Nano Banana 3 edit returned no image');
+        }
+        const persisted = await persistTemporaryMediaUrl(editedUrl, {
+          folder: 'nb3-edits',
+        }).catch(() => editedUrl);
+        useStore.getState().saveToHistory?.();
+        handleUpdateLayer({ src: persisted });
+        setNb3EditPrompt('');
+        addToast('Applied Nano Banana 3 edit.', 'success');
+      } catch (err: any) {
+        addToast(err?.message || 'Nano Banana 3 edit failed.', 'error');
+      } finally {
+        setIsNb3Editing(false);
+      }
+    };
 
     const handleDecomposeLayers = async (mode: LayerExplodeMode = 'full', count: number = explodeLayerCount) => {
       if (isDecomposing || !layer.src) {
@@ -547,6 +582,91 @@ export const ImageTools = React.memo(
                   </div>
                 </button>
               </div>
+            </Dropdown>
+          </div>
+
+          <div className="relative">
+            <button
+              ref={nb3EditButtonRef}
+              type="button"
+              data-testid="image-nb3-edit-btn"
+              onClick={() => setShowNb3EditMenu((prev) => !prev)}
+              disabled={isNb3Editing}
+              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1.5 ${
+                showNb3EditMenu
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                  : 'bg-white/[0.06] hover:bg-white/12 text-zinc-100 border-white/15'
+              } disabled:opacity-50`}
+              title="Prompt-driven hex-exact editing, relighting & scene swap with Nano Banana 3"
+            >
+              <Icons.Sparkles className="w-3.5 h-3.5" />
+              <span>{isNb3Editing ? 'NB3...' : 'NB3 Edit'}</span>
+            </button>
+            <Dropdown
+              isOpen={showNb3EditMenu}
+              onClose={() => setShowNb3EditMenu(false)}
+              anchorRef={nb3EditButtonRef}
+              className="w-72 p-3 bg-[#101013] border border-white/15 rounded-xl shadow-2xl space-y-2.5"
+            >
+              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+                <span>Nano Banana 3 Smart Edit</span>
+                <span className="font-mono text-zinc-500">Hex &amp; Label Lock</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  {
+                    label: 'Studio Relight',
+                    prompt:
+                      'Relight with crisp editorial studio key light and soft rim highlight, preserve exact subject and labels',
+                  },
+                  {
+                    label: 'Clean Backdrop',
+                    prompt:
+                      'Place subject on a minimal dark obsidian studio seamless backdrop with soft contact shadow, preserve exact subject',
+                  },
+                  {
+                    label: 'Warm Luxury',
+                    prompt:
+                      'Color grade to warm champagne gold editorial studio lighting while preserving product label fidelity',
+                  },
+                  {
+                    label: 'Remove Clutter',
+                    prompt:
+                      'Remove background distractions and dust spots cleanly while keeping the hero subject untouched',
+                  },
+                ].map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={() => void handleNb3SmartEdit(chip.prompt)}
+                    className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-medium text-zinc-200 hover:text-white transition-colors"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleNb3SmartEdit();
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={nb3EditPrompt}
+                  onChange={(e) => setNb3EditPrompt(e.target.value)}
+                  placeholder="e.g. Recolor jacket to #D4AF37..."
+                  className="flex-1 min-w-0 bg-[#0A0A0C] border border-white/15 focus:border-white/35 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!nb3EditPrompt.trim() || isNb3Editing}
+                  className="px-2.5 py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-white disabled:opacity-35 text-[#0A0A0C] text-[10px] font-bold transition-colors shrink-0"
+                >
+                  Apply
+                </button>
+              </form>
             </Dropdown>
           </div>
 

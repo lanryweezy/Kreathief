@@ -108,6 +108,7 @@ export default async function handler(req: any, res: any) {
     'fal-ai/wan-t2v',
     'google/nano-banana-3/layer-decomposition',
     'google/nano-banana-3/svg-layering',
+    'google/nano-banana-3/upsample',
   ];
 
   if (mode === 'queue_submit' || mode === 'queue_status' || mode === 'queue_result') {

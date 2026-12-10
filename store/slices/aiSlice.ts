@@ -826,12 +826,19 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       const { aiModelsService } = await import('../../services/aiModelsService');
       let newSrc: string | undefined;
 
-      // Primary: High-End Fal.ai Super Resolution Upscaler
+      // Primary: Google Nano Banana 3 Prepress Upsampler (with Fal ESRGAN -> Gemini -> Canvas2D fallback)
       if (typeof aiModelsService?.isConfigured === 'function' && aiModelsService.isConfigured()) {
         try {
-          newSrc = await aiModelsService.upscaleImage(layer.src);
-        } catch (e) {
-          log.warn('Fal upscaling failed, falling back to Gemini', { error: e });
+          newSrc = await aiModelsService.upsampleWithNB3(layer.src, '4K');
+        } catch (nb3Err) {
+          log.warn('Nano Banana 3 upsample failed, falling back to Fal super-resolution', { error: nb3Err });
+        }
+        if (!newSrc) {
+          try {
+            newSrc = await aiModelsService.upscaleImage(layer.src);
+          } catch (e) {
+            log.warn('Fal upscaling failed, falling back to Gemini', { error: e });
+          }
         }
       }
 
@@ -872,8 +879,15 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       }
 
       if (newSrc) {
+        try {
+          const { persistTemporaryMediaUrl } = await import('../../services/assetPersistenceService');
+          newSrc = await persistTemporaryMediaUrl(newSrc, { folder: 'upscaled-assets' });
+        } catch {
+          // Keep original URL if persistence is unavailable
+        }
         saveToHistory();
         updateLayer(id, { src: newSrc, isProcessing: false });
+        get().addToast?.('Upsampled to 4K with Nano Banana 3.', 'success');
       } else {
         updateLayer(id, { isProcessing: false });
       }
@@ -904,9 +918,18 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       if (!retouchedUrl) {
         throw new Error('Retouch model returned no image');
       }
+      let persistedRetouch = retouchedUrl;
+      try {
+        const { persistTemporaryMediaUrl } = await import('../../services/assetPersistenceService');
+        persistedRetouch = await persistTemporaryMediaUrl(retouchedUrl, {
+          folder: 'retouched-assets',
+        });
+      } catch {
+        // Keep retouched URL if persistence is unavailable
+      }
       saveToHistory();
-      updateLayer(id, { src: retouchedUrl });
-      get().addToast?.('Studio retouch applied', 'success');
+      updateLayer(id, { src: persistedRetouch });
+      get().addToast?.('Studio retouch applied with Nano Banana 3.', 'success');
     } catch (error) {
       log.error('[AISlice] onRetouch failed', error);
       get().addToast?.('Retouch failed. Please try again.', 'error');

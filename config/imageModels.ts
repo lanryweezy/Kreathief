@@ -514,7 +514,7 @@ export const IMAGE_GEN_MODELS: ImageGenModel[] = [
   },
 ];
 
-export const DEFAULT_IMAGE_MODEL = 'flux-1-1-pro-ultra';
+export const DEFAULT_IMAGE_MODEL = 'nano-banana-3';
 
 /** Default backend for prompt-driven edits when the caller has no model preference. */
 export const DEFAULT_EDIT_MODEL = 'nano-banana-3';
@@ -525,17 +525,17 @@ export const DEFAULT_EDIT_MODEL = 'nano-banana-3';
 
  */
 
-/** Hero-cutout layers -> Recraft V4 Pro (verified 200 in ~10s, failover to FLUX.2 Pro). */
+/** Hero-cutout layers -> Google Nano Banana 3 (native RGBA transparency + product fidelity, failover to Recraft/FLUX + Bria). */
 
-export const DEFAULT_CUTOUT_MODEL = 'recraft-v4';
+export const DEFAULT_CUTOUT_MODEL = 'nano-banana-3';
 
 /** Vector accent layers -> resolved via Kreathief built-in Iconify transparent SVGs (no dead 403 Recraft SVG endpoints). */
 
 export const DEFAULT_VECTOR_ACCENT_MODEL = 'recraft-v4';
 
-/** Background layers -> photorealistic/atmospheric raster stage (must contain no text). */
+/** Background layers -> Google Nano Banana 3 photorealistic/atmospheric raster stage (must contain no text). */
 
-export const DEFAULT_BACKGROUND_MODEL = 'flux-1-1-pro-ultra';
+export const DEFAULT_BACKGROUND_MODEL = 'nano-banana-3';
 
 export const getImageModel = (modelId?: string): ImageGenModel | undefined =>
   IMAGE_GEN_MODELS.find((m) => m.id === modelId);

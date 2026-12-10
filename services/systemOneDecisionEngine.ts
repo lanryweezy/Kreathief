@@ -1078,14 +1078,15 @@ export function getModelFallbackChain(primaryModelId: string, budgetMode: Budget
     'stable-audio': ['f5-tts'],
     'qwen-image-layered': ['bria-rembg', 'flux-inpaint'],
     'qwen-image-2-1': ['bria-rembg', 'flux-1.1-pro'],
-    'flux-3-image': ['nano-banana-2-1', 'flux-inpaint', 'flux-1.1-pro'],
-    'gpt-image-2-6-sunburst': ['flux-1.1-pro-ultra', 'flux-1.1-pro'],
-    'nano-banana-2-1': ['nano-banana-pro', 'flux-1.1-pro'],
-    'recraft-v4-1-vector': ['recraft-20b', 'flux-dev'],
-    'seedream-5-5': ['flux-1.1-pro', 'flux-dev'],
+    'nano-banana-3': ['nano-banana-pro', 'flux-1.1-pro'],
+    'flux-3-image': ['nano-banana-3', 'nano-banana-2-1', 'flux-inpaint', 'flux-1.1-pro'],
+    'gpt-image-2-6-sunburst': ['nano-banana-3', 'flux-1.1-pro-ultra', 'flux-1.1-pro'],
+    'nano-banana-2-1': ['nano-banana-3', 'nano-banana-pro', 'flux-1.1-pro'],
+    'recraft-v4-1-vector': ['recraft-20b', 'nano-banana-3'],
+    'seedream-5-5': ['nano-banana-3', 'flux-1.1-pro', 'flux-dev'],
   };
 
-  const candidateIds = fallbackGraph[primaryModelId] || ['flux-1.1-pro', 'flux-schnell'];
+  const candidateIds = fallbackGraph[primaryModelId] || ['nano-banana-3', 'flux-1.1-pro', 'flux-schnell'];
   let models = candidateIds
     .map((id) => FAL_MODELS_DIRECTORY[id])
     .filter((entry): entry is FalModelEntry => Boolean(entry));
