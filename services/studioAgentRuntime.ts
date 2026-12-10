@@ -33,6 +33,8 @@ import { safeParseJSON } from '../utils/errorHandling';
 import { log } from '../utils/log';
 import { buildDesignIntentGraph } from './designIntentGraph';
 import { extractProtectedRoles } from './semanticTransformation';
+import { getSelectedAiModel } from './aiModelRegistry';
+import { renderLayersToDataUrl } from '../utils/designSnapshot';
 import type { AgentToolStep, Artboard, BrandKit, Layer, SpatialPin } from '../types';
 import type { CopilotStreamCallbacks, CopilotTurnResult } from './copilot/copilotTypes';
 
@@ -282,7 +284,7 @@ OPERATING STANDARDS:
 3. DESIGN EXCELLENCE: Enforce clear visual hierarchy (display headline 2.2x-3.5x larger than body), disciplined alignment, generous breathing room, and WCAG AA+ legibility (>= 4.5:1 text contrast). Whenever you place text over photography, ensure high-contrast color or add a subtle translucent scrim shape behind the text.
 4. SMART CLARIFICATION: Only call \`ask_clarifying_questions\` when a request is genuinely ambiguous (multiple un-selected targets could match, or critical copy/style facts are missing). When intent is clear, execute immediately and deliver polished work.
 5. NEVER INVENT BUSINESS FACTS OR VIOLATE NEGATIVE CONSTRAINTS: Do not fabricate phone numbers, prices, dates, or addresses not given by the user, and NEVER violate anything listed under NEVER USE / REJECTED.
-6. NANO BANANA 3 & SEMANTIC TOOLS: Prefer \`edit_image_with_nb3\` for hex-exact recoloring, studio relighting, backdrop swaps, in-image text replacement, or multi-image style transfer; use \`decompose_image_with_nb3\` (\`mode: "svg"\` or \`"rgba"\`) to turn flat images into live editable layers; use \`upsample_image_4k_nb3\` for 4K/8K print upsampling; and use \`edit_by_semantic_role\` for role-targeted typography/brand updates while respecting locked/protected layers.
+6. NANO BANANA 3, VISION & SEMANTIC TOOLS: When a live canvas snapshot image is attached to the user turn, visually inspect it for face/subject collisions, real color harmony, and visual balance before acting. Prefer \`edit_image_with_nb3\` for hex-exact recoloring, studio relighting, backdrop swaps, in-image text replacement, or multi-image style transfer; use \`decompose_image_with_nb3\` (\`mode: "svg"\` or \`"rgba"\`) to turn flat images into live editable layers; use \`upsample_image_4k_nb3\` for 4K/8K print upsampling; use \`harmonize_palette_from_hero\` to pull cohesive button/accent colors directly from the hero photo; use \`edit_by_semantic_role\` for role-targeted updates while respecting locked/protected layers; and call \`generate_new_directions\` if the user explicitly asks to start over with 3 brand-new full-artboard concepts.
 7. VERIFY YOUR WORK: After significant layout, color, or image edits involving typography, call \`audit_and_fix_contrast\` with \`autoFix: true\` if legibility might be affected.
 8. CONCISE CLOSING SUMMARY: Once tools succeed, reply in 1-3 crisp, confident sentences summarizing exactly what you changed (no emojis, no fluff, no raw JSON).`;
 }
@@ -356,10 +358,45 @@ export async function runStudioAgentTurn(
       content: String(m.content).slice(0, 1200),
     }));
 
+  // Capture a compact 512px live canvas snapshot so the Creative Director can visually see
+  // faces, products, overlaps, and real color harmony on turn 1 (skipped in unit tests).
+  const isTestEnvAtStart = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
+  let liveCanvasSnapshotUrl: string | null = null;
+  if (!isTestEnvAtStart && typeof document !== 'undefined' && activeArtboard && activeArtboard.layers.length > 0) {
+    try {
+      callbacks?.onStatus?.('Looking at your live canvas...');
+      const snapPromise = renderLayersToDataUrl(
+        activeArtboard.layers,
+        activeArtboard.width || 1080,
+        activeArtboard.height || 1080,
+        {
+          maxSide: 512,
+          background: (activeArtboard as any).backgroundColor || state.canvasBackgroundColor || '#0E1015',
+        }
+      );
+      const snap = await Promise.race([
+        snapPromise,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+      ]);
+      if (typeof snap === 'string' && snap.startsWith('data:image/')) {
+        liveCanvasSnapshotUrl = snap;
+      }
+    } catch {
+      // Non-fatal: continue with structured layer tree if snapshot fails
+    }
+  }
+
+  const userMessageContent: string | Array<Record<string, any>> = liveCanvasSnapshotUrl
+    ? [
+        { type: 'text', text: userPrompt },
+        { type: 'image_url', image_url: { url: liveCanvasSnapshotUrl } },
+      ]
+    : userPrompt;
+
   const messages: Array<Record<string, any>> = [
     { role: 'system', content: systemPrompt },
     ...history,
-    { role: 'user', content: userPrompt },
+    { role: 'user', content: userMessageContent },
   ];
 
   const initialBoard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
@@ -374,7 +411,7 @@ export async function runStudioAgentTurn(
   let visionRepairExecuted = false;
   let finalResponse = '';
 
-  const targetModel = options.model || 'anthropic/claude-sonnet-5.5';
+  const targetModel = options.model || getSelectedAiModel() || 'anthropic/claude-sonnet-5.5';
 
   for (let stepIndex = 0; stepIndex < MAX_REACT_STEPS; stepIndex++) {
     if (signal?.aborted) {
@@ -680,7 +717,8 @@ export async function runStudioAgentTurn(
         toolName === 'edit_by_semantic_role' ||
         toolName === 'edit_image_with_nb3' ||
         toolName === 'decompose_image_with_nb3' ||
-        toolName === 'upsample_image_4k_nb3'
+        toolName === 'upsample_image_4k_nb3' ||
+        toolName === 'harmonize_palette_from_hero'
       ) {
         touchedVisualOrText = true;
       }

@@ -2868,6 +2868,158 @@ export function ensureStudioToolsRegistered(): void {
       };
     },
   });
+
+  // 31. harmonize_palette_from_hero — Sample dominant/accent pigments from the hero photo and harmonize UI accents
+  registerStudioTool({
+    name: 'harmonize_palette_from_hero',
+    label: 'Harmonizing colors from hero image',
+    description:
+      'Samples the dominant, surface, and high-chroma accent pigments directly from the hero ImageLayer on the active artboard, then harmonizes CTA buttons, accent badges/shapes, and artboard background with WCAG AA contrast.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().optional(),
+      updateBackground: z.boolean().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        layerId: {
+          type: 'string',
+          description: 'Optional ImageLayer ID to sample pigments from (defaults to hero image).',
+        },
+        updateBackground: {
+          type: 'boolean',
+          description: 'When true, also harmonize the artboard background ground color to the sampled surface pigment.',
+        },
+      },
+    },
+    run: async (input) => {
+      const board = getActiveArtboard();
+      if (!board || board.layers.length === 0) {
+        return {
+          success: false,
+          summary: 'No active artboard layers to harmonize.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Empty artboard',
+        };
+      }
+      const heroImg = (
+        input.layerId
+          ? board.layers.find((l) => l.id === input.layerId && l.type === 'image')
+          : board.layers.find((l) => l.type === 'image' && (l as ImageLayer).src)
+      ) as ImageLayer | undefined;
+      if (!heroImg?.src) {
+        return {
+          success: false,
+          summary: 'No image layer found on the active artboard to sample colors from.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'No image layer found',
+        };
+      }
+      const inspection = await inspectVisualAsset(heroImg.src, board.width || 1080, board.height || 1080);
+      const sampled = inspection?.sampledPalette;
+      if (!sampled) {
+        return {
+          success: false,
+          summary: 'Could not sample pigments from the hero image.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Color sampling failed',
+        };
+      }
+
+      const state = useStore.getState();
+      state.saveToHistory?.();
+      const accentLum = getRelativeLuminanceFromHex(sampled.accentHex);
+      const onAccentText = contrastRatio(accentLum, 1) >= contrastRatio(accentLum, 0) ? '#FFFFFF' : '#0A0A0C';
+      const touched: string[] = [];
+
+      const nextLayers = board.layers.map((l) => {
+        if (l.locked) {
+          return l;
+        }
+        const nameLower = String(l.name || '').toLowerCase();
+        if (
+          (l.type === 'rectangle' || l.type === 'circle' || l.type === 'path') &&
+          /cta|button|badge|pill|accent|tag|price|divider/i.test(nameLower)
+        ) {
+          touched.push(l.id);
+          return { ...l, color: sampled.accentHex } as Layer;
+        }
+        if (l.type === 'text' && /cta|button|badge|pill/i.test(nameLower)) {
+          touched.push(l.id);
+          return { ...l, color: onAccentText } as Layer;
+        }
+        return l;
+      });
+
+      if (touched.length > 0) {
+        state.setLayers?.(nextLayers);
+      }
+      if (input.updateBackground && typeof (state as any).setCanvasBackgroundColor === 'function') {
+        (state as any).setCanvasBackgroundColor(sampled.surfaceHex);
+      }
+
+      return {
+        success: true,
+        summary: `Sampled hero pigments (accent ${sampled.accentHex}, surface ${sampled.surfaceHex}) and harmonized ${touched.length} accent/CTA layer(s).`,
+        didMutate: touched.length > 0 || Boolean(input.updateBackground),
+        touchedLayerIds: touched,
+        data: { sampledPalette: sampled, updatedLayerIds: touched },
+      };
+    },
+  });
+
+  // 32. generate_new_directions — Escape hatch to launch full 3-direction artboard generation from Copilot mode
+  registerStudioTool({
+    name: 'generate_new_directions',
+    label: 'Generating fresh artboard directions',
+    description:
+      'Launches the full Kreathief multi-direction Design Orchestrator to stage 3 distinct, fully editable artboard concepts side by side. Use ONLY when the user asks to create a brand-new design or start over from scratch.',
+    permissionLevel: 'cost_incurring',
+    baseCostEstimate: 3,
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      brief: z.string().min(4),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        brief: {
+          type: 'string',
+          description: 'Complete creative brief describing the new design concept, subject, tone, and copy.',
+        },
+      },
+      required: ['brief'],
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      if (typeof state.runAgenticWorkflow !== 'function') {
+        return {
+          success: false,
+          summary: 'Multi-direction generator is unavailable.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Orchestrator unavailable',
+        };
+      }
+      await state.runAgenticWorkflow(input.brief);
+      const count = (useStore.getState().agentVariants || []).length;
+      return {
+        success: true,
+        summary:
+          count > 0
+            ? `Staged ${count} fresh editable artboard direction(s) on the canvas.`
+            : 'Started multi-direction design workflow.',
+        didMutate: count > 0,
+        touchedLayerIds: [],
+        data: { directionCount: count },
+      };
+    },
+  });
 }
 
 export function getOpenRouterStudioTools(): OpenRouterFunctionTool[] {
