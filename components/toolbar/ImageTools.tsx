@@ -201,20 +201,22 @@ export const ImageTools = React.memo(
       setShowExplodeMenu(false);
       setIsDecomposing(true);
       try {
-        const [{ aiModelsService }, { compileSvgToKreathiefLayers }] = await Promise.all([
+        const [{ aiModelsService }, { svgToCreativeIR, projectIRToArtboard }] = await Promise.all([
           import('../../services/aiModelsService'),
-          import('../../services/svgDocumentCompiler'),
+          import('../../services/creativeIrService'),
         ]);
         const svg = await aiModelsService.generateLayeredSvgWithNB3(layer.src);
-        const compiled = compileSvgToKreathiefLayers(svg, Math.round(layer.width), Math.round(layer.height), {
+        const bundle = svgToCreativeIR(svg, Math.round(layer.width), Math.round(layer.height), {
+          artboardId: useStore.getState().activeArtboardId,
           modelId: 'nano-banana-3-svg',
         });
-        if (compiled.layers.length === 0) {
+        const projected = projectIRToArtboard(bundle.ir);
+        if (projected.layers.length === 0) {
           addToast?.('Nano Banana 3 returned an SVG with no editable layers.', 'error');
           return;
         }
         // Compiled coordinates are local to the source image; shift them onto the artboard.
-        const placed = compiled.layers.map((l) => ({ ...l, x: l.x + layer.x, y: l.y + layer.y }));
+        const placed = projected.layers.map((l) => ({ ...l, x: l.x + layer.x, y: l.y + layer.y }));
         const store = useStore.getState();
         store.beginBatch?.();
         const activeBoardId = store.activeArtboardId;
@@ -239,10 +241,11 @@ export const ImageTools = React.memo(
           ...(firstText ? { selectedLayerIds: [firstText.id] } : {}),
         } as any);
         store.endBatch?.();
-        const { textCount, shapeCount, imageCount, wcagHealedCount } = compiled.stats;
+        const { textCount, shapeCount, imageCount, groupCount, wcagHealedCount } = bundle.metadata.metrics;
         const healed = wcagHealedCount > 0 ? `, ${wcagHealedCount} contrast-fixed` : '';
+        const grpLabel = groupCount > 0 ? `, ${groupCount} groups` : '';
         addToast?.(
-          `Rebuilt as layered SVG: ${textCount} live text, ${shapeCount} vector shapes, ${imageCount} image plates${healed}.`,
+          `Rebuilt as layered SVG: ${textCount} live text, ${shapeCount} vector shapes, ${imageCount} image plates${grpLabel}${healed}.`,
           'success'
         );
       } catch (err) {

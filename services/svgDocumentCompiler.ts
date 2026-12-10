@@ -1,8 +1,10 @@
 import { v4 as uuidv4 } from 'uuid';
-import type { Gradient, ImageLayer, Layer, ShapeLayer, TextLayer } from '../types';
+import type { Gradient, GroupLayer, ImageLayer, Layer, ShapeLayer, TextLayer } from '../types';
 import type { GradientFill } from '../types/design';
-import { svgToDesignNodes } from '../utils/svgIngest';
+import type { ClipPathDefinition, CreativeObjectMetadata, Matrix2D, TransformMetadata } from '../types/creativeIr';
+import { IDENTITY_MATRIX, buildTransformMetadata, multiplyMatrix, svgToDesignNodes } from '../utils/svgIngest';
 import { ensureReadableColorOnBg, getHexContrastRatio } from './designCompositionEngine';
+import { buildDesignIntentGraph, type DesignIntentGraph } from './designIntentGraph';
 import { matchBestStudioFont } from './hybridLayerExploder';
 
 export interface SvgCompileOptions {
@@ -14,8 +16,14 @@ export interface SvgCompileOptions {
   fallbackBackgroundHex?: string;
   /** Promote a full-bleed bottom <rect> into `backgroundColor` instead of a movable rectangle layer. Default false. */
   extractFullBleedBackground?: boolean;
+  /** Preserve semantic <g> containers as real Kreathief GroupLayers with parent/child links. Default true. */
+  preserveGroups?: boolean;
   /** Optional provenance tag attached to compiled layers. */
   modelId?: string;
+  /** Safety limit on SVG bytes. */
+  maxBytes?: number;
+  /** Safety limit on element count. */
+  maxElements?: number;
 }
 
 export interface CompiledSvgStats {
@@ -23,14 +31,67 @@ export interface CompiledSvgStats {
   textCount: number;
   shapeCount: number;
   imageCount: number;
+  groupCount: number;
   wcagHealedCount: number;
+  openPathCount: number;
   sourceViewBox: { width: number; height: number };
 }
 
 export interface CompiledSvgDocument {
   layers: Layer[];
   detectedBackgroundColor: string;
+  transformsById: Record<string, TransformMetadata>;
+  clipPaths: Record<string, ClipPathDefinition>;
+  clipPathRefsById: Record<string, string>;
+  objectsById: Record<string, CreativeObjectMetadata>;
+  intentGraph: DesignIntentGraph;
+  warnings: string[];
   stats: CompiledSvgStats;
+}
+
+const KNOWN_STUDIO_FONTS = new Set([
+  'inter',
+  'playfair display',
+  'cormorant garamond',
+  'lora',
+  'bebas neue',
+  'oswald',
+  'syne',
+  'space grotesk',
+  'montserrat',
+  'poppins',
+  'dm sans',
+  'roboto',
+  'jetbrains mono',
+]);
+
+function resolveFontFromStack(stack?: string[], primary?: string): string {
+  const candidates = Array.isArray(stack) && stack.length > 0 ? stack : primary ? [primary] : ['Inter'];
+  // 1. Prefer first candidate that matches a known studio Google Font directly or via pattern
+  for (const raw of candidates) {
+    const clean = raw.trim().replace(/^["']|["']$/g, '');
+    if (!clean || /^(sans-serif|serif|monospace|cursive|fantasy|system-ui)$/i.test(clean)) {
+      continue;
+    }
+    const matched = matchBestStudioFont(clean);
+    if (KNOWN_STUDIO_FONTS.has(matched.toLowerCase())) {
+      return matched;
+    }
+  }
+  // 2. Fallback to generic family hint in stack
+  for (const raw of candidates) {
+    const lower = raw.trim().toLowerCase();
+    if (lower === 'serif') {
+      return 'Playfair Display';
+    }
+    if (lower === 'monospace') {
+      return 'JetBrains Mono';
+    }
+    if (lower === 'sans-serif' || lower === 'system-ui') {
+      return 'Inter';
+    }
+  }
+  return matchBestStudioFont(candidates[0]);
 }
 
 function toLayerGradient(fill: GradientFill): Gradient {
@@ -50,10 +111,15 @@ function isHexLike(color: unknown): color is string {
 }
 
 /**
- * Compiles a W3C SVG document (including Nano Banana 3 `svg-layering` output, Recraft vectors,
- * or imported `.svg` artwork) directly into native, editable Kreathief `Artboard.layers`
- * (`ImageLayer`, `ShapeLayer`, and `TextLayer`), scaling coordinates to the target artboard
- * and applying local <1ms WCAG AA contrast healing on live text nodes.
+ * Universal SVG Compiler 2.0:
+ * Compiles any W3C SVG document (Nano Banana 3 `svg-layering`, Qwen3.7/LLM SVG, Recraft vectors,
+ * or uploaded `.svg` artwork) directly into native Kreathief `Artboard.layers`, preserving:
+ *  - Authoritative 2D affine transforms (`Matrix2D` localMatrix + worldMatrix)
+ *  - Nested `<g>` hierarchy (`GroupLayer` + `groupId`, opacity, mix-blend-mode)
+ *  - Explicit `<clipPath>` definitions (`userSpaceOnUse` and `objectBoundingBox`)
+ *  - Explicit SVG `Z/z` path closure metadata for CMYK prepress
+ *  - Font fallback resolution + deterministic <1ms WCAG AA contrast healing
+ *  - Semantic `DesignIntentGraph`
  */
 export function compileSvgToKreathiefLayers(
   svgSource: string,
@@ -66,15 +132,25 @@ export function compileSvgToKreathiefLayers(
     autoHealWcag = true,
     fallbackBackgroundHex = '#0A0A0C',
     extractFullBleedBackground = false,
+    preserveGroups = true,
     modelId = 'nano-banana-3-svg',
+    maxBytes,
+    maxElements,
   } = options;
 
-  const parsed = svgToDesignNodes(svgSource, { clean: cleanPaths, idPrefix: 'nb3svg' });
+  const parsed = svgToDesignNodes(svgSource, {
+    clean: cleanPaths,
+    idPrefix: 'nb3svg',
+    ...(maxBytes !== undefined ? { maxBytes } : {}),
+    ...(maxElements !== undefined ? { maxElements } : {}),
+  });
+
   const srcW = parsed.viewBox.width > 0 ? parsed.viewBox.width : parsed.width || targetWidth;
   const srcH = parsed.viewBox.height > 0 ? parsed.viewBox.height : parsed.height || targetHeight;
   const scaleX = targetWidth / srcW;
   const scaleY = targetHeight / srcH;
   const fontScale = Math.min(scaleX, scaleY);
+  const viewBoxToArtboard: Matrix2D = [scaleX, 0, 0, scaleY, -parsed.viewBox.x * scaleX, -parsed.viewBox.y * scaleY];
 
   let detectedBackgroundColor = fallbackBackgroundHex;
   const solidRectBgs: Array<{ x: number; y: number; width: number; height: number; hex: string }> = [];
@@ -96,11 +172,89 @@ export function compileSvgToKreathiefLayers(
     }
   }
 
-  const layers: Layer[] = [];
+  const transformsById: Record<string, TransformMetadata> = {};
+  const clipPathRefsById: Record<string, string> = {};
+  const objectsById: Record<string, CreativeObjectMetadata> = {};
+
+  // Build GroupLayer shells for non-empty SVG <g> records when preserveGroups is enabled
+  const svgGroupToLayerId = new Map<string, string>();
+  const groupLayerMap = new Map<string, GroupLayer>();
+
+  if (preserveGroups && parsed.groups.length > 0) {
+    const nonEmptyGroupIds = new Set<string>();
+    for (const g of parsed.groups) {
+      if (g.childNodeIds.length > 0 || g.childGroupIds.length > 0) {
+        nonEmptyGroupIds.add(g.id);
+      }
+    }
+    for (const g of parsed.groups) {
+      if (!nonEmptyGroupIds.has(g.id)) {
+        continue;
+      }
+      const layerId = uuidv4();
+      svgGroupToLayerId.set(g.id, layerId);
+      const scaledTransform = buildTransformMetadata(
+        g.transform.localMatrix,
+        multiplyMatrix(viewBoxToArtboard, IDENTITY_MATRIX)
+      );
+      const worldScaled = multiplyMatrix(viewBoxToArtboard, g.transform.worldMatrix);
+      transformsById[layerId] = {
+        ...scaledTransform,
+        localMatrix: g.transform.localMatrix,
+        worldMatrix: worldScaled,
+      };
+      if (g.clipPathRef) {
+        clipPathRefsById[layerId] = g.clipPathRef;
+      }
+      const grpLayer: GroupLayer = {
+        id: layerId,
+        name: g.svgId || `Group ${svgGroupToLayerId.size}`,
+        type: 'group',
+        x: 0,
+        y: 0,
+        width: targetWidth,
+        height: targetHeight,
+        rotation: g.transform.rotationDeg || 0,
+        opacity: g.opacity,
+        locked: false,
+        visible: true,
+        ...(g.blendMode ? { blendMode: g.blendMode } : {}),
+        children: [],
+        aiProvenance: {
+          source: 'generated',
+          modelId,
+        },
+      };
+      groupLayerMap.set(g.id, grpLayer);
+      objectsById[layerId] = {
+        layerId,
+        editability: 'native',
+        ...(g.svgId ? { sourceGroupId: g.svgId } : {}),
+        provenance: { source: 'generated', modelId },
+      };
+    }
+
+    // Link nested GroupLayer parent/child relationships
+    for (const g of parsed.groups) {
+      const grpLayer = groupLayerMap.get(g.id);
+      if (!grpLayer || !g.parentGroupId) {
+        continue;
+      }
+      const parentLayerId = svgGroupToLayerId.get(g.parentGroupId);
+      const parentGrp = groupLayerMap.get(g.parentGroupId);
+      if (parentLayerId && parentGrp) {
+        grpLayer.groupId = parentLayerId;
+        parentGrp.children.push(grpLayer.id);
+      }
+    }
+  }
+
+  const leafLayers: Layer[] = [];
   let textCount = 0;
   let shapeCount = 0;
   let imageCount = 0;
   let wcagHealedCount = 0;
+  let openPathCount = 0;
 
   for (let i = 0; i < parsed.nodes.length; i++) {
     const node = parsed.nodes[i];
@@ -120,10 +274,35 @@ export function compileSvgToKreathiefLayers(
     const width = Math.max(4, Math.round(node.width * scaleX));
     const height = Math.max(4, Math.round(node.height * scaleY));
     const opacity = typeof node.opacity === 'number' && Number.isFinite(node.opacity) ? node.opacity : 1;
+    const rotation = typeof node.rotation === 'number' && Number.isFinite(node.rotation) ? node.rotation : 0;
+    const parentGroupLayerId = node.parentId ? svgGroupToLayerId.get(node.parentId) : undefined;
+    const parentGroupLayer = node.parentId ? groupLayerMap.get(node.parentId) : undefined;
+
+    const rawMeta: TransformMetadata | undefined = node.transformMeta;
+    const layerId = uuidv4();
+    const worldScaled = rawMeta
+      ? multiplyMatrix(viewBoxToArtboard, rawMeta.worldMatrix)
+      : multiplyMatrix(viewBoxToArtboard, IDENTITY_MATRIX);
+    transformsById[layerId] = rawMeta
+      ? { ...rawMeta, worldMatrix: worldScaled }
+      : buildTransformMetadata(IDENTITY_MATRIX, viewBoxToArtboard);
+
+    if (typeof node.clipPathRef === 'string' && node.clipPathRef) {
+      clipPathRefsById[layerId] = node.clipPathRef;
+    }
+
+    const attachGroupLink = (l: Layer) => {
+      if (parentGroupLayerId && parentGroupLayer) {
+        l.groupId = parentGroupLayerId;
+        parentGroupLayer.children.push(l.id);
+      }
+    };
 
     if (node.type === 'image' && node.imageUrl) {
+      const flipX = Boolean(rawMeta && typeof rawMeta.scaleX === 'number' && rawMeta.scaleX < 0);
+      const flipY = Boolean(rawMeta && typeof rawMeta.scaleY === 'number' && rawMeta.scaleY < 0);
       const imgLayer: ImageLayer = {
-        id: uuidv4(),
+        id: layerId,
         name: node.name || `SVG Raster Plate ${imageCount + 1}`,
         type: 'image',
         src: node.imageUrl,
@@ -131,18 +310,26 @@ export function compileSvgToKreathiefLayers(
         y,
         width,
         height,
-        rotation: 0,
+        rotation,
         opacity,
         locked: false,
         visible: true,
-        flipX: false,
-        flipY: false,
+        flipX,
+        flipY,
+        ...(node.blendMode ? { blendMode: node.blendMode } : {}),
         aiProvenance: {
           source: 'generated',
           modelId,
         },
       };
-      layers.push(imgLayer);
+      attachGroupLink(imgLayer);
+      leafLayers.push(imgLayer);
+      objectsById[layerId] = {
+        layerId,
+        editability: 'raster_only',
+        ...(parentGroupLayerId ? { sourceGroupId: parentGroupLayerId } : {}),
+        provenance: { source: 'generated', modelId },
+      };
       imageCount++;
       continue;
     }
@@ -151,7 +338,6 @@ export function compileSvgToKreathiefLayers(
       const rawFill = typeof node.fill === 'string' && node.fill ? node.fill : '#FFFFFF';
       const normalizedFill = isHexLike(rawFill) ? rawFill : '#FFFFFF';
 
-      // Find the topmost underlying solid rect behind this text center for accurate local contrast checking
       const cx = x + width / 2;
       const cy = y + height / 2;
       let localBg = detectedBackgroundColor;
@@ -177,9 +363,13 @@ export function compileSvgToKreathiefLayers(
         node.textAlign === 'center' || node.textAlign === 'right' || node.textAlign === 'justify'
           ? node.textAlign
           : 'left';
+      const fontStack: string[] = Array.isArray(node.fontFallbackStack)
+        ? node.fontFallbackStack
+        : [node.fontFamily || 'Inter'];
+      const resolvedFont = resolveFontFromStack(fontStack, node.fontFamily);
 
       const textLayer: TextLayer = {
-        id: uuidv4(),
+        id: layerId,
         name: node.text.split('\n')[0].slice(0, 28) || `Text ${textCount + 1}`,
         type: 'text',
         text: node.text,
@@ -187,12 +377,13 @@ export function compileSvgToKreathiefLayers(
         y,
         width: Math.max(width, fontSize * 2),
         height: Math.max(height, Math.round(fontSize * 1.25)),
-        rotation: 0,
+        rotation,
         opacity,
         locked: false,
         visible: true,
+        ...(node.blendMode ? { blendMode: node.blendMode } : {}),
         fontSize,
-        fontFamily: matchBestStudioFont(node.fontFamily),
+        fontFamily: resolvedFont,
         fontWeight: String(node.fontWeight || '600'),
         fontStyle: node.fontStyle === 'italic' ? 'italic' : 'normal',
         textDecoration: 'none',
@@ -206,7 +397,15 @@ export function compileSvgToKreathiefLayers(
           modelId,
         },
       };
-      layers.push(textLayer);
+      attachGroupLink(textLayer);
+      leafLayers.push(textLayer);
+      objectsById[layerId] = {
+        layerId,
+        editability: 'native',
+        ...(parentGroupLayerId ? { sourceGroupId: parentGroupLayerId } : {}),
+        fontFallbackStack: fontStack,
+        provenance: { source: 'generated', modelId },
+      };
       textCount++;
       continue;
     }
@@ -223,18 +422,28 @@ export function compileSvgToKreathiefLayers(
           : '#7C3AED';
 
     const shapeType = node.type === 'rect' ? 'rectangle' : node.type === 'ellipse' ? 'circle' : 'path';
+    const flipX = Boolean(rawMeta && typeof rawMeta.scaleX === 'number' && rawMeta.scaleX < 0);
+    const flipY = Boolean(rawMeta && typeof rawMeta.scaleY === 'number' && rawMeta.scaleY < 0);
+    const isClosedPath = shapeType === 'path' ? Boolean(node.isClosedPath) : true;
+    if (shapeType === 'path' && !isClosedPath) {
+      openPathCount++;
+    }
+
     const shapeLayer: ShapeLayer = {
-      id: uuidv4(),
+      id: layerId,
       name: node.name || `Vector ${shapeType} ${shapeCount + 1}`,
       type: shapeType,
       x,
       y,
       width,
       height,
-      rotation: 0,
+      rotation,
       opacity,
       locked: false,
       visible: true,
+      ...(node.blendMode ? { blendMode: node.blendMode } : {}),
+      ...(flipX ? { flipX: true } : {}),
+      ...(flipY ? { flipY: true } : {}),
       color: solidColor,
       cornerRadius: node.cornerRadius ? Math.round(node.cornerRadius * fontScale) : 0,
       ...(isGrad ? { gradient: toLayerGradient(node.fill as GradientFill) } : {}),
@@ -258,19 +467,91 @@ export function compileSvgToKreathiefLayers(
         modelId,
       },
     };
-    layers.push(shapeLayer);
+    attachGroupLink(shapeLayer);
+    leafLayers.push(shapeLayer);
+    objectsById[layerId] = {
+      layerId,
+      editability: 'native',
+      ...(parentGroupLayerId ? { sourceGroupId: parentGroupLayerId } : {}),
+      prepress: { isClosedPath },
+      provenance: { source: 'generated', modelId },
+    };
     shapeCount++;
   }
+
+  // Compute tight bounding boxes for populated GroupLayers and prune empty shells
+  const populatedGroups: GroupLayer[] = [];
+  const layerById = new Map<string, Layer>();
+  for (const l of leafLayers) {
+    layerById.set(l.id, l);
+  }
+  const allGroupsOrdered = Array.from(groupLayerMap.values());
+  for (const g of allGroupsOrdered) {
+    layerById.set(g.id, g);
+  }
+  // Bottom-up bbox aggregation
+  for (let idx = allGroupsOrdered.length - 1; idx >= 0; idx--) {
+    const grp = allGroupsOrdered[idx];
+    const validChildren = grp.children.filter((cid) => layerById.has(cid));
+    grp.children = validChildren;
+    if (validChildren.length === 0) {
+      layerById.delete(grp.id);
+      delete transformsById[grp.id];
+      delete objectsById[grp.id];
+      continue;
+    }
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const cid of validChildren) {
+      const c = layerById.get(cid);
+      if (!c) {
+        continue;
+      }
+      if (c.x < minX) {
+        minX = c.x;
+      }
+      if (c.y < minY) {
+        minY = c.y;
+      }
+      if (c.x + c.width > maxX) {
+        maxX = c.x + c.width;
+      }
+      if (c.y + c.height > maxY) {
+        maxY = c.y + c.height;
+      }
+    }
+    if (Number.isFinite(minX)) {
+      grp.x = Math.round(minX);
+      grp.y = Math.round(minY);
+      grp.width = Math.max(4, Math.round(maxX - minX));
+      grp.height = Math.max(4, Math.round(maxY - minY));
+    }
+    populatedGroups.push(grp);
+  }
+  populatedGroups.reverse();
+
+  const layers: Layer[] = [...populatedGroups, ...leafLayers];
+  const intentGraph = buildDesignIntentGraph(layers, { width: targetWidth, height: targetHeight });
 
   return {
     layers,
     detectedBackgroundColor,
+    transformsById,
+    clipPaths: parsed.clipPaths,
+    clipPathRefsById,
+    objectsById,
+    intentGraph,
+    warnings: parsed.warnings,
     stats: {
       totalLayers: layers.length,
       textCount,
       shapeCount,
       imageCount,
+      groupCount: populatedGroups.length,
       wcagHealedCount,
+      openPathCount,
       sourceViewBox: { width: srcW, height: srcH },
     },
   };
