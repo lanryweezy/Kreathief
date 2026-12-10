@@ -96,7 +96,9 @@ export default async function handler(req: any, res: any) {
     return res.status(500).json({ error: 'FAL API key not configured on server' });
   }
 
-  // Async Queue API for long-running video generation jobs (Kling, Luma, MiniMax, Wan)
+  // Async Queue API for long-running jobs: video (Kling, Luma, MiniMax, Wan) and slow image
+  // decomposition (Nano Banana 3 layer split ~100-130s, SVG layering ~55s) that would exceed the
+  // 58s synchronous proxy timeout below.
   const allowedQueueModels = [
     'fal-ai/kling-video/v3/pro',
     'fal-ai/kling-video/v2/master/text-to-video',
@@ -104,6 +106,8 @@ export default async function handler(req: any, res: any) {
     'fal-ai/luma-dream-machine',
     'fal-ai/minimax/video-01',
     'fal-ai/wan-t2v',
+    'google/nano-banana-3/layer-decomposition',
+    'google/nano-banana-3/svg-layering',
   ];
 
   if (mode === 'queue_submit' || mode === 'queue_status' || mode === 'queue_result') {
@@ -112,7 +116,9 @@ export default async function handler(req: any, res: any) {
     }
 
     if (mode === 'queue_submit') {
-      const queueCreditCost = 5;
+      // Same tiered table used for refunds on failure, so charge and refund always match
+      // (video = 5, NB3 layer split / SVG layering = 3).
+      const queueCreditCost = getFalCreditCost(queueModel);
       const creditCheck = await checkAndDeductCredits(authUser?.id, queueCreditCost);
       if (!creditCheck.allowed) {
         applyHeaders(res, {
@@ -121,18 +127,23 @@ export default async function handler(req: any, res: any) {
           ...noStoreHeaders(),
         });
         return res.status(402).json({
-          error: 'Insufficient AI credits for video generation (5 credits required).',
+          error: `Insufficient AI credits (${queueCreditCost} credits required).`,
           remaining: creditCheck.remaining ?? 0,
         });
       }
 
       const safeQueueBody: Record<string, unknown> = {};
       if (body && typeof body === 'object') {
-        for (const key of ['prompt', 'negative_prompt', 'aspect_ratio', 'duration', 'image_url']) {
+        for (const key of ['prompt', 'negative_prompt', 'aspect_ratio', 'duration', 'image_url', 'num_layers']) {
           if (key in body) {
             if (key === 'image_url' && !isSafeMediaInput(body[key])) {
               await refundCredits(authUser?.id, queueCreditCost, 'fal_invalid_media_url');
               return res.status(400).json({ error: 'Invalid or blocked image_url' });
+            }
+            if (key === 'num_layers') {
+              const n = Number(body[key]);
+              safeQueueBody[key] = Number.isFinite(n) ? Math.min(Math.max(1, Math.floor(n)), 8) : 4;
+              continue;
             }
             safeQueueBody[key] = body[key];
           }

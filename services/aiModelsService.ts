@@ -454,6 +454,69 @@ export const aiModelsService = {
   },
 
   /**
+   * Generic async Fal queue runner for jobs that exceed the 58s synchronous proxy limit.
+   * Submits via /api/fal (mode='queue_submit'), polls status, and returns the raw result payload.
+   */
+  async runFalQueueJob(
+    queueModel: string,
+    body: Record<string, unknown>,
+    options: { onStatus?: (status: string) => void; maxWaitMs?: number; pollMs?: number } = {}
+  ): Promise<any> {
+    const { onStatus, maxWaitMs = 240_000, pollMs = 3000 } = options;
+    const submitRes = await authFetch('/api/fal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'queue_submit', queueModel, body }),
+    });
+    if (!submitRes.ok) {
+      const detail = await submitRes.text().catch(() => '');
+      throw new Error(`Job submission failed (${submitRes.status}): ${detail.slice(0, 200)}`);
+    }
+    const submitData: any = await submitRes.json();
+    const requestId: string | undefined = submitData?.request_id;
+    const jobOwnerToken: string | undefined =
+      typeof submitData?.jobOwnerToken === 'string' ? submitData.jobOwnerToken : undefined;
+    if (!requestId) {
+      // Some endpoints answer synchronously; treat the submit payload as the result.
+      return submitData;
+    }
+
+    onStatus?.('Queued...');
+    const deadline = Date.now() + maxWaitMs;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, pollMs));
+      const statusRes = await authFetch('/api/fal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'queue_status', queueModel, requestId, jobOwnerToken }),
+      });
+      if (!statusRes.ok) {
+        continue;
+      }
+      const statusData: any = await statusRes.json().catch(() => ({}));
+      const status = String(statusData?.status || 'IN_PROGRESS').toUpperCase();
+      if (status === 'IN_QUEUE') {
+        onStatus?.('Waiting in queue...');
+      } else if (status === 'IN_PROGRESS') {
+        onStatus?.('Processing...');
+      } else if (status === 'COMPLETED') {
+        const resultRes = await authFetch('/api/fal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'queue_result', queueModel, requestId, jobOwnerToken }),
+        });
+        if (!resultRes.ok) {
+          throw new Error(`Failed to retrieve completed job (${resultRes.status})`);
+        }
+        return resultRes.json();
+      } else if (status === 'FAILED' || status === 'CANCELED' || status === 'CANCELLED' || status === 'ERROR') {
+        throw new Error(`Job ${status.toLowerCase()}`);
+      }
+    }
+    throw new Error('Timed out waiting for the job to finish');
+  },
+
+  /**
    * Qwen-Image-Layered (`https://fal.run/fal-ai/qwen-image-layered`):
    * Decomposes a flat raster image into `numLayers` (3-8) standalone RGBA transparent layers
    * with occluded backgrounds automatically inpainted.
@@ -488,14 +551,11 @@ export const aiModelsService = {
    */
   async decomposeImageIntoLayersWithNB3(imageUrl: string, numLayers: number = 4): Promise<string[]> {
     const clampedLayers = Math.max(3, Math.min(6, Math.round(numLayers)));
-    const data: any = await callFalAPI(
-      'https://fal.run/google/nano-banana-3/layer-decomposition',
-      {
-        image_url: imageUrl,
-        num_layers: clampedLayers,
-      },
-      'Nano Banana 3 layer decomposition failed'
-    );
+    // Measured at 98-131s per image, so it must go through the async queue (sync proxy caps at 58s).
+    const data: any = await aiModelsService.runFalQueueJob('google/nano-banana-3/layer-decomposition', {
+      image_url: imageUrl,
+      num_layers: clampedLayers,
+    });
 
     const rawList: any[] = Array.isArray(data?.layers)
       ? data.layers
@@ -523,11 +583,8 @@ export const aiModelsService = {
           ? prompt.trim()
           : 'Convert this design into clean editable SVG layers: keep every piece of typography as live <text> elements with exact hex fills, and separate background, hero subject and graphic elements into named <g> groups.',
     };
-    const data: any = await callFalAPI(
-      'https://fal.run/google/nano-banana-3/svg-layering',
-      payload,
-      'Nano Banana 3 SVG layering failed'
-    );
+    // Measured at 52-55s per image: too close to the 58s sync proxy limit, so use the async queue.
+    const data: any = await aiModelsService.runFalQueueJob('google/nano-banana-3/svg-layering', payload);
 
     if (typeof data?.svg === 'string' && data.svg.includes('<svg')) {
       return data.svg;
