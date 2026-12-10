@@ -470,4 +470,122 @@ Getting a good-looking image is step one. Shipping a real campaign means deliver
 Ready to test Nano Banana 3 inside a real layered studio? Open the **Kreathief Editor**, pick **Nano Banana 3** as your edit or layer-splitter engine, and ship your next campaign with editable layers from start to finish.
     `,
   },
+  {
+    id: 'vector-vs-raster-graphics-guide',
+    slug: 'vector-vs-raster-graphics-guide',
+    title: 'Vector vs. Raster Graphics: Best File Formats for Logos, Web, and Print',
+    excerpt:
+      'Learn the exact difference between vector and raster graphics, the best file formats for vector artwork (SVG, PDF, EPS), and when to use each in your workflow.',
+    author: 'Sulaiman Adebayo',
+    date: 'December 10, 2026',
+    image: '/images/blog_vector_vs_raster.jpg',
+    category: 'Design Craft',
+    readTime: '8 min read',
+    tags: ['Vector Graphics', 'Raster', 'SVG', 'File Formats', 'Print Design'],
+    content: `
+# Vector vs. Raster Graphics: Best File Formats for Logos, Web, and Print
+
+Choosing the wrong file format is the fastest way to ruin a great design. Send a low-resolution JPEG logo to a signage printer and your brand name blurs into jagged squares. Export a photographic product shoot as an SVG and your file size explodes while losing subtle lighting gradients.
+
+Understanding **vector vs. raster graphics** — and knowing the best file formats for vector artwork — lets you ship crisp logos, fast web assets, and press-ready packaging every single time.
+
+![Vector vs. Raster Graphics Comparison](/images/blog_vector_vs_raster.jpg)
+
+---
+
+## 1. Vector vs. Raster: The Core Difference
+
+| Dimension | Vector Graphics | Raster Graphics |
+|---|---|---|
+| **How it is stored** | Mathematical paths, bezier curves, and coordinates | A fixed grid of colored pixels (bitmap) |
+| **Scaling** | Infinite (business card to 10-meter billboard with zero blur) | Fixed resolution (pixelates if enlarged past 100%) |
+| **Best for** | Logos, icons, typography, illustrations, packaging dielines | Photography, 3D renders, painted textures, photorealistic AI art |
+| **Typical formats** | \`SVG\`, \`PDF\` (vector), \`EPS\`, \`AI\` | \`PNG\`, \`JPG\`, \`WebP\`, \`PSD\`, \`TIFF\` |
+
+---
+
+## 2. Best File Formats for Vector Artwork
+
+Not every vector format serves the same job:
+
+- **SVG (Scalable Vector Graphics):** The gold standard for websites, product UI, and modern design studios. SVGs stay razor-sharp on Retina screens, support transparent backgrounds, and keep individual paths and \`<text>\` nodes editable in the [Kreathief Vector Editor](/editor).
+- **Vector PDF (PDF/X):** The universal handoff format for commercial printers. Keep logos and headlines as live vector paths inside a [300 DPI CMYK Print PDF](/tools/cmyk-print-pdf) so text prints razor-sharp even on small labels.
+- **EPS / AI:** Legacy print and Adobe Illustrator exchange formats, still requested by some older embroidery and signage vendors.
+
+---
+
+## 3. Best Raster Formats (and When Resolution Matters)
+
+- **PNG (Transparent Alpha):** Use for product cutouts, social graphics with crisp text, and overlays.
+- **WebP / AVIF:** Use on websites and landing pages for 30–60% smaller file sizes at identical visual quality.
+- **JPG:** Best for photographic hero banners where transparency is not needed.
+- **PSD:** Use when handing off multi-layer compositions to Photoshop teams.
+
+---
+
+## 4. How to Convert Flat Raster Images Into Editable Vector Layers
+
+Need to rescue a flat PNG logo or turn an AI concept into scalable artwork?
+
+1. **Trace & Simplify:** Open the [Kreathief Editor](/editor), drop in your raster logo, and run **Vectorize** to extract clean bezier curves with simplified anchor counts (avoiding bloated, uneditable paths).
+2. **Explode Into Editable Layers:** For complex posters with photography plus typography, use **Explode Layers** (**Qwen**, **NB3 RGBA**, or **NB3 SVG**) to separate the photographic raster plate from live editable text and crisp vector shapes.
+3. **Export Cleanly:** Ship **SVG** for web and brand kits, **PNG** for social feeds, or **300 DPI CMYK PDF** with bleed and crop marks for press.
+
+Ready to work with real editable vectors and layered compositions in one place? Launch the [Kreathief Editor](/editor) and export SVG, PNG, PSD, or print-ready PDF with zero watermarks.
+    `,
+  },
+  {
+    id: 'how-to-create-realistic-product-mockups',
+    slug: 'how-to-create-realistic-product-mockups',
+    title: 'How to Create Realistic 3D Product Mockups (5 Lighting & Perspective Rules)',
+    excerpt:
+      'Stop shipping flat, pasted-on product mockups. Master 5 lighting, shadow, and perspective rules—plus when to use 3D mockups vs. traditional product photography.',
+    author: 'Sulaiman Adebayo',
+    date: 'December 10, 2026',
+    image: '/images/blog_realistic_product_mockups.jpg',
+    category: 'E-Commerce',
+    readTime: '8 min read',
+    tags: ['3D Mockups', 'Product Photography', 'E-Commerce', 'Branding', 'Lighting'],
+    content: `
+# How to Create Realistic 3D Product Mockups (5 Lighting & Perspective Rules)
+
+Shoppers decide whether a brand is trustworthy in less than half a second. When a skincare bottle, coffee bag, or apparel drop looks like a flat label pasted onto a stock photo, conversion rates tank.
+
+Whether you run a Shopify store, an Etsy shop, or a brand launch campaign, mastering **realistic 3D product mockups** lets you test packaging, stage studio scenes, and ship high-converting listing visuals without booking a $5,000 photoshoot.
+
+![Realistic 3D Product Mockup Lighting](/images/blog_realistic_product_mockups.jpg)
+
+---
+
+## 1. 3D Mockups vs. Product Photography: Which Should You Use?
+
+| Scenario | Best Choice | Why |
+|---|---|---|
+| **Pre-production packaging & Kickstarter drops** | **3D Product Mockups** | Test 5 label variants and colorways before paying for physical print runs |
+| **Rapid A/B ad testing & seasonal campaigns** | **3D Product Mockups** | Swap backdrops, lighting moods, and formats in minutes inside the [Kreathief Mockup Studio](/tools/mockup-generator) |
+| **Ingredient textures & tactile close-ups** | **Real Photo + Packaging Lock** | Upload your real bottle photo, lock its label pixels, and generate studio lighting around it |
+
+---
+
+## 2. Five Rules That Make Product Mockups Look Photorealistic
+
+1. **Match Perspective & Surface Curvature:** Flat labels on curved bottles scream "fake." Artwork must wrap along the cylinder or fold crease so typography foreshortens naturally at the edges.
+2. **Ground Every Object With a Contact Shadow:** Real products cast two shadows—a tight, dark **contact shadow** right where the base meets the surface, and a softer **cast shadow** following the key light direction.
+3. **Preserve Surface Specular Highlights:** Glossy glass, foil stamps, and matte paper absorb light differently. Blending specular highlights *over* your label keeps ink integrated with the material rather than floating on top.
+4. **Pull Your UI Palette From the Scene:** Sample your background tint, badge color, and CTA accent directly from the product's reflections so the entire ad feels shot on one set.
+5. **Lock Label Typography & Proportions:** Never let an AI generator distort your brand wordmark or ingredients list. Keep your real packaging locked while adjusting the surrounding studio environment.
+
+---
+
+## 3. Build Studio-Grade Mockups in Kreathief
+
+Inside Kreathief's [3D Mockup Generator](/tools/mockup-generator) and [Studio Editor](/editor):
+
+- **Stage Your Packaging:** Drop your label or design onto realistic apparel, bottles, boxes, devices, and print scenes with perspective mapping and surface displacement.
+- **Turntable Motion & Reels:** Export a seamless 5-second looping 3D orbital showcase video directly for Instagram Reels and TikTok product launches.
+- **Print-Ready Packaging Handoff:** Once your mockup is approved, export the underlying flat label artwork at **300 DPI** with [CMYK soft-proofing and bleed](/tools/cmyk-print-pdf).
+
+Open the [Kreathief Mockup Generator](/tools/mockup-generator) to stage your next product drop in minutes.
+    `,
+  },
 ];

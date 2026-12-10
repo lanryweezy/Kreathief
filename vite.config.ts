@@ -5,171 +5,203 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { seoPrerenderPlugin } from './seo/prerenderPlugin';
 
-const apiProxyPlugin = (env: Record<string, string>) => ({
-  name: 'api-proxy-plugin',
-  configureServer(server: any) {
-    server.middlewares.use(async (req: any, res: any, next: any) => {
-      if (req.url?.startsWith('/api/openrouter') && req.method === 'POST') {
-        let body = '';
-        req.on('data', (chunk: any) => (body += chunk));
-        req.on('end', async () => {
-          const hasRealOpenRouter =
-            Boolean(env.OPENROUTER_API_KEY) && !String(env.OPENROUTER_API_KEY).includes('SENSITIVE');
-          const hasRealGemini = Boolean(env.GEMINI_API_KEY) && !String(env.GEMINI_API_KEY).includes('SENSITIVE');
+const createApiProxyMiddleware =
+  (env: Record<string, string>, server?: any) => async (req: any, res: any, next: any) => {
+    if (req.url?.startsWith('/api/openrouter') && req.method === 'POST') {
+      let body = '';
+      req.on('data', (chunk: any) => (body += chunk));
+      req.on('end', async () => {
+        const hasRealOpenRouter =
+          Boolean(env.OPENROUTER_API_KEY) && !String(env.OPENROUTER_API_KEY).includes('SENSITIVE');
+        const hasRealGemini = Boolean(env.GEMINI_API_KEY) && !String(env.GEMINI_API_KEY).includes('SENSITIVE');
 
-          if (!hasRealOpenRouter && !hasRealGemini) {
-            res.setHeader('Content-Type', 'application/json');
-            res.statusCode = 401;
-            res.end(JSON.stringify({ error: 'Neither OPENROUTER_API_KEY nor GEMINI_API_KEY is configured' }));
-            return;
-          }
-          try {
-            if (hasRealOpenRouter) {
-              const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
-                  'HTTP-Referer': env.VITE_FRONTEND_URL || 'http://localhost:5173',
-                  'X-Title': 'Kreathief',
-                },
-                body: body,
-              });
-              const data = await response.text();
-              res.setHeader('Content-Type', 'application/json');
-              res.statusCode = response.status;
-              res.end(data);
-              return;
-            }
-
-            // Local dev fallback: route OpenAI-compatible chat completions directly to Gemini when OPENROUTER_API_KEY is a Vercel [SENSITIVE] placeholder
-            const parsed = JSON.parse(body || '{}');
-            const geminiBody = {
-              ...parsed,
-              model: 'gemini-2.5-flash',
-            };
-            const response = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
+        if (!hasRealOpenRouter && !hasRealGemini) {
+          res.setHeader('Content-Type', 'application/json');
+          res.statusCode = 401;
+          res.end(JSON.stringify({ error: 'Neither OPENROUTER_API_KEY nor GEMINI_API_KEY is configured' }));
+          return;
+        }
+        try {
+          if (hasRealOpenRouter) {
+            const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
-                Authorization: `Bearer ${env.GEMINI_API_KEY}`,
+                Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+                'HTTP-Referer': env.VITE_FRONTEND_URL || 'http://localhost:5173',
+                'X-Title': 'Kreathief',
               },
-              body: JSON.stringify(geminiBody),
+              body: body,
             });
             const data = await response.text();
-            if (response.status === 400 && /API_KEY_INVALID|valid API key/i.test(data)) {
-              res.setHeader('Content-Type', 'application/json');
-              res.statusCode = 401;
-              res.end(
-                JSON.stringify({
-                  error:
-                    'Local dev AI key in .env.local is invalid or redacted ([SENSITIVE]). Add a valid OPENROUTER_API_KEY (or GEMINI_API_KEY) to .env.local and restart pnpm run dev, or test live on https://kreathief.com.',
-                })
-              );
-              return;
-            }
             res.setHeader('Content-Type', 'application/json');
             res.statusCode = response.status;
             res.end(data);
-          } catch (e: any) {
-            res.statusCode = 500;
-            res.end(JSON.stringify({ error: e.message }));
-          }
-        });
-        return;
-      }
-
-      if (req.url?.startsWith('/api/fal') && req.method === 'POST') {
-        let body = '';
-        req.on('data', (chunk: any) => (body += chunk));
-        req.on('end', async () => {
-          if (!env.FAL_KEY) {
-            res.setHeader('Content-Type', 'application/json');
-            res.statusCode = 401;
-            res.end(JSON.stringify({ error: 'Fal.ai API key not configured' }));
             return;
           }
-          try {
-            const parsed = JSON.parse(body);
-            const { endpoint, body: falBody } = parsed;
-            if (typeof endpoint !== 'string' || !endpoint) {
+
+          // Local dev fallback: route OpenAI-compatible chat completions directly to Gemini when OPENROUTER_API_KEY is a Vercel [SENSITIVE] placeholder
+          const parsed = JSON.parse(body || '{}');
+          const geminiBody = {
+            ...parsed,
+            model: 'gemini-2.5-flash',
+          };
+          const response = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${env.GEMINI_API_KEY}`,
+            },
+            body: JSON.stringify(geminiBody),
+          });
+          const data = await response.text();
+          if (response.status === 400 && /API_KEY_INVALID|valid API key/i.test(data)) {
+            res.setHeader('Content-Type', 'application/json');
+            res.statusCode = 401;
+            res.end(
+              JSON.stringify({
+                error:
+                  'Local dev AI key in .env.local is invalid or redacted ([SENSITIVE]). Add a valid OPENROUTER_API_KEY (or GEMINI_API_KEY) to .env.local and restart pnpm run dev, or test live on https://kreathief.com.',
+              })
+            );
+            return;
+          }
+          res.setHeader('Content-Type', 'application/json');
+          res.statusCode = response.status;
+          res.end(data);
+        } catch (e: any) {
+          res.statusCode = 500;
+          res.end(JSON.stringify({ error: e.message }));
+        }
+      });
+      return;
+    }
+
+    if (req.url?.startsWith('/api/fal') && req.method === 'POST') {
+      let body = '';
+      req.on('data', (chunk: any) => (body += chunk));
+      req.on('end', async () => {
+        if (!env.FAL_KEY) {
+          res.setHeader('Content-Type', 'application/json');
+          res.statusCode = 401;
+          res.end(JSON.stringify({ error: 'Fal.ai API key not configured' }));
+          return;
+        }
+        try {
+          const parsed = JSON.parse(body);
+          const { endpoint, body: falBody, mode, queueModel, requestId } = parsed;
+          if (mode === 'queue_submit' || mode === 'queue_status' || mode === 'queue_result') {
+            if (typeof queueModel !== 'string' || !queueModel) {
               res.statusCode = 400;
-              res.end(JSON.stringify({ error: 'Invalid endpoint' }));
+              res.end(JSON.stringify({ error: 'Invalid queueModel' }));
               return;
             }
-            const targetUrl = endpoint.startsWith('http') ? endpoint : `https://fal.run/${endpoint}`;
-            if (!targetUrl.startsWith('https://fal.run/') && !targetUrl.startsWith('https://queue.fal.run/')) {
-              res.statusCode = 403;
-              res.end(JSON.stringify({ error: 'Endpoint host not allowed' }));
-              return;
-            }
-            const response = await fetch(targetUrl, {
-              method: 'POST',
+            const queueUrl =
+              mode === 'queue_submit'
+                ? `https://queue.fal.run/${queueModel}`
+                : mode === 'queue_status'
+                  ? `https://queue.fal.run/${queueModel}/requests/${requestId}/status`
+                  : `https://queue.fal.run/${queueModel}/requests/${requestId}`;
+            const response = await fetch(queueUrl, {
+              method: mode === 'queue_submit' ? 'POST' : 'GET',
               headers: {
                 'Content-Type': 'application/json',
                 Authorization: `Key ${env.FAL_KEY}`,
               },
-              body: JSON.stringify(falBody),
+              ...(mode === 'queue_submit' ? { body: JSON.stringify(falBody || {}) } : {}),
             });
             const data = await response.text();
             res.setHeader('Content-Type', 'application/json');
             res.statusCode = response.status;
             res.end(data);
-          } catch (e: any) {
-            res.statusCode = 500;
-            res.end(JSON.stringify({ error: e.message }));
-          }
-        });
-        return;
-      }
-      if (req.url?.startsWith('/api/')) {
-        const url = new URL(req.url, 'http://localhost:5173');
-        const endpoint = url.pathname.replace('/api/', '').split('?')[0];
-        if (!/^[a-zA-Z0-9_-]+$/.test(endpoint)) {
-          res.statusCode = 400;
-          res.end(JSON.stringify({ error: 'Invalid API endpoint' }));
-          return;
-        }
-        try {
-          const directFile = path.resolve(process.cwd(), 'api', `${endpoint}.ts`);
-          const routeFile = fs.existsSync(directFile) ? `/api/${endpoint}.ts` : `/api/_routes/${endpoint}.ts`;
-          const mod = await server.ssrLoadModule(routeFile);
-          if (mod && mod.default) {
-            let bodyStr = '';
-            if (req.method !== 'GET' && req.method !== 'HEAD') {
-              for await (const chunk of req) {
-                bodyStr += chunk;
-              }
-            }
-
-            // Mock VITE_FRONTEND_URL for edge functions if not set
-            process.env.VITE_FRONTEND_URL = env.VITE_FRONTEND_URL || 'http://localhost:5173';
-            // Inject env variables to process.env since they use it
-            Object.assign(process.env, env);
-
-            const webReq = new Request(url, {
-              method: req.method,
-              headers: req.headers as any,
-              body: bodyStr ? bodyStr : undefined,
-            });
-
-            const webRes: Response = await mod.default(webReq);
-
-            res.statusCode = webRes.status;
-            webRes.headers.forEach((value, key) => {
-              res.setHeader(key, value);
-            });
-            const arrayBuffer = await webRes.arrayBuffer();
-            res.end(Buffer.from(arrayBuffer));
             return;
           }
-        } catch (err: any) {
-          console.error(`API proxy error for ${endpoint}:`, err.message);
+          if (typeof endpoint !== 'string' || !endpoint) {
+            res.statusCode = 400;
+            res.end(JSON.stringify({ error: 'Invalid endpoint' }));
+            return;
+          }
+          const targetUrl = endpoint.startsWith('http') ? endpoint : `https://fal.run/${endpoint}`;
+          if (!targetUrl.startsWith('https://fal.run/') && !targetUrl.startsWith('https://queue.fal.run/')) {
+            res.statusCode = 403;
+            res.end(JSON.stringify({ error: 'Endpoint host not allowed' }));
+            return;
+          }
+          const response = await fetch(targetUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Key ${env.FAL_KEY}`,
+            },
+            body: JSON.stringify(falBody),
+          });
+          const data = await response.text();
+          res.setHeader('Content-Type', 'application/json');
+          res.statusCode = response.status;
+          res.end(data);
+        } catch (e: any) {
+          res.statusCode = 500;
+          res.end(JSON.stringify({ error: e.message }));
         }
+      });
+      return;
+    }
+    if (req.url?.startsWith('/api/') && server?.ssrLoadModule) {
+      const url = new URL(req.url, 'http://localhost:5173');
+      const endpoint = url.pathname.replace('/api/', '').split('?')[0];
+      if (!/^[a-zA-Z0-9_-]+$/.test(endpoint)) {
+        res.statusCode = 400;
+        res.end(JSON.stringify({ error: 'Invalid API endpoint' }));
+        return;
       }
+      try {
+        const directFile = path.resolve(process.cwd(), 'api', `${endpoint}.ts`);
+        const routeFile = fs.existsSync(directFile) ? `/api/${endpoint}.ts` : `/api/_routes/${endpoint}.ts`;
+        const mod = await server.ssrLoadModule(routeFile);
+        if (mod && mod.default) {
+          let bodyStr = '';
+          if (req.method !== 'GET' && req.method !== 'HEAD') {
+            for await (const chunk of req) {
+              bodyStr += chunk;
+            }
+          }
 
-      next();
-    });
+          // Mock VITE_FRONTEND_URL for edge functions if not set
+          process.env.VITE_FRONTEND_URL = env.VITE_FRONTEND_URL || 'http://localhost:5173';
+          // Inject env variables to process.env since they use it
+          Object.assign(process.env, env);
+
+          const webReq = new Request(url, {
+            method: req.method,
+            headers: req.headers as any,
+            body: bodyStr ? bodyStr : undefined,
+          });
+
+          const webRes: Response = await mod.default(webReq);
+
+          res.statusCode = webRes.status;
+          webRes.headers.forEach((value, key) => {
+            res.setHeader(key, value);
+          });
+          const arrayBuffer = await webRes.arrayBuffer();
+          res.end(Buffer.from(arrayBuffer));
+          return;
+        }
+      } catch (err: any) {
+        console.error(`API proxy error for ${endpoint}:`, err.message);
+      }
+    }
+
+    next();
+  };
+
+const apiProxyPlugin = (env: Record<string, string>) => ({
+  name: 'api-proxy-plugin',
+  configureServer(server: any) {
+    server.middlewares.use(createApiProxyMiddleware(env, server));
+  },
+  configurePreviewServer(server: any) {
+    server.middlewares.use(createApiProxyMiddleware(env));
   },
 });
 
