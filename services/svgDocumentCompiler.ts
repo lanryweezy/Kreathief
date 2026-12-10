@@ -531,8 +531,29 @@ export function compileSvgToKreathiefLayers(
     populatedGroups.push(grp);
   }
   populatedGroups.reverse();
+  const populatedGroupById = new Map(populatedGroups.map((g) => [g.id, g]));
+  const emittedGroupIds = new Set<string>();
+  const layers: Layer[] = [];
 
-  const layers: Layer[] = [...populatedGroups, ...leafLayers];
+  const ensureGroupAncestorsEmitted = (groupId?: string) => {
+    if (!groupId || emittedGroupIds.has(groupId)) {
+      return;
+    }
+    const grp = populatedGroupById.get(groupId);
+    if (!grp) {
+      return;
+    }
+    if (grp.groupId) {
+      ensureGroupAncestorsEmitted(grp.groupId);
+    }
+    emittedGroupIds.add(grp.id);
+    layers.push(grp);
+  };
+
+  for (const leaf of leafLayers) {
+    ensureGroupAncestorsEmitted(leaf.groupId);
+    layers.push(leaf);
+  }
   const intentGraph = buildDesignIntentGraph(layers, { width: targetWidth, height: targetHeight });
 
   return {

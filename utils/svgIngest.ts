@@ -125,6 +125,29 @@ export function transformBBox(
   return { x: minX, y: minY, width: Math.max(0, maxX - minX), height: Math.max(0, maxY - minY) };
 }
 
+export function placeBoxInWorld(
+  wm: Matrix2D,
+  transform: TransformMetadata,
+  lx: number,
+  ly: number,
+  lw: number,
+  lh: number
+): { x: number; y: number; width: number; height: number } {
+  const rot = Math.abs(transform.rotationDeg || 0);
+  if (rot < 1e-4) {
+    return transformBBox(wm, lx, ly, lw, lh);
+  }
+  const center = transformPoint(wm, lx + lw / 2, ly + lh / 2);
+  const w = lw * Math.abs(transform.scaleX ?? 1);
+  const h = lh * Math.abs(transform.scaleY ?? 1);
+  return {
+    x: center.x - w / 2,
+    y: center.y - h / 2,
+    width: Math.max(0, w),
+    height: Math.max(0, h),
+  };
+}
+
 /**
  * Parse a chained SVG transform attribute (`translate(...) rotate(...) scale(...) skewX(...) matrix(...)`)
  * into a single composed Matrix2D following SVG left-to-right multiplication order.
@@ -1151,7 +1174,7 @@ export function svgToDesignNodes(svg: string, options: SvgIngestOptions = {}): I
       if (w <= 0 || h <= 0) {
         continue;
       }
-      const worldBb = transformBBox(wm, x, y, w, h);
+      const worldBb = placeBoxInWorld(wm, transform, x, y, w, h);
       base.type = 'rect';
       base.x = worldBb.x;
       base.y = worldBb.y;
@@ -1169,7 +1192,7 @@ export function svgToDesignNodes(svg: string, options: SvgIngestOptions = {}): I
       if (rx <= 0 || ry <= 0) {
         continue;
       }
-      const worldBb = transformBBox(wm, cx - rx, cy - ry, rx * 2, ry * 2);
+      const worldBb = placeBoxInWorld(wm, transform, cx - rx, cy - ry, rx * 2, ry * 2);
       base.type = 'ellipse';
       base.x = worldBb.x;
       base.y = worldBb.y;
@@ -1218,7 +1241,7 @@ export function svgToDesignNodes(svg: string, options: SvgIngestOptions = {}): I
       if (w <= 0 || h <= 0) {
         continue;
       }
-      const worldBb = transformBBox(wm, x, y, w, h);
+      const worldBb = placeBoxInWorld(wm, transform, x, y, w, h);
       base.type = 'image';
       base.imageUrl = href;
       base.fill = null;

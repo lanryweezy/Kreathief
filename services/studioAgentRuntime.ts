@@ -30,6 +30,8 @@ import {
 } from './canvasSurgeryEngine';
 import { safeParseJSON } from '../utils/errorHandling';
 import { log } from '../utils/log';
+import { buildDesignIntentGraph } from './designIntentGraph';
+import { extractProtectedRoles } from './semanticTransformation';
 import type { AgentToolStep, Artboard, BrandKit, Layer, SpatialPin } from '../types';
 import type { CopilotStreamCallbacks, CopilotTurnResult } from './copilot/copilotTypes';
 
@@ -313,6 +315,15 @@ export async function runStudioAgentTurn(
     (state as any).updateCreativeBriefMemory?.({ negative_constraints: extractedNegatives });
   }
   recordTasteSignalFromPrompt(userPrompt);
+  const turnProtectedRoles = activeArtboard
+    ? extractProtectedRoles(
+        userPrompt,
+        buildDesignIntentGraph(activeArtboard.layers || [], {
+          width: activeArtboard.width || 1080,
+          height: activeArtboard.height || 1080,
+        })
+      )
+    : [];
 
   // Ambiguity Detection on Edits (#5): pause and ask WHICH element + HOW on vague multi-layer edits with no selection/pin/@mention
   const editAmbiguity = detectEditAmbiguity(
@@ -546,7 +557,9 @@ export async function runStudioAgentTurn(
           error: pinCheck.reason,
         };
       } else {
-        outcome = await executeStudioTool(toolName, groundedArgs, spatialPin);
+        outcome = await executeStudioTool(toolName, groundedArgs, spatialPin, {
+          protectedRoles: turnProtectedRoles,
+        });
 
         // Phase 4 #10: Failure-Aware Self-Recovery (graceful fallback instead of crashing or leaving broken placeholders)
         if (!outcome.success) {
@@ -560,7 +573,14 @@ export async function runStudioAgentTurn(
             const recStepId = uuidv4().slice(0, 8);
             const recStart = Date.now();
             callbacks?.onStatus?.(`Self-recovering (${recovery.category})...`);
-            const fallbackOutcome = await executeStudioTool(recovery.suggestedTool, recovery.suggestedArgs, spatialPin);
+            const fallbackOutcome = await executeStudioTool(
+              recovery.suggestedTool,
+              recovery.suggestedArgs,
+              spatialPin,
+              {
+                protectedRoles: turnProtectedRoles,
+              }
+            );
             let recoveredFinal = fallbackOutcome;
 
             // If generate_image_asset fell back to search_stock_photos, automatically place the top stock photo

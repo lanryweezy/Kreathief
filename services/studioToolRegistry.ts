@@ -13,11 +13,20 @@ import {
 } from './canvasSurgeryEngine';
 import { inspectVisualAsset } from './visualAssetInspector';
 import { sampleBackdropLuminanceForTextBoxes } from '../utils/designSnapshot';
-import { AspectRatio, NavTab, type Artboard, type ChatQuickReply, type Layer, type SpatialPin } from '../types';
+import {
+  AspectRatio,
+  NavTab,
+  type Artboard,
+  type ChatQuickReply,
+  type Layer,
+  type SemanticLayerRole,
+  type SpatialPin,
+} from '../types';
 import type { ImageLayer, PrintEffectMode } from '../types';
 import { log } from '../utils/log';
 import { defaultGemPitchForFontSize } from '../utils/rhinestoneFilter';
 import { buildCollageOverlaysForImage } from './collageFinishingEngine';
+import { applyDocumentOperation, artboardToCreativeIR, projectIRToArtboard } from './creativeIrService';
 
 export interface OpenRouterFunctionTool {
   type: 'function';
@@ -170,34 +179,46 @@ export function ensureStudioToolsRegistered(): void {
         };
       }
       const selected = new Set(state.selectedLayerIds || []);
-      const layers = (board.layers || []).map((l: any, index: number) => ({
-        index,
-        id: l.id,
-        name: l.name || l.type,
-        type: l.type,
-        selected: selected.has(l.id),
-        x: Math.round(l.x ?? 0),
-        y: Math.round(l.y ?? 0),
-        width: Math.round(l.width ?? 0),
-        height: Math.round(l.height ?? 0),
-        rotation: l.rotation ?? 0,
-        opacity: l.opacity ?? 1,
-        visible: l.visible !== false,
-        locked: Boolean(l.locked),
-        ...(l.type === 'text'
-          ? {
-              text: l.text,
-              fontFamily: l.fontFamily,
-              fontSize: l.fontSize,
-              fontWeight: l.fontWeight,
-              color: l.color,
-              textAlign: l.textAlign,
-            }
-          : {}),
-        ...(l.color !== undefined && l.type !== 'text' ? { color: l.color } : {}),
-        ...(l.fill !== undefined ? { fill: l.fill } : {}),
-        ...(l.type === 'image' ? { hasSrc: Boolean(l.src) } : {}),
-      }));
+      const irBundle = artboardToCreativeIR(board);
+      const intentById = new Map(irBundle.intentGraph.nodes.map((n) => [n.layerId, n]));
+      const layers = (board.layers || []).map((l: any, index: number) => {
+        const intentNode = intentById.get(l.id);
+        const objMeta = irBundle.metadata.objectsById[l.id];
+        return {
+          index,
+          id: l.id,
+          name: l.name || l.type,
+          type: l.type,
+          semanticRole: intentNode?.role || 'decorative',
+          importance: intentNode?.importance ?? 0.2,
+          relationships: intentNode?.relationships || [],
+          editability: objMeta?.editability || 'native',
+          selected: selected.has(l.id),
+          x: Math.round(l.x ?? 0),
+          y: Math.round(l.y ?? 0),
+          width: Math.round(l.width ?? 0),
+          height: Math.round(l.height ?? 0),
+          rotation: l.rotation ?? 0,
+          opacity: l.opacity ?? 1,
+          visible: l.visible !== false,
+          locked: Boolean(l.locked),
+          protected: Boolean(intentNode?.protected_ || l.locked),
+          ...(l.groupId ? { groupId: l.groupId } : {}),
+          ...(l.type === 'text'
+            ? {
+                text: l.text,
+                fontFamily: l.fontFamily,
+                fontSize: l.fontSize,
+                fontWeight: l.fontWeight,
+                color: l.color,
+                textAlign: l.textAlign,
+              }
+            : {}),
+          ...(l.color !== undefined && l.type !== 'text' ? { color: l.color } : {}),
+          ...(l.fill !== undefined ? { fill: l.fill } : {}),
+          ...(l.type === 'image' ? { hasSrc: Boolean(l.src) } : {}),
+        };
+      });
       const activeKit =
         state.activeBrandKitId && state.useBrandInPrompts !== false
           ? (state.brandKits || []).find((b: any) => b.id === state.activeBrandKitId) || null
@@ -214,6 +235,7 @@ export function ensureStudioToolsRegistered(): void {
             width: board.width || state.canvasSize?.width || 1080,
             height: board.height || state.canvasSize?.height || 1080,
             backgroundColor: (board as any).backgroundColor || state.canvasBackgroundColor || '#ffffff',
+            intentHierarchy: irBundle.intentGraph.hierarchy,
             layers,
           },
           ...(input.includeAllArtboards
@@ -2456,6 +2478,125 @@ export function ensureStudioToolsRegistered(): void {
       };
     },
   });
+
+  // 39. edit_by_semantic_role (P2 Creative IR role-aware document operation)
+  const SEMANTIC_ROLES = [
+    'background',
+    'cta_button',
+    'cta_label',
+    'hero_badge',
+    'footer_meta',
+    'headline',
+    'subheadline',
+    'media_focal',
+    'offer_card',
+    'decorative',
+  ] as const;
+
+  registerStudioTool({
+    name: 'edit_by_semantic_role',
+    label: 'Editing by semantic role',
+    description:
+      'Applies a structured Creative IR update to every layer matching a semantic role (e.g. headline, subheadline, cta_button, cta_label, hero_badge, media_focal, footer_meta, background) while strictly respecting protected and locked layers.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      role: z.enum(SEMANTIC_ROLES),
+      updates: z.record(z.string(), z.any()),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['role', 'updates'],
+      properties: {
+        role: {
+          type: 'string',
+          enum: [...SEMANTIC_ROLES],
+          description: 'Semantic role from inspect_canvas (`semanticRole`).',
+        },
+        updates: {
+          type: 'object',
+          description:
+            'Properties to apply (e.g. text, color, fill, fontFamily, fontSize, fontWeight, x, y, width, height, opacity, rotation, cornerRadius, letterSpacing, lineHeight).',
+        },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      if (!board) {
+        return {
+          success: false,
+          summary: 'No active artboard found.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'No active artboard',
+        };
+      }
+      const beforeLayers = (board.layers || []).map((l) => ({ ...l }));
+      const normalizedUpdates = { ...input.updates };
+      if (normalizedUpdates.fill && !normalizedUpdates.color) {
+        normalizedUpdates.color = normalizedUpdates.fill;
+      }
+
+      const bundle = artboardToCreativeIR(board);
+      const opRes = applyDocumentOperation(bundle.ir, bundle.intentGraph, {
+        type: 'update_by_role',
+        role: input.role,
+        patch: normalizedUpdates as Partial<Layer>,
+      });
+
+      if (!opRes.applied) {
+        return {
+          success: false,
+          summary: opRes.reason || `Could not edit role "${input.role}".`,
+          didMutate: false,
+          touchedLayerIds: [],
+          error: opRes.reason,
+        };
+      }
+
+      const touched = bundle.intentGraph.nodes.filter((n) => n.role === input.role).map((n) => n.layerId);
+      let nextLayers = projectIRToArtboard(opRes.ir).layers;
+      const canvasDims = { width: board.width || 1080, height: board.height || 1080 };
+      const extraNotes: string[] = [];
+
+      const lockedProduct = (state as any).lockedProductReference;
+      if (lockedProduct) {
+        const guarded = guardLockedProductMutations(nextLayers, canvasDims, lockedProduct);
+        if (guarded.protected) {
+          nextLayers = guarded.layers;
+          extraNotes.push(...guarded.adjustments);
+        }
+      }
+
+      const reflowed = autoReflowSiblingsAfterTextEdit(beforeLayers, nextLayers, touched, canvasDims);
+      if (reflowed.reflowedLayerIds.length > 0) {
+        nextLayers = reflowed.layers;
+        for (const rid of reflowed.reflowedLayerIds) {
+          if (!touched.includes(rid)) {
+            touched.push(rid);
+          }
+        }
+        extraNotes.push(...reflowed.adjustments);
+      }
+
+      if (typeof state.setLayers === 'function') {
+        state.setLayers(nextLayers);
+      } else {
+        for (const id of touched) {
+          state.updateLayer(id, normalizedUpdates as Partial<Layer>);
+        }
+      }
+
+      return {
+        success: true,
+        summary: `Updated ${touched.length} "${input.role}" layer(s).${extraNotes.length ? ` ${extraNotes.join(' ')}` : ''}`,
+        didMutate: true,
+        touchedLayerIds: touched,
+        data: { role: input.role, updatedIds: touched, reflowNotes: extraNotes },
+      };
+    },
+  });
 }
 
 export function getOpenRouterStudioTools(): OpenRouterFunctionTool[] {
@@ -2475,10 +2616,40 @@ export function getStudioToolLabel(name: string): string {
   return STUDIO_TOOL_METAS.find((m) => m.name === name)?.label || `Running ${name.replace(/_/g, ' ')}`;
 }
 
+export interface StudioToolExecOptions {
+  protectedRoles?: SemanticLayerRole[];
+}
+
+function collectTargetedLayerIds(name: string, args: Record<string, any>): string[] {
+  const ids = new Set<string>();
+  if (typeof args.layerId === 'string' && args.layerId) {
+    ids.add(args.layerId);
+  }
+  if (typeof args.groupId === 'string' && args.groupId && name === 'ungroup_layers') {
+    ids.add(args.groupId);
+  }
+  if (Array.isArray(args.layerIds)) {
+    for (const id of args.layerIds) {
+      if (typeof id === 'string' && id) {
+        ids.add(id);
+      }
+    }
+  }
+  if (Array.isArray(args.patches)) {
+    for (const p of args.patches) {
+      if (p && typeof p.id === 'string' && p.id) {
+        ids.add(p.id);
+      }
+    }
+  }
+  return [...ids];
+}
+
 export async function executeStudioTool(
   name: string,
   rawArgs: Record<string, any>,
-  spatialPin?: SpatialPin | null
+  spatialPin?: SpatialPin | null,
+  execOptions?: StudioToolExecOptions
 ): Promise<StudioToolExecutionOutcome> {
   ensureStudioToolsRegistered();
   const state = useStore.getState();
@@ -2488,8 +2659,62 @@ export async function executeStudioTool(
     userId: state.user?.id || 'guest',
   };
 
-  // Inject spatial pin coordinates if adding a layer without explicit x/y
   const enrichedArgs = { ...(rawArgs || {}) };
+  const toolMeta = STUDIO_TOOL_METAS.find((m) => m.name === name);
+
+  // Centralized P2 Creative IR immutability gate across ALL canvas-mutating tools
+  if (toolMeta?.mutatesCanvas) {
+    const board = getActiveArtboard();
+    if (board && Array.isArray(board.layers) && board.layers.length > 0) {
+      const protectedRoles = execOptions?.protectedRoles || [];
+      const bundle = artboardToCreativeIR(board, { protectedRoles });
+      const intentById = new Map(bundle.intentGraph.nodes.map((n) => [n.layerId, n]));
+      const layerById = new Map(board.layers.map((l) => [l.id, l]));
+
+      const isBlockedId = (id: string): boolean => {
+        let cur = layerById.get(id);
+        let depth = 0;
+        while (cur && depth < 12) {
+          if (cur.locked || intentById.get(cur.id)?.protected_) {
+            return true;
+          }
+          cur = cur.groupId ? layerById.get(cur.groupId) : undefined;
+          depth++;
+        }
+        return false;
+      };
+
+      if (name === 'edit_by_semantic_role' && typeof enrichedArgs.role === 'string') {
+        const roleNodes = bundle.intentGraph.nodes.filter((n) => n.role === enrichedArgs.role);
+        const blocked = roleNodes.filter((n) => isBlockedId(n.layerId)).map((n) => n.layerId);
+        if (blocked.length > 0) {
+          const reason = `Blocked by Creative IR protection: role "${enrichedArgs.role}" contains protected/locked layer(s) (${blocked.join(', ')}).`;
+          return {
+            success: false,
+            summary: reason,
+            didMutate: false,
+            touchedLayerIds: [],
+            error: reason,
+          };
+        }
+      }
+
+      const targetedIds = collectTargetedLayerIds(name, enrichedArgs);
+      const blockedIds = targetedIds.filter(isBlockedId);
+      if (blockedIds.length > 0) {
+        const reason = `Blocked by Creative IR protection: layer(s) ${blockedIds.join(', ')} are locked or protected by user constraints.`;
+        return {
+          success: false,
+          summary: reason,
+          didMutate: false,
+          touchedLayerIds: [],
+          error: reason,
+        };
+      }
+    }
+  }
+
+  // Inject spatial pin coordinates if adding a layer without explicit x/y
   if (spatialPin && (name === 'add_text_layer' || name === 'add_shape_layer' || name === 'add_svg_path_layer')) {
     if (enrichedArgs.x === undefined) {
       enrichedArgs.x = Math.max(0, Math.round(spatialPin.x - (enrichedArgs.width || 180) / 2));

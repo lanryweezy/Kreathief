@@ -449,6 +449,11 @@ export function creativeIRToSvg(ir: CreativeDocumentIR): string {
     const opAttr = layer.opacity !== undefined && layer.opacity < 1 ? ` opacity="${layer.opacity}"` : '';
     const styleAttr = layer.blendMode ? ` style="mix-blend-mode:${escapeXml(layer.blendMode)}"` : '';
 
+    const rotAttr =
+      layer.type !== 'group' && layer.type !== 'path' && Math.abs(layer.rotation || 0) > 0.01
+        ? ` transform="rotate(${layer.rotation} ${Math.round((layer.x + layer.width / 2) * 100) / 100} ${Math.round((layer.y + layer.height / 2) * 100) / 100})"`
+        : '';
+
     if (layer.type === 'group') {
       const grp = layer as GroupLayer;
       const inner = grp.children
@@ -456,15 +461,12 @@ export function creativeIRToSvg(ir: CreativeDocumentIR): string {
         .filter((c): c is Layer => Boolean(c))
         .map(renderLayer)
         .join('');
-      const meta = ir.transformsById[grp.id];
-      const matAttr =
-        meta && !isIdentityMatrix(meta.localMatrix) ? ` transform="matrix(${meta.localMatrix.join(' ')})"` : '';
-      return `<g id="${escapeXml(grp.name || grp.id)}"${matAttr}${opAttr}${styleAttr}${clipAttr}>${inner}</g>`;
+      return `<g id="${escapeXml(grp.name || grp.id)}"${opAttr}${styleAttr}${clipAttr}>${inner}</g>`;
     }
 
     if (layer.type === 'image') {
       const img = layer as ImageLayer;
-      return `<image id="${escapeXml(img.name || img.id)}" href="${escapeXml(img.src)}" x="${img.x}" y="${img.y}" width="${img.width}" height="${img.height}"${opAttr}${styleAttr}${clipAttr} />`;
+      return `<image id="${escapeXml(img.name || img.id)}" href="${escapeXml(img.src)}" x="${img.x}" y="${img.y}" width="${img.width}" height="${img.height}"${rotAttr}${opAttr}${styleAttr}${clipAttr} />`;
     }
 
     if (layer.type === 'text') {
@@ -482,7 +484,7 @@ export function creativeIRToSvg(ir: CreativeDocumentIR): string {
               )
               .join('')
           : escapeXml(txt.text || '');
-      return `<text id="${escapeXml(txt.name || txt.id)}" x="${tx}" y="${ty}" fill="${escapeXml(txt.color)}" font-family="${escapeXml(txt.fontFamily)}" font-size="${txt.fontSize}" font-weight="${escapeXml(txt.fontWeight)}" text-anchor="${anchor}"${opAttr}${styleAttr}${clipAttr}>${inner}</text>`;
+      return `<text id="${escapeXml(txt.name || txt.id)}" x="${tx}" y="${ty}" fill="${escapeXml(txt.color)}" font-family="${escapeXml(txt.fontFamily)}" font-size="${txt.fontSize}" font-weight="${escapeXml(txt.fontWeight)}" text-anchor="${anchor}"${rotAttr}${opAttr}${styleAttr}${clipAttr}>${inner}</text>`;
     }
 
     const shape = layer as ShapeLayer;
@@ -492,15 +494,18 @@ export function creativeIRToSvg(ir: CreativeDocumentIR): string {
       : '';
 
     if (shape.type === 'rectangle') {
-      return `<rect id="${escapeXml(shape.name || shape.id)}" x="${shape.x}" y="${shape.y}" width="${shape.width}" height="${shape.height}"${shape.cornerRadius ? ` rx="${shape.cornerRadius}"` : ''} fill="${fillAttr}"${strokeAttr}${opAttr}${styleAttr}${clipAttr} />`;
+      return `<rect id="${escapeXml(shape.name || shape.id)}" x="${shape.x}" y="${shape.y}" width="${shape.width}" height="${shape.height}"${shape.cornerRadius ? ` rx="${shape.cornerRadius}"` : ''}${rotAttr} fill="${fillAttr}"${strokeAttr}${opAttr}${styleAttr}${clipAttr} />`;
     }
     if (shape.type === 'circle') {
       const rx = shape.width / 2;
       const ry = shape.height / 2;
-      return `<ellipse id="${escapeXml(shape.name || shape.id)}" cx="${shape.x + rx}" cy="${shape.y + ry}" rx="${rx}" ry="${ry}" fill="${fillAttr}"${strokeAttr}${opAttr}${styleAttr}${clipAttr} />`;
+      return `<ellipse id="${escapeXml(shape.name || shape.id)}" cx="${shape.x + rx}" cy="${shape.y + ry}" rx="${rx}" ry="${ry}"${rotAttr} fill="${fillAttr}"${strokeAttr}${opAttr}${styleAttr}${clipAttr} />`;
     }
     if (shape.type === 'path' && shape.pathData) {
-      return `<path id="${escapeXml(shape.name || shape.id)}" d="${escapeXml(shape.pathData)}" fill="${fillAttr}"${strokeAttr}${opAttr}${styleAttr}${clipAttr} />`;
+      const meta = ir.transformsById[shape.id];
+      const pathMatAttr =
+        meta && !isIdentityMatrix(meta.worldMatrix) ? ` transform="matrix(${meta.worldMatrix.join(' ')})"` : '';
+      return `<path id="${escapeXml(shape.name || shape.id)}" d="${escapeXml(shape.pathData)}"${pathMatAttr} fill="${fillAttr}"${strokeAttr}${opAttr}${styleAttr}${clipAttr} />`;
     }
     return '';
   };

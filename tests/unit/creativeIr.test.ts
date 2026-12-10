@@ -60,8 +60,11 @@ describe('Universal SVG Compiler 2.0 — Matrix2D & Transforms', () => {
     const { ir } = svgToCreativeIR(svg, 100, 100);
     const rect = ir.layers.find((l) => l.name === 'pivoted')!;
     expect(rect.rotation).toBeCloseTo(90, 1);
-    expect(rect.x).toBe(40);
-    expect(rect.y).toBe(50);
+    // Unrotated 20x10 rect centered on rotated world center (45, 60) -> x=35, y=55, w=20, h=10
+    expect(rect.x).toBe(35);
+    expect(rect.y).toBe(55);
+    expect(rect.width).toBe(20);
+    expect(rect.height).toBe(10);
   });
 
   it('3. preserves SVG matrix multiplication order (translate then scale != scale then translate)', () => {
