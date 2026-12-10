@@ -300,6 +300,26 @@ export interface StudioAgentRuntimeOptions {
  * Executes an autonomous multi-step ReAct turn using native OpenRouter function calling
  * backed by the live StudioToolRegistry.
  */
+async function captureArtboardVisionSnapshot(board: Artboard | undefined, fallbackBg: string): Promise<string | null> {
+  const isTestEnv = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
+  if (isTestEnv || typeof document === 'undefined' || !board || !board.layers || board.layers.length === 0) {
+    return null;
+  }
+  try {
+    const snapPromise = renderLayersToDataUrl(board.layers, board.width || 1080, board.height || 1080, {
+      maxSide: 512,
+      background: (board as any).backgroundColor || fallbackBg || '#0E1015',
+    });
+    const snap = await Promise.race([
+      snapPromise,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+    ]);
+    return typeof snap === 'string' && snap.startsWith('data:image/') ? snap : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function runStudioAgentTurn(
   userPrompt: string,
   options: StudioAgentRuntimeOptions = {}
@@ -360,30 +380,13 @@ export async function runStudioAgentTurn(
 
   // Capture a compact 512px live canvas snapshot so the Creative Director can visually see
   // faces, products, overlaps, and real color harmony on turn 1 (skipped in unit tests).
-  const isTestEnvAtStart = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
   let liveCanvasSnapshotUrl: string | null = null;
-  if (!isTestEnvAtStart && typeof document !== 'undefined' && activeArtboard && activeArtboard.layers.length > 0) {
-    try {
-      callbacks?.onStatus?.('Looking at your live canvas...');
-      const snapPromise = renderLayersToDataUrl(
-        activeArtboard.layers,
-        activeArtboard.width || 1080,
-        activeArtboard.height || 1080,
-        {
-          maxSide: 512,
-          background: (activeArtboard as any).backgroundColor || state.canvasBackgroundColor || '#0E1015',
-        }
-      );
-      const snap = await Promise.race([
-        snapPromise,
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
-      ]);
-      if (typeof snap === 'string' && snap.startsWith('data:image/')) {
-        liveCanvasSnapshotUrl = snap;
-      }
-    } catch {
-      // Non-fatal: continue with structured layer tree if snapshot fails
-    }
+  if (activeArtboard && activeArtboard.layers.length > 0 && typeof document !== 'undefined') {
+    callbacks?.onStatus?.('Looking at your live canvas...');
+    liveCanvasSnapshotUrl = await captureArtboardVisionSnapshot(
+      activeArtboard,
+      state.canvasBackgroundColor || '#0E1015'
+    );
   }
 
   const userMessageContent: string | Array<Record<string, any>> = liveCanvasSnapshotUrl
@@ -407,11 +410,15 @@ export async function runStudioAgentTurn(
   let didMutate = false;
   let ranContrastAudit = false;
   let touchedVisualOrText = false;
+  let touchedMajorVisual = false;
   let mutatingStepsCount = 0;
   let visionRepairExecuted = false;
   let finalResponse = '';
 
   const targetModel = options.model || getSelectedAiModel() || 'anthropic/claude-sonnet-5.5';
+  const streamTokenHandler = callbacks?.onPartialResponse
+    ? (_delta: string, accumulated: string) => callbacks.onPartialResponse?.(accumulated)
+    : undefined;
 
   for (let stepIndex = 0; stepIndex < MAX_REACT_STEPS; stepIndex++) {
     if (signal?.aborted) {
@@ -433,6 +440,7 @@ export async function runStudioAgentTurn(
         model: targetModel,
         temperature: 0.35,
         signal,
+        onToken: streamTokenHandler,
       });
     } catch (err: any) {
       if (err?.name === 'UserAbortError') {
@@ -452,6 +460,7 @@ export async function runStudioAgentTurn(
           model: 'anthropic/claude-haiku-5.5',
           temperature: 0.35,
           signal,
+          onToken: streamTokenHandler,
         });
       } else {
         throw err;
@@ -467,7 +476,7 @@ export async function runStudioAgentTurn(
         !visionRepairExecuted &&
         didMutate &&
         touchedVisualOrText &&
-        mutatingStepsCount >= 2 &&
+        (mutatingStepsCount >= 2 || touchedMajorVisual) &&
         stepIndex < MAX_REACT_STEPS - 1 &&
         typeof document !== 'undefined' &&
         !signal?.aborted
@@ -521,10 +530,18 @@ export async function runStudioAgentTurn(
             callbacks?.onToolStep?.(finishedCritiqueStep);
 
             if (score > 0 && score < 85 && defects.length > 0) {
+              const postEditSnapshotUrl = await captureArtboardVisionSnapshot(latestBoard, bg);
+              const repairInstruction = `VISION ART DIRECTOR FEEDBACK (Score ${score}/100 — below 85 bar):\nDefects spotted on the rendered image:\n- ${defects.join('\n- ')}\nInspect the attached post-edit canvas snapshot and use your studio tools now to fix these specific visual defects in 1 crisp repair pass, then summarize your improvements.`;
+              callbacks?.onPartialResponse?.('');
               messages.push({ role: 'assistant', content: turnRes.content || 'Initial layout pass complete.' });
               messages.push({
                 role: 'user',
-                content: `VISION ART DIRECTOR FEEDBACK (Score ${score}/100 — below 85 bar):\nDefects spotted on the rendered image:\n- ${defects.join('\n- ')}\nUse your studio tools now to fix these specific visual defects in 1 crisp repair pass, then summarize your improvements.`,
+                content: postEditSnapshotUrl
+                  ? [
+                      { type: 'text', text: repairInstruction },
+                      { type: 'image_url', image_url: { url: postEditSnapshotUrl } },
+                    ]
+                  : repairInstruction,
               });
               continue;
             }
@@ -540,6 +557,11 @@ export async function runStudioAgentTurn(
 
       finalResponse = (turnRes.content || '').trim();
       break;
+    }
+
+    // Clear any streamed pre-tool text before executing tool calls so only the final summary streams cleanly
+    if (turnRes.content && callbacks?.onPartialResponse) {
+      callbacks.onPartialResponse('');
     }
 
     // Record assistant tool_calls turn in message transcript
@@ -721,6 +743,16 @@ export async function runStudioAgentTurn(
         toolName === 'harmonize_palette_from_hero'
       ) {
         touchedVisualOrText = true;
+      }
+      if (
+        toolName === 'add_image_layer' ||
+        toolName === 'generate_image_asset' ||
+        toolName === 'set_artboard_background' ||
+        toolName === 'edit_image_with_nb3' ||
+        toolName === 'decompose_image_with_nb3' ||
+        toolName === 'harmonize_palette_from_hero'
+      ) {
+        touchedMajorVisual = true;
       }
 
       // Immediate clarification exit

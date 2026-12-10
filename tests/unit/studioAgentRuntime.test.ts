@@ -419,4 +419,61 @@ describe('StudioToolRegistry & ReAct StudioAgentRuntime', () => {
     expect(inspectRes.success).toBe(true);
     expect(inspectRes.data?.brandKit).toBeNull();
   });
+
+  it('parses streamed SSE text deltas and multi-chunk tool_calls in parseOpenRouterToolSseStream', async () => {
+    const encoder = new TextEncoder();
+    const chunks = [
+      'data: {"choices":[{"delta":{"content":"Checking "}}]}\n\n',
+      'data: {"choices":[{"delta":{"content":"your layout."}}]}\n\n',
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"tc_sse_1","type":"function","function":{"name":"inspect_","arguments":"{\\"in"}}]}}]}\n\n',
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"canvas","arguments":"cludeMetrics\\":true}"}}]}}]}\n\n',
+      'data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":120,"completion_tokens":24}}\n\n',
+      'data: [DONE]\n\n',
+    ];
+    let cursor = 0;
+    const fakeReader = {
+      read: async () => {
+        if (cursor >= chunks.length) {
+          return { done: true as const, value: undefined };
+        }
+        const value = encoder.encode(chunks[cursor++]);
+        return { done: false as const, value };
+      },
+    } as unknown as ReadableStreamDefaultReader<Uint8Array>;
+
+    const streamedText: string[] = [];
+    const parsed = await geminiService.parseOpenRouterToolSseStream(fakeReader, (_delta, acc) => {
+      streamedText.push(acc);
+    });
+
+    expect(streamedText).toEqual(['Checking ', 'Checking your layout.']);
+    expect(parsed.content).toBe('Checking your layout.');
+    expect(parsed.finish_reason).toBe('tool_calls');
+    expect(parsed.usage?.completion_tokens).toBe(24);
+    expect(parsed.tool_calls).toHaveLength(1);
+    expect(parsed.tool_calls[0].id).toBe('tc_sse_1');
+    expect(parsed.tool_calls[0].function.name).toBe('inspect_canvas');
+    expect(parsed.tool_calls[0].function.arguments).toBe('{"includeMetrics":true}');
+  });
+
+  it('streams partial responses to callbacks.onPartialResponse during runStudioAgentTurn', async () => {
+    vi.spyOn(geminiService, 'callOpenRouterWithTools').mockImplementationOnce(async (opts) => {
+      opts.onToken?.('Refined ', 'Refined ');
+      opts.onToken?.('the headline spacing.', 'Refined the headline spacing.');
+      return {
+        content: 'Refined the headline spacing.',
+        tool_calls: [],
+      };
+    });
+
+    const partials: string[] = [];
+    const result = await runStudioAgentTurn('How does the spacing look?', {
+      callbacks: {
+        onPartialResponse: (partial) => partials.push(partial),
+      },
+    });
+
+    expect(partials).toEqual(['Refined ', 'Refined the headline spacing.']);
+    expect(result.response).toBe('Refined the headline spacing.');
+  });
 });

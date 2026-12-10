@@ -229,6 +229,115 @@ export async function parseOpenRouterSseStream(
   return accumulated;
 }
 
+export async function parseOpenRouterToolSseStream(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  onToken?: (delta: string, accumulated: string) => void
+): Promise<OpenRouterToolTurnResponse> {
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let accumulatedContent = '';
+  let finishReason: string | undefined;
+  let usage: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | undefined;
+  let doneSignal = false;
+  const toolCallsByIndex = new Map<
+    number,
+    { id: string; type: 'function'; function: { name: string; arguments: string } }
+  >();
+
+  const processLine = (rawLine: string) => {
+    const line = rawLine.trim();
+    if (!line || line.startsWith(':') || !line.startsWith('data:')) {
+      return;
+    }
+    const payload = line.slice(5).trim();
+    if (!payload) {
+      return;
+    }
+    if (payload === '[DONE]') {
+      doneSignal = true;
+      return;
+    }
+    try {
+      const parsed = JSON.parse(payload);
+      const choice = parsed?.choices?.[0];
+      const delta = choice?.delta;
+      if (typeof delta?.content === 'string' && delta.content.length > 0) {
+        accumulatedContent += delta.content;
+        onToken?.(delta.content, accumulatedContent);
+      }
+      if (Array.isArray(delta?.tool_calls)) {
+        for (let i = 0; i < delta.tool_calls.length; i++) {
+          const tc = delta.tool_calls[i];
+          const idx = typeof tc?.index === 'number' ? tc.index : i;
+          const existing = toolCallsByIndex.get(idx) || {
+            id: '',
+            type: 'function' as const,
+            function: { name: '', arguments: '' },
+          };
+          if (typeof tc?.id === 'string' && tc.id.length > 0) {
+            existing.id = tc.id;
+          }
+          if (typeof tc?.function?.name === 'string' && tc.function.name.length > 0) {
+            existing.function.name += tc.function.name;
+          }
+          if (typeof tc?.function?.arguments === 'string' && tc.function.arguments.length > 0) {
+            existing.function.arguments += tc.function.arguments;
+          }
+          toolCallsByIndex.set(idx, existing);
+        }
+      }
+      if (typeof choice?.finish_reason === 'string' && choice.finish_reason) {
+        finishReason = choice.finish_reason;
+      }
+      if (parsed?.usage && typeof parsed.usage === 'object') {
+        usage = parsed.usage;
+      }
+    } catch {
+      // Ignore partial or non-JSON SSE control frames
+    }
+  };
+
+  while (!doneSignal) {
+    const { done, value } = await reader.read();
+    if (done) {
+      buffer += decoder.decode();
+      break;
+    }
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      processLine(line);
+      if (doneSignal) {
+        break;
+      }
+    }
+  }
+
+  if (!doneSignal && buffer.trim()) {
+    processLine(buffer);
+  }
+
+  const toolCalls: OpenRouterToolCall[] = Array.from(toolCallsByIndex.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([idx, tc]) => ({
+      id: tc.id || `tc_stream_${idx}`,
+      type: 'function' as const,
+      function: {
+        name: tc.function.name,
+        arguments: tc.function.arguments || '{}',
+      },
+    }))
+    .filter((tc) => Boolean(tc.function.name));
+
+  return {
+    content: accumulatedContent,
+    tool_calls: toolCalls,
+    finish_reason: finishReason,
+    usage,
+  };
+}
+
 export function extractPartialJsonResponseField(raw: string): string | null {
   if (!raw) {
     return null;
@@ -546,7 +655,7 @@ export interface OpenRouterToolTurnResponse {
   content: string;
   tool_calls: OpenRouterToolCall[];
   finish_reason?: string;
-  usage?: { total_tokens?: number };
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
 }
 
 /**
@@ -561,11 +670,13 @@ export const callOpenRouterWithTools = async (options: {
   maxTokens?: number;
   temperature?: number;
   signal?: AbortSignal;
+  onToken?: (delta: string, accumulated: string) => void;
 }): Promise<OpenRouterToolTurnResponse> => {
   const endpoint = process.env.NODE_ENV === 'test' ? 'http://localhost:3000/api/openrouter' : '/api/openrouter';
   const targetModel = options.model || 'anthropic/claude-sonnet-5.5';
   const maxTokens = options.maxTokens ?? 4096;
   const externalSignal = options.signal;
+  const wantStream = Boolean(options.onToken) && process.env.NODE_ENV !== 'test';
 
   if (externalSignal?.aborted) {
     const abortErr = new Error('Request cancelled');
@@ -588,6 +699,7 @@ export const callOpenRouterWithTools = async (options: {
         max_tokens: maxTokens,
         tools: options.tools,
         tool_choice: options.toolChoice ?? 'auto',
+        ...(wantStream ? { stream: true } : {}),
         ...(typeof options.temperature === 'number' ? { temperature: options.temperature } : {}),
       }),
       ...(controller?.signal ? { signal: controller.signal } : {}),
@@ -604,11 +716,19 @@ export const callOpenRouterWithTools = async (options: {
       throw error;
     }
 
+    const contentType = response.headers.get('content-type') || '';
+    if (wantStream && response.body && contentType.includes('text/event-stream')) {
+      return await parseOpenRouterToolSseStream(response.body.getReader(), options.onToken);
+    }
+
     const data = await response.json();
     const choice = data?.choices?.[0];
     const message = choice?.message || {};
     const toolCalls: OpenRouterToolCall[] = Array.isArray(message.tool_calls) ? message.tool_calls : [];
     const content = typeof message.content === 'string' ? message.content : '';
+    if (content && options.onToken) {
+      options.onToken(content, content);
+    }
     return {
       content,
       tool_calls: toolCalls,
