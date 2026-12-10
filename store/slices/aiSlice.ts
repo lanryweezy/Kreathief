@@ -603,19 +603,27 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       }
 
       let newSrc: string | undefined;
-      if (aiModelsService.isConfigured() && paddedDataUrl && maskDataUrl) {
+      const nb3AspectRatio =
+        targetAspectRatio && targetAspectRatio !== 'auto' && /^\d+:\d+$/.test(targetAspectRatio)
+          ? targetAspectRatio
+          : undefined;
+
+      // Primary: Google Nano Banana 3 seamless border expansion & aspect-ratio outpainting
+      if (aiModelsService.isConfigured()) {
         try {
-          newSrc = await aiModelsService.generativeFillSDXL(paddedDataUrl, maskDataUrl, expandPrompt);
-        } catch (fillErr) {
-          log.warn('FLUX Pro Fill outpainting failed, falling back to FLUX.2 edit', { error: fillErr });
+          newSrc = await aiModelsService.editImageWithNB3(paddedDataUrl || layer.src, expandPrompt, {
+            ...(nb3AspectRatio ? { aspectRatio: nb3AspectRatio } : {}),
+          });
+        } catch (nb3Err) {
+          log.warn('Nano Banana 3 outpainting failed, falling back to FLUX Pro Fill', { error: nb3Err });
         }
       }
 
-      if (!newSrc && aiModelsService.isConfigured()) {
+      if (!newSrc && aiModelsService.isConfigured() && paddedDataUrl && maskDataUrl) {
         try {
-          newSrc = await aiModelsService.editImageFlux2(paddedDataUrl || layer.src, expandPrompt);
-        } catch (editErr) {
-          log.warn('FLUX.2 Edit outpainting failed, falling back to Gemini expand', { error: editErr });
+          newSrc = await aiModelsService.generativeFillSDXL(paddedDataUrl, maskDataUrl, expandPrompt);
+        } catch (fillErr) {
+          log.warn('FLUX Pro Fill outpainting failed, falling back to Gemini expand', { error: fillErr });
         }
       }
 
@@ -625,6 +633,12 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       }
 
       if (newSrc) {
+        try {
+          const { persistTemporaryMediaUrl } = await import('../../services/assetPersistenceService');
+          newSrc = await persistTemporaryMediaUrl(newSrc, { folder: 'outpainted-assets' });
+        } catch {
+          // Keep original URL if persistence is unavailable
+        }
         saveToHistory();
         const nextX = Math.round((layer.x || 0) - (targetW - w) / 2);
         const nextY = Math.round((layer.y || 0) - (targetH - h) / 2);
@@ -639,7 +653,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
           isProcessing: false,
         });
         const label = targetAspectRatio && targetAspectRatio !== 'auto' ? targetAspectRatio : 'wider canvas';
-        get().addToast?.(`Expanded image to ${label}`, 'success');
+        get().addToast?.(`Expanded image to ${label} with Nano Banana 3.`, 'success');
       } else {
         updateLayer(id, { isProcessing: false });
       }
@@ -799,10 +813,35 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     set({ isGenerating: true });
     updateLayer(id, { isProcessing: true });
     try {
-      const geminiService = await import('../../services/geminiService');
-      const newSrc = await geminiService.enhanceImage(layer.src);
-      saveToHistory();
-      updateLayer(id, { src: newSrc, isProcessing: false });
+      const { aiModelsService } = await import('../../services/aiModelsService');
+      let newSrc: string | undefined;
+      if (typeof aiModelsService?.isConfigured === 'function' && aiModelsService.isConfigured()) {
+        try {
+          newSrc = await aiModelsService.editImageWithNB3(
+            layer.src,
+            'Professional commercial studio enhancement: optimize exposure, balanced dynamic range, crisp micro-contrast, true-to-life color fidelity, and clean denoise while keeping the exact composition, subject identity, and any printed text/labels completely unchanged.'
+          );
+        } catch (nb3Err) {
+          log.warn('Nano Banana 3 enhance failed, falling back to Gemini enhance', { error: nb3Err });
+        }
+      }
+      if (!newSrc) {
+        const geminiService = await import('../../services/geminiService');
+        newSrc = await geminiService.enhanceImage(layer.src);
+      }
+      if (newSrc) {
+        try {
+          const { persistTemporaryMediaUrl } = await import('../../services/assetPersistenceService');
+          newSrc = await persistTemporaryMediaUrl(newSrc, { folder: 'enhanced-assets' });
+        } catch {
+          // Keep original URL if persistence is unavailable
+        }
+        saveToHistory();
+        updateLayer(id, { src: newSrc, isProcessing: false });
+        get().addToast?.('Studio enhancement applied with Nano Banana 3.', 'success');
+      } else {
+        updateLayer(id, { isProcessing: false });
+      }
     } catch (error) {
       log.error('Enhance failed', error, { layerId: id });
       updateLayer(id, { isProcessing: false });

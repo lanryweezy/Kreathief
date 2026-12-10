@@ -198,32 +198,49 @@ export const aiModelsService = {
   },
 
   /**
-   * Prompt-driven image editing with multi-tier fallback:
-   * 1) google/nano-banana-3/edit (default: hex-exact & product fidelity)
-   * 2) fal-ai/flux-2-pro/edit
-   * 3) fal-ai/nano-banana-2/edit
-   * 4) fal-ai/qwen-image-edit
+   * Google Nano Banana 3 Multi-Reference Prompted Edit (`https://fal.run/google/nano-banana-3/edit`):
+   * Supports single or multi-image conditioning (`image_urls: [target, ...references]`),
+   * hex-exact recoloring, lighting/material transfer, in-image text replacement, and optional
+   * aspect ratio / 2K-4K resolution hints, with automatic multi-tier fallback.
    */
-  async editImageFlux2(imageUrl: string, prompt: string) {
+  async editImageWithNB3(
+    imageUrls: string | string[],
+    prompt: string,
+    options?: { aspectRatio?: string; resolution?: '1K' | '2K' | '4K' }
+  ): Promise<string> {
+    const normalizedUrls = (Array.isArray(imageUrls) ? imageUrls : [imageUrls]).filter(
+      (u): u is string => typeof u === 'string' && u.trim().length > 0
+    );
+    if (normalizedUrls.length === 0) {
+      throw new Error('At least one source image URL is required for Nano Banana 3 edit');
+    }
+    const primaryUrl = normalizedUrls[0];
+    const nb3Body: Record<string, any> = {
+      image_urls: normalizedUrls,
+      prompt,
+      ...(options?.aspectRatio ? { aspect_ratio: options.aspectRatio } : {}),
+      ...(options?.resolution ? { resolution: options.resolution } : {}),
+    };
+
     const attempts: Array<{ endpoint: string; body: Record<string, any>; label: string }> = [
       {
         endpoint: 'https://fal.run/google/nano-banana-3/edit',
-        body: { image_urls: [imageUrl], prompt },
+        body: nb3Body,
         label: 'Nano Banana 3 Edit',
       },
       {
         endpoint: 'https://fal.run/fal-ai/flux-2-pro/edit',
-        body: { image_urls: [imageUrl], prompt },
+        body: { image_urls: normalizedUrls, prompt },
         label: 'FLUX.2 Pro Edit',
       },
       {
         endpoint: 'https://fal.run/fal-ai/nano-banana-2/edit',
-        body: { image_urls: [imageUrl], prompt },
+        body: { image_urls: normalizedUrls, prompt },
         label: 'Nano Banana 2 Edit',
       },
       {
         endpoint: 'https://fal.run/fal-ai/qwen-image-edit',
-        body: { image_url: imageUrl, prompt },
+        body: { image_url: primaryUrl, prompt },
         label: 'Qwen Image Edit',
       },
     ];
@@ -240,6 +257,13 @@ export const aiModelsService = {
       }
     }
     throw lastError || new Error('All image edit models failed');
+  },
+
+  /**
+   * Prompt-driven image editing (delegates to editImageWithNB3).
+   */
+  async editImageFlux2(imageUrl: string, prompt: string) {
+    return aiModelsService.editImageWithNB3(imageUrl, prompt);
   },
 
   /**

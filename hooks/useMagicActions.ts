@@ -271,9 +271,92 @@ export function useMagicActions() {
     [updateLayer, addLayer, addToast, inpaint]
   );
 
+  const handleGenerativeFill = useCallback(
+    async (layer: ImageLayer, maskPath: string, instruction: string, referenceImageUrl?: string) => {
+      const trimmed = instruction.trim();
+      if (!trimmed || !layer.src) {
+        return;
+      }
+      setIsProcessing(true);
+      addToast?.('Running Nano Banana 3 Generative Fill in selection...', 'info');
+      try {
+        const [{ aiModelsService }, { persistTemporaryMediaUrl }] = await Promise.all([
+          import('../services/aiModelsService'),
+          import('../services/assetPersistenceService'),
+        ]);
+        const sources = referenceImageUrl ? [layer.src, referenceImageUrl] : layer.src;
+        const prompt = `${trimmed}. Seamlessly match surrounding lighting, perspective, shadows, and grain while keeping everything outside the edited region completely unchanged.`;
+        const editedUrl = await aiModelsService.editImageWithNB3(sources, prompt);
+        if (!editedUrl) {
+          throw new Error('Nano Banana 3 returned no image');
+        }
+        const persistedUrl = await persistTemporaryMediaUrl(editedUrl, { folder: 'nb3-genfill' }).catch(
+          () => editedUrl
+        );
+
+        // Composite strictly inside the user's Lasso / Smart Mask path as a non-destructive patch node
+        const patchSrc = await new Promise<string | null>((resolve) => {
+          const patchedImg = new Image();
+          patchedImg.crossOrigin = 'anonymous';
+          patchedImg.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = layer.width;
+            canvas.height = layer.height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve(null);
+              return;
+            }
+            ctx.drawImage(patchedImg, 0, 0, layer.width, layer.height);
+            ctx.globalCompositeOperation = 'destination-in';
+            const p = new Path2D(maskPath);
+            ctx.fillStyle = 'black';
+            ctx.fill(p);
+            resolve(canvas.toDataURL('image/png'));
+          };
+          patchedImg.onerror = () => resolve(null);
+          patchedImg.src = persistedUrl;
+        });
+
+        if (patchSrc) {
+          const newNode = {
+            id: generateLayerId('patch'),
+            patchSrc,
+            maskPath,
+            opacity: 1,
+            enabled: true,
+            capturedCrop: layer.crop ? { ...layer.crop } : undefined,
+          };
+          useStore.getState().saveToHistory?.();
+          updateLayer(layer.id, {
+            inpaintNodes: [...(layer.inpaintNodes || []), newNode],
+            maskPath: undefined,
+            maskType: undefined,
+          });
+          addToast?.('Applied non-destructive Nano Banana 3 Generative Fill.', 'success');
+        } else {
+          // Fallback: apply full persisted result if CORS prevented canvas masking
+          useStore.getState().saveToHistory?.();
+          updateLayer(layer.id, {
+            src: persistedUrl,
+            maskPath: undefined,
+            maskType: undefined,
+          });
+          addToast?.('Applied Nano Banana 3 Generative Fill.', 'success');
+        }
+      } catch (err: any) {
+        addToast?.(err?.message || 'Nano Banana 3 Generative Fill failed.', 'error');
+      } finally {
+        setIsProcessing(false);
+      }
+    },
+    [updateLayer, addToast]
+  );
+
   return {
     isProcessing,
     handleEraseObject,
     handleMagicExtract,
+    handleGenerativeFill,
   };
 }

@@ -2610,6 +2610,8 @@ export function ensureStudioToolsRegistered(): void {
     inputSchema: z.object({
       layerId: z.string().min(1),
       instruction: z.string().min(3),
+      referenceImageUrl: z.string().optional(),
+      resolution: z.enum(['1K', '2K', '4K']).optional(),
     }),
     parameters: {
       type: 'object',
@@ -2618,7 +2620,16 @@ export function ensureStudioToolsRegistered(): void {
         instruction: {
           type: 'string',
           description:
-            'Specific visual edit instruction, including exact hex colors if recoloring (e.g. "Recolor the jacket to #D4AF37 and add crisp studio rim lighting while preserving the logo").',
+            'Specific visual edit instruction, including exact hex colors if recoloring or exact text replacements (e.g. "Recolor the jacket to #D4AF37 and add crisp studio rim lighting while preserving the logo").',
+        },
+        referenceImageUrl: {
+          type: 'string',
+          description: 'Optional 2nd reference image URL for multi-image lighting, material, or style transfer.',
+        },
+        resolution: {
+          type: 'string',
+          enum: ['1K', '2K', '4K'],
+          description: 'Optional target output resolution.',
         },
       },
       required: ['layerId', 'instruction'],
@@ -2639,7 +2650,10 @@ export function ensureStudioToolsRegistered(): void {
         import('./aiModelsService'),
         import('./assetPersistenceService'),
       ]);
-      const editedUrl = await aiModelsService.editImageFlux2(target.src, input.instruction);
+      const sources = input.referenceImageUrl ? [target.src, input.referenceImageUrl] : target.src;
+      const editedUrl = await aiModelsService.editImageWithNB3(sources, input.instruction, {
+        ...(input.resolution ? { resolution: input.resolution } : {}),
+      });
       if (!editedUrl) {
         return {
           success: false,

@@ -96,12 +96,16 @@ export const ImageTools = React.memo(
     const explodeButtonRef = useRef<HTMLButtonElement>(null);
     const [showNb3EditMenu, setShowNb3EditMenu] = React.useState(false);
     const [nb3EditPrompt, setNb3EditPrompt] = React.useState('');
+    const [nb3HexColor, setNb3HexColor] = React.useState('#D4AF37');
+    const [nb3RefImage, setNb3RefImage] = React.useState<string | null>(null);
     const [isNb3Editing, setIsNb3Editing] = React.useState(false);
+    const [lassoFillPrompt, setLassoFillPrompt] = React.useState('');
     const nb3EditButtonRef = useRef<HTMLButtonElement>(null);
+    const nb3RefInputRef = useRef<HTMLInputElement>(null);
     const patchNodesButtonRef = useRef<HTMLButtonElement>(null);
     const setActiveTab = useStore((state) => state.setActiveTab);
     const addToast = useStore((state) => state.addToast);
-    const { isProcessing, handleEraseObject, handleMagicExtract } = useMagicActions();
+    const { isProcessing, handleEraseObject, handleMagicExtract, handleGenerativeFill } = useMagicActions();
 
     // Idle pre-warm local LaMa ONNX worker as soon as any image layer is selected (0ms cold start)
     React.useEffect(() => {
@@ -121,7 +125,8 @@ export const ImageTools = React.memo(
           import('../../services/aiModelsService'),
           import('../../services/assetPersistenceService'),
         ]);
-        const editedUrl = await aiModelsService.editImageFlux2(layer.src, instruction);
+        const sources = nb3RefImage ? [layer.src, nb3RefImage] : layer.src;
+        const editedUrl = await aiModelsService.editImageWithNB3(sources, instruction);
         if (!editedUrl) {
           throw new Error('Nano Banana 3 edit returned no image');
         }
@@ -137,6 +142,19 @@ export const ImageTools = React.memo(
       } finally {
         setIsNb3Editing(false);
       }
+    };
+
+    const handleNb3RefFile = (file: File) => {
+      if (!file.type.startsWith('image/')) {
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        if (typeof e.target?.result === 'string') {
+          setNb3RefImage(e.target.result);
+        }
+      };
+      reader.readAsDataURL(file);
     };
 
     const handleDecomposeLayers = async (mode: LayerExplodeMode = 'full', count: number = explodeLayerCount) => {
@@ -606,11 +624,11 @@ export const ImageTools = React.memo(
               isOpen={showNb3EditMenu}
               onClose={() => setShowNb3EditMenu(false)}
               anchorRef={nb3EditButtonRef}
-              className="w-72 p-3 bg-[#101013] border border-white/15 rounded-xl shadow-2xl space-y-2.5"
+              className="w-80 p-3 bg-[#101013] border border-white/15 rounded-xl shadow-2xl space-y-2.5"
             >
               <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-300">
-                <span>Nano Banana 3 Smart Edit</span>
-                <span className="font-mono text-zinc-500">Hex &amp; Label Lock</span>
+                <span>Nano Banana 3 Studio Edit</span>
+                <span className="font-mono text-zinc-500">Multi-Ref &amp; Hex</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {[
@@ -620,9 +638,9 @@ export const ImageTools = React.memo(
                       'Relight with crisp editorial studio key light and soft rim highlight, preserve exact subject and labels',
                   },
                   {
-                    label: 'Clean Backdrop',
+                    label: 'Swap Backdrop',
                     prompt:
-                      'Place subject on a minimal dark obsidian studio seamless backdrop with soft contact shadow, preserve exact subject',
+                      'Place subject on a minimal dark obsidian studio seamless backdrop with realistic soft contact shadow, preserve exact subject and packaging labels',
                   },
                   {
                     label: 'Warm Luxury',
@@ -634,16 +652,88 @@ export const ImageTools = React.memo(
                     prompt:
                       'Remove background distractions and dust spots cleanly while keeping the hero subject untouched',
                   },
+                  {
+                    label: 'Edit Text in Photo',
+                    presetInput:
+                      'Replace the text "..." in the image with "..." in matching font, lighting, and perspective',
+                  },
                 ].map((chip) => (
                   <button
                     key={chip.label}
                     type="button"
-                    onClick={() => void handleNb3SmartEdit(chip.prompt)}
+                    onClick={() => {
+                      if ('presetInput' in chip && chip.presetInput) {
+                        setNb3EditPrompt(chip.presetInput);
+                      } else if ('prompt' in chip && chip.prompt) {
+                        void handleNb3SmartEdit(chip.prompt);
+                      }
+                    }}
                     className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-medium text-zinc-200 hover:text-white transition-colors"
                   >
                     {chip.label}
                   </button>
                 ))}
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="color"
+                    value={nb3HexColor}
+                    onChange={(e) => setNb3HexColor(e.target.value.toUpperCase())}
+                    aria-label="Pick exact hex color for Nano Banana 3"
+                    className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNb3EditPrompt(
+                        `Recolor the main subject/garment to exact hex ${nb3HexColor} while preserving realistic texture, shadows, and logos`
+                      )
+                    }
+                    className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-mono text-zinc-200 hover:text-white transition-colors"
+                    title="Insert hex-exact recolor instruction"
+                  >
+                    Hex {nb3HexColor}
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    ref={nb3RefInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        handleNb3RefFile(f);
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                  {nb3RefImage ? (
+                    <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/10 border border-white/20">
+                      <img src={nb3RefImage} alt="Style ref" className="w-4 h-4 rounded object-cover" />
+                      <span className="text-[9px] text-zinc-200 font-semibold">Ref</span>
+                      <button
+                        type="button"
+                        onClick={() => setNb3RefImage(null)}
+                        aria-label="Remove reference image"
+                        className="text-zinc-400 hover:text-white text-[10px] px-0.5"
+                      >
+                        x
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => nb3RefInputRef.current?.click()}
+                      className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-medium text-zinc-300 hover:text-white transition-colors"
+                      title="Attach a 2nd image for Nano Banana 3 multi-image lighting, material, or style transfer"
+                    >
+                      + Style Ref
+                    </button>
+                  )}
+                </div>
               </div>
               <form
                 onSubmit={(e) => {
@@ -656,7 +746,11 @@ export const ImageTools = React.memo(
                   type="text"
                   value={nb3EditPrompt}
                   onChange={(e) => setNb3EditPrompt(e.target.value)}
-                  placeholder="e.g. Recolor jacket to #D4AF37..."
+                  placeholder={
+                    nb3RefImage
+                      ? 'Transfer lighting/material from reference image...'
+                      : 'e.g. Recolor jacket to #D4AF37 or edit text...'
+                  }
                   className="flex-1 min-w-0 bg-[#0A0A0C] border border-white/15 focus:border-white/35 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-500 focus:outline-none"
                 />
                 <button
@@ -806,6 +900,32 @@ export const ImageTools = React.memo(
                   <span className="text-[10px] font-bold text-white uppercase tracking-wider">Extract</span>
                 </div>
               </IconButton>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (lassoFillPrompt.trim() && layer.maskPath) {
+                    void handleGenerativeFill(layer, layer.maskPath, lassoFillPrompt.trim(), nb3RefImage || undefined);
+                    setLassoFillPrompt('');
+                  }
+                }}
+                className="flex items-center gap-1 pl-1 border-l border-white/15"
+              >
+                <input
+                  type="text"
+                  value={lassoFillPrompt}
+                  onChange={(e) => setLassoFillPrompt(e.target.value)}
+                  placeholder="NB3 Fill selection..."
+                  className="w-36 bg-[#0A0A0C] border border-white/15 focus:border-white/35 rounded-md px-2 py-1 text-[10px] text-white placeholder-zinc-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={isProcessing || !lassoFillPrompt.trim()}
+                  className="px-2 py-1 rounded-md bg-[#FAFAFA] hover:bg-white disabled:opacity-35 text-[#0A0A0C] text-[10px] font-bold uppercase tracking-wider transition-colors"
+                  title="Non-destructive Nano Banana 3 Generative Fill inside selection"
+                >
+                  Fill
+                </button>
+              </form>
             </div>
           </>
         )}

@@ -219,11 +219,17 @@ export async function generateLogoSafeAIScene(
 
   const maskDataUrl = maskCanvas.toDataURL('image/png');
 
-  // 3. Run FLUX.1 Pro Fill (with SDXL inpaint fallback) on the unlocked background
-  const enrichedPrompt = `${scenePrompt}, seamlessly integrated lighting and natural contact shadows around the foreground product, photorealistic commercial photography`;
+  // 3. Primary: Google Nano Banana 3 studio scene staging (with FLUX.1 Pro Fill / SDXL fallback)
+  const enrichedPrompt = `${scenePrompt}, seamlessly integrated studio lighting, matching reflections, and natural contact shadows around the foreground product while preserving the exact product shape and artwork, photorealistic commercial photography`;
   let aiImg: HTMLImageElement | null = null;
   try {
-    const aiSceneUrl = await aiModelsService.generativeFillSDXL(compositeDataUrl, maskDataUrl, enrichedPrompt);
+    let aiSceneUrl: string | undefined;
+    try {
+      aiSceneUrl = await aiModelsService.editImageWithNB3(compositeDataUrl, enrichedPrompt);
+    } catch (nb3Err) {
+      log.warn('[MockupSceneDirector] Nano Banana 3 staging failed, falling back to FLUX Pro Fill', nb3Err);
+      aiSceneUrl = await aiModelsService.generativeFillSDXL(compositeDataUrl, maskDataUrl, enrichedPrompt);
+    }
     if (aiSceneUrl) {
       aiImg = await urlToImage(aiSceneUrl);
     }
