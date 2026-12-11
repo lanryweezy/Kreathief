@@ -56,7 +56,6 @@ import { MlModelProgressToast } from './ui/MlModelProgressToast';
 import { computeStepZoom, computeZoomAroundPoint, computeFitRectViewport } from '../utils/viewportZoom';
 import { getUnionBoundingBox } from '../utils/distanceGuides';
 import { ConceptCompareBar } from './canvas/ConceptCompareBar';
-import { CanvasHealthPill } from './canvas/CanvasHealthPill';
 import { BrandLoader } from './BrandLoader';
 const VersionDiffModal = React.lazy(() =>
   import('./modals/VersionDiffModal').then((m) => ({ default: m.VersionDiffModal }))
@@ -524,7 +523,6 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
 
           <div className="flex-1 relative overflow-hidden flex flex-row">
             <ConceptCompareBar canvasContainerRef={canvasContainerRef} />
-            <CanvasHealthPill />
             <ErrorBoundary componentName="Canvas" variant="widget">
               <Canvas
                 onDoubleClickLayer={handleLayerDoubleClick}
