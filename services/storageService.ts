@@ -713,6 +713,7 @@ class StorageService {
               const cloudLayerCount = this.countStateLayers(cloudProject.state);
               const isEquivalentRestoredShell =
                 project.name === 'Restored Session' &&
+                localLayerCount === cloudLayerCount &&
                 JSON.stringify(toDbProjectState(project.state)) ===
                   JSON.stringify(toDbProjectState(cloudProject.state));
 

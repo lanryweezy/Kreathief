@@ -16,6 +16,9 @@ import { auditArtboardCmykGamut } from '../../utils/cmykSoftProof';
 import { colorManagement } from '../../services/colorManagement';
 
 const noop = () => {};
+const EMPTY_SUGGESTIONS: SmartSuggestion[] = [];
+const EMPTY_LAYERS: Layer[] = [];
+const ZERO_OFFSET = { x: 0, y: 0 };
 
 interface CanvasRendererProps {
   artboards: Artboard[];
@@ -188,13 +191,15 @@ const ArtboardItem = React.memo(
     const maskCropLayerId = useStore((state) => state.maskCropLayerId);
     const duplicateArtboard = useStore((state) => state.duplicateArtboard);
     const deleteArtboard = useStore((state) => state.deleteArtboard);
-    const croppingLayer = useStore((state) => {
-      if (!state.isCropMode || !state.croppingLayerId) {
+    const isCropMode = useStore((state) => state.isCropMode);
+    const croppingLayerId = useStore((state) => state.croppingLayerId);
+    const croppingLayer = React.useMemo(() => {
+      if (!isCropMode || !croppingLayerId) {
         return null;
       }
-      const found = artboard.layers.find((l) => l.id === state.croppingLayerId);
+      const found = artboard.layers.find((l) => l.id === croppingLayerId);
       return found && found.type === 'image' ? found : null;
-    });
+    }, [isCropMode, croppingLayerId, artboard.layers]);
     const maskCropLayer = React.useMemo(() => {
       if (!maskCropLayerId) {
         return null;
@@ -634,6 +639,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(
     gridStyle,
     isDrawing,
     isRefining,
+    isVectorPenMode,
     drawingCanvasRef,
     refineCanvasRef,
     handleDrawingMouseDown,
@@ -649,13 +655,23 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(
     isInteracting,
     interactionPreviewUpdates,
     isAltCloneDragging = false,
-    suggestions = [],
-    onDismissSuggestion = () => {},
-    onApplySuggestion = () => {},
-    allLayers = [],
+    suggestions = EMPTY_SUGGESTIONS,
+    onDismissSuggestion = noop,
+    onApplySuggestion = noop,
+    allLayers = EMPTY_LAYERS,
   }) => {
     const cmykSoftProof = useStore((state) => state.cmykSoftProof);
     const [softProofMatrix, setSoftProofMatrix] = React.useState(() => colorManagement.getSoftProofColorMatrix());
+
+    const activeBoard = React.useMemo(
+      () => artboards.find((a) => a.id === activeArtboardId) || artboards[0],
+      [artboards, activeArtboardId]
+    );
+    const activeBoardOffset = React.useMemo(() => {
+      const x = activeBoard?.x || 0;
+      const y = activeBoard?.y || 0;
+      return x === 0 && y === 0 ? ZERO_OFFSET : { x, y };
+    }, [activeBoard?.x, activeBoard?.y]);
 
     React.useEffect(() => {
       if (!cmykSoftProof) {
@@ -713,6 +729,8 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(
             gridStyle={gridStyle}
             isDrawing={isDrawing}
             isRefining={isRefining}
+            isVectorPenMode={isVectorPenMode}
+            isInteracting={isInteracting}
             drawingCanvasRef={drawingCanvasRef}
             refineCanvasRef={refineCanvasRef}
             handleDrawingMouseDown={handleDrawingMouseDown}
@@ -742,19 +760,13 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(
         </ErrorBoundary>
 
         <ErrorBoundary componentName="SmartSnap" variant="widget">
-          {(() => {
-            const activeBoard = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
-            const snapLayers = activeBoard?.layers || allLayers;
-            return (
-              <SmartSnap
-                layers={snapLayers}
-                selectedIds={selectedLayerIds}
-                zoom={zoom}
-                interactionPreviewUpdates={interactionPreviewUpdates}
-                artboardOffset={{ x: activeBoard?.x || 0, y: activeBoard?.y || 0 }}
-              />
-            );
-          })()}
+          <SmartSnap
+            layers={activeBoard?.layers || allLayers}
+            selectedIds={selectedLayerIds}
+            zoom={zoom}
+            interactionPreviewUpdates={interactionPreviewUpdates}
+            artboardOffset={activeBoardOffset}
+          />
         </ErrorBoundary>
       </>
     );

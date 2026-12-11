@@ -148,5 +148,20 @@ describe('Persistent Taste Memory (Account Cloud Sync & Outcome Learning)', () =
     expect(hydrated.dislikedStyles).toContain('Dislikes neon accents');
     expect(hydrated.notes).toContain('Synced from desktop');
     expect(hydrated.notes).toContain('Keep mobile titles concise');
+
+    // Second sync with unchanged memory must be deduplicated without another auth.updateUser call
+    authMock.updateUser.mockClear();
+    const dedupedSync = await syncTasteMemoryToCloud();
+    expect(dedupedSync).toBe(true);
+    expect(authMock.updateUser).not.toHaveBeenCalled();
+
+    // Repeated reads hit in-memory cache without re-parsing localStorage
+    const getItemSpy = vi.spyOn(Storage.prototype, 'getItem');
+    const cached1 = loadPersistentTasteMemory();
+    const cached2 = loadPersistentTasteMemory();
+    expect(cached1.notes).toContain('Synced from desktop');
+    expect(cached2.notes).toContain('Synced from desktop');
+    expect(getItemSpy).not.toHaveBeenCalled();
+    getItemSpy.mockRestore();
   });
 });

@@ -38,13 +38,13 @@ const isLayerVisible = (
   layer: Layer,
   viewport: { x: number; y: number; width: number; height: number } | null,
   zoom: number,
-  selectedLayerIds: string[] = []
+  selectedSet: ReadonlySet<string>
 ) => {
   if (!viewport || viewport.width === 0 || viewport.height === 0) {
     return true;
   }
 
-  if (selectedLayerIds.includes(layer.id) || layer.type === 'adjustment') {
+  if (selectedSet.has(layer.id) || layer.type === 'adjustment') {
     return true;
   }
 
@@ -152,33 +152,40 @@ export const CanvasLayerRenderer: React.FC<CanvasLayerRendererProps> = React.mem
       return { layerMap: map, layerIndexMap: indexMap };
     }, [layers]);
 
-    const visibleLayers = React.useMemo(() => {
-      const filtered = effectiveLayers.filter((l) => {
+    const selectedSet = React.useMemo(() => {
+      const set = new Set(selectedLayerIds);
+      if (selectedLayerId) {
+        set.add(selectedLayerId);
+      }
+      return set;
+    }, [selectedLayerIds, selectedLayerId]);
+
+    // Split viewport filtering (independent of hoveredLayerId) from MAX_DOM_LAYERS capping
+    // so pointer hover never re-filters the layer list on standard (<300 layer) artboards.
+    const filteredLayers = React.useMemo(() => {
+      return effectiveLayers.filter((l) => {
         if (l.groupId) {
           return false;
         }
         if (l.visible === false) {
           return false;
         }
-        if (!isLayerVisible(l, viewportBounds, zoom, selectedLayerIds)) {
+        if (!isLayerVisible(l, viewportBounds, zoom, selectedSet)) {
           return false;
         }
         return true;
       });
+    }, [effectiveLayers, viewportBounds, zoom, selectedSet]);
 
-      if (filtered.length <= MAX_DOM_LAYERS) {
-        return filtered;
-      }
-
-      const selectedSet = new Set(selectedLayerIds);
-      if (selectedLayerId) {
-        selectedSet.add(selectedLayerId);
+    const visibleLayers = React.useMemo(() => {
+      if (filteredLayers.length <= MAX_DOM_LAYERS) {
+        return filteredLayers;
       }
 
       const prioritized: Layer[] = [];
       const candidates: Layer[] = [];
 
-      for (const l of filtered) {
+      for (const l of filteredLayers) {
         if (selectedSet.has(l.id) || l.id === hoveredLayerId || l.type === 'adjustment') {
           prioritized.push(l);
         } else {
@@ -194,7 +201,7 @@ export const CanvasLayerRenderer: React.FC<CanvasLayerRendererProps> = React.mem
 
       const remaining = MAX_DOM_LAYERS - prioritized.length;
       return [...prioritized, ...candidates.slice(0, Math.max(0, remaining))];
-    }, [effectiveLayers, viewportBounds, zoom, selectedLayerIds, selectedLayerId, hoveredLayerId]);
+    }, [filteredLayers, viewportBounds, selectedSet, hoveredLayerId]);
 
     const renderLayerNode = (
       l: Layer,

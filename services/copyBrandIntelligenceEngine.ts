@@ -646,8 +646,24 @@ export function formatBrandKitApplicationExplanation(
 
 const TASTE_MEMORY_STORAGE_KEY = 'kreathief_taste_memory_v1';
 const CLOUD_TASTE_MEMORY_META_KEY = 'kreathief_taste_memory';
-let inMemoryTasteFallback: PersistentTasteMemory | null = null;
+let inMemoryTasteCache: PersistentTasteMemory | null = null;
+let hasLoadedFromStorage = false;
+let lastCloudSyncedSignature: string | null = null;
 let cloudSyncTimer: ReturnType<typeof setTimeout> | null = null;
+
+function computeTasteSignature(memory: PersistentTasteMemory | null): string {
+  if (!memory) {
+    return 'null';
+  }
+  return JSON.stringify({
+    bg: memory.backgroundPreference || null,
+    l: memory.preferredLayouts,
+    f: memory.preferredFonts,
+    d: memory.dislikedStyles,
+    a: memory.approvedDirections,
+    n: memory.notes,
+  });
+}
 
 function createEmptyTasteMemory(): PersistentTasteMemory {
   return {
@@ -745,20 +761,48 @@ export function mergePersistentTasteMemory(
 }
 
 export function loadPersistentTasteMemory(): PersistentTasteMemory {
+  if (hasLoadedFromStorage && inMemoryTasteCache) {
+    return {
+      ...inMemoryTasteCache,
+      preferredLayouts: [...inMemoryTasteCache.preferredLayouts],
+      preferredFonts: [...inMemoryTasteCache.preferredFonts],
+      dislikedStyles: [...inMemoryTasteCache.dislikedStyles],
+      approvedDirections: [...inMemoryTasteCache.approvedDirections],
+      notes: [...inMemoryTasteCache.notes],
+    };
+  }
   try {
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(TASTE_MEMORY_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.version === 1) {
-          return normalizeTasteMemory(parsed);
+          inMemoryTasteCache = normalizeTasteMemory(parsed);
+          hasLoadedFromStorage = true;
+          return {
+            ...inMemoryTasteCache,
+            preferredLayouts: [...inMemoryTasteCache.preferredLayouts],
+            preferredFonts: [...inMemoryTasteCache.preferredFonts],
+            dislikedStyles: [...inMemoryTasteCache.dislikedStyles],
+            approvedDirections: [...inMemoryTasteCache.approvedDirections],
+            notes: [...inMemoryTasteCache.notes],
+          };
         }
       }
+      hasLoadedFromStorage = true;
     }
   } catch {
     // Ignore storage quota or SSR access issues
   }
-  return inMemoryTasteFallback ? { ...inMemoryTasteFallback } : createEmptyTasteMemory();
+  inMemoryTasteCache = inMemoryTasteCache ? { ...inMemoryTasteCache } : createEmptyTasteMemory();
+  return {
+    ...inMemoryTasteCache,
+    preferredLayouts: [...inMemoryTasteCache.preferredLayouts],
+    preferredFonts: [...inMemoryTasteCache.preferredFonts],
+    dislikedStyles: [...inMemoryTasteCache.dislikedStyles],
+    approvedDirections: [...inMemoryTasteCache.approvedDirections],
+    notes: [...inMemoryTasteCache.notes],
+  };
 }
 
 export function savePersistentTasteMemory(
@@ -766,7 +810,8 @@ export function savePersistentTasteMemory(
   options?: { skipCloudSync?: boolean }
 ): PersistentTasteMemory {
   const clean = normalizeTasteMemory({ ...memory, updatedAt: Date.now() });
-  inMemoryTasteFallback = clean;
+  inMemoryTasteCache = clean;
+  hasLoadedFromStorage = true;
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(TASTE_MEMORY_STORAGE_KEY, JSON.stringify(clean));
@@ -781,7 +826,9 @@ export function savePersistentTasteMemory(
 }
 
 export function clearPersistentTasteMemory(options?: { skipCloudSync?: boolean }): void {
-  inMemoryTasteFallback = null;
+  inMemoryTasteCache = null;
+  hasLoadedFromStorage = false;
+  lastCloudSyncedSignature = null;
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(TASTE_MEMORY_STORAGE_KEY);
@@ -796,6 +843,11 @@ export function clearPersistentTasteMemory(options?: { skipCloudSync?: boolean }
 
 export async function syncTasteMemoryToCloud(memory?: PersistentTasteMemory | null): Promise<boolean> {
   try {
+    const payload = memory === undefined ? loadPersistentTasteMemory() : memory;
+    const signature = computeTasteSignature(payload);
+    if (signature === lastCloudSyncedSignature) {
+      return true;
+    }
     const { db: supabase } = await import('../lib/supabase/client');
     const auth = (supabase as any)?.auth;
     if (!auth || typeof auth.getUser !== 'function' || typeof auth.updateUser !== 'function') {
@@ -805,13 +857,16 @@ export async function syncTasteMemoryToCloud(memory?: PersistentTasteMemory | nu
     if (!userData?.user?.id) {
       return false;
     }
-    const payload = memory === undefined ? loadPersistentTasteMemory() : memory;
     const { error } = await auth.updateUser({
       data: {
         [CLOUD_TASTE_MEMORY_META_KEY]: payload,
       },
     });
-    return !error;
+    if (!error) {
+      lastCloudSyncedSignature = signature;
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -831,7 +886,9 @@ export async function hydrateTasteMemoryFromCloud(): Promise<PersistentTasteMemo
       return local;
     }
     const merged = mergePersistentTasteMemory(local, remote as Partial<PersistentTasteMemory>);
-    return savePersistentTasteMemory(merged, { skipCloudSync: true });
+    const saved = savePersistentTasteMemory(merged, { skipCloudSync: true });
+    lastCloudSyncedSignature = computeTasteSignature(saved);
+    return saved;
   } catch {
     return local;
   }

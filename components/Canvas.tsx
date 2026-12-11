@@ -62,11 +62,16 @@ interface CanvasProps {
   previewAnimation?: AnimationSettings;
 }
 
-// ⚡ Bolt Optimization: Extracted stable identity function outside of the component to prevent
-// CanvasRenderer from re-rendering unnecessarily due to a new function reference on every render.
+// Extracted stable defaults outside the component so useShallow and React.memo
+// never receive fresh object/array references on unrelated store updates.
 const identityLayer = (l: Layer) => l;
 const noop = () => {};
 const emptyLassoPoints: { x: number; y: number }[] = [];
+const EMPTY_ARTBOARDS: Artboard[] = [];
+const EMPTY_CANVAS_FILTERS: Record<string, any> = {};
+const EMPTY_SELECTED_IDS: string[] = [];
+const EMPTY_GUIDES: any[] = [];
+const DEFAULT_CANVAS_SIZE = { width: 1080, height: 1080 };
 
 const CanvasComponent: React.FC<CanvasProps> = (props) => {
   const { zoom, onZoomChange, onDoubleClickLayer, onInteractionStart, booleanPreview = null } = props;
@@ -105,18 +110,18 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     updateGuide,
   } = useStore(
     useShallow((state) => ({
-      artboards: state.artboards || [],
+      artboards: state.artboards || EMPTY_ARTBOARDS,
       activeArtboardId: state.activeArtboardId,
       canvasBackgroundColor: state.canvasBackgroundColor || '#ffffff',
-      canvasFilters: state.canvasFilters || {},
-      selectedLayerIds: state.selectedLayerIds || [],
+      canvasFilters: state.canvasFilters || EMPTY_CANVAS_FILTERS,
+      selectedLayerIds: state.selectedLayerIds || EMPTY_SELECTED_IDS,
       showGrid: state.showGrid || false,
       showRulers: state.showRulers || false,
       showGoldenRatio: state.showGoldenRatio || false,
       gridSize: state.gridSize || 20,
       gridColor: state.gridColor || '#7c3aed',
       gridStyle: state.gridStyle || 'lines',
-      guides: state.guides || [],
+      guides: state.guides || EMPTY_GUIDES,
       addGuide: state.addGuide,
       removeGuide: state.removeGuide,
       updateGuide: state.updateGuide,
@@ -125,7 +130,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       brushType: state.brushType,
       brushColor: state.brushColor || '#000000',
       brushSize: state.brushSize || 2,
-      canvasSize: state.canvasSize || { width: 1080, height: 1080 },
+      canvasSize: state.canvasSize || DEFAULT_CANVAS_SIZE,
     }))
   );
 

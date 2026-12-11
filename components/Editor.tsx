@@ -4,15 +4,14 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { Icons } from '../constants';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
-import { motion, AnimatePresence } from 'framer-motion';
 import { selectedLayerSelector } from '../store/selectors';
 import { NavTab } from '../types';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { ErrorBoundary } from './ErrorBoundary';
 import { SidePanel } from './SidePanel';
-import { MobileNavBar } from './MobileNavBar';
-import { BottomSheet } from './BottomSheet';
+const MobileNavBar = React.lazy(() => import('./MobileNavBar').then((m) => ({ default: m.MobileNavBar })));
+const BottomSheet = React.lazy(() => import('./BottomSheet').then((m) => ({ default: m.BottomSheet })));
 import { Canvas } from './Canvas';
 import { User, Project, AnimationSettings, Layer } from '../types';
 import { useEditorLogic } from '../hooks/useEditorLogic';
@@ -46,11 +45,17 @@ import { buildEditorShortcuts } from './editor/EditorShortcuts';
 import { AriaLiveAnnouncer } from './ui/AriaLiveAnnouncer';
 import { analyticsService } from '../services/analyticsService';
 import { computeAutoLayout } from '../utils/autoLayout';
-import { MobileQuickActions } from './MobileQuickActions';
+const MobileQuickActions = React.lazy(() =>
+  import('./MobileQuickActions').then((m) => ({ default: m.MobileQuickActions }))
+);
 import { useShakeToUndo } from '../hooks/useShakeToUndo';
-import { MobileToolbar } from './MobileToolbar';
-import { MobileContextMenu } from './MobileContextMenu';
-import { MobileTransformController } from './MobileTransformController';
+const MobileToolbar = React.lazy(() => import('./MobileToolbar').then((m) => ({ default: m.MobileToolbar })));
+const MobileContextMenu = React.lazy(() =>
+  import('./MobileContextMenu').then((m) => ({ default: m.MobileContextMenu }))
+);
+const MobileTransformController = React.lazy(() =>
+  import('./MobileTransformController').then((m) => ({ default: m.MobileTransformController }))
+);
 import { useCollaboration } from '../hooks/useCollaboration';
 import { MlModelProgressToast } from './ui/MlModelProgressToast';
 import { computeStepZoom, computeZoomAroundPoint, computeFitRectViewport } from '../utils/viewportZoom';
@@ -139,6 +144,10 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     return () => {
       delete (window as any).useStore;
     };
+  }, []);
+
+  const handleCanvasZoomChange = useCallback((z: number) => {
+    useStore.getState().setZoom(z);
   }, []);
 
   const selectedLayerId = useMemo(() => {
@@ -527,7 +536,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               <Canvas
                 onDoubleClickLayer={handleLayerDoubleClick}
                 zoom={zoom}
-                onZoomChange={(z) => useStore.getState().setZoom(z)}
+                onZoomChange={handleCanvasZoomChange}
                 onFileUpload={handleFileUploads}
                 onAddLogoToCanvas={handleAddLogoToCanvas}
                 booleanPreview={booleanPreview}
@@ -825,106 +834,112 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         )}
       </div>
 
-      <MobileNavBar
-        activeTab={activeTab}
-        onSelectTab={(tab) => {
-          useStore.getState().setActiveTab(tab);
-          if (tab !== NavTab.MOCKUP) {
-            setIsBottomSheetOpen(true);
-          } else {
-            setIsBottomSheetOpen(false);
-          }
-          haptics.selection();
-        }}
-      />
+      {isMobile && (
+        <React.Suspense fallback={null}>
+          <MobileNavBar
+            activeTab={activeTab}
+            onSelectTab={(tab) => {
+              useStore.getState().setActiveTab(tab);
+              if (tab !== NavTab.MOCKUP) {
+                setIsBottomSheetOpen(true);
+              } else {
+                setIsBottomSheetOpen(false);
+              }
+              haptics.selection();
+            }}
+          />
 
-      {isMobile && !showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && <MobileTransformController />}
+          {!showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && <MobileTransformController />}
 
-      {!showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && selectedLayerIds.length !== 1 && (
-        <MobileQuickActions />
+          {!showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && selectedLayerIds.length !== 1 && (
+            <MobileQuickActions />
+          )}
+
+          {!showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && (
+            <MobileToolbar
+              onAddText={() => {
+                useStore.getState().addTextLayer();
+                haptics.success();
+              }}
+              onAddShape={(shape) => {
+                useStore.getState().addShapeLayer(shape);
+                haptics.success();
+              }}
+              onAddImage={() => {
+                useStore.getState().setActiveTab(NavTab.MEDIA);
+                setIsBottomSheetOpen(true);
+                haptics.light();
+              }}
+              onDraw={() => {
+                useStore.getState().setPenMode(true);
+                useStore.getState().setActiveTab(NavTab.DRAW);
+                haptics.light();
+              }}
+            />
+          )}
+
+          {contextMenuLayerId && (
+            <MobileContextMenu
+              isOpen={showMobileContextMenu}
+              onClose={() => {
+                setShowMobileContextMenu(false);
+                setContextMenuLayerId(null);
+              }}
+              layerId={contextMenuLayerId}
+              onDuplicate={() => {
+                if (contextMenuLayerId) {
+                  useStore.getState().duplicateSelected();
+                  haptics.success();
+                }
+              }}
+              onDelete={() => {
+                if (contextMenuLayerId) {
+                  useStore.getState().deleteSelected();
+                  haptics.heavy();
+                }
+              }}
+              onBringToFront={() => {
+                if (contextMenuLayerId) {
+                  useStore.getState().moveLayer(contextMenuLayerId, 'front');
+                  haptics.medium();
+                }
+              }}
+              onSendToBack={() => {
+                if (contextMenuLayerId) {
+                  useStore.getState().moveLayer(contextMenuLayerId, 'back');
+                  haptics.medium();
+                }
+              }}
+            />
+          )}
+
+          {isBottomSheetOpen && (
+            <BottomSheet isOpen={isBottomSheetOpen} onClose={() => setIsBottomSheetOpen(false)} title={activeTab}>
+              <SidePanel
+                onGenerate={handleGenerate}
+                onApplyTheme={(colors) => useStore.getState().applyBrandColors(colors)}
+                onApplyLayout={handleApplyLayout}
+                getCanvasSnapshot={handleExportDataUrl}
+                uploadedImage={uploadedImage}
+                onStartDesign={handleStartDesign}
+                onPreviewMotion={(settings: AnimationSettings) => {
+                  if (previewTimeoutRef.current) {
+                    clearTimeout(previewTimeoutRef.current);
+                  }
+                  setPreviewAnimation(settings);
+                  previewTimeoutRef.current = setTimeout(
+                    () => {
+                      setPreviewAnimation(undefined);
+                      previewTimeoutRef.current = null;
+                    },
+                    settings.duration * 1000 + settings.delay * 1000 + 100
+                  );
+                }}
+              />
+            </BottomSheet>
+          )}
+        </React.Suspense>
       )}
-
-      {isMobile && !showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && (
-        <MobileToolbar
-          onAddText={() => {
-            useStore.getState().addTextLayer();
-            haptics.success();
-          }}
-          onAddShape={(shape) => {
-            useStore.getState().addShapeLayer(shape);
-            haptics.success();
-          }}
-          onAddImage={() => {
-            useStore.getState().setActiveTab(NavTab.MEDIA);
-            setIsBottomSheetOpen(true);
-            haptics.light();
-          }}
-          onDraw={() => {
-            useStore.getState().setPenMode(true);
-            useStore.getState().setActiveTab(NavTab.DRAW);
-            haptics.light();
-          }}
-        />
-      )}
-
-      {isMobile && contextMenuLayerId && (
-        <MobileContextMenu
-          isOpen={showMobileContextMenu}
-          onClose={() => {
-            setShowMobileContextMenu(false);
-            setContextMenuLayerId(null);
-          }}
-          layerId={contextMenuLayerId}
-          onDuplicate={() => {
-            if (contextMenuLayerId) {
-              useStore.getState().duplicateSelected();
-              haptics.success();
-            }
-          }}
-          onDelete={() => {
-            if (contextMenuLayerId) {
-              useStore.getState().deleteSelected();
-              haptics.heavy();
-            }
-          }}
-          onBringToFront={() => {
-            if (contextMenuLayerId) {
-              useStore.getState().moveLayer(contextMenuLayerId, 'front');
-              haptics.medium();
-            }
-          }}
-          onSendToBack={() => {
-            if (contextMenuLayerId) {
-              useStore.getState().moveLayer(contextMenuLayerId, 'back');
-              haptics.medium();
-            }
-          }}
-        />
-      )}
-
-      <BottomSheet isOpen={isBottomSheetOpen} onClose={() => setIsBottomSheetOpen(false)} title={activeTab}>
-        <SidePanel
-          onGenerate={handleGenerate}
-          onApplyTheme={(colors) => useStore.getState().applyBrandColors(colors)}
-          onApplyLayout={handleApplyLayout}
-          getCanvasSnapshot={handleExportDataUrl}
-          uploadedImage={uploadedImage}
-          onStartDesign={handleStartDesign}
-          onPreviewMotion={(settings: AnimationSettings) => {
-            if (previewTimeoutRef.current) {
-              clearTimeout(previewTimeoutRef.current);
-            }
-            setPreviewAnimation(settings);
-            previewTimeoutRef.current = setTimeout(
-              () => {
-                setPreviewAnimation(undefined);
-                previewTimeoutRef.current = null;
-              },
-              settings.duration * 1000 + settings.delay * 1000 + 100
-            );
-          }}
-        />
-      </BottomSheet>
 
       <ErrorBoundary componentName="Modals" variant="widget">
         <React.Suspense fallback={null}>

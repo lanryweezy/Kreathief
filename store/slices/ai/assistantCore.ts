@@ -16,6 +16,17 @@ import { log } from '../../../utils/log';
 import { v4 as uuidv4 } from 'uuid';
 import type { StoreState } from '../../useStore';
 
+function fastCloneArtboards<T>(value: T): T {
+  try {
+    if (typeof structuredClone === 'function') {
+      return structuredClone(value);
+    }
+  } catch {
+    // Fall back to JSON cloning if non-cloneable fields exist
+  }
+  return JSON.parse(JSON.stringify(value));
+}
+
 export interface AIAssistantSlice extends AIAssistantState {
   // Actions
   toggleAssistant: () => void;
@@ -267,7 +278,7 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
         const targetPin = overridePin !== undefined ? overridePin : state.spatialPin;
 
         const preSnapshot: TurnCheckpoint = {
-          artboards: JSON.parse(JSON.stringify(get().artboards || [])),
+          artboards: fastCloneArtboards(get().artboards || []),
           activeArtboardId: get().activeArtboardId,
           canvasBackgroundColor: get().canvasBackgroundColor,
           canvasFilters: get().canvasFilters ? { ...get().canvasFilters } : (undefined as any),
@@ -366,7 +377,7 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
       }
 
       const currentSnapshot: TurnCheckpoint = {
-        artboards: JSON.parse(JSON.stringify(state.artboards || [])),
+        artboards: fastCloneArtboards(state.artboards || []),
         activeArtboardId: state.activeArtboardId,
         canvasBackgroundColor: state.canvasBackgroundColor,
         canvasFilters: state.canvasFilters ? { ...state.canvasFilters } : undefined,
@@ -378,7 +389,7 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
       liveBeforePreviewSnapshot = null;
 
       set((s: any) => ({
-        artboards: JSON.parse(JSON.stringify(cp.artboards || [])),
+        artboards: fastCloneArtboards(cp.artboards || []),
         activeArtboardId: cp.activeArtboardId,
         canvasBackgroundColor: cp.canvasBackgroundColor,
         ...(cp.canvasFilters ? { canvasFilters: { ...cp.canvasFilters } } : {}),
@@ -441,7 +452,7 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
 
       if (!liveBeforePreviewSnapshot) {
         liveBeforePreviewSnapshot = {
-          artboards: JSON.parse(JSON.stringify(state.artboards || [])),
+          artboards: fastCloneArtboards(state.artboards || []),
           activeArtboardId: state.activeArtboardId,
           canvasBackgroundColor: state.canvasBackgroundColor,
           canvasFilters: state.canvasFilters ? { ...state.canvasFilters } : undefined,
@@ -452,7 +463,7 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
 
       const cp = msg.turnCheckpoint;
       set({
-        artboards: JSON.parse(JSON.stringify(cp.artboards || [])),
+        artboards: fastCloneArtboards(cp.artboards || []),
         activeArtboardId: cp.activeArtboardId,
         canvasBackgroundColor: cp.canvasBackgroundColor,
         ...(cp.canvasFilters ? { canvasFilters: { ...cp.canvasFilters } } : {}),
