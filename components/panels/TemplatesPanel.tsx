@@ -13,6 +13,7 @@ import { SmartTemplatesPanel } from './SmartTemplatesPanel';
 import { AIGenerateModal } from '../modals/AIGenerateModal';
 import { smartTemplateService } from '../../services/smartTemplateService';
 import { createProjectFromTemplate } from '../../data/templates';
+import { TEMPLATE_COLOR_THEMES, COLOR_THEME_VIBES, type ColorThemeVibe } from '../../data/templateColorThemes';
 import { generateStyleTemplates, type StyleTemplate } from '../../services/styleTemplateGenerator';
 import {
   STYLE_CATEGORIES,
@@ -48,17 +49,6 @@ const DESIGN_CATEGORIES = [
   { id: 'Personal', label: 'Personal', icon: Icons.User, color: 'from-green-500 to-emerald-600' },
 ];
 
-const THEMES = [
-  { name: 'Midnight', colors: ['#0f172a', '#1e293b', '#38bdf8', '#f8fafc'] },
-  { name: 'Neon', colors: ['#09090b', '#27272a', '#d946ef', '#22d3ee'] },
-  { name: 'Sunset', colors: ['#fff7ed', '#fed7aa', '#f97316', '#431407'] },
-  { name: 'Solarized', colors: ['#002b36', '#073642', '#268bd2', '#859900'] },
-  { name: 'Nordic', colors: ['#2e3440', '#3b4252', '#88c0d0', '#eceff4'] },
-  { name: 'Amethyst', colors: ['#1a1a2e', '#16213e', 'brand-600', '#e94560'] },
-  { name: 'Luxury', colors: ['#0c0a09', '#1c1917', '#d6d3d1', '#e7e5e4'] },
-  { name: 'Corporate', colors: ['#ffffff', '#f1f5f9', '#3b82f6', '#1e3a8a'] },
-];
-
 export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
   setPrompt: _setPrompt,
   setAspectRatio: _setAspectRatio,
@@ -77,6 +67,8 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
   const [styleCategory, setStyleCategory] = useState<StyleCategory | 'all'>('all');
   const [visibleStylesLimit, setVisibleStylesLimit] = useState(15);
   const [visibleStarterLimit, setVisibleStarterLimit] = useState(12);
+  const [showAllThemes, setShowAllThemes] = useState(false);
+  const [themeVibe, setThemeVibe] = useState<ColorThemeVibe>('all');
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -156,6 +148,18 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
       });
     }
   };
+
+  const filteredThemes = useMemo(() => {
+    if (themeVibe === 'all') {
+      return TEMPLATE_COLOR_THEMES;
+    }
+    return TEMPLATE_COLOR_THEMES.filter((t) => t.vibe === themeVibe);
+  }, [themeVibe]);
+
+  const visibleThemes = useMemo(
+    () => (showAllThemes ? filteredThemes : filteredThemes.slice(0, 12)),
+    [showAllThemes, filteredThemes]
+  );
 
   const activeCategoryLabel = DESIGN_CATEGORIES.find((c) => c.id === category)?.label || 'All Designs';
 
@@ -340,23 +344,57 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
             <>
               {/* Themes Section */}
               <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-xs font-bold text-gray-400 uppercase">Color Themes</h4>
+                <div className="flex items-center justify-between mb-2.5">
+                  <h4 className="text-xs font-bold text-gray-400 uppercase">
+                    Color Themes ({TEMPLATE_COLOR_THEMES.length})
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllThemes((prev) => !prev)}
+                    className="text-[10px] font-semibold text-zinc-400 hover:text-white transition-colors"
+                  >
+                    {showAllThemes ? 'Collapse' : `View All (${TEMPLATE_COLOR_THEMES.length})`}
+                  </button>
                 </div>
-                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                  {THEMES.map((theme, i) => (
+
+                {showAllThemes && (
+                  <div className="flex gap-1.5 overflow-x-auto no-scrollbar mb-3 pb-0.5">
+                    {COLOR_THEME_VIBES.map((vibe) => (
+                      <button
+                        key={vibe.id}
+                        type="button"
+                        onClick={() => setThemeVibe(vibe.id)}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-semibold shrink-0 border transition-colors ${
+                          themeVibe === vibe.id
+                            ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                            : 'bg-surface-dark-3 text-zinc-400 border-white/10 hover:text-white'
+                        }`}
+                      >
+                        {vibe.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div
+                  className={
+                    showAllThemes ? 'grid grid-cols-4 gap-2.5' : 'flex gap-2.5 overflow-x-auto no-scrollbar pb-1'
+                  }
+                >
+                  {visibleThemes.map((theme) => (
                     <button
-                      key={i}
+                      key={theme.id}
+                      type="button"
                       onClick={() => onApplyTheme && onApplyTheme(theme.colors)}
-                      className="flex-shrink-0 group flex flex-col gap-1 w-12"
-                      title={theme.name}
+                      className="flex-shrink-0 group flex flex-col items-center gap-1 w-12"
+                      title={`${theme.name} (${theme.colors.join(', ')})`}
                     >
-                      <div className="h-12 w-12 rounded-full overflow-hidden border border-gray-700 group-hover:border-white transition-colors relative flex flex-wrap">
+                      <div className="h-11 w-11 rounded-full overflow-hidden border border-white/15 group-hover:border-white transition-colors relative flex flex-wrap shadow-sm">
                         {theme.colors.map((c, ci) => (
-                          <div key={ci} style={{ backgroundColor: c }} className="w-1/2 h-1/2"></div>
+                          <div key={ci} style={{ backgroundColor: c }} className="w-1/2 h-1/2" />
                         ))}
                       </div>
-                      <span className="text-micro text-gray-500 text-center truncate group-hover:text-gray-300">
+                      <span className="text-micro text-gray-400 text-center truncate w-full group-hover:text-white">
                         {theme.name}
                       </span>
                     </button>
