@@ -10,6 +10,7 @@ import { SpatialPin } from './spatialContextEngine';
 import { generateLayerId } from '../utils/layers/layerUtils';
 import { lintArtboardDesign, lintCanvasMutations } from './canvasDesignLinter';
 import { formatBrandKitPromptDigest } from './brandGuardrailsEngine';
+import { formatTasteMemoryDirective } from './copyBrandIntelligenceEngine';
 import { safeParseJSON } from '../utils/errorHandling';
 import { getAIErrorMessage } from '../utils/errorMessages';
 import { runStudioAgentTurn } from './studioAgentRuntime';
@@ -154,12 +155,14 @@ LIVING PROJECT BRIEF MEMORY (Persistently tracked across turns â€” ALWAYS r
         ? (curState.brandKits || []).find((b: any) => b.id === curState.activeBrandKitId) || null
         : null;
     const brandGuardrailsSection = activeKit ? `\n${formatBrandKitPromptDigest(activeKit)}\n` : '';
+    const tasteDirective = formatTasteMemoryDirective();
+    const tasteMemorySection = tasteDirective ? `\n${tasteDirective}\n` : '';
 
     const systemPrompt = `You are the Kreathief Agentic Copilot. You have full control over the user's design canvas.
 You can read the current canvas state below and dispatch JSON function calls to modify it.
 
 ${context}
-${briefMemorySection}${brandGuardrailsSection}
+${briefMemorySection}${brandGuardrailsSection}${tasteMemorySection}
 
 You must respond with a strict JSON object starting with a concise conversational "response" string FIRST (so it streams immediately to the user), followed by the "actions" array.
 IMPORTANT: If the user's request is ambiguous (e.g. multiple layers could match and none is selected, or a key value like color/text/subject is missing), DO NOT GUESS. Instead, put one short specific question in "response", return "actions": [], set "needsClarification": true, and provide 2-4 helpful "quickReplies" options ({ "label": string, "prompt": string }) the user can click to answer.

@@ -11,6 +11,14 @@ import {
   normalizeExportFormatPreference,
 } from '../../services/profileService';
 import { PLANS } from '../../config/plans';
+import {
+  loadPersistentTasteMemory,
+  addCustomTasteRule,
+  removeTasteMemoryItem,
+  clearPersistentTasteMemory,
+  syncTasteMemoryToCloud,
+  type PersistentTasteMemory,
+} from '../../services/copyBrandIntelligenceEngine';
 
 function formatStorageBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
@@ -75,6 +83,9 @@ export const ProfileModal: React.FC = () => {
   const [snapToObjects, setSnapToObjects] = useState<boolean>(true);
   const [highDpiRendering, setHighDpiRendering] = useState<boolean>(true);
   const [browserStorageBytes, setBrowserStorageBytes] = useState<number>(0);
+  const [tasteMemory, setTasteMemory] = useState<PersistentTasteMemory>(() => loadPersistentTasteMemory());
+  const [newRuleText, setNewRuleText] = useState('');
+  const [newRuleKind, setNewRuleKind] = useState<'prefer' | 'avoid'>('prefer');
 
   const handleClose = useCallback(() => {
     setShowProfileModal(false);
@@ -122,6 +133,7 @@ export const ProfileModal: React.FC = () => {
       setDefaultFormat(normalizeExportFormatPreference(mergedPrefs.defaultFormat));
       setSnapToObjects(mergedPrefs.snapToObjects ?? true);
       setHighDpiRendering(mergedPrefs.highDpiRendering ?? true);
+      setTasteMemory(loadPersistentTasteMemory());
     }
   }, [user, showProfileModal]);
 
@@ -560,6 +572,161 @@ export const ProfileModal: React.FC = () => {
                       className="w-4 h-4 accent-brand-600 rounded cursor-pointer"
                     />
                   </label>
+                </div>
+
+                {/* AI Agent Taste Memory */}
+                <div
+                  data-testid="agent-memory-section"
+                  className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.08] space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-bold text-white">AI Agent Memory</div>
+                      <div className="text-[11px] text-white/50">
+                        Learned design preferences synced to your account across sessions and devices.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="reset-agent-memory-btn"
+                      onClick={() => {
+                        clearPersistentTasteMemory();
+                        void syncTasteMemoryToCloud(null);
+                        setTasteMemory(loadPersistentTasteMemory());
+                        addToast('AI Agent Memory reset.', 'info');
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-red-500/15 border border-white/10 hover:border-red-500/30 text-[10px] font-bold uppercase tracking-wider text-white/70 hover:text-red-300 transition-colors shrink-0"
+                    >
+                      Reset Memory
+                    </button>
+                  </div>
+
+                  {/* Quick Add Rule */}
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      aria-label="Memory rule type"
+                      value={newRuleKind}
+                      onChange={(e) => setNewRuleKind(e.target.value === 'avoid' ? 'avoid' : 'prefer')}
+                      className="bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-500"
+                    >
+                      <option value="prefer" className="bg-[#111113]">
+                        Prefer
+                      </option>
+                      <option value="avoid" className="bg-[#111113]">
+                        Avoid
+                      </option>
+                    </select>
+                    <input
+                      type="text"
+                      data-testid="agent-memory-rule-input"
+                      value={newRuleText}
+                      onChange={(e) => setNewRuleText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && newRuleText.trim()) {
+                          e.preventDefault();
+                          const next = addCustomTasteRule(newRuleText, newRuleKind);
+                          setTasteMemory(next);
+                          setNewRuleText('');
+                        }
+                      }}
+                      placeholder={
+                        newRuleKind === 'avoid'
+                          ? 'e.g. Never use script fonts or neon pink'
+                          : 'e.g. Prefer high-contrast Swiss editorial layouts'
+                      }
+                      className="flex-1 bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-brand-500"
+                    />
+                    <button
+                      type="button"
+                      data-testid="agent-memory-add-btn"
+                      onClick={() => {
+                        if (!newRuleText.trim()) {
+                          return;
+                        }
+                        const next = addCustomTasteRule(newRuleText, newRuleKind);
+                        setTasteMemory(next);
+                        setNewRuleText('');
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-xs font-bold transition-colors shrink-0"
+                    >
+                      Add
+                    </button>
+                  </div>
+
+                  {/* Active Memory Chips */}
+                  {(() => {
+                    const chips: Array<{
+                      field:
+                        | 'backgroundPreference'
+                        | 'preferredLayouts'
+                        | 'preferredFonts'
+                        | 'approvedDirections'
+                        | 'notes'
+                        | 'dislikedStyles';
+                      label: string;
+                      value: string;
+                      tone: 'prefer' | 'avoid';
+                    }> = [];
+                    if (tasteMemory.backgroundPreference) {
+                      chips.push({
+                        field: 'backgroundPreference',
+                        label:
+                          tasteMemory.backgroundPreference === 'dark'
+                            ? 'Prefers dark backgrounds'
+                            : 'Prefers light backgrounds',
+                        value: tasteMemory.backgroundPreference,
+                        tone: 'prefer',
+                      });
+                    }
+                    tasteMemory.preferredLayouts.forEach((v) =>
+                      chips.push({ field: 'preferredLayouts', label: v, value: v, tone: 'prefer' })
+                    );
+                    tasteMemory.preferredFonts.forEach((v) =>
+                      chips.push({ field: 'preferredFonts', label: v, value: v, tone: 'prefer' })
+                    );
+                    tasteMemory.approvedDirections.forEach((v) =>
+                      chips.push({ field: 'approvedDirections', label: `Approved: ${v}`, value: v, tone: 'prefer' })
+                    );
+                    tasteMemory.notes.forEach((v) =>
+                      chips.push({ field: 'notes', label: v, value: v, tone: 'prefer' })
+                    );
+                    tasteMemory.dislikedStyles.forEach((v) =>
+                      chips.push({ field: 'dislikedStyles', label: `Avoid: ${v}`, value: v, tone: 'avoid' })
+                    );
+
+                    if (chips.length === 0) {
+                      return (
+                        <p className="text-[11px] text-white/40 italic">
+                          No learned style rules yet. The agent learns automatically as you approve concepts, revert
+                          edits, or add rules above.
+                        </p>
+                      );
+                    }
+                    return (
+                      <div className="flex flex-wrap gap-1.5">
+                        {chips.map((chip) => (
+                          <span
+                            key={`${chip.field}:${chip.value}`}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] border ${
+                              chip.tone === 'avoid'
+                                ? 'bg-red-500/10 border-red-500/25 text-red-200'
+                                : 'bg-white/[0.05] border-white/10 text-white/85'
+                            }`}
+                          >
+                            <span className="max-w-[240px] truncate">{chip.label}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${chip.label}`}
+                              onClick={() => setTasteMemory(removeTasteMemoryItem(chip.field, chip.value))}
+                              className="text-white/45 hover:text-white leading-none"
+                            >
+                              x
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             )}

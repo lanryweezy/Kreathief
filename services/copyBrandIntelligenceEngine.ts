@@ -642,10 +642,12 @@ export function formatBrandKitApplicationExplanation(
   return `Applied "${brandKit.name}" Brand Kit: ${parts.join(' and ')}.`;
 }
 
-// ─── #4 Persistent Taste Memory Across Sessions ───────────────────────────────
+// #4 Persistent Taste Memory Across Sessions (Local + Account Cloud Sync)
 
 const TASTE_MEMORY_STORAGE_KEY = 'kreathief_taste_memory_v1';
+const CLOUD_TASTE_MEMORY_META_KEY = 'kreathief_taste_memory';
 let inMemoryTasteFallback: PersistentTasteMemory | null = null;
+let cloudSyncTimer: ReturnType<typeof setTimeout> | null = null;
 
 function createEmptyTasteMemory(): PersistentTasteMemory {
   return {
@@ -663,6 +665,85 @@ function dedupeCap(items: string[], max: number = 8): string[] {
   return Array.from(new Set(items.map((s) => s.trim()).filter(Boolean))).slice(-max);
 }
 
+function estimateHexLuminance(hex?: string | null): number | null {
+  if (!hex || typeof hex !== 'string') {
+    return null;
+  }
+  const cleaned = hex.trim().replace(/^#/, '');
+  const full =
+    cleaned.length === 3
+      ? cleaned
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : cleaned;
+  if (!/^[0-9a-f]{6}$/i.test(full)) {
+    return null;
+  }
+  const r = parseInt(full.slice(0, 2), 16) / 255;
+  const g = parseInt(full.slice(2, 4), 16) / 255;
+  const b = parseInt(full.slice(4, 6), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function normalizeTasteMemory(raw: Partial<PersistentTasteMemory> | null | undefined): PersistentTasteMemory {
+  const base = createEmptyTasteMemory();
+  if (!raw || typeof raw !== 'object') {
+    return base;
+  }
+  return {
+    version: 1,
+    updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : Date.now(),
+    backgroundPreference:
+      raw.backgroundPreference === 'dark' || raw.backgroundPreference === 'light'
+        ? raw.backgroundPreference
+        : undefined,
+    preferredLayouts: dedupeCap(Array.isArray(raw.preferredLayouts) ? raw.preferredLayouts : []),
+    preferredFonts: dedupeCap(Array.isArray(raw.preferredFonts) ? raw.preferredFonts : []),
+    dislikedStyles: dedupeCap(Array.isArray(raw.dislikedStyles) ? raw.dislikedStyles : [], 12),
+    approvedDirections: dedupeCap(Array.isArray(raw.approvedDirections) ? raw.approvedDirections : []),
+    notes: dedupeCap(Array.isArray(raw.notes) ? raw.notes : [], 10),
+  };
+}
+
+function scheduleCloudTasteSync(memory: PersistentTasteMemory | null): void {
+  const isTest = typeof process !== 'undefined' && (process.env?.NODE_ENV === 'test' || Boolean(process.env?.VITEST));
+  if (isTest || typeof window === 'undefined') {
+    return;
+  }
+  if (cloudSyncTimer) {
+    clearTimeout(cloudSyncTimer);
+  }
+  cloudSyncTimer = setTimeout(() => {
+    cloudSyncTimer = null;
+    void syncTasteMemoryToCloud(memory);
+  }, 1500);
+}
+
+export function mergePersistentTasteMemory(
+  local: PersistentTasteMemory,
+  remote: Partial<PersistentTasteMemory> | null | undefined
+): PersistentTasteMemory {
+  if (!remote || typeof remote !== 'object') {
+    return normalizeTasteMemory(local);
+  }
+  const normLocal = normalizeTasteMemory(local);
+  const normRemote = normalizeTasteMemory(remote);
+  const remoteIsNewer = normRemote.updatedAt > normLocal.updatedAt;
+  return {
+    version: 1,
+    updatedAt: Math.max(normLocal.updatedAt, normRemote.updatedAt),
+    backgroundPreference: remoteIsNewer
+      ? (normRemote.backgroundPreference ?? normLocal.backgroundPreference)
+      : (normLocal.backgroundPreference ?? normRemote.backgroundPreference),
+    preferredLayouts: dedupeCap([...normRemote.preferredLayouts, ...normLocal.preferredLayouts]),
+    preferredFonts: dedupeCap([...normRemote.preferredFonts, ...normLocal.preferredFonts]),
+    dislikedStyles: dedupeCap([...normRemote.dislikedStyles, ...normLocal.dislikedStyles], 12),
+    approvedDirections: dedupeCap([...normRemote.approvedDirections, ...normLocal.approvedDirections]),
+    notes: dedupeCap([...normRemote.notes, ...normLocal.notes], 10),
+  };
+}
+
 export function loadPersistentTasteMemory(): PersistentTasteMemory {
   try {
     if (typeof localStorage !== 'undefined') {
@@ -670,10 +751,7 @@ export function loadPersistentTasteMemory(): PersistentTasteMemory {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.version === 1) {
-          return {
-            ...createEmptyTasteMemory(),
-            ...parsed,
-          };
+          return normalizeTasteMemory(parsed);
         }
       }
     }
@@ -683,17 +761,11 @@ export function loadPersistentTasteMemory(): PersistentTasteMemory {
   return inMemoryTasteFallback ? { ...inMemoryTasteFallback } : createEmptyTasteMemory();
 }
 
-export function savePersistentTasteMemory(memory: PersistentTasteMemory): PersistentTasteMemory {
-  const clean: PersistentTasteMemory = {
-    version: 1,
-    updatedAt: Date.now(),
-    backgroundPreference: memory.backgroundPreference,
-    preferredLayouts: dedupeCap(memory.preferredLayouts || []),
-    preferredFonts: dedupeCap(memory.preferredFonts || []),
-    dislikedStyles: dedupeCap(memory.dislikedStyles || [], 12),
-    approvedDirections: dedupeCap(memory.approvedDirections || []),
-    notes: dedupeCap(memory.notes || [], 10),
-  };
+export function savePersistentTasteMemory(
+  memory: PersistentTasteMemory,
+  options?: { skipCloudSync?: boolean }
+): PersistentTasteMemory {
+  const clean = normalizeTasteMemory({ ...memory, updatedAt: Date.now() });
   inMemoryTasteFallback = clean;
   try {
     if (typeof localStorage !== 'undefined') {
@@ -702,10 +774,13 @@ export function savePersistentTasteMemory(memory: PersistentTasteMemory): Persis
   } catch {
     // Ignore storage write errors
   }
+  if (!options?.skipCloudSync) {
+    scheduleCloudTasteSync(clean);
+  }
   return clean;
 }
 
-export function clearPersistentTasteMemory(): void {
+export function clearPersistentTasteMemory(options?: { skipCloudSync?: boolean }): void {
   inMemoryTasteFallback = null;
   try {
     if (typeof localStorage !== 'undefined') {
@@ -714,6 +789,124 @@ export function clearPersistentTasteMemory(): void {
   } catch {
     // Ignore
   }
+  if (!options?.skipCloudSync) {
+    scheduleCloudTasteSync(null);
+  }
+}
+
+export async function syncTasteMemoryToCloud(memory?: PersistentTasteMemory | null): Promise<boolean> {
+  try {
+    const { db: supabase } = await import('../lib/supabase/client');
+    const auth = (supabase as any)?.auth;
+    if (!auth || typeof auth.getUser !== 'function' || typeof auth.updateUser !== 'function') {
+      return false;
+    }
+    const { data: userData } = await auth.getUser();
+    if (!userData?.user?.id) {
+      return false;
+    }
+    const payload = memory === undefined ? loadPersistentTasteMemory() : memory;
+    const { error } = await auth.updateUser({
+      data: {
+        [CLOUD_TASTE_MEMORY_META_KEY]: payload,
+      },
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function hydrateTasteMemoryFromCloud(): Promise<PersistentTasteMemory> {
+  const local = loadPersistentTasteMemory();
+  try {
+    const { db: supabase } = await import('../lib/supabase/client');
+    const auth = (supabase as any)?.auth;
+    if (!auth || typeof auth.getUser !== 'function') {
+      return local;
+    }
+    const { data: userData } = await auth.getUser();
+    const remote = userData?.user?.user_metadata?.[CLOUD_TASTE_MEMORY_META_KEY];
+    if (!remote || typeof remote !== 'object') {
+      return local;
+    }
+    const merged = mergePersistentTasteMemory(local, remote as Partial<PersistentTasteMemory>);
+    return savePersistentTasteMemory(merged, { skipCloudSync: true });
+  } catch {
+    return local;
+  }
+}
+
+export interface TasteOutcomeInput {
+  approvedDirection?: string;
+  rejectedDirections?: string[];
+  backgroundHex?: string;
+  revertedSummary?: string;
+}
+
+export function recordTasteOutcome(outcome: TasteOutcomeInput): PersistentTasteMemory {
+  const mem = loadPersistentTasteMemory();
+  if (outcome.approvedDirection && outcome.approvedDirection.trim()) {
+    mem.approvedDirections = dedupeCap([...mem.approvedDirections, outcome.approvedDirection.trim()]);
+  }
+  if (outcome.backgroundHex) {
+    const lum = estimateHexLuminance(outcome.backgroundHex);
+    if (lum !== null && lum < 0.25) {
+      mem.backgroundPreference = 'dark';
+    } else if (lum !== null && lum > 0.78) {
+      mem.backgroundPreference = 'light';
+    }
+  }
+  if (Array.isArray(outcome.rejectedDirections) && outcome.rejectedDirections.length > 0) {
+    const rejectedNote = outcome.rejectedDirections
+      .map((d) => d.trim())
+      .filter(Boolean)
+      .slice(0, 2);
+    if (rejectedNote.length > 0 && outcome.approvedDirection) {
+      mem.notes = dedupeCap(
+        [...mem.notes, `Chose "${outcome.approvedDirection.trim()}" over ${rejectedNote.join(' / ')}`],
+        10
+      );
+    }
+  }
+  if (outcome.revertedSummary && outcome.revertedSummary.trim()) {
+    const snippet = outcome.revertedSummary.replace(/\s+/g, ' ').trim().slice(0, 90);
+    mem.notes = dedupeCap([...mem.notes, `Recently reverted AI edit: "${snippet}"`], 10);
+  }
+  return savePersistentTasteMemory(mem);
+}
+
+export function addCustomTasteRule(rule: string, kind: 'prefer' | 'avoid'): PersistentTasteMemory {
+  const clean = (rule || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const mem = loadPersistentTasteMemory();
+  if (!clean) {
+    return mem;
+  }
+  if (kind === 'avoid') {
+    mem.dislikedStyles = dedupeCap([...mem.dislikedStyles, clean], 12);
+  } else {
+    mem.notes = dedupeCap([...mem.notes, clean], 10);
+  }
+  return savePersistentTasteMemory(mem);
+}
+
+export function removeTasteMemoryItem(
+  field:
+    | 'preferredLayouts'
+    | 'preferredFonts'
+    | 'dislikedStyles'
+    | 'approvedDirections'
+    | 'notes'
+    | 'backgroundPreference',
+  value?: string
+): PersistentTasteMemory {
+  const mem = loadPersistentTasteMemory();
+  if (field === 'backgroundPreference') {
+    mem.backgroundPreference = undefined;
+  } else if (value) {
+    mem[field] = (mem[field] || []).filter((item) => item !== value);
+  }
+  return savePersistentTasteMemory(mem);
 }
 
 export function recordTasteSignalFromPrompt(prompt: string, approvedDirection?: string): PersistentTasteMemory {
@@ -749,7 +942,7 @@ export function recordTasteSignalFromPrompt(prompt: string, approvedDirection?: 
     [/\b(?:no|avoid|hate|dislike|don't\s+use|never\s+use)\s+neon\b/, 'Dislikes neon accents'],
     [
       /\b(?:no|avoid|hate|dislike|don't\s+use|never\s+use)\s+(?:cheesy|stock|cliche|cliché)\b/,
-      'Dislikes stock clichés',
+      'Dislikes stock cliches',
     ],
     [
       /\b(?:no|avoid|hate|dislike|don't\s+use|never\s+use)\s+(?:purple|pink|magenta|rainbow)\b/,
@@ -800,6 +993,9 @@ export function formatTasteMemoryDirective(memory?: PersistentTasteMemory): stri
   }
   if (mem.approvedDirections.length > 0) {
     lines.push(`- Previously approved directions: ${mem.approvedDirections.slice(-3).join(', ')}.`);
+  }
+  if (mem.notes.length > 0) {
+    lines.push(`- Learned rules & recent feedback: ${mem.notes.slice(-4).join(' | ')}.`);
   }
   if (lines.length === 0) {
     return '';

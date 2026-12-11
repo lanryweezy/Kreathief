@@ -167,6 +167,9 @@ export const StudioShell: React.FC<StudioShellProps> = ({
         const savedUser = await authService.getSession();
         if (!cancelled && savedUser) {
           setUser(savedUser);
+          void import('./services/copyBrandIntelligenceEngine')
+            .then(({ hydrateTasteMemoryFromCloud }) => hydrateTasteMemoryFromCloud())
+            .catch(() => {});
         } else if (
           !cancelled &&
           window.location.pathname === '/editor' &&
@@ -257,6 +260,9 @@ export const StudioShell: React.FC<StudioShellProps> = ({
       storageService.invalidateProjectsCache();
       if (updatedUser) {
         void storageService.retryPendingSync();
+        void import('./services/copyBrandIntelligenceEngine')
+          .then(({ hydrateTasteMemoryFromCloud }) => hydrateTasteMemoryFromCloud())
+          .catch(() => {});
         if (location.pathname === '/auth') {
           navigate('/dashboard');
         }
@@ -342,6 +348,9 @@ export const StudioShell: React.FC<StudioShellProps> = ({
     }
     storageService.invalidateProjectsCache();
     void storageService.retryPendingSync();
+    void import('./services/copyBrandIntelligenceEngine')
+      .then(({ hydrateTasteMemoryFromCloud }) => hydrateTasteMemoryFromCloud())
+      .catch(() => {});
     setUser(loggedInUser);
     navigate(resolvePostAuthRedirect(), { replace: true });
   };

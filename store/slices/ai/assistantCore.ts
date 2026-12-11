@@ -392,6 +392,21 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
         future: [],
         hasUnsavedChanges: true,
       }));
+      if (msg.content) {
+        const revertedSnippet = String(msg.content).replace(/\s+/g, ' ').trim().slice(0, 90);
+        if (revertedSnippet) {
+          void import('../../../services/copyBrandIntelligenceEngine')
+            .then(({ recordTasteOutcome }) => {
+              recordTasteOutcome({ revertedSummary: revertedSnippet });
+            })
+            .catch(() => {});
+          if (typeof state.updateCreativeBriefMemory === 'function') {
+            state.updateCreativeBriefMemory({
+              rejected_decisions: [`User reverted edit: "${revertedSnippet}"`],
+            });
+          }
+        }
+      }
       state.addToast?.('Reverted canvas to before this turn.', 'info');
       return true;
     },

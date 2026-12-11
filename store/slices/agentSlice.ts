@@ -1092,6 +1092,10 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
     }
 
     const dropSet = new Set(compareIds.filter((id) => id !== chosen.id));
+    const droppedNames = (state.artboards || [])
+      .filter((a: any) => dropSet.has(a.id))
+      .map((a: any) => String(a.name || '').trim())
+      .filter(Boolean);
     const remaining = (state.artboards || []).filter((a: any) => !dropSet.has(a.id));
 
     set({
@@ -1107,6 +1111,21 @@ export const createAgentSlice: StateCreator<StoreState, [], [], AgentSlice> = (s
       state.endBatch();
     }
     get().focusConceptArtboard(chosen.id);
+    void import('../../services/copyBrandIntelligenceEngine')
+      .then(({ recordTasteOutcome }) => {
+        recordTasteOutcome({
+          approvedDirection: chosen.name || 'Selected Direction',
+          rejectedDirections: droppedNames,
+          backgroundHex: chosen.backgroundColor,
+        });
+      })
+      .catch(() => {});
+    if (droppedNames.length > 0 && typeof state.updateCreativeBriefMemory === 'function') {
+      state.updateCreativeBriefMemory({
+        user_approved: [`Kept concept "${chosen.name || 'Selected Direction'}"`],
+        rejected_decisions: droppedNames.map((n: string) => `Passed on concept "${n}"`),
+      });
+    }
     state.addToast?.(`Kept "${chosen.name || 'Selected Direction'}" on canvas.`, 'success');
   },
 
