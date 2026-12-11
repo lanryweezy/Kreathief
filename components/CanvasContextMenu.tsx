@@ -1,10 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../constants';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
-import { log } from '../utils/log';
-import { exportToReactCode } from '../utils/codeExport';
 
 interface CanvasContextMenuProps {
   x: number;
@@ -15,7 +13,7 @@ interface CanvasContextMenuProps {
 export const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, onClose }) => {
   const menuRef = useRef<HTMLDivElement>(null);
   const menuItemsRef = useRef<HTMLButtonElement[]>([]);
-  const [visible, setVisible] = useState(false);
+  const [coords, setCoords] = useState({ left: x, top: y });
   const [activeIndex, setActiveIndex] = useState(0);
 
   const {
@@ -46,18 +44,25 @@ export const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, onCl
     }))
   );
 
-  useEffect(() => {
-    requestAnimationFrame(() => setVisible(true));
-  }, []);
-
-  useEffect(() => {
-    if (visible) {
-      menuItemsRef.current[0]?.focus();
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!el || typeof window === 'undefined') {
+      setCoords({ left: x, top: y });
+      return;
     }
-  }, [visible]);
+    const rect = el.getBoundingClientRect();
+    const width = rect.width || 240;
+    const height = rect.height || 260;
+    const clampedLeft = Math.max(8, Math.min(x, window.innerWidth - width - 8));
+    const clampedTop = Math.max(8, Math.min(y, window.innerHeight - height - 8));
+    setCoords({ left: clampedLeft, top: clampedTop });
+  }, [x, y]);
 
   useEffect(() => {
     const handleOut = (e: MouseEvent) => {
+      if (e.button === 2) {
+        return;
+      }
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         onClose();
       }
@@ -67,16 +72,13 @@ export const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, onCl
         onClose();
       }
     };
-    document.addEventListener('click', handleOut);
+    document.addEventListener('mousedown', handleOut);
     document.addEventListener('keydown', handleEsc);
     return () => {
-      document.removeEventListener('click', handleOut);
+      document.removeEventListener('mousedown', handleOut);
       document.removeEventListener('keydown', handleEsc);
     };
   }, [onClose]);
-
-  const adjustedX = Math.min(x, window.innerWidth - 272);
-  const adjustedY = Math.min(y, window.innerHeight - 450);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
@@ -99,6 +101,7 @@ export const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, onCl
     }
   };
 
+  menuItemsRef.current = [];
   let miIndex = 0;
 
   const MI = ({ onClick, icon: Icon, children, disabled = false }: any) => {
@@ -106,24 +109,27 @@ export const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, onCl
     return (
       <button
         ref={(el) => {
-          menuItemsRef.current[currentIndex] = el!;
+          if (el) {
+            menuItemsRef.current[currentIndex] = el;
+          }
         }}
+        type="button"
         role="menuitem"
         tabIndex={currentIndex === activeIndex ? 0 : -1}
         onClick={disabled ? undefined : onClick}
         disabled={disabled}
-        className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-sm transition-all text-left rounded-lg mx-1 group/mi ${
-          disabled ? 'text-gray-700 cursor-not-allowed' : 'text-gray-300 hover:bg-brand-600 hover:text-white'
+        className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium transition-colors text-left rounded-lg mx-1 group/mi ${
+          disabled ? 'text-zinc-600 cursor-not-allowed' : 'text-zinc-200 hover:bg-white/10 hover:text-white'
         }`}
         style={{ width: 'calc(100% - 8px)' }}
       >
-        <Icon className="w-4 h-4 shrink-0 opacity-70 group-hover/mi:opacity-100" />
-        <span className="flex-1">{children}</span>
+        <Icon className="w-3.5 h-3.5 shrink-0 opacity-75 group-hover/mi:opacity-100" />
+        <span className="flex-1 flex items-center min-w-0 truncate">{children}</span>
       </button>
     );
   };
 
-  const Div = () => <div className="h-px bg-white/5 my-1 mx-3" />;
+  const Div = () => <div className="h-px bg-white/10 my-1 mx-2" />;
 
   return createPortal(
     <div
@@ -131,12 +137,12 @@ export const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, onCl
       data-context-menu
       role="menu"
       onKeyDown={handleKeyDown}
-      className={`fixed z-[9999] w-72 bg-surface-dark-3/98 border border-white/10 rounded-2xl shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] py-4 flex flex-col backdrop-blur-2xl overflow-hidden select-none transition-opacity duration-150 pointer-events-auto ${visible ? 'opacity-100' : 'opacity-0'}`}
-      style={{ top: adjustedY, left: adjustedX }}
+      className="fixed z-[9999] w-60 bg-[#121216] border border-white/15 rounded-xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] py-1.5 flex flex-col max-h-[calc(100vh-16px)] overflow-y-auto custom-scrollbar select-none pointer-events-auto"
+      style={{ top: coords.top, left: coords.left }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="px-5 pb-3 mb-2 border-b border-white/5">
-        <p className="text-[11px] font-black text-slate-500 uppercase tracking-[0.2em] truncate italic">WORKSPACE</p>
+      <div className="px-3.5 py-1.5 mb-1 border-b border-white/10">
+        <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider truncate">Canvas Workspace</p>
       </div>
 
       <MI
@@ -148,7 +154,7 @@ export const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, onCl
         disabled={!clipboardLayer}
       >
         Paste Here
-        <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">Ctrl+V</span>
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+V</span>
       </MI>
 
       <Div />
@@ -160,7 +166,7 @@ export const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, onCl
         }}
         icon={Icons.Plus}
       >
-        Add Canvas
+        Add Artboard
       </MI>
 
       <Div />
@@ -173,7 +179,7 @@ export const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, onCl
         icon={showGrid ? Icons.CheckSquare : Icons.Square}
       >
         {showGrid ? 'Hide Grid' : 'Show Grid'}
-        <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">Ctrl+'</span>
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+&apos;</span>
       </MI>
       <MI
         onClick={() => {
@@ -183,7 +189,7 @@ export const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, onCl
         icon={showRulers ? Icons.CheckSquare : Icons.Square}
       >
         {showRulers ? 'Hide Rulers' : 'Show Rulers'}
-        <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">Shift+R</span>
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Shift+R</span>
       </MI>
 
       <Div />
@@ -197,7 +203,7 @@ export const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, onCl
         disabled={past.length === 0}
       >
         Undo
-        <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">Ctrl+Z</span>
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+Z</span>
       </MI>
       <MI
         onClick={() => {
@@ -208,7 +214,7 @@ export const CanvasContextMenu: React.FC<CanvasContextMenuProps> = ({ x, y, onCl
         disabled={future.length === 0}
       >
         Redo
-        <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">Ctrl+Y</span>
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+Y</span>
       </MI>
     </div>,
     document.body

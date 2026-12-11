@@ -4,6 +4,7 @@ import { MultiSelectionHandles } from './MultiSelectionHandles';
 import { AlignmentPalette } from './AlignmentPalette';
 import { FloatingLayerToolbar } from './FloatingLayerToolbar';
 import { ContextMenu } from '../ContextMenu';
+import { CanvasContextMenu } from '../CanvasContextMenu';
 
 interface CanvasControlsProps {
   selectedLayerIds: string[];
@@ -83,14 +84,17 @@ export const CanvasControls: React.FC<CanvasControlsProps> = React.memo(
         )}
 
         {/* Context Menu */}
-        {contextMenu && (
-          <ContextMenu
-            x={contextMenu.x}
-            y={contextMenu.y}
-            layerId={contextMenu.layerId}
-            onClose={() => setContextMenu(null)}
-          />
-        )}
+        {contextMenu &&
+          (contextMenu.layerId === '__canvas__' ? (
+            <CanvasContextMenu x={contextMenu.x} y={contextMenu.y} onClose={() => setContextMenu(null)} />
+          ) : (
+            <ContextMenu
+              x={contextMenu.x}
+              y={contextMenu.y}
+              layerId={contextMenu.layerId}
+              onClose={() => setContextMenu(null)}
+            />
+          ))}
       </>
     );
   }

@@ -329,9 +329,16 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   );
   const handleSetSelectedLayerIds = useCallback((ids: string[]) => useStore.getState().setSelectedLayerIds(ids), []);
   const handleContextMenuCanvas = useCallback(
-    (pos: { clientX: number; clientY: number }, id: string) =>
-      setContextMenu({ x: pos.clientX, y: pos.clientY, layerId: id }),
-    [setContextMenu]
+    (pos: { clientX: number; clientY: number }, id: string) => {
+      if (id && id !== '__canvas__') {
+        const currentSelected = useStore.getState().selectedLayerIds || [];
+        if (!currentSelected.includes(id)) {
+          select(id);
+        }
+      }
+      setContextMenu({ x: pos.clientX, y: pos.clientY, layerId: id });
+    },
+    [select, setContextMenu]
   );
 
   const {
@@ -792,6 +799,9 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       return;
     }
     const handleClickOutside = (e: MouseEvent) => {
+      if (e.button === 2) {
+        return;
+      }
       const target = e.target as HTMLElement;
       if (!target.closest('[data-context-menu]')) {
         setContextMenu(null);

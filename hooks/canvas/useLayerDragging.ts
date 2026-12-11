@@ -130,7 +130,8 @@ export const useLayerDragging = ({
       }
 
       if (isRightClick) {
-        onContextMenu?.({ clientX, clientY }, layer.id);
+        // Desktop right-click opens cleanly via the native onContextMenu handler on the layer element
+        // so selection and coordinates align without fighting mousedown.
         return;
       }
 

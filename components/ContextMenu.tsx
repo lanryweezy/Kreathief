@@ -1,10 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { Icons } from '../constants';
 import { useStore } from '../store/useStore';
-import { log } from '../utils/log';
-import { exportToReactCode } from '../utils/codeExport';
 import { cleanSvgMarkup } from '../utils/svgSanitize';
 import { lintCanvasDesign } from '../services/canvasDesignLinter';
 import { VectorUtils } from '../utils/vectorUtils';
@@ -12,9 +10,7 @@ import { NavTab } from '../types';
 
 /**
  * Extensibility Point: AI Action Strategy Registry
- * Evidence of pressure: AI actions were defined in a hardcoded array and executed via a growing switch statement.
- * Contract: Implementors must provide an `id`, UI metadata (`label`, `icon`, `hint`, `type`), and an `execute` method that performs the action.
- * The registry enables registering new AI actions without modifying the core ContextMenu logic.
+ * Allows registering layer-contextual AI actions executed from the context menu.
  */
 export interface AiActionStrategy {
   id: string;
@@ -22,6 +18,7 @@ export interface AiActionStrategy {
   hint: string;
   icon: string;
   type: string;
+  hiddenInMenu?: boolean;
   execute(layerId: string, layer: any, store: any): void;
 }
 
@@ -29,8 +26,8 @@ export const aiActionRegistry = new Map<string, AiActionStrategy>();
 
 aiActionRegistry.set('remove-bg', {
   id: 'remove-bg',
-  label: 'Remove Background (AI)',
-  hint: 'Instantly remove image background with AI',
+  label: 'Remove Background',
+  hint: 'Clean transparent cutout',
   icon: 'Wand',
   type: 'image',
   execute(layerId, layer, store) {
@@ -45,55 +42,10 @@ aiActionRegistry.set('remove-bg', {
   },
 });
 
-aiActionRegistry.set('object-cutout', {
-  id: 'object-cutout',
-  label: 'Match & Cut Out Object',
-  hint: 'Describe an object to extract',
-  icon: 'Target',
-  type: 'image',
-  execute(layerId, layer, store) {
-    if (layer?.type === 'image') {
-      const target = window.prompt('Which object do you want to match and cut out? (e.g. "sunglasses", "red sneaker")');
-      if (target && target.trim()) {
-        store.cutoutObject(layerId, target.trim());
-        store.addToast?.(`Matching & cutting out "${target.trim()}"...`, 'info');
-      }
-    }
-  },
-});
-
-aiActionRegistry.set('extract-colors', {
-  id: 'extract-colors',
-  label: 'Extract Photo Colors',
-  hint: 'Auto-extract dominant palette',
-  icon: 'Palette',
-  type: 'image',
-  execute(layerId, layer, store) {
-    if (layer?.type === 'image') {
-      store.extractPhotoColors?.(layerId);
-      store.addToast?.('Extracting photo colors to palette...', 'info');
-    }
-  },
-});
-
-aiActionRegistry.set('vectorize', {
-  id: 'vectorize',
-  label: 'Convert to Vector',
-  hint: 'Convert photo to editable vector paths',
-  icon: 'Pen',
-  type: 'image',
-  execute(layerId, layer, store) {
-    if (layer?.type === 'image') {
-      store.vectorizeLayer(layerId, {});
-      store.addToast?.('Converting photo to vector paths...', 'info');
-    }
-  },
-});
-
 aiActionRegistry.set('upscale', {
   id: 'upscale',
   label: 'AI Upscale (4x)',
-  hint: 'Make image crisp and high-res',
+  hint: 'Enhance print resolution',
   icon: 'Zap',
   type: 'image',
   execute(layerId, layer, store) {
@@ -107,7 +59,7 @@ aiActionRegistry.set('upscale', {
 aiActionRegistry.set('magic-expand', {
   id: 'magic-expand',
   label: 'AI Expand (Outpaint)',
-  hint: 'Extend image borders seamlessly',
+  hint: 'Extend image borders',
   icon: 'Maximize',
   type: 'image',
   execute(layerId, layer, store) {
@@ -118,13 +70,42 @@ aiActionRegistry.set('magic-expand', {
   },
 });
 
+aiActionRegistry.set('vectorize', {
+  id: 'vectorize',
+  label: 'Convert to Vector',
+  hint: 'Trace to editable paths',
+  icon: 'Pen',
+  type: 'image',
+  execute(layerId, layer, store) {
+    if (layer?.type === 'image') {
+      store.vectorizeLayer(layerId, {});
+      store.addToast?.('Converting photo to vector paths...', 'info');
+    }
+  },
+});
+
+aiActionRegistry.set('extract-colors', {
+  id: 'extract-colors',
+  label: 'Extract Photo Colors',
+  hint: 'Sample palette from image',
+  icon: 'Palette',
+  type: 'image',
+  execute(layerId, layer, store) {
+    if (layer?.type === 'image') {
+      store.extractPhotoColors?.(layerId);
+      store.addToast?.('Extracting photo colors to palette...', 'info');
+    }
+  },
+});
+
 aiActionRegistry.set('fix-contrast', {
   id: 'fix-contrast',
-  label: 'Fix Contrast',
-  hint: 'AI adjusts colors for WCAG AA',
+  label: 'Check Contrast',
+  hint: 'Open Accessibility auditor',
   icon: 'Sun',
   type: 'text',
-  execute(layerId, layer, store) {
+  hiddenInMenu: true,
+  execute(_layerId, layer, store) {
     if (layer?.type === 'text') {
       if (typeof store.setActiveTab === 'function') {
         store.setActiveTab(NavTab.ACCESSIBILITY);
@@ -139,7 +120,7 @@ aiActionRegistry.set('fix-contrast', {
 aiActionRegistry.set('text-texture', {
   id: 'text-texture',
   label: 'AI Text Texture',
-  hint: 'Generate realistic 3D texture for this text',
+  hint: 'Generate 3D surface fill',
   icon: 'Sparkles',
   type: 'text',
   execute(layerId, layer, store) {
@@ -152,10 +133,11 @@ aiActionRegistry.set('text-texture', {
 
 aiActionRegistry.set('auto-layout', {
   id: 'auto-layout',
-  label: 'Auto-Layout Layer',
-  hint: 'AI applies smart alignment',
+  label: 'Snap to 8pt Grid',
+  hint: 'Align position to 8px step',
   icon: 'LayoutTemplate',
   type: 'all',
+  hiddenInMenu: true,
   execute(layerId, layer, store) {
     store.updateLayer(layerId, { x: Math.round((layer?.x ?? 0) / 8) * 8, y: Math.round((layer?.y ?? 0) / 8) * 8 });
     store.addToast?.('Layer snapped to 8pt grid', 'success');
@@ -164,12 +146,12 @@ aiActionRegistry.set('auto-layout', {
 
 aiActionRegistry.set('lint-fix', {
   id: 'lint-fix',
-  label: 'Design Lint Auto-Fix',
-  hint: 'Sub-5ms WCAG contrast, bounds & layout fix',
+  label: 'Auto-Fix Contrast & Layout',
+  hint: 'Repair WCAG & alignment issues',
   icon: 'Sparkles',
   type: 'all',
-  execute(layerId, layer, store) {
-    const activeArtboard = store.artboards?.find((a: any) => a.id === store.activeArtboardId);
+  execute(layerId, _layer, store) {
+    const activeArtboard = store.artboards?.find((a: any) => a.id === store.activeArtboardId) || store.artboards?.[0];
     if (!activeArtboard) {
       store.addToast?.('No active artboard found', 'error');
       return;
@@ -196,65 +178,73 @@ interface ContextMenuProps {
   onClose: () => void;
 }
 
+const EMPTY_ARTBOARDS: any[] = [];
+const EMPTY_IDS: string[] = [];
+
 export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose }) => {
   const menuRef = useRef<HTMLDivElement>(null);
   const menuItemsRef = useRef<HTMLButtonElement[]>([]);
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState('');
   const renameInputRef = useRef<HTMLInputElement>(null);
-  const [visible, setVisible] = useState(false);
+  const [coords, setCoords] = useState({ left: x, top: y });
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // ⚡ Bolt: Using useShallow to prevent unnecessary re-renders when unrelated store properties change.
-  // This ensures ContextMenu only re-renders when the specific properties/actions destructured below actually update.
   const {
     duplicateLayer,
     deleteLayer,
+    copyLayer,
+    pasteLayer,
+    clipboardLayer,
     moveLayer,
     updateLayer,
+    saveToHistory,
     artboards,
     activeArtboardId,
-    convertToComponent,
-    instantiateComponent,
-    detachInstance,
-    resetOverrides,
+    selectedLayerIds,
     addToast,
     undo,
     groupSelected,
     ungroupSelected,
-    setActivePanel,
-    removeBackground,
   } = useStore(
     useShallow((state) => ({
       duplicateLayer: state.duplicateLayer,
       deleteLayer: state.deleteLayer,
+      copyLayer: state.copyLayer,
+      pasteLayer: state.pasteLayer,
+      clipboardLayer: state.clipboardLayer,
       moveLayer: state.moveLayer,
       updateLayer: state.updateLayer,
-      artboards: state.artboards,
+      saveToHistory: state.saveToHistory,
+      artboards: Array.isArray(state.artboards) ? state.artboards : EMPTY_ARTBOARDS,
       activeArtboardId: state.activeArtboardId,
-      convertToComponent: state.convertToComponent,
-      instantiateComponent: state.instantiateComponent,
-      detachInstance: state.detachInstance,
-      resetOverrides: state.resetOverrides,
+      selectedLayerIds: Array.isArray(state.selectedLayerIds) ? state.selectedLayerIds : EMPTY_IDS,
       addToast: state.addToast,
       undo: state.undo,
       groupSelected: state.groupSelected,
       ungroupSelected: state.ungroupSelected,
-      setActivePanel: (state as any).setActivePanel,
-      removeBackground: (state as any).removeBackground,
     }))
   );
 
-  const clipboardLayer = useStore((s) => s.clipboardLayer);
-  const pasteLayer = useStore((s) => s.pasteLayer);
+  // Locate layer on active artboard first, then fall back across all artboards
+  const { owningArtboard, layer } = React.useMemo(() => {
+    const active = artboards.find((a: any) => a.id === activeArtboardId);
+    const activeFound = active?.layers?.find((l: any) => l?.id === layerId);
+    if (activeFound) {
+      return { owningArtboard: active, layer: activeFound };
+    }
+    for (const board of artboards) {
+      const found = board?.layers?.find((l: any) => l?.id === layerId);
+      if (found) {
+        return { owningArtboard: board, layer: found };
+      }
+    }
+    return { owningArtboard: active || artboards[0] || null, layer: null };
+  }, [artboards, activeArtboardId, layerId]);
 
-  const layers = React.useMemo(
-    () => artboards.find((a: any) => a.id === activeArtboardId)?.layers || [],
-    [artboards, activeArtboardId]
-  );
-
-  const layer = layers.find((l: any) => l.id === layerId);
-  const isLocked = layer?.locked || false;
+  const layers = React.useMemo(() => owningArtboard?.layers || [], [owningArtboard]);
+  const isLocked = Boolean(layer?.locked);
+  const isHidden = layer?.visible === false;
 
   useEffect(() => {
     if (layer) {
@@ -264,22 +254,30 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
 
   useEffect(() => {
     if (isRenaming) {
-      setTimeout(() => renameInputRef.current?.select(), 50);
+      setTimeout(() => renameInputRef.current?.select(), 30);
     }
   }, [isRenaming]);
 
-  useEffect(() => {
-    requestAnimationFrame(() => setVisible(true));
-  }, []);
-
-  useEffect(() => {
-    if (visible) {
-      menuItemsRef.current[0]?.focus();
+  // Dynamically measure rendered menu dimensions and clamp inside the viewport
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!el || typeof window === 'undefined') {
+      setCoords({ left: x, top: y });
+      return;
     }
-  }, [visible]);
+    const rect = el.getBoundingClientRect();
+    const width = rect.width || 256;
+    const height = rect.height || 360;
+    const clampedLeft = Math.max(8, Math.min(x, window.innerWidth - width - 8));
+    const clampedTop = Math.max(8, Math.min(y, window.innerHeight - height - 8));
+    setCoords({ left: clampedLeft, top: clampedTop });
+  }, [x, y, layerId, isRenaming]);
 
   useEffect(() => {
     const handleOut = (e: MouseEvent) => {
+      if (e.button === 2) {
+        return;
+      }
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         onClose();
       }
@@ -289,13 +287,17 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
         onClose();
       }
     };
-    document.addEventListener('click', handleOut);
+    document.addEventListener('mousedown', handleOut);
     document.addEventListener('keydown', handleEsc);
     return () => {
-      document.removeEventListener('click', handleOut);
+      document.removeEventListener('mousedown', handleOut);
       document.removeEventListener('keydown', handleEsc);
     };
   }, [onClose]);
+
+  if (!layer) {
+    return null;
+  }
 
   const handleRename = () => {
     if (renameValue.trim()) {
@@ -305,7 +307,20 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
     onClose();
   };
 
-  // 2026 delegative AI: handle inline AI actions directly on the selected layer
+  const handleCenterOnCanvas = () => {
+    const boardW = owningArtboard?.width || 1080;
+    const boardH = owningArtboard?.height || 1080;
+    const lw = (layer as any).width || 0;
+    const lh = (layer as any).height || 0;
+    saveToHistory?.();
+    updateLayer(layerId, {
+      x: Math.round((boardW - lw) / 2),
+      y: Math.round((boardH - lh) / 2),
+    });
+    addToast?.('Centered on canvas', 'success');
+    onClose();
+  };
+
   const handleAIAction = (actionId: string) => {
     const action = aiActionRegistry.get(actionId);
     if (action) {
@@ -314,60 +329,8 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
     onClose();
   };
 
-  const handleExportAsPng = async () => {
-    const layerEl = document.querySelector(`[data-layer-id="${layerId}"]`) as HTMLElement;
-    if (!layerEl) {
-      addToast?.('Could not find layer.', 'error');
-      onClose();
-      return;
-    }
-    try {
-      const { default: html2canvas } = await import('html2canvas');
-      const canvas = await html2canvas(layerEl, { backgroundColor: null, useCORS: true });
-      const a = document.createElement('a');
-      a.href = canvas.toDataURL('image/png');
-      a.download = `${layer?.name || 'layer'}.png`;
-      a.click();
-      addToast?.('Layer exported as PNG!', 'success');
-    } catch (e) {
-      log.error('[ContextMenu] Layer export as PNG failed', e, { layerId });
-      addToast?.('Export failed. Use the main Export button.', 'error');
-    }
-    onClose();
-  };
-
-  const handleCopyAsReact = async () => {
-    try {
-      if (!layer) {
-        return;
-      }
-      const fakeArtboard = {
-        id: 'fake_export',
-        name: layer.name || 'Component',
-        x: 0,
-        y: 0,
-        width: layer.width || 100,
-        height: layer.height || 100,
-        layers: [layer],
-      };
-      const code = exportToReactCode(fakeArtboard as any, {
-        framework: 'react',
-        styling: 'tailwind',
-        typescript: true,
-      });
-      await navigator.clipboard.writeText(code);
-      addToast?.('React Tailwind component copied to clipboard!', 'success');
-      onClose();
-    } catch (e: any) {
-      addToast?.('Failed to copy code: ' + e.message, 'error');
-    }
-  };
-
   const handleCopyAsSVG = async () => {
     try {
-      if (!layer) {
-        return;
-      }
       const shape = layer as any;
       let svgContent = '';
       const w = shape.width || 100;
@@ -376,7 +339,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
 
       if (shape.type === 'path' || (shape.type === 'shape' && shape.pathData)) {
         const pathData = shape.pathData || (shape.vectorPath ? VectorUtils.serializePath(shape.vectorPath) : '');
-        svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${w}" height="${h}"><path d="${pathData}" fill="${shape.color || '#7d2ae8'}"/></svg>`;
+        svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${w}" height="${h}"><path d="${pathData}" fill="${shape.color || '#FAFAFA'}"/></svg>`;
       } else if (shape.type === 'text') {
         const fontSize = shape.fontSize || 24;
         const fontFamily = shape.fontFamily || 'Inter, sans-serif';
@@ -395,27 +358,27 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
               return `<text x="${relX}" y="${relY + (c.fontSize || 16)}" font-family="${c.fontFamily || 'Inter'}" font-size="${c.fontSize || 16}" fill="${c.color || '#fff'}">${c.text || ''}</text>`;
             }
             if (c.pathData) {
-              return `<path transform="translate(${relX}, ${relY})" d="${c.pathData}" fill="${c.color || '#7d2ae8'}"/>`;
+              return `<path transform="translate(${relX}, ${relY})" d="${c.pathData}" fill="${c.color || '#FAFAFA'}"/>`;
             }
-            return `<rect x="${relX}" y="${relY}" width="${c.width || 50}" height="${c.height || 50}" fill="${c.color || '#7d2ae8'}" rx="${c.cornerRadius || 0}"/>`;
+            return `<rect x="${relX}" y="${relY}" width="${c.width || 50}" height="${c.height || 50}" fill="${c.color || '#FAFAFA'}" rx="${c.cornerRadius || 0}"/>`;
           })
           .join('\n  ');
         svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${w}" height="${h}">\n  <g id="${shape.name || 'group'}">\n  ${childSvgElements}\n  </g>\n</svg>`;
       } else {
-        svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${w}" height="${h}"><rect x="0" y="0" width="${w}" height="${h}" fill="${shape.color || '#7d2ae8'}" rx="${shape.cornerRadius || 0}"/></svg>`;
+        svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${w}" height="${h}"><rect x="0" y="0" width="${w}" height="${h}" fill="${shape.color || '#FAFAFA'}" rx="${shape.cornerRadius || 0}"/></svg>`;
       }
       await navigator.clipboard.writeText(cleanSvgMarkup(svgContent));
-      addToast?.('Cleaned Figma/Illustrator-ready SVG copied to clipboard!', 'success');
+      addToast?.('SVG markup copied to clipboard', 'success');
       onClose();
     } catch (e: any) {
       addToast?.('Failed to copy SVG: ' + e.message, 'error');
     }
   };
 
-  const adjustedX = Math.min(x, window.innerWidth - 272);
-  const adjustedY = Math.min(y, window.innerHeight - 450);
-
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isRenaming) {
+      return;
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setActiveIndex((prev) => {
@@ -436,37 +399,76 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
     }
   };
 
-  let miIndex = 1;
+  menuItemsRef.current = [];
+  let miIndex = 0;
 
-  const MI = ({ onClick, icon: Icon, children, red = false, purple = false, disabled = false }: any) => {
+  const MI = ({
+    onClick,
+    icon: Icon,
+    children,
+    danger = false,
+    accent = false,
+    disabled = false,
+  }: {
+    onClick: () => void;
+    icon: any;
+    children: React.ReactNode;
+    danger?: boolean;
+    accent?: boolean;
+    disabled?: boolean;
+  }) => {
     const currentIndex = miIndex++;
     return (
       <button
         ref={(el) => {
-          menuItemsRef.current[currentIndex] = el!;
+          if (el) {
+            menuItemsRef.current[currentIndex] = el;
+          }
         }}
+        type="button"
         role="menuitem"
         tabIndex={currentIndex === activeIndex ? 0 : -1}
         onClick={disabled ? undefined : onClick}
         disabled={disabled}
-        className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-sm transition-all text-left rounded-lg mx-1 group/mi ${
+        className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium transition-colors text-left rounded-lg mx-1 group/mi ${
           disabled
-            ? 'text-gray-700 cursor-not-allowed'
-            : red
+            ? 'text-zinc-600 cursor-not-allowed'
+            : danger
               ? 'text-red-400 hover:bg-red-500/15 hover:text-red-300'
-              : purple
-                ? 'text-brand-400 hover:bg-brand-400/15 hover:text-brand-300'
-                : 'text-gray-300 hover:bg-brand-600 hover:text-white'
+              : accent
+                ? 'text-zinc-100 hover:bg-white/10 hover:text-white'
+                : 'text-zinc-200 hover:bg-white/10 hover:text-white'
         }`}
         style={{ width: 'calc(100% - 8px)' }}
       >
-        <Icon className="w-4 h-4 shrink-0 opacity-70 group-hover/mi:opacity-100" />
-        <span className="flex-1 flex items-center">{children}</span>
+        <Icon className="w-3.5 h-3.5 shrink-0 opacity-75 group-hover/mi:opacity-100" />
+        <span className="flex-1 flex items-center min-w-0 truncate">{children}</span>
       </button>
     );
   };
 
-  const Div = () => <div className="h-px bg-white/5 my-1 mx-3" />;
+  const Div = () => <div className="h-px bg-white/10 my-1 mx-2" />;
+
+  const canGroup = selectedLayerIds.length > 1;
+  const canUngroup = layer.type === 'group' || Boolean((layer as any).groupId);
+  const canCopySvg =
+    (layer.type as any) === 'shape' ||
+    layer.type === 'rectangle' ||
+    layer.type === 'circle' ||
+    layer.type === 'path' ||
+    layer.type === 'text' ||
+    layer.type === 'group';
+  const canTransform =
+    layer.type === 'image' ||
+    layer.type === 'text' ||
+    layer.type === 'rectangle' ||
+    layer.type === 'circle' ||
+    layer.type === 'path';
+  const canBeMask = layers.findIndex((l: any) => l?.id === layerId) < layers.length - 1;
+
+  const contextualAiActions = Array.from(aiActionRegistry.values()).filter(
+    (a) => !a.hiddenInMenu && (a.type === layer.type || (a.type === 'all' && layer.type !== 'image'))
+  );
 
   return createPortal(
     <div
@@ -474,20 +476,23 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
       data-context-menu
       role="menu"
       onKeyDown={handleKeyDown}
-      className={`fixed z-toast w-72 bg-surface-dark-3/98 border border-white/10 rounded-2xl shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] py-4 flex flex-col backdrop-blur-2xl overflow-hidden select-none transition-opacity duration-150 pointer-events-auto ${visible ? 'opacity-100' : 'opacity-0'}`}
-      style={{ top: adjustedY, left: adjustedX }}
+      className="fixed z-[9999] w-64 bg-[#121216] border border-white/15 rounded-xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] py-1.5 flex flex-col max-h-[calc(100vh-16px)] overflow-y-auto custom-scrollbar select-none pointer-events-auto"
+      style={{ top: coords.top, left: coords.left }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {/* Header */}
-      <div className="px-5 pb-3 mb-2 border-b border-white/5">
-        <p className="text-[11px] font-black text-slate-500 uppercase tracking-[0.2em] truncate italic">
-          {String(layer?.type || 'CORE NODE')} · {String(layer?.name || layerId.slice(0, 8))}
-        </p>
+      {/* Layer Header */}
+      <div className="px-3.5 py-1.5 mb-1 border-b border-white/10 flex items-center justify-between gap-2">
+        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider shrink-0">
+          {String(layer.type || 'layer').toUpperCase()}
+        </span>
+        <span className="text-[11px] font-medium text-zinc-200 truncate">
+          {String(layer.name || layerId.slice(0, 8))}
+        </span>
       </div>
 
       {/* Rename */}
       {isRenaming ? (
-        <div className="px-4 pb-3">
+        <div className="px-2.5 py-1.5">
           <input
             ref={renameInputRef}
             value={renameValue}
@@ -503,74 +508,66 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
               }
             }}
             onBlur={handleRename}
-            className="w-full bg-black/40 border border-brand-600 rounded-xl px-4 py-2.5 text-sm text-white outline-none font-bold"
+            className="w-full bg-[#0A0A0C] border border-white/30 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none font-medium"
             autoFocus
           />
         </div>
       ) : (
-        <button
-          ref={(el) => {
-            menuItemsRef.current[0] = el!;
-          }}
-          role="menuitem"
-          tabIndex={0 === activeIndex ? 0 : -1}
-          onClick={() => setIsRenaming(true)}
-          className="w-full flex items-center gap-3.5 px-5 py-3 text-xs font-black uppercase tracking-widest text-slate-400 hover:bg-brand-600 hover:text-white transition-all rounded-xl mx-2 group"
-          style={{ width: 'calc(100% - 16px)' }}
-        >
-          <Icons.Edit className="w-4 h-4 shrink-0 opacity-50 group-hover:opacity-100" />
-          <span className="flex-1">Rename</span>
-          <span className="text-[10px] text-slate-600 font-mono group-hover:text-white/50">F2</span>
-        </button>
+        <MI onClick={() => setIsRenaming(true)} icon={Icons.Edit}>
+          Rename
+          <span className="ml-auto text-[10px] text-zinc-500 font-mono">F2</span>
+        </MI>
       )}
 
+      {/* Clipboard & Duplicate */}
+      <MI
+        onClick={() => {
+          copyLayer(layerId);
+          addToast?.('Copied to clipboard', 'info');
+          onClose();
+        }}
+        icon={Icons.Copy}
+      >
+        Copy
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+C</span>
+      </MI>
+      <MI
+        onClick={() => {
+          copyLayer(layerId);
+          deleteLayer(layerId);
+          addToast?.('Cut to clipboard', 'info');
+          onClose();
+        }}
+        icon={Icons.Scissors}
+      >
+        Cut
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+X</span>
+      </MI>
+      <MI
+        onClick={() => {
+          pasteLayer();
+          onClose();
+        }}
+        icon={Icons.Copy}
+        disabled={!clipboardLayer}
+      >
+        Paste
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+V</span>
+      </MI>
       <MI
         onClick={() => {
           duplicateLayer(layerId);
           onClose();
         }}
-        icon={Icons.Copy}
+        icon={Icons.Layers}
       >
-        Duplicate{' '}
-        <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">Ctrl+D</span>
-      </MI>
-
-      <MI onClick={handleCopyAsReact} icon={Icons.Code}>
-        Copy as React (Tailwind)
-      </MI>
-      {((layer?.type as any) === 'shape' ||
-        layer?.type === 'rectangle' ||
-        layer?.type === 'circle' ||
-        layer?.type === 'path') && (
-        <MI onClick={handleCopyAsSVG} icon={Icons.Image}>
-          Copy as SVG
-        </MI>
-      )}
-
-      <Div />
-
-      <MI
-        onClick={() => {
-          groupSelected();
-          onClose();
-        }}
-        icon={Icons.Group}
-      >
-        Group <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">Ctrl+G</span>
-      </MI>
-      <MI
-        onClick={() => {
-          ungroupSelected();
-          onClose();
-        }}
-        icon={Icons.Ungroup}
-      >
-        Ungroup{' '}
-        <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">⇧Ctrl+G</span>
+        Duplicate
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+D</span>
       </MI>
 
       <Div />
 
+      {/* Layer Order & Placement */}
       <MI
         onClick={() => {
           moveLayer(layerId, 'front');
@@ -579,7 +576,27 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
         icon={Icons.BringToFront}
       >
         Bring to Front
-        <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">Ctrl+]</span>
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+]</span>
+      </MI>
+      <MI
+        onClick={() => {
+          moveLayer(layerId, 'forward');
+          onClose();
+        }}
+        icon={Icons.ArrowUp}
+      >
+        Bring Forward
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">]</span>
+      </MI>
+      <MI
+        onClick={() => {
+          moveLayer(layerId, 'backward');
+          onClose();
+        }}
+        icon={Icons.ArrowDown}
+      >
+        Send Backward
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">[</span>
       </MI>
       <MI
         onClick={() => {
@@ -589,11 +606,101 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
         icon={Icons.SendToBack}
       >
         Send to Back
-        <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">Ctrl+[</span>
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+[</span>
       </MI>
 
       <Div />
 
+      {/* Alignment & Transform */}
+      <MI onClick={handleCenterOnCanvas} icon={Icons.AlignCenter}>
+        Center on Canvas
+      </MI>
+      {canTransform && (
+        <>
+          <MI
+            onClick={() => {
+              updateLayer(layerId, { flipX: !(layer as any).flipX });
+              onClose();
+            }}
+            icon={Icons.FlipHorizontal}
+          >
+            Flip Horizontal
+          </MI>
+          <MI
+            onClick={() => {
+              updateLayer(layerId, { flipY: !(layer as any).flipY });
+              onClose();
+            }}
+            icon={Icons.FlipVertical}
+          >
+            Flip Vertical
+          </MI>
+        </>
+      )}
+
+      {/* Group / Mask / State */}
+      {(canGroup || canUngroup || canBeMask || layer.isMasking) && <Div />}
+
+      {canGroup && (
+        <MI
+          onClick={() => {
+            groupSelected();
+            onClose();
+          }}
+          icon={Icons.Group}
+        >
+          Group Selection
+          <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+G</span>
+        </MI>
+      )}
+      {canUngroup && (
+        <MI
+          onClick={() => {
+            ungroupSelected();
+            onClose();
+          }}
+          icon={Icons.Ungroup}
+        >
+          Ungroup
+          <span className="ml-auto text-[10px] text-zinc-500 font-mono">Shift+Ctrl+G</span>
+        </MI>
+      )}
+      {layer.isMasking ? (
+        <MI
+          onClick={() => {
+            updateLayer(layerId, { isMasking: false });
+            onClose();
+          }}
+          icon={Icons.Layers}
+          accent
+        >
+          Release Mask
+        </MI>
+      ) : (
+        canBeMask && (
+          <MI
+            onClick={() => {
+              updateLayer(layerId, { isMasking: true, clippingMaskType: 'clipping' });
+              onClose();
+            }}
+            icon={Icons.Layers}
+          >
+            Use as Mask
+          </MI>
+        )
+      )}
+
+      <Div />
+
+      <MI
+        onClick={() => {
+          updateLayer(layerId, { visible: isHidden });
+          onClose();
+        }}
+        icon={isHidden ? Icons.Eye : Icons.EyeOff}
+      >
+        {isHidden ? 'Show Layer' : 'Hide Layer'}
+      </MI>
       <MI
         onClick={() => {
           updateLayer(layerId, { locked: !isLocked });
@@ -603,99 +710,28 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
       >
         {isLocked ? 'Unlock Layer' : 'Lock Layer'}
       </MI>
-
-      <Div />
-
-      <MI
-        onClick={() => {
-          pasteLayer();
-          onClose();
-        }}
-        icon={Icons.Copy}
-        disabled={!clipboardLayer}
-      >
-        Paste Above
-      </MI>
-      <MI onClick={handleExportAsPng} icon={Icons.Download}>
-        Snap as PNG
-      </MI>
-
-      <Div />
-
-      {/* AI Actions Section - 2026 delegative AI UX */}
-      <div className="px-5 pb-2 pt-1">
-        <p className="text-[10px] font-black text-cyan-500/70 uppercase tracking-[0.2em]">AI Actions</p>
-      </div>
-      {Array.from(aiActionRegistry.values())
-        .filter((a) => a.type === 'all' || a.type === layer?.type)
-        .map((action) => {
-          const AiIcon = (Icons as any)[action.icon] || Icons.Sparkles;
-          return (
-            <button
-              key={action.id}
-              role="menuitem"
-              onClick={() => handleAIAction(action.id)}
-              className={`w-full flex items-center gap-3 px-3.5 py-2 text-sm transition-all text-left rounded-lg mx-1 group/mi text-cyan-300 hover:bg-cyan-500/15 hover:text-cyan-200`}
-              style={{ width: 'calc(100% - 8px)' }}
-            >
-              <AiIcon className="w-4 h-4 shrink-0 opacity-70 group-hover/mi:opacity-100" />
-              <div className="flex-1 flex flex-col min-w-0">
-                <span className="text-sm leading-none">{action.label}</span>
-                <span className="text-[10px] text-cyan-600/70 mt-0.5 group-hover/mi:text-cyan-400/70 leading-none">
-                  {action.hint}
-                </span>
-              </div>
-            </button>
-          );
-        })}
-
-      <Div />
-
-      <MI
-        onClick={() => {
-          moveLayer(layerId, 'forward');
-          onClose();
-        }}
-        icon={Icons.ArrowUp}
-      >
-        Bring Forward{' '}
-        <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">⇧]</span>
-      </MI>
-      <MI
-        onClick={() => {
-          moveLayer(layerId, 'backward');
-          onClose();
-        }}
-        icon={Icons.ArrowDown}
-      >
-        Send Backward{' '}
-        <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">⇧[</span>
-      </MI>
-
-      <Div />
-
-      {layer?.isMasking ? (
-        <MI
-          onClick={() => {
-            updateLayer(layerId, { isMasking: false });
-            onClose();
-          }}
-          icon={Icons.Layers}
-          purple
-        >
-          Release Mask
+      {canCopySvg && (
+        <MI onClick={handleCopyAsSVG} icon={Icons.Image}>
+          Copy as SVG
         </MI>
-      ) : (
-        <MI
-          onClick={() => {
-            updateLayer(layerId, { isMasking: true, clippingMaskType: 'clipping' });
-            onClose();
-          }}
-          icon={Icons.Layers}
-          disabled={layers.findIndex((l: any) => l.id === layerId) === layers.length - 1}
-        >
-          Use as Mask
-        </MI>
+      )}
+
+      {/* Contextual AI Actions */}
+      {contextualAiActions.length > 0 && (
+        <>
+          <Div />
+          <div className="px-3.5 py-1">
+            <p className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider">AI Tools</p>
+          </div>
+          {contextualAiActions.map((action) => {
+            const AiIcon = (Icons as any)[action.icon] || Icons.Sparkles;
+            return (
+              <MI key={action.id} onClick={() => handleAIAction(action.id)} icon={AiIcon}>
+                <span className="truncate">{action.label}</span>
+              </MI>
+            );
+          })}
+        </>
       )}
 
       <Div />
@@ -707,12 +743,11 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
           onClose();
         }}
         icon={Icons.Trash}
-        red
+        danger
       >
-        Delete Node{' '}
-        <span className="ml-auto text-[10px] text-slate-600 font-mono group-hover/mi:text-white/50">Del</span>
+        Delete
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Del</span>
       </MI>
-      <Div />
     </div>,
     document.body
   );
