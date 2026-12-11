@@ -228,6 +228,13 @@ try {
     const next = mergeArtboardsThreeWay(sentArtboards, state.artboards || [], mergedArtboards);
     useStore.setState({ artboards: next });
   });
+  storageService?.onSyncConflictResolved?.((cloudProject) => {
+    const state = useStore.getState();
+    if (state.projectId !== cloudProject.id) {
+      return;
+    }
+    state.initializeProject(cloudProject);
+  });
 } catch {
   // Storage may be mocked without merge support in isolated tests
 }

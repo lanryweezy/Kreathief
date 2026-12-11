@@ -76,6 +76,7 @@ export type ConnectionStatus = 'connected' | 'offline' | 'error';
 export interface SyncConflictRecord {
   projectId: string;
   projectName: string;
+  cloudName?: string;
   localUpdatedAt: number;
   cloudUpdatedAt: number;
   cloudProject?: Project;
@@ -83,6 +84,7 @@ export interface SyncConflictRecord {
 
 type StatusChangeCallback = (status: ConnectionStatus) => void;
 type ToastCallback = (message: string, type: 'success' | 'error' | 'warning' | 'info') => void;
+type SyncConflictResolvedListener = (project: Project) => void;
 
 export interface ProjectMergeEvent {
   projectId: string;
@@ -116,6 +118,8 @@ class StorageService {
   private forceOverwriteIds = new Set<string>();
   private cloudRevisions = new Map<string, CloudRevision>();
   private mergeListeners = new Set<ProjectMergeListener>();
+  private conflictResolvedListeners = new Set<SyncConflictResolvedListener>();
+  private preservedConflictNames = new Map<string, string>();
 
   // In-memory cache for Supabase queries (reduces redundant network calls)
   private _projectsCache: { data: Project[]; timestamp: number } | null = null;
@@ -173,6 +177,27 @@ class StorageService {
   onProjectMerged(listener: ProjectMergeListener): () => void {
     this.mergeListeners.add(listener);
     return () => this.mergeListeners.delete(listener);
+  }
+
+  /** Subscribe to sync conflict resolution when user accepts cloud or auto-adopts newer cloud state. */
+  onSyncConflictResolved(listener: SyncConflictResolvedListener): () => void {
+    this.conflictResolvedListeners.add(listener);
+    return () => this.conflictResolvedListeners.delete(listener);
+  }
+
+  /** Clear stale project cache when auth identity changes so cloud queries run fresh. */
+  invalidateProjectsCache(): void {
+    this._projectsCache = null;
+  }
+
+  /** Clear transient conflict/cache state on sign-out before switching accounts. */
+  resetSessionStateForAuthChange(): void {
+    this._projectsCache = null;
+    this.preservedConflictNames.clear();
+    if (this.syncConflict) {
+      this.syncConflict = null;
+      this.statusListeners.forEach((cb) => cb(this.connectionStatus));
+    }
   }
 
   private rememberCloudRevision(projectId: string, updatedAt: unknown, artboards: Artboard[], force = false): void {
@@ -552,6 +577,27 @@ class StorageService {
   /**
    * Resolve an active sync conflict by keeping local IndexedDB state or accepting cloud state.
    */
+  private countStateLayers(state: HistoryState | null | undefined): number {
+    if (!state) {
+      return 0;
+    }
+    const artboardCount = Array.isArray(state.artboards)
+      ? state.artboards.reduce((acc, ab) => acc + (Array.isArray(ab?.layers) ? ab.layers.length : 0), 0)
+      : 0;
+    const rootCount = Array.isArray((state as any).layers) ? (state as any).layers.length : 0;
+    return artboardCount + rootCount;
+  }
+
+  private emitConflictResolved(project: Project): void {
+    for (const listener of this.conflictResolvedListeners) {
+      try {
+        listener(project);
+      } catch (err) {
+        log.warn('[Storage] Sync conflict resolution listener failed', { err });
+      }
+    }
+  }
+
   async resolveSyncConflict(resolution: 'keep_local' | 'use_cloud'): Promise<void> {
     const conflict = this.syncConflict;
     if (!conflict) {
@@ -561,6 +607,9 @@ class StorageService {
     this.syncConflict = null;
     if (resolution === 'keep_local') {
       this.forceOverwriteIds.add(conflict.projectId);
+      if (conflict.cloudName && conflict.cloudName !== 'Restored Session' && conflict.cloudName !== 'Untitled') {
+        this.preservedConflictNames.set(conflict.projectId, conflict.cloudName);
+      }
       const pendingOp = this.pendingChanges.get(conflict.projectId);
       if (pendingOp) {
         pendingOp.conflicted = false;
@@ -584,7 +633,20 @@ class StorageService {
 
     if (conflict.cloudProject) {
       await this.saveProjectIndexedDB(conflict.cloudProject);
+      this._projectsCache = null;
+      const mirror = await this.getSessionMirror();
+      if (mirror && mirror.projectId === conflict.projectId) {
+        await this.saveSessionMirror(
+          conflict.cloudProject.id,
+          conflict.cloudProject.state,
+          [],
+          [],
+          conflict.cloudProject.name
+        );
+      }
+      this.emitConflictResolved(conflict.cloudProject);
     }
+    this.preservedConflictNames.delete(conflict.projectId);
     this.pendingChanges.delete(conflict.projectId);
     await this.persistPendingChanges();
     this.statusListeners.forEach((cb) => cb(this.connectionStatus));
@@ -622,28 +684,60 @@ class StorageService {
 
     const state = toDbProjectState(project.state);
 
-    if (!this.forceOverwriteIds.has(project.id)) {
+    const forceOverwrite = this.forceOverwriteIds.has(project.id);
+    const preservedName = this.preservedConflictNames.get(project.id);
+    this.forceOverwriteIds.delete(project.id);
+    this.preservedConflictNames.delete(project.id);
+
+    if (!forceOverwrite) {
       try {
         const projectsTable = supabase.from('projects') as any;
         if (typeof projectsTable?.select === 'function') {
           const { data: cloudRow } = await projectsTable
-            .select('id, name, updated_at, state, canvas_size, background_color, canvas_filters')
+            .select(
+              'id, name, updated_at, state, canvas_size, background_color, canvas_filters, thumbnail_url, is_public'
+            )
             .eq('id', project.id)
             .maybeSingle();
           if (cloudRow?.updated_at) {
             const cloudUpdatedAt = new Date(cloudRow.updated_at).getTime();
             if (Number.isFinite(cloudUpdatedAt) && cloudUpdatedAt > project.updatedAt + 5000) {
+              const cloudState = cloudRow.state ? fromDbProjectState(cloudRow.state) : project.state;
+              const cloudProject = this.supabaseProjectToLocal({
+                ...cloudRow,
+                name: cloudRow.name || project.name,
+                state: cloudState,
+              });
+              const isRestoredPlaceholder = project.name === 'Restored Session' || project.name === 'Untitled';
+              const localLayerCount = this.countStateLayers(project.state);
+              const cloudLayerCount = this.countStateLayers(cloudProject.state);
+              const isEquivalentRestoredShell =
+                project.name === 'Restored Session' &&
+                JSON.stringify(toDbProjectState(project.state)) ===
+                  JSON.stringify(toDbProjectState(cloudProject.state));
+
+              // Empty or unchanged session-mirror shells recovered before login must not trigger a conflict dialog.
+              if (
+                (isRestoredPlaceholder && localLayerCount === 0 && cloudLayerCount > 0) ||
+                isEquivalentRestoredShell
+              ) {
+                log.info('[Storage] Auto-adopting newer cloud project over stale restored session shell', {
+                  projectId: project.id,
+                });
+                await this.saveProjectIndexedDB(cloudProject);
+                this._projectsCache = null;
+                this.emitConflictResolved(cloudProject);
+                return;
+              }
+
+              const displayName = !isRestoredPlaceholder ? project.name : cloudRow.name || project.name;
               this.syncConflict = {
                 projectId: project.id,
-                projectName: project.name,
+                projectName: displayName,
+                cloudName: cloudRow.name || undefined,
                 localUpdatedAt: project.updatedAt,
                 cloudUpdatedAt,
-                cloudProject: {
-                  id: cloudRow.id,
-                  name: cloudRow.name || project.name,
-                  updatedAt: cloudUpdatedAt,
-                  state: cloudRow.state ? fromDbProjectState(cloudRow.state) : project.state,
-                },
+                cloudProject,
               };
               this.statusListeners.forEach((cb) => cb(this.connectionStatus));
               throw new Error(`Sync conflict detected for project: ${project.id}`);
@@ -656,20 +750,23 @@ class StorageService {
         }
       }
     }
-    const forceOverwrite = this.forceOverwriteIds.has(project.id);
-    this.forceOverwriteIds.delete(project.id);
 
     if (forceOverwrite) {
       // Explicit user choice ("keep local"): intentional overwrite of the cloud copy.
+      const resolvedName =
+        (project.name === 'Restored Session' || project.name === 'Untitled') && preservedName
+          ? preservedName
+          : project.name;
+      const resolvedUpdatedAt = Math.max(project.updatedAt || 0, Date.now());
       const upsertPayload: ProjectInsert = {
         id: project.id,
         user_id: userId,
-        name: project.name,
+        name: resolvedName,
         state,
         canvas_size: toDbCanvasSize(project.state.canvasSize),
         background_color: project.state.canvasBackgroundColor || null,
         canvas_filters: toDbCanvasFilters(project.state.canvasFilters),
-        updated_at: new Date(project.updatedAt).toISOString(),
+        updated_at: new Date(resolvedUpdatedAt).toISOString(),
         ...(typeof project.isPublic === 'boolean' ? { is_public: project.isPublic } : {}),
       };
       const { error } = await supabase.from('projects').upsert(upsertPayload, { onConflict: 'id' });
@@ -677,6 +774,7 @@ class StorageService {
         throw new Error(`Supabase upsert failed: ${error.message}`);
       }
       this.cloudRevisions.delete(project.id);
+      this._projectsCache = null;
     } else {
       const { error } = await this.writeProjectWithConcurrencyControl(project, userId);
       if (error) {

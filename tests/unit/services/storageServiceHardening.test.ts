@@ -263,4 +263,163 @@ describe('storageService P0/P1 hardening (Items 3, 7, 8)', () => {
     expect(storedRecords.size).toBe(1);
     expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('Item 9a: auto-adopts newer cloud project over empty Restored Session shell on login sync without raising conflict', async () => {
+    const emptyRestored = makeProject('22222222-3333-4444-5555-666666666666', {
+      name: 'Restored Session',
+      updatedAt: 1000,
+      state: {
+        artboards: [{ id: 'a1', name: 'Artboard 1', x: 0, y: 0, width: 1080, height: 1080, layers: [] }],
+        canvasBackgroundColor: '#ffffff',
+        canvasFilters: {} as any,
+        canvasSize: { width: 1080, height: 1080, name: 'Square' },
+      },
+    });
+    const cloudArtboards = [
+      {
+        id: 'a1',
+        name: 'Artboard 1',
+        x: 0,
+        y: 0,
+        width: 1080,
+        height: 1080,
+        layers: [{ id: 'layer-1', type: 'text', name: 'Hero', x: 100, y: 100, width: 400, height: 80, text: 'LAUNCH' }],
+      },
+    ];
+    vi.spyOn(svc, 'getProjectFromIndexedDB').mockResolvedValue(emptyRestored);
+    const saveIdbSpy = vi.spyOn(svc, 'saveProjectIndexedDB').mockResolvedValue(undefined);
+    vi.spyOn(svc, 'persistPendingChanges').mockResolvedValue(undefined);
+    const resolvedListener = vi.fn();
+    const unsub = storageService.onSyncConflictResolved(resolvedListener);
+
+    supabaseMock.maybeSingle.mockResolvedValue({
+      data: {
+        id: emptyRestored.id,
+        name: 'Real Cloud Flyer',
+        updated_at: new Date(80_000).toISOString(),
+        state: { artboards: cloudArtboards },
+        canvas_size: { width: 1080, height: 1080, name: 'Square' },
+        background_color: '#111111',
+      },
+      error: null,
+    });
+
+    svc.pendingChanges.set(emptyRestored.id, {
+      id: 'op-restored',
+      projectId: emptyRestored.id,
+      operation: 'update',
+      timestamp: Date.now(),
+      retryCount: 0,
+    });
+
+    await svc.syncOfflineChanges();
+    unsub();
+
+    expect(storageService.getSyncConflict()).toBeNull();
+    expect(svc.pendingChanges.has(emptyRestored.id)).toBe(false);
+    expect(saveIdbSpy).toHaveBeenCalledWith(expect.objectContaining({ name: 'Real Cloud Flyer' }));
+    expect(resolvedListener).toHaveBeenCalledWith(expect.objectContaining({ name: 'Real Cloud Flyer' }));
+  });
+
+  it('Item 9b: real Restored Session divergence shows cloud title, reloads editor on Use Cloud, and preserves title on Keep Local', async () => {
+    const editedRestored = makeProject('33333333-4444-5555-6666-777777777777', {
+      name: 'Restored Session',
+      updatedAt: 1000,
+      state: {
+        artboards: [
+          {
+            id: 'a1',
+            name: 'Artboard 1',
+            x: 0,
+            y: 0,
+            width: 1080,
+            height: 1080,
+            layers: [
+              {
+                id: 'local-edit',
+                type: 'text',
+                name: 'Draft',
+                x: 50,
+                y: 50,
+                width: 200,
+                height: 40,
+                text: 'LOCAL',
+              } as any,
+            ],
+          },
+        ],
+        canvasBackgroundColor: '#ffffff',
+        canvasFilters: {} as any,
+        canvasSize: { width: 1080, height: 1080, name: 'Square' },
+      },
+    });
+    vi.spyOn(svc, 'getProjectFromIndexedDB').mockResolvedValue(editedRestored);
+    vi.spyOn(svc, 'saveProjectIndexedDB').mockResolvedValue(undefined);
+    vi.spyOn(svc, 'getSessionMirror').mockResolvedValue(null);
+    vi.spyOn(svc, 'persistPendingChanges').mockResolvedValue(undefined);
+    vi.spyOn(svc, 'showToast').mockImplementation(() => {});
+
+    supabaseMock.maybeSingle.mockResolvedValue({
+      data: {
+        id: editedRestored.id,
+        name: 'Summer Drop Poster',
+        updated_at: new Date(90_000).toISOString(),
+        state: {
+          artboards: [
+            {
+              id: 'a1',
+              name: 'Artboard 1',
+              x: 0,
+              y: 0,
+              width: 1080,
+              height: 1080,
+              layers: [
+                { id: 'cloud-edit', type: 'text', name: 'Cloud', x: 50, y: 50, width: 200, height: 40, text: 'CLOUD' },
+              ],
+            },
+          ],
+        },
+        canvas_size: { width: 1080, height: 1080, name: 'Square' },
+        background_color: '#0a0a0c',
+      },
+      error: null,
+    });
+
+    svc.pendingChanges.set(editedRestored.id, {
+      id: 'op-diverged',
+      projectId: editedRestored.id,
+      operation: 'update',
+      timestamp: Date.now(),
+      retryCount: 0,
+    });
+
+    await svc.syncOfflineChanges();
+    expect(storageService.getSyncConflict()?.projectName).toBe('Summer Drop Poster');
+
+    // Keeping local overwrites cloud while preserving "Summer Drop Poster" instead of overwriting with "Restored Session"
+    await storageService.resolveSyncConflict('keep_local');
+    expect(supabaseMock.upsert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Summer Drop Poster' }), {
+      onConflict: 'id',
+    });
+    expect(storageService.getSyncConflict()).toBeNull();
+
+    // Now simulate Use Cloud resolution notifying open editor listener
+    svc.pendingChanges.set(editedRestored.id, {
+      id: 'op-diverged-2',
+      projectId: editedRestored.id,
+      operation: 'update',
+      timestamp: Date.now(),
+      retryCount: 0,
+    });
+    await svc.syncOfflineChanges();
+    const onResolved = vi.fn();
+    const unsub = storageService.onSyncConflictResolved(onResolved);
+    await storageService.resolveSyncConflict('use_cloud');
+    unsub();
+
+    expect(onResolved).toHaveBeenCalledWith(
+      expect.objectContaining({ id: editedRestored.id, name: 'Summer Drop Poster' })
+    );
+    expect(storageService.getSyncConflict()).toBeNull();
+  });
 });

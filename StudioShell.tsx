@@ -187,27 +187,51 @@ export const StudioShell: React.FC<StudioShellProps> = ({
         if (!cancelled && window.location.pathname === '/editor') {
           const mirror = await storageService.getSessionMirror();
           if (!cancelled && mirror && mirror.state) {
-            let projectName = (mirror as { projectName?: string }).projectName;
-            if (!projectName && mirror.projectId) {
-              try {
-                const projects = await storageService.getAllProjects();
-                const existing = projects.find((p: { id: string }) => p.id === mirror.projectId);
-                if (existing?.name) {
-                  projectName = existing.name;
+            const mirrorLayerCount = Array.isArray(mirror.state.artboards)
+              ? mirror.state.artboards.reduce(
+                  (acc: number, ab: any) => acc + (Array.isArray(ab?.layers) ? ab.layers.length : 0),
+                  0
+                )
+              : Array.isArray((mirror.state as any).layers)
+                ? (mirror.state as any).layers.length
+                : 0;
+            const isDefaultPlaceholder = !mirror.projectId || mirror.projectId === 'default';
+
+            // Never revive an empty default/unattached canvas as "Restored Session".
+            if (!(isDefaultPlaceholder && mirrorLayerCount === 0)) {
+              let projectName = (mirror as { projectName?: string }).projectName;
+              let existingProject: Project | undefined;
+              if (mirror.projectId && mirror.projectId !== 'default') {
+                try {
+                  existingProject = await storageService.getProject(mirror.projectId);
+                  if (!existingProject) {
+                    const projects = await storageService.getAllProjects();
+                    existingProject = projects.find((p: { id: string }) => p.id === mirror.projectId);
+                  }
+                  if ((!projectName || projectName === 'Restored Session') && existingProject?.name) {
+                    projectName = existingProject.name;
+                  }
+                } catch {
+                  // Ignore storage lookup error
                 }
-              } catch {
-                // Ignore storage lookup error
               }
-            }
-            const restoredProject: any = {
-              id: mirror.projectId || 'default',
-              name: projectName || 'Restored Session',
-              updatedAt: Date.now(),
-              state: mirror.state,
-            };
-            if (!cancelled) {
-              setCurrentProject(restoredProject);
-              log.info('Restored project from session mirror');
+              const cloudIsNewerAndMirrorEmpty =
+                existingProject && existingProject.updatedAt > (mirror.timestamp || 0) + 5000 && mirrorLayerCount === 0;
+              const restoredProject: any = cloudIsNewerAndMirrorEmpty
+                ? existingProject
+                : {
+                    id: mirror.projectId || 'default',
+                    name:
+                      projectName && projectName !== 'Restored Session'
+                        ? projectName
+                        : existingProject?.name || 'Untitled Design',
+                    updatedAt: mirror.timestamp || existingProject?.updatedAt || Date.now(),
+                    state: mirror.state,
+                  };
+              if (!cancelled) {
+                setCurrentProject(restoredProject);
+                log.info('Restored project from session mirror');
+              }
             }
           }
         }
@@ -230,8 +254,12 @@ export const StudioShell: React.FC<StudioShellProps> = ({
     // Listen for auth state changes
     const unsubscribe = authService.onAuthChange((updatedUser) => {
       setUser(updatedUser);
-      if (updatedUser && location.pathname === '/auth') {
-        navigate('/dashboard');
+      storageService.invalidateProjectsCache();
+      if (updatedUser) {
+        void storageService.retryPendingSync();
+        if (location.pathname === '/auth') {
+          navigate('/dashboard');
+        }
       }
     });
 
@@ -312,6 +340,8 @@ export const StudioShell: React.FC<StudioShellProps> = ({
     } catch {
       // Ignore storage restrictions
     }
+    storageService.invalidateProjectsCache();
+    void storageService.retryPendingSync();
     setUser(loggedInUser);
     navigate(resolvePostAuthRedirect(), { replace: true });
   };
@@ -322,6 +352,8 @@ export const StudioShell: React.FC<StudioShellProps> = ({
 
   const handleLogout = async () => {
     localStorage.removeItem('kreathief_guest_session');
+    storageService.resetSessionStateForAuthChange();
+    await storageService.clearSessionMirror().catch(() => {});
     await authService.signOut();
     setUser(null);
     navigate('/auth');
