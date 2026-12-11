@@ -11,6 +11,7 @@ export const AI_CREDIT_COSTS = {
   generateFast: 1,
   generatePro: 3,
   generateMultiLayer: 3,
+  magicExpand: 1,
   explodeFull: 3,
   explodeRgbaOnly: 3,
   explodeTextOnly: 1,

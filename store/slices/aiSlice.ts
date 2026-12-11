@@ -23,6 +23,12 @@ import type { SchemaType } from '@google/generative-ai';
 import { v4 as uuidv4 } from 'uuid';
 import { DEFAULT_CORNER_RADIUS } from '../../constants';
 import { getErrorDetails, getAIErrorMessage } from '../../utils/errorMessages';
+import {
+  computeOutpaintPlan,
+  buildOutpaintPrompt,
+  type ExpandAspectPreset,
+  type ExpandAnchor,
+} from '../../utils/outpaintGeometry';
 import { DEFAULT_IMAGE_MODEL } from '../../config/imageModels';
 
 let geminiServiceModulePromise: Promise<typeof import('../../services/geminiService')> | null = null;
@@ -79,8 +85,9 @@ export interface AISlice {
   onRemix: (id: string, promptOverride?: string) => Promise<void>;
   onMagicExpand: (
     id: string,
-    targetAspectRatio?: '16:9' | '9:16' | '4:5' | '1:1' | 'auto',
-    promptHint?: string
+    targetAspectRatio?: ExpandAspectPreset,
+    promptHint?: string,
+    anchor?: ExpandAnchor
   ) => Promise<void>;
   onEnhance: (id: string) => Promise<void>;
   onUpscale: (id: string) => Promise<void>;
@@ -500,48 +507,31 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
     }
   },
 
-  onMagicExpand: async (id, targetAspectRatio = 'auto', promptHint) => {
-    const { artboards, activeArtboardId, updateLayer, saveToHistory } = get();
-    const artboard = artboards.find((a: any) => a.id === activeArtboardId);
+  onMagicExpand: async (id, targetAspectRatio = 'auto', promptHint, anchor = 'center') => {
+    const { artboards, activeArtboardId, canvasSize, updateLayer, saveToHistory } = get();
+    const artboard = artboards.find((a: any) => a.id === activeArtboardId) || artboards[0];
     const layer = artboard?.layers.find((l: Layer) => l.id === id) as ImageLayer;
     if (!layer || layer.type !== 'image') {
       return;
     }
 
-    const w = Math.max(64, Math.round(layer.width || 512));
-    const h = Math.max(64, Math.round(layer.height || 512));
-    let targetW = w;
-    let targetH = h;
-    if (targetAspectRatio === '16:9') {
-      targetH = h;
-      targetW = Math.max(w, Math.round((h * 16) / 9));
-    } else if (targetAspectRatio === '9:16') {
-      targetW = w;
-      targetH = Math.max(h, Math.round((w * 16) / 9));
-    } else if (targetAspectRatio === '4:5') {
-      targetW = w;
-      targetH = Math.max(h, Math.round((w * 5) / 4));
-    } else if (targetAspectRatio === '1:1') {
-      const side = Math.max(w, h);
-      targetW = side;
-      targetH = side;
-    } else {
-      targetW = Math.round(w * 1.35);
-      targetH = Math.round(h * 1.35);
-    }
+    const plan = computeOutpaintPlan({
+      layerX: layer.x || 0,
+      layerY: layer.y || 0,
+      layerW: layer.width || 512,
+      layerH: layer.height || 512,
+      artboardW: artboard?.width || canvasSize?.width || 1080,
+      artboardH: artboard?.height || canvasSize?.height || 1080,
+      preset: targetAspectRatio,
+      anchor,
+    });
 
-    const maxGenDim = 2048;
-    const genScale = Math.max(targetW, targetH) > maxGenDim ? maxGenDim / Math.max(targetW, targetH) : 1;
-    const genW = Math.max(64, Math.round(targetW * genScale));
-    const genH = Math.max(64, Math.round(targetH * genScale));
-    const drawnW = Math.max(32, Math.round(w * genScale));
-    const drawnH = Math.max(32, Math.round(h * genScale));
-    const offsetX = Math.round((genW - drawnW) / 2);
-    const offsetY = Math.round((genH - drawnH) / 2);
-
-    const expandPrompt =
-      promptHint?.trim() ||
-      'Seamlessly expand and outpaint the scene beyond its original borders with matching lighting, perspective, atmosphere, and contextual narrative harmony. No text, no borders, no watermarks.';
+    const { targetW, targetH, nextX, nextY, genW, genH, drawnW, drawnH, offsetX, offsetY } = plan;
+    const maskedPrompt = buildOutpaintPrompt({
+      promptHint,
+      expansionDirections: plan.expansionDirections,
+      hasDarkPadBorder: true,
+    });
 
     set({ isGenerating: true });
     updateLayer(id, { isProcessing: true });
@@ -549,13 +539,25 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       const { aiModelsService } = await import('../../services/aiModelsService');
       let paddedDataUrl: string | undefined;
       let maskDataUrl: string | undefined;
+      let didAttemptPadding = false;
 
-      if (typeof document !== 'undefined' && typeof Image !== 'undefined' && aiModelsService.isConfigured()) {
+      const ensurePaddedCanvas = async () => {
+        if (didAttemptPadding) {
+          return { base: paddedDataUrl, mask: maskDataUrl };
+        }
+        didAttemptPadding = true;
+        if (typeof document === 'undefined' || typeof Image === 'undefined' || !aiModelsService.isConfigured()) {
+          return { base: undefined, mask: undefined };
+        }
         try {
           const loaded = await new Promise<{ base: string; mask: string }>((resolve, reject) => {
             const img = new Image();
             img.crossOrigin = 'anonymous';
+            const timer = setTimeout(() => {
+              reject(new Error('Timed out loading image for outpainting canvas'));
+            }, 10000);
             img.onload = () => {
+              clearTimeout(timer);
               const baseCanvas = document.createElement('canvas');
               baseCanvas.width = genW;
               baseCanvas.height = genH;
@@ -592,7 +594,10 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
                 mask: maskCanvas.toDataURL('image/png'),
               });
             };
-            img.onerror = () => reject(new Error('Failed to load image for outpainting canvas'));
+            img.onerror = () => {
+              clearTimeout(timer);
+              reject(new Error('Failed to load image for outpainting canvas'));
+            };
             img.src = layer.src;
           });
           paddedDataUrl = loaded.base;
@@ -600,30 +605,40 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
         } catch (prepErr) {
           log.warn('Canvas padding for outpainting skipped, using direct source', { error: prepErr });
         }
+        return { base: paddedDataUrl, mask: maskDataUrl };
+      };
+
+      if (!plan.useCleanSourceForNb3) {
+        await ensurePaddedCanvas();
       }
 
       let newSrc: string | undefined;
-      const nb3AspectRatio =
-        targetAspectRatio && targetAspectRatio !== 'auto' && /^\d+:\d+$/.test(targetAspectRatio)
-          ? targetAspectRatio
-          : undefined;
 
       // Primary: Google Nano Banana 3 seamless border expansion & aspect-ratio outpainting
       if (aiModelsService.isConfigured()) {
         try {
-          newSrc = await aiModelsService.editImageWithNB3(paddedDataUrl || layer.src, expandPrompt, {
-            ...(nb3AspectRatio ? { aspectRatio: nb3AspectRatio } : {}),
+          const nb3Input = plan.useCleanSourceForNb3 ? layer.src : paddedDataUrl || layer.src;
+          const nb3Prompt = buildOutpaintPrompt({
+            promptHint,
+            expansionDirections: plan.expansionDirections,
+            hasDarkPadBorder: !plan.useCleanSourceForNb3 && Boolean(paddedDataUrl),
+          });
+          newSrc = await aiModelsService.editImageWithNB3(nb3Input, nb3Prompt, {
+            ...(plan.nb3AspectRatio ? { aspectRatio: plan.nb3AspectRatio } : {}),
           });
         } catch (nb3Err) {
           log.warn('Nano Banana 3 outpainting failed, falling back to FLUX Pro Fill', { error: nb3Err });
         }
       }
 
-      if (!newSrc && aiModelsService.isConfigured() && paddedDataUrl && maskDataUrl) {
-        try {
-          newSrc = await aiModelsService.generativeFillSDXL(paddedDataUrl, maskDataUrl, expandPrompt);
-        } catch (fillErr) {
-          log.warn('FLUX Pro Fill outpainting failed, falling back to Gemini expand', { error: fillErr });
+      if (!newSrc && aiModelsService.isConfigured()) {
+        const padded = await ensurePaddedCanvas();
+        if (padded.base && padded.mask) {
+          try {
+            newSrc = await aiModelsService.generativeFillSDXL(padded.base, padded.mask, maskedPrompt);
+          } catch (fillErr) {
+            log.warn('FLUX Pro Fill outpainting failed, falling back to Gemini expand', { error: fillErr });
+          }
         }
       }
 
@@ -640,8 +655,6 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
           // Keep original URL if persistence is unavailable
         }
         saveToHistory();
-        const nextX = Math.round((layer.x || 0) - (targetW - w) / 2);
-        const nextY = Math.round((layer.y || 0) - (targetH - h) / 2);
         updateLayer(id, {
           src: newSrc,
           x: nextX,
@@ -652,7 +665,12 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
           naturalHeight: targetH,
           isProcessing: false,
         });
-        const label = targetAspectRatio && targetAspectRatio !== 'auto' ? targetAspectRatio : 'wider canvas';
+        const label =
+          targetAspectRatio === 'artboard'
+            ? 'artboard bounds'
+            : targetAspectRatio && targetAspectRatio !== 'auto'
+              ? targetAspectRatio
+              : 'wider canvas';
         get().addToast?.(`Expanded image to ${label} with Nano Banana 3.`, 'success');
       } else {
         updateLayer(id, { isProcessing: false });

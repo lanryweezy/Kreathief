@@ -12,6 +12,7 @@ import { explodeImageToEditableLayers, type LayerExplodeMode } from '../../servi
 import { prewarmLamaWorker } from '../../services/inpaintService';
 import { AI_CREDIT_COSTS, formatCreditCost } from '../../config/creditCosts';
 import { CollageFxControls } from './CollageFxControls';
+import type { ExpandAspectPreset, ExpandAnchor } from '../../utils/outpaintGeometry';
 
 interface ImageToolsProps {
   layer: ImageLayer;
@@ -103,6 +104,11 @@ export const ImageTools = React.memo(
     const nb3EditButtonRef = useRef<HTMLButtonElement>(null);
     const nb3RefInputRef = useRef<HTMLInputElement>(null);
     const patchNodesButtonRef = useRef<HTMLButtonElement>(null);
+    const expandButtonRef = useRef<HTMLButtonElement>(null);
+    const [showExpandMenu, setShowExpandMenu] = React.useState(false);
+    const [expandPreset, setExpandPreset] = React.useState<ExpandAspectPreset>('artboard');
+    const [expandAnchor, setExpandAnchor] = React.useState<ExpandAnchor>('center');
+    const [expandPrompt, setExpandPrompt] = React.useState('');
     const setActiveTab = useStore((state) => state.setActiveTab);
     const addToast = useStore((state) => state.addToast);
     const { isProcessing, handleEraseObject, handleMagicExtract, handleGenerativeFill } = useMagicActions();
@@ -802,13 +808,13 @@ export const ImageTools = React.memo(
                   <button
                     type="button"
                     onClick={() => {
-                      useStore.getState().onMagicExpand(layer.id);
                       setShowMagicMenu(false);
+                      setShowExpandMenu(true);
                     }}
                     className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
                   >
                     <span className="text-[11px] font-bold text-white block">AI Expand</span>
-                    <span className="text-[9px] text-zinc-400">Outpaint edges</span>
+                    <span className="text-[9px] text-zinc-400">Pick ratio &amp; outpaint</span>
                   </button>
                 </div>
                 <div className="pt-2 border-t border-white/10">
@@ -1093,20 +1099,138 @@ export const ImageTools = React.memo(
             </div>
           </>
         )}
-        <IconButton
-          onClick={handleMagicExpand}
-          loading={isExpanding}
-          active={isExpanding}
-          title="Expand"
-          className="relative"
-        >
-          <Icons.Maximize className="w-4 h-4 text-zinc-300" />
-          {!isPro && (
-            <div className="absolute -top-1 -right-1 bg-amber-500 rounded-full p-0.5">
-              <Icons.Lock className="w-2 h-2 text-white" />
+        <div className="relative">
+          <button
+            ref={expandButtonRef}
+            type="button"
+            disabled={isExpanding}
+            aria-expanded={showExpandMenu}
+            onClick={() => {
+              if (!isPro) {
+                handleMagicExpand();
+                return;
+              }
+              setShowExpandMenu((prev) => !prev);
+            }}
+            title="AI Magic Expand (Outpaint)"
+            className={`relative p-2 rounded-lg transition-all flex items-center justify-center ${
+              showExpandMenu || isExpanding ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'hover:bg-white/10 text-zinc-300'
+            }`}
+          >
+            {isExpanding ? (
+              <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+            ) : (
+              <Icons.Maximize className="w-4 h-4" />
+            )}
+            {!isPro && (
+              <div className="absolute -top-1 -right-1 bg-amber-500 rounded-full p-0.5">
+                <Icons.Lock className="w-2 h-2 text-white" />
+              </div>
+            )}
+          </button>
+          <Dropdown
+            anchorRef={expandButtonRef}
+            isOpen={showExpandMenu}
+            onClose={() => setShowExpandMenu(false)}
+            align="left"
+          >
+            <div className="w-72 p-3 bg-[#101013] border border-white/10 rounded-xl shadow-2xl space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-white">AI Magic Expand</span>
+                  <span className="px-1.5 py-0.5 rounded bg-white/10 text-[9px] font-mono text-zinc-300">Outpaint</span>
+                </div>
+                <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-mono text-zinc-300">
+                  {formatCreditCost(AI_CREDIT_COSTS.magicExpand)}
+                </span>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400 block">
+                  Target Aspect Ratio
+                </span>
+                <div className="grid grid-cols-4 gap-1">
+                  {(
+                    [
+                      { id: 'artboard', label: 'Fill Board' },
+                      { id: '16:9', label: '16:9' },
+                      { id: '9:16', label: '9:16' },
+                      { id: '4:5', label: '4:5' },
+                      { id: '1:1', label: '1:1' },
+                      { id: '3:2', label: '3:2' },
+                      { id: '21:9', label: '21:9' },
+                      { id: 'auto', label: '1.35x' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setExpandPreset(opt.id)}
+                      className={`px-1.5 py-1.5 rounded-lg text-[10px] font-semibold border transition-all truncate ${
+                        expandPreset === opt.id
+                          ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                          : 'bg-white/5 hover:bg-white/10 text-zinc-300 border-white/10'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">Subject Anchor</span>
+                  {expandPreset === 'artboard' && (
+                    <span className="text-[9px] text-zinc-500">Locked to canvas placement</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-5 gap-1">
+                  {(['center', 'left', 'right', 'top', 'bottom'] as const).map((anchorOpt) => (
+                    <button
+                      key={anchorOpt}
+                      type="button"
+                      disabled={expandPreset === 'artboard'}
+                      onClick={() => setExpandAnchor(anchorOpt)}
+                      className={`py-1 rounded-md text-[9px] font-semibold capitalize border transition-all disabled:opacity-35 disabled:cursor-not-allowed ${
+                        expandAnchor === anchorOpt && expandPreset !== 'artboard'
+                          ? 'bg-white/20 text-white border-white/35'
+                          : 'bg-white/5 hover:bg-white/10 text-zinc-400 border-white/10'
+                      }`}
+                    >
+                      {anchorOpt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <input
+                  type="text"
+                  value={expandPrompt}
+                  onChange={(e) => setExpandPrompt(e.target.value)}
+                  placeholder="Optional: continue studio backdrop, soft shadows..."
+                  aria-label="Outpaint scene continuation prompt"
+                  className="w-full bg-[#0A0A0C] border border-white/15 focus:border-white/35 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-500 focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="button"
+                disabled={isExpanding}
+                onClick={() => {
+                  const hint = expandPrompt.trim() || undefined;
+                  setShowExpandMenu(false);
+                  void useStore.getState().onMagicExpand(layer.id, expandPreset, hint, expandAnchor);
+                }}
+                className="w-full py-2 px-3 rounded-lg bg-[#FAFAFA] hover:bg-white disabled:opacity-40 text-[#0A0A0C] text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5"
+              >
+                <Icons.Maximize className="w-3.5 h-3.5" />
+                <span>{isExpanding ? 'Expanding...' : 'Expand Image'}</span>
+              </button>
             </div>
-          )}
-        </IconButton>
+          </Dropdown>
+        </div>
         <IconButton onClick={() => onRemix && onRemix(layer.id)} title="Remix">
           <Icons.RefreshCw className="w-4 h-4 text-zinc-300" />
         </IconButton>
