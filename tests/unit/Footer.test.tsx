@@ -33,6 +33,6 @@ describe('World-Class 5-Column Footer Component', () => {
 
     // 4. Status badge and company metadata
     expect(screen.getByText('All Systems Operational')).toBeInTheDocument();
-    expect(screen.getByText(/Kreathief Inc\. All rights reserved/i)).toBeInTheDocument();
+    expect(screen.getByText(/Street Heart Technologies \(Kreathief\)\. All rights reserved/i)).toBeInTheDocument();
   });
 });

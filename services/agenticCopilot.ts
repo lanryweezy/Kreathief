@@ -215,6 +215,9 @@ Format (ALWAYS put "response" first for instant streaming):
     const directStart = Date.now();
     const directResult = tryExecuteDirectCommand(userPrompt, spatialPin);
     if (directResult) {
+      if ((directResult as any).pendingPromise) {
+        await (directResult as any).pendingPromise;
+      }
       if (directResult.didMutate && !directResult.toolSteps) {
         const step = {
           id: `direct_${Date.now().toString(36)}`,

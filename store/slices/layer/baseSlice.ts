@@ -43,7 +43,7 @@ export interface LayerSlice {
   magicResize: (newWidth: number, newHeight: number, newName?: string) => void;
 
   magicResizeAll: (formats: { width: number; height: number; name: string }[]) => void;
-  recomposeCampaignPack: () => void;
+  recomposeCampaignPack: () => Promise<void> | void;
   setLayerAutoLayout: (id: string, autoLayout: AutoLayoutSettings | undefined) => void;
 
   setLayers: (layers: Layer[] | ((prev: Layer[]) => Layer[])) => void;

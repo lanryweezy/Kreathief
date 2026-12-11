@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { Auth } from './Auth';
 import { analyticsService } from '../services/analyticsService';
 
@@ -27,7 +28,11 @@ describe('Auth funnel mechanics and accessibility', () => {
   });
 
   it('tracks auth_viewed once on mount and configures mobile-friendly email and password mechanics', () => {
-    render(<Auth onLogin={vi.fn()} />);
+    render(
+      <MemoryRouter initialEntries={['/auth']}>
+        <Auth onLogin={vi.fn()} />
+      </MemoryRouter>
+    );
 
     expect(analyticsService.trackFunnelStep).toHaveBeenCalledTimes(1);
     expect(analyticsService.trackFunnelStep).toHaveBeenCalledWith('auth_viewed', { mode: 'signin' });
@@ -52,7 +57,11 @@ describe('Auth funnel mechanics and accessibility', () => {
   });
 
   it('switches password autoComplete to new-password and adds name autoComplete in Sign Up mode', () => {
-    render(<Auth onLogin={vi.fn()} />);
+    render(
+      <MemoryRouter initialEntries={['/auth']}>
+        <Auth onLogin={vi.fn()} />
+      </MemoryRouter>
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign Up' }));
 
@@ -62,5 +71,19 @@ describe('Auth funnel mechanics and accessibility', () => {
 
     const passwordInput = screen.getByLabelText('Password');
     expect(passwordInput).toHaveAttribute('autocomplete', 'new-password');
+  });
+
+  it('renders the Set new password recovery form on /auth/reset-password and validates mismatch', () => {
+    render(
+      <MemoryRouter initialEntries={['/auth/reset-password']}>
+        <Auth onLogin={vi.fn()} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('Set new password')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'secret123' } });
+    fireEvent.change(screen.getByLabelText('Confirm New Password'), { target: { value: 'different123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update Password' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/do not match/i);
   });
 });

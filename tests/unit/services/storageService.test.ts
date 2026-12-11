@@ -90,18 +90,12 @@ describe('storageService.saveProject — hybrid cloud sync', () => {
     expect(svc.queueSyncOperation).not.toHaveBeenCalled();
   });
 
-  it('FREE-TIER QUOTA → a 11th NEW project is rejected before any network call', async () => {
-    // Simulate production (isDev=false) so the localhost dev bypass is not taken.
+  it('UNLIMITED STARTER PROJECTS → an 11th NEW project succeeds on the free plan', async () => {
     forceProdHost();
-    svc.getAllProjects.mockResolvedValue(
-      Array.from({ length: 10 }, (_, i) => makeProject(`existing-${i}`))
-    );
+    svc.getAllProjects.mockResolvedValue(Array.from({ length: 10 }, (_, i) => makeProject(`existing-${i}`)));
 
-    await expect(storageService.saveProject(makeProject('brand-new'))).rejects.toThrow(
-      /quota|10 projects/i
-    );
-    expect(supabaseMock.upsert).not.toHaveBeenCalled();
-    expect(svc.saveProjectIndexedDB).not.toHaveBeenCalled();
+    await expect(storageService.saveProject(makeProject('brand-new'))).resolves.toBeUndefined();
+    expect(supabaseMock.upsert).toHaveBeenCalled();
   });
 
   it('NEGATIVE CONTROL — quota blocks only NEW projects; editing an existing one at the cap is allowed', async () => {

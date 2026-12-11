@@ -76,16 +76,16 @@ describe('storageService P0/P1 hardening (Items 3, 7, 8)', () => {
     Object.defineProperty(window, 'location', { configurable: true, writable: true, value: ORIG_LOCATION });
   });
 
-  it('Item 3: unlocks >10 projects for paid Pro/Team plans while keeping Free capped at 10', async () => {
+  it('Item 3: supports unlimited projects across Starter, Pro, and Team plans', async () => {
     forceProdHost();
     const tenExisting = Array.from({ length: 10 }, (_, i) => makeProject(`proj-${i}`));
     vi.spyOn(svc, 'getAllProjects').mockResolvedValue(tenExisting);
     vi.spyOn(svc, 'persistPendingChanges').mockResolvedValue(undefined);
     vi.spyOn(svc, 'setConnectionStatus').mockImplementation(() => {});
 
-    // Free plan blocked at 11th project
-    await expect(storageService.saveProject(makeProject('proj-11'))).rejects.toThrow(/10 projects/i);
-    expect(supabaseMock.upsert).not.toHaveBeenCalled();
+    // Starter (free) plan supports unlimited canvas projects per config/plans.ts
+    await expect(storageService.saveProject(makeProject('proj-11'))).resolves.toBeUndefined();
+    expect(supabaseMock.upsert).toHaveBeenCalledTimes(1);
 
     // Pro plan allowed beyond 10 projects
     authSessionMock.getSession.mockResolvedValue({
@@ -94,8 +94,8 @@ describe('storageService P0/P1 hardening (Items 3, 7, 8)', () => {
       name: 'Pro Creator',
       plan: 'pro',
     });
-    await expect(storageService.saveProject(makeProject('proj-11'))).resolves.toBeUndefined();
-    expect(supabaseMock.upsert).toHaveBeenCalledTimes(1);
+    await expect(storageService.saveProject(makeProject('proj-12'))).resolves.toBeUndefined();
+    expect(supabaseMock.upsert).toHaveBeenCalledTimes(2);
 
     // Team plan allowed beyond 10 projects
     authSessionMock.getSession.mockResolvedValue({
@@ -104,8 +104,8 @@ describe('storageService P0/P1 hardening (Items 3, 7, 8)', () => {
       name: 'Team Creator',
       plan: 'team',
     });
-    await expect(storageService.saveProject(makeProject('proj-12'))).resolves.toBeUndefined();
-    expect(supabaseMock.upsert).toHaveBeenCalledTimes(2);
+    await expect(storageService.saveProject(makeProject('proj-13'))).resolves.toBeUndefined();
+    expect(supabaseMock.upsert).toHaveBeenCalledTimes(3);
   });
 
   it('Item 7a: preserves pending offline edits when getUserId() is transiently null at startup', async () => {

@@ -398,7 +398,7 @@ export const EXPANDED_PACK_ITEMS: Record<string, PremiumGraphicAsset[]> = {
       svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80"><defs><linearGradient id="cyx_4" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="50%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#1e293b"/></linearGradient></defs><path d="M12 64 L8 22 L32 42 L50 14 L68 42 L92 22 L88 64 Z" fill="url(#cyx_4)" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
     },
     {
-      id: 'cy-chrome-chain',
+      id: 'cy-chrome-links',
       name: 'Chrome Chain Links',
       keywords: ['chrome', 'chain', 'y2k', 'streetwear', 'metallic'],
       svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60"><defs><linearGradient id="cyx_5" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="50%" stop-color="#64748b"/><stop offset="100%" stop-color="#e2e8f0"/></linearGradient></defs><rect x="8" y="14" width="46" height="32" rx="16" fill="none" stroke="url(#cyx_5)" stroke-width="8"/><rect x="42" y="14" width="46" height="32" rx="16" fill="none" stroke="url(#cyx_5)" stroke-width="8"/><rect x="76" y="14" width="36" height="32" rx="16" fill="none" stroke="url(#cyx_5)" stroke-width="8"/></svg>`,
@@ -536,7 +536,7 @@ export const EXPANDED_PACK_ITEMS: Record<string, PremiumGraphicAsset[]> = {
       svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 70"><path d="M60 10 C54 28 38 34 8 24 C26 38 36 44 20 60 C42 50 54 48 60 64 C66 48 78 50 100 60 C84 44 94 38 112 24 C82 34 66 28 60 10 Z" fill="#fafafa"/></svg>`,
     },
     {
-      id: 'nt-thorn-heart',
+      id: 'nt-sigil-heart',
       name: 'Thorny Sigil Heart',
       keywords: ['tribal', 'heart', 'thorn', 'gothic', 'y2k'],
       svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 86 C26 66 10 48 16 28 C22 12 40 16 50 32 C60 16 78 12 84 28 C90 48 74 66 50 86 Z" fill="none" stroke="#fafafa" stroke-width="3.5"/><path d="M6 50 Q50 32 94 50" fill="none" stroke="#fafafa" stroke-width="3"/></svg>`,
@@ -608,7 +608,7 @@ export const EXPANDED_PACK_ITEMS: Record<string, PremiumGraphicAsset[]> = {
 
   'marker-doodles': [
     {
-      id: 'md-double-underline',
+      id: 'md-double-swoosh',
       name: 'Hand-Drawn Double Swoosh',
       keywords: ['marker', 'doodle', 'underline', 'highlight', 'hand-drawn'],
       svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 44"><path d="M8 18 Q76 8 152 16" fill="none" stroke="#facc15" stroke-width="6" stroke-linecap="round"/><path d="M22 32 Q86 24 142 30" fill="none" stroke="#facc15" stroke-width="4.5" stroke-linecap="round"/></svg>`,

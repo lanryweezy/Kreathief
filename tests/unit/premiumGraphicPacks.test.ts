@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'fs';
+import path from 'path';
 import { PREMIUM_GRAPHIC_PACKS } from '../../constants/premiumGraphicPacks';
 import { FRAME_LIBRARY } from '../../constants/frameLibrary';
 import {
@@ -16,8 +18,8 @@ import {
 import { TEXT_EFFECT_STUDIO_CATEGORIES, getPresetsByCategory } from '../../services/textEffectPresets';
 
 describe('Kreathief Studio Asset Ecosystem (Premium Packs, Frames & 3D Vault)', () => {
-  it('provides 21 cohesive studio graphic packs with valid SVG and zero duplicate defs IDs', () => {
-    expect(PREMIUM_GRAPHIC_PACKS).toHaveLength(21);
+  it('provides 27 cohesive studio graphic packs (12+ items each) with valid SVGs/WebPs and zero duplicate defs IDs', () => {
+    expect(PREMIUM_GRAPHIC_PACKS).toHaveLength(27);
 
     const seenPackIds = new Set<string>();
     const seenAssetIds = new Set<string>();
@@ -27,26 +29,31 @@ describe('Kreathief Studio Asset Ecosystem (Premium Packs, Frames & 3D Vault)', 
     for (const pack of PREMIUM_GRAPHIC_PACKS) {
       expect(seenPackIds.has(pack.id)).toBe(false);
       seenPackIds.add(pack.id);
-      expect(pack.items.length).toBeGreaterThanOrEqual(6);
+      expect(pack.items.length, `Pack "${pack.id}" must have at least 12 items`).toBeGreaterThanOrEqual(12);
 
       for (const item of pack.items) {
         totalAssets += 1;
-        expect(seenAssetIds.has(item.id)).toBe(false);
+        expect(seenAssetIds.has(item.id), `Duplicate asset id "${item.id}"`).toBe(false);
         seenAssetIds.add(item.id);
-        expect(item.svgData).toContain('<svg');
-        expect(item.svgData).toMatch(/viewBox="0 0 \d+ \d+"/);
         expect(item.keywords.length).toBeGreaterThan(0);
 
-        const idMatches = item.svgData.matchAll(/\bid="([^"]+)"/g);
-        for (const match of idMatches) {
-          const defId = match[1];
-          expect(seenSvgDefIds.has(defId), `Duplicate SVG def id "${defId}" in ${item.id}`).toBe(false);
-          seenSvgDefIds.add(defId);
+        if (item.src) {
+          const diskPath = path.join(process.cwd(), 'public', item.src.replace(/^\//, ''));
+          expect(fs.existsSync(diskPath), `Missing static asset on disk: ${diskPath}`).toBe(true);
+        } else {
+          expect(item.svgData).toContain('<svg');
+          expect(item.svgData).toMatch(/viewBox="0 0 \d+ \d+"/);
+          const idMatches = item.svgData.matchAll(/\bid="([^"]+)"/g);
+          for (const match of idMatches) {
+            const defId = match[1];
+            expect(seenSvgDefIds.has(defId), `Duplicate SVG def id "${defId}" in ${item.id}`).toBe(false);
+            seenSvgDefIds.add(defId);
+          }
         }
       }
     }
 
-    expect(totalAssets).toBeGreaterThanOrEqual(131);
+    expect(totalAssets).toBeGreaterThanOrEqual(300);
     const starPack = PREMIUM_GRAPHIC_PACKS.find((p) => p.id === 'starburst-vault');
     expect(starPack?.items).toHaveLength(25);
   });

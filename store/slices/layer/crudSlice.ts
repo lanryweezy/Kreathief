@@ -236,7 +236,7 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
     }));
   },
 
-  recomposeCampaignPack: () => {
+  recomposeCampaignPack: async () => {
     const state = get();
     const currentArtboard = state.artboards.find((a: Artboard) => a.id === state.activeArtboardId);
     if (!currentArtboard) {
@@ -246,23 +246,22 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
     get().saveToHistory?.();
     analyticsService.track('magic_resize', { campaign_pack: true, format_count: 4 });
 
-    void import('../../../services/canvasSurgeryEngine').then(({ expandHeroToCampaignPack }) => {
-      const latest = get();
-      const activeKit =
-        latest.activeBrandKitId && latest.useBrandInPrompts !== false
-          ? (latest.brandKits || []).find((b: any) => b.id === latest.activeBrandKitId) || null
-          : null;
-      const expanded = expandHeroToCampaignPack(currentArtboard, activeKit, (latest as any).lockedProductReference);
-      if (expanded.artboards.length === 0) {
-        return;
-      }
-      set((s) => ({
-        artboards: [...s.artboards, ...expanded.artboards],
-        activeArtboardId: expanded.artboards[0].id,
-        selectedLayerIds: [],
-      }));
-      latest.addToast?.(expanded.summary, 'success');
-    });
+    const { expandHeroToCampaignPack } = await import('../../../services/canvasSurgeryEngine');
+    const latest = get();
+    const activeKit =
+      latest.activeBrandKitId && latest.useBrandInPrompts !== false
+        ? (latest.brandKits || []).find((b: any) => b.id === latest.activeBrandKitId) || null
+        : null;
+    const expanded = expandHeroToCampaignPack(currentArtboard, activeKit, (latest as any).lockedProductReference);
+    if (expanded.artboards.length === 0) {
+      return;
+    }
+    set((s) => ({
+      artboards: [...s.artboards, ...expanded.artboards],
+      activeArtboardId: expanded.artboards[0].id,
+      selectedLayerIds: [],
+    }));
+    latest.addToast?.(expanded.summary, 'success');
   },
 
   duplicateArtboard: (id: string) => {

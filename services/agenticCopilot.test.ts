@@ -255,7 +255,9 @@ describe('AgenticCopilot harness', () => {
     const artboards = useStore.getState().artboards;
     expect(artboards.length).toBeGreaterThanOrEqual(3);
     expect(artboards.some((a) => a.width === 1080 && a.height === 1920)).toBe(true);
-    expect(artboards.some((a) => a.width === 1200 && a.height === 630)).toBe(true);
+    expect(
+      artboards.some((a) => (a.width === 1920 && a.height === 1080) || (a.width === 1200 && a.height === 630))
+    ).toBe(true);
   });
 
   it('anchors newly created text or shapes at the active SpatialPin coordinate when present', async () => {

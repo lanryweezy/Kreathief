@@ -252,6 +252,14 @@ describe('Phase 5: Vision Self-Critique, Learning & Agent UX', () => {
 
     expect(chips).toHaveLength(3);
     expect(chips.map((c) => c.label)).toEqual([
+      'Harmonize Palette from Hero',
+      'Animate into 5s Reel',
+      'Resize for IG Story (9:16)',
+    ]);
+
+    // When hero palette harmonization already ran, rotates cleanly to 3D Mockup without duplicating
+    const afterHarmonize = buildProactiveNextStepChips(board, 1, ['harmonize_palette_from_hero']);
+    expect(afterHarmonize.map((c) => c.label)).toEqual([
       'Animate into 5s Reel',
       'Resize for IG Story (9:16)',
       'Stage on 3D Product Mockup',

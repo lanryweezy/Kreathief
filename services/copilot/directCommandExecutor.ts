@@ -448,10 +448,13 @@ export function tryExecuteDirectCommand(userPrompt: string, spatialPin?: Spatial
       lower
     )
   ) {
-    (state as any).recomposeCampaignPack?.();
-    return ok(
-      'Generated a synced multi-format Campaign Pack (1:1 Feed Post, 9:16 Story / WhatsApp Status, and 16:9 Web Banner) across new artboards.'
-    );
+    const pendingPromise = (state as any).recomposeCampaignPack?.();
+    return {
+      ...ok(
+        'Generated a synced multi-format Campaign Pack (1:1 Feed Post, 9:16 Story / WhatsApp Status, 16:9 Web Banner, 4:5 Portrait, and 3D Mockup) across new artboards.'
+      ),
+      ...(pendingPromise && typeof pendingPromise.then === 'function' ? { pendingPromise } : {}),
+    } as any;
   }
 
   // 0b-3b. Carousel & Multi-Slide Continuity ("make this a 5-slide carousel", "create a 4-slide instagram carousel")

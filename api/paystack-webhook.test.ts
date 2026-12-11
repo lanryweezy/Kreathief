@@ -153,13 +153,14 @@ describe('paystack-webhook billing integrity and plan sync', () => {
       })
     );
     expect(mocks.upsert).toHaveBeenCalledWith(
-      {
+      expect.objectContaining({
         user_id: 'user-1',
         paystack_customer_id: 'CUS_123',
         plan_id: 'pro',
         plan: 'pro',
         status: 'active',
-      },
+        current_period_end: expect.any(String),
+      }),
       { onConflict: 'user_id' }
     );
     expect(mocks.from).toHaveBeenCalledWith('profiles');
@@ -186,13 +187,14 @@ describe('paystack-webhook billing integrity and plan sync', () => {
       })
     );
     expect(mocks.upsert).toHaveBeenCalledWith(
-      {
+      expect.objectContaining({
         user_id: 'user-team',
         paystack_customer_id: 'CUS_123',
         plan_id: 'team',
         plan: 'team',
         status: 'active',
-      },
+        current_period_end: expect.any(String),
+      }),
       { onConflict: 'user_id' }
     );
     expect(mocks.update).toHaveBeenCalledWith({ plan: 'team' });

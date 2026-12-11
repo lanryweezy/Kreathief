@@ -58,7 +58,7 @@ describe('Landing headline + SpinningGlobe3D, ModalWrapper, ErrorBoundary & Stat
     expect(screen.getByText('$19')).toBeInTheDocument();
     expect(screen.getByText('$49')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start Team Studio' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Join Team Waitlist' }));
     expect(onPlanSelect).toHaveBeenCalledTimes(1);
   });
 

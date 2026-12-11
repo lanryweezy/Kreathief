@@ -183,10 +183,10 @@ async function maybeRolloverMonthlyFreeCredits(
       !isNaN(lastUpdated.getTime()) &&
       (lastUpdated.getUTCFullYear() < now.getUTCFullYear() ||
         (lastUpdated.getUTCFullYear() === now.getUTCFullYear() && lastUpdated.getUTCMonth() < now.getUTCMonth()));
-    if (!isPriorMonth || FREE_STARTER_CREDITS < cost) {
+    if (!isPriorMonth || DEFAULT_FREE_CREDITS < cost) {
       return null;
     }
-    const nextBalance = Math.max(0, FREE_STARTER_CREDITS - cost);
+    const nextBalance = Math.max(0, DEFAULT_FREE_CREDITS - cost);
     const patchRes = await fetch(`${supabaseUrl}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}`, {
       method: 'PATCH',
       headers: {
