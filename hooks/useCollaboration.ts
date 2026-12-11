@@ -1,4 +1,5 @@
 import { useEffect, useCallback, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import {
   collaborationService,
   PresenceState,
@@ -30,21 +31,42 @@ function toSyncOps(change: LayerChange): SyncOp[] {
   ];
 }
 
+const EMPTY_ONLINE_USERS: PresenceState[] = [];
+
 export function useCollaboration(projectId: string | null, user: User | null) {
-  const setOnlineUsers = useStore((s) => s.setOnlineUsers);
-  const updateCursor = useStore((s) => s.updateCursor);
-  const removeCursor = useStore((s) => s.removeCursor);
-  const setActiveLayerByUser = useStore((s) => s.setActiveLayerByUser);
-  const setRemoteSelection = useStore((s) => s.setRemoteSelection);
-  const acquireLayerLock = useStore((s) => s.acquireLayerLock);
-  const releaseLayerLock = useStore((s) => s.releaseLayerLock);
-  const releaseAllLocksForUser = useStore((s) => s.releaseAllLocksForUser);
-  const pruneExpiredLayerLocks = useStore((s) => s.pruneExpiredLayerLocks);
-  const addReviewCommentLocal = useStore((s) => s.addReviewCommentLocal);
-  const setReviewApproval = useStore((s) => s.setReviewApproval);
-  const clearCollaborationState = useStore((s) => s.clearCollaborationState);
-  const addToast = useStore((s) => s.addToast);
-  const onlineUsers = useStore((s) => s.onlineUsers);
+  const {
+    setOnlineUsers,
+    updateCursor,
+    removeCursor,
+    setActiveLayerByUser,
+    setRemoteSelection,
+    acquireLayerLock,
+    releaseLayerLock,
+    releaseAllLocksForUser,
+    pruneExpiredLayerLocks,
+    addReviewCommentLocal,
+    setReviewApproval,
+    clearCollaborationState,
+    addToast,
+    onlineUsers,
+  } = useStore(
+    useShallow((s) => ({
+      setOnlineUsers: s.setOnlineUsers,
+      updateCursor: s.updateCursor,
+      removeCursor: s.removeCursor,
+      setActiveLayerByUser: s.setActiveLayerByUser,
+      setRemoteSelection: s.setRemoteSelection,
+      acquireLayerLock: s.acquireLayerLock,
+      releaseLayerLock: s.releaseLayerLock,
+      releaseAllLocksForUser: s.releaseAllLocksForUser,
+      pruneExpiredLayerLocks: s.pruneExpiredLayerLocks,
+      addReviewCommentLocal: s.addReviewCommentLocal,
+      setReviewApproval: s.setReviewApproval,
+      clearCollaborationState: s.clearCollaborationState,
+      addToast: s.addToast,
+      onlineUsers: Array.isArray(s.onlineUsers) ? s.onlineUsers : EMPTY_ONLINE_USERS,
+    }))
+  );
   const joinedRef = useRef(false);
   const prevUserCountRef = useRef(0);
 
@@ -155,6 +177,7 @@ export function useCollaboration(projectId: string | null, user: User | null) {
       collaborationService.leaveProject();
       clearCollaborationState();
       joinedRef.current = false;
+      prevUserCountRef.current = 0;
     };
   }, [projectId, user?.id]);
 

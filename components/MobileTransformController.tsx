@@ -3,24 +3,21 @@ import { Icons } from '../constants';
 import { useStore } from '../store/useStore';
 import { haptics } from '../utils/haptics';
 import { useShallow } from 'zustand/react/shallow';
+import { Artboard } from '../types';
 
-export const MobileTransformController: React.FC = () => {
-  // ⚡ Bolt: Consolidating multiple useStore hooks into a single useShallow call
-  // Reduces store subscriptions from 5 to 1, minimizing CPU overhead during drag/nudge events
-  const {
-    selectedLayerIds = [],
-    selectLayer,
-    updateLayer,
-    nudgeLayer,
-    artboards,
-    activeArtboardId,
-  } = useStore(
+const EMPTY_LAYER_IDS: string[] = [];
+const EMPTY_ARTBOARDS: Artboard[] = [];
+
+export const MobileTransformController: React.FC = React.memo(() => {
+  // Consolidating multiple useStore hooks into a single useShallow call
+  // reduces store subscriptions from 6 to 1, minimizing CPU overhead during drag/nudge events
+  const { selectedLayerIds, selectLayer, updateLayer, nudgeLayer, artboards, activeArtboardId } = useStore(
     useShallow((state) => ({
-      selectedLayerIds: state.selectedLayerIds,
+      selectedLayerIds: Array.isArray(state.selectedLayerIds) ? state.selectedLayerIds : EMPTY_LAYER_IDS,
       selectLayer: state.selectLayer,
       updateLayer: state.updateLayer,
       nudgeLayer: state.nudgeLayer,
-      artboards: state.artboards,
+      artboards: Array.isArray(state.artboards) ? state.artboards : EMPTY_ARTBOARDS,
       activeArtboardId: state.activeArtboardId,
     }))
   );
@@ -64,11 +61,11 @@ export const MobileTransformController: React.FC = () => {
           </button>
         </div>
         {/* Quick Sliders */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-4 touch-none">
           <div className="space-y-2">
             <div className="flex justify-between items-center text-[10px] font-black uppercase text-gray-500">
               <span>Opacity</span>
-              <span className="text-white">{Math.round(selectedLayer.opacity * 100)}%</span>
+              <span className="text-white">{Math.round((selectedLayer.opacity ?? 1) * 100)}%</span>
             </div>
             <input
               type="range"
@@ -76,9 +73,9 @@ export const MobileTransformController: React.FC = () => {
               max="1"
               step="0.01"
               aria-label="Opacity"
-              value={selectedLayer.opacity}
+              value={selectedLayer.opacity ?? 1}
               onChange={(e) => updateLayer(selectedLayer.id, { opacity: parseFloat(e.target.value) })}
-              className="w-full accent-purple-500 h-1.5 bg-white/5 rounded-full appearance-none"
+              className="w-full accent-purple-500 h-2 bg-white/5 rounded-full appearance-none touch-none"
             />
           </div>
 
@@ -96,7 +93,7 @@ export const MobileTransformController: React.FC = () => {
                 aria-label="Font Size"
                 value={(selectedLayer as any).fontSize}
                 onChange={(e) => updateLayer(selectedLayer.id, { fontSize: parseInt(e.target.value) })}
-                className="w-full accent-blue-500 h-1.5 bg-white/5 rounded-full appearance-none"
+                className="w-full accent-blue-500 h-2 bg-white/5 rounded-full appearance-none touch-none"
               />
             </div>
           )}
@@ -104,7 +101,7 @@ export const MobileTransformController: React.FC = () => {
 
         <div className="flex items-center justify-between">
           {/* Nudge D-Pad */}
-          <div className="flex items-center gap-1 bg-black/40 p-2 rounded-2xl border border-white/5">
+          <div className="flex items-center gap-1 bg-black/40 p-2 rounded-2xl border border-white/5 touch-none select-none">
             <div className="grid grid-cols-3 gap-1">
               <div />
               <button
@@ -196,4 +193,6 @@ export const MobileTransformController: React.FC = () => {
       </div>
     </div>
   );
-};
+});
+
+MobileTransformController.displayName = 'MobileTransformController';

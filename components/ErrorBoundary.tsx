@@ -16,6 +16,15 @@ interface ErrorBoundaryState {
   error: Error | null;
 }
 
+const REACT_185_PATTERN = /#185|maximum update depth|objects are not valid as a react child/i;
+
+function isReact185Error(error: Error | null): boolean {
+  if (!error) {
+    return false;
+  }
+  return REACT_185_PATTERN.test(error.message || '') || REACT_185_PATTERN.test(error.stack || '');
+}
+
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
@@ -45,7 +54,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         })
       );
     } catch {}
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && import.meta.env.PROD && Boolean(import.meta.env.VITE_SENTRY_DSN)) {
       void import('@sentry/react')
         .then((Sentry) => {
           Sentry.captureException(error, {
@@ -63,6 +72,27 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   reset = () => {
     this.props.onReset?.();
     this.setState({ hasError: false, error: null });
+  };
+
+  resetEditorState = async () => {
+    try {
+      const { useStore } = await import('../store/useStore');
+      const state = useStore.getState() as Record<string, any>;
+      state.setSelectedLayerIds?.([]);
+      state.setShowAIOverlay?.(false);
+      state.setPendingCommentPin?.(null);
+      state.setSpatialPin?.(null);
+      state.cancelAgenticWorkflow?.();
+      if (typeof state.zoom !== 'number' || !Number.isFinite(state.zoom) || state.zoom <= 0) {
+        state.setZoom?.(1);
+      }
+    } catch {
+      // Proceed with boundary reset even if store recovery fails
+    }
+    try {
+      localStorage.removeItem('kreathief_crash');
+    } catch {}
+    this.reset();
   };
 
   reloadStudio = () => {
@@ -103,6 +133,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         return fallback;
       }
       const details = getErrorDetails(this.state.error);
+      const isRenderLoopError = isReact185Error(this.state.error);
+      const showEditorReset = isRenderLoopError || /editor|canvas|panel|studio/i.test(componentName || '');
+      const heading = isRenderLoopError ? 'Editor Render Loop Detected' : details.message;
+      const suggestion = isRenderLoopError
+        ? 'Your projects are safe. Resetting transient editor state clears stuck selections or overlays without losing your artwork.'
+        : details.suggestion;
+
       if (variant === 'fullscreen' || variant === 'page') {
         return (
           <div className="min-h-screen w-full bg-[#09090b] text-white flex flex-col items-center justify-center p-6">
@@ -111,14 +148,27 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 {componentName ? `${componentName} Recovery` : 'Studio Recovery'}
               </div>
               <h1 className="text-xl font-semibold text-white mb-2" title={this.state.error.message || 'Error'}>
-                {details.message}
+                {heading}
               </h1>
-              <p className="text-sm text-neutral-400 mb-6">{details.suggestion}</p>
-              <div className="flex flex-col sm:flex-row gap-2.5 justify-center">
+              <p className="text-sm text-neutral-400 mb-6">{suggestion}</p>
+              <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 justify-center">
+                {showEditorReset && (
+                  <button
+                    type="button"
+                    onClick={() => void this.resetEditorState()}
+                    className="px-4 py-2 bg-white text-black hover:bg-neutral-200 rounded-lg text-xs font-semibold transition-colors"
+                  >
+                    Reset Editor State
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={this.reset}
-                  className="px-4 py-2 bg-white text-black hover:bg-neutral-200 rounded-lg text-xs font-semibold transition-colors"
+                  className={
+                    showEditorReset
+                      ? 'px-4 py-2 bg-white/10 hover:bg-white/15 text-white rounded-lg text-xs font-medium transition-colors'
+                      : 'px-4 py-2 bg-white text-black hover:bg-neutral-200 rounded-lg text-xs font-semibold transition-colors'
+                  }
                 >
                   Try Again
                 </button>
@@ -143,17 +193,28 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       }
       return (
         <div className="flex flex-col items-center justify-center p-6 bg-red-500/10 border border-red-500/20 rounded-lg min-h-[200px]">
-          <p className="text-red-400 text-sm font-medium mb-1" title={this.state.error.message || 'Error'}>
-            {componentName ? `${componentName}: ${details.message}` : details.message}
+          <p className="text-red-400 text-sm font-medium mb-1 text-center" title={this.state.error.message || 'Error'}>
+            {componentName ? `${componentName}: ${heading}` : heading}
           </p>
-          <p className="text-red-300/60 text-xs text-center mb-4 max-w-[260px]">{details.suggestion}</p>
-          <button
-            type="button"
-            onClick={this.reset}
-            className="px-4 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-300 rounded text-xs font-medium transition-colors"
-          >
-            Try Again
-          </button>
+          <p className="text-red-300/60 text-xs text-center mb-4 max-w-[260px]">{suggestion}</p>
+          <div className="flex items-center gap-2">
+            {showEditorReset && (
+              <button
+                type="button"
+                onClick={() => void this.resetEditorState()}
+                className="px-3.5 py-1.5 bg-white text-black hover:bg-neutral-200 rounded text-xs font-semibold transition-colors"
+              >
+                Reset Editor State
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={this.reset}
+              className="px-4 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-300 rounded text-xs font-medium transition-colors"
+            >
+              Try Again
+            </button>
+          </div>
         </div>
       );
     }

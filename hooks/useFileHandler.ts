@@ -201,8 +201,8 @@ export const registerExportStrategy = (strategy: ExportStrategy) => {
 };
 
 export const useFileHandler = () => {
-  // ⚡ Bolt: Consolidating multiple useStore hooks into a single useShallow call
-  // Reduces store subscriptions from 10 to 1, minimizing CPU overhead during drag/nudge events
+  // Consolidating multiple useStore hooks into a single useShallow call
+  // reduces store subscriptions from 10 to 1, minimizing CPU overhead during drag/nudge events
   const {
     uploads = [],
     history = [],
@@ -252,9 +252,17 @@ export const useFileHandler = () => {
       return;
     }
 
-    const { compressImage } = await import('../utils/imageOptimizer');
+    const [{ compressImage }, { sanitizeImportedSvg }] = await Promise.all([
+      import('../utils/imageOptimizer'),
+      import('../utils/svgSanitize'),
+    ]);
     const compressedFiles = await Promise.all(
       acceptedFiles.map(async (file) => {
+        if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
+          const rawSvg = await file.text();
+          const safeSvg = sanitizeImportedSvg(rawSvg);
+          return new File([safeSvg], file.name, { type: 'image/svg+xml' });
+        }
         if (!file.type.startsWith('image/')) {
           return file;
         }

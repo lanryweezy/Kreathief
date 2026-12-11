@@ -36,6 +36,20 @@ if (import.meta.env.PROD && import.meta.env.VITE_SENTRY_DSN && typeof window !==
   }
 }
 
+// Defer Core Web Vitals telemetry into browser idle time in production
+if (import.meta.env.PROD && typeof window !== 'undefined') {
+  const startVitals = () => {
+    void import('./utils/performance').then((m) => m.initWebVitals?.()).catch(() => {});
+  };
+  if ('requestIdleCallback' in window) {
+    (
+      window as unknown as { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void }
+    ).requestIdleCallback(startVitals, { timeout: 4000 });
+  } else {
+    setTimeout(startVitals, 2000);
+  }
+}
+
 if (typeof window !== 'undefined') {
   // Note: console.error patched by Sentry SDK automatically via browserTracingIntegration
   window.addEventListener('error', (e) => {

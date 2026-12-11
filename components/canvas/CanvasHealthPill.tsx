@@ -5,7 +5,9 @@ import { useShallow } from 'zustand/react/shallow';
 import { lintArtboardDesign, DesignLintIssue } from '../../services/canvasDesignLinter';
 import { NavTab } from '../../types';
 
-export const CanvasHealthPill: React.FC = () => {
+const EMPTY_COMPARE_IDS: string[] = [];
+
+export const CanvasHealthPill: React.FC = React.memo(() => {
   const [isExpanded, setIsExpanded] = useState(false);
   const hudRef = useRef<HTMLDivElement>(null);
 
@@ -25,7 +27,9 @@ export const CanvasHealthPill: React.FC = () => {
       artboards: state.artboards,
       activeArtboardId: state.activeArtboardId,
       canvasBackgroundColor: state.canvasBackgroundColor,
-      activeConceptCompareIds: state.activeConceptCompareIds || [],
+      activeConceptCompareIds: Array.isArray(state.activeConceptCompareIds)
+        ? state.activeConceptCompareIds
+        : EMPTY_COMPARE_IDS,
       spatialPin: state.spatialPin,
       setActiveTab: state.setActiveTab,
       updateLayer: state.updateLayer,
@@ -269,4 +273,6 @@ export const CanvasHealthPill: React.FC = () => {
       </div>
     </div>
   );
-};
+});
+
+CanvasHealthPill.displayName = 'CanvasHealthPill';

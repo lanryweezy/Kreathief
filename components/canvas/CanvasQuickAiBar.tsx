@@ -3,6 +3,11 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
 import { Icons } from '../../constants';
 import { BrandLoader } from '../BrandLoader';
+import { Artboard } from '../../types';
+
+const EMPTY_ARTBOARDS: Artboard[] = [];
+const EMPTY_LAYER_IDS: string[] = [];
+const EMPTY_LASSO: { x: number; y: number }[] = [];
 
 interface CanvasQuickAiBarProps {
   onOpenFullPanel?: () => void;
@@ -13,7 +18,7 @@ interface CanvasQuickAiBarProps {
  * Keeps the designer's focus on the artwork for rapid surgical edits,
  * selection tweaks, Spatial Pin instructions, and Lasso region edits.
  */
-export const CanvasQuickAiBar: React.FC<CanvasQuickAiBarProps> = ({ onOpenFullPanel }) => {
+export const CanvasQuickAiBar: React.FC<CanvasQuickAiBarProps> = React.memo(({ onOpenFullPanel }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [prompt, setPrompt] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -31,11 +36,11 @@ export const CanvasQuickAiBar: React.FC<CanvasQuickAiBarProps> = ({ onOpenFullPa
     cancelAgenticWorkflow,
   } = useStore(
     useShallow((s) => ({
-      artboards: s.artboards || [],
+      artboards: Array.isArray(s.artboards) ? s.artboards : EMPTY_ARTBOARDS,
       activeArtboardId: s.activeArtboardId,
-      selectedLayerIds: s.selectedLayerIds || [],
+      selectedLayerIds: Array.isArray(s.selectedLayerIds) ? s.selectedLayerIds : EMPTY_LAYER_IDS,
       spatialPin: s.spatialPin,
-      lassoPoints: (s as any).lassoPoints || [],
+      lassoPoints: Array.isArray((s as any).lassoPoints) ? (s as any).lassoPoints : EMPTY_LASSO,
       isAnalyzing: s.isAnalyzing,
       agentStatus: s.agentStatus,
       streamingStepStatus: (s as any).streamingStepStatus || null,
@@ -190,6 +195,8 @@ export const CanvasQuickAiBar: React.FC<CanvasQuickAiBarProps> = ({ onOpenFullPa
       </form>
     </div>
   );
-};
+});
+
+CanvasQuickAiBar.displayName = 'CanvasQuickAiBar';
 
 export default CanvasQuickAiBar;

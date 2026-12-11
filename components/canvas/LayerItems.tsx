@@ -36,7 +36,40 @@ function formatFontFamilyCss(family: unknown): string {
   return `"${raw}", sans-serif`;
 }
 
-export const StickerFilter = ({ layerId, effect }: { layerId: string; effect: any }) => {
+const GRADIENT_MAP_TABLES: Record<string, { r: string; g: string; b: string }> = {
+  'thermal-heatmap': {
+    r: '0.05 0.08 0.12 0.98 1.00 1.00',
+    g: '0.02 0.14 0.78 0.90 0.42 0.22',
+    b: '0.32 0.78 0.85 0.12 0.06 0.12',
+  },
+  'infrared-cyber': {
+    r: '0.05 0.36 0.88 1.00 1.00',
+    g: '0.02 0.06 0.14 0.38 0.42',
+    b: '0.14 0.62 0.66 0.82 0.88',
+  },
+  'acid-duotone': {
+    r: '0.04 0.18 0.56 0.77',
+    g: '0.05 0.30 0.78 0.95',
+    b: '0.04 0.07 0.14 0.21',
+  },
+  'cobalt-chrome': {
+    r: '0.03 0.10 0.18 0.22',
+    g: '0.06 0.32 0.62 0.78',
+    b: '0.24 0.86 0.96 1.00',
+  },
+  'sunset-vapor': {
+    r: '0.12 0.72 0.98 1.00',
+    g: '0.04 0.14 0.48 0.84',
+    b: '0.26 0.44 0.20 0.28',
+  },
+  'xerox-noir': {
+    r: '0.04 0.04 0.96 0.98',
+    g: '0.04 0.04 0.95 0.97',
+    b: '0.04 0.04 0.92 0.95',
+  },
+};
+
+export const StickerFilter = React.memo(({ layerId, effect }: { layerId: string; effect: any }) => {
   if (!effect || !effect.enabled) {
     return null;
   }
@@ -60,107 +93,113 @@ export const StickerFilter = ({ layerId, effect }: { layerId: string; effect: an
       </filter>
     </svg>
   );
-};
+});
+StickerFilter.displayName = 'StickerFilter';
 
-export const SurfaceEffectFilter = ({
-  layerId,
-  effect,
-  scopeId,
-}: {
-  layerId: string;
-  effect?: any;
-  scopeId?: string;
-}) => {
-  if (!effect || !effect.enabled || !effect.preset || effect.preset === 'none') {
-    return null;
-  }
+export const SurfaceEffectFilter = React.memo(
+  ({ layerId, effect, scopeId }: { layerId: string; effect?: any; scopeId?: string }) => {
+    if (!effect || !effect.enabled || !effect.preset || effect.preset === 'none') {
+      return null;
+    }
 
-  const intensity = Math.max(0.4, Math.min(1.6, effect.intensity ?? 1));
-  const filterId = scopeId ? `surface-${scopeId}-${layerId}` : `surface-${layerId}`;
+    const intensity = Math.max(0.4, Math.min(1.6, effect.intensity ?? 1));
+    const filterId = scopeId ? `surface-${scopeId}-${layerId}` : `surface-${layerId}`;
 
-  if (isRhinestonePreset(effect.preset)) {
-    return (
-      <svg
-        width="0"
-        height="0"
-        className="absolute pointer-events-none"
-        style={{ position: 'absolute', width: 0, height: 0 }}
-      >
-        <filter
-          id={filterId}
-          x="-15%"
-          y="-15%"
-          width="130%"
-          height="130%"
-          colorInterpolationFilters="sRGB"
-          dangerouslySetInnerHTML={{
-            __html: buildRhinestoneFilterPrimitives({
-              variant: effect.preset,
-              scale: effect.scale,
-              intensity,
-            }),
-          }}
-        />
-      </svg>
-    );
-  }
+    if (isRhinestonePreset(effect.preset)) {
+      return (
+        <svg
+          width="0"
+          height="0"
+          className="absolute pointer-events-none"
+          style={{ position: 'absolute', width: 0, height: 0 }}
+        >
+          <filter
+            id={filterId}
+            x="-15%"
+            y="-15%"
+            width="130%"
+            height="130%"
+            colorInterpolationFilters="sRGB"
+            dangerouslySetInnerHTML={{
+              __html: buildRhinestoneFilterPrimitives({
+                variant: effect.preset,
+                scale: effect.scale,
+                intensity,
+              }),
+            }}
+          />
+        </svg>
+      );
+    }
 
-  const GRADIENT_MAP_TABLES: Record<string, { r: string; g: string; b: string }> = {
-    'thermal-heatmap': {
-      r: '0.05 0.08 0.12 0.98 1.00 1.00',
-      g: '0.02 0.14 0.78 0.90 0.42 0.22',
-      b: '0.32 0.78 0.85 0.12 0.06 0.12',
-    },
-    'infrared-cyber': {
-      r: '0.05 0.36 0.88 1.00 1.00',
-      g: '0.02 0.06 0.14 0.38 0.42',
-      b: '0.14 0.62 0.66 0.82 0.88',
-    },
-    'acid-duotone': {
-      r: '0.04 0.18 0.56 0.77',
-      g: '0.05 0.30 0.78 0.95',
-      b: '0.04 0.07 0.14 0.21',
-    },
-    'cobalt-chrome': {
-      r: '0.03 0.10 0.18 0.22',
-      g: '0.06 0.32 0.62 0.78',
-      b: '0.24 0.86 0.96 1.00',
-    },
-    'sunset-vapor': {
-      r: '0.12 0.72 0.98 1.00',
-      g: '0.04 0.14 0.48 0.84',
-      b: '0.26 0.44 0.20 0.28',
-    },
-    'xerox-noir': {
-      r: '0.04 0.04 0.96 0.98',
-      g: '0.04 0.04 0.95 0.97',
-      b: '0.04 0.04 0.92 0.95',
-    },
-  };
+    if (GRADIENT_MAP_TABLES[effect.preset]) {
+      const map = GRADIENT_MAP_TABLES[effect.preset];
+      return (
+        <svg
+          width="0"
+          height="0"
+          className="absolute pointer-events-none"
+          style={{ position: 'absolute', width: 0, height: 0 }}
+        >
+          <filter id={filterId} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+            <feColorMatrix in="SourceGraphic" type="saturate" values="0" result="gmMono" />
+            <feComponentTransfer in="gmMono" result="gmMapped">
+              <feFuncR type="table" tableValues={map.r} />
+              <feFuncG type="table" tableValues={map.g} />
+              <feFuncB type="table" tableValues={map.b} />
+            </feComponentTransfer>
+            <feComposite in="gmMapped" in2="SourceAlpha" operator="in" />
+          </filter>
+        </svg>
+      );
+    }
 
-  if (GRADIENT_MAP_TABLES[effect.preset]) {
-    const map = GRADIENT_MAP_TABLES[effect.preset];
-    return (
-      <svg
-        width="0"
-        height="0"
-        className="absolute pointer-events-none"
-        style={{ position: 'absolute', width: 0, height: 0 }}
-      >
-        <filter id={filterId} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
-          <feColorMatrix in="SourceGraphic" type="saturate" values="0" result="gmMono" />
-          <feComponentTransfer in="gmMono" result="gmMapped">
-            <feFuncR type="table" tableValues={map.r} />
-            <feFuncG type="table" tableValues={map.g} />
-            <feFuncB type="table" tableValues={map.b} />
-          </feComponentTransfer>
-          <feComposite in="gmMapped" in2="SourceAlpha" operator="in" />
-        </filter>
-      </svg>
-    );
-  }
+    if (effect.preset === 'bubble-gloss') {
+      return (
+        <svg
+          width="0"
+          height="0"
+          className="absolute pointer-events-none"
+          style={{ position: 'absolute', width: 0, height: 0 }}
+        >
+          <filter id={filterId} x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
+            <feGaussianBlur in="SourceAlpha" stdDeviation={4.5 * intensity} result="blur" />
+            <feSpecularLighting
+              in="blur"
+              surfaceScale={7 * intensity}
+              specularConstant={1.35 * intensity}
+              specularExponent={22}
+              lightingColor="#ffffff"
+              result="specOut"
+            >
+              <fePointLight x="-120" y="-160" z="240" />
+            </feSpecularLighting>
+            <feComposite in="specOut" in2="SourceAlpha" operator="in" result="specClipped" />
+            <feComposite
+              in="SourceGraphic"
+              in2="specClipped"
+              operator="arithmetic"
+              k1="0"
+              k2="1"
+              k3="0.92"
+              k4="0"
+              result="inflated"
+            />
+            <feDropShadow dx="0" dy="6" stdDeviation="4" floodColor="#09090b" floodOpacity="0.35" />
+          </filter>
+        </svg>
+      );
+    }
 
-  if (effect.preset === 'bubble-gloss') {
+    const isGold = effect.preset === 'gold-chrome';
+    const isRose = effect.preset === 'rose-chrome';
+    const lightColor = isGold ? '#fef08a' : isRose ? '#fbcfe8' : '#f8fafc';
+    const tintMatrix = isGold
+      ? '1.15 0 0 0 0.08  0.88 0 0 0 0.02  0.22 0 0 0 0  0 0 0 1 0'
+      : isRose
+        ? '1.12 0 0 0 0.08  0.66 0 0 0 0.02  0.86 0 0 0 0.06  0 0 0 1 0'
+        : '0.96 0 0 0 0.02  1.00 0 0 0 0.03  1.08 0 0 0 0.06  0 0 0 1 0';
+
     return (
       <svg
         width="0"
@@ -169,86 +208,43 @@ export const SurfaceEffectFilter = ({
         style={{ position: 'absolute', width: 0, height: 0 }}
       >
         <filter id={filterId} x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
-          <feGaussianBlur in="SourceAlpha" stdDeviation={4.5 * intensity} result="blur" />
+          <feColorMatrix in="SourceGraphic" type="saturate" values="0" result="mono" />
+          <feGaussianBlur in="SourceAlpha" stdDeviation={3.2 * intensity} result="bevelBlur" />
           <feSpecularLighting
-            in="blur"
-            surfaceScale={7 * intensity}
-            specularConstant={1.35 * intensity}
-            specularExponent={22}
-            lightingColor="#ffffff"
-            result="specOut"
+            in="bevelBlur"
+            surfaceScale={6.5 * intensity}
+            specularConstant={1.65 * intensity}
+            specularExponent={26}
+            lightingColor={lightColor}
+            result="chromeSpec"
           >
-            <fePointLight x="-120" y="-160" z="240" />
+            <fePointLight x="-110" y="-150" z="220" />
           </feSpecularLighting>
-          <feComposite in="specOut" in2="SourceAlpha" operator="in" result="specClipped" />
+          <feComposite in="chromeSpec" in2="SourceAlpha" operator="in" result="specMask" />
+          <feComponentTransfer in="mono" result="chromeCurve">
+            <feFuncR type="table" tableValues="0.92 0.14 0.96 0.24 1.0" />
+            <feFuncG type="table" tableValues="0.94 0.16 0.97 0.26 1.0" />
+            <feFuncB type="table" tableValues="0.98 0.22 1.00 0.32 1.0" />
+          </feComponentTransfer>
           <feComposite
-            in="SourceGraphic"
-            in2="specClipped"
+            in="chromeCurve"
+            in2="specMask"
             operator="arithmetic"
             k1="0"
-            k2="1"
-            k3="0.92"
+            k2="0.82"
+            k3="0.95"
             k4="0"
-            result="inflated"
+            result="metallic"
           />
-          <feDropShadow dx="0" dy="6" stdDeviation="4" floodColor="#09090b" floodOpacity="0.35" />
+          <feColorMatrix in="metallic" type="matrix" values={tintMatrix} result="tintedChrome" />
+          <feComposite in="tintedChrome" in2="SourceAlpha" operator="in" result="clippedChrome" />
+          <feDropShadow dx="0" dy="5" stdDeviation="4.5" floodColor="#020617" floodOpacity="0.48" />
         </filter>
       </svg>
     );
   }
-
-  const isGold = effect.preset === 'gold-chrome';
-  const isRose = effect.preset === 'rose-chrome';
-  const lightColor = isGold ? '#fef08a' : isRose ? '#fbcfe8' : '#f8fafc';
-  const tintMatrix = isGold
-    ? '1.15 0 0 0 0.08  0.88 0 0 0 0.02  0.22 0 0 0 0  0 0 0 1 0'
-    : isRose
-      ? '1.12 0 0 0 0.08  0.66 0 0 0 0.02  0.86 0 0 0 0.06  0 0 0 1 0'
-      : '0.96 0 0 0 0.02  1.00 0 0 0 0.03  1.08 0 0 0 0.06  0 0 0 1 0';
-
-  return (
-    <svg
-      width="0"
-      height="0"
-      className="absolute pointer-events-none"
-      style={{ position: 'absolute', width: 0, height: 0 }}
-    >
-      <filter id={filterId} x="-25%" y="-25%" width="150%" height="150%" colorInterpolationFilters="sRGB">
-        <feColorMatrix in="SourceGraphic" type="saturate" values="0" result="mono" />
-        <feGaussianBlur in="SourceAlpha" stdDeviation={3.2 * intensity} result="bevelBlur" />
-        <feSpecularLighting
-          in="bevelBlur"
-          surfaceScale={6.5 * intensity}
-          specularConstant={1.65 * intensity}
-          specularExponent={26}
-          lightingColor={lightColor}
-          result="chromeSpec"
-        >
-          <fePointLight x="-110" y="-150" z="220" />
-        </feSpecularLighting>
-        <feComposite in="chromeSpec" in2="SourceAlpha" operator="in" result="specMask" />
-        <feComponentTransfer in="mono" result="chromeCurve">
-          <feFuncR type="table" tableValues="0.92 0.14 0.96 0.24 1.0" />
-          <feFuncG type="table" tableValues="0.94 0.16 0.97 0.26 1.0" />
-          <feFuncB type="table" tableValues="0.98 0.22 1.00 0.32 1.0" />
-        </feComponentTransfer>
-        <feComposite
-          in="chromeCurve"
-          in2="specMask"
-          operator="arithmetic"
-          k1="0"
-          k2="0.82"
-          k3="0.95"
-          k4="0"
-          result="metallic"
-        />
-        <feColorMatrix in="metallic" type="matrix" values={tintMatrix} result="tintedChrome" />
-        <feComposite in="tintedChrome" in2="SourceAlpha" operator="in" result="clippedChrome" />
-        <feDropShadow dx="0" dy="5" stdDeviation="4.5" floodColor="#020617" floodOpacity="0.48" />
-      </filter>
-    </svg>
-  );
-};
+);
+SurfaceEffectFilter.displayName = 'SurfaceEffectFilter';
 
 function buildLayerFxFilter(
   layerId: string,

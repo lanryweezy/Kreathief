@@ -2,6 +2,10 @@ import React from 'react';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Icons } from '../../constants';
+import { Artboard } from '../../types';
+
+const EMPTY_COMPARE_IDS: string[] = [];
+const EMPTY_ARTBOARDS: Artboard[] = [];
 
 interface ConceptCompareBarProps {
   canvasContainerRef?: React.RefObject<HTMLDivElement | null>;
@@ -11,7 +15,7 @@ interface ConceptCompareBarProps {
  * Obsidian & Chalk floating comparison bar shown above the infinite canvas
  * whenever Kreathief's Creative Director places multiple concept artboards side by side.
  */
-export const ConceptCompareBar: React.FC<ConceptCompareBarProps> = ({ canvasContainerRef }) => {
+export const ConceptCompareBar: React.FC<ConceptCompareBarProps> = React.memo(({ canvasContainerRef }) => {
   const {
     activeConceptCompareIds,
     artboards,
@@ -22,8 +26,8 @@ export const ConceptCompareBar: React.FC<ConceptCompareBarProps> = ({ canvasCont
     fitAllConceptArtboards,
   } = useStore(
     useShallow((s) => ({
-      activeConceptCompareIds: s.activeConceptCompareIds || [],
-      artboards: s.artboards || [],
+      activeConceptCompareIds: Array.isArray(s.activeConceptCompareIds) ? s.activeConceptCompareIds : EMPTY_COMPARE_IDS,
+      artboards: Array.isArray(s.artboards) ? s.artboards : EMPTY_ARTBOARDS,
       activeArtboardId: s.activeArtboardId,
       focusConceptArtboard: s.focusConceptArtboard,
       keepConceptDirection: s.keepConceptDirection,
@@ -116,4 +120,6 @@ export const ConceptCompareBar: React.FC<ConceptCompareBarProps> = ({ canvasCont
       </button>
     </div>
   );
-};
+});
+
+ConceptCompareBar.displayName = 'ConceptCompareBar';

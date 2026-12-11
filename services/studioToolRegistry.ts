@@ -2338,7 +2338,11 @@ export function ensureStudioToolsRegistered(): void {
           error: 'Empty vector',
         };
       }
-      const src = svg.startsWith('<svg') ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim())}` : svg;
+      const { sanitizeImportedSvg } = await import('../utils/svgSanitize');
+      const safeSvg = svg.trim().startsWith('<svg') ? sanitizeImportedSvg(svg) : svg;
+      const src = safeSvg.startsWith('<svg')
+        ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(safeSvg)}`
+        : safeSvg;
       const newLayer: any = {
         id: generateLayerId('img'),
         type: 'image',

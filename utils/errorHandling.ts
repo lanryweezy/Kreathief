@@ -3,7 +3,6 @@
  * Centralized error handling with proper logging and user feedback
  */
 
-import * as Sentry from '@sentry/react';
 import { log } from './log';
 
 type ErrorContext = {
@@ -25,8 +24,8 @@ export const logError = (error: unknown, context: ErrorContext = {}): void => {
     stack: appError.stack,
     context,
     timestamp: new Date().toISOString(),
-    url: window.location.href,
-    userAgent: navigator.userAgent,
+    url: typeof window !== 'undefined' ? window.location.href : '',
+    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
   };
 
   // Always log to console in development
@@ -34,11 +33,17 @@ export const logError = (error: unknown, context: ErrorContext = {}): void => {
     log.error('[App Error]', errorInfo);
   }
 
-  // In production, send to error tracking service
+  // In production, lazy-load Sentry only when DSN is configured so the 494KB SDK stays off the critical path
   if (import.meta.env.PROD) {
     if (import.meta.env.VITE_SENTRY_DSN) {
-      Sentry.captureException(appError, { extra: context });
-    } else {
+      void import('@sentry/react')
+        .then((Sentry) => {
+          Sentry.captureException(appError, { extra: context });
+        })
+        .catch(() => {
+          // Ignore telemetry load failures
+        });
+    } else if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
       // Fallback to basic logging endpoint if Sentry is not configured
       try {
         navigator.sendBeacon('/api/error-log', JSON.stringify(errorInfo));

@@ -68,6 +68,10 @@ interface EditorProps {
   user: User;
 }
 
+const EMPTY_ARTBOARDS: any[] = [];
+const EMPTY_LAYER_IDS: string[] = [];
+const DEFAULT_CANVAS_SIZE = { width: 1080, height: 1080, name: 'Square' };
+
 export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) => {
   const {
     rawSelectedLayerIds,
@@ -103,10 +107,18 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     }))
   );
 
-  const artboards = rawArtboards || [];
-  const selectedLayerIds = rawSelectedLayerIds || [];
-  const canvasSize = rawCanvasSize || { width: 1080, height: 1080, name: 'Square' };
-  const zoom = rawZoom || 1;
+  const artboards = Array.isArray(rawArtboards) ? rawArtboards : EMPTY_ARTBOARDS;
+  const selectedLayerIds = Array.isArray(rawSelectedLayerIds) ? rawSelectedLayerIds : EMPTY_LAYER_IDS;
+  const canvasSize =
+    rawCanvasSize &&
+    typeof rawCanvasSize === 'object' &&
+    typeof rawCanvasSize.width === 'number' &&
+    Number.isFinite(rawCanvasSize.width) &&
+    typeof rawCanvasSize.height === 'number' &&
+    Number.isFinite(rawCanvasSize.height)
+      ? rawCanvasSize
+      : DEFAULT_CANVAS_SIZE;
+  const zoom = typeof rawZoom === 'number' && Number.isFinite(rawZoom) && rawZoom > 0 ? rawZoom : 1;
 
   // Responsive "Sidebar Crush" prevention:
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
@@ -148,58 +160,99 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   // HistoryManager command stack desynced from it and caused double-undos.
   const canvasContainerRef = useRef<HTMLDivElement>(null);
 
+  const lastAutoLayoutSigRef = useRef<string>('');
+
   React.useEffect(() => {
-    import('../services/FontLoader').then((m) => m.initFontLoader?.());
+    const startFonts = () => {
+      void import('../services/FontLoader').then((m) => m.initFontLoader?.()).catch(() => {});
+    };
+    let idleId: number | null = null;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      idleId = (window as any).requestIdleCallback(startFonts, { timeout: 2500 });
+    } else {
+      fallbackTimer = setTimeout(startFonts, 300);
+    }
     const handleOpenExport = () => setShowExport(true);
     window.addEventListener('open-export-modal', handleOpenExport);
     return () => {
       window.removeEventListener('open-export-modal', handleOpenExport);
+      if (idleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+        (window as any).cancelIdleCallback(idleId);
+      }
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer);
+      }
       if (previewTimeoutRef.current) {
         clearTimeout(previewTimeoutRef.current);
       }
     };
   }, []);
 
-  // AutoLayout Reactivity Engine
+  // AutoLayout Reactivity Engine (debounced + signature-guarded to prevent React #185 update loops)
   useEffect(() => {
-    const allUpdates: Record<string, any> = {};
-    let didFindUpdates = false;
-
-    for (const artboard of artboards) {
-      const groupsWithLayout = artboard.layers.filter((l: Layer) => l.type === 'group' && (l as any).autoLayout);
-      if (groupsWithLayout.length === 0) {
-        continue;
+    let hasAnyAutoLayout = false;
+    for (const ab of artboards) {
+      if (Array.isArray(ab?.layers) && ab.layers.some((l: Layer) => l?.type === 'group' && (l as any).autoLayout)) {
+        hasAnyAutoLayout = true;
+        break;
       }
+    }
+    if (!hasAnyAutoLayout) {
+      lastAutoLayoutSigRef.current = '';
+      return;
+    }
 
-      for (const group of groupsWithLayout) {
-        const children = artboard.layers.filter((l: Layer) => l.groupId === group.id);
-        const updates = computeAutoLayout(group, children, artboard.layers);
+    const timer = setTimeout(() => {
+      const allUpdates: Record<string, any> = {};
+      let didFindUpdates = false;
+      const sigParts: string[] = [];
 
-        for (const [id, partial] of Object.entries(updates)) {
-          const target = artboard.layers.find((l: Layer) => l.id === id);
-          if (target) {
-            let changed = false;
-            for (const key of Object.keys(partial as object)) {
-              const t = (target as any)[key];
-              const p = (partial as any)[key];
-              if (typeof t === 'number' && typeof p === 'number' ? Math.abs(t - p) > 0.01 : t !== p) {
-                changed = true;
-                break;
+      for (const artboard of artboards) {
+        if (!Array.isArray(artboard?.layers)) {
+          continue;
+        }
+        const groupsWithLayout = artboard.layers.filter((l: Layer) => l?.type === 'group' && (l as any).autoLayout);
+        if (groupsWithLayout.length === 0) {
+          continue;
+        }
+
+        for (const group of groupsWithLayout) {
+          const children = artboard.layers.filter((l: Layer) => l?.groupId === group.id);
+          sigParts.push(
+            `${group.id}:${children.map((c: Layer) => `${c.id}@${Math.round(c.x)},${Math.round(c.y)},${Math.round(c.width || 0)},${Math.round((c as any).height || 0)}`).join('|')}`
+          );
+          const updates = computeAutoLayout(group, children, artboard.layers);
+
+          for (const [id, partial] of Object.entries(updates)) {
+            const target = artboard.layers.find((l: Layer) => l.id === id);
+            if (target) {
+              let changed = false;
+              for (const key of Object.keys(partial as object)) {
+                const t = (target as any)[key];
+                const p = (partial as any)[key];
+                if (typeof t === 'number' && typeof p === 'number' ? Math.abs(t - p) > 0.01 : t !== p) {
+                  changed = true;
+                  break;
+                }
               }
-            }
-            if (changed) {
-              allUpdates[id] = partial;
-              didFindUpdates = true;
+              if (changed) {
+                allUpdates[id] = partial;
+                didFindUpdates = true;
+              }
             }
           }
         }
       }
-    }
 
-    if (didFindUpdates) {
-      // updateLayers is stable, safe to call
-      useStore.getState().updateLayers(allUpdates);
-    }
+      const nextSig = sigParts.join(';');
+      if (didFindUpdates && nextSig !== lastAutoLayoutSigRef.current) {
+        lastAutoLayoutSigRef.current = nextSig;
+        useStore.getState().updateLayers(allUpdates);
+      }
+    }, 120);
+
+    return () => clearTimeout(timer);
   }, [artboards]);
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
