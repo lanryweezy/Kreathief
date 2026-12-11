@@ -3,8 +3,11 @@ import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { lintArtboardDesign, DesignLintIssue } from '../../services/canvasDesignLinter';
+import { BrandKit } from '../../types';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { PanelHeader } from './PanelHeader';
+
+const EMPTY_BRAND_KITS: BrandKit[] = [];
 
 export const AccessibilityPanel: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'linter' | 'vision'>('linter');
@@ -23,33 +26,41 @@ export const AccessibilityPanel: React.FC = () => {
     };
   }, [simulatedVision]);
 
-  const { artboards, activeArtboardId, selectLayer, updateLayer, canvasBackgroundColor } = useStore(
-    useShallow((state) => ({
-      artboards: state.artboards,
-      activeArtboardId: state.activeArtboardId,
-      selectLayer: state.selectLayer,
-      updateLayer: state.updateLayer,
-      canvasBackgroundColor: state.canvasBackgroundColor,
-    }))
-  );
+  const { artboards, activeArtboardId, selectLayer, updateLayer, canvasBackgroundColor, brandKits, activeBrandKitId } =
+    useStore(
+      useShallow((state) => ({
+        artboards: state.artboards,
+        activeArtboardId: state.activeArtboardId,
+        selectLayer: state.selectLayer,
+        updateLayer: state.updateLayer,
+        canvasBackgroundColor: state.canvasBackgroundColor,
+        brandKits: Array.isArray(state.brandKits) ? state.brandKits : EMPTY_BRAND_KITS,
+        activeBrandKitId: state.activeBrandKitId,
+      }))
+    );
 
   const activeArtboard = useMemo(
     () => artboards.find((a) => a.id === activeArtboardId) || artboards[0],
     [artboards, activeArtboardId]
   );
 
+  const activeBrandKit = useMemo(
+    () => (activeBrandKitId ? brandKits.find((kit) => kit.id === activeBrandKitId) || null : null),
+    [brandKits, activeBrandKitId]
+  );
+
   const lintReport = useMemo(() => {
     if (!activeArtboard) {
       return null;
     }
-    return lintArtboardDesign(activeArtboard, canvasBackgroundColor);
-  }, [activeArtboard, canvasBackgroundColor]);
+    return lintArtboardDesign(activeArtboard, canvasBackgroundColor, activeBrandKit);
+  }, [activeArtboard, canvasBackgroundColor, activeBrandKit]);
 
   if (!lintReport) {
     return null;
   }
 
-  const { score, issues, metrics } = lintReport;
+  const { score, issues, metrics, readabilityScore, brandComplianceScore } = lintReport;
   const fixableIssues = issues.filter((i) => !!i.autoFix);
 
   const handleApplyFix = (issue: DesignLintIssue, e?: React.MouseEvent) => {
@@ -142,7 +153,7 @@ export const AccessibilityPanel: React.FC = () => {
           )}
 
           {/* Summary Metric Ribbon */}
-          <div className="grid grid-cols-4 gap-1.5 p-2 bg-black/40 rounded-xl border border-white/5 text-center">
+          <div className="grid grid-cols-5 gap-1.5 p-2 bg-black/40 rounded-xl border border-white/5 text-center">
             <div>
               <span className="block text-[8px] font-black text-gray-500 uppercase">Contrast</span>
               <span
@@ -175,6 +186,33 @@ export const AccessibilityPanel: React.FC = () => {
                 {metrics.hierarchyIssues}
               </span>
             </div>
+            <div>
+              <span className="block text-[8px] font-black text-gray-500 uppercase">Brand</span>
+              <span
+                className={`text-[11px] font-black ${
+                  brandComplianceScore === null
+                    ? 'text-gray-500'
+                    : metrics.brandIssues > 0
+                      ? 'text-amber-400'
+                      : 'text-emerald-400'
+                }`}
+              >
+                {brandComplianceScore === null ? '--' : `${brandComplianceScore}%`}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.03] border border-white/5 text-[10px]">
+            <span className="text-gray-400 font-semibold">
+              Readability: <strong className="text-white">{readabilityScore}%</strong>
+            </span>
+            {activeBrandKit ? (
+              <span className="text-gray-400 font-semibold truncate max-w-[160px]" title={activeBrandKit.name}>
+                Brand Kit: <strong className="text-white">{activeBrandKit.name}</strong>
+              </span>
+            ) : (
+              <span className="text-gray-500">No Brand Kit locked</span>
+            )}
           </div>
 
           {fixableIssues.length > 1 && (

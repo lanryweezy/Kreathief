@@ -7,7 +7,7 @@
  * Generates surgical 1-click auto-fixes for every discovered defect.
  */
 
-import { Artboard, Layer, TextLayer, ShapeLayer } from '../types';
+import { Artboard, BrandKit, Layer, TextLayer, ShapeLayer } from '../types';
 import { getContrastRatio } from '../utils/colorUtils';
 import { classifyLayerRole } from './smartResizeEngine';
 
@@ -17,7 +17,11 @@ export type LintRuleId =
   | 'RULE_HIERARCHY_INVERSION'
   | 'RULE_OFF_AXIS_DRIFT'
   | 'RULE_CROWDED_TYPOGRAPHY'
-  | 'RULE_EMPTY_PLACEHOLDER';
+  | 'RULE_EMPTY_PLACEHOLDER'
+  | 'RULE_COPY_DENSITY'
+  | 'RULE_BRAND_FONT_DRIFT'
+  | 'RULE_BRAND_COLOR_DRIFT'
+  | 'RULE_BRAND_FORBIDDEN_COPY';
 
 export interface DesignLintIssue {
   id: string;
@@ -26,7 +30,7 @@ export interface DesignLintIssue {
   layerId: string;
   layerName: string;
   message: string;
-  category: 'contrast' | 'alignment' | 'hierarchy' | 'geometry' | 'content';
+  category: 'contrast' | 'alignment' | 'hierarchy' | 'geometry' | 'content' | 'brand';
   autoFix?: {
     label: string;
     patch: Partial<Layer>;
@@ -37,13 +41,76 @@ export interface DesignLintReport {
   score: number; // 0 to 100
   passed: boolean;
   issues: DesignLintIssue[];
+  readabilityScore: number; // 0 to 100
+  brandComplianceScore: number | null; // 0 to 100 when a BrandKit is opted-in, else null
   metrics: {
     contrastIssues: number;
     alignmentIssues: number;
     safeZoneIssues: number;
     hierarchyIssues: number;
     contentIssues: number;
+    brandIssues: number;
   };
+}
+
+function parseHexRgb(hex: string): [number, number, number] | null {
+  if (!hex || typeof hex !== 'string') {
+    return null;
+  }
+  const clean = hex.trim().replace(/^#/, '');
+  if (/^[0-9a-f]{3}$/i.test(clean)) {
+    return [parseInt(clean[0] + clean[0], 16), parseInt(clean[1] + clean[1], 16), parseInt(clean[2] + clean[2], 16)];
+  }
+  if (/^[0-9a-f]{6}$/i.test(clean)) {
+    return [parseInt(clean.slice(0, 2), 16), parseInt(clean.slice(2, 4), 16), parseInt(clean.slice(4, 6), 16)];
+  }
+  return null;
+}
+
+function rgbColorDistance(a: [number, number, number], b: [number, number, number]): number {
+  const dr = a[0] - b[0];
+  const dg = a[1] - b[1];
+  const db = a[2] - b[2];
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+function isNeutralGrayscaleHex(hex: string): boolean {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) {
+    return true;
+  }
+  const max = Math.max(rgb[0], rgb[1], rgb[2]);
+  const min = Math.min(rgb[0], rgb[1], rgb[2]);
+  // Low saturation (white, black, obsidian, chalk, muted grays) is allowed for readability
+  return max - min <= 18;
+}
+
+function findNearestBrandHex(targetHex: string, palette: string[]): string | null {
+  const targetRgb = parseHexRgb(targetHex);
+  if (!targetRgb || palette.length === 0) {
+    return palette[0] || null;
+  }
+  let bestHex: string | null = null;
+  let bestDist = Infinity;
+  for (const candidate of palette) {
+    const rgb = parseHexRgb(candidate);
+    if (!rgb) {
+      continue;
+    }
+    const dist = rgbColorDistance(targetRgb, rgb);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestHex = candidate;
+    }
+  }
+  return bestHex;
+}
+
+function normalizeFontName(font: string | undefined): string {
+  if (!font || typeof font !== 'string') {
+    return '';
+  }
+  return font.split(',')[0].replace(/['"]/g, '').trim().toLowerCase();
 }
 
 /**
@@ -94,8 +161,14 @@ export function getEffectiveBackgroundColor(layer: Layer, allLayers: Layer[], ca
 
 /**
  * Executes a full deterministic lint audit on an Artboard.
+ * When `brandKit` is explicitly provided (opt-in), also checks Brand Kit compliance
+ * for fonts, palette drift, forbidden colors, and forbidden copy.
  */
-export function lintArtboardDesign(artboard: Artboard, canvasBg: string = '#090a15'): DesignLintReport {
+export function lintArtboardDesign(
+  artboard: Artboard,
+  canvasBg: string = '#090a15',
+  brandKit?: BrandKit | null
+): DesignLintReport {
   const issues: DesignLintIssue[] = [];
   const layers = artboard.layers || [];
   const W = artboard.width || 1080;
@@ -276,6 +349,161 @@ export function lintArtboardDesign(artboard: Artboard, canvasBg: string = '#090a
           },
         });
       }
+
+      // ─── 5. COPY SCANNABILITY / READABILITY DENSITY ───────────────────────
+      const words = textContent ? textContent.split(/\s+/).filter(Boolean) : [];
+      if (words.length > 45) {
+        issues.push({
+          id: `copy_density_${layer.id}`,
+          rule: 'RULE_COPY_DENSITY',
+          severity: 'info',
+          layerId: layer.id,
+          layerName: name,
+          category: 'content',
+          message: `Dense copy block (${words.length} words) reduces visual scannability. Aim for under 35 words per block.`,
+        });
+      }
+
+      // ─── 6. OPT-IN BRAND KIT COMPLIANCE (TEXT) ────────────────────────────
+      if (brandKit) {
+        const brandFonts = (brandKit.fonts || []).filter(Boolean);
+        if (brandFonts.length > 0 && txt.fontFamily) {
+          const currentNorm = normalizeFontName(txt.fontFamily);
+          const allowedNorms = brandFonts.map(normalizeFontName);
+          if (currentNorm && !allowedNorms.includes(currentNorm)) {
+            const targetFont =
+              role === 'headline' || role === 'subheadline' ? brandFonts[0] : brandFonts[1] || brandFonts[0];
+            issues.push({
+              id: `brand_font_${layer.id}`,
+              rule: 'RULE_BRAND_FONT_DRIFT',
+              severity: 'warning',
+              layerId: layer.id,
+              layerName: name,
+              category: 'brand',
+              message: `Font "${txt.fontFamily}" is outside ${brandKit.name}'s approved typography (${brandFonts.join(', ')}).`,
+              autoFix: {
+                label: `Switch font to ${targetFont}`,
+                patch: { fontFamily: targetFont } as Partial<Layer>,
+              },
+            });
+          }
+        }
+
+        const forbiddenWords = (brandKit.forbiddenWords || []).filter(Boolean);
+        if (forbiddenWords.length > 0 && textContent) {
+          const lowerText = textContent.toLowerCase();
+          const matchedWord = forbiddenWords.find((w) => lowerText.includes(w.toLowerCase()));
+          if (matchedWord) {
+            issues.push({
+              id: `brand_copy_${layer.id}`,
+              rule: 'RULE_BRAND_FORBIDDEN_COPY',
+              severity: 'error',
+              layerId: layer.id,
+              layerName: name,
+              category: 'brand',
+              message: `Contains restricted brand term "${matchedWord}" forbidden by ${brandKit.name}.`,
+            });
+          }
+        }
+
+        const brandColors = (brandKit.colors || []).filter((c) => Boolean(parseHexRgb(c)));
+        const forbiddenColors = (brandKit.forbiddenColors || []).filter((c) => Boolean(parseHexRgb(c)));
+        const txtRgb = parseHexRgb(textColor);
+        if (txtRgb && (brandColors.length > 0 || forbiddenColors.length > 0)) {
+          const hitsForbidden = forbiddenColors.some((fc) => {
+            const fcRgb = parseHexRgb(fc);
+            return fcRgb ? rgbColorDistance(txtRgb, fcRgb) < 35 : false;
+          });
+          if (hitsForbidden) {
+            const fallback = findNearestBrandHex(textColor, brandColors) || '#ffffff';
+            issues.push({
+              id: `brand_color_${layer.id}`,
+              rule: 'RULE_BRAND_COLOR_DRIFT',
+              severity: 'error',
+              layerId: layer.id,
+              layerName: name,
+              category: 'brand',
+              message: `Text color ${textColor} matches a forbidden color in ${brandKit.name}.`,
+              autoFix: {
+                label: `Switch to brand color ${fallback}`,
+                patch: { color: fallback } as Partial<Layer>,
+              },
+            });
+          } else if (brandColors.length > 0 && !isNeutralGrayscaleHex(textColor)) {
+            const nearest = findNearestBrandHex(textColor, brandColors);
+            const nearestRgb = nearest ? parseHexRgb(nearest) : null;
+            const dist = nearestRgb ? rgbColorDistance(txtRgb, nearestRgb) : 0;
+            if (nearest && dist > 42 && getContrastRatio(nearest, effectiveBg) >= minRequiredContrast) {
+              issues.push({
+                id: `brand_color_${layer.id}`,
+                rule: 'RULE_BRAND_COLOR_DRIFT',
+                severity: 'warning',
+                layerId: layer.id,
+                layerName: name,
+                category: 'brand',
+                message: `Accent text color ${textColor} drifts from ${brandKit.name}'s palette.`,
+                autoFix: {
+                  label: `Snap to brand color ${nearest}`,
+                  patch: { color: nearest } as Partial<Layer>,
+                },
+              });
+            }
+          }
+        }
+      }
+    } else if (brandKit && layer.type !== 'image' && layer.type !== 'group' && layer.type !== 'adjustment') {
+      // ─── 7. OPT-IN BRAND KIT COMPLIANCE (SHAPES / ACCENTS) ────────────────
+      const shapeColor = (layer as ShapeLayer).color || (layer as any).fill;
+      const shapeRgb = typeof shapeColor === 'string' ? parseHexRgb(shapeColor) : null;
+      const brandColors = (brandKit.colors || []).filter((c) => Boolean(parseHexRgb(c)));
+      const forbiddenColors = (brandKit.forbiddenColors || []).filter((c) => Boolean(parseHexRgb(c)));
+
+      if (shapeRgb && (brandColors.length > 0 || forbiddenColors.length > 0)) {
+        const hitsForbidden = forbiddenColors.some((fc) => {
+          const fcRgb = parseHexRgb(fc);
+          return fcRgb ? rgbColorDistance(shapeRgb, fcRgb) < 35 : false;
+        });
+
+        if (hitsForbidden) {
+          const nearest = findNearestBrandHex(shapeColor, brandColors);
+          issues.push({
+            id: `brand_color_${layer.id}`,
+            rule: 'RULE_BRAND_COLOR_DRIFT',
+            severity: 'error',
+            layerId: layer.id,
+            layerName: name,
+            category: 'brand',
+            message: `Fill color ${shapeColor} matches a forbidden color in ${brandKit.name}.`,
+            ...(nearest
+              ? {
+                  autoFix: {
+                    label: `Snap fill to ${nearest}`,
+                    patch: { color: nearest } as Partial<Layer>,
+                  },
+                }
+              : {}),
+          });
+        } else if (brandColors.length > 0 && !isNeutralGrayscaleHex(shapeColor)) {
+          const nearest = findNearestBrandHex(shapeColor, brandColors);
+          const nearestRgb = nearest ? parseHexRgb(nearest) : null;
+          const dist = nearestRgb ? rgbColorDistance(shapeRgb, nearestRgb) : 0;
+          if (nearest && dist > 42) {
+            issues.push({
+              id: `brand_color_${layer.id}`,
+              rule: 'RULE_BRAND_COLOR_DRIFT',
+              severity: 'warning',
+              layerId: layer.id,
+              layerName: name,
+              category: 'brand',
+              message: `Shape color ${shapeColor} drifts from ${brandKit.name}'s approved palette.`,
+              autoFix: {
+                label: `Snap fill to ${nearest}`,
+                patch: { color: nearest } as Partial<Layer>,
+              },
+            });
+          }
+        }
+      }
     }
   }
 
@@ -292,16 +520,35 @@ export function lintArtboardDesign(artboard: Artboard, canvasBg: string = '#090a
   }
   const score = Math.max(0, Math.min(100, 100 - penalty));
 
+  const contrastIssues = issues.filter((i) => i.category === 'contrast').length;
+  const alignmentIssues = issues.filter((i) => i.category === 'alignment').length;
+  const safeZoneIssues = issues.filter((i) => i.category === 'geometry').length;
+  const hierarchyIssues = issues.filter((i) => i.category === 'hierarchy').length;
+  const contentIssues = issues.filter((i) => i.category === 'content').length;
+  const brandIssues = issues.filter((i) => i.category === 'brand').length;
+
+  const readabilityPenalty =
+    contrastIssues * 18 + hierarchyIssues * 10 + issues.filter((i) => i.rule === 'RULE_COPY_DENSITY').length * 10;
+  const readabilityScore = Math.max(0, Math.min(100, 100 - readabilityPenalty));
+
+  const brandPenalty = issues
+    .filter((i) => i.category === 'brand')
+    .reduce((sum, i) => sum + (i.severity === 'error' ? 20 : 10), 0);
+  const brandComplianceScore = brandKit ? Math.max(0, Math.min(100, 100 - brandPenalty)) : null;
+
   return {
     score,
     passed: score >= 85 && issues.every((i) => i.severity !== 'error'),
     issues,
+    readabilityScore,
+    brandComplianceScore,
     metrics: {
-      contrastIssues: issues.filter((i) => i.category === 'contrast').length,
-      alignmentIssues: issues.filter((i) => i.category === 'alignment').length,
-      safeZoneIssues: issues.filter((i) => i.category === 'geometry').length,
-      hierarchyIssues: issues.filter((i) => i.category === 'hierarchy').length,
-      contentIssues: issues.filter((i) => i.category === 'content').length,
+      contrastIssues,
+      alignmentIssues,
+      safeZoneIssues,
+      hierarchyIssues,
+      contentIssues,
+      brandIssues,
     },
   };
 }

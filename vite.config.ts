@@ -319,6 +319,7 @@ export default defineConfig(({ mode }) => {
             }
             if (
               normalizedId.includes('preload-helper') ||
+              normalizedId.includes('/node_modules/uuid/') ||
               normalizedId.includes('/components/BrandLoader') ||
               normalizedId.includes('/components/ErrorBoundary') ||
               normalizedId.includes('/services/logger') ||
@@ -367,7 +368,17 @@ export default defineConfig(({ mode }) => {
               if (normalizedId.includes('/node_modules/pdfjs-dist/')) {
                 return 'vendor-pdfjs';
               }
+              if (
+                normalizedId.includes('/node_modules/pdf-lib/') ||
+                normalizedId.includes('/node_modules/@pdf-lib/') ||
+                normalizedId.includes('/node_modules/pako/')
+              ) {
+                return 'vendor-pdf-lib';
+              }
               return undefined;
+            }
+            if (normalizedId.includes('/components/icons/')) {
+              return 'chunk-studio-icons';
             }
             if (
               normalizedId.includes('/components/Toast') ||
@@ -390,59 +401,70 @@ export default defineConfig(({ mode }) => {
             ) {
               return 'chunk-studio-core';
             }
-            if (id.includes('/data/templates') || id.includes('/data/flagshipTemplates')) {
+            if (normalizedId.includes('/data/templates') || normalizedId.includes('/data/flagshipTemplates')) {
               return 'chunk-templates-data';
             }
             if (
-              id.includes('/constants/premiumGraphicPacks') ||
-              id.includes('/constants/expandedPackItems') ||
-              id.includes('/constants/nb3Studio2026Packs') ||
-              id.includes('/services/textureOverlayEngine') ||
-              id.includes('/services/scalableAssetsService')
+              normalizedId.includes('/constants/premiumGraphicPacks') ||
+              normalizedId.includes('/constants/expandedPackItems') ||
+              normalizedId.includes('/constants/nb3Studio2026Packs') ||
+              normalizedId.includes('/services/textureOverlayEngine') ||
+              normalizedId.includes('/services/scalableAssetsService')
             ) {
               return 'chunk-studio-assets';
             }
-            if (id.includes('/services/stickerService')) {
+            if (normalizedId.includes('/services/stickerService')) {
               return 'chunk-stickers';
             }
             if (
-              id.includes('/services/geminiService') ||
-              id.includes('/services/promptArchetypes') ||
-              id.includes('/services/aiModelsService')
+              normalizedId.includes('/services/geminiService') ||
+              normalizedId.includes('/services/promptArchetypes') ||
+              normalizedId.includes('/services/aiModelsService')
             ) {
               return 'chunk-llm-client';
             }
             if (
-              id.includes('/services/agenticCopilot') ||
-              id.includes('/services/studioAgentRuntime') ||
-              id.includes('/services/studioToolRegistry')
+              normalizedId.includes('/services/agenticCopilot') ||
+              normalizedId.includes('/services/studioAgentRuntime') ||
+              normalizedId.includes('/services/studioToolRegistry')
             ) {
               return 'chunk-ai-copilot';
             }
             if (
-              id.includes('/services/artDirectionEngine') ||
-              id.includes('/services/copyBrandIntelligenceEngine') ||
-              id.includes('/services/canvasSurgeryEngine') ||
-              id.includes('/services/visionUxCoachingEngine') ||
-              id.includes('/services/preFlightBriefEngine') ||
-              id.includes('/services/visualAssetInspector') ||
-              id.includes('/services/typographyPairingEngine') ||
-              id.includes('/services/designStyleDatabase')
+              normalizedId.includes('/services/omnichannelMultiplier') ||
+              normalizedId.includes('/services/smartResizeEngine') ||
+              normalizedId.includes('/services/canvasDesignLinter') ||
+              normalizedId.includes('/services/productReferenceLock') ||
+              normalizedId.includes('/services/designIntentGraph') ||
+              normalizedId.includes('/services/designReverseEngine') ||
+              normalizedId.includes('/services/systemOneDecisionEngine')
+            ) {
+              return 'chunk-layout-engine';
+            }
+            if (
+              normalizedId.includes('/services/artDirectionEngine') ||
+              normalizedId.includes('/services/copyBrandIntelligenceEngine') ||
+              normalizedId.includes('/services/canvasSurgeryEngine') ||
+              normalizedId.includes('/services/visionUxCoachingEngine') ||
+              normalizedId.includes('/services/preFlightBriefEngine') ||
+              normalizedId.includes('/services/visualAssetInspector') ||
+              normalizedId.includes('/services/typographyPairingEngine') ||
+              normalizedId.includes('/services/designStyleDatabase')
             ) {
               return 'chunk-ai-intelligence';
             }
             if (
-              id.includes('/services/designAgentOrchestrator') ||
-              id.includes('/services/designCompositionEngine') ||
-              id.includes('/services/aiDesignDirector') ||
-              id.includes('/services/graphicDesignStyles')
+              normalizedId.includes('/services/designAgentOrchestrator') ||
+              normalizedId.includes('/services/designCompositionEngine') ||
+              normalizedId.includes('/services/aiDesignDirector') ||
+              normalizedId.includes('/services/graphicDesignStyles')
             ) {
               return 'chunk-ai-director';
             }
             if (
-              id.includes('/components/canvas/') ||
-              id.includes('/hooks/canvas/') ||
-              id.includes('/components/VectorEditor/')
+              normalizedId.includes('/components/canvas/') ||
+              normalizedId.includes('/hooks/canvas/') ||
+              normalizedId.includes('/components/VectorEditor/')
             ) {
               return 'chunk-canvas-engine';
             }

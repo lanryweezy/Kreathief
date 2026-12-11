@@ -3,9 +3,10 @@ import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { lintArtboardDesign, DesignLintIssue } from '../../services/canvasDesignLinter';
-import { NavTab } from '../../types';
+import { BrandKit, NavTab } from '../../types';
 
 const EMPTY_COMPARE_IDS: string[] = [];
+const EMPTY_BRAND_KITS: BrandKit[] = [];
 
 export const CanvasHealthPill: React.FC = React.memo(() => {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -17,6 +18,8 @@ export const CanvasHealthPill: React.FC = React.memo(() => {
     canvasBackgroundColor,
     activeConceptCompareIds,
     spatialPin,
+    brandKits,
+    activeBrandKitId,
     setActiveTab,
     updateLayer,
     setSelectedLayerIds,
@@ -31,6 +34,8 @@ export const CanvasHealthPill: React.FC = React.memo(() => {
         ? state.activeConceptCompareIds
         : EMPTY_COMPARE_IDS,
       spatialPin: state.spatialPin,
+      brandKits: Array.isArray(state.brandKits) ? state.brandKits : EMPTY_BRAND_KITS,
+      activeBrandKitId: state.activeBrandKitId,
       setActiveTab: state.setActiveTab,
       updateLayer: state.updateLayer,
       setSelectedLayerIds: state.setSelectedLayerIds,
@@ -57,18 +62,23 @@ export const CanvasHealthPill: React.FC = React.memo(() => {
     [artboards, activeArtboardId]
   );
 
+  const activeBrandKit = useMemo(
+    () => (activeBrandKitId ? brandKits.find((kit) => kit.id === activeBrandKitId) || null : null),
+    [brandKits, activeBrandKitId]
+  );
+
   const lintReport = useMemo(() => {
     if (!activeArtboard || (activeArtboard.layers || []).length <= 1) {
       return null;
     }
-    return lintArtboardDesign(activeArtboard, canvasBackgroundColor);
-  }, [activeArtboard, canvasBackgroundColor]);
+    return lintArtboardDesign(activeArtboard, canvasBackgroundColor, activeBrandKit);
+  }, [activeArtboard, canvasBackgroundColor, activeBrandKit]);
 
   if (!lintReport || activeConceptCompareIds.length > 1 || Boolean(spatialPin)) {
     return null;
   }
 
-  const { score, issues } = lintReport;
+  const { score, issues, brandComplianceScore } = lintReport;
   const fixableIssues = issues.filter((i) => !!i.autoFix);
   const errorCount = issues.filter((i) => i.severity === 'error').length;
   const isHealthy = score >= 85 && errorCount === 0;
@@ -130,6 +140,7 @@ export const CanvasHealthPill: React.FC = React.memo(() => {
                   {issues.length === 0
                     ? 'All visual checks passed'
                     : `${issues.length} ${issues.length === 1 ? 'finding' : 'findings'} detected`}
+                  {brandComplianceScore !== null ? ` · Brand ${brandComplianceScore}%` : ''}
                 </div>
               </div>
             </div>
