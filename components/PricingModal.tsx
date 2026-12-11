@@ -109,7 +109,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
   const handleManageBilling = async () => {
     setIsLoading(true);
     try {
-      const url = await billingService.createStripePortalSession();
+      const url = await billingService.openBillingPortal();
       window.location.href = url;
     } catch (err: any) {
       addToast?.(err?.message || 'Unable to open billing portal right now.', 'error');

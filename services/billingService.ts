@@ -6,7 +6,7 @@
 import { db as supabase } from '../lib/supabase/client';
 import { logger } from './logger';
 
-export type PaystackPlanTier = 'credit_pack' | 'pro_monthly' | 'pro_annual' | 'team_monthly';
+export type PaystackPlanTier = 'credit_pack' | 'pro_monthly' | 'pro_annual' | 'team_monthly' | 'team_annual';
 
 export interface CheckoutOptions {
   provider: 'stripe' | 'paystack';
@@ -24,6 +24,7 @@ function resolveTierFromArg(tierOrAmount: PaystackPlanTier | number): {
     pro_monthly: 2850000,
     pro_annual: 28500000,
     team_monthly: 7350000,
+    team_annual: 70200000,
   };
   if (typeof tierOrAmount === 'string') {
     return { planTier: tierOrAmount, amountKobo: koboMap[tierOrAmount] || koboMap.pro_monthly };
@@ -125,6 +126,59 @@ class BillingService {
     }
 
     return data.url;
+  }
+
+  /**
+   * Generates a hosted Paystack subscription management / cancellation link.
+   */
+  async createPaystackManageLink(): Promise<string> {
+    const auth = await this.getAuthToken();
+    if (!auth) {
+      throw new Error('Please sign in to manage your billing.');
+    }
+
+    const res = await fetch('/api/paystack-checkout', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${auth.token}`,
+      },
+      body: JSON.stringify({
+        userId: auth.userId,
+        action: 'manage',
+      }),
+    });
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      throw new Error(errorData.error || `Paystack billing management error (${res.status})`);
+    }
+
+    const data = await res.json();
+    if (!data.url) {
+      throw new Error('No management link returned from Paystack');
+    }
+
+    return data.url;
+  }
+
+  /**
+   * Opens the appropriate self-serve billing management portal (Stripe or Paystack).
+   */
+  async openBillingPortal(): Promise<string> {
+    try {
+      return await this.createStripePortalSession();
+    } catch (stripeErr: any) {
+      try {
+        return await this.createPaystackManageLink();
+      } catch (paystackErr: any) {
+        const msg =
+          paystackErr?.message && /one-time payment/i.test(paystackErr.message)
+            ? paystackErr.message
+            : stripeErr?.message || paystackErr?.message || 'Unable to open billing portal right now.';
+        throw new Error(msg);
+      }
+    }
   }
 
   /**

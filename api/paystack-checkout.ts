@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { createClient } from '@supabase/supabase-js';
 import { requireAuth } from './_auth.js';
 import { resolvePaystackTier } from './_paystackTiers.js';
 
@@ -43,18 +44,72 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(500).json({ error: 'Internal server error' });
     }
 
-    const { userId: requestedUserId, email, planTier, amount } = req.body || {};
+    const { userId: requestedUserId, email, planTier, amount, action } = req.body || {};
     const userId = authUser.id;
     if (requestedUserId && requestedUserId !== userId) {
       return res.status(403).json({ error: 'Cannot create checkout for another user' });
-    }
-    if (!email) {
-      return res.status(400).json({ error: 'Missing email' });
     }
 
     if (!process.env.PAYSTACK_SECRET_KEY) {
       console.error('PAYSTACK_SECRET_KEY is not configured');
       return res.status(503).json({ error: 'Payment provider not configured' });
+    }
+
+    // Self-serve Paystack Subscription Management / Cancellation link (multiplexed to stay under Vercel function limit)
+    if (action === 'manage') {
+      const supabaseUrl =
+        process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!supabaseUrl || !serviceKey) {
+        return res.status(503).json({ error: 'Billing profile lookup unavailable.' });
+      }
+      const supabase = createClient(supabaseUrl, serviceKey);
+      const { data: subRow } = await supabase
+        .from('user_subscriptions')
+        .select('paystack_customer_id')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      const customerCode = subRow?.paystack_customer_id;
+      if (!customerCode) {
+        return res.status(404).json({ error: 'No active Paystack subscription found for this account.' });
+      }
+
+      const authHeaders = {
+        Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+        'Content-Type': 'application/json',
+      };
+      const customerRes = await fetch(`https://api.paystack.co/customer/${encodeURIComponent(customerCode)}`, {
+        method: 'GET',
+        headers: authHeaders,
+      });
+      const customerData = await customerRes.json().catch(() => null);
+      const subscriptions: any[] = Array.isArray(customerData?.data?.subscriptions)
+        ? customerData.data.subscriptions
+        : [];
+      const activeSub =
+        subscriptions.find((s) => s?.status === 'active' || s?.status === 'non-renewing') || subscriptions[0];
+      const subCode = activeSub?.subscription_code;
+      if (!subCode) {
+        return res.status(404).json({
+          error: 'Your Paystack pass is a one-time payment and will not auto-renew. No cancellation is required.',
+        });
+      }
+
+      const linkRes = await fetch(`https://api.paystack.co/subscription/${encodeURIComponent(subCode)}/manage/link`, {
+        method: 'GET',
+        headers: authHeaders,
+      });
+      const linkData = await linkRes.json().catch(() => null);
+      const manageUrl = typeof linkData?.data?.link === 'string' ? linkData.data.link : null;
+      if (!linkRes.ok || !manageUrl || !manageUrl.startsWith('https://')) {
+        return res.status(502).json({ error: 'Unable to generate Paystack subscription management link.' });
+      }
+      return res.status(200).json({ url: manageUrl });
+    }
+
+    if (!email) {
+      return res.status(400).json({ error: 'Missing email' });
     }
 
     // Authoritative server-side price & tier lookup (prevents client-side amount tampering)
@@ -63,6 +118,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       pro_monthly: process.env.PAYSTACK_PRO_MONTHLY_PLAN_CODE,
       pro_annual: process.env.PAYSTACK_PRO_ANNUAL_PLAN_CODE,
       team_monthly: process.env.PAYSTACK_TEAM_MONTHLY_PLAN_CODE,
+      team_annual: process.env.PAYSTACK_TEAM_ANNUAL_PLAN_CODE,
     };
     const recurringPlanCode = planCodeByTier[tier.id]?.trim();
     const frontendUrl = (

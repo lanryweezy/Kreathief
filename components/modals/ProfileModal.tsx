@@ -571,7 +571,7 @@ export const ProfileModal: React.FC = () => {
                         onClick={async () => {
                           try {
                             const { billingService } = await import('../../services/billingService');
-                            const url = await billingService.createStripePortalSession();
+                            const url = await billingService.openBillingPortal();
                             window.location.href = url;
                           } catch (err: any) {
                             addToast(err?.message || 'Unable to open billing portal right now.', 'error');
