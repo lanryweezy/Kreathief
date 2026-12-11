@@ -28,6 +28,8 @@ import {
 } from '../../constants/studioAssetsLibrary';
 import { PREMIUM_GRAPHIC_PACKS, PremiumGraphicPack } from '../../constants/premiumGraphicPacks';
 import { CHRISTMAS_ASSETS } from '../../constants/christmasAssetsPack';
+import { NB3_CHRISTMAS_3D_ASSETS } from '../../constants/nb3Studio2026Packs';
+import { getPackCategory, PackCategory } from '../../constants/massiveAssetCatalog';
 import { DANFO_ASSETS } from '../../constants/danfoAssetsPack';
 import {
   FLUENT_3D_CATALOG,
@@ -86,14 +88,46 @@ type FilterCategory =
 
 type AIAssetStyle = '3d-object' | 'vector-sticker' | '3d-letter' | 'sketch';
 
+const SVG_DATA_URL_CACHE = new Map<string, string>();
+const MAX_SVG_CACHE_SIZE = 1500;
+
 const svgToDataUrl = (svg: string): string => {
-  const clean = DOMPurify.sanitize(svg);
-  try {
-    return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(clean)))}`;
-  } catch {
-    return `data:image/svg+xml;utf8,${encodeURIComponent(clean)}`;
+  if (!svg) {
+    return '';
   }
+  const cached = SVG_DATA_URL_CACHE.get(svg);
+  if (cached) {
+    return cached;
+  }
+  const clean = DOMPurify.sanitize(svg);
+  let url: string;
+  try {
+    url = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(clean)))}`;
+  } catch {
+    url = `data:image/svg+xml;utf8,${encodeURIComponent(clean)}`;
+  }
+  if (SVG_DATA_URL_CACHE.size >= MAX_SVG_CACHE_SIZE) {
+    const firstKey = SVG_DATA_URL_CACHE.keys().next().value;
+    if (firstKey !== undefined) {
+      SVG_DATA_URL_CACHE.delete(firstKey);
+    }
+  }
+  SVG_DATA_URL_CACHE.set(svg, url);
+  return url;
 };
+
+const ALL_CHRISTMAS_COLLECTION = [...NB3_CHRISTMAS_3D_ASSETS, ...CHRISTMAS_ASSETS];
+
+const PACK_CATEGORY_TABS: Array<{ id: 'all' | PackCategory; label: string }> = [
+  { id: 'all', label: 'All Packs' },
+  { id: 'nb3-3d', label: 'NB3 3D' },
+  { id: 'finance-crypto', label: 'Crypto & Fintech' },
+  { id: 'seasonal', label: 'Christmas & Seasonal' },
+  { id: 'tech-creator', label: 'AI, SaaS & Creator' },
+  { id: 'commerce-lifestyle', label: 'Shop & Lifestyle' },
+  { id: 'industries', label: 'Industries' },
+  { id: 'trends-2027', label: '2027 Trends' },
+];
 
 interface ShapePreset {
   name: string;
@@ -184,6 +218,9 @@ export const ElementsPanel = () => {
   const [chartPalette, setChartPalette] = useState<string[]>(['#7C3AED', '#06B6D4', '#10B981', '#F59E0B', '#EC4899']);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedCategory, setExpandedCategory] = useState<FilterCategory | null>(null);
+  const [packCategory, setPackCategory] = useState<'all' | PackCategory>('all');
+  const [visiblePackItems, setVisiblePackItems] = useState(24);
+  const [visiblePacksLimit, setVisiblePacksLimit] = useState(16);
 
   // 3D Typography customizer state
   const [custom3DChar, setCustom3DChar] = useState('K');
@@ -430,9 +467,18 @@ export const ElementsPanel = () => {
         filterCategory === 'stickers' ||
         filterCategory === 'packs')
     ) {
+      let packMatches = 0;
+      const MAX_PACK_SEARCH_RESULTS = 60;
       for (const pack of PREMIUM_GRAPHIC_PACKS) {
+        if (packMatches >= MAX_PACK_SEARCH_RESULTS) {
+          break;
+        }
+        const packMatchesTitle = fuzzyMatch(q, pack.title);
         for (const item of pack.items) {
-          if (fuzzyMatch(q, item.name) || fuzzyMatch(q, pack.title) || item.keywords.some((k) => fuzzyMatch(q, k))) {
+          if (packMatches >= MAX_PACK_SEARCH_RESULTS) {
+            break;
+          }
+          if (packMatchesTitle || fuzzyMatch(q, item.name) || item.keywords.some((k) => fuzzyMatch(q, k))) {
             results.push({
               id: `pack-${item.id}`,
               name: item.name,
@@ -442,6 +488,7 @@ export const ElementsPanel = () => {
               svgData: item.svgData,
               assetType: item.src ? '3d' : 'svg',
             });
+            packMatches++;
           }
         }
       }
@@ -1008,15 +1055,15 @@ export const ElementsPanel = () => {
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between pb-1 border-b border-white/10">
                   <span className="text-xs font-bold text-red-400">Christmas &amp; Holiday Collection</span>
-                  <span className="text-[10px] text-gray-500 font-mono">{CHRISTMAS_ASSETS.length} assets</span>
+                  <span className="text-[10px] text-gray-500 font-mono">{ALL_CHRISTMAS_COLLECTION.length} assets</span>
                 </div>
                 <p className="text-[10px] text-gray-400">
-                  Festive trees, ornaments, gifts, snowflakes, bells, candles &amp; promo badges — click any asset to
-                  add to canvas.
+                  NB3 Luxury 3D cutouts plus festive trees, ornaments, gifts, snowflakes, bells &amp; promo badges —
+                  click any asset to add to canvas.
                 </p>
                 <div className="grid grid-cols-4 gap-2">
-                  {CHRISTMAS_ASSETS.map((item) => {
-                    const dataUrl = svgToDataUrl(item.svgData);
+                  {ALL_CHRISTMAS_COLLECTION.map((item) => {
+                    const dataUrl = item.src || svgToDataUrl(item.svgData);
                     return (
                       <button
                         key={item.id}
@@ -1024,7 +1071,7 @@ export const ElementsPanel = () => {
                         className="group aspect-square rounded-xl bg-surface-dark-3 border border-white/10 hover:border-red-400/70 flex items-center justify-center p-2 transition-all hover:scale-[1.06] cursor-pointer"
                         title={item.name}
                       >
-                        <img src={dataUrl} alt={item.name} className="w-full h-full object-contain" />
+                        <img src={dataUrl} alt={item.name} className="w-full h-full object-contain" loading="lazy" />
                       </button>
                     );
                   })}
@@ -1061,7 +1108,10 @@ export const ElementsPanel = () => {
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between pb-1 border-b border-white/10">
                     <button
-                      onClick={() => setActivePackId(null)}
+                      onClick={() => {
+                        setActivePackId(null);
+                        setVisiblePackItems(24);
+                      }}
                       className="flex items-center gap-1 text-xs font-bold text-gray-300 hover:text-white cursor-pointer"
                     >
                       <Icons.ChevronRight className="w-3.5 h-3.5 rotate-180" />
@@ -1072,7 +1122,7 @@ export const ElementsPanel = () => {
                   </div>
                   <p className="text-[10px] text-gray-400">{activePack.subtitle}</p>
                   <div className="grid grid-cols-4 gap-2">
-                    {activePack.items.map((item) => {
+                    {activePack.items.slice(0, visiblePackItems).map((item) => {
                       const dataUrl = item.src || (item.svgData ? svgToDataUrl(item.svgData) : '');
                       return (
                         <button
@@ -1086,50 +1136,113 @@ export const ElementsPanel = () => {
                       );
                     })}
                   </div>
+                  {visiblePackItems < activePack.items.length && (
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setVisiblePackItems((prev) => Math.min(activePack.items.length, prev + 24))}
+                        className="flex-1 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-bold text-gray-200 transition-colors cursor-pointer"
+                      >
+                        Show 24 more ({activePack.items.length - visiblePackItems} left)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVisiblePackItems(activePack.items.length)}
+                        className="px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 text-[11px] font-semibold text-gray-400 hover:text-white transition-colors cursor-pointer"
+                      >
+                        Show all
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
-                <div className="flex flex-col gap-3">
-                  <p className="text-[10px] text-gray-400">
-                    Curated dark-studio vector, aura, halftone, Bauhaus, and retro OS graphic packs.
-                  </p>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {PREMIUM_GRAPHIC_PACKS.map((pack) => (
-                      <button
-                        key={pack.id}
-                        onClick={() => setActivePackId(pack.id)}
-                        className="group flex flex-col gap-1.5 text-left cursor-pointer"
-                        title={`Open ${pack.title} pack`}
-                      >
-                        <div className="w-full rounded-2xl bg-[#1a1b24] border border-white/10 group-hover:border-accent/70 p-2.5 grid grid-cols-3 gap-1.5 transition-all group-hover:scale-[1.02] relative overflow-hidden">
-                          {pack.items.slice(0, 6).map((item) => (
-                            <div key={item.id} className="aspect-square flex items-center justify-center p-0.5">
-                              <img
-                                src={item.src || (item.svgData ? svgToDataUrl(item.svgData) : '')}
-                                alt={item.name}
-                                className="w-full h-full object-contain"
-                                loading="lazy"
-                              />
+                (() => {
+                  const filteredPacks =
+                    packCategory === 'all'
+                      ? PREMIUM_GRAPHIC_PACKS
+                      : PREMIUM_GRAPHIC_PACKS.filter((p) => getPackCategory(p.id) === packCategory);
+                  const totalAssetsInView = filteredPacks.reduce((sum, p) => sum + p.items.length, 0);
+                  const shownPacks = filteredPacks.slice(0, visiblePacksLimit);
+                  return (
+                    <div className="flex flex-col gap-3">
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 shrink-0 min-h-[28px] custom-scrollbar no-scrollbar">
+                        {PACK_CATEGORY_TABS.map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => {
+                              setPackCategory(tab.id);
+                              setVisiblePacksLimit(16);
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                              packCategory === tab.id
+                                ? 'bg-[#FAFAFA] text-[#0A0A0C] border border-white'
+                                : 'bg-white/[0.04] text-gray-400 hover:text-white border border-white/10'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-gray-400">
+                        <span>
+                          {filteredPacks.length} studio packs ({totalAssetsInView.toLocaleString()} assets)
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {shownPacks.map((pack) => (
+                          <button
+                            key={pack.id}
+                            onClick={() => {
+                              setActivePackId(pack.id);
+                              setVisiblePackItems(24);
+                            }}
+                            className="group flex flex-col gap-1.5 text-left cursor-pointer"
+                            title={`Open ${pack.title} pack`}
+                          >
+                            <div className="w-full rounded-2xl bg-[#1a1b24] border border-white/10 group-hover:border-accent/70 p-2.5 grid grid-cols-3 gap-1.5 transition-all group-hover:scale-[1.02] relative overflow-hidden">
+                              {pack.items.slice(0, 6).map((item) => (
+                                <div key={item.id} className="aspect-square flex items-center justify-center p-0.5">
+                                  <img
+                                    src={item.src || (item.svgData ? svgToDataUrl(item.svgData) : '')}
+                                    alt={item.name}
+                                    className="w-full h-full object-contain"
+                                    loading="lazy"
+                                  />
+                                </div>
+                              ))}
+                              {pack.badge && (
+                                <span
+                                  className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[7px] font-black tracking-wider bg-black/70 text-white"
+                                  style={{ borderColor: pack.accentColor }}
+                                >
+                                  {pack.badge}
+                                </span>
+                              )}
                             </div>
-                          ))}
-                          {pack.badge && (
-                            <span
-                              className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[7px] font-black tracking-wider bg-black/70 text-white"
-                              style={{ borderColor: pack.accentColor }}
-                            >
-                              {pack.badge}
-                            </span>
-                          )}
-                        </div>
-                        <div className="px-0.5">
-                          <span className="block text-[11px] font-bold text-gray-200 group-hover:text-white truncate">
-                            {pack.title}
-                          </span>
-                          <span className="block text-[9px] text-gray-500 truncate">{pack.items.length} assets</span>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                            <div className="px-0.5">
+                              <span className="block text-[11px] font-bold text-gray-200 group-hover:text-white truncate">
+                                {pack.title}
+                              </span>
+                              <span className="block text-[9px] text-gray-500 truncate">
+                                {pack.items.length} assets
+                              </span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                      {visiblePacksLimit < filteredPacks.length && (
+                        <button
+                          type="button"
+                          onClick={() => setVisiblePacksLimit((prev) => Math.min(filteredPacks.length, prev + 16))}
+                          className="w-full py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-bold text-gray-200 transition-colors cursor-pointer"
+                        >
+                          Load more packs ({filteredPacks.length - visiblePacksLimit} more)
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()
               )
             ) : activeFilter === 'fluent-3d' ? (
               <div className="flex flex-col gap-3">

@@ -3,6 +3,7 @@ import { DANFO_GRAPHIC_PACK } from './danfoAssetsPack';
 import { COLLAGE_KIT_PACK } from './collageKitPack';
 import { EXPANDED_PACK_ITEMS, TREND_2026_VECTOR_PACKS } from './expandedPackItems';
 import { NB3_2026_TREND_PACKS } from './nb3Studio2026Packs';
+import { MASSIVE_INDUSTRY_PACKS, expandPackToTargetCount } from './massiveAssetCatalog';
 
 export interface PremiumGraphicAsset {
   id: string;
@@ -1769,8 +1770,9 @@ const BASE_PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
   },
 ];
 
-export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
+const RAW_GRAPHIC_PACKS: PremiumGraphicPack[] = [
   ...NB3_2026_TREND_PACKS,
+  ...MASSIVE_INDUSTRY_PACKS,
   ...TREND_2026_VECTOR_PACKS,
   ...BASE_PREMIUM_GRAPHIC_PACKS.map((pack) => {
     const extra = EXPANDED_PACK_ITEMS[pack.id];
@@ -1783,3 +1785,7 @@ export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
     };
   }),
 ];
+
+export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = RAW_GRAPHIC_PACKS.map((pack) =>
+  expandPackToTargetCount(pack, 60)
+);

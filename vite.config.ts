@@ -404,6 +404,9 @@ export default defineConfig(({ mode }) => {
             if (normalizedId.includes('/data/templates') || normalizedId.includes('/data/flagshipTemplates')) {
               return 'chunk-templates-data';
             }
+            if (normalizedId.includes('/constants/massiveAssetCatalog')) {
+              return 'chunk-asset-catalog';
+            }
             if (
               normalizedId.includes('/constants/premiumGraphicPacks') ||
               normalizedId.includes('/constants/expandedPackItems') ||
