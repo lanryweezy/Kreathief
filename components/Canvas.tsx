@@ -1,7 +1,7 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
-import { Artboard, TextLayer, ShapeLayer, ImageLayer, Layer, AnimationSettings, NavTab } from '../types';
+import { Artboard, TextLayer, ShapeLayer, ImageLayer, Layer, AnimationSettings } from '../types';
 import { ANIMATION_STYLES } from './canvas/CanvasConstants';
 import { ErrorBoundary } from './ErrorBoundary';
 import { applySmartQuotes } from '../utils/textRendering';
@@ -28,7 +28,6 @@ import { CanvasProvider, CanvasContextValue } from './canvas/CanvasContext';
 import { useTouchGestures } from '../hooks/useTouchGestures';
 import { useSelectionEngine } from '../hooks/useSelectionEngine';
 import { useSceneGraph } from '../hooks/useSceneGraph';
-import { Icons } from '../constants';
 import { PathEditorOverlay } from './VectorEditor/PathEditorOverlay';
 import { VectorPath } from '../types';
 import { VectorUtils } from '../utils/vectorUtils';
@@ -140,11 +139,6 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   const setShowReviewPanel = useStore((state) => state.setShowReviewPanel);
   const onlineUsers = useStore((state) => state.onlineUsers);
   const activeTextLockIdRef = useRef<string | null>(null);
-  const emptyPosterUploadRef = useRef<HTMLInputElement>(null);
-  const isReviewModeUrl =
-    typeof window !== 'undefined' &&
-    (new URLSearchParams(window.location.search).get('review') === '1' ||
-      new URLSearchParams(window.location.search).get('mode')?.toLowerCase() === 'comment');
 
   // Phase 3: Selection engine — wire select/multiSelect/clearSelection into mouse handlers
   const { select, multiSelect, clearSelection, isSelected, marqueeSelect } = useSelectionEngine();
@@ -1897,93 +1891,6 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
           )}
 
           <CursorOverlay />
-
-          {layers.length === 0 && !isDrawing && !isCommentPinMode && !isSpatialPinMode && !isReviewModeUrl && (
-            <div
-              data-testid="canvas-empty-recipes"
-              onPointerDown={(e) => e.stopPropagation()}
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-              className="absolute bottom-20 left-1/2 -translate-x-1/2 z-[42] w-[min(640px,calc(100%-24px))] pointer-events-auto"
-            >
-              <input
-                ref={emptyPosterUploadRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                aria-label="Upload poster image to explode"
-                onChange={(e) => {
-                  const files = Array.from(e.target.files || []);
-                  if (files.length > 0) {
-                    props.onFileUpload?.(files);
-                    useStore.getState().setShowAIOverlay(true, 'assistant');
-                  }
-                  e.target.value = '';
-                }}
-              />
-              <div className="bg-[#111218]/90 backdrop-blur-xl border border-white/10 rounded-2xl p-3 shadow-2xl">
-                <div className="flex items-center justify-between px-1 mb-2">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                    Blank Canvas — 1-Click Starter Recipes
-                  </span>
-                  <span className="text-[10px] text-gray-500 font-mono">Cmd/Ctrl+K for all commands</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {[
-                    {
-                      id: 'explode',
-                      label: 'Upload & Explode a Poster',
-                      icon: Icons.Layers,
-                      onClick: () => emptyPosterUploadRef.current?.click(),
-                    },
-                    {
-                      id: 'flyer',
-                      label: 'Create Instagram Flyer',
-                      icon: Icons.Image,
-                      onClick: () => {
-                        const st = useStore.getState();
-                        st.setCanvasSize({ width: 1080, height: 1080, name: 'Instagram Post' });
-                        st.setActiveTab(NavTab.TEMPLATES);
-                      },
-                    },
-                    {
-                      id: 'card',
-                      label: 'Print Business Card',
-                      icon: Icons.Printer,
-                      onClick: () => {
-                        const st = useStore.getState();
-                        st.setCanvasSize({ width: 1050, height: 600, name: 'Business Card' });
-                        st.setCmykSoftProof(true);
-                        st.setActiveTab(NavTab.TEXT);
-                      },
-                    },
-                    {
-                      id: 'mockup',
-                      label: 'Mockup a Product',
-                      icon: Icons.Mockup,
-                      onClick: () => {
-                        useStore.getState().setActiveTab(NavTab.MOCKUP);
-                      },
-                    },
-                  ].map((recipe) => {
-                    const RecipeIcon = recipe.icon;
-                    return (
-                      <button
-                        key={recipe.id}
-                        type="button"
-                        data-testid={`canvas-recipe-${recipe.id}`}
-                        onClick={recipe.onClick}
-                        className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-xl bg-white/[0.04] hover:bg-brand-600/20 border border-white/10 hover:border-brand-500/40 text-left transition-all"
-                      >
-                        <RecipeIcon className="w-4 h-4 text-brand-400 shrink-0" />
-                        <span className="text-[11px] font-semibold text-gray-200 leading-tight">{recipe.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* Viewport Overlay Rulers (Fixed to screen edges with zero layout shift) */}
           {showRulers && (

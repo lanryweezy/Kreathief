@@ -18,9 +18,9 @@ interface OnboardingStep {
 
 const DESKTOP_STEPS: OnboardingStep[] = [
   {
-    title: 'Start with a Recipe or Template',
+    title: 'Start with a Blank Canvas or Template',
     description:
-      'Pick a 1-click starter recipe on a blank canvas or browse Templates on the left. Press Cmd/Ctrl+K anytime to jump to any tool, font, or export preset.',
+      'Build from a clean canvas using the left sidebar tools or browse Templates on the left. Press Cmd/Ctrl+K anytime to jump to any tool, font, or export preset.',
     Icon: Icons.Layers,
     accentColor: '#8b5cf6',
     tip: 'Press Cmd/Ctrl+K for Command Palette',
