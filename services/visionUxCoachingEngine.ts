@@ -566,48 +566,82 @@ export function buildCreativeRationale(params: {
 
 export function buildProactiveNextStepChips(
   artboard: Artboard | null,
-  totalArtboardCount: number = 1
+  totalArtboardCount: number = 1,
+  completedToolNames: string[] = []
 ): ChatQuickReply[] {
   const w = artboard?.width || 1080;
   const h = artboard?.height || 1080;
   const layers = artboard?.layers || [];
   const aspect = w / Math.max(1, h);
+  const done = new Set(completedToolNames);
 
-  const hasHeroImage = layers.some((l) => l.type === 'image' && l.aiProvenance?.role !== 'background');
+  const imageLayers = layers.filter((l) => l.type === 'image');
+  const hasHeroImage = imageLayers.some((l) => l.aiProvenance?.role !== 'background');
+  const hasAnyImage = imageLayers.length > 0;
+  const hasText = layers.some((l) => l.type === 'text');
   const hasMotion = layers.some((l) => l.animation && l.animation.type !== 'none');
 
   const chips: ChatQuickReply[] = [];
 
-  if (!hasMotion) {
+  // Single flat raster image -> offer NB3 layer explosion first
+  if (hasAnyImage && !hasText && layers.length <= 2 && !done.has('decompose_image_with_nb3')) {
+    chips.push({
+      label: 'Explode Image to Layers',
+      prompt: 'Decompose this flat image into separate editable layers using Nano Banana 3.',
+    });
+  }
+
+  // Hero photo + text/UI -> offer hero palette harmonization if not just run
+  if (hasHeroImage && hasText && !done.has('harmonize_palette_from_hero')) {
+    chips.push({
+      label: 'Harmonize Palette from Hero',
+      prompt: 'Sample the hero photo pigments and harmonize the CTA and accent colors with WCAG AA contrast.',
+    });
+  }
+
+  if (
+    hasAnyImage &&
+    !done.has('upsample_image_4k_nb3') &&
+    (done.has('edit_image_with_nb3') || done.has('generate_image_asset'))
+  ) {
+    chips.push({
+      label: '4K Print Upsample',
+      prompt: 'Upsample the hero image to 4K print resolution with Nano Banana 3.',
+    });
+  }
+
+  if (!hasMotion && !done.has('apply_motion_preset')) {
     chips.push({
       label: 'Animate into 5s Reel',
       prompt: 'Choreograph staggered editorial motion across all layers to turn this into a 5s animated Reel.',
     });
   }
 
-  if (aspect >= 0.85 && aspect <= 1.15) {
-    chips.push({
-      label: 'Resize for IG Story (9:16)',
-      prompt: 'Re-compose this artboard into a 1080x1920 9:16 Instagram Story with platform safe zones.',
-    });
-  } else if (aspect < 0.7) {
-    chips.push({
-      label: 'Adapt to 16:9 Banner',
-      prompt: 'Re-compose this vertical design into a 1920x1080 16:9 horizontal web banner.',
-    });
-  } else {
-    chips.push({
-      label: 'Resize for Square Feed (1:1)',
-      prompt: 'Re-compose this layout into a balanced 1080x1080 square social feed post.',
-    });
+  if (!done.has('resize_artboard_smart')) {
+    if (aspect >= 0.85 && aspect <= 1.15) {
+      chips.push({
+        label: 'Resize for IG Story (9:16)',
+        prompt: 'Re-compose this artboard into a 1080x1920 9:16 Instagram Story with platform safe zones.',
+      });
+    } else if (aspect < 0.7) {
+      chips.push({
+        label: 'Adapt to 16:9 Banner',
+        prompt: 'Re-compose this vertical design into a 1920x1080 16:9 horizontal web banner.',
+      });
+    } else {
+      chips.push({
+        label: 'Resize for Square Feed (1:1)',
+        prompt: 'Re-compose this layout into a balanced 1080x1080 square social feed post.',
+      });
+    }
   }
 
-  if (hasHeroImage) {
+  if (hasHeroImage && !done.has('compose_3d_mockup')) {
     chips.push({
       label: 'Stage on 3D Product Mockup',
       prompt: 'Expand this design onto a studio 3D Product Mockup stage with grounded lighting and shadow.',
     });
-  } else if (totalArtboardCount <= 1) {
+  } else if (totalArtboardCount <= 1 && !done.has('expand_campaign_pack')) {
     chips.push({
       label: 'Expand Full Campaign Pack',
       prompt:

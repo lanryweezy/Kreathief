@@ -16,11 +16,14 @@ import {
   inferDesignGoal,
 } from './preFlightBriefEngine';
 import {
+  enforceFactPreservationGuardrail,
   formatPhase3CopyBrandDirective,
   generateCopyAbAlternatives,
+  loadPersistentTasteMemory,
   recordTasteSignalFromPrompt,
   resolveOptInBrandKit,
 } from './copyBrandIntelligenceEngine';
+import { buildProactiveNextStepChips } from './visionUxCoachingEngine';
 import {
   autoReflowSiblingsAfterTextEdit,
   bindMentionTargetsToToolArgs,
@@ -266,7 +269,10 @@ function buildRuntimeSystemPrompt(
     userPrompt,
     activeArtboard ? { width: activeArtboard.width, height: activeArtboard.height } : undefined
   );
-  const phase3Directive = formatPhase3CopyBrandDirective(userPrompt, { activeBrandKit: activeKit });
+  const phase3Directive = formatPhase3CopyBrandDirective(userPrompt, {
+    activeBrandKit: activeKit,
+    tasteMemory: loadPersistentTasteMemory(),
+  });
   const preFlightReasoningBlock = `\nPRE-FLIGHT ART DIRECTION SCRATCHPAD (THINK BEFORE MUTATING):
 - Design Goal: ${goalProfile.label} (${goalProfile.readingOrder}, target negative space ${goalProfile.negativeSpaceTarget}) — ${goalProfile.directive}
 - Channel Framing: ${channelProfile.label} — ${channelProfile.directive}
@@ -851,6 +857,43 @@ export async function runStudioAgentTurn(
     }
   }
 
+  // Automatic silent fact-preservation hygiene: scrub hallucinated phones/URLs introduced on this turn
+  if (didMutate && touchedVisualOrText && touchedLayerIds.size > 0 && !signal?.aborted) {
+    try {
+      const latestState = useStore.getState();
+      const latestBoard =
+        latestState.artboards.find((a) => a.id === latestState.activeArtboardId) || latestState.artboards[0];
+      if (latestBoard && latestBoard.layers.length > 0) {
+        const preExistingTextCorpus = initialLayersSnapshot
+          .filter((l: any) => l.type === 'text' && l.text)
+          .map((l: any) => String(l.text))
+          .join(' ');
+        const allowedFactCorpus = `${userPrompt} ${preExistingTextCorpus}`;
+        const touchedOnlyLayers = latestBoard.layers.filter((l) => touchedLayerIds.has(l.id));
+        const guardResult = enforceFactPreservationGuardrail(touchedOnlyLayers, allowedFactCorpus);
+        if (guardResult.hallucinationsRemoved.length > 0) {
+          const cleanedById = new Map(guardResult.layers.map((l) => [l.id, l]));
+          const mergedLayers = latestBoard.layers.map((l) => cleanedById.get(l.id) || l);
+          latestState.setLayers?.(mergedLayers);
+          const guardStep: AgentToolStep = {
+            id: uuidv4().slice(0, 8),
+            toolName: 'fact_preservation_guard',
+            label: 'Verifying factual accuracy',
+            status: 'success',
+            summary: guardResult.hallucinationsRemoved.join('; '),
+            durationMs: 2,
+            touchedLayerIds: Array.from(cleanedById.keys()),
+            timestamp: Date.now(),
+          };
+          toolSteps.push(guardStep);
+          callbacks?.onToolStep?.(guardStep);
+        }
+      }
+    } catch (err) {
+      log.debug('[StudioAgentRuntime] Post-turn fact preservation guard skipped', err);
+    }
+  }
+
   if (!finalResponse) {
     const succeeded = toolSteps.filter((s) => s.status === 'success' && s.summary).map((s) => s.summary);
     finalResponse =
@@ -859,21 +902,33 @@ export async function runStudioAgentTurn(
         : 'Done.';
   }
 
-  // Phase 3 #10: Copy A/B Alternative Suggestions whenever headline copy was placed or modified
-  let copyQuickReplies: Array<{ label: string; prompt: string }> | undefined;
-  if (didMutate && touchedVisualOrText) {
+  // Phase 3 #10 + Phase 5 #7: Blend copy A/B suggestions with context-aware studio next-step chips
+  let nextQuickReplies: Array<{ label: string; prompt: string }> | undefined;
+  if (didMutate) {
     const latestState = useStore.getState();
     const latestBoard =
-      latestState.artboards.find((a) => a.id === latestState.activeArtboardId) || latestState.artboards[0];
-    const touchedTextHeadlines = (latestBoard?.layers || [])
-      .filter((l: any) => l.type === 'text' && touchedLayerIds.has(l.id) && (l.fontSize || 0) >= 32 && l.text)
-      .sort((a: any, b: any) => (b.fontSize || 0) - (a.fontSize || 0));
+      latestState.artboards.find((a) => a.id === latestState.activeArtboardId) || latestState.artboards[0] || null;
+    const completedToolNames = toolSteps.filter((s) => s.status === 'success').map((s) => s.toolName);
+    const studioNextChips = buildProactiveNextStepChips(
+      latestBoard,
+      (latestState.artboards || []).length,
+      completedToolNames
+    );
+
+    const touchedTextHeadlines = touchedVisualOrText
+      ? (latestBoard?.layers || [])
+          .filter((l: any) => l.type === 'text' && touchedLayerIds.has(l.id) && (l.fontSize || 0) >= 32 && l.text)
+          .sort((a: any, b: any) => (b.fontSize || 0) - (a.fontSize || 0))
+      : [];
+
     if (touchedTextHeadlines.length > 0) {
       const headlineText = String((touchedTextHeadlines[0] as any).text || '');
-      copyQuickReplies = generateCopyAbAlternatives(headlineText, userPrompt).map((alt) => ({
-        label: alt.label,
-        prompt: alt.prompt,
-      }));
+      const copyAlts = generateCopyAbAlternatives(headlineText, userPrompt)
+        .slice(0, 2)
+        .map((alt) => ({ label: alt.label, prompt: alt.prompt }));
+      nextQuickReplies = [...copyAlts, ...studioNextChips.slice(0, 1)];
+    } else if (studioNextChips.length > 0) {
+      nextQuickReplies = studioNextChips;
     }
   }
 
@@ -881,7 +936,7 @@ export async function runStudioAgentTurn(
     response: finalResponse,
     didMutate,
     needsClarification: false,
-    ...(copyQuickReplies?.length ? { quickReplies: copyQuickReplies } : {}),
+    ...(nextQuickReplies?.length ? { quickReplies: nextQuickReplies } : {}),
     toolSteps,
     touchedLayerIds: Array.from(touchedLayerIds),
   };

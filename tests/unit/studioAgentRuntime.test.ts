@@ -476,4 +476,44 @@ describe('StudioToolRegistry & ReAct StudioAgentRuntime', () => {
     expect(partials).toEqual(['Refined ', 'Refined the headline spacing.']);
     expect(result.response).toBe('Refined the headline spacing.');
   });
+
+  it('scrubs hallucinated URLs introduced during Copilot edits and returns proactive studio next-step chips', async () => {
+    vi.spyOn(geminiService, 'callOpenRouterWithTools')
+      .mockResolvedValueOnce({
+        content: '',
+        tool_calls: [
+          {
+            id: 'tc_hallucinate',
+            type: 'function',
+            function: {
+              name: 'add_text_layer',
+              arguments: JSON.stringify({
+                text: 'Visit www.fake-hallucinated-shop.com today',
+                name: 'Footer Promo',
+                x: 80,
+                y: 960,
+                fontSize: 18,
+                color: '#fafafa',
+              }),
+            },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        content: 'Added a footer promo line.',
+        tool_calls: [],
+      });
+
+    const result = await runStudioAgentTurn('Add a subtle footer promo line at the bottom');
+    expect(result.didMutate).toBe(true);
+
+    // Hallucinated URL stripped automatically by fact_preservation_guard
+    const footer: any = useStore.getState().artboards[0].layers.find((l) => l.name === 'Footer Promo');
+    expect(footer?.text).not.toContain('fake-hallucinated-shop.com');
+    expect(result.toolSteps?.some((s) => s.toolName === 'fact_preservation_guard')).toBe(true);
+
+    // Non-headline mutation still gets proactive studio next-step chips
+    expect(result.quickReplies?.length).toBeGreaterThanOrEqual(2);
+    expect(result.quickReplies?.some((q) => /Resize|Animate|Campaign/i.test(q.label))).toBe(true);
+  });
 });
