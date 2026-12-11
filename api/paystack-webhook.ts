@@ -200,9 +200,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (result === 'credited') {
             const subPatch: Record<string, unknown> = { paystack_customer_id: customerCode };
             if (tier.targetPlan) {
+              const durationDays = tier.id.includes('annual') ? 365 : 30;
+              const periodEnd = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
               subPatch.plan_id = tier.targetPlan;
               subPatch.plan = tier.targetPlan;
               subPatch.status = 'active';
+              subPatch.current_period_end = periodEnd;
             }
             const { error: subErr } = await upsertSubscriptionForUser(supabase, userId, subPatch);
             if (subErr) {

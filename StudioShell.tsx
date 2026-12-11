@@ -410,6 +410,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             }
           />
           <Route path="/auth" element={<Auth onLogin={handleLogin} />} />
+          <Route path="/auth/reset-password" element={<Auth onLogin={handleLogin} />} />
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route
             path="/dashboard"

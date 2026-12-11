@@ -38,32 +38,39 @@ export const AboutPage = () => (
 );
 
 export const PrivacyPage = () => (
-  <ContentPage title="Enterprise Privacy Policy">
-    <p className="text-white text-lg">Effective Date: {new Date().toLocaleDateString()}</p>
+  <ContentPage title="Privacy Policy">
+    <p className="text-white text-sm font-medium">
+      Effective Date: December 1, 2026 — Street Heart Technologies (operating Kreathief)
+    </p>
 
     <div className="space-y-6 text-gray-400 mt-8">
-      <h3 className="text-2xl font-bold text-white mb-4">1. Zero-Training Data Philosophy</h3>
+      <h3 className="text-2xl font-bold text-white mb-4">1. Zero-Training &amp; Intellectual Property</h3>
       <p>
-        At Kreathief, your intellectual property remains absolutely yours. We employ a strict{' '}
-        <strong>Zero-Training Policy</strong>. The prompts you write, the SVGs you generate, and the high-fidelity
-        mockups you export are completely isolated in encrypted AWS S3 buckets. We categorically do not use your private
-        tenant data, workspace telemetry, or creative assets to train, fine-tune, or calibrate our foundational
-        diffusion models. Period.
+        At Kreathief, your designs, prompts, uploaded brand assets, and exports belong exclusively to you. We employ a
+        strict <strong>Zero-Training Policy</strong>: we do not use your private projects, brand kits, or creative
+        assets to train or fine-tune foundational AI models.
       </p>
 
-      <h3 className="text-2xl font-bold text-white mt-12 mb-4">2. Data Collection & Telemetry</h3>
+      <h3 className="text-2xl font-bold text-white mt-12 mb-4">2. Data We Collect &amp; Sub-Processors</h3>
       <p>
-        We only process the exact metadata required to maintain high-availability WebGL rendering and real-time
-        multiplayer WebSocket synchronization. This includes session concurrency IDs, error crash-dumps, and UI
-        interaction telemetry to improve UX. All telemetry is deeply anonymized at the edge.
+        We collect account information (name, email, OAuth profile), project data you choose to save, and minimal
+        product diagnostics needed to keep the studio reliable. To operate Kreathief, we rely on vetted infrastructure
+        and sub-processors: <strong>Supabase</strong> (PostgreSQL database, authentication, and file storage),{' '}
+        <strong>Vercel</strong> (global application hosting), <strong>Stripe</strong> and <strong>Paystack</strong>{' '}
+        (PCI-compliant payment processing; we never store card numbers), and AI inference providers (
+        <strong>OpenRouter</strong>, <strong>Google Gemini</strong>, and <strong>Fal.ai</strong>) strictly to fulfill
+        your generation requests.
       </p>
 
-      <h3 className="text-2xl font-bold text-white mt-12 mb-4">3. Security Framework & Compliance</h3>
+      <h3 className="text-2xl font-bold text-white mt-12 mb-4">3. Security, Retention &amp; Your Privacy Rights</h3>
       <p>
-        Our infrastructure utilizes AES-256 encryption at rest and TLS 1.3 in transit. Financial transactions are
-        tokenized through Stripe. User authentication is secured via JWT and OAuth 2.0 protocols backed by
-        enterprise-grade identity providers. We are actively pursuing SOC-2 Type II attestation to guarantee our data
-        security posture.
+        All data is encrypted in transit via TLS 1.3 and encrypted at rest via AES-256 on managed cloud infrastructure.
+        Under GDPR, NDPR, and CCPA, you have the right to access, export, correct, or permanently delete your account
+        and stored projects at any time by contacting{' '}
+        <a href="mailto:support@kreathief.com" className="text-white underline">
+          support@kreathief.com
+        </a>
+        . Account deletion requests are completed within 7 business days.
       </p>
     </div>
   </ContentPage>
@@ -71,28 +78,55 @@ export const PrivacyPage = () => (
 
 export const TermsPage = () => (
   <ContentPage title="Terms of Service & Licensing">
+    <p className="text-white text-sm font-medium mb-6">
+      Effective Date: December 1, 2026 — Street Heart Technologies (operating Kreathief)
+    </p>
     <div className="space-y-6 text-gray-400">
       <p>
-        By actively using the Kreathief AI design engine, you agree to these legal conditions designed to protect our
-        community, our infrastructure, and the global creative ecosystem.
+        By creating an account or using Kreathief (operated by Street Heart Technologies), you agree to these Terms of
+        Service.
       </p>
 
-      <h3 className="text-2xl font-bold text-white mt-12 mb-4">Unrestricted Commercial Usage Rights</h3>
+      <h3 className="text-2xl font-bold text-white mt-10 mb-4">1. Unrestricted Commercial Ownership</h3>
       <p>
-        Unlike legacy stock platforms or restrictive AI generators, Kreathief operates on an open-creator mandate.{' '}
         <strong>
-          All visual assets, SVG vectors, typography combinations, and PNG exports generated natively by you using our
-          service become your immediate and unfettered property.
+          All visual assets, SVG vectors, typography combinations, and PNG/PDF/PSD exports generated natively by you
+          using Kreathief become your immediate property.
         </strong>{' '}
-        You may use them for highly commercial enterprise-scale campaigns, resell them, or embed them into proprietary
-        software. We claim zero royalties, zero attribution requirements, and zero ownership post-generation.
+        You may use them for commercial client campaigns, merchandise, print, or software products with zero royalties
+        and zero attribution requirements.
       </p>
 
-      <h3 className="text-2xl font-bold text-white mt-12 mb-4">API Abuse & Rate Limiting</h3>
+      <h3 className="text-2xl font-bold text-white mt-10 mb-4">2. Subscriptions, Auto-Renewal &amp; Cancellation</h3>
       <p>
-        Our system resources are immense, but not infinite. Automating UI interactions to bypass the official REST API
-        limits, launching denial-of-service volumetric generation requests, or engineering malicious prompt-injection
-        attacks targeting our backend models will result in immediate, permanent hardware-level account termination.
+        Paid plans (Studio Pro Monthly or Annual) renew automatically at the end of each billing cycle unless canceled
+        prior to the renewal date. You may cancel anytime from <strong>Profile &gt; Manage Billing</strong> (Stripe
+        Billing Portal) or by emailing{' '}
+        <a href="mailto:support@kreathief.com" className="text-white underline">
+          support@kreathief.com
+        </a>
+        . Cancellations take effect at the end of the current paid period, and your projects remain accessible on the
+        free Starter plan.
+      </p>
+
+      <h3 className="text-2xl font-bold text-white mt-10 mb-4">3. AI Credits &amp; Refund Policy</h3>
+      <p>
+        Free Starter accounts receive 50 monthly AI credits that reset each calendar month. Studio Pro accounts receive
+        500 monthly AI credits (or 6,000 upfront on Annual). One-time Credit Packs (+1,000 credits) do not expire while
+        your account remains active. If you are unsatisfied with a new subscription or experienced a billing error,
+        request a full refund within <strong>14 days</strong> of purchase by emailing{' '}
+        <a href="mailto:support@kreathief.com" className="text-white underline">
+          support@kreathief.com
+        </a>{' '}
+        (provided less than 20% of the plan&apos;s AI credits have been consumed).
+      </p>
+
+      <h3 className="text-2xl font-bold text-white mt-10 mb-4">4. Acceptable Use &amp; Limitation of Liability</h3>
+      <p>
+        Automated scraping, credential sharing, bypassing credit/rate limits, or generating unlawful content may result
+        in account suspension. Kreathief is provided &quot;as is&quot;; to the maximum extent permitted by law, Street
+        Heart Technologies&apos; aggregate liability is limited to the fees paid by you in the 12 months preceding a
+        claim.
       </p>
     </div>
   </ContentPage>
@@ -100,35 +134,34 @@ export const TermsPage = () => (
 
 export const SecurityPage = () => (
   <ContentPage title="Security Architecture">
-    <p className="text-2xl text-white font-light tracking-tight mb-8">We take enterprise data sovereignty seriously.</p>
+    <p className="text-2xl text-white font-light tracking-tight mb-8">We take creator data security seriously.</p>
 
     <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-12">
       <div className="p-8 bg-white/5 border border-white/10 rounded-2xl">
         <h3 className="text-xl font-bold text-white mb-4">Edge Serverless Infrastructure</h3>
         <p className="text-gray-400">
-          Our real-time canvas runs on globally distributed edge networks. This ensures sub-50ms latency for multiplayer
-          collaboration while minimizing the attack surface by eliminating centralized, monolithic bottlenecks.
+          Kreathief is deployed on globally distributed Vercel edge infrastructure with strict Content Security Policy
+          (CSP) headers and authenticated server-side proxies for every AI and payment API key.
         </p>
       </div>
       <div className="p-8 bg-white/5 border border-white/10 rounded-2xl">
-        <h3 className="text-xl font-bold text-white mb-4">DDoS & Threat Mitigation</h3>
+        <h3 className="text-xl font-bold text-white mb-4">Row-Level Data Isolation</h3>
         <p className="text-gray-400">
-          The platform perimeter is guarded by active Layer 7 DDoS mitigation, deep packet semantic payload inspection,
-          and behavioral bot screening, operating securely 24/7/365.
+          Every project, brand kit, and subscription record in PostgreSQL is protected by Supabase Row-Level Security
+          (RLS) policies scoped strictly to your authenticated user identity.
         </p>
       </div>
       <div className="p-8 bg-white/5 border border-white/10 rounded-2xl">
-        <h3 className="text-xl font-bold text-white mb-4">Vulnerability Scanning</h3>
+        <h3 className="text-xl font-bold text-white mb-4">PCI-Compliant Billing</h3>
         <p className="text-gray-400">
-          We run frequent, independent penetration tests (pentests) combined with rigorous, automated dependency
-          vulnerability scanning integrated directly into our CI/CD pipelines.
+          Card details and bank transfers are handled directly by Stripe and Paystack via hosted checkout and signed
+          webhook verification. Payment credentials never touch Kreathief servers.
         </p>
       </div>
       <div className="p-8 bg-white/5 border border-white/10 rounded-2xl">
-        <h3 className="text-xl font-bold text-white mb-4">End-to-End Encryption</h3>
+        <h3 className="text-xl font-bold text-white mb-4">Encryption in Transit &amp; At Rest</h3>
         <p className="text-gray-400">
-          Whether a layer is stored in our PostgreSQL databases or serialized across WebSockets to your teammates, it is
-          protected by the strongest available cryptographic standards.
+          All network traffic uses TLS 1.3 and stored database and asset records are encrypted at rest with AES-256.
         </p>
       </div>
     </div>

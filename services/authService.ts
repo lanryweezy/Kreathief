@@ -482,6 +482,23 @@ export class AuthService {
       return { error: getErrorDetails(err).message };
     }
   }
+
+  /**
+   * Update password after clicking a recovery link or while signed in
+   */
+  async updatePassword(newPassword: string): Promise<{ error: string | null }> {
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        logger.error('Password update failed', { error: error.message });
+        return { error: error.message };
+      }
+      return { error: null };
+    } catch (err) {
+      logger.error('Password update error', { error: err });
+      return { error: getErrorDetails(err).message };
+    }
+  }
 }
 
 export const authService = new AuthService();

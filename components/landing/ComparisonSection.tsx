@@ -114,12 +114,12 @@ export const ComparisonSection: React.FC = () => {
             <div className="mt-10 pt-10 border-t border-purple-500/20 text-center">
               <div className="text-sm text-purple-400 mb-2 uppercase tracking-wider font-black">All-In-One Price</div>
               <span className="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">
-                $192
+                $180
               </span>
               <span className="text-gray-400 ml-2 font-medium">/ year</span>
-              <p className="text-xs text-gray-400 mt-3">Everything included. No hidden fees.</p>
+              <p className="text-xs text-gray-400 mt-3">Studio Pro billed annually ($15/mo). No hidden fees.</p>
               <div className="mt-4 inline-block px-4 py-2 bg-green-500/10 border border-green-500/20 rounded-full">
-                <span className="text-green-400 font-black text-sm">Save $168/year</span>
+                <span className="text-green-400 font-black text-sm">Save $180/year</span>
               </div>
             </div>
 

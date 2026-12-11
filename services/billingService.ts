@@ -94,6 +94,40 @@ class BillingService {
   }
 
   /**
+   * Opens the self-serve Stripe Customer Billing Portal for plan management, invoices, and cancellation.
+   */
+  async createStripePortalSession(): Promise<string> {
+    const auth = await this.getAuthToken();
+    if (!auth) {
+      throw new Error('Please sign in to manage your billing.');
+    }
+
+    const res = await fetch('/api/stripe-checkout', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${auth.token}`,
+      },
+      body: JSON.stringify({
+        userId: auth.userId,
+        action: 'portal',
+      }),
+    });
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      throw new Error(errorData.error || `Billing portal error (${res.status})`);
+    }
+
+    const data = await res.json();
+    if (!data.url) {
+      throw new Error('No billing portal URL returned');
+    }
+
+    return data.url;
+  }
+
+  /**
    * Initializes a Paystack transaction and returns the hosted Paystack authorization URL.
    */
   async createPaystackCheckout(

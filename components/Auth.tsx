@@ -16,9 +16,12 @@ interface AuthProps {
 export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
   const location = useLocation();
   const redirectParam = new URLSearchParams(location.search).get('redirect');
+  const isResetPasswordRoute = location.pathname === '/auth/reset-password' || location.hash.includes('type=recovery');
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordUpdated, setPasswordUpdated] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
@@ -42,6 +45,27 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
     setError(null);
 
     try {
+      if (isResetPasswordRoute) {
+        if (password.length < 6) {
+          setError('Password must be at least 6 characters.');
+          setLoading(false);
+          return;
+        }
+        if (password !== confirmPassword) {
+          setError('Passwords do not match.');
+          setLoading(false);
+          return;
+        }
+        const { error: updateErr } = await authService.updatePassword(password);
+        if (updateErr) {
+          setError(updateErr);
+        } else {
+          setPasswordUpdated(true);
+        }
+        setLoading(false);
+        return;
+      }
+
       if (isForgotPassword) {
         const { error: resetError } = await authService.resetPassword(email);
         if (resetError) {
@@ -196,28 +220,36 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
 
             <div className="mb-10">
               <h3 className="text-3xl font-bold text-white tracking-tight mb-2">
-                {confirmationPendingEmail
-                  ? 'Confirm your email'
-                  : isForgotPassword
-                    ? 'Reset Password'
-                    : isSignUp
-                      ? 'Create your account'
-                      : 'Welcome back'}
+                {isResetPasswordRoute
+                  ? passwordUpdated
+                    ? 'Password updated'
+                    : 'Set new password'
+                  : confirmationPendingEmail
+                    ? 'Confirm your email'
+                    : isForgotPassword
+                      ? 'Reset Password'
+                      : isSignUp
+                        ? 'Create your account'
+                        : 'Welcome back'}
               </h3>
               <p className="text-gray-400 text-sm font-medium leading-relaxed">
-                {confirmationPendingEmail
-                  ? `We sent a confirmation link to ${confirmationPendingEmail}. Open it before signing in so your projects sync safely.`
-                  : resetEmailSent
-                    ? 'Check your inbox for a recovery link.'
-                    : isForgotPassword
-                      ? 'Enter your email to receive a password reset link.'
-                      : isSignUp
-                        ? 'Continue with Google for instant studio access and 50 free monthly AI credits.'
-                        : 'Sign in with Google or email to access your studio workspace and cloud projects.'}
+                {isResetPasswordRoute
+                  ? passwordUpdated
+                    ? 'Your password has been updated. You can now sign in to your studio workspace.'
+                    : 'Enter and confirm your new password below.'
+                  : confirmationPendingEmail
+                    ? `We sent a confirmation link to ${confirmationPendingEmail}. Open it before signing in so your projects sync safely.`
+                    : resetEmailSent
+                      ? 'Check your inbox for a recovery link.'
+                      : isForgotPassword
+                        ? 'Enter your email to receive a password reset link.'
+                        : isSignUp
+                          ? 'Continue with Google for instant studio access and 50 free monthly AI credits.'
+                          : 'Sign in with Google or email to access your studio workspace and cloud projects.'}
               </p>
             </div>
 
-            {!isForgotPassword && !confirmationPendingEmail && !resetEmailSent && (
+            {!isResetPasswordRoute && !isForgotPassword && !confirmationPendingEmail && !resetEmailSent && (
               <div className="mb-6">
                 <button
                   type="button"
@@ -258,7 +290,48 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
               </div>
             )}
 
-            {confirmationPendingEmail ? (
+            {isResetPasswordRoute ? (
+              passwordUpdated ? (
+                <Link
+                  to="/auth"
+                  className="block w-full text-center py-4 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded-xl font-bold transition-all text-sm"
+                >
+                  Continue to Sign In
+                </Link>
+              ) : (
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  {error && (
+                    <div
+                      role="alert"
+                      aria-live="assertive"
+                      className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-red-400 text-xs font-bold flex items-center gap-3"
+                    >
+                      <Icons.AlertTriangle className="w-4 h-4 shrink-0" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+                  <Input
+                    label="New Password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 6 characters"
+                    required
+                  />
+                  <Input
+                    label="Confirm New Password"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter your new password"
+                    required
+                  />
+                  <Button type="submit" loading={loading} className="w-full" size="lg">
+                    Update Password
+                  </Button>
+                </form>
+              )
+            ) : confirmationPendingEmail ? (
               <div className="space-y-3">
                 {resendMessage && (
                   <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 text-emerald-300 text-xs font-semibold">

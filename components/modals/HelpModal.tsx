@@ -10,19 +10,24 @@ interface HelpModalProps {
 }
 
 const HELP_ITEMS = [
-  { icon: Icons.Help, title: 'Documentation', desc: 'Learn how to use Kreathief', url: 'https://docs.kreathief.com' },
-  { icon: Icons.Globe, title: 'Website', desc: 'Visit kreathief.com', url: 'https://kreathief.com' },
+  {
+    icon: Icons.Help,
+    title: 'Help & Guides',
+    desc: 'Learn how to use Kreathief',
+    url: 'https://www.kreathief.com/help',
+  },
+  { icon: Icons.Globe, title: 'Website', desc: 'Visit www.kreathief.com', url: 'https://www.kreathief.com' },
+  {
+    icon: Icons.Layers,
+    title: 'Design Blog & Tutorials',
+    desc: '2027 workflows, print prepress & AI guides',
+    url: 'https://www.kreathief.com/blog',
+  },
   {
     icon: Icons.MessageSquare,
     title: 'Contact Support',
     desc: 'Get help from our team',
     url: 'mailto:support@kreathief.com',
-  },
-  {
-    icon: Icons.Github,
-    title: 'GitHub',
-    desc: 'Report issues or contribute',
-    url: 'https://github.com/lanryweezy/Kreathief',
   },
 ];
 

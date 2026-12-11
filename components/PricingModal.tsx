@@ -31,11 +31,14 @@ const COMPACT_PRO_HIGHLIGHTS = [
 
 export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
   const addToast = useStore((state) => (state as any).addToast);
+  const currentUserPlan = String(useStore((state) => state.user?.plan) || 'free').toLowerCase();
+  const isAlreadyPaid = currentUserPlan === 'pro' || currentUserPlan === 'team' || currentUserPlan === 'enterprise';
   const [geoInfo, setGeoInfo] = useState<GeoLocationInfo>(() => geoService.detectSync());
   const [selectedProvider, setSelectedProvider] = useState<'stripe' | 'paystack'>(
     () => geoService.detectSync().recommendedProvider
   );
   const [isLoading, setIsLoading] = useState(false);
+  const [isTopUpLoading, setIsTopUpLoading] = useState(false);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
   const dialogRef = useRef<HTMLDivElement>(null);
   const hasTrackedViewRef = useRef(false);
@@ -80,6 +83,36 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         code: getErrorDetails(err).code,
       });
       addToast?.(err.message || 'Failed to initialize checkout. Please try again.', 'error');
+      setIsLoading(false);
+    }
+  };
+
+  const handleCreditPackCheckout = async () => {
+    analyticsService.trackFunnelStep('upgrade_clicked', { provider: selectedProvider, billingCycle: 'credit_pack' });
+    setIsTopUpLoading(true);
+    try {
+      if (selectedProvider === 'paystack') {
+        addToast?.('Redirecting to Paystack for 1,000 Credit Pack...', 'info');
+        const checkoutUrl = await billingService.createPaystackCheckout(undefined, 'credit_pack');
+        billingService.redirectToCheckout(checkoutUrl);
+      } else {
+        addToast?.('Redirecting to Stripe for 1,000 Credit Pack...', 'info');
+        const checkoutUrl = await billingService.createStripeCheckout('price_credit_pack_1000');
+        billingService.redirectToCheckout(checkoutUrl);
+      }
+    } catch (err: any) {
+      addToast?.(err.message || 'Failed to initialize credit pack checkout.', 'error');
+      setIsTopUpLoading(false);
+    }
+  };
+
+  const handleManageBilling = async () => {
+    setIsLoading(true);
+    try {
+      const url = await billingService.createStripePortalSession();
+      window.location.href = url;
+    } catch (err: any) {
+      addToast?.(err?.message || 'Unable to open billing portal right now.', 'error');
       setIsLoading(false);
     }
   };
@@ -154,7 +187,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                     billingCycle === 'annual' ? 'bg-black/15 text-[#0A0A0C]' : 'bg-white/10 text-zinc-200'
                   }`}
                 >
-                  -20%
+                  {isNgn ? '2 mo free' : '-20%'}
                 </span>
               </button>
             </div>
@@ -231,7 +264,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
               disabled
               className="w-full py-2.5 bg-white/[0.04] text-zinc-500 rounded-xl font-medium text-xs cursor-default border border-white/[0.06]"
             >
-              Current Plan
+              {isAlreadyPaid ? 'Included in your plan' : 'Current Plan'}
             </button>
           </div>
 
@@ -269,25 +302,49 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
             </div>
 
             <div>
+              {isAlreadyPaid ? (
+                <button
+                  type="button"
+                  onClick={handleManageBilling}
+                  disabled={isLoading}
+                  className="w-full py-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#0A0A0C] rounded-xl font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-50"
+                >
+                  <span>{isLoading ? 'Opening Billing Portal...' : 'Current Plan — Manage Billing'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleCheckout}
+                  disabled={isLoading}
+                  className="w-full py-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#0A0A0C] rounded-xl font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
+                >
+                  {isLoading ? (
+                    <>
+                      <Icons.RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Connecting to {selectedProvider === 'paystack' ? 'Paystack' : 'Stripe'}...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        Upgrade to {PLANS.pro.name} with {selectedProvider === 'paystack' ? 'Paystack' : 'Stripe'}
+                      </span>
+                      <Icons.ArrowRight className="w-3.5 h-3.5" />
+                    </>
+                  )}
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={handleCheckout}
-                disabled={isLoading}
-                className="w-full py-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#0A0A0C] rounded-xl font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]"
+                onClick={handleCreditPackCheckout}
+                disabled={isTopUpLoading}
+                className="w-full mt-2 py-2 bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 rounded-xl font-medium text-xs transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
               >
-                {isLoading ? (
-                  <>
-                    <Icons.RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Connecting to {selectedProvider === 'paystack' ? 'Paystack' : 'Stripe'}...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>
-                      Upgrade to {PLANS.pro.name} with {selectedProvider === 'paystack' ? 'Paystack' : 'Stripe'}
-                    </span>
-                    <Icons.ArrowRight className="w-3.5 h-3.5" />
-                  </>
-                )}
+                <span>
+                  {isTopUpLoading
+                    ? 'Connecting...'
+                    : `Need extra credits only? Top up +1,000 Credits (${isNgn ? 'NGN 15,000' : '$10'} one-time)`}
+                </span>
               </button>
 
               <div className="mt-2.5 flex items-center justify-between text-[11px] text-zinc-500">

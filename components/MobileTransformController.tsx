@@ -23,6 +23,8 @@ export const MobileTransformController: React.FC = () => {
     }))
   );
 
+  const [nudgeStep, setNudgeStep] = React.useState<1 | 10>(1);
+
   const selectedLayer = React.useMemo(() => {
     if (selectedLayerIds.length !== 1) {
       return null;
@@ -37,7 +39,7 @@ export const MobileTransformController: React.FC = () => {
 
   const handleNudge = (dx: number, dy: number) => {
     haptics.light();
-    nudgeLayer(selectedLayer.id, dx, dy);
+    nudgeLayer(selectedLayer.id, dx * nudgeStep, dy * nudgeStep);
   };
 
   return (
@@ -120,16 +122,24 @@ export const MobileTransformController: React.FC = () => {
             </div>
             <div className="flex flex-col gap-1 ml-2">
               <button
-                aria-label="Nudge by 10 pixels"
-                onClick={() => handleNudge(0, -10)}
-                className="min-w-[44px] h-11 px-2 text-[8px] font-black bg-white/5 rounded text-gray-400 uppercase"
+                type="button"
+                aria-label="Set nudge step to 10 pixels"
+                aria-pressed={nudgeStep === 10}
+                onClick={() => setNudgeStep(10)}
+                className={`min-w-[44px] h-11 px-2 text-[9px] font-black rounded uppercase transition-colors ${
+                  nudgeStep === 10 ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'bg-white/5 text-gray-400'
+                }`}
               >
                 x10
               </button>
               <button
-                aria-label="Nudge by 1 pixel"
-                onClick={() => handleNudge(0, 1)}
-                className="min-w-[44px] h-11 px-2 text-[8px] font-black bg-white/5 rounded text-gray-400 uppercase"
+                type="button"
+                aria-label="Set nudge step to 1 pixel"
+                aria-pressed={nudgeStep === 1}
+                onClick={() => setNudgeStep(1)}
+                className={`min-w-[44px] h-11 px-2 text-[9px] font-black rounded uppercase transition-colors ${
+                  nudgeStep === 1 ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'bg-white/5 text-gray-400'
+                }`}
               >
                 x1
               </button>

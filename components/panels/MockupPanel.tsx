@@ -937,10 +937,13 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
       }
 
       const activeMockupConfig = getMockupById(activeMockupId);
-      let result: string | null = null;
+      // Render 2400px Ultra-HD Studio Master via our Tier 1 physical compositor (mockup.worker.ts)
+      // so perspective warp, cylindrical curvature, luminance displacement, and puff/foil shading are preserved.
+      const hdBgUrl = toHighResMockupUrl(currentMockup.bg, 2400);
+      let result: string | null = await generateComposite(hdBgUrl);
 
-      if (activeMockupConfig && activeMockupConfig.perspectiveCorners) {
-        log.info('[MockupPanel] Running local affine warp to corners:', activeMockupConfig.perspectiveCorners);
+      if (!result && activeMockupConfig && activeMockupConfig.perspectiveCorners) {
+        log.info('[MockupPanel] Falling back to local native mockup render');
         result = await generateNativeMockup(
           activeMockupConfig.previewUrl || activeMockupConfig.bg,
           designUrl,
@@ -949,10 +952,6 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
           1200,
           'multiply'
         );
-      } else {
-        // Render 2400px Ultra-HD Studio Master via our Tier 1 physical compositor
-        const hdBgUrl = toHighResMockupUrl(currentMockup.bg, 2400);
-        result = await generateComposite(hdBgUrl);
       }
 
       if (result) {

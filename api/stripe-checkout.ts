@@ -165,11 +165,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(503).json({ error: 'Payment provider not configured' });
     }
 
-    const { userId: requestedUserId, priceId } = req.body;
+    const { priceId, userId: requestedUserId, action } = req.body || {};
     const userId = authUser.id;
     if (requestedUserId && requestedUserId !== userId) {
       return res.status(403).json({ error: 'Cannot create checkout for another user' });
     }
+
+    const frontendUrl = (
+      process.env.VITE_FRONTEND_URL ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://www.kreathief.com')
+    ).replace(/\/$/, '');
+
+    // Self-serve Stripe Customer Billing Portal (multiplexed to stay under Vercel function limit)
+    if (action === 'portal') {
+      const { data: subRow } = await supabase
+        .from('user_subscriptions')
+        .select('stripe_customer_id')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (!subRow?.stripe_customer_id) {
+        return res.status(404).json({ error: 'No active Stripe billing profile found for this account.' });
+      }
+
+      const portalSession = await stripe.billingPortal.sessions.create({
+        customer: subRow.stripe_customer_id,
+        return_url: `${frontendUrl}/editor`,
+      });
+      return res.status(200).json({ url: portalSession.url });
+    }
+
     if (!userId || !priceId || typeof priceId !== 'string') {
       return res.status(400).json({ error: 'Missing priceId' });
     }
@@ -212,11 +237,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
-    const frontendUrl = (
-      process.env.VITE_FRONTEND_URL ||
-      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://kreathief.com')
-    ).replace(/\/$/, '');
-
     // 4. Create the Stripe Checkout Session
     const sessionParams: Stripe.Checkout.SessionCreateParams = {
       customer: customerId,
@@ -228,7 +248,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         },
       ],
       mode: resolved.mode,
-      success_url: `${frontendUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
+      success_url: `${frontendUrl}/success?session_id={CHECKOUT_SESSION_ID}&tier=${resolved.type}`,
       cancel_url: `${frontendUrl}/pricing`,
       metadata: {
         userId: userId,

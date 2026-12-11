@@ -149,6 +149,64 @@ async function provisionFreeSubscriptionRow(
   return { allowed: !isProd, remaining: isProd ? 0 : initialRemaining, plan: 'free' };
 }
 
+async function maybeRolloverMonthlyFreeCredits(
+  supabaseUrl: string,
+  serviceKey: string,
+  userId: string,
+  cost: number,
+  signal: AbortSignal
+): Promise<CreditCheckResult | null> {
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=plan_id,ai_credits_balance,updated_at&limit=1`,
+      {
+        method: 'GET',
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          Accept: 'application/json',
+        },
+        signal,
+      }
+    );
+    if (!res.ok) {
+      return null;
+    }
+    const rows = await res.json();
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row || String(row.plan_id || 'free').toLowerCase() !== 'free' || !row.updated_at) {
+      return null;
+    }
+    const lastUpdated = new Date(row.updated_at);
+    const now = new Date();
+    const isPriorMonth =
+      !isNaN(lastUpdated.getTime()) &&
+      (lastUpdated.getUTCFullYear() < now.getUTCFullYear() ||
+        (lastUpdated.getUTCFullYear() === now.getUTCFullYear() && lastUpdated.getUTCMonth() < now.getUTCMonth()));
+    if (!isPriorMonth || FREE_STARTER_CREDITS < cost) {
+      return null;
+    }
+    const nextBalance = Math.max(0, FREE_STARTER_CREDITS - cost);
+    const patchRes = await fetch(`${supabaseUrl}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(userId)}`, {
+      method: 'PATCH',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({ ai_credits_balance: nextBalance, updated_at: now.toISOString() }),
+      signal,
+    });
+    if (!patchRes.ok) {
+      return null;
+    }
+    return { allowed: true, remaining: nextBalance, plan: 'free' };
+  } catch {
+    return null;
+  }
+}
+
 export async function checkAndDeductCredits(userId: string | undefined, cost: number = 1): Promise<CreditCheckResult> {
   const isProd = process.env.VERCEL_ENV === 'production';
 
@@ -202,6 +260,19 @@ export async function checkAndDeductCredits(userId: string | undefined, cost: nu
           );
           clearTimeout(timer);
           return provisioned;
+        }
+        if (!first.allowed) {
+          const rolledOver = await maybeRolloverMonthlyFreeCredits(
+            supabaseUrl,
+            serviceKey,
+            userId,
+            cost,
+            controller.signal
+          );
+          if (rolledOver) {
+            clearTimeout(timer);
+            return rolledOver;
+          }
         }
         clearTimeout(timer);
         return {

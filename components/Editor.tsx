@@ -303,6 +303,9 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         store.setShowAIOverlay(true, 'assistant');
       } else if (toolTabMap[tool]) {
         store.setActiveTab(toolTabMap[tool]);
+        if (typeof window !== 'undefined' && window.innerWidth < 768) {
+          setIsBottomSheetOpen(true);
+        }
         if (tool === 'pen') {
           store.setPenMode(true);
         }

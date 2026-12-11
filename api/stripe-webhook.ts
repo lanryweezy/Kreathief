@@ -519,6 +519,64 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         break;
       }
+      case 'customer.subscription.updated': {
+        const sub = event.data.object as Stripe.Subscription;
+        const stripeCustomerId = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id;
+        if (stripeCustomerId) {
+          const rawStatus = sub.status || 'active';
+          const mappedStatus =
+            rawStatus === 'canceled' || rawStatus === 'unpaid' || rawStatus === 'incomplete_expired'
+              ? 'canceled'
+              : rawStatus === 'past_due'
+                ? 'past_due'
+                : 'active';
+          const targetPlanFromMeta = (sub.metadata?.targetPlan || '').toLowerCase();
+          const periodEndUnix = (sub as any).current_period_end;
+          const periodEndIso =
+            typeof periodEndUnix === 'number' && periodEndUnix > 0
+              ? new Date(periodEndUnix * 1000).toISOString()
+              : undefined;
+          const updatePatch: Record<string, unknown> = {
+            status: mappedStatus,
+            cancel_at_period_end: Boolean(sub.cancel_at_period_end),
+            ...(periodEndIso ? { current_period_end: periodEndIso } : {}),
+          };
+          if (mappedStatus === 'canceled') {
+            updatePatch.plan_id = 'free';
+            updatePatch.plan = 'free';
+          } else if (targetPlanFromMeta === 'pro' || targetPlanFromMeta === 'team') {
+            updatePatch.plan_id = targetPlanFromMeta;
+            updatePatch.plan = targetPlanFromMeta;
+          }
+          const { error: updateErr } = await supabase
+            .from('user_subscriptions')
+            .update(updatePatch)
+            .eq('stripe_customer_id', stripeCustomerId);
+          if (updateErr) {
+            console.error('Stripe customer.subscription.updated DB sync failed:', updateErr);
+          }
+          if (mappedStatus === 'canceled') {
+            await syncProfilePlan(supabase, { stripeCustomerId }, 'free');
+          } else if (targetPlanFromMeta === 'pro' || targetPlanFromMeta === 'team') {
+            await syncProfilePlan(supabase, { stripeCustomerId }, targetPlanFromMeta);
+          }
+          await recordWebhookAudit(supabase, {
+            provider: 'stripe',
+            eventId: event.id,
+            eventType: event.type,
+            referenceId: sub.id,
+            status: updateErr ? 'failed' : 'received',
+            errorMessage: updateErr?.message || null,
+            payload: {
+              stripeCustomerId,
+              subscriptionId: sub.id,
+              status: mappedStatus,
+              cancelAtPeriodEnd: Boolean(sub.cancel_at_period_end),
+            },
+          });
+        }
+        break;
+      }
       default:
         console.log(`Unhandled event type ${event.type}`);
     }

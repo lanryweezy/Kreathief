@@ -133,8 +133,8 @@ export const ProfileModal: React.FC = () => {
   const activePlanKey = normalizedPlan === 'pro' ? 'pro' : normalizedPlan === 'team' ? 'team' : 'free';
   const activePlanConfig = PLANS[activePlanKey];
   const maxCredits = activePlanConfig.monthlyCredits;
-  const currentCredits = Math.min(credits, maxCredits);
-  const creditPercent = Math.min(100, Math.round((currentCredits / maxCredits) * 100));
+  const currentCredits = Math.max(0, credits);
+  const creditPercent = Math.min(100, Math.round((currentCredits / Math.max(1, maxCredits)) * 100));
   const usedStorageBytes = Math.max(projectBytes, browserStorageBytes);
   const quotaBytes = activePlanConfig.storageGb * 1024 * 1024 * 1024;
   const storagePercent = quotaBytes > 0 ? Math.min(100, Math.round((usedStorageBytes / quotaBytes) * 100)) : 0;
@@ -565,15 +565,33 @@ export const ProfileModal: React.FC = () => {
                       vector design tools, AI assistants, and cloud project storage.
                     </p>
                   </div>
-                  <button
-                    onClick={() => {
-                      setShowProfileModal(false);
-                      setShowPricingModal?.(true);
-                    }}
-                    className="px-5 py-3 rounded-xl bg-gradient-to-r from-brand-600 to-purple-600 hover:from-brand-500 hover:to-purple-500 text-white text-xs font-bold tracking-wide shadow-lg shadow-brand-600/30 transition-all shrink-0"
-                  >
-                    Upgrade Plan
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {activePlanKey !== 'free' && (
+                      <button
+                        onClick={async () => {
+                          try {
+                            const { billingService } = await import('../../services/billingService');
+                            const url = await billingService.createStripePortalSession();
+                            window.location.href = url;
+                          } catch (err: any) {
+                            addToast(err?.message || 'Unable to open billing portal right now.', 'error');
+                          }
+                        }}
+                        className="px-4 py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white text-xs font-semibold tracking-wide transition-all"
+                      >
+                        Manage Billing
+                      </button>
+                    )}
+                    <button
+                      onClick={() => {
+                        setShowProfileModal(false);
+                        setShowPricingModal?.(true);
+                      }}
+                      className="px-5 py-3 rounded-xl bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-xs font-bold tracking-wide transition-all"
+                    >
+                      {activePlanKey === 'free' ? 'Upgrade Plan' : 'Change Plan / Top Up'}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-4">

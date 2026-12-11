@@ -54,6 +54,7 @@ export const StickerFilter = ({ layerId, effect }: { layerId: string; effect: an
         <feDropShadow dx="0" dy="0" stdDeviation={effect.shadowBlur} floodColor={effect.shadowColor} result="shadow" />
         <feMerge>
           <feMergeNode in="shadow" />
+          <feMergeNode in="outline" />
           <feMergeNode in="SourceGraphic" />
         </feMerge>
       </filter>

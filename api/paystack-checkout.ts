@@ -59,9 +59,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // Authoritative server-side price & tier lookup (prevents client-side amount tampering)
     const tier = resolvePaystackTier(planTier, amount);
+    const planCodeByTier: Record<string, string | undefined> = {
+      pro_monthly: process.env.PAYSTACK_PRO_MONTHLY_PLAN_CODE,
+      pro_annual: process.env.PAYSTACK_PRO_ANNUAL_PLAN_CODE,
+      team_monthly: process.env.PAYSTACK_TEAM_MONTHLY_PLAN_CODE,
+    };
+    const recurringPlanCode = planCodeByTier[tier.id]?.trim();
     const frontendUrl = (
       process.env.VITE_FRONTEND_URL ||
-      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://kreathief.com')
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://www.kreathief.com')
     ).replace(/\/$/, '');
 
     // Initialize Paystack Transaction (bounded timeout; non-idempotent POST so no auto-retry)
@@ -76,6 +82,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       body: JSON.stringify({
         email,
         amount: tier.amountKobo,
+        ...(recurringPlanCode ? { plan: recurringPlanCode } : {}),
         callback_url: `${frontendUrl}/success?provider=paystack&tier=${tier.id}`,
         metadata: {
           userId: userId,

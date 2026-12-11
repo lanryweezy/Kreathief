@@ -947,26 +947,10 @@ class StorageService {
 
   /**
    * Save a project to Supabase (if online) with IndexedDB fallback.
-   * Enforces free-tier limit of 10 projects for new projects.
+   * All plans (Starter, Studio Pro, Team) support unlimited canvas projects.
    */
   async saveProject(project: Project): Promise<void> {
     const userId = await this.getUserId();
-    const userPlan = await this.getUserPlan();
-    const isPaidPlan = userPlan === 'pro' || userPlan === 'team' || userPlan === 'enterprise';
-
-    // Enforce storage quotas ONLY for the free plan (paid Pro/Team/Enterprise plans have unlimited projects)
-    const MAX_FREE_PROJECTS = 10;
-    const existingProjects = await this.getAllProjects();
-    const isNewProject = !existingProjects.some((p) => p.id === project.id);
-
-    const isDev =
-      import.meta.env.DEV && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-
-    if (!isPaidPlan && isNewProject && existingProjects.length >= MAX_FREE_PROJECTS && !isDev) {
-      const errorMsg = `Storage quota exceeded. You are limited to ${MAX_FREE_PROJECTS} projects on the free plan.`;
-      logger.error('Quota exceeded', { error: errorMsg });
-      throw new Error(errorMsg);
-    }
 
     const isTest = typeof process !== 'undefined' && (process.env?.NODE_ENV === 'test' || Boolean(process.env?.VITEST));
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
