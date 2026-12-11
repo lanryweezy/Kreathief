@@ -26,6 +26,7 @@
     "verify:env": "node scripts/verify-env.mjs",
     "verify:launch": "node scripts/verify-launch.mjs",
     "capture:competitors": "node scripts/capture-recraft.mjs",
+    "marketing:videos": "node scripts/marketing/render-feature-videos.mjs",
     "prepare": "husky || true"
   },
   "dependencies": {
