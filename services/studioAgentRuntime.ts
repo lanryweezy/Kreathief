@@ -37,6 +37,7 @@ import { log } from '../utils/log';
 import { buildDesignIntentGraph } from './designIntentGraph';
 import { extractProtectedRoles } from './semanticTransformation';
 import { getSelectedAiModel } from './aiModelRegistry';
+import { getStyleById } from './designStyleDatabase';
 import { renderLayersToDataUrl } from '../utils/designSnapshot';
 import type { AgentToolStep, Artboard, BrandKit, Layer, SpatialPin } from '../types';
 import type { CopilotStreamCallbacks, CopilotTurnResult } from './copilot/copilotTypes';
@@ -254,6 +255,16 @@ function buildRuntimeSystemPrompt(
   });
   const brandBlock = activeKit ? `\n${formatBrandKitPromptDigest(activeKit)}\n` : '';
 
+  const activeStyleId = (state as any).selectedStyleId as string | null | undefined;
+  const activeStyle = activeStyleId ? getStyleById(activeStyleId) : undefined;
+  const styleBlock = activeStyle
+    ? `\nACTIVE 2027 ART DIRECTION STYLE LOCK ("${activeStyle.name}"):
+- Tagline: ${activeStyle.tagline}
+- Palette: bg=${activeStyle.palette.background}, surface=${activeStyle.palette.surface}, primary=${activeStyle.palette.primary}, accent=${activeStyle.palette.accent}, text=${activeStyle.palette.text}
+- Typography: Headline="${activeStyle.typography.headlineFont}" (${activeStyle.typography.headlineWeight}, transform=${activeStyle.typography.textTransform}), Body="${activeStyle.typography.bodyFont}", Accent="${activeStyle.typography.accentFont}"
+${activeStyle.artDirection?.recipe?.length ? `- Visual Recipe: ${activeStyle.artDirection.recipe.join(' | ')}\n` : ''}${activeStyle.artDirection?.imagePrompt ? `- Image Prompt DNA: ${activeStyle.artDirection.imagePrompt}\n` : ''}- Honor this style's palette, typography, and visual craft unless the user explicitly overrides it.\n`
+    : '';
+
   const lockedProduct = (state as any).lockedProductReference;
   const productBlock = lockedProduct
     ? `\nLOCKED PRODUCT REFERENCE: "${lockedProduct.name}" — NEVER stretch, alter packaging labels, or substitute this product.\n`
@@ -282,7 +293,7 @@ ${phase3Directive}\n`;
   return `You are Kreathief Creative Director — an autonomous, world-class graphic design agent operating directly on a live multi-layer vector and raster studio canvas.
 
 ${artboardLines.join('\n')}
-${mentionsBlock}${lassoBlock}${pinBlock}${briefBlock}${brandBlock}${productBlock}${preFlightReasoningBlock}
+${mentionsBlock}${lassoBlock}${pinBlock}${briefBlock}${brandBlock}${styleBlock}${productBlock}${preFlightReasoningBlock}
 
 OPERATING STANDARDS:
 1. THINK BEFORE MUTATING (DO NOT RUSH): Before calling any mutating tool, silently determine the focal point, reading order (${goalProfile.readingOrder}), negative space ratio (${goalProfile.negativeSpaceTarget}), and exact target layer IDs so every move is deliberate.

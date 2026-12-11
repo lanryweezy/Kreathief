@@ -516,4 +516,22 @@ describe('StudioToolRegistry & ReAct StudioAgentRuntime', () => {
     expect(result.quickReplies?.length).toBeGreaterThanOrEqual(2);
     expect(result.quickReplies?.some((q) => /Resize|Animate|Campaign/i.test(q.label))).toBe(true);
   });
+
+  it('injects active 2027 Art Direction Style DNA into Copilot system prompt when selectedStyleId is set', async () => {
+    const { getAllStyles } = await import('../../services/designStyleDatabase');
+    const style = getAllStyles()[0];
+    useStore.setState({ selectedStyleId: style.id } as any);
+
+    let capturedSystemPrompt = '';
+    vi.spyOn(geminiService, 'callOpenRouterWithTools').mockImplementationOnce(async (opts) => {
+      capturedSystemPrompt = String(opts.messages[0]?.content || '');
+      return { content: 'Reviewed with your selected style.', tool_calls: [] };
+    });
+
+    await runStudioAgentTurn('Review the typography against my selected style');
+    expect(capturedSystemPrompt).toContain(`ACTIVE 2027 ART DIRECTION STYLE LOCK ("${style.name}")`);
+    expect(capturedSystemPrompt).toContain(style.typography.headlineFont);
+    expect(capturedSystemPrompt).toContain(style.palette.accent);
+    useStore.setState({ selectedStyleId: null } as any);
+  });
 });

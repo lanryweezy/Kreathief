@@ -119,7 +119,9 @@ export interface UnifiedAISlice extends AgentSlice, AIAssistantSlice {
   lastReverseEngineeredAST: KreathiefSceneGraphAST | null;
   lastReverseEngineeredPromptSpec: ReverseEngineeringPromptSpec | null;
   lockedProductReference: LockedProductReference | null;
+  selectedStyleId: string | null;
 
+  setSelectedStyleId: (styleId: string | null) => void;
   submitUnifiedPrompt: (prompt: string, options?: SubmitUnifiedPromptOptions) => Promise<LastRoutingDecision | null>;
   updateCreativeBriefMemory: (patch: Partial<CreativeBriefMemory>) => void;
   setRemixFacetControls: (patch: Partial<RemixFacetControls>) => void;
@@ -415,6 +417,9 @@ export function createUnifiedAISlice(
     lastReverseEngineeredAST: null,
     lastReverseEngineeredPromptSpec: null,
     lockedProductReference: null,
+    selectedStyleId: null,
+
+    setSelectedStyleId: (styleId: string | null) => set({ selectedStyleId: styleId }),
 
     pushA2UISurface: (surface: A2UISurface, chatSummary?: string) => {
       upsertActiveSurface(surface, surface.kind === 'art_direction' ? 'art_direction' : undefined);
@@ -1873,7 +1878,25 @@ export function createUnifiedAISlice(
         latencyMs: intentResult.latencyMs,
       });
 
-      const finalPrompt = options?.selectedStyleId ? `${trimmed} style: ${options.selectedStyleId} movement` : trimmed;
+      if (options && 'selectedStyleId' in options) {
+        const nextStyleId = options.selectedStyleId ?? null;
+        if (nextStyleId !== get().selectedStyleId) {
+          set({ selectedStyleId: nextStyleId });
+        }
+      }
+      const activeStyleId = get().selectedStyleId;
+      let finalPrompt = trimmed;
+      if (activeStyleId) {
+        try {
+          const { getStyleById } = await import('../../services/designStyleDatabase');
+          const styleEntry = getStyleById(activeStyleId);
+          finalPrompt = styleEntry
+            ? `${trimmed} [Style: ${styleEntry.name} — palette ${styleEntry.palette.background}/${styleEntry.palette.primary}/${styleEntry.palette.accent}, fonts ${styleEntry.typography.headlineFont} + ${styleEntry.typography.bodyFont}]`
+            : `${trimmed} style: ${activeStyleId} movement`;
+        } catch {
+          finalPrompt = `${trimmed} style: ${activeStyleId} movement`;
+        }
+      }
 
       // 3. Deterministic pipeline dispatch
       switch (route) {

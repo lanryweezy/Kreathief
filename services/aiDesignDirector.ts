@@ -3,6 +3,7 @@ import { multiJudgeEval } from './vectorQuality/metrics';
 import { Layer, LayerBase, Gradient, CornerRadius, AutoLayoutSettings, AspectRatio } from '../types';
 import { planSemanticDesign } from './aiSemanticPlanner';
 import { callBackendGeminiAPI } from './geminiService';
+import { getSelectedAiModel } from './aiModelRegistry';
 import { log } from '../utils/log';
 import { safeParseJSON } from '../utils/errorHandling';
 import { v4 as uuidv4 } from 'uuid';
@@ -388,7 +389,7 @@ Return ONLY valid JSON, no markdown, no explanation:
 }`;
 
     const response = await callBackendGeminiAPI({
-      modelName: 'anthropic/claude-sonnet-5.5',
+      modelName: getSelectedAiModel() || 'anthropic/claude-sonnet-5.5',
       systemInstruction,
       contents: [
         {
@@ -680,7 +681,7 @@ ${PARAMETRIC_LAYOUT_GRAMMAR_PROMPT}`;
 
   try {
     const response = await callBackendGeminiAPI({
-      modelName: 'anthropic/claude-sonnet-5.5',
+      modelName: getSelectedAiModel() || 'anthropic/claude-sonnet-5.5',
       systemInstruction,
       contents: [{ role: 'user', parts: [{ text: userMessage }] }],
       generationConfig: {
