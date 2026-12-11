@@ -266,7 +266,7 @@ export const Footer: React.FC = () => {
 
         {/* Bottom Metadata & Copyright */}
         <div className="pt-8 border-t border-white/5 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-gray-400">
-          <div>© {new Date().getFullYear()} Kreathief Inc. All rights reserved.</div>
+          <div>© {new Date().getFullYear()} Street Heart Technologies (Kreathief). All rights reserved.</div>
           <div className="flex items-center gap-6">
             <Link to="/privacy" className="hover:text-white transition-colors">
               Privacy

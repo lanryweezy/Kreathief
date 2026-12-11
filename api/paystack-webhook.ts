@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import getRawBody from 'raw-body';
 import { PAYSTACK_TIERS, resolvePaystackTier } from './_paystackTiers.js';
 import { recordWebhookAudit } from './_webhookAudit.js';
+import { sendTransactionalBillingEmail } from './_notifications.js';
 
 export const config = {
   api: { bodyParser: false },
@@ -214,6 +215,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             if (tier.targetPlan) {
               await syncProfilePlan(supabase, { userId }, tier.targetPlan);
             }
+            await sendTransactionalBillingEmail({
+              to: data?.customer?.email,
+              subject: `Kreathief Receipt: ${tier.label}`,
+              headline: `Thank you for upgrading to ${tier.label}`,
+              body: `We have added ${tier.credits.toLocaleString()} AI credits to your Kreathief studio account (reference: ${referenceId}). You can manage your plan anytime from Profile > Manage Billing.`,
+              ctaLabel: 'Open Kreathief Studio',
+              ctaUrl: 'https://www.kreathief.com/editor',
+            });
             console.log(`Added ${tier.credits} credits (${tier.id}) to user ${userId} via Paystack`);
           } else {
             console.log(`Skipping duplicate Paystack charge ${referenceId} for user ${userId}`);
@@ -236,6 +245,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         'invoice.payment_failed',
         false
       );
+      await sendTransactionalBillingEmail({
+        to: event.data?.customer?.email,
+        subject: 'Action required: Your Kreathief payment failed',
+        headline: 'We could not process your latest renewal',
+        body: 'Your Kreathief subscription renewal failed. Please update your payment method in Profile > Manage Billing to keep your Studio Pro credits active.',
+        ctaLabel: 'Update Payment Method',
+        ctaUrl: 'https://www.kreathief.com/editor',
+      });
     }
 
     return res.status(200).json({ received: true });

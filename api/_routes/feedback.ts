@@ -140,7 +140,7 @@ export default async function handler(req: Request): Promise<Response> {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: process.env.RESEND_FROM_EMAIL || 'Kreathief Feedback <notifications@kreathief.app>',
+          from: process.env.RESEND_FROM_EMAIL || 'Kreathief <notifications@kreathief.com>',
           to: [notifyTo],
           subject: `[Kreathief ${type.toUpperCase()}] User feedback (${route})`,
           text: `ID: ${feedbackId}\nCategory: ${type}\nRoute: ${route}\nUser: ${verifiedUserId || 'guest'} (${userEmail || 'no email'})\n\n${message}`,

@@ -9,9 +9,9 @@
   },
   "api": {
     "type": "openapi",
-    "url": "https://kreathief.com/ai-catalog.json"
+    "url": "https://www.kreathief.com/ai-catalog.json"
   },
-  "logo_url": "https://kreathief.com/logo.svg",
-  "contact_email": "hello@kreathief.com",
-  "legal_info_url": "https://kreathief.com/terms"
+  "logo_url": "https://www.kreathief.com/logo.svg",
+  "contact_email": "support@kreathief.com",
+  "legal_info_url": "https://www.kreathief.com/terms"
 }

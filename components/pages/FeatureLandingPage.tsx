@@ -326,7 +326,7 @@ export const FeatureLandingPage: React.FC = () => {
 
       {/* Global Minimal Footer */}
       <footer className="border-t border-white/10 py-10 px-6 sm:px-12 bg-surface-dark-2 text-xs text-gray-500 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div>© {new Date().getFullYear()} Kreathief AI Inc. All rights reserved.</div>
+        <div>© {new Date().getFullYear()} Street Heart Technologies (Kreathief). All rights reserved.</div>
         <div className="flex items-center gap-6">
           <Link to="/" className="hover:text-gray-300">
             Home

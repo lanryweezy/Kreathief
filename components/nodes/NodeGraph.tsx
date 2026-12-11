@@ -572,68 +572,22 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                     </div>
                   </div>
                   <div className="bg-surface-dark-3/40 border border-white/5 rounded-xl p-3">
-                    <p className="text-[8px] text-zinc-500 font-black uppercase tracking-widest mb-1">
-                      Execution Duration
-                    </p>
+                    <p className="text-[8px] text-zinc-500 font-black uppercase tracking-widest mb-1">Output Status</p>
                     <span className="text-xs font-bold text-brand-400 font-mono">
-                      {inspectedOutputs ? '1.42s' : '0.00s'}
+                      {inspectedOutputs ? 'Ready' : 'Idle'}
                     </span>
                   </div>
                 </div>
 
-                {/* Overlapping RGB Histogram */}
-                {inspectedOutputs && inspectedImage?.src && (
-                  <div className="space-y-2">
-                    <p className="text-[10px] text-zinc-400 font-black uppercase tracking-widest">
-                      Live Channel Histogram
-                    </p>
-                    <div className="h-28 bg-surface-dark-3/50 border border-white/5 rounded-xl p-3 flex items-end gap-[2px] relative overflow-hidden">
-                      {Array.from({ length: 32 }).map((_, idx) => {
-                        const redVal = Math.sin(idx * 0.2) * 40 + 50;
-                        const greenVal = Math.cos(idx * 0.15) * 35 + 45;
-                        const blueVal = Math.sin(idx * 0.3) * 55 + 30;
-                        return (
-                          <div key={idx} className="flex-1 flex flex-col justify-end h-full">
-                            <div className="w-full bg-red-500/20 rounded-t-sm" style={{ height: `${redVal}%` }} />
-                            <div
-                              className="w-full bg-green-500/20 -mt-2 rounded-t-sm"
-                              style={{ height: `${greenVal}%` }}
-                            />
-                            <div
-                              className="w-full bg-blue-500/20 -mt-2 rounded-t-sm"
-                              style={{ height: `${blueVal}%` }}
-                            />
-                          </div>
-                        );
-                      })}
-                      <div className="absolute inset-x-0 bottom-0 h-[1px] bg-white/10" />
-                    </div>
-                  </div>
-                )}
-
-                {/* Prompt Weights breakdown */}
+                {/* Real Prompt Token Preview */}
                 {inspectedNode.settings.prompt && (
                   <div className="space-y-2">
                     <p className="text-[10px] text-zinc-400 font-black uppercase tracking-widest">
-                      Prompt Weights Attention (CFG)
+                      Active Prompt ({String(inspectedNode.settings.prompt).trim().split(/\s+/).filter(Boolean).length}{' '}
+                      words)
                     </p>
-                    <div className="bg-surface-dark-3/30 border border-white/5 rounded-xl p-3 flex flex-wrap gap-1.5">
-                      {inspectedNode.settings.prompt.split(' ').map((word: string, idx: number) => {
-                        const cleanWord = word.replace(/[^\w]/g, '');
-                        if (!cleanWord) {
-                          return null;
-                        }
-                        const weight = (1.0 + Math.sin(idx * 0.4) * 0.5).toFixed(1);
-                        return (
-                          <div
-                            key={idx}
-                            className="px-2 py-0.5 rounded-full bg-surface-dark-1/80 border border-white/5 flex items-center gap-1.5"
-                          >
-                            <span className="text-[9px] text-white/80">{cleanWord}</span>
-                            <span className="text-[8px] font-mono font-bold text-brand-400">{weight}</span>
-                          </div>
-                        );
-                      })}
+                    <div className="bg-surface-dark-3/30 border border-white/5 rounded-xl p-3 text-xs text-zinc-300 leading-relaxed">
+                      {String(inspectedNode.settings.prompt)}
                     </div>
                   </div>
                 )}

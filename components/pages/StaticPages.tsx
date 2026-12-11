@@ -337,15 +337,20 @@ export const APIPage = () => (
 
     <div className="space-y-8 text-gray-400">
       <p>
-        The Kreathief REST API allows enterprise product teams to automate graphic creation at scale. You can
-        dynamically ingest user strings, inject brand tokens, and instantly output customized vector SVGs or WebP assets
-        without ever opening the editor UI.
+        The Kreathief REST API is currently in <strong>Private Developer Preview</strong> for enterprise partners who
+        want programmatic SVG, brand-token, and campaign automation. Request early access via{' '}
+        <a href="mailto:enterprise@streetheart.tech" className="text-white underline">
+          enterprise@streetheart.tech
+        </a>
+        .
       </p>
 
       <div className="bg-surface-dark-1 border border-white/10 rounded-xl overflow-hidden mt-8">
         <div className="bg-white/5 border-b border-white/10 px-6 py-3 flex items-center justify-between">
           <span className="font-mono text-xs text-white uppercase tracking-widest">POST /v1/generations/vector</span>
-          <span className="bg-green-500/20 text-green-400 text-[10px] font-bold px-2 py-1 rounded uppercase">Live</span>
+          <span className="bg-amber-500/20 text-amber-300 text-[10px] font-bold px-2 py-1 rounded uppercase">
+            Developer Preview
+          </span>
         </div>
         <div className="p-6 font-mono text-sm overflow-x-auto text-blue-300">
           <p className="text-purple-400 mb-4"># Generate an SVG graph dynamically via cURL</p>

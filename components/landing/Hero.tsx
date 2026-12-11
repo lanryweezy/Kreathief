@@ -110,7 +110,7 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
   const currentSlide = HERO_SLIDES[activeSlide];
 
   return (
-    <section className="relative pt-64 pb-28 md:pt-80 md:pb-36 overflow-hidden min-h-[120vh] flex flex-col items-center justify-start bg-[#08080d]">
+    <section className="relative pt-32 pb-20 sm:pt-48 md:pt-80 md:pb-36 overflow-hidden min-h-[100vh] md:min-h-[120vh] flex flex-col items-center justify-start bg-[#08080d]">
       {/* Background Rotating Cinematic Imagery */}
       <div className="absolute top-0 inset-x-0 h-[85vh] pointer-events-none overflow-hidden select-none">
         <AnimatePresence mode="wait">

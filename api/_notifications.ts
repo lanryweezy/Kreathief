@@ -191,7 +191,7 @@ export async function dispatchDesignerNotification(opts: {
   const email = (opts.notifyEmail || '').trim();
   const resendKey = typeof process !== 'undefined' ? process.env.RESEND_API_KEY : undefined;
   if (email && BASIC_EMAIL_REGEX.test(email) && resendKey) {
-    const fromAddr = process.env.RESEND_FROM_EMAIL || 'Kreathief Reviews <reviews@kreathief.com>';
+    const fromAddr = process.env.RESEND_FROM_EMAIL || 'Kreathief <notifications@kreathief.com>';
     tasks.push(
       (async () => {
         const controller = new AbortController();
@@ -228,4 +228,53 @@ export async function dispatchDesignerNotification(opts: {
 
   await Promise.all(tasks);
   return { emailSent, webhookSent, errors };
+}
+
+/**
+ * Lightweight transactional email helper (receipts, failed-payment dunning) via Resend.
+ * Fail-open: never throws or blocks webhook responses.
+ */
+export async function sendTransactionalBillingEmail(opts: {
+  to?: string | null;
+  subject: string;
+  headline: string;
+  body: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+}): Promise<boolean> {
+  const to = (opts.to || '').trim();
+  const resendKey = typeof process !== 'undefined' ? process.env.RESEND_API_KEY : undefined;
+  if (!to || !BASIC_EMAIL_REGEX.test(to) || !resendKey) {
+    return false;
+  }
+  const fromAddr = process.env.RESEND_FROM_EMAIL || 'Kreathief <notifications@kreathief.com>';
+  const ctaHtml =
+    opts.ctaLabel && opts.ctaUrl
+      ? `<p style="margin-top:20px;"><a href="${opts.ctaUrl}" style="display:inline-block;padding:10px 18px;background:#111113;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:13px;">${opts.ctaLabel}</a></p>`
+      : '';
+  const html = `<div style="font-family:Inter,system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#111113;"><h2 style="margin:0 0 12px;font-size:18px;">${opts.headline}</h2><p style="margin:0;line-height:1.6;color:#3f3f46;font-size:14px;">${opts.body}</p>${ctaHtml}<p style="margin-top:24px;font-size:12px;color:#71717a;">Street Heart Technologies (Kreathief) — support@kreathief.com</p></div>`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromAddr,
+        to: [to],
+        subject: opts.subject,
+        html,
+        text: `${opts.headline}\n\n${opts.body}${opts.ctaUrl ? `\n\n${opts.ctaUrl}` : ''}`,
+      }),
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }

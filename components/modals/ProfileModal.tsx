@@ -167,6 +167,20 @@ export const ProfileModal: React.FC = () => {
     };
     setUser(updatedUser);
 
+    if (email && email.trim() !== user.email && !isGuest) {
+      try {
+        const { supabase } = await import('../../lib/supabase/client');
+        const { error: emailErr } = await supabase.auth.updateUser({ email: email.trim() });
+        if (emailErr) {
+          addToast(emailErr.message || 'Could not update account email.', 'error');
+        } else {
+          addToast('Confirmation link sent to your new email address.', 'info');
+        }
+      } catch {
+        // Non-fatal if offline
+      }
+    }
+
     savePersistedUserSettings(user.id, {
       name,
       role,
@@ -608,8 +622,20 @@ export const ProfileModal: React.FC = () => {
                         style={{ width: `${creditPercent}%` }}
                       />
                     </div>
-                    <div className="text-[11px] text-white/40 mt-2">
-                      Credits reset automatically on the 1st of every month.
+                    <div className="flex items-center justify-between gap-2 mt-2">
+                      <span className="text-[11px] text-white/40">
+                        Free monthly credits reset on the 1st of every month.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowProfileModal(false);
+                          setShowPricingModal?.(true);
+                        }}
+                        className="text-[11px] font-semibold text-white hover:text-zinc-300 underline underline-offset-2 shrink-0"
+                      >
+                        Top up +1,000 Credits
+                      </button>
                     </div>
                   </div>
 

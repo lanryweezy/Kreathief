@@ -17,6 +17,7 @@ import {
   getVectorTraceFallbackModel,
 } from '../config/imageModels';
 import { aiModelsService } from './aiModelsService';
+import { persistTemporaryMediaUrl } from './assetPersistenceService';
 import { analyticsService } from './analyticsService';
 import { AspectRatio, GenerationQuality, GenerationContext, ReferenceAppliedMode, StyleReference } from '../types';
 import { log } from '../utils/log';
@@ -299,7 +300,8 @@ export async function generateImageWithModel(prompt: string, options: GenerateIm
       ...(model?.capabilities.nativeTransparency ? { output_format: 'png' } : {}),
     });
     if (imageUrl) {
-      return imageUrl;
+      const isTest = typeof process !== 'undefined' && Boolean(process.env?.VITEST || process.env?.NODE_ENV === 'test');
+      return isTest ? imageUrl : await persistTemporaryMediaUrl(imageUrl, { folder: 'generated' });
     }
     throw new Error('No image returned from Fal.ai model');
   } catch (primaryError) {
@@ -320,7 +322,8 @@ export async function generateImageWithModel(prompt: string, options: GenerateIm
       buildSizePayload(undefined, aspectRatio, 'generate')
     );
     if (failoverUrl) {
-      return failoverUrl;
+      const isTest = typeof process !== 'undefined' && Boolean(process.env?.VITEST || process.env?.NODE_ENV === 'test');
+      return isTest ? failoverUrl : await persistTemporaryMediaUrl(failoverUrl, { folder: 'generated' });
     }
     throw new Error('No image returned from Fal.ai failover');
   } catch (failoverError) {

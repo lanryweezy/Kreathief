@@ -211,7 +211,7 @@ const HOME_FAQS = [
   {
     question: 'Is Kreathief really free to use?',
     answer:
-      'Yes. The free plan includes AI generations every month, core vector and typography tools, and standard PNG, JPG and SVG exports with no credit card required.',
+      'Yes. The free Starter plan includes 50 AI credits every month, unlimited canvas projects, core vector and typography tools, and full PNG, JPG, SVG, PSD and CMYK PDF exports with no credit card required.',
   },
   {
     question: 'Can I use Kreathief for commercial projects?',
@@ -221,7 +221,7 @@ const HOME_FAQS = [
   {
     question: 'What export formats do you support?',
     answer:
-      'Kreathief exports SVG, PNG, JPG, WebP and print-ready PDF, including 300 DPI CMYK print PDFs with bleed and crop marks on Pro.',
+      'Kreathief exports transparent PNG, JPG, WebP, SVG, layered PSD and 300 DPI CMYK print-ready PDFs with bleed and crop marks across all plans with zero watermarks.',
   },
 ];
 
