@@ -1,4 +1,5 @@
 import { Gradient } from '../types';
+import { NB3_STUDIO_3D_PROPS } from './nb3Studio2026Packs';
 
 export type Typography3DMaterial =
   | 'foil-gold'
@@ -265,6 +266,7 @@ export const STUDIO_3D_TYPOGRAPHY_PRESETS: Array<{
 ];
 
 export const STUDIO_3D_PROPS: Studio3DProp[] = [
+  ...NB3_STUDIO_3D_PROPS,
   // Real downloaded 3D studio assets
   {
     id: 'prop-club-chrome',

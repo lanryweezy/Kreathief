@@ -395,6 +395,8 @@ export default defineConfig(({ mode }) => {
             }
             if (
               id.includes('/constants/premiumGraphicPacks') ||
+              id.includes('/constants/expandedPackItems') ||
+              id.includes('/constants/nb3Studio2026Packs') ||
               id.includes('/services/textureOverlayEngine') ||
               id.includes('/services/scalableAssetsService')
             ) {

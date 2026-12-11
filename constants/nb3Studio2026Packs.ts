@@ -1,0 +1,400 @@
+import type { PremiumGraphicPack } from './premiumGraphicPacks';
+import type { Studio3DProp } from './studioAssetsLibrary';
+
+/**
+ * 48 studio-grade transparent WebP 2026 design trend assets generated with
+ * Google Nano Banana 3 + Bria RMBG 2.0 lossless-alpha cutouts.
+ */
+export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
+  {
+    id: 'nb3-liquid-glass-2026',
+    title: '2026 Liquid Glass 3D',
+    subtitle: 'Nano Banana 3 dichroic glass, liquid chrome & holographic 3D props',
+    accentColor: '#38bdf8',
+    badge: 'NB3 3D',
+    items: [
+      {
+        id: 'nb3-glass-torus',
+        name: 'Liquid Chrome Torus',
+        svgData: '',
+        src: '/images/studio-2026/nb3-glass-torus.webp',
+        keywords: ['2026', '3d', 'liquid', 'glass', 'chrome', 'torus', 'ring', 'nb3'],
+      },
+      {
+        id: 'nb3-glass-orb',
+        name: 'Frosted Aura Orb',
+        svgData: '',
+        src: '/images/studio-2026/nb3-glass-orb.webp',
+        keywords: ['2026', '3d', 'glass', 'orb', 'sphere', 'aura', 'holographic'],
+      },
+      {
+        id: 'nb3-glass-prism',
+        name: 'Spectral Optical Prism',
+        svgData: '',
+        src: '/images/studio-2026/nb3-glass-prism.webp',
+        keywords: ['2026', '3d', 'prism', 'crystal', 'cube', 'glass', 'rainbow'],
+      },
+      {
+        id: 'nb3-glass-heart',
+        name: 'Liquid Mercury Heart',
+        svgData: '',
+        src: '/images/studio-2026/nb3-glass-heart.webp',
+        keywords: ['2026', '3d', 'chrome', 'mercury', 'heart', 'y2k', 'inflated'],
+      },
+      {
+        id: 'nb3-glass-ribbon',
+        name: 'Holographic Glass Silk',
+        svgData: '',
+        src: '/images/studio-2026/nb3-glass-ribbon.webp',
+        keywords: ['2026', '3d', 'ribbon', 'wave', 'holographic', 'iridescent', 'glass'],
+      },
+      {
+        id: 'nb3-glass-star',
+        name: 'Faceted Crystal Star',
+        svgData: '',
+        src: '/images/studio-2026/nb3-glass-star.webp',
+        keywords: ['2026', '3d', 'star', 'crystal', 'diamond', 'sparkle', 'chrome'],
+      },
+      {
+        id: 'nb3-glass-butterfly',
+        name: 'Iridescent Glass Butterfly',
+        svgData: '',
+        src: '/images/studio-2026/nb3-glass-butterfly.webp',
+        keywords: ['2026', '3d', 'butterfly', 'glass', 'y2k', 'silver', 'iridescent'],
+      },
+      {
+        id: 'nb3-glass-capsule',
+        name: 'Frosted Neon Capsule',
+        svgData: '',
+        src: '/images/studio-2026/nb3-glass-capsule.webp',
+        keywords: ['2026', '3d', 'capsule', 'pill', 'glass', 'mint', 'neon'],
+      },
+      {
+        id: 'nb3-glass-chain',
+        name: 'Liquid Silver Chain',
+        svgData: '',
+        src: '/images/studio-2026/nb3-glass-chain.webp',
+        keywords: ['2026', '3d', 'chain', 'chrome', 'silver', 'metallic', 'streetwear'],
+      },
+      {
+        id: 'nb3-glass-pearl-cluster',
+        name: 'Baroque Pearl Cluster',
+        svgData: '',
+        src: '/images/studio-2026/nb3-glass-pearl-cluster.webp',
+        keywords: ['2026', '3d', 'pearl', 'luxury', 'chrome', 'iridescent', 'jewelry'],
+      },
+      {
+        id: 'nb3-glass-flower',
+        name: 'Opal Glass Orchid',
+        svgData: '',
+        src: '/images/studio-2026/nb3-glass-flower.webp',
+        keywords: ['2026', '3d', 'flower', 'orchid', 'glass', 'opal', 'botanical'],
+      },
+      {
+        id: 'nb3-glass-helix',
+        name: 'Dichroic Infinity Knot',
+        svgData: '',
+        src: '/images/studio-2026/nb3-glass-helix.webp',
+        keywords: ['2026', '3d', 'knot', 'helix', 'infinity', 'glass', 'holographic'],
+      },
+    ],
+  },
+  {
+    id: 'nb3-inflated-clay-2026',
+    title: '2026 Inflated & Clay 3D',
+    subtitle: 'Nano Banana 3 foil balloons, soft clay charms & glossy pop 3D props',
+    accentColor: '#f472b6',
+    badge: 'NB3 3D',
+    items: [
+      {
+        id: 'nb3-clay-foil-star',
+        name: 'Mylar Foil Balloon Star',
+        svgData: '',
+        src: '/images/studio-2026/nb3-clay-foil-star.webp',
+        keywords: ['2026', '3d', 'foil', 'balloon', 'star', 'inflated', 'silver'],
+      },
+      {
+        id: 'nb3-clay-puffer-heart',
+        name: 'Cherry Puffer Heart',
+        svgData: '',
+        src: '/images/studio-2026/nb3-clay-puffer-heart.webp',
+        keywords: ['2026', '3d', 'puffer', 'heart', 'red', 'glossy', 'inflated'],
+      },
+      {
+        id: 'nb3-clay-ceramic-vase',
+        name: 'Sculptural Ceramic Vase',
+        svgData: '',
+        src: '/images/studio-2026/nb3-clay-ceramic-vase.webp',
+        keywords: ['2026', '3d', 'ceramic', 'vase', 'terracotta', 'editorial', 'minimal'],
+      },
+      {
+        id: 'nb3-clay-smiley',
+        name: 'Soft Clay Smiley Charm',
+        svgData: '',
+        src: '/images/studio-2026/nb3-clay-smiley.webp',
+        keywords: ['2026', '3d', 'clay', 'smiley', 'yellow', 'cute', 'pop'],
+      },
+      {
+        id: 'nb3-clay-gummy-bear',
+        name: 'Cobalt Gummy Charm',
+        svgData: '',
+        src: '/images/studio-2026/nb3-clay-gummy-bear.webp',
+        keywords: ['2026', '3d', 'gummy', 'bear', 'blue', 'translucent', 'pop'],
+      },
+      {
+        id: 'nb3-clay-plush-cloud',
+        name: 'Velvet Lavender Cloud',
+        svgData: '',
+        src: '/images/studio-2026/nb3-clay-plush-cloud.webp',
+        keywords: ['2026', '3d', 'cloud', 'pastel', 'plush', 'clay', 'soft'],
+      },
+      {
+        id: 'nb3-clay-lightning',
+        name: 'Acid Lime Chrome Bolt',
+        svgData: '',
+        src: '/images/studio-2026/nb3-clay-lightning.webp',
+        keywords: ['2026', '3d', 'lightning', 'bolt', 'lime', 'chrome', 'energy'],
+      },
+      {
+        id: 'nb3-clay-cherries',
+        name: 'Chrome-Stem Ruby Cherries',
+        svgData: '',
+        src: '/images/studio-2026/nb3-clay-cherries.webp',
+        keywords: ['2026', '3d', 'cherries', 'red', 'chrome', 'glossy', 'pop'],
+      },
+      {
+        id: 'nb3-clay-vinyl',
+        name: 'Chrome Vinyl Record',
+        svgData: '',
+        src: '/images/studio-2026/nb3-clay-vinyl.webp',
+        keywords: ['2026', '3d', 'vinyl', 'music', 'record', 'chrome', 'retro'],
+      },
+      {
+        id: 'nb3-clay-knot',
+        name: 'Coral Sculptural Knot',
+        svgData: '',
+        src: '/images/studio-2026/nb3-clay-knot.webp',
+        keywords: ['2026', '3d', 'knot', 'coral', 'clay', 'abstract', 'sculpture'],
+      },
+      {
+        id: 'nb3-clay-arrow',
+        name: 'Inflated Cobalt Arrow',
+        svgData: '',
+        src: '/images/studio-2026/nb3-clay-arrow.webp',
+        keywords: ['2026', '3d', 'arrow', 'blue', 'inflated', 'pointer', 'glossy'],
+      },
+      {
+        id: 'nb3-clay-mushroom',
+        name: 'Ceramic Pop Mushroom',
+        svgData: '',
+        src: '/images/studio-2026/nb3-clay-mushroom.webp',
+        keywords: ['2026', '3d', 'mushroom', 'whimsical', 'ceramic', 'red', 'retro'],
+      },
+    ],
+  },
+  {
+    id: 'nb3-tactile-collage-2026',
+    title: '2026 Human Craft Collage',
+    subtitle: 'Nano Banana 3 torn kraft paper, masking tape, wax seals & zine props',
+    accentColor: '#f59e0b',
+    badge: 'NB3 CRAFT',
+    items: [
+      {
+        id: 'nb3-collage-kraft-tear',
+        name: 'Torn Kraft Paper Strip',
+        svgData: '',
+        src: '/images/studio-2026/nb3-collage-kraft-tear.webp',
+        keywords: ['2026', 'collage', 'kraft', 'torn', 'paper', 'craft', 'scrapbook'],
+      },
+      {
+        id: 'nb3-collage-masking-tape',
+        name: 'Washi Masking Tape',
+        svgData: '',
+        src: '/images/studio-2026/nb3-collage-masking-tape.webp',
+        keywords: ['2026', 'collage', 'tape', 'washi', 'masking', 'craft', 'zine'],
+      },
+      {
+        id: 'nb3-collage-wax-seal',
+        name: 'Crimson Wax Seal Stamp',
+        svgData: '',
+        src: '/images/studio-2026/nb3-collage-wax-seal.webp',
+        keywords: ['2026', 'collage', 'wax', 'seal', 'crimson', 'vintage', 'luxury'],
+      },
+      {
+        id: 'nb3-collage-postage-stamp',
+        name: 'Vintage Postage Stamp',
+        svgData: '',
+        src: '/images/studio-2026/nb3-collage-postage-stamp.webp',
+        keywords: ['2026', 'collage', 'postage', 'stamp', 'vintage', 'editorial'],
+      },
+      {
+        id: 'nb3-collage-paperclip',
+        name: 'Antique Brass Paperclip',
+        svgData: '',
+        src: '/images/studio-2026/nb3-collage-paperclip.webp',
+        keywords: ['2026', 'collage', 'paperclip', 'brass', 'office', 'scrapbook'],
+      },
+      {
+        id: 'nb3-collage-denim-patch',
+        name: 'Stitched Denim Star Patch',
+        svgData: '',
+        src: '/images/studio-2026/nb3-collage-denim-patch.webp',
+        keywords: ['2026', 'collage', 'denim', 'patch', 'stitched', 'craft', 'streetwear'],
+      },
+      {
+        id: 'nb3-collage-polaroid',
+        name: 'Instant Polaroid Frame',
+        svgData: '',
+        src: '/images/studio-2026/nb3-collage-polaroid.webp',
+        keywords: ['2026', 'collage', 'polaroid', 'frame', 'photo', 'analog'],
+      },
+      {
+        id: 'nb3-collage-safety-pin',
+        name: 'Industrial Safety Pin',
+        svgData: '',
+        src: '/images/studio-2026/nb3-collage-safety-pin.webp',
+        keywords: ['2026', 'collage', 'safety-pin', 'punk', 'zine', 'metal'],
+      },
+      {
+        id: 'nb3-collage-silver-foil',
+        name: 'Crumpled Silver Foil',
+        svgData: '',
+        src: '/images/studio-2026/nb3-collage-silver-foil.webp',
+        keywords: ['2026', 'collage', 'foil', 'silver', 'texture', 'crumpled'],
+      },
+      {
+        id: 'nb3-collage-pressed-fern',
+        name: 'Pressed Botanical Fern',
+        svgData: '',
+        src: '/images/studio-2026/nb3-collage-pressed-fern.webp',
+        keywords: ['2026', 'collage', 'fern', 'botanical', 'leaf', 'pressed', 'organic'],
+      },
+      {
+        id: 'nb3-collage-ticket-stub',
+        name: 'Risograph Cinema Ticket',
+        svgData: '',
+        src: '/images/studio-2026/nb3-collage-ticket-stub.webp',
+        keywords: ['2026', 'collage', 'ticket', 'vintage', 'event', 'riso'],
+      },
+      {
+        id: 'nb3-collage-binder-clip',
+        name: 'Matte Steel Binder Clip',
+        svgData: '',
+        src: '/images/studio-2026/nb3-collage-binder-clip.webp',
+        keywords: ['2026', 'collage', 'clip', 'binder', 'editorial', 'stationery'],
+      },
+    ],
+  },
+  {
+    id: 'nb3-bedazzled-editorial-2026',
+    title: '2026 Bedazzled & Editorial',
+    subtitle: 'Nano Banana 3 rhinestone jewels, luxury beauty & lifestyle cutouts',
+    accentColor: '#e879f9',
+    badge: 'NB3 LUX',
+    items: [
+      {
+        id: 'nb3-lux-rhinestone-star',
+        name: 'Pave Rhinestone Star',
+        svgData: '',
+        src: '/images/studio-2026/nb3-lux-rhinestone-star.webp',
+        keywords: ['2026', 'bedazzled', 'rhinestone', 'diamond', 'star', 'jewelry'],
+      },
+      {
+        id: 'nb3-lux-crystal-bow',
+        name: 'Crystal Coquette Bow',
+        svgData: '',
+        src: '/images/studio-2026/nb3-lux-crystal-bow.webp',
+        keywords: ['2026', 'bedazzled', 'crystal', 'bow', 'coquette', 'ribbon'],
+      },
+      {
+        id: 'nb3-lux-perfume-bottle',
+        name: 'Amber Luxury Flacon',
+        svgData: '',
+        src: '/images/studio-2026/nb3-lux-perfume-bottle.webp',
+        keywords: ['2026', 'editorial', 'perfume', 'bottle', 'luxury', 'amber'],
+      },
+      {
+        id: 'nb3-lux-iced-matcha',
+        name: 'Iced Matcha Glass',
+        svgData: '',
+        src: '/images/studio-2026/nb3-lux-iced-matcha.webp',
+        keywords: ['2026', 'editorial', 'matcha', 'drink', 'cafe', 'lifestyle'],
+      },
+      {
+        id: 'nb3-lux-chrome-headphones',
+        name: 'Chrome Studio Headphones',
+        svgData: '',
+        src: '/images/studio-2026/nb3-lux-chrome-headphones.webp',
+        keywords: ['2026', 'editorial', 'headphones', 'chrome', 'music', 'y2k'],
+      },
+      {
+        id: 'nb3-lux-film-camera',
+        name: '35mm Rangefinder Camera',
+        svgData: '',
+        src: '/images/studio-2026/nb3-lux-film-camera.webp',
+        keywords: ['2026', 'editorial', 'camera', '35mm', 'vintage', 'photography'],
+      },
+      {
+        id: 'nb3-lux-disco-ball',
+        name: 'Mirrored Silver Disco Ball',
+        svgData: '',
+        src: '/images/studio-2026/nb3-lux-disco-ball.webp',
+        keywords: ['2026', 'bedazzled', 'disco', 'ball', 'party', 'nightlife', 'silver'],
+      },
+      {
+        id: 'nb3-lux-sunglasses',
+        name: 'Liquid Chrome Shades',
+        svgData: '',
+        src: '/images/studio-2026/nb3-lux-sunglasses.webp',
+        keywords: ['2026', 'editorial', 'sunglasses', 'fashion', 'chrome', 'y2k'],
+      },
+      {
+        id: 'nb3-lux-espresso-martini',
+        name: 'Espresso Martini Coupe',
+        svgData: '',
+        src: '/images/studio-2026/nb3-lux-espresso-martini.webp',
+        keywords: ['2026', 'editorial', 'cocktail', 'espresso', 'martini', 'nightlife'],
+      },
+      {
+        id: 'nb3-lux-chrome-sneaker',
+        name: 'Sculptural Chrome Runner',
+        svgData: '',
+        src: '/images/studio-2026/nb3-lux-chrome-sneaker.webp',
+        keywords: ['2026', 'editorial', 'sneaker', 'shoe', 'streetwear', 'fashion'],
+      },
+      {
+        id: 'nb3-lux-lip-gloss',
+        name: 'Frosted Glass Lip Gloss',
+        svgData: '',
+        src: '/images/studio-2026/nb3-lux-lip-gloss.webp',
+        keywords: ['2026', 'editorial', 'beauty', 'lip-gloss', 'cosmetics', 'luxury'],
+      },
+      {
+        id: 'nb3-lux-gold-ribbon',
+        name: 'Liquid Gold Award Rosette',
+        svgData: '',
+        src: '/images/studio-2026/nb3-lux-gold-ribbon.webp',
+        keywords: ['2026', 'luxury', 'gold', 'ribbon', 'award', 'rosette', 'badge'],
+      },
+    ],
+  },
+];
+
+/**
+ * Curated subset of NB3 2026 3D & editorial cutouts also surfaced in the
+ * ElementsPanel "3D Studio Props" rail for 1-click access.
+ */
+export const NB3_STUDIO_3D_PROPS: Studio3DProp[] = NB3_2026_TREND_PACKS.flatMap((pack) =>
+  pack.items.slice(0, 6).map((item) => ({
+    id: `prop-${item.id}`,
+    name: item.name,
+    subcategory:
+      pack.id === 'nb3-tactile-collage-2026'
+        ? 'stickers'
+        : pack.id === 'nb3-bedazzled-editorial-2026'
+          ? 'lifestyle'
+          : 'decorative',
+    src: item.src,
+    keywords: item.keywords,
+  }))
+);

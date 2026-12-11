@@ -246,15 +246,19 @@ export const ElementsPanel = () => {
         if (curatedIllustrations.length >= 12) {
           break;
         }
-        const svgDataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(item.svgData)}`;
+        const assetUrl =
+          item.src || (item.svgData ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(item.svgData)}` : '');
+        if (!assetUrl) {
+          continue;
+        }
         curatedIllustrations.push({
           id: `trending-ill-${item.id}`,
           name: item.name,
-          thumbnailUrl: svgDataUri,
-          url: svgDataUri,
+          thumbnailUrl: assetUrl,
+          url: assetUrl,
           svgData: item.svgData,
           source: pack.title,
-          assetType: 'svg',
+          assetType: item.src ? '3d' : 'svg',
         });
       }
       if (curatedIllustrations.length >= 12) {
@@ -432,10 +436,11 @@ export const ElementsPanel = () => {
             results.push({
               id: `pack-${item.id}`,
               name: item.name,
-              thumbnailUrl: '',
+              thumbnailUrl: item.src || '',
+              url: item.src,
               source: pack.title,
               svgData: item.svgData,
-              assetType: 'svg',
+              assetType: item.src ? '3d' : 'svg',
             });
           }
         }
@@ -1068,7 +1073,7 @@ export const ElementsPanel = () => {
                   <p className="text-[10px] text-gray-400">{activePack.subtitle}</p>
                   <div className="grid grid-cols-4 gap-2">
                     {activePack.items.map((item) => {
-                      const dataUrl = svgToDataUrl(item.svgData);
+                      const dataUrl = item.src || (item.svgData ? svgToDataUrl(item.svgData) : '');
                       return (
                         <button
                           key={item.id}
@@ -1076,7 +1081,7 @@ export const ElementsPanel = () => {
                           className="group aspect-square rounded-xl bg-surface-dark-3 border border-white/10 hover:border-accent flex items-center justify-center p-2 transition-all hover:scale-[1.06] cursor-pointer"
                           title={item.name}
                         >
-                          <img src={dataUrl} alt={item.name} className="w-full h-full object-contain" />
+                          <img src={dataUrl} alt={item.name} className="w-full h-full object-contain" loading="lazy" />
                         </button>
                       );
                     })}
@@ -1099,9 +1104,10 @@ export const ElementsPanel = () => {
                           {pack.items.slice(0, 6).map((item) => (
                             <div key={item.id} className="aspect-square flex items-center justify-center p-0.5">
                               <img
-                                src={svgToDataUrl(item.svgData)}
+                                src={item.src || (item.svgData ? svgToDataUrl(item.svgData) : '')}
                                 alt={item.name}
                                 className="w-full h-full object-contain"
+                                loading="lazy"
                               />
                             </div>
                           ))}
@@ -1901,9 +1907,10 @@ export const ElementsPanel = () => {
                       {pack.items.slice(0, 6).map((item) => (
                         <div key={item.id} className="aspect-square flex items-center justify-center p-0.5">
                           <img
-                            src={svgToDataUrl(item.svgData)}
+                            src={item.src || (item.svgData ? svgToDataUrl(item.svgData) : '')}
                             alt={item.name}
                             className="w-full h-full object-contain"
+                            loading="lazy"
                           />
                         </div>
                       ))}

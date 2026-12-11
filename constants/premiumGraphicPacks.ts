@@ -1,11 +1,14 @@
 import { CHRISTMAS_GRAPHIC_PACK } from './christmasAssetsPack';
 import { DANFO_GRAPHIC_PACK } from './danfoAssetsPack';
 import { COLLAGE_KIT_PACK } from './collageKitPack';
+import { EXPANDED_PACK_ITEMS, TREND_2026_VECTOR_PACKS } from './expandedPackItems';
+import { NB3_2026_TREND_PACKS } from './nb3Studio2026Packs';
 
 export interface PremiumGraphicAsset {
   id: string;
   name: string;
   svgData: string;
+  src?: string;
   keywords: string[];
 }
 
@@ -18,7 +21,7 @@ export interface PremiumGraphicPack {
   items: PremiumGraphicAsset[];
 }
 
-export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
+const BASE_PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
   DANFO_GRAPHIC_PACK,
   CHRISTMAS_GRAPHIC_PACK,
   COLLAGE_KIT_PACK,
@@ -1764,4 +1767,19 @@ export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
       },
     ],
   },
+];
+
+export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
+  ...NB3_2026_TREND_PACKS,
+  ...TREND_2026_VECTOR_PACKS,
+  ...BASE_PREMIUM_GRAPHIC_PACKS.map((pack) => {
+    const extra = EXPANDED_PACK_ITEMS[pack.id];
+    if (!extra || extra.length === 0) {
+      return pack;
+    }
+    return {
+      ...pack,
+      items: [...pack.items, ...extra],
+    };
+  }),
 ];
