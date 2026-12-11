@@ -50,6 +50,36 @@ export const STATIC_PAGE_SEO: StaticPageSeo[] = [
     ],
   },
   {
+    path: '/design-styles',
+    title: '68 Graphic Design Styles, Color Palettes & Font Pairings | Kreathief',
+    description:
+      'Browse 68 graphic design styles from Swiss Grid and Art Deco to 2027 Mixed Media and Risograph with palettes, font pairings and editable layered posters.',
+    h1: '68 Graphic Design Styles With Palettes, Fonts and Editable Layouts',
+    intro: [
+      'Explore curated palettes, font pairings and art direction recipes across 68 design movements, each ready to open in Kreathief as an editable layered canvas.',
+    ],
+  },
+  {
+    path: '/sizes',
+    title: 'Social Media, Video & 300 DPI Print Canvas Size Guide | Kreathief',
+    description:
+      'Exact pixel dimensions, safe zones and 3mm bleed guides for Instagram, TikTok, YouTube thumbnails, Avery 5160 labels, business cards and A4 flyers.',
+    h1: 'Social Media and Commercial Print Size Specs',
+    intro: [
+      'Check exact dimensions, aspect ratios, bleed margins and social safe zones, then launch any pre-sized canvas in Kreathief Studio in one click.',
+    ],
+  },
+  {
+    path: '/compare',
+    title: 'Compare Kreathief vs Canva, Kittl, Photopea & Adobe Express | Kreathief',
+    description:
+      'Side-by-side comparisons of Kreathief vs Canva, Kittl, Photopea and Adobe Express across editable AI layers, 300 DPI CMYK print PDFs and Brand Kits.',
+    h1: 'How Kreathief Compares to Legacy Design Tools',
+    intro: [
+      'Compare Kreathief against popular browser design platforms across AI art direction, editable layer decomposition, ICC CMYK prepress and pricing.',
+    ],
+  },
+  {
     path: '/node',
     title: 'Kreathief Node Engine | Visual AI Workflow Canvas',
     description:

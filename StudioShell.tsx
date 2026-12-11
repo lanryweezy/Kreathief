@@ -66,6 +66,9 @@ const ToolsDirectoryPage = React.lazy(() =>
 const FeatureLandingPage = React.lazy(() =>
   import('./components/pages/FeatureLandingPage').then((m) => ({ default: m.FeatureLandingPage }))
 );
+const ProgrammaticSeoPage = React.lazy(() =>
+  import('./components/pages/ProgrammaticSeoPage').then((m) => ({ default: m.ProgrammaticSeoPage }))
+);
 const CheckoutSuccessPage = React.lazy(() =>
   import('./components/CheckoutSuccessPage').then((m) => ({ default: m.CheckoutSuccessPage }))
 );
@@ -496,6 +499,54 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             element={
               <Suspense fallback={<LoadingFallback />}>
                 <BlogPostView />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/design-styles"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <ProgrammaticSeoPage section="styles" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/design-styles/:slug"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <ProgrammaticSeoPage section="styles" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/sizes"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <ProgrammaticSeoPage section="sizes" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/sizes/:slug"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <ProgrammaticSeoPage section="sizes" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/compare"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <ProgrammaticSeoPage section="compare" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/compare/:slug"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <ProgrammaticSeoPage section="compare" />
               </Suspense>
             }
           />

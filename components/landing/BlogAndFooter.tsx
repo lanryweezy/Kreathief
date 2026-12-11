@@ -120,6 +120,9 @@ export const Footer: React.FC = () => {
   const resources = [
     { label: 'Templates', href: '/dashboard' },
     { label: 'Blog', href: '/blog' },
+    { label: 'Design Styles (68)', href: '/design-styles' },
+    { label: 'Canvas & Print Sizes', href: '/sizes' },
+    { label: 'Kreathief vs Canva', href: '/compare/kreathief-vs-canva' },
     { label: 'Node', href: '/node' },
     { label: 'Help Center', href: '/help' },
     { label: 'Changelog', href: '/changelog' },

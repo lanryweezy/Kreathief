@@ -27,6 +27,7 @@
     "verify:launch": "node scripts/verify-launch.mjs",
     "capture:competitors": "node scripts/capture-recraft.mjs",
     "marketing:videos": "node scripts/marketing/render-feature-videos.mjs",
+    "seo:indexnow": "node scripts/seo/ping-indexnow.mjs",
     "prepare": "husky || true"
   },
   "dependencies": {

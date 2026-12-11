@@ -14,6 +14,14 @@ import type { Plugin } from 'vite';
 import { FEATURES_DATA, type FeaturePageData } from '../data/featuresData';
 import { BLOG_POSTS, type BlogPost } from '../data/blogPosts';
 import {
+  COMPARE_SEO_PAGES,
+  SIZE_SEO_PAGES,
+  STYLE_SEO_PAGES,
+  resolveCompareSeoPage,
+  resolveSizeSeoPage,
+  resolveStyleSeoPage,
+} from '../data/programmaticSeoData';
+import {
   DEFAULT_OG_IMAGE,
   SITE_NAME,
   SITE_ORIGIN,
@@ -251,9 +259,21 @@ export function buildPrerenderRoutes(buildDate = new Date().toISOString().slice(
       related:
         page.path === '/blog'
           ? BLOG_POSTS.map((post) => ({ label: post.title, path: `/blog/${post.id}` }))
-          : page.path === '/' || page.path === '/tools'
-            ? tools
-            : undefined,
+          : page.path === '/design-styles'
+            ? STYLE_SEO_PAGES.map((s) => ({ label: s.name, path: `/design-styles/${s.slug}` }))
+            : page.path === '/sizes'
+              ? SIZE_SEO_PAGES.map((sz) => ({
+                  label: `${sz.name} (${sz.width}x${sz.height})`,
+                  path: `/sizes/${sz.slug}`,
+                }))
+              : page.path === '/compare'
+                ? COMPARE_SEO_PAGES.map((c) => ({
+                    label: `Kreathief vs ${c.competitorName}`,
+                    path: `/compare/${c.slug}`,
+                  }))
+                : page.path === '/' || page.path === '/tools'
+                  ? tools
+                  : undefined,
       type: 'website',
       jsonLd: [
         ORGANIZATION_JSON_LD,
@@ -261,7 +281,13 @@ export function buildPrerenderRoutes(buildDate = new Date().toISOString().slice(
         ...(isHome ? [faqJsonLd(HOME_FAQS)] : [breadcrumbJsonLd(crumbs)]),
       ],
       lastmod: buildDate,
-      priority: isHome ? 1 : page.path === '/tools' ? 0.9 : page.path === '/blog' ? 0.8 : 0.4,
+      priority: isHome
+        ? 1
+        : page.path === '/tools' || page.path === '/design-styles' || page.path === '/sizes'
+          ? 0.9
+          : page.path === '/blog' || page.path === '/compare'
+            ? 0.8
+            : 0.4,
     });
   }
 
@@ -346,6 +372,124 @@ export function buildPrerenderRoutes(buildDate = new Date().toISOString().slice(
     });
   }
 
+  for (const stylePage of STYLE_SEO_PAGES) {
+    const routePath = `/design-styles/${stylePage.slug}`;
+    const crumbs: LinkItem[] = [
+      { label: 'Home', path: '/' },
+      { label: 'Design Styles', path: '/design-styles' },
+      { label: stylePage.name, path: routePath },
+    ];
+    routes.push({
+      path: routePath,
+      title: stylePage.metaTitle,
+      description: stylePage.metaDescription,
+      h1: stylePage.h1,
+      intro: [
+        stylePage.description,
+        `Palette: ${stylePage.palette.primary}, ${stylePage.palette.accent}, ${stylePage.palette.background}.`,
+      ],
+      sections: [
+        {
+          heading: `${stylePage.name} Art Direction & Typography`,
+          items: [
+            {
+              title: 'Recommended Font Pairing',
+              text: `${stylePage.typography.headlineFont} display paired with ${stylePage.typography.bodyFont} body and ${stylePage.typography.accentFont} accent metadata.`,
+            },
+            ...stylePage.recipe.map((step, i) => ({
+              title: `Step ${i + 1}`,
+              text: step,
+            })),
+          ],
+        },
+      ],
+      faqs: stylePage.faqs,
+      breadcrumbs: crumbs,
+      related: stylePage.relatedSlugs
+        .map((relSlug) => resolveStyleSeoPage(relSlug))
+        .filter((rel): rel is NonNullable<typeof rel> => Boolean(rel))
+        .map((rel) => ({ label: rel.name, path: `/design-styles/${rel.slug}` })),
+      type: 'article',
+      jsonLd: [ORGANIZATION_JSON_LD, WEBSITE_JSON_LD, breadcrumbJsonLd(crumbs), faqJsonLd(stylePage.faqs)],
+      lastmod: buildDate,
+      priority: 0.7,
+    });
+  }
+
+  for (const sizePage of SIZE_SEO_PAGES) {
+    const routePath = `/sizes/${sizePage.slug}`;
+    const crumbs: LinkItem[] = [
+      { label: 'Home', path: '/' },
+      { label: 'Canvas Sizes', path: '/sizes' },
+      { label: sizePage.name, path: routePath },
+    ];
+    routes.push({
+      path: routePath,
+      title: sizePage.metaTitle,
+      description: sizePage.metaDescription,
+      h1: sizePage.h1,
+      intro: [sizePage.summary],
+      sections: [
+        {
+          heading: `${sizePage.name} Technical Specifications`,
+          items: [
+            {
+              title: 'Exact Dimensions',
+              text: `${sizePage.width} x ${sizePage.height} pixels (${sizePage.aspectRatio} ratio, ${sizePage.dpi} DPI).`,
+            },
+            { title: 'Safe Zone Guidance', text: sizePage.safeZoneNote },
+            { title: 'Bleed & Export Spec', text: sizePage.bleedNote },
+          ],
+        },
+      ],
+      faqs: sizePage.faqs,
+      breadcrumbs: crumbs,
+      related: sizePage.relatedSlugs
+        .map((relSlug) => resolveSizeSeoPage(relSlug))
+        .filter((rel): rel is NonNullable<typeof rel> => Boolean(rel))
+        .map((rel) => ({ label: `${rel.name} (${rel.width}x${rel.height})`, path: `/sizes/${rel.slug}` })),
+      type: 'article',
+      jsonLd: [ORGANIZATION_JSON_LD, WEBSITE_JSON_LD, breadcrumbJsonLd(crumbs), faqJsonLd(sizePage.faqs)],
+      lastmod: buildDate,
+      priority: 0.7,
+    });
+  }
+
+  for (const cmpPage of COMPARE_SEO_PAGES) {
+    const routePath = `/compare/${cmpPage.slug}`;
+    const crumbs: LinkItem[] = [
+      { label: 'Home', path: '/' },
+      { label: 'Compare', path: '/compare' },
+      { label: `Kreathief vs ${cmpPage.competitorName}`, path: routePath },
+    ];
+    routes.push({
+      path: routePath,
+      title: cmpPage.metaTitle,
+      description: cmpPage.metaDescription,
+      h1: cmpPage.h1,
+      intro: [cmpPage.intro, cmpPage.verdictSummary],
+      sections: [
+        {
+          heading: `Kreathief vs ${cmpPage.competitorName}: Key Differences`,
+          items: cmpPage.rows.map((r) => ({
+            title: r.capability,
+            text: `Kreathief: ${r.kreathief}. ${cmpPage.competitorName}: ${r.competitor}.`,
+          })),
+        },
+      ],
+      faqs: cmpPage.faqs,
+      breadcrumbs: crumbs,
+      related: cmpPage.relatedSlugs
+        .map((relSlug) => resolveCompareSeoPage(relSlug))
+        .filter((rel): rel is NonNullable<typeof rel> => Boolean(rel))
+        .map((rel) => ({ label: `Kreathief vs ${rel.competitorName}`, path: `/compare/${rel.slug}` })),
+      type: 'article',
+      jsonLd: [ORGANIZATION_JSON_LD, WEBSITE_JSON_LD, breadcrumbJsonLd(crumbs), faqJsonLd(cmpPage.faqs)],
+      lastmod: buildDate,
+      priority: 0.8,
+    });
+  }
+
   return routes;
 }
 
@@ -412,6 +556,9 @@ function renderMain(route: PrerenderRoute): string {
       [
         { label: 'Home', path: '/' },
         { label: 'All creative tools', path: '/tools' },
+        { label: '68 Design styles', path: '/design-styles' },
+        { label: 'Canvas and print sizes', path: '/sizes' },
+        { label: 'Compare Kreathief', path: '/compare' },
         { label: 'Print design and CMYK PDF export', path: '/tools/cmyk-print-pdf' },
         { label: 'AI brand poster maker', path: '/tools/ai-brand-poster-maker' },
         { label: '3D mockup generator', path: '/tools/mockup-generator' },

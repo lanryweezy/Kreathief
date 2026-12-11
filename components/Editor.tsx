@@ -364,6 +364,31 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         }
       }
     }
+
+    // Programmatic SEO deep-links: ?w=1080&h=1920&name=Instagram+Story, ?style=swissStyle, ?prompt=...
+    const store = useStore.getState();
+    const rawW = parseInt(params.get('w') || '', 10);
+    const rawH = parseInt(params.get('h') || '', 10);
+    if (Number.isFinite(rawW) && Number.isFinite(rawH) && rawW >= 16 && rawH >= 16) {
+      const clampedW = Math.min(8000, rawW);
+      const clampedH = Math.min(8000, rawH);
+      const sizeName = params.get('name')?.trim() || `${clampedW} x ${clampedH}`;
+      store.setCanvasSize?.({ width: clampedW, height: clampedH, name: sizeName });
+    }
+
+    const styleParam = params.get('style')?.trim();
+    if (styleParam) {
+      store.setSelectedStyleId?.(styleParam);
+      if (!tool) {
+        store.setActiveTab(NavTab.ASSISTANT);
+      }
+    }
+
+    const promptParam = params.get('prompt')?.trim();
+    if (promptParam) {
+      store.setPrompt?.(promptParam);
+      store.setShowAIOverlay?.(true, 'assistant');
+    }
   }, [projectId]);
 
   const { handleFileUploads, handleExportDataUrl, handleExportBlob, handleConfirmExport, uploadedImage } =

@@ -12,6 +12,9 @@ const BlogList = React.lazy(() => import('./components/blog/BlogList').then((m) 
 const BlogPostView = React.lazy(() =>
   import('./components/blog/BlogPostView').then((m) => ({ default: m.BlogPostView }))
 );
+const ProgrammaticSeoPage = React.lazy(() =>
+  import('./components/pages/ProgrammaticSeoPage').then((m) => ({ default: m.ProgrammaticSeoPage }))
+);
 const AboutPage = React.lazy(() => import('./components/pages/StaticPages').then((m) => ({ default: m.AboutPage })));
 const PrivacyPage = React.lazy(() =>
   import('./components/pages/StaticPages').then((m) => ({ default: m.PrivacyPage }))
@@ -40,6 +43,9 @@ const PUBLIC_STATIC_PATHS = new Set([
   '/',
   '/node',
   '/blog',
+  '/design-styles',
+  '/sizes',
+  '/compare',
   '/about',
   '/privacy',
   '/terms',
@@ -79,7 +85,12 @@ function isPublicMarketingRoute(pathname: string, search: string): boolean {
   if (PUBLIC_STATIC_PATHS.has(pathname)) {
     return true;
   }
-  return pathname.startsWith('/blog/');
+  return (
+    pathname.startsWith('/blog/') ||
+    pathname.startsWith('/design-styles/') ||
+    pathname.startsWith('/sizes/') ||
+    pathname.startsWith('/compare/')
+  );
 }
 
 const App: React.FC = () => {
@@ -121,6 +132,12 @@ const App: React.FC = () => {
           <Route path="/node" element={<NodeWorkspaceLanding />} />
           <Route path="/blog" element={<BlogList />} />
           <Route path="/blog/:id" element={<BlogPostView />} />
+          <Route path="/design-styles" element={<ProgrammaticSeoPage section="styles" />} />
+          <Route path="/design-styles/:slug" element={<ProgrammaticSeoPage section="styles" />} />
+          <Route path="/sizes" element={<ProgrammaticSeoPage section="sizes" />} />
+          <Route path="/sizes/:slug" element={<ProgrammaticSeoPage section="sizes" />} />
+          <Route path="/compare" element={<ProgrammaticSeoPage section="compare" />} />
+          <Route path="/compare/:slug" element={<ProgrammaticSeoPage section="compare" />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
