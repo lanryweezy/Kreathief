@@ -79,9 +79,9 @@ export const MobileToolbar: React.FC<MobileToolbarProps> = ({ onAddText, onAddSh
   ];
 
   return (
-    <div className="fixed top-16 left-0 right-0 z-[100] md:hidden px-4">
+    <div className="fixed top-[60px] left-0 right-0 z-30 md:hidden px-3">
       {/* Main Toolbar Container */}
-      <div className="bg-surface-dark-2/95 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] overflow-hidden">
+      <div className="bg-[#0A0A0C]/90 backdrop-blur-2xl border border-white/10 rounded-xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden">
         <div className="flex items-center p-1 overflow-x-auto no-scrollbar">
           {tools.map((tool) => {
             const isActive = activeToolId === tool.id || activeToolId === tool.category;
@@ -91,8 +91,8 @@ export const MobileToolbar: React.FC<MobileToolbarProps> = ({ onAddText, onAddSh
                 onClick={() => handleToolClick(tool.action || (() => {}), tool.category)}
                 aria-label={tool.label}
                 className={`
-                  flex flex-col items-center justify-center gap-1
-                  min-w-[64px] h-14 rounded-xl
+                  flex items-center justify-center gap-1.5 shrink-0
+                  px-3 h-10 rounded-lg
                   transition-all duration-300
                   active:scale-90
                   ${

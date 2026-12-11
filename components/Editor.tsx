@@ -355,43 +355,31 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     analyticsService.trackFunnelStep('guest_editor_entered');
   }, []);
 
-  const hideHeaderOnMobile = isMobile && selectedLayerIds.length > 0;
-
   return (
     <div id="editor-root" className="flex flex-col h-dvh bg-surface-dark-2 overflow-hidden text-[#e5e7eb] font-sans">
       <AriaLiveAnnouncer />
-      <AnimatePresence>
-        {!hideHeaderOnMobile && (
-          <motion.div
-            initial={{ y: -60, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -60, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="z-50 shrink-0"
-          >
-            <Header
-              onDownload={() => setShowExport(true)}
-              onBack={handleBack}
-              isNavigating={isNavigating}
-              onNew={() => useStore.getState().createProject('New Project')}
-              onOpenCommunity={() => setShowCommunityModal(true)}
-              user={user}
-              zoom={zoom}
-              onZoomChange={(z) => useStore.getState().setZoom(z)}
-              showGrid={showGrid}
-              onToggleGrid={(v) => useStore.getState().setShowGrid(v)}
-              showRulers={showRulers}
-              onToggleRulers={(v) => useStore.getState().setShowRulers(v)}
-              onAddArtboard={() => useStore.getState().addArtboard()}
-              onDeleteArtboard={() => useStore.getState().deleteArtboard(useStore.getState().activeArtboardId)}
-              onGenerate={() => useStore.getState().generateImage()}
-              onStartDesign={(prompt) => useStore.getState().submitUnifiedPrompt(prompt)}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div className="z-50 shrink-0">
+        <Header
+          onDownload={() => setShowExport(true)}
+          onBack={handleBack}
+          isNavigating={isNavigating}
+          onNew={() => useStore.getState().createProject('New Project')}
+          onOpenCommunity={() => setShowCommunityModal(true)}
+          user={user}
+          zoom={zoom}
+          onZoomChange={(z) => useStore.getState().setZoom(z)}
+          showGrid={showGrid}
+          onToggleGrid={(v) => useStore.getState().setShowGrid(v)}
+          showRulers={showRulers}
+          onToggleRulers={(v) => useStore.getState().setShowRulers(v)}
+          onAddArtboard={() => useStore.getState().addArtboard()}
+          onDeleteArtboard={() => useStore.getState().deleteArtboard(useStore.getState().activeArtboardId)}
+          onGenerate={() => useStore.getState().generateImage()}
+          onStartDesign={(prompt) => useStore.getState().submitUnifiedPrompt(prompt)}
+        />
+      </div>
 
-      <div className={`flex flex-1 overflow-hidden relative ${hideHeaderOnMobile ? 'pb-0' : 'pb-16 md:pb-0'}`}>
+      <div className="flex flex-1 overflow-hidden relative pb-16 md:pb-0">
         <div
           id="sidebar-container"
           className={`hidden md:flex flex-row h-full shrink-0 z-40 border-r border-white/5 shadow-[4px_0_24px_rgba(0,0,0,0.5)] transition-all duration-300 ${isSidebarCollapsed || shouldAutoCollapse ? 'w-[72px]' : 'w-[392px]'}`}
@@ -443,7 +431,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
             data-testid="toolbar"
             role="toolbar"
             aria-label="Editor toolbar"
-            className="h-11 bg-surface-dark-1/95 border-b border-white/10 shadow-[0_4px_24px_rgba(0,0,0,0.3)] flex items-center z-30 w-full shrink-0 px-4 gap-4 backdrop-blur-xl relative"
+            className="hidden md:flex h-11 bg-surface-dark-1/95 border-b border-white/10 shadow-[0_4px_24px_rgba(0,0,0,0.3)] items-center z-30 w-full shrink-0 px-4 gap-4 backdrop-blur-xl relative"
           >
             <div className="flex items-center gap-4 w-full h-full">
               <Toolbar
@@ -696,9 +684,9 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               </div>
             </div>
 
-            {activeTab === NavTab.MOCKUP && !isMobile && (
-              <div className="absolute inset-0 z-[100] bg-surface-dark-2 flex animate-in fade-in slide-in-from-right duration-300">
-                <div className="flex-1 relative overflow-hidden flex flex-row">
+            {activeTab === NavTab.MOCKUP && (
+              <div className="fixed inset-0 z-[140] md:absolute md:inset-0 md:z-[100] bg-surface-dark-2 flex flex-col md:flex-row animate-in fade-in slide-in-from-right duration-300">
+                <div className="flex-1 relative overflow-hidden flex flex-col md:flex-row">
                   <React.Suspense
                     fallback={
                       <div className="flex-1 flex items-center justify-center text-gray-400 text-xs">
@@ -765,16 +753,22 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         activeTab={activeTab}
         onSelectTab={(tab) => {
           useStore.getState().setActiveTab(tab);
-          setIsBottomSheetOpen(true);
+          if (tab !== NavTab.MOCKUP) {
+            setIsBottomSheetOpen(true);
+          } else {
+            setIsBottomSheetOpen(false);
+          }
           haptics.selection();
         }}
       />
 
-      {isMobile && <MobileTransformController />}
+      {isMobile && !showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && <MobileTransformController />}
 
-      <MobileQuickActions />
+      {!showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && selectedLayerIds.length !== 1 && (
+        <MobileQuickActions />
+      )}
 
-      {isMobile && (
+      {isMobile && !showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && (
         <MobileToolbar
           onAddText={() => {
             useStore.getState().addTextLayer();

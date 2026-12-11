@@ -9,6 +9,7 @@ export const MobileTransformController: React.FC = () => {
   // Reduces store subscriptions from 5 to 1, minimizing CPU overhead during drag/nudge events
   const {
     selectedLayerIds = [],
+    selectLayer,
     updateLayer,
     nudgeLayer,
     artboards,
@@ -16,6 +17,7 @@ export const MobileTransformController: React.FC = () => {
   } = useStore(
     useShallow((state) => ({
       selectedLayerIds: state.selectedLayerIds,
+      selectLayer: state.selectLayer,
       updateLayer: state.updateLayer,
       nudgeLayer: state.nudgeLayer,
       artboards: state.artboards,
@@ -43,8 +45,24 @@ export const MobileTransformController: React.FC = () => {
   };
 
   return (
-    <div className="fixed bottom-20 left-4 right-4 z-40 md:hidden animate-in slide-in-from-bottom-4 duration-300">
-      <div className="bg-surface-dark-2/90 backdrop-blur-xl border border-white/10 rounded-3xl shadow-2xl p-4 flex flex-col gap-4">
+    <div className="fixed bottom-[72px] left-3 right-3 z-40 md:hidden animate-in slide-in-from-bottom-4 duration-200">
+      <div className="bg-[#0A0A0C]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl p-3.5 flex flex-col gap-3">
+        <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
+          <span className="text-[11px] font-semibold text-zinc-200 truncate pr-2">
+            {selectedLayer.name || selectedLayer.type}
+          </span>
+          <button
+            type="button"
+            aria-label="Done editing layer"
+            onClick={() => {
+              haptics.light();
+              selectLayer?.(null);
+            }}
+            className="px-2.5 py-1 rounded-lg bg-white/[0.08] text-[10px] font-semibold text-zinc-200 active:scale-95"
+          >
+            Done
+          </button>
+        </div>
         {/* Quick Sliders */}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
