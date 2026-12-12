@@ -29,6 +29,8 @@ interface ColorPickerProps {
   small?: boolean;
 }
 
+const EMPTY_IMAGE_LAYERS: ImageLayer[] = [];
+
 const DEFAULT_PALETTE = [
   '#000000',
   '#FFFFFF',
@@ -82,9 +84,12 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
     // Get image layers from active artboard for photo color extraction
     const imageLayers = useStore(
       useShallow((state) => {
+        if (!Array.isArray(state.artboards)) {
+          return EMPTY_IMAGE_LAYERS;
+        }
         const artboard = state.artboards.find((a: any) => a.id === state.activeArtboardId);
-        if (!artboard) {
-          return [];
+        if (!artboard || !Array.isArray(artboard.layers)) {
+          return EMPTY_IMAGE_LAYERS;
         }
         return artboard.layers.filter((l: any) => l.type === 'image' && l.visible && l.src) as ImageLayer[];
       })

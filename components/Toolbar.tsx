@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { selectedLayerSelector } from '../store/selectors';
@@ -31,6 +30,8 @@ interface ToolbarProps {
   onBooleanHover?: (operation: 'union' | 'subtract' | 'intersect' | 'exclude' | null) => void;
   onCrop?: (id: string) => void;
 }
+
+const EMPTY_SELECTED_LAYERS: any[] = [];
 
 export const Toolbar = React.memo(
   ({ documentColors = [], onCompletePath, onBooleanOperation, onBooleanHover }: ToolbarProps) => {
@@ -88,13 +89,18 @@ export const Toolbar = React.memo(
 
     const selectedLayers = useStore(
       useShallow((state) => {
+        if (
+          !Array.isArray(state.artboards) ||
+          !Array.isArray(state.selectedLayerIds) ||
+          state.selectedLayerIds.length === 0
+        ) {
+          return EMPTY_SELECTED_LAYERS;
+        }
         const artboard = state.artboards.find((a) => a.id === state.activeArtboardId);
-        if (!artboard || !state.selectedLayerIds) {
-          return [];
+        if (!artboard || !Array.isArray(artboard.layers)) {
+          return EMPTY_SELECTED_LAYERS;
         }
 
-        // ⚡ Bolt Optimization: Replaced O(N*M) array search (mapping over selectedLayerIds and finding in layers)
-        // with O(N) Set-based filter approach. This significantly reduces CPU overhead when many layers are selected.
         const selectedIdsSet = new Set(state.selectedLayerIds);
         return artboard.layers.filter((l) => selectedIdsSet.has(l.id));
       })

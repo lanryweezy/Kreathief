@@ -17,12 +17,26 @@ interface ErrorBoundaryState {
 }
 
 const REACT_185_PATTERN = /#185|maximum update depth|objects are not valid as a react child/i;
+const CHUNK_LOAD_ERROR_PATTERN =
+  /failed to fetch dynamically imported module|importing a module script failed|chunkloaderror|loading chunk .* failed|error loading dynamically imported module/i;
+const CHUNK_RELOAD_STORAGE_KEY = 'kreathief_chunk_reload_at';
 
 function isReact185Error(error: Error | null): boolean {
   if (!error) {
     return false;
   }
   return REACT_185_PATTERN.test(error.message || '') || REACT_185_PATTERN.test(error.stack || '');
+}
+
+export function isChunkLoadError(error: Error | null): boolean {
+  if (!error) {
+    return false;
+  }
+  return (
+    CHUNK_LOAD_ERROR_PATTERN.test(error.message || '') ||
+    CHUNK_LOAD_ERROR_PATTERN.test(error.name || '') ||
+    CHUNK_LOAD_ERROR_PATTERN.test(error.stack || '')
+  );
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -67,6 +81,20 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         });
     }
     this.props.onError?.(error, errorInfo);
+
+    // If a new production deploy replaced hashed lazy chunks, trigger a single guarded reload
+    if (typeof window !== 'undefined' && isChunkLoadError(error)) {
+      try {
+        const now = Date.now();
+        const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_STORAGE_KEY) || '0');
+        if (!Number.isFinite(lastReload) || now - lastReload > 60_000) {
+          sessionStorage.setItem(CHUNK_RELOAD_STORAGE_KEY, String(now));
+          window.location.reload();
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
   }
 
   reset = () => {
@@ -134,11 +162,19 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       }
       const details = getErrorDetails(this.state.error);
       const isRenderLoopError = isReact185Error(this.state.error);
-      const showEditorReset = isRenderLoopError || /editor|canvas|panel|studio/i.test(componentName || '');
-      const heading = isRenderLoopError ? 'Editor Render Loop Detected' : details.message;
-      const suggestion = isRenderLoopError
-        ? 'Your projects are safe. Resetting transient editor state clears stuck selections or overlays without losing your artwork.'
-        : details.suggestion;
+      const isStaleChunkError = isChunkLoadError(this.state.error);
+      const showEditorReset =
+        !isStaleChunkError && (isRenderLoopError || /editor|canvas|panel|studio/i.test(componentName || ''));
+      const heading = isStaleChunkError
+        ? 'New Studio Version Available'
+        : isRenderLoopError
+          ? 'Editor Render Loop Detected'
+          : details.message;
+      const suggestion = isStaleChunkError
+        ? 'Kreathief was just updated. Reload once to fetch the latest studio assets safely.'
+        : isRenderLoopError
+          ? 'Your projects are safe. Resetting transient editor state clears stuck selections or overlays without losing your artwork.'
+          : details.suggestion;
 
       if (variant === 'fullscreen' || variant === 'page') {
         return (

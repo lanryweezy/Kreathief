@@ -105,6 +105,13 @@ const InterpolatedCursor: React.FC<InterpolatedCursorProps> = ({ x, y, zoom, pan
   );
 };
 
+import type { Artboard } from '../../types';
+import type { StoreState } from '../../store/useStore';
+
+const ZERO_PAN_OFFSET = { x: 0, y: 0 };
+const EMPTY_ARTBOARDS: Artboard[] = [];
+const EMPTY_ONLINE_USERS: StoreState['onlineUsers'] = [];
+
 /**
  * Enhanced CursorOverlay — shows remote users' cursors (world -> screen transformed),
  * remote selection bounds, active collaborator badges, and active layer soft-lock overlays.
@@ -124,13 +131,13 @@ export const CursorOverlay: React.FC = () => {
   } = useStore(
     useShallow((s) => ({
       cursors: s.cursors,
-      onlineUsers: s.onlineUsers,
+      onlineUsers: Array.isArray(s.onlineUsers) ? s.onlineUsers : EMPTY_ONLINE_USERS,
       activeLayerByUser: s.activeLayerByUser,
       remoteSelections: s.remoteSelections,
       layerLocks: s.layerLocks,
       zoom: s.zoom || 1,
-      panOffset: s.panOffset || { x: 0, y: 0 },
-      artboards: s.artboards || [],
+      panOffset: s.panOffset || ZERO_PAN_OFFSET,
+      artboards: Array.isArray(s.artboards) ? s.artboards : EMPTY_ARTBOARDS,
       activeArtboardId: s.activeArtboardId,
       currentUser: s.user,
     }))

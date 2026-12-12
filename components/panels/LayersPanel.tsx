@@ -9,6 +9,8 @@ import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { PanelHeader } from './PanelHeader';
 import { isLayerSoftLockedByOther } from '../../store/slices/collaborationSlice';
 
+const EMPTY_LAYERS_LIST: Layer[] = [];
+
 // LayerItem Component Props
 interface LayerItemProps {
   layer: Layer;
@@ -384,10 +386,13 @@ export const LayersPanel = () => {
       reorderLayer: state.reorderLayer,
     }))
   );
-  const layers = useMemo(
-    () => artboards.find((a: Artboard) => a.id === activeArtboardId)?.layers || [],
-    [artboards, activeArtboardId]
-  );
+  const layers = useMemo(() => {
+    if (!Array.isArray(artboards)) {
+      return EMPTY_LAYERS_LIST;
+    }
+    const found = artboards.find((a: Artboard) => a.id === activeArtboardId);
+    return Array.isArray(found?.layers) ? found.layers : EMPTY_LAYERS_LIST;
+  }, [artboards, activeArtboardId]);
 
   const [activeTab, setActiveTab] = useState<'layers' | 'arrange'>('layers');
   const containerRef = useRef<HTMLDivElement>(null);

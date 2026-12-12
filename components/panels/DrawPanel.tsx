@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Icons } from '../../constants';
-import { BrushType } from '../../types';
+import { BrushType, BrandKit } from '../../types';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { PanelHeader } from './PanelHeader';
+
+const EMPTY_DRAW_SELECTED_IDS: string[] = [];
+const EMPTY_DRAW_BRAND_KITS: BrandKit[] = [];
 
 interface StudioBrushPreset {
   id: string;
@@ -241,7 +244,11 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
   });
 
   useEffect(() => {
-    localStorage.setItem('kreathief_draw_recent_colors', JSON.stringify(recentColors));
+    try {
+      localStorage.setItem('kreathief_draw_recent_colors', JSON.stringify(recentColors));
+    } catch {
+      // Ignore storage quota or private-mode errors
+    }
   }, [recentColors]);
 
   const {
@@ -276,10 +283,10 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
       setSymmetryMode: state.setSymmetryMode,
       symmetryCount: state.symmetryCount,
       setSymmetryCount: state.setSymmetryCount,
-      selectedLayerIds: state.selectedLayerIds || [],
+      selectedLayerIds: Array.isArray(state.selectedLayerIds) ? state.selectedLayerIds : EMPTY_DRAW_SELECTED_IDS,
       isShapeBuilderActive: state.isShapeBuilderActive,
       setIsShapeBuilderActive: state.setIsShapeBuilderActive,
-      brandKits: state.brandKits || [],
+      brandKits: Array.isArray(state.brandKits) ? state.brandKits : EMPTY_DRAW_BRAND_KITS,
       activeBrandKitId: state.activeBrandKitId,
     }))
   );

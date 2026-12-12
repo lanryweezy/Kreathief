@@ -28,6 +28,8 @@
     "**/*.spec.tsx",
     "tests",
     "playwright.config.ts",
-    "api"
+    "api",
+    "automation",
+    "src/pages"
   ]
 }

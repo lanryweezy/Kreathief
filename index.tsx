@@ -51,6 +51,21 @@ if (import.meta.env.PROD && typeof window !== 'undefined') {
 }
 
 if (typeof window !== 'undefined') {
+  // Auto-recover once when a freshly deployed Vercel build invalidates old lazy-chunk hashes
+  window.addEventListener('vite:preloadError', (event) => {
+    try {
+      const now = Date.now();
+      const lastReload = Number(sessionStorage.getItem('kreathief_chunk_reload_at') || '0');
+      if (!Number.isFinite(lastReload) || now - lastReload > 60_000) {
+        event.preventDefault();
+        sessionStorage.setItem('kreathief_chunk_reload_at', String(now));
+        window.location.reload();
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+  });
+
   // Note: console.error patched by Sentry SDK automatically via browserTracingIntegration
   window.addEventListener('error', (e) => {
     try {

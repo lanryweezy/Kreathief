@@ -48,6 +48,7 @@ function measureProjectsBytes(projects: any[]): number {
 }
 
 type ProfileTab = 'general' | 'preferences' | 'subscription';
+const EMPTY_PROJECTS: any[] = [];
 
 export const ProfileModal: React.FC = () => {
   const { showProfileModal, setShowProfileModal, setShowPricingModal, user, setUser, addToast, credits, projects } =
@@ -60,7 +61,7 @@ export const ProfileModal: React.FC = () => {
         setUser: state.setUser,
         addToast: state.addToast,
         credits: (state as any).credits ?? PLANS.free.monthlyCredits,
-        projects: state.projects || [],
+        projects: Array.isArray(state.projects) ? state.projects : EMPTY_PROJECTS,
       }))
     );
 
