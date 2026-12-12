@@ -121,7 +121,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
 
               <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                 <a
-                  href="/auth"
+                  href="/auth?mode=signin"
                   className="hidden sm:block text-sm font-bold text-gray-400 hover:text-white transition-colors"
                 >
                   Sign In
@@ -163,7 +163,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
                   </a>
                 ))}
                 <a
-                  href="/auth"
+                  href="/auth?mode=signin"
                   className="w-full py-3.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold tracking-wider text-white text-center block"
                 >
                   Sign In

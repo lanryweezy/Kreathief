@@ -15,9 +15,13 @@ interface AuthProps {
 
 export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
   const location = useLocation();
-  const redirectParam = new URLSearchParams(location.search).get('redirect');
+  const searchParams = new URLSearchParams(location.search);
+  const redirectParam = searchParams.get('redirect');
+  const authModeParam = searchParams.get('mode');
   const isResetPasswordRoute = location.pathname === '/auth/reset-password' || location.hash.includes('type=recovery');
-  const [isSignUp, setIsSignUp] = useState(false);
+  const [isSignUp, setIsSignUp] = useState(
+    () => authModeParam === 'signup' || (authModeParam !== 'signin' && redirectParam === '/editor')
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -124,7 +128,7 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
   };
 
   return (
-    <div className="min-h-dvh w-full bg-surface-dark-0 flex items-center justify-center relative overflow-hidden">
+    <div className="min-h-dvh w-full bg-surface-dark-0 flex flex-col items-center justify-center relative overflow-x-hidden px-4 py-14 sm:p-6">
       {/* Background Elements */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
         <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] bg-white/[0.03] rounded-full blur-[140px]"></div>
@@ -132,15 +136,17 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
       </div>
 
       {/* Back to Home */}
-      <a
-        href="/"
-        className="absolute top-8 left-8 z-50 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 hover:text-white transition-colors group"
-      >
-        <Icons.ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-        Back to Home
-      </a>
+      <div className="w-full max-w-[1000px] mb-3 lg:mb-0 lg:absolute lg:top-6 lg:left-8 z-50">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 hover:text-white transition-colors group"
+        >
+          <Icons.ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
+          Back to Home
+        </Link>
+      </div>
 
-      <div className="flex w-full max-w-[1000px] min-h-[600px] max-h-[calc(100dvh-3rem)] bg-surface-dark-1 rounded-[32px] border border-white/5 shadow-2xl relative z-10 overflow-y-auto m-6">
+      <div className="flex w-full max-w-[1000px] min-h-[580px] lg:max-h-[calc(100dvh-5rem)] bg-surface-dark-1 rounded-[28px] sm:rounded-[32px] border border-white/10 shadow-2xl relative z-10 overflow-y-auto">
         {/* Left Side: Illustration/Text (Desktop Only) */}
         <div className="hidden lg:flex flex-1 bg-surface-dark-1 relative overflow-hidden p-16 flex-col justify-between border-r border-white/5">
           <div className="absolute inset-0 pointer-events-none">
@@ -165,46 +171,36 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
               <span className="font-display font-bold text-2xl tracking-tight text-white">Kreathief</span>
             </div>
 
-            <h2 className="text-5xl font-black tracking-tighter text-white mb-6 leading-[0.9]">
-              The future of <br />
+            <h2 className="text-5xl font-black tracking-tighter text-white mb-5 leading-[0.95]">
+              Editable AI <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-200 to-zinc-400">
-                Design is AI.
+                Built for Print.
               </span>
             </h2>
-            <p className="text-gray-400 text-lg max-w-sm leading-relaxed font-medium">
-              Join thousands of professionals creating high-end graphics at the speed of thought.
+            <p className="text-zinc-400 text-base max-w-sm leading-relaxed font-medium">
+              Go from prompt to editable vector layers, 3D product mockups, and 300 DPI CMYK PDFs in one browser studio.
             </p>
           </div>
 
-          <div className="relative z-10">
-            <div className="flex items-center gap-4 mb-8">
-              <div className="flex -space-x-3">
-                {[
-                  '/images/avatar_1_1772614969136.webp',
-                  '/images/avatar_2_1772614992003.webp',
-                  '/images/avatar_3_1772615019487.webp',
-                ].map((src, i) => (
-                  <img
-                    key={i}
-                    src={src}
-                    alt={`Creator ${i + 1}`}
-                    className="w-10 h-10 rounded-full border-2 border-surface-dark-1 object-cover bg-neutral-900"
-                  />
-                ))}
+          <div className="relative z-10 space-y-5">
+            <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-2.5">
+              <div className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400">
+                Included Free Forever
               </div>
-              <p className="text-xs font-semibold text-gray-400 tracking-wide">
-                Trusted by 10,000+ Designers & Studios
-              </p>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                {['50 AI Credits / Mo', 'Editable SVG Layers', '300 DPI CMYK PDF', '5,200+ Studio Assets'].map(
+                  (feat) => (
+                    <div key={feat} className="flex items-center gap-2">
+                      <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span className="text-xs font-medium text-zinc-200 whitespace-nowrap">{feat}</span>
+                    </div>
+                  )
+                )}
+              </div>
             </div>
-
-            <div className="flex items-center gap-6">
-              {['Vector Engine', 'Multi-Model AI', 'Print & SVG Export'].map((f) => (
-                <div key={f} className="flex items-center gap-2">
-                  <Icons.Check className="w-3.5 h-3.5 text-zinc-300" />
-                  <span className="text-xs font-medium text-gray-400">{f}</span>
-                </div>
-              ))}
-            </div>
+            <p className="text-[11px] font-medium text-zinc-500">
+              No credit card required · Full commercial rights on exports
+            </p>
           </div>
         </div>
 
@@ -256,7 +252,7 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
                   onClick={handleGoogleSignIn}
                   disabled={loading}
                   data-testid="google-signin-button"
-                  className="w-full bg-[#FAFAFA] hover:bg-white border border-white/20 rounded-xl py-4 px-6 text-[#0A0A0C] text-xs font-black uppercase tracking-[0.18em] transition-all flex items-center justify-center gap-3.5 disabled:opacity-50 group shadow-lg shadow-black/30 cursor-pointer"
+                  className="w-full bg-[#FAFAFA] hover:bg-white border border-white/20 rounded-xl py-3.5 px-4 sm:px-6 text-[#0A0A0C] text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all flex items-center justify-center gap-3 disabled:opacity-50 group shadow-lg shadow-black/30 cursor-pointer"
                 >
                   <svg className="w-5 h-5 transition-transform group-hover:scale-105" viewBox="0 0 24 24">
                     <path
@@ -470,7 +466,7 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
                         <button
                           type="button"
                           onClick={() => setIsForgotPassword(true)}
-                          className="text-[9px] font-black text-brand-600 hover:text-accent uppercase tracking-widest transition-colors"
+                          className="text-[10px] font-bold text-zinc-400 hover:text-white uppercase tracking-wider transition-colors cursor-pointer"
                         >
                           Forgot?
                         </button>
@@ -516,10 +512,10 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
                   loading={loading}
                   variant="accent"
                   size="lg"
-                  className="w-full font-black uppercase tracking-[0.2em] mt-6"
+                  className="w-full font-black uppercase tracking-[0.12em] sm:tracking-[0.18em] whitespace-nowrap mt-6"
                 >
-                  {isForgotPassword ? 'Send Reset Link' : isSignUp ? 'Create My Account' : 'Sign In'}
-                  {!loading && <Icons.ArrowRight className="w-4 h-4 ml-3" />}
+                  {isForgotPassword ? 'Send Reset Link' : isSignUp ? 'Create Account' : 'Sign In'}
+                  {!loading && <Icons.ArrowRight className="w-4 h-4 ml-2.5 shrink-0" />}
                 </Button>
               </form>
             )}

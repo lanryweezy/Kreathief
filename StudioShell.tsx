@@ -356,7 +356,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
   };
 
   const handleStartAuth = () => {
-    navigate('/auth?redirect=/editor');
+    navigate('/auth?mode=signup&redirect=/editor');
   };
 
   const handleLogout = async () => {

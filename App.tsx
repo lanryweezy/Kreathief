@@ -108,7 +108,7 @@ const App: React.FC = () => {
   }, []);
 
   const handleStartAuth = () => {
-    navigate('/auth?redirect=/editor');
+    navigate('/auth?mode=signup&redirect=/editor');
   };
 
   if (!isPublicMarketingRoute(location.pathname, location.search)) {

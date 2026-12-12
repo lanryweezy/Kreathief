@@ -110,7 +110,7 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
   const currentSlide = HERO_SLIDES[activeSlide];
 
   return (
-    <section className="relative pt-32 pb-20 sm:pt-48 md:pt-80 md:pb-36 overflow-hidden min-h-[100vh] md:min-h-[120vh] flex flex-col items-center justify-start bg-[#08080d]">
+    <section className="relative pt-24 pb-16 sm:pt-32 md:pt-36 md:pb-28 overflow-hidden min-h-[100vh] md:min-h-[110vh] flex flex-col items-center justify-start bg-[#08080d]">
       {/* Background Rotating Cinematic Imagery */}
       <div className="absolute top-0 inset-x-0 h-[85vh] pointer-events-none overflow-hidden select-none">
         <AnimatePresence mode="wait">
@@ -140,9 +140,9 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
         <div className="absolute inset-0 bg-dot-pattern opacity-[0.03] mix-blend-overlay" />
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-6 mt-10 md:mt-16 relative z-10 w-full flex flex-col items-center">
+      <div className="max-w-[1400px] mx-auto px-6 mt-4 md:mt-6 relative z-10 w-full flex flex-col items-center">
         {/* Main Headline */}
-        <div className="text-center w-full max-w-6xl mb-8 relative flex flex-col items-center">
+        <div className="text-center w-full max-w-5xl mb-7 relative flex flex-col items-center">
           <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-[80px] font-black tracking-tighter leading-[0.95] text-white select-none text-balance">
             Design at the <br className="hidden md:block" />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-white to-neutral-200 drop-shadow-[0_4px_24px_rgba(0,0,0,0.75)]">
@@ -153,32 +153,34 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
               — AI Creative Studio for Vector Graphics, Brand Campaigns, and Print Design
             </span>
           </h1>
+          <p className="mt-5 max-w-2xl text-sm sm:text-base md:text-lg text-zinc-300/90 font-medium leading-relaxed text-balance drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
+            The AI creative studio that builds editable vector layers, 3D mockups, and 300 DPI print-ready CMYK PDFs
+            directly in your browser.
+          </p>
         </div>
 
         {/* Action Controls */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.3 }}
-          className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-8 z-20"
-        >
+        <div className="flex flex-col items-center justify-center gap-3 mb-6 z-20">
           <MagneticButton strength={25}>
             <button
               onClick={onGetStarted}
               className="px-9 py-4 border border-white/20 bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black hover:bg-neutral-100 rounded-full font-black text-sm tracking-wide uppercase transition-all transform active:scale-95 flex items-center justify-center gap-3 shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_4px_20px_rgba(255,255,255,0.15)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_8px_30px_rgba(255,255,255,0.3)] group"
             >
-              <span>Launch Studio</span>
+              <span>Start Free Studio</span>
               <Icons.ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform duration-300" />
             </button>
           </MagneticButton>
-        </motion.div>
+          <p className="text-[11px] sm:text-xs font-medium text-zinc-300 text-center tracking-wide drop-shadow-[0_1px_8px_rgba(0,0,0,0.9)]">
+            50 free AI credits/mo · No card required · PNG, SVG, PSD &amp; Print PDF
+          </p>
+        </div>
 
         {/* 3D PRODUCT CANVAS PREVIEW */}
         <div
           ref={frameRef}
           onMouseMove={handleFrameMouseMove}
           onMouseLeave={handleFrameMouseLeave}
-          className="relative w-full max-w-[1320px] perspective-[2000px] mt-8"
+          className="relative w-full max-w-[1320px] perspective-[2000px] mt-4 md:mt-6"
         >
           {/* Ambient Subtle Glow based on active mode */}
           <div

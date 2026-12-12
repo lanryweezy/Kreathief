@@ -47,7 +47,7 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
       <div
         ref={menuRef}
         data-testid="artboard-workspace-bar"
-        className="absolute bottom-16 sm:bottom-3 left-1/2 -translate-x-1/2 z-[85] max-w-[calc(100vw-24px)] sm:max-w-[calc(100vw-340px)] flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-surface-dark-2/92 backdrop-blur-xl border border-white/15 shadow-2xl"
+        className="absolute bottom-16 md:bottom-4 left-1/2 -translate-x-1/2 md:left-4 md:translate-x-0 z-[85] max-w-[calc(100vw-24px)] md:max-w-[calc(100%-260px)] flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-surface-dark-2/92 backdrop-blur-xl border border-white/15 shadow-2xl"
       >
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-[220px] sm:max-w-[380px]">
           {artboards.map((ab, idx) => {
