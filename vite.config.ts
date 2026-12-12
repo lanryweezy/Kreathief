@@ -224,10 +224,10 @@ export default defineConfig(({ mode }) => {
           clientsClaim: true,
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
-          // Precache lean app shell, manifest icons, and studio WOFF2 fonts/CSS so offline canvas works reliably
-          // without forcing 8 MB of lazy chunks, workers, or marketing screenshots into install-time precache.
+          // Never precache index.html Cache-First: rapid Vercel deploys invalidate lazy chunk hashes,
+          // so serving precached stale HTML causes dynamic import failures until SW cache is cleared.
+          // HTML navigations instead use NetworkFirst below, while fonts/icons stay precached.
           globPatterns: [
-            'index.html',
             'offline.html',
             'manifest.webmanifest',
             'logo.svg',
@@ -236,12 +236,9 @@ export default defineConfig(({ mode }) => {
             'pwa-512x512.png',
             'styles/fonts.css',
             'fonts/*.woff2',
-            'assets/index-*.css',
-            'assets/index-*.js',
-            'assets/app-shell-*.js',
-            'assets/vendor-react-*.js',
           ],
           globIgnores: [
+            '**/index.html',
             '**/qa-guide.html',
             '**/og-image.png',
             '**/*.worker-*.js',
@@ -256,15 +253,25 @@ export default defineConfig(({ mode }) => {
             '**/*.wasm',
             '**/ort*',
           ],
-          navigateFallback: 'index.html',
-          navigateFallbackDenylist: [/^\/api/],
+          navigateFallback: null,
           runtimeCaching: [
+            {
+              urlPattern: ({ request }) => request.mode === 'navigate',
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'app-html-cache',
+                networkTimeoutSeconds: 4,
+                cacheableResponse: { statuses: [200] },
+                expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 },
+              },
+            },
             {
               urlPattern: /\/assets\/.*\.(?:js|css)$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'hashed-assets-cache',
-                expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 * 90 },
+                cacheableResponse: { statuses: [200] },
+                expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 * 30 },
               },
             },
             {

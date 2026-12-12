@@ -163,8 +163,26 @@ export function getErrorDetails(error: Error | unknown): ErrorDetails {
     };
   }
 
+  // Stale lazy-chunk / deploy update errors must never masquerade as offline network errors
+  if (
+    /failed to fetch dynamically imported module|importing a module script failed|chunkloaderror|loading chunk .* failed|error loading dynamically imported module|unable to preload css|expected a javascript module script/.test(
+      errorMessage
+    )
+  ) {
+    return {
+      code: ErrorCode.NETWORK_ERROR,
+      message: 'New studio version available',
+      suggestion: 'Kreathief was just updated. Click Clear Cache & Reload to load the latest version.',
+      recoverable: true,
+    };
+  }
+
   // Network and permission checks follow policy/rate-limit/timeout so safety blocks, 429s, and aborts match first
-  if (/network|fetch|connection|offline|\b50[23]\b/.test(errorMessage)) {
+  if (
+    /(?:network\s?error|failed to fetch|load failed|err_network|err_internet_disconnected|connection\s+(?:refused|reset|failed|lost|closed)|offline|\b50[23]\b)/.test(
+      errorMessage
+    )
+  ) {
     return {
       code: ErrorCode.NETWORK_ERROR,
       message: 'Network connection error',

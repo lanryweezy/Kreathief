@@ -18,7 +18,7 @@ interface ErrorBoundaryState {
 
 const REACT_185_PATTERN = /#185|maximum update depth|objects are not valid as a react child/i;
 const CHUNK_LOAD_ERROR_PATTERN =
-  /failed to fetch dynamically imported module|importing a module script failed|chunkloaderror|loading chunk .* failed|error loading dynamically imported module/i;
+  /failed to fetch dynamically imported module|importing a module script failed|chunkloaderror|loading chunk .* failed|error loading dynamically imported module|unable to preload css|expected a javascript module script/i;
 const CHUNK_RELOAD_STORAGE_KEY = 'kreathief_chunk_reload_at';
 
 function isReact185Error(error: Error | null): boolean {
@@ -32,11 +32,21 @@ export function isChunkLoadError(error: Error | null): boolean {
   if (!error) {
     return false;
   }
-  return (
-    CHUNK_LOAD_ERROR_PATTERN.test(error.message || '') ||
-    CHUNK_LOAD_ERROR_PATTERN.test(error.name || '') ||
-    CHUNK_LOAD_ERROR_PATTERN.test(error.stack || '')
-  );
+  const msg = error.message || '';
+  const name = error.name || '';
+  const stack = error.stack || '';
+  if (
+    CHUNK_LOAD_ERROR_PATTERN.test(msg) ||
+    CHUNK_LOAD_ERROR_PATTERN.test(name) ||
+    CHUNK_LOAD_ERROR_PATTERN.test(stack)
+  ) {
+    return true;
+  }
+  // Safari/Chromium dynamic import errors sometimes surface as plain "Failed to fetch" or "Load failed"
+  if (/^(?:failed to fetch|load failed)$/i.test(msg.trim()) && /\/assets\/|lazy|preload|import/i.test(stack)) {
+    return true;
+  }
+  return false;
 }
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -82,14 +92,15 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
     this.props.onError?.(error, errorInfo);
 
-    // If a new production deploy replaced hashed lazy chunks, trigger a single guarded reload
+    // If a new production deploy replaced hashed lazy chunks, flush stale SW precaches
+    // and trigger a single guarded reload so the browser loads the new index.html.
     if (typeof window !== 'undefined' && isChunkLoadError(error)) {
       try {
         const now = Date.now();
         const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_STORAGE_KEY) || '0');
         if (!Number.isFinite(lastReload) || now - lastReload > 60_000) {
           sessionStorage.setItem(CHUNK_RELOAD_STORAGE_KEY, String(now));
-          window.location.reload();
+          void this.clearCacheAndReload();
         }
       } catch {
         // Ignore storage restrictions
@@ -186,7 +197,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               <h1 className="text-xl font-semibold text-white mb-2" title={this.state.error.message || 'Error'}>
                 {heading}
               </h1>
-              <p className="text-sm text-neutral-400 mb-6">{suggestion}</p>
+              <p className="text-sm text-neutral-400 mb-4">{suggestion}</p>
+              {this.state.error.message && (
+                <p className="text-[11px] font-mono text-neutral-500 bg-white/[0.03] border border-white/5 rounded-lg px-3 py-2 mb-5 break-words line-clamp-2">
+                  {this.state.error.name ? `${this.state.error.name}: ` : ''}
+                  {this.state.error.message}
+                </p>
+              )}
               <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 justify-center">
                 {showEditorReset && (
                   <button

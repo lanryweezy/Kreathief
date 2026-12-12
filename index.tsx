@@ -51,7 +51,8 @@ if (import.meta.env.PROD && typeof window !== 'undefined') {
 }
 
 if (typeof window !== 'undefined') {
-  // Auto-recover once when a freshly deployed Vercel build invalidates old lazy-chunk hashes
+  // Auto-recover once when a freshly deployed Vercel build invalidates old lazy-chunk hashes.
+  // Clear stale Service Worker HTML precaches before reloading so the browser fetches fresh index.html.
   window.addEventListener('vite:preloadError', (event) => {
     try {
       const now = Date.now();
@@ -59,7 +60,22 @@ if (typeof window !== 'undefined') {
       if (!Number.isFinite(lastReload) || now - lastReload > 60_000) {
         event.preventDefault();
         sessionStorage.setItem('kreathief_chunk_reload_at', String(now));
-        window.location.reload();
+        const clearStaleSwAndReload = async () => {
+          try {
+            if ('serviceWorker' in navigator) {
+              const regs = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(regs.map((r) => r.unregister()));
+            }
+            if ('caches' in window) {
+              const keys = await window.caches.keys();
+              await Promise.all(keys.map((k) => window.caches.delete(k)));
+            }
+          } catch {
+            // Proceed with reload even if cache cleanup is blocked
+          }
+          window.location.reload();
+        };
+        void clearStaleSwAndReload();
       }
     } catch {
       // Ignore storage access restrictions
