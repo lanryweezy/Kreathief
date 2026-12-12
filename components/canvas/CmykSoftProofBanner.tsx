@@ -37,15 +37,23 @@ export const CmykSoftProofBanner: React.FC<CmykSoftProofBannerProps> = React.mem
     useEffect(() => {
       const unsubscribe = colorManagement.subscribe(() => {
         const nextStatus = colorManagement.getStatus();
-        setEngineStatus(nextStatus);
+        setEngineStatus((prev) =>
+          prev.engine === nextStatus.engine && prev.profileName === nextStatus.profileName ? prev : nextStatus
+        );
         if (
           nextStatus.profileName === 'FOGRA39' ||
           nextStatus.profileName === 'SWOP' ||
           nextStatus.profileName === 'GRACoL'
         ) {
-          setSelectedProfile(nextStatus.profileName);
+          setSelectedProfile((prev) =>
+            prev === nextStatus.profileName ? prev : (nextStatus.profileName as StandardCmykProfileId)
+          );
         }
       });
+      return unsubscribe;
+    }, []);
+
+    useEffect(() => {
       const isStdActive =
         engineStatus.profileName === 'FOGRA39' ||
         engineStatus.profileName === 'SWOP' ||
@@ -53,7 +61,6 @@ export const CmykSoftProofBanner: React.FC<CmykSoftProofBannerProps> = React.mem
       if (cmykSoftProof && !isCustomProfile && (!isStdActive || engineStatus.profileName !== selectedProfile)) {
         void colorManagement.loadStandardProfile(selectedProfile);
       }
-      return unsubscribe;
     }, [cmykSoftProof, selectedProfile, isCustomProfile, engineStatus.profileName]);
 
     const report = useMemo(

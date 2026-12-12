@@ -96,9 +96,12 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
     const undoStackRef = useRef<VectorPath[]>([]);
     const redoStackRef = useRef<VectorPath[]>([]);
 
-    // Notify parent of initial style options cleanly
+    const onStyleChangeRef = useRef(onStyleChange);
+    onStyleChangeRef.current = onStyleChange;
+
+    // Notify parent of initial style options cleanly without depending on callback identity
     useEffect(() => {
-      onStyleChange?.({
+      onStyleChangeRef.current?.({
         hasFill: penOptions.hasFill,
         hasStroke: penOptions.hasStroke,
         strokeWidth: penOptions.strokeWidth,
@@ -106,7 +109,6 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
         fillColor: penOptions.fillColor,
       });
     }, [
-      onStyleChange,
       penOptions.hasFill,
       penOptions.hasStroke,
       penOptions.strokeWidth,

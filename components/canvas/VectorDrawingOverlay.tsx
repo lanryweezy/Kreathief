@@ -26,6 +26,10 @@ export const VectorDrawingOverlay: React.FC<VectorDrawingOverlayProps> = ({
   onClosePenMode,
 }) => {
   const [activeVectorPath, setActiveVectorPath] = useState<VectorPath | null>(null);
+  const activeVectorPathRef = useRef<VectorPath | null>(null);
+  activeVectorPathRef.current = activeVectorPath;
+  const brushColorRef = useRef(brushColor);
+  brushColorRef.current = brushColor;
   const [selectedVectorPointIndices, setSelectedVectorPointIndices] = useState<number[]>([]);
   const penStyleRef = useRef<PenStyleOptions | null>(null);
   const handleStyleChange = useCallback((style: PenStyleOptions) => {
@@ -33,22 +37,23 @@ export const VectorDrawingOverlay: React.FC<VectorDrawingOverlayProps> = ({
   }, []);
 
   useEffect(() => {
+    const currentPath = activeVectorPathRef.current;
     if (isDrawing && brushType === 'vector_pencil') {
-      if (!activeVectorPath) {
+      if (!currentPath) {
         setActiveVectorPath({
           points: [],
           isClosed: false,
         });
       }
     } else if (!isDrawing) {
-      if (activeVectorPath && activeVectorPath.points.length > 1) {
+      if (currentPath && currentPath.points.length > 1) {
         const { artboards, activeArtboardId, addLayer } = useStore.getState();
         const targetBoard = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
         const payload = buildCommittedVectorLayerPayload(
-          activeVectorPath,
+          currentPath,
           { x: targetBoard?.x ?? 0, y: targetBoard?.y ?? 0 },
           penStyleRef.current ?? undefined,
-          brushColor
+          brushColorRef.current
         );
 
         const newLayer: ShapeLayer = {
@@ -89,10 +94,10 @@ export const VectorDrawingOverlay: React.FC<VectorDrawingOverlayProps> = ({
         };
         addLayer(newLayer);
       }
-      setActiveVectorPath(null);
-      setSelectedVectorPointIndices([]);
+      setActiveVectorPath((prev) => (prev === null ? prev : null));
+      setSelectedVectorPointIndices((prev) => (prev.length === 0 ? prev : []));
     }
-  }, [isDrawing, brushType, activeVectorPath, brushColor]);
+  }, [isDrawing, brushType]);
 
   const handleUpdateVectorPath = (pathData: VectorPath) => {
     setActiveVectorPath(pathData);

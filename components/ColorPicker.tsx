@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useStore } from '../store/useStore';
-import { useShallow } from 'zustand/react/shallow';
 import { Icons } from '../constants';
 import { Dropdown } from './Dropdown';
 import { ColorHarmonyGenerator } from './panels/ColorHarmonyGenerator';
@@ -81,18 +80,17 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
     const popoverRef = useRef<HTMLButtonElement>(null);
     const dropdownContainerRef = useRef<HTMLDivElement>(null);
 
-    // Get image layers from active artboard for photo color extraction
-    const imageLayers = useStore(
-      useShallow((state) => {
-        if (!Array.isArray(state.artboards)) {
-          return EMPTY_IMAGE_LAYERS;
-        }
-        const artboard = state.artboards.find((a: any) => a.id === state.activeArtboardId);
-        if (!artboard || !Array.isArray(artboard.layers)) {
-          return EMPTY_IMAGE_LAYERS;
-        }
-        return artboard.layers.filter((l: any) => l.type === 'image' && l.visible && l.src) as ImageLayer[];
-      })
+    // Get active artboard layers cleanly and derive image layers in useMemo (avoids .filter() inside Zustand selector)
+    const activeArtboardLayers = useStore((state) => {
+      if (!Array.isArray(state.artboards)) {
+        return EMPTY_IMAGE_LAYERS;
+      }
+      const artboard = state.artboards.find((a: any) => a.id === state.activeArtboardId);
+      return artboard && Array.isArray(artboard.layers) ? artboard.layers : EMPTY_IMAGE_LAYERS;
+    });
+    const imageLayers = useMemo(
+      () => activeArtboardLayers.filter((l: any) => l?.type === 'image' && l.visible && l.src) as ImageLayer[],
+      [activeArtboardLayers]
     );
 
     const hasEyeDropper = typeof window !== 'undefined' && 'EyeDropper' in window;
@@ -121,7 +119,9 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
         if (!cancelled) {
           // Deduplicate and take up to 10 unique colors
           const unique = [...new Set(allColors)].slice(0, 10);
-          setPhotoColors(unique);
+          setPhotoColors((prev) =>
+            prev.length === unique.length && prev.every((c, idx) => c === unique[idx]) ? prev : unique
+          );
         }
       };
       extractColors();
@@ -136,7 +136,8 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
         return;
       }
       const unsubscribe = colorManagement.subscribe(() => {
-        setIccStatus(colorManagement.getStatus());
+        const next = colorManagement.getStatus();
+        setIccStatus((prev) => (prev.engine === next.engine && prev.profileName === next.profileName ? prev : next));
       });
       if (cmykMode && !colorManagement.isIccActive()) {
         void colorManagement.loadStandardProfile('FOGRA39');
@@ -199,7 +200,11 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
     // Sync CMYK values when color changes
     useEffect(() => {
       if (cmyk) {
-        setCmykValues({ c: cmyk.c, m: cmyk.m, y: cmyk.y, k: cmyk.k });
+        setCmykValues((prev) =>
+          prev.c === cmyk.c && prev.m === cmyk.m && prev.y === cmyk.y && prev.k === cmyk.k
+            ? prev
+            : { c: cmyk.c, m: cmyk.m, y: cmyk.y, k: cmyk.k }
+        );
       }
     }, [cmyk]);
 

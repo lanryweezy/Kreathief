@@ -170,6 +170,37 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
 
   const lastAutoLayoutSigRef = useRef<string>('');
 
+  // Memoize artboards signature to prevent unnecessary re-renders (React #185 fix)
+  const artboardsSignature = useMemo(() => {
+    if (!Array.isArray(artboards) || artboards.length === 0) {
+      return '';
+    }
+
+    const groups: string[] = [];
+    for (const artboard of artboards) {
+      if (!Array.isArray(artboard?.layers)) {
+        continue;
+      }
+
+      const groupsWithLayout = artboard.layers.filter((l: Layer) => l?.type === 'group' && (l as any).autoLayout);
+
+      for (const group of groupsWithLayout) {
+        const children = artboard.layers.filter((l: Layer) => l?.groupId === group.id);
+        const childSig = children
+          .map(
+            (c: Layer) =>
+              `${c.id}@${Math.round(c.x)},${Math.round(c.y)},${Math.round(c.width || 0)},${Math.round((c as any).height || 0)}`
+          )
+          .join('|');
+        groups.push(
+          `${group.id}:${children.length}:${Math.round(group.x)},${Math.round(group.y)},${Math.round(group.width || 0)},${Math.round((group as any).height || 0)}[${childSig}]`
+        );
+      }
+    }
+
+    return groups.join(';');
+  }, [artboards]);
+
   React.useEffect(() => {
     const startFonts = () => {
       void import('../services/FontLoader').then((m) => m.initFontLoader?.()).catch(() => {});
@@ -261,7 +292,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     }, 120);
 
     return () => clearTimeout(timer);
-  }, [artboards]);
+  }, [artboardsSignature]); // Only re-run when artboards signature changes
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
     window.addEventListener('resize', handleResize);

@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useMemo } from 'react';
 import { useStore } from '../store/useStore';
 import { Layer } from '../types';
 import { buildSceneGraph } from '../types/sceneGraph';
@@ -25,19 +25,26 @@ export function pointInLayer(point: { x: number; y: number }, layer: Layer): boo
   return point.x >= lx && point.x <= lx + lw && point.y >= ly && point.y <= ly + lh;
 }
 
+const EMPTY_ACTIVE_LAYERS: Layer[] = [];
+const EMPTY_SELECTED_IDS: string[] = [];
+
 export function useSelectionEngine() {
   const [selectionState, setSelectionState] = useState<SelectionState>('idle');
   const lastCycleIndexRef = useRef<number>(-1);
   const lastCyclePointRef = useRef<{ x: number; y: number } | null>(null);
 
-  const selectedIds = useStore((s) => s.selectedLayerIds);
+  const rawSelectedIds = useStore((s) => s.selectedLayerIds);
+  const selectedIds = Array.isArray(rawSelectedIds) ? rawSelectedIds : EMPTY_SELECTED_IDS;
   const artboards = useStore((s) => s.artboards);
   const activeArtboardId = useStore((s) => s.activeArtboardId);
 
-  const activeLayers: Layer[] = (() => {
-    const ab = artboards?.find((a: any) => a.id === activeArtboardId);
-    return ab?.layers ?? [];
-  })();
+  const activeLayers: Layer[] = useMemo(() => {
+    if (!Array.isArray(artboards)) {
+      return EMPTY_ACTIVE_LAYERS;
+    }
+    const ab = artboards.find((a: any) => a.id === activeArtboardId);
+    return Array.isArray(ab?.layers) ? ab.layers : EMPTY_ACTIVE_LAYERS;
+  }, [artboards, activeArtboardId]);
 
   const isLocked = useCallback(
     (id: string): boolean => {
@@ -67,7 +74,9 @@ export function useSelectionEngine() {
 
   const select = useCallback(
     (id: string) => {
-      if (isLocked(id)) return;
+      if (isLocked(id)) {
+        return;
+      }
       useStore.getState().selectLayer(id);
     },
     [isLocked]
@@ -75,7 +84,9 @@ export function useSelectionEngine() {
 
   const multiSelect = useCallback(
     (id: string) => {
-      if (isLocked(id)) return;
+      if (isLocked(id)) {
+        return;
+      }
       useStore.getState().multiSelectLayer(id, true);
     },
     [isLocked]
@@ -107,7 +118,9 @@ export function useSelectionEngine() {
     (point: { x: number; y: number }): string | null => {
       // Find all unlocked, visible layers that contain this point
       const candidates = activeLayers.filter((l) => {
-        if (isLocked(l.id) || !isVisible(l.id)) return false;
+        if (isLocked(l.id) || !isVisible(l.id)) {
+          return false;
+        }
         return pointInLayer(point, l);
       });
 
@@ -120,10 +133,7 @@ export function useSelectionEngine() {
 
       // Check if clicking at approximately the same point (within 5px)
       const lastPoint = lastCyclePointRef.current;
-      const isSameLocation =
-        lastPoint &&
-        Math.abs(lastPoint.x - point.x) <= 5 &&
-        Math.abs(lastPoint.y - point.y) <= 5;
+      const isSameLocation = lastPoint && Math.abs(lastPoint.x - point.x) <= 5 && Math.abs(lastPoint.y - point.y) <= 5;
 
       let nextIndex = 0;
       if (isSameLocation && lastCycleIndexRef.current !== -1) {

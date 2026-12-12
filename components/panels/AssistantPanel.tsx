@@ -215,6 +215,17 @@ interface AssistantPanelProps {
   onClose?: () => void;
 }
 
+const EMPTY_TOOL_STEPS: AgentToolStep[] = [];
+const EMPTY_BRAND_KITS: any[] = [];
+const EMPTY_LASSO_POINTS: any[] = [];
+const EMPTY_SNAPSHOTS: any[] = [];
+const EMPTY_CONVERSATION: any[] = [];
+const EMPTY_ARTBOARDS: any[] = [];
+const EMPTY_SELECTED_IDS: string[] = [];
+const EMPTY_VARIANTS: any[] = [];
+const EMPTY_THINKING_LOG: any[] = [];
+const EMPTY_A2UI_SURFACES: any[] = [];
+
 export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   const {
     agentStatus,
@@ -279,10 +290,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   } = useStore(
     useShallow((state) => ({
       agentStatus: state.agentStatus,
-      agentVariants: state.agentVariants,
+      agentVariants: Array.isArray(state.agentVariants) ? state.agentVariants : EMPTY_VARIANTS,
       agentError: state.agentError,
       agentIntent: state.agentIntent,
-      thinkingLog: state.thinkingLog,
+      thinkingLog: Array.isArray(state.thinkingLog) ? state.thinkingLog : EMPTY_THINKING_LOG,
       cancelAgenticWorkflow: state.cancelAgenticWorkflow,
       runAgenticRefine: state.runAgenticRefine,
       runMotionDirector: state.runMotionDirector,
@@ -290,21 +301,23 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       branchAgentVariantDirection: state.branchAgentVariantDirection,
       resetAgentState: state.resetAgentState,
       resetUnifiedSession: (state as any).resetUnifiedSession,
-      selectedLayerIds: state.selectedLayerIds,
+      selectedLayerIds: Array.isArray(state.selectedLayerIds) ? state.selectedLayerIds : EMPTY_SELECTED_IDS,
       styleReference: state.styleReference,
       setStyleReference: state.setStyleReference,
       clearStyleReference: state.clearStyleReference,
       submitUnifiedPrompt: state.submitUnifiedPrompt,
       canvasSize: state.canvasSize,
       remixFacetControls: state.remixFacetControls,
-      activeA2UISurfaces: state.activeA2UISurfaces,
+      activeA2UISurfaces: Array.isArray(state.activeA2UISurfaces) ? state.activeA2UISurfaces : EMPTY_A2UI_SURFACES,
       handleA2UIAction: state.handleA2UIAction,
       dismissA2UISurface: state.dismissA2UISurface,
       revertA2UISurface: (state as any).revertA2UISurface,
       runBrandGuardrailA2UIAudit: state.runBrandGuardrailA2UIAudit,
       streamingResponseText: (state as any).streamingResponseText || '',
       streamingStepStatus: (state as any).streamingStepStatus || null,
-      streamingToolSteps: ((state as any).streamingToolSteps || []) as AgentToolStep[],
+      streamingToolSteps: (Array.isArray((state as any).streamingToolSteps)
+        ? (state as any).streamingToolSteps
+        : EMPTY_TOOL_STEPS) as AgentToolStep[],
       previewingCheckpointMessageId: (state as any).previewingCheckpointMessageId || null,
       restoreTurnCheckpoint: (state as any).restoreTurnCheckpoint,
       previewTurnCheckpoint: (state as any).previewTurnCheckpoint,
@@ -312,17 +325,17 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       pinSelectedLayerAsProduct: (state as any).pinSelectedLayerAsProduct,
       clearLockedProductReference: (state as any).clearLockedProductReference,
       credits: (state as any).credits,
-      brandKits: (state as any).brandKits || [],
+      brandKits: Array.isArray((state as any).brandKits) ? (state as any).brandKits : EMPTY_BRAND_KITS,
       activeBrandKitId: (state as any).activeBrandKitId || null,
       useBrandInPrompts: (state as any).useBrandInPrompts !== false,
       setActiveBrandKitId: (state as any).setActiveBrandKitId,
       setUseBrandInPrompts: (state as any).setUseBrandInPrompts,
-      lassoPoints: (state as any).lassoPoints || [],
+      lassoPoints: Array.isArray((state as any).lassoPoints) ? (state as any).lassoPoints : EMPTY_LASSO_POINTS,
       cancelLasso: (state as any).cancelLasso,
-      snapshots: (state as any).snapshots || [],
+      snapshots: Array.isArray((state as any).snapshots) ? (state as any).snapshots : EMPTY_SNAPSHOTS,
       setShowVersionDiff: (state as any).setShowVersionDiff,
 
-      conversationHistory: state.conversationHistory || [],
+      conversationHistory: Array.isArray(state.conversationHistory) ? state.conversationHistory : EMPTY_CONVERSATION,
       isAnalyzing: state.isAnalyzing,
       currentCritique: state.currentCritique,
       enhancedCritique: state.enhancedCritique,
@@ -330,7 +343,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       clearConversation: state.clearConversation,
       applySuggestion: state.applySuggestion,
       dismissSuggestion: state.dismissSuggestion,
-      artboards: state.artboards || [],
+      artboards: Array.isArray(state.artboards) ? state.artboards : EMPTY_ARTBOARDS,
       activeArtboardId: state.activeArtboardId,
       spatialPin: state.spatialPin,
       isSpatialPinMode: Boolean((state as any).isSpatialPinMode),

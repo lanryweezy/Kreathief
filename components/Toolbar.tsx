@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useStore } from '../store/useStore';
-import { useShallow } from 'zustand/react/shallow';
 import { selectedLayerSelector } from '../store/selectors';
 import { NavTab, TextLayer } from '../types';
 import { Icons } from '../constants';
@@ -87,27 +86,22 @@ export const Toolbar = React.memo(
     const selectedLayer = useStore(selectedLayerSelector);
     const isMultiSelect = (selectedLayerIds || []).length > 1;
 
-    const selectedLayers = useStore(
-      useShallow((state) => {
-        if (
-          !Array.isArray(state.artboards) ||
-          !Array.isArray(state.selectedLayerIds) ||
-          state.selectedLayerIds.length === 0
-        ) {
-          return EMPTY_SELECTED_LAYERS;
-        }
-        const artboard = state.artboards.find((a) => a.id === state.activeArtboardId);
-        if (!artboard || !Array.isArray(artboard.layers)) {
-          return EMPTY_SELECTED_LAYERS;
-        }
-
-        const selectedIdsSet = new Set(state.selectedLayerIds);
-        return artboard.layers.filter((l) => selectedIdsSet.has(l.id));
-      })
-    );
-    const selectedLayersRef = React.useRef(selectedLayers);
-    selectedLayersRef.current = selectedLayers;
-    const stableSelectedLayers = React.useMemo(() => selectedLayersRef.current, [selectedLayerIds]);
+    const activeArtboardLayers = useStore((state) => {
+      if (!Array.isArray(state.artboards)) {
+        return EMPTY_SELECTED_LAYERS;
+      }
+      const artboard = state.artboards.find((a) => a.id === state.activeArtboardId);
+      return artboard && Array.isArray(artboard.layers) ? artboard.layers : EMPTY_SELECTED_LAYERS;
+    });
+    const selectedLayers = React.useMemo(() => {
+      if (!Array.isArray(selectedLayerIds) || selectedLayerIds.length === 0 || activeArtboardLayers.length === 0) {
+        return EMPTY_SELECTED_LAYERS;
+      }
+      const selectedIdsSet = new Set(selectedLayerIds);
+      const filtered = activeArtboardLayers.filter((l) => selectedIdsSet.has(l.id));
+      return filtered.length > 0 ? filtered : EMPTY_SELECTED_LAYERS;
+    }, [activeArtboardLayers, selectedLayerIds]);
+    const stableSelectedLayers = selectedLayers;
 
     // Listen for "open effects panel" event
     useEffect(() => {

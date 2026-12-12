@@ -219,8 +219,8 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         };
         addLayer(newLayer);
       }
-      setActiveVectorPath(null);
-      setSelectedVectorPointIndices([]);
+      setActiveVectorPath((prev) => (prev === null ? prev : null));
+      setSelectedVectorPointIndices((prev) => (prev.length === 0 ? prev : []));
     }
   }, [isDrawing, brushType]);
 
@@ -280,10 +280,11 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   useEffect(() => {
     const updateSize = () => {
       if (viewportRef.current) {
-        setViewportSize({
-          width: viewportRef.current.clientWidth || 0,
-          height: viewportRef.current.clientHeight || 0,
-        });
+        const nextWidth = viewportRef.current.clientWidth || 0;
+        const nextHeight = viewportRef.current.clientHeight || 0;
+        setViewportSize((prev) =>
+          prev.width === nextWidth && prev.height === nextHeight ? prev : { width: nextWidth, height: nextHeight }
+        );
       }
     };
     updateSize();

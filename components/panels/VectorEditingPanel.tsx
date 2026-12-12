@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
+import { selectedLayerSelector } from '../../store/selectors';
 import { Icons } from '../../constants';
 import { Button } from '../Button';
 import { VectorPoint, PointType } from '../../types';
@@ -9,15 +10,7 @@ import { VectorUtils } from '../../utils/vectorUtils';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 
 export const VectorEditingPanel: React.FC = () => {
-  const selectedLayer = useStore((state) => {
-    const selectedIds = state.selectedLayerIds || [];
-    if (selectedIds.length !== 1) {
-      return null;
-    }
-
-    const artboard = state.artboards?.find((a: any) => a.id === state.activeArtboardId);
-    return artboard?.layers.find((l: any) => l.id === selectedIds[0]);
-  });
+  const selectedLayer = useStore(selectedLayerSelector);
 
   // ⚡ Bolt Optimization: Use useShallow to prevent unnecessary re-renders of VectorEditingPanel when unrelated store changes occur.
   const { updateLayer, handleBooleanOperation, handleJoinPaths, saveToHistory } = useStore(
