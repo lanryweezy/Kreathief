@@ -682,6 +682,8 @@ function buildPackItemsFromBlueprint(bp: IndustryPackBlueprint, count: number, s
 // ---------------------------------------------------------------------------
 
 export const PACK_CATEGORY_MAP: Record<string, PackCategory> = {
+  'nb3-streetwear-archive-2027': 'nb3-3d',
+  'nb3-album-art-3d-2027': 'nb3-3d',
   'nb3-y2k-chrome-3d-2027': 'nb3-3d',
   'nb3-liquid-glass-2026': 'nb3-3d',
   'nb3-inflated-clay-2026': 'nb3-3d',
@@ -728,6 +730,46 @@ const EXISTING_PACK_MOTIF_HINTS: Record<
   string,
   { motifs: string[]; treatments: StudioTreatment[]; palettes: PaletteQuad[] }
 > = {
+  'nb3-streetwear-archive-2027': {
+    motifs: [
+      'sneaker',
+      'hanger',
+      'flame',
+      'lightning',
+      'barcode',
+      'crown',
+      'starburst',
+      'cyberSigil',
+      'targetReticle',
+      'keyLock',
+    ],
+    treatments: ['brutalist-card', 'chrome-y2k', 'obsidian-gold', 'die-cut-sticker', 'risograph', 'swiss-grid'],
+    palettes: [
+      { bg: '#0c0c0f', surface: '#27272a', fg: '#fafafa', accent: '#f97316' },
+      { bg: '#111608', surface: '#365314', fg: '#f7fee7', accent: '#a3e635' },
+      { bg: '#170a0d', surface: '#7f1d1d', fg: '#fef2f2', accent: '#fb7185' },
+    ],
+  },
+  'nb3-album-art-3d-2027': {
+    motifs: [
+      'vinyl',
+      'microphone',
+      'waveform',
+      'headphones',
+      'crescent',
+      'diamond',
+      'crown',
+      'heart',
+      'flame',
+      'orbitRings',
+    ],
+    treatments: ['obsidian-gold', 'chrome-y2k', 'glass-orb', 'risograph', 'neon-hud', 'floating-duotone'],
+    palettes: [
+      { bg: '#110a1a', surface: '#3b0764', fg: '#faf5ff', accent: '#c084fc' },
+      { bg: '#16090c', surface: '#881337', fg: '#fff1f2', accent: '#fb7185' },
+      { bg: '#141108', surface: '#423310', fg: '#fffbeb', accent: '#facc15' },
+    ],
+  },
   'nb3-y2k-chrome-3d-2027': {
     motifs: [
       'cyberSigil',

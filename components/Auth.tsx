@@ -188,7 +188,7 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
                 Included Free Forever
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-                {['50 AI Credits / Mo', 'Editable SVG Layers', '300 DPI CMYK PDF', '5,700+ Studio Assets'].map(
+                {['50 AI Credits / Mo', 'Editable SVG Layers', '300 DPI CMYK PDF', '5,900+ Studio Assets'].map(
                   (feat) => (
                     <div key={feat} className="flex items-center gap-2">
                       <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
