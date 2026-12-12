@@ -682,6 +682,7 @@ function buildPackItemsFromBlueprint(bp: IndustryPackBlueprint, count: number, s
 // ---------------------------------------------------------------------------
 
 export const PACK_CATEGORY_MAP: Record<string, PackCategory> = {
+  'nb3-y2k-chrome-3d-2027': 'nb3-3d',
   'nb3-liquid-glass-2026': 'nb3-3d',
   'nb3-inflated-clay-2026': 'nb3-3d',
   'nb3-clay-craft-2026': 'nb3-3d',
@@ -727,6 +728,26 @@ const EXISTING_PACK_MOTIF_HINTS: Record<
   string,
   { motifs: string[]; treatments: StudioTreatment[]; palettes: PaletteQuad[] }
 > = {
+  'nb3-y2k-chrome-3d-2027': {
+    motifs: [
+      'cyberSigil',
+      'orbitRings',
+      'sparkle4',
+      'heart',
+      'starburst',
+      'cursorArrow',
+      'vinyl',
+      'crown',
+      'flame',
+      'diamond',
+    ],
+    treatments: ['chrome-y2k', 'glass-orb', 'neon-hud', 'die-cut-sticker', 'brutalist-card', 'floating-duotone'],
+    palettes: [
+      { bg: '#160918', surface: '#500724', fg: '#fdf2f8', accent: '#f472b6' },
+      { bg: '#07131f', surface: '#0c4a6e', fg: '#f0f9ff', accent: '#38bdf8' },
+      { bg: '#111608', surface: '#365314', fg: '#f7fee7', accent: '#a3e635' },
+    ],
+  },
   'nb3-liquid-glass-2026': {
     motifs: [
       'diamond',

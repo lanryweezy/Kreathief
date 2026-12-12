@@ -2,8 +2,8 @@ import type { PremiumGraphicPack } from './premiumGraphicPacks';
 import type { Studio3DProp } from './studioAssetsLibrary';
 
 /**
- * 180 studio-grade transparent WebP 2026/2027 design & industry assets generated with
- * Google Nano Banana 3 + Bria RMBG 2.0 lossless-alpha cutouts across 15 trending packs.
+ * 204 studio-grade transparent WebP 2026/2027 design & industry assets generated with
+ * Google Nano Banana 3 + Bria RMBG 2.0 lossless-alpha cutouts across 16 trending packs.
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -102,6 +102,183 @@ export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
 export const NB3_CHRISTMAS_3D_ASSETS = NB3_CHRISTMAS_3D_PACK.items;
 
 export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
+  {
+    id: 'nb3-y2k-chrome-3d-2027',
+    title: 'NB3 Y2K Chrome & Cyber 3D',
+    subtitle: '24 Nano Banana 3 liquid chrome flip phones, CDs, cyber stars, translucent tech & Y2K charms',
+    accentColor: '#ec4899',
+    badge: 'NB3 Y2K',
+    items: [
+      {
+        id: 'nb3-y2k-flip-phone',
+        name: 'Chrome Pink Y2K Flip Phone',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-flip-phone.webp',
+        keywords: ['y2k', '2000s', 'flip-phone', 'chrome', 'pink', 'retro', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-cd-disc',
+        name: 'Holographic Prismatic CD-R',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-cd-disc.webp',
+        keywords: ['y2k', 'cd', 'disc', 'holographic', 'music', 'rainbow', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-cyber-star',
+        name: 'Liquid Mercury Cyber Star',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-cyber-star.webp',
+        keywords: ['y2k', 'cyber', 'star', 'chrome', 'tribal', 'sigil', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-wireframe-globe',
+        name: 'Chrome Orbital Wire Globe',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-wireframe-globe.webp',
+        keywords: ['y2k', 'globe', 'wireframe', 'chrome', 'cyber', 'world', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-mini-digicam',
+        name: '2004 Silver Pocket Digicam',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-mini-digicam.webp',
+        keywords: ['y2k', 'digicam', 'camera', 'silver', 'retro', '2000s', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-mp3-player',
+        name: 'Atomic Blue MP3 Player',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-mp3-player.webp',
+        keywords: ['y2k', 'mp3', 'music', 'translucent', 'blue', 'retro', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-tribal-flame',
+        name: 'Chrome Cobalt Tribal Flame',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-tribal-flame.webp',
+        keywords: ['y2k', 'tribal', 'flame', 'chrome', 'streetwear', 'sigil', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-tamagotchi',
+        name: 'Bubblegum Digital Pet Charm',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-tamagotchi.webp',
+        keywords: ['y2k', 'tamagotchi', 'keychain', 'pink', 'translucent', 'toy', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-chrome-skull',
+        name: 'Liquid Mercury Cyber Skull',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-chrome-skull.webp',
+        keywords: ['y2k', 'skull', 'chrome', 'rave', 'streetwear', 'cyber', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-alien-head',
+        name: 'Acid Lime Jelly Alien Charm',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-alien-head.webp',
+        keywords: ['y2k', 'alien', 'acid', 'lime', 'rave', 'cyber', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-cyber-wings',
+        name: 'Liquid Chrome Cyber Wings',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-cyber-wings.webp',
+        keywords: ['y2k', 'wings', 'angel', 'chrome', 'cyber', 'streetwear', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-cassette-tape',
+        name: 'Frosted Cyan Cassette Tape',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-cassette-tape.webp',
+        keywords: ['y2k', 'cassette', 'tape', 'music', 'cyan', 'retro', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-crystal-dice',
+        name: 'Dichroic Holographic Dice',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-crystal-dice.webp',
+        keywords: ['y2k', 'dice', 'crystal', 'holographic', 'pink', 'lucky', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-eight-ball',
+        name: 'Obsidian Chrome Orbit Ball',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-eight-ball.webp',
+        keywords: ['y2k', '8ball', 'sphere', 'chrome', 'streetwear', 'black', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-barbed-heart',
+        name: 'Magenta Barbed Chrome Heart',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-barbed-heart.webp',
+        keywords: ['y2k', 'heart', 'barbed-wire', 'chrome', 'magenta', 'punk', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-cursor-arrow',
+        name: 'Iridescent Chrome Cursor',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-cursor-arrow.webp',
+        keywords: ['y2k', 'cursor', 'arrow', 'pointer', 'retro-os', 'chrome', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-game-cartridge',
+        name: 'Atomic Purple Game Cartridge',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-game-cartridge.webp',
+        keywords: ['y2k', 'gaming', 'cartridge', 'purple', 'translucent', 'retro', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-saturn-planet',
+        name: 'Liquid Chrome Crystal Saturn',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-saturn-planet.webp',
+        keywords: ['y2k', 'saturn', 'planet', 'space', 'chrome', 'crystal', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-chrome-carabiner',
+        name: 'Neo-Tribal Chrome Carabiner',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-chrome-carabiner.webp',
+        keywords: ['y2k', 'carabiner', 'chrome', 'tribal', 'streetwear', 'clip', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-lava-lamp',
+        name: 'Chrome Neon Y2K Lava Lamp',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-lava-lamp.webp',
+        keywords: ['y2k', 'lava-lamp', 'retro', 'neon', 'chrome', 'decor', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-jelly-handbag',
+        name: 'Holo Pink Jelly Baguette Bag',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-jelly-handbag.webp',
+        keywords: ['y2k', 'handbag', 'bag', 'fashion', 'pink', 'holographic', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-crt-monitor',
+        name: 'Frosted Aqua Bubble Monitor',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-crt-monitor.webp',
+        keywords: ['y2k', 'computer', 'crt', 'monitor', 'retro-os', 'aqua', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-chrome-crown',
+        name: 'Spiked Liquid Chrome Crown',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-chrome-crown.webp',
+        keywords: ['y2k', 'crown', 'chrome', 'cyber', 'grunge', 'streetwear', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-y2k-hologram-flower',
+        name: 'Iridescent Cyber Daisy',
+        svgData: '',
+        src: '/images/studio-2026/nb3-y2k-hologram-flower.webp',
+        keywords: ['y2k', 'flower', 'daisy', 'holographic', 'pink', 'chrome', '3d', 'nb3'],
+      },
+    ],
+  },
   NB3_CHRISTMAS_3D_PACK,
   {
     id: 'nb3-crypto-web3-2026',
