@@ -29,7 +29,7 @@ import {
 import { PREMIUM_GRAPHIC_PACKS, PremiumGraphicPack } from '../../constants/premiumGraphicPacks';
 import { CHRISTMAS_ASSETS } from '../../constants/christmasAssetsPack';
 import { NB3_CHRISTMAS_3D_ASSETS } from '../../constants/nb3Studio2026Packs';
-import { getPackCategory, PackCategory } from '../../constants/massiveAssetCatalog';
+import { packMatchesCategory, PackCategory } from '../../constants/massiveAssetCatalog';
 import { DANFO_ASSETS } from '../../constants/danfoAssetsPack';
 import {
   FLUENT_3D_CATALOG,
@@ -121,12 +121,11 @@ const ALL_CHRISTMAS_COLLECTION = [...NB3_CHRISTMAS_3D_ASSETS, ...CHRISTMAS_ASSET
 const PACK_CATEGORY_TABS: Array<{ id: 'all' | PackCategory; label: string }> = [
   { id: 'all', label: 'All Packs' },
   { id: 'nb3-3d', label: 'NB3 3D' },
-  { id: 'finance-crypto', label: 'Crypto & Fintech' },
-  { id: 'seasonal', label: 'Christmas & Seasonal' },
+  { id: 'seasonal', label: 'Christmas & NYE 2027' },
+  { id: 'commerce-lifestyle', label: 'Streetwear, Music & Shop' },
+  { id: 'finance-crypto', label: 'Crypto, Fintech & Prop' },
   { id: 'tech-creator', label: 'AI, SaaS & Creator' },
-  { id: 'commerce-lifestyle', label: 'Shop & Lifestyle' },
-  { id: 'industries', label: 'Industries' },
-  { id: 'trends-2027', label: '2027 Trends' },
+  { id: 'trends-2027', label: '2026/27 Aesthetics' },
 ];
 
 interface ShapePreset {
@@ -1160,7 +1159,7 @@ export const ElementsPanel = () => {
                   const filteredPacks =
                     packCategory === 'all'
                       ? PREMIUM_GRAPHIC_PACKS
-                      : PREMIUM_GRAPHIC_PACKS.filter((p) => getPackCategory(p.id) === packCategory);
+                      : PREMIUM_GRAPHIC_PACKS.filter((p) => packMatchesCategory(p.id, packCategory));
                   const totalAssetsInView = filteredPacks.reduce((sum, p) => sum + p.items.length, 0);
                   const shownPacks = filteredPacks.slice(0, visiblePacksLimit);
                   return (
