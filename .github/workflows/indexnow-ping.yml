@@ -1,0 +1,27 @@
+name: Post-Deploy IndexNow Ping
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'data/featuresData.ts'
+      - 'data/blogPosts.ts'
+      - 'data/comprehensiveBlogPosts.ts'
+      - 'data/extraBlogPosts.ts'
+      - 'data/programmaticSeoData.ts'
+      - 'seo/**'
+  workflow_dispatch:
+
+jobs:
+  ping-indexnow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Wait for Vercel production deploy to publish updated sitemap
+        run: sleep 90
+      - name: Submit live sitemap URLs to IndexNow (Bing, Yandex, AI crawlers)
+        run: node scripts/ping-indexnow.mjs

@@ -286,7 +286,14 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'Unsupported or corrupted image data' });
     }
 
-    // 2. Convert to ICC-separated CMYK using Sharp + LittleCMS2 (limitInputPixels guards against decompression bombs).
+    // 2. When exporting a Print PDF with bleed > 0, extend the outer bleed margin via mirror-clamping
+    // BEFORE CMYK separation so the TrimBox artwork stays 100% unstretched at true 1:1 physical scale
+    // while the BleedBox fills smoothly past the trim/crop marks with zero white slivers.
+    const trimPixelW = srcMeta.width;
+    const trimPixelH = srcMeta.height;
+    const bleedPx = output === 'pdf' && bleed > 0 ? Math.max(1, Math.min(600, Math.round((bleed * dpi) / 72))) : 0;
+
+    // Convert to ICC-separated CMYK using Sharp + LittleCMS2 (limitInputPixels guards against decompression bombs).
     // Flatten alpha onto paper white before separation since CMYK JPEG has no alpha channel.
     const resolved = resolveCmykIccProfile(profile);
     let cmykJpegBuffer: Buffer | null = null;
@@ -294,8 +301,17 @@ export default async function handler(req: any, res: any) {
 
     for (const q of CMYK_JPEG_QUALITY_LADDER) {
       usedQuality = q;
-      cmykJpegBuffer = await sharp(imageBuffer, { limitInputPixels: 40_000_000 })
-        .flatten({ background: '#ffffff' })
+      let pipeline = sharp(imageBuffer, { limitInputPixels: 40_000_000 }).flatten({ background: '#ffffff' });
+      if (bleedPx > 0) {
+        pipeline = pipeline.extend({
+          top: bleedPx,
+          bottom: bleedPx,
+          left: bleedPx,
+          right: bleedPx,
+          extendWith: 'mirror',
+        });
+      }
+      cmykJpegBuffer = await pipeline
         .toColorspace('srgb')
         .withIccProfile(resolved.iccPath, { attach: false })
         .jpeg({ quality: q })
@@ -363,10 +379,9 @@ export default async function handler(req: any, res: any) {
       return res.status(200).send(cmykJpegBuffer);
     }
 
-    // Get dimensions of the processed image
-    const metadata = await sharp(cmykJpegBuffer).metadata();
-    const width = metadata.width || 1080;
-    const height = metadata.height || 1080;
+    // Preserve exact TrimBox physical dimensions from the unextended source artwork
+    const width = trimPixelW || 1080;
+    const height = trimPixelH || 1080;
 
     // 3. Create Print-Ready PDF with PDF/X geometry boxes, OutputIntents, and optional CMYK registration marks
     const pdfDoc = await PDFDocument.create();

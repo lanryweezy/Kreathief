@@ -683,9 +683,22 @@ export function seoPrerenderPlugin(): Plugin {
         }
         fs.writeFileSync(path.join(outDir, 'sitemap.xml'), renderSitemap(routes), 'utf8');
         fs.writeFileSync(path.join(outDir, 'robots.txt'), renderRobotsTxt(), 'utf8');
+        fs.writeFileSync(
+          path.join(outDir, 'indexnow-urls.json'),
+          JSON.stringify(
+            {
+              host: new URL(SITE_ORIGIN).host,
+              generatedAt: new Date().toISOString(),
+              urlList: routes.map((r) => canonicalUrl(r.path)),
+            },
+            null,
+            2
+          ),
+          'utf8'
+        );
         // eslint-disable-next-line no-console
         console.log(
-          `[seo-prerender] Wrote ${routes.length} static route shells + sitemap.xml (${path.relative(root, outDir)})`
+          `[seo-prerender] Wrote ${routes.length} static route shells + sitemap.xml + indexnow-urls.json (${path.relative(root, outDir)})`
         );
       },
     },

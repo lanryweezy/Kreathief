@@ -412,13 +412,19 @@ function resolveNodeFill(layer: any): string | GradientFill {
     return cssGrad;
   }
 
-  const g = layer.gradient || layer.backgroundGradient || layer.gradientOverlay;
-  if (g && (g.enabled !== false || g.colors || g.stops || g.startColor)) {
+  const g = layer.textGradient || layer.gradient || layer.backgroundGradient || layer.gradientOverlay;
+  if (g && g.enabled !== false && (g.colors || g.stops || g.startColor)) {
     let stops: Array<{ color: string; offset: number }> = [];
     const rawStops = Array.isArray(g.stops) ? g.stops : Array.isArray(g.colors) ? g.colors : null;
 
     if (rawStops && rawStops.length > 0) {
       stops = rawStops.map((c: any, idx: number) => {
+        if (typeof c === 'string') {
+          return {
+            color: c || '#000000',
+            offset: Math.max(0, Math.min(1, idx / Math.max(1, rawStops.length - 1))),
+          };
+        }
         const rawPos =
           typeof c.position === 'number' ? c.position : typeof c.offset === 'number' ? c.offset : undefined;
         let offset = idx / Math.max(1, rawStops.length - 1);
@@ -2197,6 +2203,126 @@ export interface PDFExportOptions {
   onResult?: (result: PrintPDFExportResult) => void;
 }
 
+/**
+ * Detects whether any visible layer (or cloned artboard DOM) uses SVG filter FX
+ * (Rhinestone, Crystal Pave, Liquid/Gold/Rose/Cobalt Chrome, Bubble Gloss, Thermal, Xerox,
+ * Sticker outline) or CSS `background-clip: text` gradients that html2canvas drops or flattens.
+ */
+export function hasHtml2CanvasUnsupportedFx(nodes: any[], sourceEl?: HTMLElement | null): boolean {
+  if (Array.isArray(nodes)) {
+    for (const node of nodes) {
+      if (!node || node.visible === false) {
+        continue;
+      }
+      if (node.surfaceEffect?.enabled && node.surfaceEffect.preset && node.surfaceEffect.preset !== 'none') {
+        return true;
+      }
+      if (node.stickerEffect?.enabled) {
+        return true;
+      }
+      const isText = node.type === 'text';
+      if (isText) {
+        const grad = node.textGradient || node.gradient;
+        if (grad && grad.enabled !== false && (grad.startColor || grad.stops?.length || grad.colors?.length)) {
+          return true;
+        }
+        if (typeof node.color === 'string' && /^(linear|radial|conic)-gradient\(/i.test(node.color.trim())) {
+          return true;
+        }
+        if (node.fill && typeof node.fill === 'object') {
+          return true;
+        }
+      }
+    }
+  }
+  if (sourceEl && typeof sourceEl.querySelectorAll === 'function') {
+    const els = sourceEl.querySelectorAll<HTMLElement>('*');
+    for (let i = 0; i < els.length; i += 1) {
+      const s = els[i].style;
+      if (
+        s.webkitBackgroundClip === 'text' ||
+        s.backgroundClip === 'text' ||
+        s.webkitTextFillColor === 'transparent' ||
+        (typeof s.filter === 'string' && s.filter.includes('url(#'))
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Renders layers through the browser's native W3C SVG engine (with all images base64-inlined)
+ * onto an HTML5 Canvas so Rhinestone, Chrome, Thermal, and Text-Gradient FX export pixel-faithfully.
+ */
+async function renderDesignViaNativeSvgToBlob(
+  nodes: any[],
+  options: {
+    width: number;
+    height: number;
+    baseWidth?: number;
+    baseHeight?: number;
+    background?: boolean;
+    backgroundColor?: string;
+    mimeType: string;
+    quality: number;
+  }
+): Promise<Blob | null> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined' || !Array.isArray(nodes) || nodes.length === 0) {
+    return null;
+  }
+  try {
+    if (document.fonts?.ready) {
+      await document.fonts.ready;
+    }
+    const baseW = Math.max(1, Math.round(options.baseWidth || options.width));
+    const baseH = Math.max(1, Math.round(options.baseHeight || options.height));
+    const bgStr =
+      options.background === false
+        ? options.mimeType === 'image/jpeg'
+          ? '#ffffff'
+          : 'transparent'
+        : options.backgroundColor || '#ffffff';
+
+    const svgMarkup = await exportToSVG(baseW, baseH, bgStr, nodes);
+    const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+    const svgUrl = URL.createObjectURL(svgBlob);
+
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Native SVG rasterization failed to decode'));
+        el.src = svgUrl;
+      });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(options.width));
+      canvas.height = Math.max(1, Math.round(options.height));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        return null;
+      }
+      if (options.mimeType === 'image/jpeg') {
+        ctx.fillStyle = options.backgroundColor || '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      const outBlob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob((b) => resolve(b), options.mimeType, options.quality);
+      });
+      return outBlob && outBlob.size > 0 ? outBlob : null;
+    } finally {
+      URL.revokeObjectURL(svgUrl);
+    }
+  } catch (err) {
+    log.warn('[exportService] Native SVG FX rasterization failed; falling back to DOM capture', err);
+    return null;
+  }
+}
+
 export async function exportDesignToImage(
   nodes: (DesignNode | any)[],
   options: {
@@ -2243,6 +2369,33 @@ export async function exportDesignToImage(
 
       // Check if nodes is empty or passed un-overridden
       const hasSpecificOverride = Array.isArray(nodes) && nodes.length > 0 && !!nodes[0]?.type;
+
+      // High-fidelity FX path: html2canvas drops SVG filters (Rhinestone, Chrome, Thermal, Xerox)
+      // and flattens CSS background-clip: text gradients. Rasterize via native W3C SVG first so
+      // every surface effect and text gradient exports identically to the live canvas.
+      if (Array.isArray(nodes) && nodes.length > 0 && hasHtml2CanvasUnsupportedFx(nodes, sourceArtboardEl)) {
+        const fxBaseWidth =
+          options.baseWidth ||
+          (sourceArtboardEl ? parseFloat(sourceArtboardEl.style.width) || sourceArtboardEl.offsetWidth : 0) ||
+          options.width;
+        const fxBaseHeight =
+          options.baseHeight ||
+          (sourceArtboardEl ? parseFloat(sourceArtboardEl.style.height) || sourceArtboardEl.offsetHeight : 0) ||
+          options.height;
+        const svgRasterBlob = await renderDesignViaNativeSvgToBlob(nodes, {
+          width: options.width,
+          height: options.height,
+          baseWidth: fxBaseWidth,
+          baseHeight: fxBaseHeight,
+          background: options.background,
+          backgroundColor: options.backgroundColor,
+          mimeType,
+          quality,
+        });
+        if (svgRasterBlob && svgRasterBlob.size > 0) {
+          return svgRasterBlob;
+        }
+      }
 
       if (sourceArtboardEl && !hasOverrideLayers(nodes, sourceArtboardEl)) {
         const baseWidth = parseFloat(sourceArtboardEl.style.width) || sourceArtboardEl.offsetWidth || options.width;
@@ -2825,6 +2978,85 @@ export async function exportToLayeredPSD(
   downloadBlob(blob, `${filename || 'design'}.psd`);
 }
 
+/**
+ * Extends a trim-sized PNG raster with a true mirrored edge bleed border (`bleedPx` on each side)
+ * so commercial Print PDFs keep the TrimBox artwork at exact 1:1 unstretched scale while smoothly
+ * filling the BleedBox past the crop marks.
+ */
+async function extendPngBytesWithMirrorBleed(pngBytes: Uint8Array, bleedPx: number): Promise<Uint8Array> {
+  if (bleedPx <= 0 || typeof document === 'undefined' || typeof Image === 'undefined') {
+    return pngBytes;
+  }
+  try {
+    const copy = new Uint8Array(pngBytes.byteLength);
+    copy.set(pngBytes);
+    const srcBlob = new Blob([copy.buffer], { type: 'image/png' });
+    const srcUrl = URL.createObjectURL(srcBlob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Failed to decode PNG for bleed extension'));
+        el.src = srcUrl;
+      });
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      const b = Math.min(bleedPx, Math.floor(Math.min(w, h) / 2));
+      if (w <= 0 || h <= 0 || b <= 0) {
+        return pngBytes;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = w + b * 2;
+      canvas.height = h + b * 2;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        return pngBytes;
+      }
+
+      // 1) Center 1:1 unstretched trim artwork
+      ctx.drawImage(img, b, b, w, h);
+
+      // 2) Top & bottom mirrored bleed strips
+      ctx.save();
+      ctx.translate(b, b);
+      ctx.scale(1, -1);
+      ctx.drawImage(img, 0, 0, w, b, 0, 0, w, b);
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(b, b + h);
+      ctx.scale(1, -1);
+      ctx.drawImage(img, 0, h - b, w, b, 0, -b, w, b);
+      ctx.restore();
+
+      // 3) Left & right mirrored bleed strips (sampling extended vertical height to fill corners seamlessly)
+      ctx.save();
+      ctx.translate(b, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(canvas, b, 0, b, h + b * 2, 0, 0, b, h + b * 2);
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(b + w, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(canvas, w, 0, b, h + b * 2, -b, 0, b, h + b * 2);
+      ctx.restore();
+
+      const outBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob((res) => resolve(res), 'image/png'));
+      if (!outBlob || outBlob.size === 0) {
+        return pngBytes;
+      }
+      return new Uint8Array(await outBlob.arrayBuffer());
+    } finally {
+      URL.revokeObjectURL(srcUrl);
+    }
+  } catch (err) {
+    log.warn('[exportService] Bleed mirror extension skipped; proceeding with trim raster', err);
+    return pngBytes;
+  }
+}
+
 export async function exportToPrintPDF(
   width: number,
   height: number,
@@ -2930,6 +3162,11 @@ export async function exportToPrintPDF(
         rasterBytes = arr;
       }
     }
+  }
+
+  if (rasterBytes && bleedPt > 0) {
+    const bleedPx = Math.max(1, Math.round((bleedPt * effectiveDpi) / 72));
+    rasterBytes = await extendPngBytesWithMirrorBleed(rasterBytes, bleedPx);
   }
 
   let cmykOutcome: ServerCmykSeparationOutcome | null = null;
