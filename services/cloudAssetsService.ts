@@ -1,0 +1,286 @@
+import type { PremiumGraphicPack } from '../constants/premiumGraphicPacks';
+import { NB3_2026_TREND_PACKS } from '../constants/nb3Studio2026Packs';
+import { db as supabase } from '../lib/supabase/client';
+import { log } from '../utils/log';
+
+export interface Studio3DAssetHit {
+  id: string;
+  name: string;
+  src: string;
+  thumbSrc: string;
+  packId: string;
+  packTitle: string;
+  keywords: string[];
+  source: 'local-nb3' | 'cloud-nb3';
+}
+
+interface CloudAssetsApiResponse {
+  items?: Array<{
+    id: string;
+    packId: string;
+    packTitle: string;
+    category: string;
+    name: string;
+    src: string;
+    thumbSrc?: string;
+    keywords?: string[];
+  }>;
+  packs?: Array<{
+    id: string;
+    title: string;
+    badge?: string;
+    accentColor?: string;
+    category?: string;
+    items: Array<{
+      id: string;
+      name: string;
+      src: string;
+      thumbSrc?: string;
+      svgData: '';
+      keywords: string[];
+    }>;
+  }>;
+  total?: number;
+  storageProvider?: 'r2' | 'supabase' | 'none';
+}
+
+let cachedCloudPacks: { data: PremiumGraphicPack[]; expiresAt: number } | null = null;
+const CLOUD_CACHE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * Fetches public cloud-hosted NB3 studio packs from /api/assets (Cloudflare R2 / Supabase Storage).
+ * Fails silently with [] when the cloud catalog has not been populated yet.
+ */
+export async function fetchCloudStudioPacks(forceRefresh = false): Promise<PremiumGraphicPack[]> {
+  if (!forceRefresh && cachedCloudPacks && Date.now() < cachedCloudPacks.expiresAt) {
+    return cachedCloudPacks.data;
+  }
+  try {
+    const res = await fetch('/api/assets?limit=200');
+    if (!res.ok) {
+      return [];
+    }
+    const json = (await res.json()) as CloudAssetsApiResponse;
+    const packs: PremiumGraphicPack[] = (json.packs || [])
+      .filter((p) => Array.isArray(p.items) && p.items.length > 0)
+      .map((p) => ({
+        id: p.id,
+        title: p.title,
+        subtitle: `${p.items.length} cloud-hosted Nano Banana 3 transparent 3D cutouts`,
+        accentColor: p.accentColor || '#7c3aed',
+        badge: p.badge || 'NB3 CLOUD',
+        items: p.items.map((item) => ({
+          id: item.id,
+          name: item.name,
+          src: item.src,
+          svgData: '',
+          keywords: item.keywords || [],
+        })),
+      }));
+
+    cachedCloudPacks = {
+      data: packs,
+      expiresAt: Date.now() + CLOUD_CACHE_TTL_MS,
+    };
+    return packs;
+  } catch (err) {
+    log.warn('[cloudAssetsService] Failed to fetch /api/assets', err);
+    return [];
+  }
+}
+
+/**
+ * Searches all 440 built-in Nano Banana 3 transparent WebP 3D cutouts plus any cloud-hosted
+ * studio_assets in R2 / Supabase Storage. Used by both ElementsPanel and the AI Design Agent.
+ */
+export async function searchStudio3DAssets(query: string, limit = 12): Promise<Studio3DAssetHit[]> {
+  const cleanQuery = query.trim().toLowerCase();
+  const tokens = cleanQuery.split(/\s+/).filter((t) => t.length >= 2);
+  const scored: Array<{ score: number; hit: Studio3DAssetHit }> = [];
+  const seenIds = new Set<string>();
+
+  const scoreItem = (name: string, packTitle: string, keywords: string[]): number => {
+    if (!cleanQuery) {
+      return 1;
+    }
+    const lowerName = name.toLowerCase();
+    const lowerPack = packTitle.toLowerCase();
+    const lowerKws = keywords.map((k) => k.toLowerCase());
+    let score = 0;
+
+    if (lowerName === cleanQuery) {
+      score += 100;
+    } else if (lowerName.includes(cleanQuery)) {
+      score += 60;
+    }
+    if (lowerPack.includes(cleanQuery)) {
+      score += 30;
+    }
+    if (lowerKws.some((k) => k === cleanQuery)) {
+      score += 50;
+    }
+
+    for (const token of tokens) {
+      if (lowerName.includes(token)) {
+        score += 22;
+      }
+      if (lowerKws.some((k) => k === token)) {
+        score += 18;
+      } else if (lowerKws.some((k) => k.includes(token))) {
+        score += 10;
+      }
+      if (lowerPack.includes(token)) {
+        score += 8;
+      }
+    }
+    return score;
+  };
+
+  for (const pack of NB3_2026_TREND_PACKS) {
+    for (const item of pack.items) {
+      if (!item.src) {
+        continue;
+      }
+      const score = scoreItem(item.name, pack.title, item.keywords);
+      if (score > 0) {
+        seenIds.add(item.id);
+        scored.push({
+          score,
+          hit: {
+            id: item.id,
+            name: item.name,
+            src: item.src,
+            thumbSrc: item.src,
+            packId: pack.id,
+            packTitle: pack.title,
+            keywords: item.keywords,
+            source: 'local-nb3',
+          },
+        });
+      }
+    }
+  }
+
+  // Merge cloud-hosted studio_assets when available
+  if (typeof fetch === 'function' && typeof window !== 'undefined') {
+    try {
+      const qs = new URLSearchParams();
+      if (cleanQuery) {
+        qs.set('q', cleanQuery);
+      }
+      qs.set('limit', String(Math.min(40, limit * 2)));
+      const res = await fetch(`/api/assets?${qs.toString()}`);
+      if (res.ok) {
+        const json = (await res.json()) as CloudAssetsApiResponse;
+        for (const row of json.items || []) {
+          if (seenIds.has(row.id) || !row.src) {
+            continue;
+          }
+          seenIds.add(row.id);
+          const score = Math.max(15, scoreItem(row.name, row.packTitle || '', row.keywords || []));
+          scored.push({
+            score,
+            hit: {
+              id: row.id,
+              name: row.name,
+              src: row.src,
+              thumbSrc: row.thumbSrc || row.src,
+              packId: row.packId,
+              packTitle: row.packTitle,
+              keywords: row.keywords || [],
+              source: 'cloud-nb3',
+            },
+          });
+        }
+      }
+    } catch {
+      // Non-fatal: local 440 NB3 cutouts always work offline
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((entry) => entry.hit);
+}
+
+/**
+ * Looks up a single NB3 3D cutout by exact ID across the built-in 440 NB3 library or cached cloud packs.
+ */
+export function findStudio3DAssetById(assetId: string): Studio3DAssetHit | null {
+  for (const pack of NB3_2026_TREND_PACKS) {
+    const found = pack.items.find((i) => i.id === assetId);
+    if (found && found.src) {
+      return {
+        id: found.id,
+        name: found.name,
+        src: found.src,
+        thumbSrc: found.src,
+        packId: pack.id,
+        packTitle: pack.title,
+        keywords: found.keywords,
+        source: 'local-nb3',
+      };
+    }
+  }
+  if (cachedCloudPacks) {
+    for (const pack of cachedCloudPacks.data) {
+      const found = pack.items.find((i) => i.id === assetId);
+      if (found && found.src) {
+        return {
+          id: found.id,
+          name: found.name,
+          src: found.src,
+          thumbSrc: found.src,
+          packId: pack.id,
+          packTitle: pack.title,
+          keywords: found.keywords,
+          source: 'cloud-nb3',
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Calls POST /api/assets ("Generate-Once, Serve-Forever") to generate a generic 3D NB3 cutout,
+ * store it permanently in Cloudflare R2 / Supabase Storage, and return its CDN URL.
+ */
+export async function generateAndCacheCloud3DAsset(
+  prompt: string,
+  options?: { name?: string; category?: string; packId?: string; packTitle?: string; keywords?: string[] }
+): Promise<{
+  cached: boolean;
+  asset: { id: string; name: string; src: string; thumbSrc: string; packId: string };
+} | null> {
+  try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    const sessionRes = await supabase?.auth?.getSession?.();
+    const token = sessionRes?.data?.session?.access_token;
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const res = await fetch('/api/assets', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        prompt,
+        name: options?.name,
+        category: options?.category,
+        packId: options?.packId,
+        packTitle: options?.packTitle,
+        keywords: options?.keywords,
+      }),
+    });
+    if (!res.ok) {
+      return null;
+    }
+    const json = await res.json();
+    cachedCloudPacks = null; // Bust cache so new asset appears immediately
+    return json;
+  } catch (err) {
+    log.warn('[cloudAssetsService] Generate-Once cloud factory error', err);
+    return null;
+  }
+}

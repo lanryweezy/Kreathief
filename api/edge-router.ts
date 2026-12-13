@@ -1,3 +1,4 @@
+import assetsHandler from './_routes/assets';
 import brandExtractHandler from './_routes/brand-extract';
 import configHandler from './_routes/config';
 import dynamicMockupsHandler from './_routes/dynamic-mockups';
@@ -24,6 +25,7 @@ export const config = {
 };
 
 const ROUTE_HANDLERS: Record<string, (req: Request) => Promise<Response>> = {
+  assets: assetsHandler,
   'brand-extract': brandExtractHandler,
   config: configHandler,
   'dynamic-mockups': dynamicMockupsHandler,

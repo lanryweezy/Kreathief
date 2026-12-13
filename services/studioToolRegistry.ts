@@ -27,6 +27,7 @@ import { log } from '../utils/log';
 import { defaultGemPitchForFontSize } from '../utils/rhinestoneFilter';
 import { buildCollageOverlaysForImage } from './collageFinishingEngine';
 import { applyDocumentOperation, artboardToCreativeIR, projectIRToArtboard } from './creativeIrService';
+import { findStudio3DAssetById, searchStudio3DAssets } from './cloudAssetsService';
 
 export interface OpenRouterFunctionTool {
   type: 'function';
@@ -3024,6 +3025,146 @@ export function ensureStudioToolsRegistered(): void {
       };
     },
   });
+
+  // 33. search_studio_3d_assets — Zero-cost instant search across 440+ pre-rendered NB3 transparent 3D cutouts + cloud R2/Supabase catalog
+  registerStudioTool({
+    name: 'search_studio_3d_assets',
+    label: 'Searching Studio NB3 3D cutouts',
+    description:
+      "Instantly searches Kreathief's library of 440+ pre-rendered Nano Banana 3 transparent WebP 3D cutouts (Christmas, New Year 2027, Streetwear, Album Art, Y2K Chrome, Crypto, Fintech, AI, Creator, Food, Beauty, Real Estate, Afrobeats) plus cloud-hosted studio assets. ALWAYS call this before generate_image_asset when the user asks to add a 3D object, prop, holiday ornament, or cutout — it is instant and costs 0 AI credits.",
+    permissionLevel: 'safe',
+    baseCostEstimate: 0,
+    mutatesCanvas: false,
+    inputSchema: z.object({
+      query: z.string().min(1),
+      limit: z.number().min(1).max(20).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description:
+            'Search keywords for the 3D cutout (e.g., "christmas gift box", "chrome headphones", "gold bitcoin", "streetwear hoodie", "champagne flute").',
+        },
+        limit: {
+          type: 'number',
+          description: 'Maximum number of matching cutouts to return (default 8).',
+        },
+      },
+      required: ['query'],
+    },
+    run: async (input) => {
+      const hits = await searchStudio3DAssets(input.query, input.limit ?? 8);
+      return {
+        success: true,
+        summary:
+          hits.length > 0
+            ? `Found ${hits.length} pre-rendered NB3 3D cutout(s) matching "${input.query}".`
+            : `No pre-rendered NB3 3D cutout matched "${input.query}". You can generate a custom one with generate_image_asset.`,
+        didMutate: false,
+        touchedLayerIds: [],
+        data: {
+          count: hits.length,
+          assets: hits.map((h) => ({
+            id: h.id,
+            name: h.name,
+            src: h.src,
+            packTitle: h.packTitle,
+            source: h.source,
+          })),
+        },
+      };
+    },
+  });
+
+  // 34. add_studio_3d_asset — Place a pre-rendered transparent NB3 3D cutout onto the active artboard
+  registerStudioTool({
+    name: 'add_studio_3d_asset',
+    label: 'Placing Studio NB3 3D cutout',
+    description:
+      'Places a transparent Nano Banana 3 studio 3D cutout (returned by search_studio_3d_assets) directly onto the active artboard as an editable transparent image layer with zero generation delay and zero credit cost.',
+    permissionLevel: 'safe',
+    baseCostEstimate: 0,
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      assetId: z.string().min(1).optional(),
+      src: z.string().min(1).optional(),
+      name: z.string().optional(),
+      x: z.number().optional(),
+      y: z.number().optional(),
+      width: z.number().min(32).max(4000).optional(),
+      height: z.number().min(32).max(4000).optional(),
+      rotation: z.number().optional(),
+      opacity: z.number().min(0).max(1).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        assetId: {
+          type: 'string',
+          description: 'The asset id returned by search_studio_3d_assets (e.g., "nb3-xmas-velvet-gift").',
+        },
+        src: {
+          type: 'string',
+          description: 'Optional direct URL/path returned by search_studio_3d_assets if not using assetId.',
+        },
+        name: { type: 'string', description: 'Optional display name for the layer.' },
+        x: { type: 'number', description: 'X position in artboard pixels (defaults to centered).' },
+        y: { type: 'number', description: 'Y position in artboard pixels (defaults to centered).' },
+        width: { type: 'number', description: 'Width in pixels (default 320).' },
+        height: { type: 'number', description: 'Height in pixels (default matches width).' },
+        rotation: { type: 'number', description: 'Optional rotation in degrees.' },
+        opacity: { type: 'number', description: 'Optional opacity from 0 to 1.' },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      const boardW = board?.width || state.canvasSize?.width || 1080;
+      const boardH = board?.height || state.canvasSize?.height || 1080;
+
+      const resolved = input.assetId ? findStudio3DAssetById(input.assetId) : null;
+      const finalSrc = resolved?.src || input.src;
+      if (!finalSrc) {
+        return {
+          success: false,
+          summary: 'Provide a valid assetId or src from search_studio_3d_assets.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Missing assetId/src',
+        };
+      }
+
+      const w = Math.round(input.width ?? Math.min(360, Math.round(boardW * 0.34)));
+      const h = Math.round(input.height ?? w);
+      const x = Math.round(input.x ?? (boardW - w) / 2);
+      const y = Math.round(input.y ?? (boardH - h) / 2);
+
+      const newLayer: any = {
+        id: generateLayerId('img'),
+        type: 'image',
+        name: input.name || resolved?.name || 'NB3 3D Cutout',
+        src: finalSrc,
+        x,
+        y,
+        width: w,
+        height: h,
+        opacity: input.opacity ?? 1,
+        rotation: input.rotation ?? 0,
+        locked: false,
+        visible: true,
+      };
+      state.addLayer(newLayer);
+      return {
+        success: true,
+        summary: `Placed transparent 3D cutout "${newLayer.name}" (${w}x${h}) at (${x}, ${y}).`,
+        didMutate: true,
+        touchedLayerIds: [newLayer.id],
+        data: { layerId: newLayer.id, assetId: resolved?.id || input.assetId || null, src: finalSrc },
+      };
+    },
+  });
 }
 
 export function getOpenRouterStudioTools(): OpenRouterFunctionTool[] {
@@ -3142,7 +3283,13 @@ export async function executeStudioTool(
   }
 
   // Inject spatial pin coordinates if adding a layer without explicit x/y
-  if (spatialPin && (name === 'add_text_layer' || name === 'add_shape_layer' || name === 'add_svg_path_layer')) {
+  if (
+    spatialPin &&
+    (name === 'add_text_layer' ||
+      name === 'add_shape_layer' ||
+      name === 'add_svg_path_layer' ||
+      name === 'add_studio_3d_asset')
+  ) {
     if (enrichedArgs.x === undefined) {
       enrichedArgs.x = Math.max(0, Math.round(spatialPin.x - (enrichedArgs.width || 180) / 2));
     }

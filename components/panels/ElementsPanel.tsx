@@ -30,6 +30,7 @@ import { PREMIUM_GRAPHIC_PACKS, PremiumGraphicPack } from '../../constants/premi
 import { CHRISTMAS_ASSETS } from '../../constants/christmasAssetsPack';
 import { NB3_CHRISTMAS_3D_ASSETS } from '../../constants/nb3Studio2026Packs';
 import { packMatchesCategory, PackCategory } from '../../constants/massiveAssetCatalog';
+import { fetchCloudStudioPacks } from '../../services/cloudAssetsService';
 import { DANFO_ASSETS } from '../../constants/danfoAssetsPack';
 import {
   FLUENT_3D_CATALOG,
@@ -220,6 +221,7 @@ export const ElementsPanel = () => {
   const [packCategory, setPackCategory] = useState<'all' | PackCategory>('all');
   const [visiblePackItems, setVisiblePackItems] = useState(24);
   const [visiblePacksLimit, setVisiblePacksLimit] = useState(16);
+  const [cloudPacks, setCloudPacks] = useState<PremiumGraphicPack[]>([]);
 
   // 3D Typography customizer state
   const [custom3DChar, setCustom3DChar] = useState('K');
@@ -249,6 +251,13 @@ export const ElementsPanel = () => {
   // Load initial trending items for carousels without firing unconfigured third-party proxy calls on mount
   useEffect(() => {
     let isMounted = true;
+    fetchCloudStudioPacks()
+      .then((packs) => {
+        if (isMounted && packs.length > 0) {
+          setCloudPacks(packs);
+        }
+      })
+      .catch(() => {});
     setTrending3D(
       FLUENT_3D_CATALOG.slice(0, 12).map((item) => ({
         id: item.id,
@@ -901,9 +910,18 @@ export const ElementsPanel = () => {
     });
   }, [shapePresets, selectedCategory, searchQuery]);
 
+  const allGraphicPacks = useMemo(() => {
+    if (cloudPacks.length === 0) {
+      return PREMIUM_GRAPHIC_PACKS;
+    }
+    const existingIds = new Set(PREMIUM_GRAPHIC_PACKS.map((p) => p.id));
+    const uniqueCloud = cloudPacks.filter((p) => !existingIds.has(p.id));
+    return [...uniqueCloud, ...PREMIUM_GRAPHIC_PACKS];
+  }, [cloudPacks]);
+
   const activePack: PremiumGraphicPack | null = useMemo(
-    () => (activePackId ? PREMIUM_GRAPHIC_PACKS.find((p) => p.id === activePackId) || null : null),
-    [activePackId]
+    () => (activePackId ? allGraphicPacks.find((p) => p.id === activePackId) || null : null),
+    [activePackId, allGraphicPacks]
   );
 
   const filterPills: { id: FilterCategory; label: string; icon: any }[] = [
@@ -1158,8 +1176,8 @@ export const ElementsPanel = () => {
                 (() => {
                   const filteredPacks =
                     packCategory === 'all'
-                      ? PREMIUM_GRAPHIC_PACKS
-                      : PREMIUM_GRAPHIC_PACKS.filter((p) => packMatchesCategory(p.id, packCategory));
+                      ? allGraphicPacks
+                      : allGraphicPacks.filter((p) => packMatchesCategory(p.id, packCategory));
                   const totalAssetsInView = filteredPacks.reduce((sum, p) => sum + p.items.length, 0);
                   const shownPacks = filteredPacks.slice(0, visiblePacksLimit);
                   return (
@@ -2000,12 +2018,12 @@ export const ElementsPanel = () => {
                   }}
                   className="text-[10px] font-bold text-accent hover:underline cursor-pointer flex items-center gap-1"
                 >
-                  See all {PREMIUM_GRAPHIC_PACKS.length} <Icons.ChevronRight className="w-3 h-3" />
+                  See all {allGraphicPacks.length} <Icons.ChevronRight className="w-3 h-3" />
                 </button>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                {PREMIUM_GRAPHIC_PACKS.slice(0, 4).map((pack) => (
+                {allGraphicPacks.slice(0, 4).map((pack) => (
                   <button
                     key={pack.id}
                     onClick={() => {
