@@ -3,8 +3,8 @@ import { useStore } from '../store/useStore';
 import { callOpenRouterWithTools, type OpenRouterToolCall } from './geminiService';
 import {
   executeStudioTool,
-  getOpenRouterStudioTools,
   getStudioToolLabel,
+  selectOpenRouterToolsForIntent,
   type StudioToolExecutionOutcome,
 } from './studioToolRegistry';
 import { formatBrandKitPromptDigest } from './brandGuardrailsEngine';
@@ -43,7 +43,12 @@ import type { AgentToolStep, Artboard, BrandKit, Layer, SpatialPin } from '../ty
 import type { CopilotStreamCallbacks, CopilotTurnResult } from './copilot/copilotTypes';
 
 const MAX_REACT_STEPS = 10;
-const PARALLEL_READ_TOOLS = new Set(['inspect_canvas', 'search_stock_photos', 'search_vector_icons']);
+const PARALLEL_READ_TOOLS = new Set([
+  'inspect_canvas',
+  'search_stock_photos',
+  'search_vector_icons',
+  'search_studio_3d_assets',
+]);
 
 export interface ParsedLayerMention {
   token: string;
@@ -385,7 +390,14 @@ export async function runStudioAgentTurn(
   }
 
   const systemPrompt = buildRuntimeSystemPrompt(userPrompt, spatialPin, parsedMentions);
-  const tools = getOpenRouterStudioTools();
+  const selectedIds = new Set(state.selectedLayerIds || []);
+  const selectedLayers = (activeArtboard?.layers || []).filter((l) => selectedIds.has(l.id));
+  const tools = selectOpenRouterToolsForIntent(userPrompt, {
+    hasLayers: Boolean(activeArtboard && activeArtboard.layers.length > 0),
+    hasSelectedImage: selectedLayers.some((l) => l.type === 'image'),
+    hasSelectedText: selectedLayers.some((l) => l.type === 'text'),
+    hasBrandKit: Boolean(state.useBrandInPrompts && state.activeBrandKitId),
+  });
 
   const history = (state.conversationHistory || [])
     .slice(-8)

@@ -82,8 +82,11 @@ Find the REAL problems, in priority order:
 Then return the SMALLEST set of surgical fixes as property patches on existing layer ids.
 Rules:
 - Only patch layers that exist in the layer tree. Never invent ids.
-- Only these fields are allowed per patch: x, y, width, height, opacity, fontSize, fontWeight, textAlign, letterSpacing, lineHeight, rotation, zIndex, color, text.
+- Only these fields are allowed per patch: x, y, width, height, opacity, fontSize, fontWeight, fontFamily, textAlign, letterSpacing, lineHeight, rotation, zIndex, color, text, shadow.
 - "color" is the layer's fill (text layers: text color). Use hex values.
+- "fontFamily" must be a real display/editorial/sans/serif font name (e.g., "Playfair Display", "Space Grotesk", "Syne", "Outfit", "Inter", "Montserrat", "Bebas Neue", "Fraunces", "DM Sans").
+- "shadow" is an optional object { color, blur, offsetX, offsetY } for subtle legibility shadows on text over photography or grounded depth under 3D cutouts.
+- If a text layer sits over a busy/high-contrast photo and recoloring text alone cannot guarantee >= 4.5:1 readability, add an entry in "scrims" targeting that text layer's id so a clean soft backdrop scrim is inserted directly behind it.
 - Keep copy edits minimal and faithful to the brief; never change text unless it is wrong, unreadable, or generic filler.
 - Every issue MUST be LOCALIZED: give the canvas-pixel region where it is visible, a severity 0-1,
   a concrete reason, and a computationally actionable suggested_action (never "improve the composition" —
@@ -148,6 +151,7 @@ const CRITIC_RESPONSE_SCHEMA = {
               opacity: { type: SchemaType.NUMBER },
               fontSize: { type: SchemaType.NUMBER },
               fontWeight: { type: SchemaType.STRING },
+              fontFamily: { type: SchemaType.STRING },
               textAlign: { type: SchemaType.STRING },
               letterSpacing: { type: SchemaType.NUMBER },
               lineHeight: { type: SchemaType.NUMBER },
@@ -155,18 +159,53 @@ const CRITIC_RESPONSE_SCHEMA = {
               zIndex: { type: SchemaType.NUMBER },
               color: { type: SchemaType.STRING },
               text: { type: SchemaType.STRING },
+              shadow: {
+                type: SchemaType.OBJECT,
+                properties: {
+                  color: { type: SchemaType.STRING },
+                  blur: { type: SchemaType.NUMBER },
+                  offsetX: { type: SchemaType.NUMBER },
+                  offsetY: { type: SchemaType.NUMBER },
+                },
+              },
             },
           },
         },
         required: ['id', 'changes'],
       },
     },
+    scrims: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          targetId: { type: SchemaType.STRING },
+          color: { type: SchemaType.STRING },
+          opacity: { type: SchemaType.NUMBER },
+          padding: { type: SchemaType.NUMBER },
+          borderRadius: { type: SchemaType.NUMBER },
+        },
+        required: ['targetId'],
+      },
+    },
   },
   required: ['score', 'defects', 'patches'],
 };
 
+export interface ContrastScrimDirective {
+  targetId: string;
+  color?: string;
+  opacity?: number;
+  padding?: number;
+  borderRadius?: number;
+}
+
+const SAFE_FONT_FAMILY_PATTERN = /^[A-Za-z0-9\s,'"-]{2,64}$/;
+const SAFE_COLOR_PATTERN =
+  /^(#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\))$/;
+
 /** Whitelisted merge of one critic patch onto an existing layer. */
-function applyPatch(layer: Layer, changes: any): Layer {
+export function applyCriticPatch(layer: Layer, changes: any): Layer {
   if (!changes || typeof changes !== 'object') {
     return layer;
   }
@@ -196,11 +235,39 @@ function applyPatch(layer: Layer, changes: any): Layer {
   ) {
     patched.fontWeight = changes.fontWeight.trim();
   }
+  if (
+    layer.type === 'text' &&
+    typeof changes.fontFamily === 'string' &&
+    SAFE_FONT_FAMILY_PATTERN.test(changes.fontFamily.trim())
+  ) {
+    patched.fontFamily = changes.fontFamily.trim();
+  }
   if (typeof changes.textAlign === 'string' && /^(left|center|right|justify)$/.test(changes.textAlign.trim())) {
     patched.textAlign = changes.textAlign.trim();
   }
   if (typeof changes.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(changes.color.trim())) {
     patched.color = changes.color.trim();
+  }
+  if (changes.shadow && typeof changes.shadow === 'object') {
+    const rawColor = typeof changes.shadow.color === 'string' ? changes.shadow.color.trim() : 'rgba(0,0,0,0.45)';
+    const color = SAFE_COLOR_PATTERN.test(rawColor) ? rawColor : 'rgba(0,0,0,0.45)';
+    const blur =
+      typeof changes.shadow.blur === 'number' && isFinite(changes.shadow.blur)
+        ? Math.max(0, Math.min(80, changes.shadow.blur))
+        : 16;
+    const offsetX =
+      typeof changes.shadow.offsetX === 'number' && isFinite(changes.shadow.offsetX)
+        ? Math.max(-40, Math.min(40, changes.shadow.offsetX))
+        : 0;
+    const offsetY =
+      typeof changes.shadow.offsetY === 'number' && isFinite(changes.shadow.offsetY)
+        ? Math.max(-40, Math.min(40, changes.shadow.offsetY))
+        : 4;
+    const nextShadow = { color, blur, offsetX, offsetY };
+    patched.shadow = nextShadow;
+    if (layer.type === 'text') {
+      patched.textShadow = nextShadow;
+    }
   }
   // Text edits only on text layers, never emptying the string.
   if (layer.type === 'text' && typeof changes.text === 'string' && changes.text.trim()) {
@@ -209,18 +276,99 @@ function applyPatch(layer: Layer, changes: any): Layer {
   return patched as Layer;
 }
 
+/**
+ * Inserts non-destructive contrast scrim layers directly behind hard-to-read text layers,
+ * deduplicating any existing scrim for the same target layer and clamping within canvas bounds.
+ */
+export function insertContrastScrims(
+  layers: Layer[],
+  scrims: ContrastScrimDirective[],
+  canvasWidth: number,
+  canvasHeight: number
+): { layers: Layer[]; insertedCount: number } {
+  if (!Array.isArray(scrims) || scrims.length === 0) {
+    return { layers, insertedCount: 0 };
+  }
+
+  const nextLayers = [...layers];
+  let insertedCount = 0;
+
+  for (const directive of scrims.slice(0, 4)) {
+    const targetId = String(directive?.targetId || '').trim();
+    if (!targetId) {
+      continue;
+    }
+    const scrimId = `critic-scrim-${targetId}`;
+    if (nextLayers.some((l) => l.id === scrimId)) {
+      continue;
+    }
+    const targetIdx = nextLayers.findIndex((l) => l.id === targetId);
+    if (targetIdx < 0) {
+      continue;
+    }
+    const target = nextLayers[targetIdx] as any;
+    const pad =
+      typeof directive.padding === 'number' && isFinite(directive.padding)
+        ? Math.max(8, Math.min(64, Math.round(directive.padding)))
+        : 20;
+    const rawColor = typeof directive.color === 'string' ? directive.color.trim() : '#09090b';
+    const color = /^#[0-9a-fA-F]{3,8}$/.test(rawColor) ? rawColor : '#09090b';
+    const opacity =
+      typeof directive.opacity === 'number' && isFinite(directive.opacity)
+        ? Math.max(0.25, Math.min(0.88, directive.opacity))
+        : 0.58;
+    const cornerRadius =
+      typeof directive.borderRadius === 'number' && isFinite(directive.borderRadius)
+        ? Math.max(0, Math.min(64, Math.round(directive.borderRadius)))
+        : 16;
+
+    const tx = Number(target.x) || 0;
+    const ty = Number(target.y) || 0;
+    const tw = Math.max(40, Number(target.width) || 240);
+    const th = Math.max(24, Number(target.height) || Math.round((Number(target.fontSize) || 36) * 1.4));
+
+    const sx = Math.max(0, Math.round(tx - pad));
+    const sy = Math.max(0, Math.round(ty - pad * 0.7));
+    const sw = Math.min(canvasWidth - sx, Math.round(tw + pad * 2));
+    const sh = Math.min(canvasHeight - sy, Math.round(th + pad * 1.4));
+
+    const scrimLayer: any = {
+      id: scrimId,
+      type: 'rectangle',
+      name: `Contrast Scrim (${target.name || 'Text'})`,
+      x: sx,
+      y: sy,
+      width: Math.max(48, sw),
+      height: Math.max(32, sh),
+      rotation: 0,
+      opacity,
+      color,
+      cornerRadius,
+      locked: false,
+      visible: true,
+      zIndex: typeof target.zIndex === 'number' ? Math.max(0, target.zIndex - 0.5) : targetIdx,
+    };
+
+    nextLayers.splice(targetIdx, 0, scrimLayer as Layer);
+    insertedCount += 1;
+  }
+
+  return { layers: nextLayers, insertedCount };
+}
+
 function describeLayerTree(layers: Layer[]): string {
   return [...layers]
     .sort((a, b) => ((a as any).zIndex ?? 0) - ((b as any).zIndex ?? 0))
     .map((l: any) => {
       const geom = `${Math.round(l.x)},${Math.round(l.y)} ${Math.round(l.width)}x${Math.round(l.height)}`;
       if (l.type === 'text') {
-        return `- [${l.id}] "${l.name || 'text'}" text(${l.type}) @ ${geom} fontSize=${l.fontSize} color=${l.color} content="${String(l.text || '').replace(/"/g, "'")}"`;
+        const hasShadow = Boolean(l.shadow || l.textShadow);
+        return `- [${l.id}] "${l.name || 'text'}" text @ ${geom} font="${l.fontFamily || 'Inter'}" weight=${l.fontWeight || '400'} fontSize=${l.fontSize} color=${l.color} shadow=${hasShadow} content="${String(l.text || '').replace(/"/g, "'")}"`;
       }
       if (l.type === 'image') {
-        return `- [${l.id}] "${l.name || 'image'}" image @ ${geom} opacity=${l.opacity ?? 1}`;
+        return `- [${l.id}] "${l.name || 'image'}" image @ ${geom} opacity=${l.opacity ?? 1} shadow=${Boolean(l.shadow)}`;
       }
-      return `- [${l.id}] "${l.name || l.type}" ${l.type} @ ${geom} fill=${l.color || l.fill || 'gradient'}`;
+      return `- [${l.id}] "${l.name || l.type}" ${l.type} @ ${geom} fill=${l.color || l.fill || 'gradient'} opacity=${l.opacity ?? 1}`;
     })
     .join('\n');
 }
@@ -335,13 +483,29 @@ export async function runVisualCritiqueLoop(
       if ((!anyDimBelowSeven && lastScore >= targetScore) || (delta !== null && delta <= 2 && pass > 1)) {
         break;
       }
-      if (!Array.isArray(parsed.patches) || parsed.patches.length === 0) {
+      const hasPatches = Array.isArray(parsed.patches) && parsed.patches.length > 0;
+      const hasScrims = Array.isArray(parsed.scrims) && parsed.scrims.length > 0;
+      if (!hasPatches && !hasScrims) {
         break;
       }
 
-      const byId = new Map(parsed.patches.map((p: any) => [String(p?.id ?? ''), p?.changes]));
-      layers = layers.map((l) => (byId.has(l.id) ? applyPatch(l, byId.get(l.id)) : l));
-      history[history.length - 1].patchesApplied = byId.size;
+      let appliedCount = 0;
+      if (hasPatches) {
+        const byId = new Map(parsed.patches.map((p: any) => [String(p?.id ?? ''), p?.changes]));
+        layers = layers.map((l) => (byId.has(l.id) ? applyCriticPatch(l, byId.get(l.id)) : l));
+        appliedCount += byId.size;
+      }
+      if (hasScrims) {
+        const scrimResult = insertContrastScrims(
+          layers,
+          parsed.scrims as ContrastScrimDirective[],
+          options.canvasWidth,
+          options.canvasHeight
+        );
+        layers = scrimResult.layers;
+        appliedCount += scrimResult.insertedCount;
+      }
+      history[history.length - 1].patchesApplied = appliedCount;
     } catch (err) {
       clearTimeout(passTimeout);
       options.signal?.removeEventListener('abort', onAbort);
@@ -368,7 +532,7 @@ export async function runVisualCritiqueLoop(
           }
         });
         if (fixMap.size > 0) {
-          layers = layers.map((l) => (fixMap.has(l.id) ? applyPatch(l, fixMap.get(l.id)!) : l));
+          layers = layers.map((l) => (fixMap.has(l.id) ? applyCriticPatch(l, fixMap.get(l.id)!) : l));
         }
         const postReport =
           fixMap.size > 0

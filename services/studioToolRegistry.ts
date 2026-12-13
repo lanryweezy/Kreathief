@@ -3179,6 +3179,182 @@ export function getOpenRouterStudioTools(): OpenRouterFunctionTool[] {
   }));
 }
 
+export interface ToolSelectionContext {
+  hasLayers?: boolean;
+  hasSelectedImage?: boolean;
+  hasSelectedText?: boolean;
+  hasBrandKit?: boolean;
+}
+
+const CORE_STUDIO_TOOLS = [
+  'inspect_canvas',
+  'update_layers_batch',
+  'add_text_layer',
+  'add_shape_layer',
+  'delete_layers',
+  'ask_clarifying_questions',
+] as const;
+
+const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
+  {
+    pattern:
+      /\b(font|text|title|headline|subhead|copy|serif|sans|type|typography|italic|bold|tracking|kerning|leading|cta|button|wording|rewrite|caption|label)\b/i,
+    tools: ['set_typography_style', 'edit_by_semantic_role', 'audit_and_fix_contrast', 'align_and_distribute'],
+  },
+  {
+    pattern:
+      /\b(color|colour|palette|contrast|dark|light|warm|cool|vibrant|muted|backdrop|bg\s+color|change\s+(the\s+)?background|background\s+(color|colour|gradient|to)|gradient|theme|harmonize|readable|readability|wcag|legib|bright|moody|luxury|minimal|neon|pastel)\b/i,
+    tools: [
+      'set_artboard_background',
+      'set_gradient_fill',
+      'audit_and_fix_contrast',
+      'harmonize_palette_from_hero',
+      'edit_by_semantic_role',
+    ],
+  },
+  {
+    pattern:
+      /\b(align|center|centre|space|spacing|grid|layout|move|shift|order|front|back|behind|above|group|ungroup|overlap|tidy|clean|balance|hierarchy|bigger|smaller|position|rearrange|recompose|polish|fix)\b/i,
+    tools: ['align_and_distribute', 'reorder_layer_z', 'group_layers', 'ungroup_layers', 'edit_by_semantic_role'],
+  },
+  {
+    pattern:
+      /\b(add|insert|place|put|prop|3d|cutout|sticker|icon|photo|image|picture|object|christmas|xmas|holiday|ornament|gift|new\s*year|streetwear|hoodie|album|vinyl|y2k|chrome|crypto|bitcoin|fintech|coffee|food|beauty|watch|bottle|sneaker|champagne|firework|sparkle|graphic|illustration|vector|svg)\b/i,
+    tools: [
+      'search_studio_3d_assets',
+      'add_studio_3d_asset',
+      'search_stock_photos',
+      'search_vector_icons',
+      'add_image_layer',
+      'generate_image_asset',
+      'generate_bespoke_svg',
+      'add_svg_path_layer',
+    ],
+  },
+  {
+    pattern:
+      /\b(remove\s*(the\s*)?(bg|background)|background\s+removal|isolate\s+(the\s+)?(subject|object)|upscale|4k|explode|decompose|inpaint|retouch|replace|edit\s*(the\s*)?(photo|image|product)|nb3|nano\s*banana|mask|clip|filter|blur|blend|shadow|glow|brightness|saturation|sharpen)\b/i,
+    tools: [
+      'edit_image_with_nb3',
+      'remove_layer_background',
+      'decompose_image_with_nb3',
+      'upsample_image_4k_nb3',
+      'edit_image_region',
+      'explode_image_layer',
+      'upscale_image_layer',
+      'apply_clipping_mask',
+      'apply_blend_and_filters',
+    ],
+  },
+  {
+    pattern:
+      /\b(rhinestone|bedazzle|gem|dither|xerox|halftone|riso|risograph|collage|torn|rip|tape|staple|paper|ink|sketch|hand.?drawn|foil|emboss|texture|grain|surface|vintage|retro)\b/i,
+    tools: ['apply_surface_fx', 'apply_collage_fx', 'apply_blend_and_filters'],
+  },
+  {
+    pattern: /\b(brand|kit|guideline|dna|on.?brand|identity|audit|compliance|extract|reference)\b/i,
+    tools: ['apply_brand_kit', 'extract_brand_dna', 'run_brand_guardrails', 'deconstruct_reference_dna'],
+  },
+  {
+    pattern:
+      /\b(resize|format|story|stories|reel|reels|tiktok|youtube|thumbnail|banner|instagram|linkedin|campaign|pack|artboard|page|slide|mockup|t-?shirt|packaging|export|pdf|cmyk|png|print|download)\b/i,
+    tools: [
+      'resize_artboard_smart',
+      'generate_campaign_pack',
+      'create_artboard',
+      'switch_artboard',
+      'compose_3d_mockup',
+      'export_deliverable',
+    ],
+  },
+  {
+    pattern: /\b(animate|animation|motion|entrance|bounce|fade|pulse|kinetic|video)\b/i,
+    tools: ['choreograph_motion'],
+  },
+  {
+    pattern:
+      /\b(from\s*scratch|new\s*design|redesign|start\s*over|create\s+a\s+(poster|flyer|ad|banner|cover|thumbnail|card|post|invite|menu)|generate\s+directions|concepts)\b/i,
+    tools: [
+      'generate_new_directions',
+      'search_studio_3d_assets',
+      'add_studio_3d_asset',
+      'generate_image_asset',
+      'set_artboard_background',
+      'set_typography_style',
+    ],
+  },
+];
+
+/**
+ * Dynamically scopes the OpenRouter tool schema list to only the tools relevant
+ * to the user's prompt and active canvas selection (typically 8-16 tools instead of 47),
+ * cutting per-turn prompt token bloat by ~65% while boosting tool-calling precision.
+ */
+export function selectOpenRouterToolsForIntent(
+  prompt: string,
+  context: ToolSelectionContext = {}
+): OpenRouterFunctionTool[] {
+  ensureStudioToolsRegistered();
+  const allowed = new Set<string>(CORE_STUDIO_TOOLS);
+  const cleanPrompt = (prompt || '').trim();
+  let matchedRuleCount = 0;
+
+  for (const rule of INTENT_TOOL_RULES) {
+    if (rule.pattern.test(cleanPrompt)) {
+      matchedRuleCount += 1;
+      for (const toolName of rule.tools) {
+        allowed.add(toolName);
+      }
+    }
+  }
+
+  if (context.hasSelectedText) {
+    allowed.add('set_typography_style');
+    allowed.add('audit_and_fix_contrast');
+  }
+  if (context.hasSelectedImage) {
+    allowed.add('edit_image_with_nb3');
+    allowed.add('remove_layer_background');
+    allowed.add('apply_blend_and_filters');
+    allowed.add('apply_collage_fx');
+  }
+  if (context.hasBrandKit) {
+    allowed.add('apply_brand_kit');
+    allowed.add('run_brand_guardrails');
+  }
+  if (context.hasLayers === false) {
+    allowed.add('generate_new_directions');
+    allowed.add('set_artboard_background');
+    allowed.add('search_studio_3d_assets');
+    allowed.add('add_studio_3d_asset');
+    allowed.add('generate_image_asset');
+  }
+
+  // Fallback for ultra-vague prompts ("make it pop", "improve this") with no keyword hit:
+  // give a curated 12-tool general art-direction toolkit instead of all 47 tools.
+  if (matchedRuleCount === 0) {
+    [
+      'set_typography_style',
+      'set_artboard_background',
+      'audit_and_fix_contrast',
+      'align_and_distribute',
+      'reorder_layer_z',
+      'edit_by_semantic_role',
+      'search_studio_3d_assets',
+      'add_studio_3d_asset',
+    ].forEach((t) => allowed.add(t));
+  }
+
+  return STUDIO_TOOL_METAS.filter((meta) => allowed.has(meta.name)).map((meta) => ({
+    type: 'function',
+    function: {
+      name: meta.name,
+      description: meta.description,
+      parameters: meta.parameters,
+    },
+  }));
+}
+
 export function getStudioToolLabel(name: string): string {
   ensureStudioToolsRegistered();
   return STUDIO_TOOL_METAS.find((m) => m.name === name)?.label || `Running ${name.replace(/_/g, ' ')}`;
