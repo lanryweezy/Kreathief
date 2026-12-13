@@ -2,6 +2,7 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BrandLoader } from './components/BrandLoader';
+import { captureReferralCodeFromUrl } from './services/referralService';
 
 const StudioShell = React.lazy(() => import('./StudioShell'));
 const LandingPage = React.lazy(() => import('./components/LandingPage').then((m) => ({ default: m.LandingPage })));
@@ -97,6 +98,10 @@ const App: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    captureReferralCodeFromUrl(location.search);
+  }, [location.search]);
 
   useEffect(() => {
     const handler = (e: Event) => {

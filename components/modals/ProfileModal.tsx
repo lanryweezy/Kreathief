@@ -19,6 +19,7 @@ import {
   syncTasteMemoryToCloud,
   type PersistentTasteMemory,
 } from '../../services/copyBrandIntelligenceEngine';
+import { getMyReferralSummary, REFERRAL_BONUS_CREDITS, type ReferralSummary } from '../../services/referralService';
 
 function formatStorageBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
@@ -87,6 +88,25 @@ export const ProfileModal: React.FC = () => {
   const [tasteMemory, setTasteMemory] = useState<PersistentTasteMemory>(() => loadPersistentTasteMemory());
   const [newRuleText, setNewRuleText] = useState('');
   const [newRuleKind, setNewRuleKind] = useState<'prefer' | 'avoid'>('prefer');
+  const [referralInfo, setReferralInfo] = useState<ReferralSummary | null>(null);
+  const [copiedRefLink, setCopiedRefLink] = useState(false);
+
+  useEffect(() => {
+    if (!showProfileModal || !user?.id || isGuestAccount(user)) {
+      return;
+    }
+    let active = true;
+    getMyReferralSummary(user.id)
+      .then((info) => {
+        if (active) {
+          setReferralInfo(info);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [showProfileModal, user]);
 
   const handleClose = useCallback(() => {
     setShowProfileModal(false);
@@ -826,6 +846,76 @@ export const ProfileModal: React.FC = () => {
                       Includes custom fonts, uploaded images, artboards, and exported snapshots.
                     </div>
                   </div>
+
+                  {/* Viral Referral Credit Loop */}
+                  {!isGuestAccount(user) && referralInfo && (
+                    <div
+                      data-testid="referral-invite-card"
+                      className="p-5 rounded-2xl bg-gradient-to-br from-emerald-950/35 via-white/[0.02] to-brand-950/30 border border-emerald-500/25 space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-400">
+                            Invite & Earn Free Credits
+                          </div>
+                          <h4 className="text-sm font-bold text-white mt-0.5">
+                            Give +{REFERRAL_BONUS_CREDITS} AI Credits, Get +{REFERRAL_BONUS_CREDITS} AI Credits
+                          </h4>
+                          <p className="text-[11px] text-white/55 mt-1">
+                            Share your personal link. When a designer signs up, both accounts receive +
+                            {REFERRAL_BONUS_CREDITS} free AI credits automatically.
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="text-xs font-bold text-emerald-300">
+                            {referralInfo.referralsCount} invited
+                          </div>
+                          <div className="text-[10px] text-white/45">
+                            +{referralInfo.bonusCreditsEarned} credits earned
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          readOnly
+                          aria-label="Your referral invite link"
+                          value={referralInfo.shareUrl}
+                          onFocus={(e) => e.currentTarget.select()}
+                          className="flex-1 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs font-mono text-white/85 focus:outline-none focus:border-emerald-400/50"
+                        />
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(referralInfo.shareUrl);
+                                setCopiedRefLink(true);
+                                addToast('Invite link copied to clipboard.', 'success');
+                                setTimeout(() => setCopiedRefLink(false), 2500);
+                              } catch {
+                                addToast('Select and copy the invite link above.', 'info');
+                              }
+                            }}
+                            className="px-4 py-2 rounded-xl bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-xs font-bold transition-colors cursor-pointer"
+                          >
+                            {copiedRefLink ? 'Copied' : 'Copy Link'}
+                          </button>
+                          <a
+                            href={`https://x.com/intent/tweet?text=${encodeURIComponent(
+                              `Designing editable AI posters, 3D mockups, and 300 DPI CMYK print PDFs in @kreathief. Join with my link for +${REFERRAL_BONUS_CREDITS} free AI credits:`
+                            )}&url=${encodeURIComponent(referralInfo.shareUrl)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white transition-colors"
+                          >
+                            Share on X
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

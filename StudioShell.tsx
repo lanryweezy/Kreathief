@@ -263,6 +263,25 @@ export const StudioShell: React.FC<StudioShellProps> = ({
         void import('./services/copyBrandIntelligenceEngine')
           .then(({ hydrateTasteMemoryFromCloud }) => hydrateTasteMemoryFromCloud())
           .catch(() => {});
+        if (!updatedUser.isGuest && updatedUser.id) {
+          void import('./services/referralService')
+            .then(async ({ claimPendingReferralIfEligible }) => {
+              const res = await claimPendingReferralIfEligible(updatedUser.id);
+              if (res.claimed && res.bonusCredits > 0) {
+                const storeState = useStore.getState() as any;
+                if (typeof storeState.addToast === 'function') {
+                  storeState.addToast(
+                    `Welcome bonus: +${res.bonusCredits} free AI credits unlocked via referral!`,
+                    'success'
+                  );
+                }
+                if (typeof storeState.setCredits === 'function' && typeof storeState.credits === 'number') {
+                  storeState.setCredits(storeState.credits + res.bonusCredits);
+                }
+              }
+            })
+            .catch(() => {});
+        }
         if (location.pathname === '/auth') {
           navigate('/dashboard');
         }

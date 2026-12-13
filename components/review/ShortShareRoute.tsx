@@ -104,9 +104,26 @@ export const ShortShareRoute: React.FC = () => {
       isGuest: true,
     };
 
+    const pendingRef = searchParams.get('ref');
+    const signupHref = pendingRef
+      ? `/auth?mode=signup&redirect=/editor&ref=${encodeURIComponent(pendingRef)}`
+      : '/auth?mode=signup&redirect=/editor';
+
     return (
       <React.Suspense fallback={<EditorSkeleton />}>
         <Editor initialProject={resolution.project} onBack={() => navigate('/')} user={editorUser} />
+        {editorUser.isGuest && (
+          <a
+            href={signupHref}
+            data-testid="share-viral-cta"
+            className="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0A0A0C]/90 hover:bg-[#14141A] border border-white/15 shadow-2xl backdrop-blur-md text-[11px] font-semibold text-zinc-200 hover:text-white transition-all"
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+            <span>Designed in Kreathief</span>
+            <span className="text-zinc-500">·</span>
+            <span className="text-white font-bold underline underline-offset-2">Start Free</span>
+          </a>
+        )}
       </React.Suspense>
     );
   }
