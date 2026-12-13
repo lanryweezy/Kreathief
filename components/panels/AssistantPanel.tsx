@@ -14,6 +14,74 @@ import { AI_CREDIT_COSTS, formatCreditCost, getGenerationCreditCost } from '../.
 import { getAIErrorMessage } from '../../utils/errorMessages';
 import { BrandLoader } from '../BrandLoader';
 import { getStyleById, getStylesByCategory } from '../../services/designStyleDatabase';
+import { AI_MODELS, DEFAULT_MODEL } from '../../config/aiModels';
+import {
+  enhanceCreativeBrief,
+  filterSlashCommands,
+  parseRichAgentSegments,
+  type StudioSlashCommand,
+} from '../../utils/promptEnhancer';
+
+const RichAgentMessage: React.FC<{ content: string }> = ({ content }) => {
+  const lines = String(content || '').split('\n');
+  return (
+    <div className="text-[12px] text-zinc-200 leading-relaxed space-y-1 break-words">
+      {lines.map((line, lineIdx) => {
+        if (!line.trim()) {
+          return <div key={lineIdx} className="h-1" />;
+        }
+        const isBullet = /^\s*[-*]\s+/.test(line);
+        const cleanLine = isBullet ? line.replace(/^\s*[-*]\s+/, '') : line;
+        const segments = parseRichAgentSegments(cleanLine);
+
+        const rendered = segments.map((seg, segIdx) => {
+          if (seg.kind === 'bold') {
+            return (
+              <strong key={segIdx} className="font-semibold text-white">
+                {seg.value}
+              </strong>
+            );
+          }
+          if (seg.kind === 'code') {
+            return (
+              <code
+                key={segIdx}
+                className="px-1.5 py-0.5 mx-0.5 rounded bg-white/[0.08] border border-white/10 font-mono text-[10.5px] text-zinc-100"
+              >
+                {seg.value}
+              </code>
+            );
+          }
+          if (seg.kind === 'hex') {
+            return (
+              <span
+                key={segIdx}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded bg-white/[0.06] border border-white/10 font-mono text-[10.5px] text-zinc-100 align-baseline"
+              >
+                <span
+                  className="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0"
+                  style={{ backgroundColor: seg.value }}
+                />
+                {seg.value}
+              </span>
+            );
+          }
+          return <React.Fragment key={segIdx}>{seg.value}</React.Fragment>;
+        });
+
+        if (isBullet) {
+          return (
+            <div key={lineIdx} className="flex items-start gap-2 pl-1">
+              <span className="w-1 h-1 rounded-full bg-zinc-400 mt-2 shrink-0" />
+              <span className="flex-1 min-w-0">{rendered}</span>
+            </div>
+          );
+        }
+        return <p key={lineIdx}>{rendered}</p>;
+      })}
+    </div>
+  );
+};
 
 const ToolStepsFeed: React.FC<{ steps: AgentToolStep[]; defaultExpanded?: boolean }> = ({
   steps,
@@ -287,6 +355,8 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     cancelLasso,
     snapshots,
     setShowVersionDiff,
+    selectedAiModel,
+    setSelectedAiModel,
   } = useStore(
     useShallow((state) => ({
       agentStatus: state.agentStatus,
@@ -349,6 +419,8 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
       isSpatialPinMode: Boolean((state as any).isSpatialPinMode),
       setSpatialPinMode: (state as any).setSpatialPinMode,
       clearSpatialPin: state.clearSpatialPin,
+      selectedAiModel: state.selectedAiModel || DEFAULT_MODEL,
+      setSelectedAiModel: state.setSelectedAiModel,
     }))
   );
 
@@ -363,7 +435,27 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   const [showStudioTools, setShowStudioTools] = useState(false);
   const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null);
   const [showStylePicker, setShowStylePicker] = useState(false);
+  const [showModelPicker, setShowModelPicker] = useState(false);
   const [mentionIndex, setMentionIndex] = useState(0);
+  const [slashIndex, setSlashIndex] = useState(0);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+
+  const activeModelObj = useMemo(
+    () =>
+      AI_MODELS.find((m) => m.id === selectedAiModel) || AI_MODELS.find((m) => m.id === DEFAULT_MODEL) || AI_MODELS[0],
+    [selectedAiModel]
+  );
+
+  const slashCandidates = useMemo(() => filterSlashCommands(input), [input]);
+
+  useEffect(() => {
+    setSlashIndex(0);
+  }, [slashCandidates.length]);
+
+  const applySlashCommand = (cmd: StudioSlashCommand) => {
+    setInput(cmd.prompt);
+    textareaRef.current?.focus();
+  };
 
   const curatedStyles = useMemo(() => {
     const trending = getStylesByCategory('trending');
@@ -664,7 +756,56 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 relative">
+          <button
+            type="button"
+            data-testid="agent-model-switcher"
+            onClick={() => setShowModelPicker((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-zinc-200 hover:text-white transition-colors max-w-[120px]"
+            title={`Active AI model: ${activeModelObj?.name || 'Claude Sonnet 5.5'} — click to switch`}
+            aria-expanded={showModelPicker}
+          >
+            <span className="px-1 py-0.5 rounded bg-white/10 text-[8.5px] font-mono text-zinc-300 shrink-0">
+              {activeModelObj?.icon || 'PRO'}
+            </span>
+            <span className="truncate">{activeModelObj?.name?.split(' ').slice(0, 2).join(' ') || 'Model'}</span>
+          </button>
+
+          {showModelPicker && (
+            <div
+              data-testid="agent-model-popover"
+              className="absolute right-0 top-9 w-56 rounded-xl bg-[#141418] border border-white/15 shadow-2xl p-1.5 z-50 space-y-0.5"
+            >
+              <div className="px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-zinc-400">
+                Creative Director Model
+              </div>
+              {AI_MODELS.map((m) => {
+                const isSelected = m.id === selectedAiModel;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedAiModel?.(m.id);
+                      setShowModelPicker(false);
+                    }}
+                    className={`w-full px-2 py-1.5 rounded-lg text-left flex items-center justify-between gap-2 transition-colors ${
+                      isSelected ? 'bg-white/12 text-white' : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-semibold truncate">{m.name}</div>
+                      <div className="text-[9.5px] text-zinc-500">{m.provider}</div>
+                    </div>
+                    <span className="px-1.5 py-0.5 rounded bg-white/10 text-[9px] font-mono text-zinc-300 shrink-0">
+                      {m.icon}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {snapshots.length > 0 && typeof setShowVersionDiff === 'function' && (
             <button
               type="button"
@@ -707,8 +848,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             <div className="p-4 rounded-2xl bg-[#101013] border border-white/10">
               <h4 className="text-sm font-semibold text-white tracking-tight">Creative Director</h4>
               <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed">
-                Generate multi-direction concepts side by side on the canvas, paste a visual reference, or type{' '}
-                <span className="text-zinc-200 font-mono">@Layer</span> to direct surgical edits.
+                Generate multi-direction concepts side by side on the canvas, paste a visual reference, type{' '}
+                <span className="text-zinc-200 font-mono">@Layer</span> to target layers, or type{' '}
+                <span className="text-zinc-200 font-mono">/</span> for instant studio commands.
               </p>
             </div>
 
@@ -959,6 +1101,20 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                             </button>
                           )
                         )}
+                        {msg.role === 'assistant' && msg.content && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(msg.content);
+                              setCopiedMsgId(msg.id);
+                              setTimeout(() => setCopiedMsgId((cur) => (cur === msg.id ? null : cur)), 1800);
+                            }}
+                            className="px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-zinc-400 hover:text-white transition-colors"
+                            title="Copy response"
+                          >
+                            {copiedMsgId === msg.id ? 'Copied' : 'Copy'}
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -966,7 +1122,11 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       <ToolStepsFeed steps={msg.toolSteps} />
                     )}
 
-                    <div className="text-[12px] text-zinc-200 leading-relaxed whitespace-pre-wrap">{msg.content}</div>
+                    {msg.role === 'assistant' ? (
+                      <RichAgentMessage content={msg.content} />
+                    ) : (
+                      <div className="text-[12px] text-zinc-200 leading-relaxed whitespace-pre-wrap">{msg.content}</div>
+                    )}
 
                     {msg.role === 'assistant' && msg.a2uiSurface && !msg.a2uiSurface.dismissed && (
                       <div className="mt-2.5">
@@ -1409,6 +1569,42 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </div>
           )}
 
+          {slashCandidates.length > 0 && (
+            <div
+              data-testid="agent-slash-popover"
+              className="mx-2 mt-2 rounded-xl bg-[#16161b] border border-white/15 shadow-2xl overflow-hidden max-h-56 overflow-y-auto custom-scrollbar"
+            >
+              <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 border-b border-white/5 flex items-center justify-between">
+                <span>Studio Commands</span>
+                <span className="font-mono text-[9px] text-zinc-500">Tab / Enter</span>
+              </div>
+              {slashCandidates.map((cmd, idx) => (
+                <button
+                  key={cmd.command}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    applySlashCommand(cmd);
+                  }}
+                  className={`w-full px-2.5 py-2 text-left flex items-center justify-between gap-2 transition-colors ${
+                    idx === slashIndex ? 'bg-white/12 text-white' : 'text-zinc-300 hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[11px] font-bold text-white">{cmd.command}</span>
+                      <span className="text-[11px] font-medium text-zinc-200 truncate">{cmd.label}</span>
+                    </div>
+                    <p className="text-[10px] text-zinc-400 truncate mt-0.5">{cmd.description}</p>
+                  </div>
+                  <span className="px-1.5 py-0.5 rounded bg-white/10 text-[9px] font-mono text-zinc-300 shrink-0">
+                    {cmd.badge}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="flex items-start gap-1.5">
             <div className="flex flex-col gap-1 mt-2 ml-1.5 shrink-0">
               <button
@@ -1455,6 +1651,28 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               onChange={(e) => setInput(e.target.value)}
               onPaste={handleComposerPaste}
               onKeyDown={(e) => {
+                if (slashCandidates.length > 0) {
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setSlashIndex((i) => (i + 1) % slashCandidates.length);
+                    return;
+                  }
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setSlashIndex((i) => (i - 1 + slashCandidates.length) % slashCandidates.length);
+                    return;
+                  }
+                  if (e.key === 'Enter' || e.key === 'Tab') {
+                    e.preventDefault();
+                    applySlashCommand(slashCandidates[slashIndex] || slashCandidates[0]);
+                    return;
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    setInput('');
+                    return;
+                  }
+                }
                 if (mentionCandidates.length > 0) {
                   if (e.key === 'ArrowDown') {
                     e.preventDefault();
@@ -1482,7 +1700,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                   ? 'Type plan adjustments, or tap Looks Good — Build It above...'
                   : agentStatus === 'clarifying'
                     ? 'Type your answer, or tap an option above...'
-                    : 'Describe a design, paste a reference, or type @Layer to edit...'
+                    : 'Describe a design, type / for commands, or @Layer to edit...'
               }
               className="w-full h-24 bg-transparent resize-none py-2.5 pr-3 text-sm text-white placeholder-zinc-500 focus:outline-none custom-scrollbar"
               disabled={isBusyGenerating}
@@ -1730,6 +1948,22 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {!isBusyGenerating &&
+                input.trim().length >= 4 &&
+                input.trim().length < 170 &&
+                !input.trimStart().startsWith('/') &&
+                agentStatus !== 'clarifying' &&
+                agentStatus !== 'planning' && (
+                  <button
+                    type="button"
+                    data-testid="agent-enhance-prompt-btn"
+                    onClick={() => setInput((prev) => enhanceCreativeBrief(prev, selectedStyleEntry?.name))}
+                    className="px-2.5 py-1.5 bg-white/[0.06] hover:bg-white/12 border border-white/15 rounded-full text-zinc-200 hover:text-white font-semibold text-micro transition-all"
+                    title="Expand brief with art direction, typography hierarchy, and contrast guidance (0 credits)"
+                  >
+                    Enhance
+                  </button>
+                )}
               {isBusyGenerating && (
                 <button
                   type="button"
