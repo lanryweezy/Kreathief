@@ -1,9 +1,11 @@
 import type { PremiumGraphicPack } from './premiumGraphicPacks';
 import type { Studio3DProp } from './studioAssetsLibrary';
+import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 252 studio-grade transparent WebP 2026/2027 design & industry assets generated with
- * Google Nano Banana 3 + Bria RMBG 2.0 lossless-alpha cutouts across 18 trending packs.
+ * 440 studio-grade transparent WebP 2026/2027 design & industry assets generated with
+ * Google Nano Banana 3 + Bria RMBG 2.0 lossless-alpha cutouts across 26 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 NB3 cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -99,9 +101,10 @@ export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   ],
 };
 
-export const NB3_CHRISTMAS_3D_ASSETS = NB3_CHRISTMAS_3D_PACK.items;
+export const NB3_CHRISTMAS_3D_ASSETS = [...NB3_CHRISTMAS_3D_PACK.items, ...NB3_HOLIDAY_2027_ALL_ASSETS];
 
 export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
+  ...NB3_HOLIDAY_2027_PACKS,
   {
     id: 'nb3-streetwear-archive-2027',
     title: 'NB3 Streetwear Archive 3D',
