@@ -6,7 +6,8 @@ import { VariantCard } from '../agent/VariantCard';
 import { ClarificationCard } from '../agent/ClarificationCard';
 import { A2UISurfaceRenderer } from '../agent/A2UISurfaceRenderer';
 import { Icons as AgentIcons } from '../../constants';
-import { AgentToolStep, ChatQuickReply } from '../../types';
+import { AgentMatchedAsset, AgentToolStep, ChatQuickReply } from '../../types';
+import { generateLayerId } from '../../utils/layers/layerUtils';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { classifyUserIntentFast } from '../../services/systemOneDecisionEngine';
 import { resolveUnifiedExecutionRoute } from '../../store/slices/unifiedAiSlice';
@@ -79,6 +80,107 @@ const RichAgentMessage: React.FC<{ content: string }> = ({ content }) => {
         }
         return <p key={lineIdx}>{rendered}</p>;
       })}
+    </div>
+  );
+};
+
+const Studio3DCutoutStrip: React.FC<{
+  assets: AgentMatchedAsset[];
+  selectedImageLayerId?: string | null;
+}> = ({ assets, selectedImageLayerId }) => {
+  if (!assets || assets.length === 0) {
+    return null;
+  }
+
+  const handleDropAsset = (asset: AgentMatchedAsset, mode: 'add' | 'swap') => {
+    const store = useStore.getState();
+    const board = store.artboards.find((a) => a.id === store.activeArtboardId) || store.artboards[0];
+    const boardW = board?.width || store.canvasSize?.width || 1080;
+    const boardH = board?.height || store.canvasSize?.height || 1080;
+
+    if (mode === 'swap' && selectedImageLayerId) {
+      store.updateLayer(selectedImageLayerId, {
+        src: asset.src,
+        name: asset.name,
+      } as any);
+      store.addToast?.(`Swapped layer with "${asset.name}".`, 'success');
+      return;
+    }
+
+    const size = Math.min(340, Math.round(Math.min(boardW, boardH) * 0.34));
+    store.addLayer({
+      id: generateLayerId('img'),
+      type: 'image',
+      name: asset.name,
+      src: asset.src,
+      x: Math.round((boardW - size) / 2),
+      y: Math.round((boardH - size) / 2),
+      width: size,
+      height: size,
+      opacity: 1,
+      rotation: 0,
+      locked: false,
+      visible: true,
+      flipX: false,
+      flipY: false,
+    } as any);
+    store.addToast?.(`Added "${asset.name}" to canvas.`, 'success');
+  };
+
+  return (
+    <div
+      data-testid="agent-3d-cutout-strip"
+      className="my-2 rounded-xl bg-[#101013] border border-white/10 p-2.5 space-y-2"
+    >
+      <div className="flex items-center justify-between gap-2 text-[10px]">
+        <span className="font-semibold uppercase tracking-wider text-zinc-300">
+          Matched NB3 3D Cutouts ({assets.length})
+        </span>
+        <span className="text-zinc-500">
+          {selectedImageLayerId ? 'Click to swap selected · + to add' : 'Click to drop on canvas'}
+        </span>
+      </div>
+      <div className="flex items-stretch gap-2 overflow-x-auto pb-1 custom-scrollbar">
+        {assets.map((asset) => (
+          <div
+            key={asset.id}
+            className="group relative w-[86px] shrink-0 rounded-xl bg-[#16171f] border border-white/10 hover:border-white/30 transition-all overflow-hidden flex flex-col"
+          >
+            <button
+              type="button"
+              onClick={() => handleDropAsset(asset, selectedImageLayerId ? 'swap' : 'add')}
+              className="w-full aspect-square p-2 flex items-center justify-center bg-[radial-gradient(circle_at_50%_40%,rgba(255,255,255,0.06),transparent_70%)] cursor-pointer"
+              title={selectedImageLayerId ? `Swap selected image with ${asset.name}` : `Add ${asset.name} onto canvas`}
+            >
+              <img
+                src={asset.src}
+                alt={asset.name}
+                loading="lazy"
+                className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+              />
+            </button>
+            {selectedImageLayerId && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDropAsset(asset, 'add');
+                }}
+                aria-label={`Add ${asset.name} as new layer`}
+                title={`Add ${asset.name} as new layer`}
+                className="absolute top-1 right-1 w-5 h-5 rounded-md bg-black/75 hover:bg-white text-white hover:text-black border border-white/20 text-[11px] font-bold flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+              >
+                +
+              </button>
+            )}
+            <div className="px-1.5 py-1 border-t border-white/5 bg-black/30">
+              <span className="block text-[9.5px] font-medium text-zinc-200 truncate" title={asset.name}>
+                {asset.name}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 };
@@ -1119,7 +1221,28 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     </div>
 
                     {msg.role === 'assistant' && Array.isArray(msg.toolSteps) && msg.toolSteps.length > 0 && (
-                      <ToolStepsFeed steps={msg.toolSteps} />
+                      <>
+                        <ToolStepsFeed steps={msg.toolSteps} />
+                        {(() => {
+                          const seen = new Set<string>();
+                          const matched: AgentMatchedAsset[] = [];
+                          for (const step of msg.toolSteps) {
+                            for (const asset of step.matchedAssets || []) {
+                              if (!seen.has(asset.id)) {
+                                seen.add(asset.id);
+                                matched.push(asset);
+                              }
+                            }
+                          }
+                          const selectedImg =
+                            selectedLayers.length === 1 && selectedLayers[0]?.type === 'image'
+                              ? selectedLayers[0].id
+                              : null;
+                          return matched.length > 0 ? (
+                            <Studio3DCutoutStrip assets={matched} selectedImageLayerId={selectedImg} />
+                          ) : null;
+                        })()}
+                      </>
                     )}
 
                     {msg.role === 'assistant' ? (

@@ -43,6 +43,7 @@ import { applyDesignCommand, extractProtectedRoles, planDesignCommand } from './
 import { AgentVariant } from './aiService';
 import { evaluateVariantOnKDAB } from './kdabBenchmarkService';
 import { rankStylesForPrompt, getSignatureStyleForPrompt } from './designStyleDatabase';
+import { searchLocalNb3CutoutsScored } from './cloudAssetsService';
 import { applySignatureStyleFinishing } from './collageFinishingEngine';
 import { inspectVisualAsset, VisualAssetInspection } from './visualAssetInspector';
 import { fitAndMeasureTypographyLayers, recomposeLayersAroundAsset } from './typographyFittingEngine';
@@ -995,6 +996,59 @@ async function polishVariantLayers(
  * when the planner succeeds. Every variant leaves through the same
  * polish gate: VLM visual critique + deterministic solver + text fidelity.
  */
+const HUMAN_OR_CUSTOM_SUBJECT_RE =
+  /\b(person|people|portrait|woman|man|girl|boy|model|host|speaker|singer|artist|dj\s+photo|ceo|founder|team|crowd|audience|face|selfie|hand\s+holding|my\s+product|uploaded|photo\s+of\s+a\s+person)\b/i;
+
+/**
+ * Grounds eligible `generated-image` cutout/prop blueprint slots with high-confidence,
+ * pre-rendered Nano Banana 3 transparent WebP 3D cutouts from Kreathief's 440-asset library.
+ * Skips backgrounds, human portraits, and low-confidence matches, and deduplicates across
+ * parallel directions via `usedAssetIds` so each direction gets a distinct cutout.
+ */
+export function groundBlueprintLayersWithNb3Cutouts(
+  blueprint: DesignBlueprint,
+  intent: string,
+  usedAssetIds: Set<string> = new Set()
+): Map<string, string> {
+  const preHydrated = new Map<string, string>();
+  if (!blueprint || !Array.isArray(blueprint.layers)) {
+    return preHydrated;
+  }
+
+  for (const layer of blueprint.layers) {
+    if (layer.type !== 'generated-image') {
+      continue;
+    }
+    if (layer.role === 'background' || layer.properties?.removeBackground === false) {
+      continue;
+    }
+    const rawPrompt = String(layer.properties?.prompt || '').trim();
+    const combinedQuery = `${layer.name || ''} ${rawPrompt}`.trim();
+    if (!combinedQuery) {
+      continue;
+    }
+    // Never substitute human portraits, faces, or explicit custom user photos with 3D props
+    if (HUMAN_OR_CUSTOM_SUBJECT_RE.test(combinedQuery) || HUMAN_OR_CUSTOM_SUBJECT_RE.test(intent)) {
+      continue;
+    }
+
+    const candidates = searchLocalNb3CutoutsScored(`${combinedQuery} ${intent}`, 12);
+    const best = candidates.find((c) => !usedAssetIds.has(c.hit.id) && c.score >= 42 && c.matchedTokens >= 2);
+    if (best) {
+      usedAssetIds.add(best.hit.id);
+      preHydrated.set(layer.id, best.hit.src);
+      log.info('[AgentOrchestrator] Grounded blueprint slot with pre-rendered NB3 3D cutout', {
+        layerId: layer.id,
+        layerName: layer.name,
+        assetId: best.hit.id,
+        score: best.score,
+      });
+    }
+  }
+
+  return preHydrated;
+}
+
 export async function draftAgentVariants(
   intent: string,
   canvasSize: { width: number; height: number },
@@ -1029,6 +1083,8 @@ export async function draftAgentVariants(
     });
   }
 
+  const usedNb3AssetIds = new Set<string>();
+
   const blueprintResults = await Promise.allSettled(
     dynamicDirections.map(async (direction, dirIdx) => {
       const rawBlueprint = await generateDesignBlueprint(
@@ -1043,8 +1099,11 @@ export async function draftAgentVariants(
         throw new Error(`Blueprint direction ${dirIdx + 1} failed sanitization`);
       }
 
+      // Ground high-confidence 3D cutout/prop slots with distinct pre-rendered NB3 cutouts (<5ms, $0 FAL)
+      const preHydratedAssets = groundBlueprintLayersWithNb3Cutouts(sanitized, intent, usedNb3AssetIds);
+
       // Stream initial skeleton (background, shapes, and live typography) immediately
-      const streamAssets = new Map<string, string>();
+      const streamAssets = new Map<string, string>(preHydratedAssets);
       const buildStreamingLayers = () =>
         sanitized.layers
           .slice()
@@ -1059,6 +1118,7 @@ export async function draftAgentVariants(
       }
 
       const processed = await processDesignBlueprint(sanitized, {
+        preHydratedAssets,
         onAssetGenerated: (layerId, imageUrl) => {
           streamAssets.set(layerId, imageUrl);
           if (options.onStreamingVariant) {
@@ -1118,7 +1178,9 @@ export async function draftAgentVariants(
       );
       const retrySanitized = sanitizeBlueprint(retryRaw, canvasSize);
       if (retrySanitized) {
+        const retryPreHydrated = groundBlueprintLayersWithNb3Cutouts(retrySanitized, intent, usedNb3AssetIds);
         const retryProcessed = await processDesignBlueprint(retrySanitized, {
+          preHydratedAssets: retryPreHydrated,
           onProgress: (current, total, layerName) =>
             options.onProgress?.(
               'assets',

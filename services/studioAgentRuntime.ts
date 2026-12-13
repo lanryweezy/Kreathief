@@ -720,12 +720,26 @@ export async function runStudioAgentTurn(
       }
       const durationMs = Date.now() - startedAt;
 
+      const matchedAssets =
+        toolName === 'search_studio_3d_assets' && outcome.success && Array.isArray(outcome.data?.assets)
+          ? outcome.data.assets
+              .filter((a: any) => a && typeof a.src === 'string' && a.src)
+              .slice(0, 8)
+              .map((a: any) => ({
+                id: String(a.id || a.src),
+                name: String(a.name || 'NB3 3D Cutout'),
+                src: String(a.src),
+                packTitle: typeof a.packTitle === 'string' ? a.packTitle : undefined,
+              }))
+          : undefined;
+
       const finishedStep: AgentToolStep = {
         ...runningStep,
         status: outcome.success ? 'success' : 'error',
         summary: outcome.summary,
         durationMs,
         touchedLayerIds: outcome.touchedLayerIds,
+        ...(matchedAssets && matchedAssets.length > 0 ? { matchedAssets } : {}),
       };
       const existingIdx = toolSteps.findIndex((s) => s.id === stepId);
       if (existingIdx >= 0) {

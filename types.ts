@@ -972,6 +972,13 @@ export interface GenerationContext {
   assetMode?: boolean;
 }
 
+export interface AgentMatchedAsset {
+  id: string;
+  name: string;
+  src: string;
+  packTitle?: string;
+}
+
 export interface AgentToolStep {
   id: string;
   toolName: string;
@@ -980,6 +987,7 @@ export interface AgentToolStep {
   summary?: string;
   durationMs?: number;
   touchedLayerIds?: string[];
+  matchedAssets?: AgentMatchedAsset[];
   timestamp: number;
 }
 

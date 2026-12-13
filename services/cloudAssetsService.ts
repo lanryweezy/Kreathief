@@ -89,6 +89,129 @@ export async function fetchCloudStudioPacks(forceRefresh = false): Promise<Premi
   }
 }
 
+export interface ScoredStudio3DAssetHit {
+  score: number;
+  matchedTokens: number;
+  hit: Studio3DAssetHit;
+}
+
+const GENERIC_3D_STOPWORDS = new Set([
+  'the',
+  'and',
+  'with',
+  'for',
+  'from',
+  'into',
+  'this',
+  'that',
+  'design',
+  'poster',
+  'flyer',
+  'banner',
+  'ad',
+  'card',
+  'image',
+  'hero',
+  'cutout',
+  'prop',
+  'object',
+  'studio',
+  'luxury',
+  'modern',
+  'editorial',
+  'isolated',
+  'transparent',
+  'background',
+  '3d',
+  'nb3',
+]);
+
+/**
+ * Synchronous, zero-latency scored matcher over all 440 genuine local NB3 transparent WebP 3D cutouts.
+ * Returns both relevance score and distinct domain-token match count so orchestrators only ground
+ * high-confidence object matches and never substitute unrelated subjects.
+ */
+export function searchLocalNb3CutoutsScored(query: string, limit = 12): ScoredStudio3DAssetHit[] {
+  const cleanQuery = query.trim().toLowerCase();
+  if (!cleanQuery) {
+    return [];
+  }
+  const tokens = Array.from(
+    new Set(
+      cleanQuery
+        .replace(/[^a-z0-9\s-]/g, ' ')
+        .split(/\s+/)
+        .filter((t) => t.length >= 3 && !GENERIC_3D_STOPWORDS.has(t))
+    )
+  );
+  if (tokens.length === 0) {
+    return [];
+  }
+
+  const scored: ScoredStudio3DAssetHit[] = [];
+
+  for (const pack of NB3_2026_TREND_PACKS) {
+    const lowerPack = pack.title.toLowerCase();
+    for (const item of pack.items) {
+      if (!item.src) {
+        continue;
+      }
+      const lowerName = item.name.toLowerCase();
+      const lowerKws = item.keywords.map((k) => k.toLowerCase());
+      let score = 0;
+      let matchedTokens = 0;
+
+      if (lowerName === cleanQuery) {
+        score += 100;
+      } else if (lowerName.includes(cleanQuery)) {
+        score += 55;
+      }
+
+      for (const token of tokens) {
+        let tokenHit = false;
+        if (lowerName.includes(token)) {
+          score += 24;
+          tokenHit = true;
+        }
+        if (lowerKws.some((k) => k === token)) {
+          score += 22;
+          tokenHit = true;
+        } else if (lowerKws.some((k) => k.includes(token))) {
+          score += 10;
+          tokenHit = true;
+        }
+        if (lowerPack.includes(token)) {
+          score += 8;
+          tokenHit = true;
+        }
+        if (tokenHit) {
+          matchedTokens += 1;
+        }
+      }
+
+      if (score > 0) {
+        scored.push({
+          score,
+          matchedTokens,
+          hit: {
+            id: item.id,
+            name: item.name,
+            src: item.src,
+            thumbSrc: item.src,
+            packId: pack.id,
+            packTitle: pack.title,
+            keywords: item.keywords,
+            source: 'local-nb3',
+          },
+        });
+      }
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score || b.matchedTokens - a.matchedTokens);
+  return scored.slice(0, limit);
+}
+
 /**
  * Searches all 440 built-in Nano Banana 3 transparent WebP 3D cutouts plus any cloud-hosted
  * studio_assets in R2 / Supabase Storage. Used by both ElementsPanel and the AI Design Agent.

@@ -1274,6 +1274,8 @@ export const convertBlueprintLayerToCanvasLayer = (blueprintLayer: DesignBluepri
 export interface ProcessBlueprintOptions {
   onAssetGenerated?: (layerId: string, imageUrl: string) => void;
   onProgress?: (current: number, total: number, layerName: string) => void;
+  /** Optional layerId -> transparent asset URL map pre-grounded from the NB3 3D cutout library. */
+  preHydratedAssets?: Map<string, string>;
 }
 
 /**
@@ -1384,6 +1386,14 @@ export const processDesignBlueprint = async (
     const height = props.height || 512;
 
     options.onProgress?.(idx + 1, imageLayers.length, layer.name);
+
+    const preGroundedUrl = options.preHydratedAssets?.get(layer.id);
+    if (preGroundedUrl) {
+      generatedAssets.set(layer.id, preGroundedUrl);
+      options.onAssetGenerated?.(layer.id, preGroundedUrl);
+      log.info('[AssetGenerator] Pre-grounded layer from NB3 3D studio library ($0 FAL):', layer.name);
+      return;
+    }
 
     try {
       // Dispatch by layer.role (hero-cutout / vector-accent / background / default).
