@@ -1569,6 +1569,76 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     ],
     relatedSlugs: ['explode-image-to-layers', 'cmyk-print-pdf', 'design-styles'],
   },
+  'safe-zone-checker': {
+    slug: 'safe-zone-checker',
+    title: 'TikTok, Reels & Shorts Safe-Zone Checker',
+    metaTitle: 'Free TikTok, Instagram Reels & YouTube Shorts Safe-Zone Checker | Kreathief',
+    metaDescription:
+      'Upload any 9:16 cover, flyer, or video frame to preview exact TikTok, Instagram Reels, and YouTube Shorts UI danger zones in your browser. Free with instant PNG proof export.',
+    badge: 'Free Creator Utility',
+    headline: 'Check TikTok, Reels & Shorts Safe Zones Before You Post.',
+    subheadline:
+      'Preview exact 1080x1920 UI overlays for TikTok, Instagram Reels, and YouTube Shorts so captions, like buttons, and headers never cover your headline or CTA.',
+    heroCta: 'Open 9:16 Canvas in Kreathief',
+    editorToolParam: 'smart-resize',
+    demoType: 'resize',
+    benefits: [
+      {
+        title: 'Exact 1080x1920 Platform Overlays',
+        description:
+          'Toggle live between TikTok, Instagram Reels, and YouTube Shorts UI chrome zones with pixel-calibrated danger shading.',
+        iconName: 'Layout',
+      },
+      {
+        title: '100% Private In-Browser Preview',
+        description:
+          'Your video covers and campaign flyers never leave your device — instant zero-upload HTML5 Canvas inspection.',
+        iconName: 'Lock',
+      },
+      {
+        title: '1-Click Annotated Proof Download',
+        description:
+          'Export a shareable PNG proof showing safe-zone boundaries for your editor, client, or social team in one click.',
+        iconName: 'Download',
+      },
+      {
+        title: 'Instant Studio Reflow',
+        description:
+          'Need to move blocked text? Jump straight into Kreathief Studio with a pre-sized 9:16 canvas and editable layers.',
+        iconName: 'Sparkles',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Drop your 9:16 cover or flyer',
+        description: 'Upload any PNG, JPG, or WebP vertical graphic right in your browser.',
+      },
+      {
+        step: '02',
+        title: 'Switch platforms live',
+        description: 'Compare TikTok, Instagram Reels, and YouTube Shorts UI danger zones instantly.',
+      },
+      {
+        step: '03',
+        title: 'Download proof or fix in Studio',
+        description: 'Export the annotated safe-zone proof PNG or adjust text layers inside Kreathief.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'What are the 2027 safe-zone dimensions for TikTok and Reels?',
+        answer:
+          'On a 1080x1920 (9:16) canvas, keep vital headlines and CTAs at least 220px below the top edge, 420px above the bottom edge, 60px from the left, and 170px from the right edge so captions and engagement buttons never cover them.',
+      },
+      {
+        question: 'Is the Safe-Zone Checker completely free without signing up?',
+        answer:
+          'Yes. You can check unlimited graphics and download annotated safe-zone proofs right in your browser with no account required.',
+      },
+    ],
+    relatedSlugs: ['smart-resize', 'cmyk-print-pdf', 'ai-brand-poster-maker'],
+  },
 };
 
 export const SEGMENT_ALIASES: Record<string, string> = {

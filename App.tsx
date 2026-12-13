@@ -16,6 +16,12 @@ const BlogPostView = React.lazy(() =>
 const ProgrammaticSeoPage = React.lazy(() =>
   import('./components/pages/ProgrammaticSeoPage').then((m) => ({ default: m.ProgrammaticSeoPage }))
 );
+const ToolsDirectoryPage = React.lazy(() =>
+  import('./components/pages/ToolsDirectoryPage').then((m) => ({ default: m.ToolsDirectoryPage }))
+);
+const FeatureLandingPage = React.lazy(() =>
+  import('./components/pages/FeatureLandingPage').then((m) => ({ default: m.FeatureLandingPage }))
+);
 const AboutPage = React.lazy(() => import('./components/pages/StaticPages').then((m) => ({ default: m.AboutPage })));
 const PrivacyPage = React.lazy(() =>
   import('./components/pages/StaticPages').then((m) => ({ default: m.PrivacyPage }))
@@ -47,6 +53,7 @@ const PUBLIC_STATIC_PATHS = new Set([
   '/design-styles',
   '/sizes',
   '/compare',
+  '/tools',
   '/about',
   '/privacy',
   '/terms',
@@ -90,7 +97,9 @@ function isPublicMarketingRoute(pathname: string, search: string): boolean {
     pathname.startsWith('/blog/') ||
     pathname.startsWith('/design-styles/') ||
     pathname.startsWith('/sizes/') ||
-    pathname.startsWith('/compare/')
+    pathname.startsWith('/compare/') ||
+    pathname.startsWith('/tools/') ||
+    pathname.startsWith('/for/')
   );
 }
 
@@ -143,6 +152,9 @@ const App: React.FC = () => {
           <Route path="/sizes/:slug" element={<ProgrammaticSeoPage section="sizes" />} />
           <Route path="/compare" element={<ProgrammaticSeoPage section="compare" />} />
           <Route path="/compare/:slug" element={<ProgrammaticSeoPage section="compare" />} />
+          <Route path="/tools" element={<ToolsDirectoryPage />} />
+          <Route path="/tools/:slug" element={<FeatureLandingPage />} />
+          <Route path="/for/:slug" element={<FeatureLandingPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />

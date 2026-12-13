@@ -6,7 +6,6 @@ import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { Helmet } from 'react-helmet-async';
 import { analyticsService } from '../../services/analyticsService';
-import type { User } from '../../types';
 import {
   EraserDemo,
   BgRemoveDemo,
@@ -45,27 +44,14 @@ export const FeatureLandingPage: React.FC = () => {
   }
 
   const handleLaunchEditor = (customTool?: string) => {
-    // Ensure cold visitors enter the editor immediately without hitting an auth wall
-    const currentUser = useStore.getState().user;
-    if (!currentUser) {
-      const guestUser: User = {
-        id: `guest_${crypto.randomUUID().slice(0, 7)}`,
-        email: 'guest@kreathief.local',
-        name: 'Guest Creator',
-        avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=guest',
-        plan: 'free',
-        isGuest: true,
-      };
-      useStore.getState().setUser(guestUser);
-      localStorage.setItem('kreathief_guest_session', JSON.stringify(guestUser));
-    }
-
     const toolParam = customTool || feature.editorToolParam;
-    if (toolParam && toolParam !== 'editor') {
-      navigate(`/editor?tool=${toolParam}`);
-    } else {
-      navigate('/editor');
+    const targetPath = toolParam && toolParam !== 'editor' ? `/editor?tool=${toolParam}` : '/editor';
+    const currentUser = useStore.getState().user;
+    if (!currentUser || currentUser.isGuest) {
+      navigate(`/auth?mode=signup&redirect=${encodeURIComponent(targetPath)}`);
+      return;
     }
+    navigate(targetPath);
   };
 
   const canonicalPath = feature.segmentAlias ? `/for/${feature.segmentAlias}` : `/tools/${feature.slug}`;

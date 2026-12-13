@@ -4,7 +4,6 @@ import { FEATURES_DATA } from '../../data/featuresData';
 import { SEO } from '../SEO';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
-import type { User } from '../../types';
 
 export const ToolsDirectoryPage: React.FC = () => {
   const navigate = useNavigate();
@@ -13,17 +12,10 @@ export const ToolsDirectoryPage: React.FC = () => {
   const tools = allEntries.filter((item) => item.category !== 'segment');
 
   const handleOpenEditor = () => {
-    if (!useStore.getState().user) {
-      const guestUser: User = {
-        id: `guest_${crypto.randomUUID().slice(0, 7)}`,
-        email: 'guest@kreathief.local',
-        name: 'Guest Creator',
-        avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=guest',
-        plan: 'free',
-        isGuest: true,
-      };
-      useStore.getState().setUser(guestUser);
-      localStorage.setItem('kreathief_guest_session', JSON.stringify(guestUser));
+    const currentUser = useStore.getState().user;
+    if (!currentUser || currentUser.isGuest) {
+      navigate('/auth?mode=signup&redirect=/editor');
+      return;
     }
     navigate('/editor');
   };
