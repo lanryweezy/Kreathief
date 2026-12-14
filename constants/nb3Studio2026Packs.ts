@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 580 studio-grade transparent WebP 2026/2027 design & industry assets across 27 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 140 fresh 2027 wave cutouts).
+ * 592 studio-grade transparent WebP 2026/2027 design & industry assets across 27 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 152 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -2872,10 +2872,95 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   {
     id: 'nb3-afrobeats-nightlife-2027',
     title: 'Afrobeats, Music & Nightlife',
-    subtitle: 'AI 3D talking drums, DJ decks, VIP ropes, champagne & festival props',
+    subtitle:
+      '28 AI 3D disco balls, VIP ice buckets, diamond mics, DJ controllers, beaded shekeres, djembes, hookah & festival props',
     accentColor: '#eab308',
     badge: '3D MUSIC',
     items: [
+      {
+        id: 'nb3-27-music-disco-ball-gold',
+        name: 'Mirror 24K Gold & Chrome Disco Ball',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-disco-ball-gold.webp',
+        keywords: ['nightlife', 'disco', 'ball', 'club', 'party', 'gold', 'afrobeats', 'detty-december', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-music-iced-champagne-bucket',
+        name: 'Obsidian & Gold VIP Ice Bucket',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-iced-champagne-bucket.webp',
+        keywords: ['nightlife', 'vip', 'champagne', 'bucket', 'ice', 'bottle', 'club', 'table', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-music-chrome-stage-mic',
+        name: 'Diamond & 24K Gold Stage Mic',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-chrome-stage-mic.webp',
+        keywords: ['music', 'afrobeats', 'microphone', 'concert', 'live', 'gold', 'diamond', 'headliner', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-music-dj-mixer-controller',
+        name: 'Obsidian & Gold Club DJ Controller',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-dj-mixer-controller.webp',
+        keywords: ['music', 'dj', 'mixer', 'controller', 'deck', 'club', 'nightlife', 'rave', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-music-shekere-beaded-gold',
+        name: 'Gold & Amber Beaded Shekere',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-shekere-beaded-gold.webp',
+        keywords: ['afrobeats', 'music', 'shekere', 'percussion', 'lagos', 'culture', 'gold', 'concert', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-music-vip-bottle-sparkler',
+        name: 'VIP Champagne Sparkler Bottle',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-vip-bottle-sparkler.webp',
+        keywords: ['nightlife', 'vip', 'sparkler', 'bottle', 'club', 'party', 'celebration', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-music-shisha-hookah-luxury',
+        name: 'Smoked Crystal & Gold Lounge Hookah',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-shisha-hookah-luxury.webp',
+        keywords: ['nightlife', 'lounge', 'hookah', 'shisha', 'vip', 'club', 'bar', 'luxury', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-music-platinum-record-plaque',
+        name: 'Obsidian Platinum Award Record',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-platinum-record-plaque.webp',
+        keywords: ['music', 'platinum', 'award', 'vinyl', 'album', 'milestone', 'afrobeats', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-music-afrobeat-djembe-drum',
+        name: 'Carved Ebony & Brass Studio Djembe',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-afrobeat-djembe-drum.webp',
+        keywords: ['afrobeats', 'music', 'djembe', 'drum', 'african', 'concert', 'festival', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-music-neon-cocktail-shaker',
+        name: 'Gold & Obsidian Cocktail Shaker',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-neon-cocktail-shaker.webp',
+        keywords: ['nightlife', 'bar', 'cocktail', 'shaker', 'lounge', 'mixology', 'party', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-music-golden-ticket-stub',
+        name: '24K Brushed Gold VIP Event Ticket',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-golden-ticket-stub.webp',
+        keywords: ['music', 'concert', 'ticket', 'vip', 'pass', 'festival', 'event', 'gold', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-music-chrome-boombox-retro',
+        name: 'Obsidian & 24K Gold Retro Boombox',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-chrome-boombox-retro.webp',
+        keywords: ['music', 'boombox', 'stereo', 'retro', 'hiphop', 'afrobeats', 'party', '2027', '3d'],
+      },
       {
         id: 'nb3-27-music-gold-vinyl',
         name: 'Mirror 24K Gold Vinyl Record',
