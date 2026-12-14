@@ -3,9 +3,9 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 440 studio-grade transparent WebP 2026/2027 design & industry assets generated with
- * Google Nano Banana 3 + Bria RMBG 2.0 lossless-alpha cutouts across 26 trending packs
- * (including 200 dedicated Christmas & New Year 2027 NB3 cutouts).
+ * 462 studio-grade transparent WebP 2026/2027 design & industry assets generated with
+ * Google Nano Banana 3 lossless-alpha cutouts across 26 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 NB3 cutouts + 22 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -112,6 +112,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     accentColor: '#f97316',
     badge: 'NB3 STREET',
     items: [
+      {
+        id: 'nb3-27-street-gorpcore-pack',
+        name: 'Gorpcore Technical Sling Pack',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-street-gorpcore-pack.webp',
+        keywords: ['streetwear', 'gorpcore', 'sling', 'bag', 'tactical', 'archive', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-street-chrome-shades',
+        name: 'Liquid Silver Wrap Shades',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-street-chrome-shades.webp',
+        keywords: ['streetwear', 'sunglasses', 'chrome', 'shades', 'y2k', 'eyewear', '2027', '3d', 'nb3'],
+      },
       {
         id: 'nb3-sw-heavy-hoodie',
         name: 'Acid-Wash Heavyweight Hoodie',
@@ -467,6 +481,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     badge: 'NB3 Y2K',
     items: [
       {
+        id: 'nb3-27-y2k-liquid-heart',
+        name: 'Liquid Mercury Chrome Heart',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-y2k-liquid-heart.webp',
+        keywords: ['y2k', 'chrome', 'heart', 'liquid', 'metal', 'cyber', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-y2k-kinetic-ribbon',
+        name: 'Iridescent Kinetic Infinity Ribbon',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-y2k-kinetic-ribbon.webp',
+        keywords: ['y2k', 'chrome', 'ribbon', 'infinity', 'pearl', 'sculpture', '2027', '3d', 'nb3'],
+      },
+      {
         id: 'nb3-y2k-flip-phone',
         name: 'Chrome Pink Y2K Flip Phone',
         svgData: '',
@@ -687,6 +715,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
         keywords: ['crypto', 'trading', 'chart', 'candles', 'market', 'defi', '3d', 'nb3'],
       },
       {
+        id: 'nb3-27-crypto-cold-wallet',
+        name: 'Titanium Cold-Storage Wallet',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-crypto-cold-wallet.webp',
+        keywords: ['crypto', 'wallet', 'hardware', 'ledger', 'security', 'web3', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-crypto-staking-prism',
+        name: 'Obsidian & Gold Staking Prism',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-crypto-staking-prism.webp',
+        keywords: ['crypto', 'staking', 'prism', 'diamond', 'defi', 'web3', '2027', '3d', 'nb3'],
+      },
+      {
         id: 'nb3-crypto-rocket',
         name: 'Chrome Moonshot Rocket',
         svgData: '',
@@ -737,6 +779,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     accentColor: '#10b981',
     badge: 'NB3 FINTECH',
     items: [
+      {
+        id: 'nb3-27-fintech-biometric-ring',
+        name: 'Titanium & Gold NFC Pay Ring',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-biometric-ring.webp',
+        keywords: ['fintech', 'ring', 'nfc', 'biometric', 'payment', 'wearable', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-fintech-currency-orb',
+        name: 'Sapphire Global FX Currency Orb',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-currency-orb.webp',
+        keywords: ['fintech', 'fx', 'currency', 'global', 'transfer', 'banking', '2027', '3d', 'nb3'],
+      },
       {
         id: 'nb3-fintech-black-card',
         name: 'Obsidian Titanium Metal Card',
@@ -1203,6 +1259,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     badge: 'NB3 AI',
     items: [
       {
+        id: 'nb3-27-ai-smart-glasses',
+        name: 'Titanium AI Smart Glasses',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-ai-smart-glasses.webp',
+        keywords: ['ai', 'smart-glasses', 'ar', 'wearable', 'tech', 'spatial', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-ai-humanoid-bust',
+        name: 'Pearl & Chrome Humanoid Bust',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-ai-humanoid-bust.webp',
+        keywords: ['ai', 'humanoid', 'robot', 'sculpture', 'future', 'cyber', '2027', '3d', 'nb3'],
+      },
+      {
         id: 'nb3-ai-neural-core',
         name: 'Obsidian Neural Core Sphere',
         svgData: '',
@@ -1295,6 +1365,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     accentColor: '#a855f7',
     badge: 'NB3 CREATOR',
     items: [
+      {
+        id: 'nb3-27-creator-podcast-mic',
+        name: 'Brass Studio Condenser Mic',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-creator-podcast-mic.webp',
+        keywords: ['creator', 'podcast', 'broadcast', 'microphone', 'audio', 'studio', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-creator-handheld-console',
+        name: 'Smoked Glass Handheld Console',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-creator-handheld-console.webp',
+        keywords: ['gaming', 'handheld', 'console', 'esports', 'creator', 'neon', '2027', '3d', 'nb3'],
+      },
       {
         id: 'nb3-creator-podcast-mic',
         name: 'Obsidian & Gold Podcast Mic',
@@ -1389,6 +1473,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     badge: 'NB3 SHOP',
     items: [
       {
+        id: 'nb3-27-shop-unboxing-mailer',
+        name: 'Alabaster & Gold Unboxing Box',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-shop-unboxing-mailer.webp',
+        keywords: ['ecommerce', 'packaging', 'unboxing', 'box', 'gift', 'luxury', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-shop-vip-tag',
+        name: 'Cobalt Titanium VIP Hangtag',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-shop-vip-tag.webp',
+        keywords: ['ecommerce', 'tag', 'hangtag', 'vip', 'drop', 'fashion', '2027', '3d', 'nb3'],
+      },
+      {
         id: 'nb3-ecom-shopping-bag',
         name: 'Obsidian Boutique Shopping Bag',
         svgData: '',
@@ -1481,6 +1579,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     accentColor: '#f97316',
     badge: 'NB3 FOOD',
     items: [
+      {
+        id: 'nb3-27-food-iced-matcha',
+        name: 'Ceremonial Iced Matcha Latte',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-food-iced-matcha.webp',
+        keywords: ['food', 'cafe', 'matcha', 'latte', 'iced', 'drink', 'wellness', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-food-croissant-cube',
+        name: 'Pistachio Cube Croissant',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-food-croissant-cube.webp',
+        keywords: ['food', 'bakery', 'croissant', 'pistachio', 'pastry', 'cafe', '2027', '3d', 'nb3'],
+      },
       {
         id: 'nb3-food-smash-burger',
         name: 'Brioche Double Smash Burger',
@@ -1575,6 +1687,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     badge: 'NB3 BEAUTY',
     items: [
       {
+        id: 'nb3-27-beauty-serum-dropper',
+        name: 'Amber Glass Botanical Serum',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-serum-dropper.webp',
+        keywords: ['beauty', 'skincare', 'serum', 'dropper', 'amber', 'luxury', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-beauty-sculpt-perfume',
+        name: 'Obsidian & Gold Niche Perfume',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-sculpt-perfume.webp',
+        keywords: ['beauty', 'perfume', 'fragrance', 'luxury', 'obsidian', 'gold', '2027', '3d', 'nb3'],
+      },
+      {
         id: 'nb3-beauty-serum-dropper',
         name: 'Frosted Amber Serum Dropper',
         svgData: '',
@@ -1668,6 +1794,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     badge: 'NB3 PROP',
     items: [
       {
+        id: 'nb3-27-prop-solar-tile',
+        name: 'Obsidian Monocrystalline Solar Tile',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-prop-solar-tile.webp',
+        keywords: ['solar', 'energy', 'epc', 'clean-tech', 'panel', 'realestate', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-prop-ev-charger',
+        name: 'Pearl Architectural EV Wallbox',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-prop-ev-charger.webp',
+        keywords: ['ev', 'charger', 'clean-energy', 'smart-home', 'realestate', '2027', '3d', 'nb3'],
+      },
+      {
         id: 'nb3-prop-modern-villa',
         name: 'Isometric Minimalist Glass Villa',
         svgData: '',
@@ -1760,6 +1900,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     accentColor: '#eab308',
     badge: 'NB3 MUSIC',
     items: [
+      {
+        id: 'nb3-27-music-talking-drum',
+        name: 'Ebony & 24K Gold Talking Drum',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-talking-drum.webp',
+        keywords: ['afrobeats', 'music', 'drum', 'talking-drum', 'lagos', 'concert', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-music-disco-headphones',
+        name: 'Liquid Gold DJ Headphones',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-music-disco-headphones.webp',
+        keywords: ['music', 'dj', 'headphones', 'nightlife', 'club', 'gold', '2027', '3d', 'nb3'],
+      },
       {
         id: 'nb3-music-dj-turntable',
         name: 'Obsidian & Gold DJ Turntable',
