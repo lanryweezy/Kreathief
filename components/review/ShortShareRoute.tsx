@@ -92,7 +92,7 @@ export const ShortShareRoute: React.FC = () => {
   };
 
   if (isLoading) {
-    return <BrandLoader fullScreen size="lg" label="Loading shared review link..." />;
+    return <BrandLoader fullScreen size="lg" />;
   }
 
   if (resolution?.status === 'ok') {

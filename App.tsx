@@ -44,7 +44,7 @@ const PwaInstallBanner = React.lazy(() =>
   import('./components/ui/PwaInstallBanner').then((m) => ({ default: m.PwaInstallBanner }))
 );
 
-const LoadingFallback = () => <BrandLoader fullScreen size="lg" label="Loading workspace..." />;
+const LoadingFallback = () => <BrandLoader fullScreen size="lg" />;
 
 const PUBLIC_STATIC_PATHS = new Set([
   '/',

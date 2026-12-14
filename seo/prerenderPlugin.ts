@@ -634,7 +634,11 @@ export function renderRouteHtml(template: string, route: PrerenderRoute): string
     `<script type="application/ld+json">${jsonLd}</script>`
   );
 
-  html = html.replace(/<div id="root">[\s\S]*?<\/main>\s*<\/div>/, `<div id="root">\n${renderMain(route)}\n</div>`);
+  if (/<noscript>[\s\S]*?<\/main>\s*<\/noscript>/.test(html)) {
+    html = html.replace(/<noscript>[\s\S]*?<\/main>\s*<\/noscript>/, `<noscript>\n${renderMain(route)}\n</noscript>`);
+  } else {
+    html = html.replace(/<div id="root">[\s\S]*?<\/main>\s*<\/div>/, `<div id="root">\n${renderMain(route)}\n</div>`);
+  }
   return html;
 }
 
