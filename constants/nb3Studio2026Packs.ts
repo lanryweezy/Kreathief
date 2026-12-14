@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 544 studio-grade transparent WebP 2026/2027 design & industry assets across 26 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 104 fresh 2027 wave cutouts).
+ * 556 studio-grade transparent WebP 2026/2027 design & industry assets across 27 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 116 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -104,6 +104,184 @@ export const NB3_CHRISTMAS_3D_ASSETS = [...NB3_CHRISTMAS_3D_PACK.items, ...NB3_H
 
 export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   ...NB3_HOLIDAY_2027_PACKS,
+  {
+    id: 'nb3-streetwear-prints-2027',
+    title: 'Streetwear Tee & Hoodie Prints',
+    subtitle:
+      '12 ready-to-print apparel chest & back graphics: cyber-sigils, chrome skulls, barbed hearts, tigers, dragons & rhinestone crests',
+    accentColor: '#ef4444',
+    badge: '3D PRINTS',
+    items: [
+      {
+        id: 'nb3-27-swp-chrome-tribal-sigil',
+        name: 'Liquid Chrome Cyber-Sigilism Crest',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-swp-chrome-tribal-sigil.webp',
+        keywords: [
+          'streetwear',
+          'print',
+          'tshirt',
+          'hoodie',
+          'sigil',
+          'tribal',
+          'chrome',
+          'y2k',
+          'graphic',
+          '2027',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-swp-flaming-chrome-skull',
+        name: 'Molten Chrome & Acid-Flame Skull',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-swp-flaming-chrome-skull.webp',
+        keywords: [
+          'streetwear',
+          'print',
+          'skull',
+          'flames',
+          'chrome',
+          'tshirt',
+          'hoodie',
+          'graphic',
+          'merch',
+          '2027',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-swp-barbed-wire-heart',
+        name: 'Barbed-Wire Crimson Chrome Heart',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-swp-barbed-wire-heart.webp',
+        keywords: [
+          'streetwear',
+          'print',
+          'heart',
+          'barbed',
+          'wire',
+          'chrome',
+          'hoodie',
+          'tshirt',
+          'graphic',
+          '2027',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-swp-gothic-angel-statue',
+        name: 'Marble & Gold Winged Angel Back-Print',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-swp-gothic-angel-statue.webp',
+        keywords: ['streetwear', 'print', 'angel', 'wings', 'statue', 'gothic', 'hoodie', 'backprint', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-swp-roaring-tiger-crest',
+        name: 'Ink & Chrome Roaring Tiger Graphic',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-swp-roaring-tiger-crest.webp',
+        keywords: ['streetwear', 'print', 'tiger', 'japanese', 'flames', 'tshirt', 'hoodie', 'merch', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-swp-y2k-chrome-star-burst',
+        name: 'Y2K Liquid Chrome Orbit Star Emblem',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-swp-y2k-chrome-star-burst.webp',
+        keywords: ['streetwear', 'print', 'y2k', 'star', 'orbit', 'chrome', 'emblem', 'chest', 'tshirt', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-swp-serpent-dagger-emblem',
+        name: 'Coiled Serpent & Gothic Dagger Rose',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-swp-serpent-dagger-emblem.webp',
+        keywords: [
+          'streetwear',
+          'print',
+          'dagger',
+          'snake',
+          'serpent',
+          'rose',
+          'gothic',
+          'hoodie',
+          'backprint',
+          '2027',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-swp-metallic-globe-wings',
+        name: 'Chrome Wireframe Globe & Wings Crest',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-swp-metallic-globe-wings.webp',
+        keywords: ['streetwear', 'print', 'globe', 'wings', 'y2k', 'chrome', 'crest', 'hoodie', 'merch', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-swp-acid-smiley-melt',
+        name: 'Acid-Melt Chrome Smiley Graphic',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-swp-acid-smiley-melt.webp',
+        keywords: ['streetwear', 'print', 'smiley', 'acid', 'melt', 'skate', 'tshirt', 'psychedelic', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-swp-dragon-circle-print',
+        name: 'Coiled Obsidian & Gold Dragon Print',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-swp-dragon-circle-print.webp',
+        keywords: [
+          'streetwear',
+          'print',
+          'dragon',
+          'gold',
+          'fire',
+          'hoodie',
+          'backprint',
+          'tshirt',
+          'merch',
+          '2027',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-swp-lightning-moth-crest',
+        name: 'Cyber-Gothic Skull Hawkmoth Graphic',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-swp-lightning-moth-crest.webp',
+        keywords: [
+          'streetwear',
+          'print',
+          'moth',
+          'skull',
+          'gothic',
+          'silver',
+          'archive',
+          'hoodie',
+          'tshirt',
+          '2027',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-swp-rhinestone-cross-emblem',
+        name: 'Pave Rhinestone Gothic Fleur Cross',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-swp-rhinestone-cross-emblem.webp',
+        keywords: [
+          'streetwear',
+          'print',
+          'cross',
+          'rhinestone',
+          'bling',
+          'gothic',
+          'silver',
+          'hoodie',
+          'chest',
+          '2027',
+          '3d',
+        ],
+      },
+    ],
+  },
   {
     id: 'nb3-streetwear-archive-2027',
     title: 'Streetwear Archive 3D',
@@ -2676,6 +2854,7 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
  * ElementsPanel "3D Studio Props" rail for 1-click access.
  */
 const LIFESTYLE_NB3_PACK_IDS = new Set([
+  'nb3-streetwear-prints-2027',
   'nb3-streetwear-archive-2027',
   'nb3-album-art-3d-2027',
   'nb3-bedazzled-editorial-2026',

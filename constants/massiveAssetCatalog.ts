@@ -36,6 +36,7 @@ const PACK_PRIMARY_CATEGORY: Record<string, PackCategory> = {
   'nb3-creator-gaming-2027': 'tech-creator',
 
   // NB3 Streetwear, Music, Commerce & Lifestyle 3D Cutout Packs
+  'nb3-streetwear-prints-2027': 'commerce-lifestyle',
   'nb3-streetwear-archive-2027': 'commerce-lifestyle',
   'nb3-album-art-3d-2027': 'commerce-lifestyle',
   'nb3-y2k-chrome-3d-2027': 'commerce-lifestyle',
