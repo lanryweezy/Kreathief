@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 524 studio-grade transparent WebP 2026/2027 design & industry assets across 26 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 84 fresh 2027 wave cutouts).
+ * 536 studio-grade transparent WebP 2026/2027 design & industry assets across 26 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 96 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -985,10 +985,95 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   {
     id: 'nb3-fintech-banking-2026',
     title: 'Fintech & Banking 3D',
-    subtitle: 'AI 3D obsidian metal cards, NFC tap, gold bullion & banking vaults',
+    subtitle:
+      '28 AI 3D metal cards, banknote stacks, smart ATMs, candlestick crystal, biometric locks, gold bullion & vaults',
     accentColor: '#10b981',
     badge: '3D FINTECH',
     items: [
+      {
+        id: 'nb3-27-fintech-banknote-bundle',
+        name: 'Emerald & Gold Bound Cash Stack',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-banknote-bundle.webp',
+        keywords: ['fintech', 'banking', 'cash', 'banknotes', 'money', 'wealth', 'emerald', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-fintech-leather-cardholder',
+        name: 'Obsidian Calfskin Metal Cardholder',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-leather-cardholder.webp',
+        keywords: ['fintech', 'banking', 'wallet', 'cardholder', 'cards', 'luxury', 'leather', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-fintech-mobile-pay-phone',
+        name: 'Titanium Smartphone NFC Checkout',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-mobile-pay-phone.webp',
+        keywords: ['fintech', 'mobile', 'nfc', 'payment', 'checkout', 'phone', 'tap', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-fintech-diamond-vault-key',
+        name: 'Obsidian & 24K Gold Vault Key',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-diamond-vault-key.webp',
+        keywords: ['banking', 'vault', 'key', 'security', 'private', 'wealth', 'gold', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-fintech-candlestick-sculpture',
+        name: 'Emerald & Ruby Candlestick Sculpture',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-candlestick-sculpture.webp',
+        keywords: ['fintech', 'trading', 'candlestick', 'stocks', 'chart', 'market', 'investing', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-fintech-marble-bank-pillar',
+        name: 'Nero Marble & Gold Bank Column',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-marble-bank-pillar.webp',
+        keywords: ['banking', 'institution', 'column', 'pillar', 'marble', 'wealth', 'trust', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-fintech-padlock-biometric',
+        name: 'Titanium Emerald Biometric Padlock',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-padlock-biometric.webp',
+        keywords: ['fintech', 'security', 'padlock', 'lock', 'biometric', 'protection', 'banking', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-fintech-atm-kiosk-mini',
+        name: 'Obsidian Private Smart ATM Monolith',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-atm-kiosk-mini.webp',
+        keywords: ['banking', 'atm', 'kiosk', 'terminal', 'cash', 'withdraw', 'fintech', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-fintech-portfolio-pie-ring',
+        name: 'Crystal & Gold Portfolio Donut Ring',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-portfolio-pie-ring.webp',
+        keywords: ['fintech', 'portfolio', 'allocation', 'chart', 'donut', 'wealth', 'analytics', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-fintech-fountain-pen-seal',
+        name: 'Obsidian & Gold Executive Fountain Pen',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-fountain-pen-seal.webp',
+        keywords: ['banking', 'signature', 'contract', 'pen', 'private', 'wealth', 'gold', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-fintech-hardware-token',
+        name: 'Titanium Banking Security Key Fob',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-hardware-token.webp',
+        keywords: ['fintech', 'security', 'authenticator', 'token', '2fa', 'banking', 'hardware', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-fintech-briefcase-titanium',
+        name: 'Ribbed Titanium Executive Attache Case',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fintech-briefcase-titanium.webp',
+        keywords: ['banking', 'briefcase', 'attache', 'executive', 'wealth', 'corporate', 'titanium', '2027', '3d'],
+      },
       {
         id: 'nb3-27-fintech-gold-card',
         name: 'Champagne 24K Metal Card',
