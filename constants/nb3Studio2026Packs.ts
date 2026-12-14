@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 536 studio-grade transparent WebP 2026/2027 design & industry assets across 26 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 96 fresh 2027 wave cutouts).
+ * 544 studio-grade transparent WebP 2026/2027 design & industry assets across 26 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 104 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -2010,10 +2010,67 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   {
     id: 'nb3-food-cafe-2027',
     title: 'Food, Cafe & QSR',
-    subtitle: 'AI 3D gourmet burgers, iced lattes, croissants, ramen & craft drinks',
+    subtitle:
+      '24 AI 3D double cheese beef burgers, exploded tomato/onion/cheddar/patty layers, iced lattes, croissants & ramen',
     accentColor: '#f97316',
     badge: '3D FOOD',
     items: [
+      {
+        id: 'nb3-27-food-double-cheese-beef-burger',
+        name: 'Double Cheese Double Beef Burger',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-food-double-cheese-beef-burger.webp',
+        keywords: ['food', 'burger', 'double', 'cheese', 'beef', 'cheeseburger', 'qsr', 'restaurant', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-food-tomato-slice',
+        name: 'Fresh Vine-Ripe Tomato Slice',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-food-tomato-slice.webp',
+        keywords: ['food', 'tomato', 'slice', 'burger', 'ingredient', 'fresh', 'vegetable', 'qsr', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-food-red-onion-slice',
+        name: 'Crisp Red Onion Ring Slice',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-food-red-onion-slice.webp',
+        keywords: ['food', 'onion', 'slice', 'rings', 'red', 'burger', 'ingredient', 'fresh', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-food-melted-cheddar-slice',
+        name: 'Melted Golden Cheddar Cheese Slice',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-food-melted-cheddar-slice.webp',
+        keywords: ['food', 'cheese', 'cheddar', 'melted', 'slice', 'burger', 'ingredient', 'qsr', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-food-seared-beef-patty',
+        name: 'Flame-Grilled Juicy Beef Patty',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-food-seared-beef-patty.webp',
+        keywords: ['food', 'beef', 'patty', 'burger', 'grilled', 'meat', 'ingredient', 'qsr', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-food-sesame-bun-crown',
+        name: 'Toasted Sesame Brioche Bun Crown',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-food-sesame-bun-crown.webp',
+        keywords: ['food', 'bun', 'brioche', 'sesame', 'burger', 'bakery', 'ingredient', 'qsr', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-food-crisp-lettuce-leaf',
+        name: 'Fresh Ruffled Green Lettuce Leaf',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-food-crisp-lettuce-leaf.webp',
+        keywords: ['food', 'lettuce', 'leaf', 'green', 'salad', 'burger', 'ingredient', 'fresh', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-food-dill-pickle-slices',
+        name: 'Crinkle-Cut Dill Pickle Chips',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-food-dill-pickle-slices.webp',
+        keywords: ['food', 'pickle', 'pickles', 'slice', 'burger', 'ingredient', 'crunchy', 'qsr', '2027', '3d'],
+      },
       {
         id: 'nb3-27-food-iced-espresso-tonic',
         name: 'Crystal Iced Espresso Tonic',
