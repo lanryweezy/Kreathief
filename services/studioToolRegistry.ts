@@ -41,6 +41,12 @@ import {
   eraseRasterTextWithNB3,
   identifyFontsAndTextInImage,
 } from './aiRetypeService';
+import {
+  applyCampaignStyleAcrossArtboards,
+  cloneLayerAcrossArtboards,
+  computeSafeZoneAndOverlapRepairs,
+  type CloneAnchorMode,
+} from './agentSuperpowers';
 
 export interface OpenRouterFunctionTool {
   type: 'function';
@@ -1930,6 +1936,8 @@ export function ensureStudioToolsRegistered(): void {
       styleType: z.enum(['none', 'echo', 'neon', 'hollow', 'shadow', 'lift']).optional(),
       curve: z.number().min(-100).max(100).optional(),
       color: z.string().optional(),
+      autoFit: z.boolean().optional(),
+      writingMode: z.enum(['horizontal-tb', 'vertical-rl']).optional(),
     }),
     parameters: {
       type: 'object',
@@ -1946,6 +1954,15 @@ export function ensureStudioToolsRegistered(): void {
         styleType: { type: 'string', enum: ['none', 'echo', 'neon', 'hollow', 'shadow', 'lift'] },
         curve: { type: 'number', minimum: -100, maximum: 100 },
         color: { type: 'string' },
+        autoFit: {
+          type: 'boolean',
+          description: 'Enable Dynamic Auto-Fit Text so fontSize automatically scales to fill the text box.',
+        },
+        writingMode: {
+          type: 'string',
+          enum: ['horizontal-tb', 'vertical-rl'],
+          description: 'Use vertical-rl for vertical editorial spine/poster column text.',
+        },
       },
     },
     run: async (input) => {
@@ -3604,6 +3621,233 @@ export function ensureStudioToolsRegistered(): void {
       };
     },
   });
+
+  // 41. undo_or_redo_canvas (Conversational History Rollback)
+  registerStudioTool({
+    name: 'undo_or_redo_canvas',
+    label: 'Stepping canvas history',
+    description:
+      'Undoes or redoes recent canvas mutations cleanly via the real editor history stack whenever the user says "undo that", "revert", "go back", or "redo".',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      direction: z.enum(['undo', 'redo']).default('undo'),
+      steps: z.number().int().min(1).max(5).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        direction: { type: 'string', enum: ['undo', 'redo'], description: 'History direction.' },
+        steps: { type: 'number', minimum: 1, maximum: 5, description: 'Number of history steps (default 1).' },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const count = Math.max(1, Math.min(5, input.steps || 1));
+      const fn = input.direction === 'redo' ? state.redo : state.undo;
+      if (typeof fn !== 'function') {
+        return {
+          success: false,
+          summary: `History ${input.direction} is unavailable.`,
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'History action unavailable',
+        };
+      }
+      for (let i = 0; i < count; i += 1) {
+        fn();
+      }
+      return {
+        success: true,
+        summary: `${input.direction === 'redo' ? 'Redid' : 'Reverted'} ${count} recent canvas edit step(s).`,
+        didMutate: true,
+        touchedLayerIds: [],
+      };
+    },
+  });
+
+  // 42. fix_layout_and_safe_zones (Channel Safe-Zone Clamp + Overflow Auto-Fit + Text Collision Fix)
+  registerStudioTool({
+    name: 'fix_layout_and_safe_zones',
+    label: 'Fixing safe zones & layout collisions',
+    description:
+      'Audits the active artboard for out-of-bounds clipping, TikTok/Reels/Shorts safe-zone intrusions, overflowing text boxes (enabling Dynamic Auto-Fit), and overlapping text layers, then repairs them deterministically.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({}),
+    parameters: { type: 'object', properties: {} },
+    run: async () => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      if (!board) {
+        return {
+          success: false,
+          summary: 'No active artboard to repair.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'No active artboard',
+        };
+      }
+      const repair = computeSafeZoneAndOverlapRepairs(board);
+      const touchedIds = Object.keys(repair.updates);
+      if (touchedIds.length === 0) {
+        return {
+          success: true,
+          summary: `All foreground elements already sit cleanly inside the ${repair.safeZone.profile} safe zone with zero text collisions.`,
+          didMutate: false,
+          touchedLayerIds: [],
+          data: { safeZone: repair.safeZone },
+        };
+      }
+      state.saveToHistory?.();
+      state.updateLayers(repair.updates);
+      return {
+        success: true,
+        summary: `Fixed ${touchedIds.length} layer(s) for ${repair.safeZone.profile} safe zones (${repair.clampedCount} clamped, ${repair.overlapResolvedCount} overlaps separated, ${repair.autoFitEnabledCount} text boxes auto-fitted).`,
+        didMutate: true,
+        touchedLayerIds: touchedIds,
+        data: {
+          safeZone: repair.safeZone,
+          clampedCount: repair.clampedCount,
+          overlapResolvedCount: repair.overlapResolvedCount,
+          autoFitEnabledCount: repair.autoFitEnabledCount,
+        },
+      };
+    },
+  });
+
+  // 43. clone_layer_to_artboards (Multi-Artboard Logo / CTA / Badge Propagation)
+  registerStudioTool({
+    name: 'clone_layer_to_artboards',
+    label: 'Propagating layer across artboards',
+    description:
+      'Clones a layer (such as a logo, CTA pill, badge, or watermark) from the active artboard onto all other artboards in the project, automatically scaling and anchoring it cleanly to each artboard.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+      anchor: z.enum(['proportional', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'center']).optional(),
+      targetArtboardIds: z.array(z.string()).optional(),
+      marginPx: z.number().min(8).max(200).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['layerId'],
+      properties: {
+        layerId: { type: 'string', description: 'Source layer ID on the active artboard to propagate.' },
+        anchor: {
+          type: 'string',
+          enum: ['proportional', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'],
+          description: 'Where to anchor the cloned layer on each target artboard (default proportional).',
+        },
+        targetArtboardIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional subset of target artboard IDs; omit to clone to all other artboards.',
+        },
+        marginPx: { type: 'number', description: 'Corner safe margin in pixels (default 36).' },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      const sourceLayer = board?.layers.find((l) => l.id === input.layerId);
+      if (!board || !sourceLayer) {
+        return {
+          success: false,
+          summary: `Layer "${input.layerId}" not found on active artboard.`,
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Layer not found',
+        };
+      }
+      if ((state.artboards || []).length <= 1) {
+        return {
+          success: false,
+          summary: 'This project only has 1 artboard. Create or expand campaign artboards first.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Only one artboard exists',
+        };
+      }
+      const res = cloneLayerAcrossArtboards(sourceLayer, board, state.artboards, {
+        anchor: (input.anchor || 'proportional') as CloneAnchorMode,
+        targetArtboardIds: input.targetArtboardIds,
+        marginPx: input.marginPx,
+      });
+      state.saveToHistory?.();
+      state.setArtboards(res.artboards);
+      return {
+        success: true,
+        summary: `Cloned "${sourceLayer.name || sourceLayer.type}" onto ${res.updatedArtboardCount} other artboard(s) using ${input.anchor || 'proportional'} anchoring.`,
+        didMutate: res.updatedArtboardCount > 0,
+        touchedLayerIds: res.clonedLayerIds,
+        data: { updatedArtboardCount: res.updatedArtboardCount, clonedLayerIds: res.clonedLayerIds },
+      };
+    },
+  });
+
+  // 44. sync_style_across_all_artboards (Campaign-Wide Palette & Font Synchronization)
+  registerStudioTool({
+    name: 'sync_style_across_all_artboards',
+    label: 'Syncing style across all artboards',
+    description:
+      'Applies a consistent mood recolor palette (WCAG AA checked per slide) and/or unified headline and body fonts across EVERY artboard in a multi-page pitch deck or omnichannel campaign in one turn.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      recolorPrompt: z.string().optional(),
+      headlineFont: z.string().optional(),
+      bodyFont: z.string().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        recolorPrompt: {
+          type: 'string',
+          description: 'Optional mood palette prompt to recolor all artboards (e.g. "Luxury Emerald & Gold").',
+        },
+        headlineFont: {
+          type: 'string',
+          description: 'Optional Google Font family to unify display headlines across all artboards.',
+        },
+        bodyFont: {
+          type: 'string',
+          description: 'Optional Google Font family to unify body text across all artboards.',
+        },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      if (!input.recolorPrompt && !input.headlineFont && !input.bodyFont) {
+        return {
+          success: false,
+          summary: 'Provide at least one of recolorPrompt, headlineFont, or bodyFont to sync across artboards.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'No style parameters specified',
+        };
+      }
+      const palette = input.recolorPrompt ? await generateRecolorPalette(input.recolorPrompt) : undefined;
+      const res = applyCampaignStyleAcrossArtboards(state.artboards || [], {
+        palette,
+        headlineFont: input.headlineFont,
+        bodyFont: input.bodyFont,
+      });
+      state.saveToHistory?.();
+      state.setArtboards(res.artboards);
+      if (palette?.background) {
+        state.setCanvasBackgroundColor(palette.background);
+      }
+      return {
+        success: true,
+        summary: `Synced campaign styling across ${res.updatedArtboardCount} artboard(s) (${res.touchedLayerCount} layer updates${palette ? `, palette "${palette.name}"` : ''}${input.headlineFont ? `, headlines -> ${input.headlineFont}` : ''}).`,
+        didMutate: res.updatedArtboardCount > 0,
+        touchedLayerIds: [],
+        data: { updatedArtboardCount: res.updatedArtboardCount, touchedLayerCount: res.touchedLayerCount, palette },
+      };
+    },
+  });
 }
 
 export function getOpenRouterStudioTools(): OpenRouterFunctionTool[] {
@@ -3654,8 +3898,15 @@ const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
   },
   {
     pattern:
-      /\b(align|center|centre|space|spacing|grid|layout|move|shift|order|front|back|behind|above|group|ungroup|overlap|tidy|clean|balance|hierarchy|bigger|smaller|position|rearrange|recompose|polish|fix)\b/i,
-    tools: ['align_and_distribute', 'reorder_layer_z', 'group_layers', 'ungroup_layers', 'edit_by_semantic_role'],
+      /\b(align|center|centre|space|spacing|grid|layout|move|shift|order|front|back|behind|above|group|ungroup|overlap|collision|clip|clipped|overflow|safe.?zone|margin|tidy|clean|balance|hierarchy|bigger|smaller|position|rearrange|recompose|polish|fix)\b/i,
+    tools: [
+      'fix_layout_and_safe_zones',
+      'align_and_distribute',
+      'reorder_layer_z',
+      'group_layers',
+      'ungroup_layers',
+      'edit_by_semantic_role',
+    ],
   },
   {
     pattern:
@@ -3700,8 +3951,11 @@ const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
   },
   {
     pattern:
-      /\b(resize|format|story|stories|reel|reels|tiktok|youtube|thumbnail|banner|instagram|linkedin|campaign|pack|artboard|page|slide|mockup|t-?shirt|packaging|export|pdf|cmyk|png|print|download)\b/i,
+      /\b(resize|format|story|stories|reel|reels|tiktok|youtube|thumbnail|banner|instagram|linkedin|campaign|pack|artboard|artboards|every\s*(slide|page|artboard)|all\s*(slides|pages|artboards)|deck|page|slide|mockup|t-?shirt|packaging|export|pdf|cmyk|png|print|download)\b/i,
     tools: [
+      'sync_style_across_all_artboards',
+      'clone_layer_to_artboards',
+      'fix_layout_and_safe_zones',
       'resize_artboard_smart',
       'generate_campaign_pack',
       'create_artboard',
@@ -3709,6 +3963,10 @@ const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
       'compose_3d_mockup',
       'export_deliverable',
     ],
+  },
+  {
+    pattern: /\b(undo|revert|roll\s*back|go\s*back|redo|previous\s*state)\b/i,
+    tools: ['undo_or_redo_canvas'],
   },
   {
     pattern:

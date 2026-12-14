@@ -33,6 +33,7 @@ import {
   planAutonomousToolChain,
 } from './canvasSurgeryEngine';
 import { safeParseJSON } from '../utils/errorHandling';
+import { buildToolFailureRecoveryHint } from './agentSuperpowers';
 import { log } from '../utils/log';
 import { buildDesignIntentGraph } from './designIntentGraph';
 import { extractProtectedRoles } from './semanticTransformation';
@@ -177,6 +178,16 @@ function buildRuntimeSystemPrompt(
       `ACTIVE ARTBOARD: "${activeArtboard.name || 'Main Artboard'}" (${activeArtboard.width}x${activeArtboard.height}px, background: ${(activeArtboard as any).backgroundColor || state.canvasBackgroundColor || '#ffffff'})`
     );
     artboardLines.push(`TOTAL ARTBOARDS IN PROJECT: ${state.artboards.length}`);
+    if (state.artboards.length > 1) {
+      artboardLines.push(
+        `ALL ARTBOARDS: ${state.artboards
+          .map(
+            (ab) =>
+              `[${ab.id}] "${ab.name || 'Artboard'}" (${ab.width}x${ab.height}, ${(ab.layers || []).length} layers)${ab.id === activeArtboard.id ? ' [ACTIVE]' : ''}`
+          )
+          .join(' | ')}`
+      );
+    }
     artboardLines.push(`LAYERS (${activeArtboard.layers.length}):`);
     activeArtboard.layers.forEach((layer: any, idx: number) => {
       const sel = selectedIds.has(layer.id) ? ' [SELECTED]' : '';
@@ -306,7 +317,7 @@ OPERATING STANDARDS:
 3. DESIGN EXCELLENCE: Enforce clear visual hierarchy (display headline 2.2x-3.5x larger than body), disciplined alignment, generous breathing room, and WCAG AA+ legibility (>= 4.5:1 text contrast). Whenever you place text over photography, ensure high-contrast color or add a subtle translucent scrim shape behind the text.
 4. SMART CLARIFICATION: Only call \`ask_clarifying_questions\` when a request is genuinely ambiguous (multiple un-selected targets could match, or critical copy/style facts are missing). When intent is clear, execute immediately and deliver polished work.
 5. NEVER INVENT BUSINESS FACTS OR VIOLATE NEGATIVE CONSTRAINTS: Do not fabricate phone numbers, prices, dates, or addresses not given by the user, and NEVER violate anything listed under NEVER USE / REJECTED.
-6. NANO BANANA 3, 3D STUDIO LIBRARY, VISION & SEMANTIC TOOLS: When a live canvas snapshot image is attached to the user turn, visually inspect it for face/subject collisions, real color harmony, and visual balance before acting. When the user asks to add a 3D object, holiday ornament, gift box, streetwear item, album prop, crypto/fintech icon, food/beauty prop, or decorative cutout, ALWAYS call \`search_studio_3d_assets\` + \`add_studio_3d_asset\` FIRST (440+ pre-rendered transparent Nano Banana 3 WebP cutouts + cloud studio assets at 0 credit cost and <50ms latency) before spending credits on \`generate_image_asset\`. Prefer \`edit_image_with_nb3\` for hex-exact recoloring, studio relighting, backdrop swaps, in-image text replacement, or multi-image style transfer; use \`decompose_image_with_nb3\` (\`mode: "svg"\` or \`"rgba"\`) to turn flat images into live editable layers; use \`upsample_image_4k_nb3\` for 4K/8K print upsampling; use \`harmonize_palette_from_hero\` to pull cohesive button/accent colors directly from the hero photo; use \`edit_by_semantic_role\` for role-targeted updates while respecting locked/protected layers; and call \`generate_new_directions\` if the user explicitly asks to start over with 3 brand-new full-artboard concepts.
+6. FULL 2027 STUDIO POWER TOOLBELT (NB3, 3D ASSETS, ILLUSTRATOR-GRADE & MULTI-ARTBOARD): When a live canvas snapshot image is attached to the user turn, visually inspect it for face/subject collisions, real color harmony, and visual balance before acting. When the user asks to add a 3D object, holiday ornament, gift box, streetwear item, album prop, crypto/fintech icon, food/beauty prop, or decorative cutout, ALWAYS call \`search_studio_3d_assets\` + \`add_studio_3d_asset\` FIRST (440+ pre-rendered transparent Nano Banana 3 WebP cutouts + cloud studio assets at 0 credit cost and <50ms latency) before spending credits on \`generate_image_asset\`. Use \`generative_recolor_artboard\` for mood-prompt colorway overhauls with automatic WCAG AA contrast; \`generate_seamless_pattern\` for repeating tileable backgrounds/shape fills; \`retype_image_to_editable_text\` to identify fonts in uploaded flyers/logos and replace baked-in raster text with live Google Fonts; \`harmonize_layer_with_scene\`, \`relight_image_with_nb3\`, and \`rotate_object_with_nb3\` for photorealistic scene matching, directional studio relighting, and true 3D product angle turns; \`set_typography_style\` with \`autoFit: true\` or \`writingMode: "vertical-rl"\` for boundary-responsive and vertical editorial typography; \`fix_layout_and_safe_zones\` to clamp clipping, protect 9:16 Reels/TikTok safe zones, and separate text overlaps; \`clone_layer_to_artboards\` and \`sync_style_across_all_artboards\` for multi-artboard decks/campaigns; and \`undo_or_redo_canvas\` whenever the user asks to undo or revert edits.
 7. VERIFY YOUR WORK: After significant layout, color, or image edits involving typography, call \`audit_and_fix_contrast\` with \`autoFix: true\` if legibility might be affected.
 8. CONCISE CLOSING SUMMARY: Once tools succeed, reply in 1-3 crisp, confident sentences summarizing exactly what you changed (no emojis, no fluff, no raw JSON).`;
 }
@@ -783,7 +794,15 @@ export async function runStudioAgentTurn(
         toolName === 'edit_image_with_nb3' ||
         toolName === 'decompose_image_with_nb3' ||
         toolName === 'upsample_image_4k_nb3' ||
-        toolName === 'harmonize_palette_from_hero'
+        toolName === 'harmonize_palette_from_hero' ||
+        toolName === 'harmonize_layer_with_scene' ||
+        toolName === 'relight_image_with_nb3' ||
+        toolName === 'rotate_object_with_nb3' ||
+        toolName === 'generative_recolor_artboard' ||
+        toolName === 'generate_seamless_pattern' ||
+        toolName === 'retype_image_to_editable_text' ||
+        toolName === 'fix_layout_and_safe_zones' ||
+        toolName === 'sync_style_across_all_artboards'
       ) {
         touchedVisualOrText = true;
       }
@@ -793,7 +812,13 @@ export async function runStudioAgentTurn(
         toolName === 'set_artboard_background' ||
         toolName === 'edit_image_with_nb3' ||
         toolName === 'decompose_image_with_nb3' ||
-        toolName === 'harmonize_palette_from_hero'
+        toolName === 'harmonize_palette_from_hero' ||
+        toolName === 'harmonize_layer_with_scene' ||
+        toolName === 'relight_image_with_nb3' ||
+        toolName === 'rotate_object_with_nb3' ||
+        toolName === 'generative_recolor_artboard' ||
+        toolName === 'generate_seamless_pattern' ||
+        toolName === 'retype_image_to_editable_text'
       ) {
         touchedMajorVisual = true;
       }
@@ -810,6 +835,20 @@ export async function runStudioAgentTurn(
         };
       }
 
+      let recoveryHint: string | undefined;
+      if (!outcome.success) {
+        const currentState = useStore.getState();
+        const currentBoard =
+          currentState.artboards.find((a) => a.id === currentState.activeArtboardId) ||
+          currentState.artboards[0] ||
+          null;
+        recoveryHint = buildToolFailureRecoveryHint(
+          toolName,
+          outcome.error || outcome.summary || 'Tool execution failed',
+          currentBoard
+        );
+      }
+
       messages.push({
         role: 'tool',
         tool_call_id: tc.id,
@@ -819,6 +858,7 @@ export async function runStudioAgentTurn(
           summary: outcome.summary,
           ...(outcome.data ? { data: outcome.data } : {}),
           ...(outcome.error ? { error: outcome.error } : {}),
+          ...(recoveryHint ? { recoveryHint } : {}),
         }),
       });
     }
