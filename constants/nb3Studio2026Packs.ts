@@ -3,9 +3,9 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 462 studio-grade transparent WebP 2026/2027 design & industry assets generated with
+ * 474 studio-grade transparent WebP 2026/2027 design & industry assets generated with
  * Google Nano Banana 3 lossless-alpha cutouts across 26 trending packs
- * (including 200 dedicated Christmas & New Year 2027 NB3 cutouts + 22 fresh 2027 wave cutouts).
+ * (including 200 dedicated Christmas & New Year 2027 NB3 cutouts + 34 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -303,6 +303,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     accentColor: '#c084fc',
     badge: 'NB3 ALBUM',
     items: [
+      {
+        id: 'nb3-27-alb-chrome-butterfly',
+        name: 'Holographic Chrome Butterfly',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-alb-chrome-butterfly.webp',
+        keywords: ['album', 'cover', 'butterfly', 'chrome', 'holographic', 'music', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-alb-obsidian-angel-wing',
+        name: 'Obsidian & Gold Angel Wing',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-alb-obsidian-angel-wing.webp',
+        keywords: ['album', 'cover', 'wing', 'angel', 'obsidian', 'gold', 'sculpture', '2027', '3d', 'nb3'],
+      },
       {
         id: 'nb3-alb-marble-bust',
         name: 'Kintsugi Chrome Statue Bust',
@@ -887,6 +901,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     badge: 'NB3 3D',
     items: [
       {
+        id: 'nb3-27-glass-torus-knot',
+        name: 'Dichroic Prismatic Torus Knot',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-glass-torus-knot.webp',
+        keywords: ['glass', 'dichroic', 'torus', 'knot', 'iridescent', 'liquid', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-glass-capsule-pill',
+        name: 'Frosted Glass 24K Gold Capsule',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-glass-capsule-pill.webp',
+        keywords: ['glass', 'capsule', 'pill', 'gold', 'liquid', 'wellness', '2027', '3d', 'nb3'],
+      },
+      {
         id: 'nb3-glass-torus',
         name: 'Liquid Chrome Torus',
         svgData: '',
@@ -979,6 +1007,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     accentColor: '#f472b6',
     badge: 'NB3 3D',
     items: [
+      {
+        id: 'nb3-27-clay-smiley-star',
+        name: 'Inflated Electric Lime Foil Star',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-clay-smiley-star.webp',
+        keywords: ['inflated', 'balloon', 'star', 'lime', 'foil', 'pop', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-clay-cloud-bolt',
+        name: 'Soft Clay Cloud & Chrome Bolt',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-clay-cloud-bolt.webp',
+        keywords: ['clay', 'cloud', 'lightning', 'bolt', 'chrome', 'weather', '2027', '3d', 'nb3'],
+      },
       {
         id: 'nb3-clay-foil-star',
         name: 'Mylar Foil Balloon Star',
@@ -1073,6 +1115,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     badge: 'NB3 CRAFT',
     items: [
       {
+        id: 'nb3-27-craft-wax-seal',
+        name: 'Crimson & Gold Wax Seal',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-wax-seal.webp',
+        keywords: ['craft', 'collage', 'wax', 'seal', 'stamp', 'editorial', 'luxury', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-craft-polaroid-pin',
+        name: 'Brass Clip Vintage Polaroid Frame',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-polaroid-pin.webp',
+        keywords: ['craft', 'collage', 'polaroid', 'frame', 'brass', 'clip', 'photo', '2027', '3d', 'nb3'],
+      },
+      {
         id: 'nb3-collage-kraft-tear',
         name: 'Torn Kraft Paper Strip',
         svgData: '',
@@ -1165,6 +1221,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     accentColor: '#e879f9',
     badge: 'NB3 LUX',
     items: [
+      {
+        id: 'nb3-27-lux-diamond-crown',
+        name: 'Pave Diamond & 24K Gold Crown',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lux-diamond-crown.webp',
+        keywords: ['luxury', 'diamond', 'crown', 'gold', 'royal', 'bedazzled', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-lux-pearl-bow',
+        name: 'Couture Satin & Pearl Silk Bow',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lux-pearl-bow.webp',
+        keywords: ['luxury', 'coquette', 'bow', 'pearl', 'satin', 'editorial', '2027', '3d', 'nb3'],
+      },
       {
         id: 'nb3-lux-rhinestone-star',
         name: 'Pave Rhinestone Star',
@@ -2007,6 +2077,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     accentColor: '#84cc16',
     badge: 'NB3 DROP',
     items: [
+      {
+        id: 'nb3-27-sports-chrome-sneaker',
+        name: 'Liquid Silver & Volt Tech Runner',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sports-chrome-sneaker.webp',
+        keywords: ['streetwear', 'sports', 'sneaker', 'runner', 'chrome', 'volt', 'footwear', '2027', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-sports-gold-trophy',
+        name: '24K Gold & Obsidian Monolith Trophy',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sports-gold-trophy.webp',
+        keywords: ['sports', 'trophy', 'award', 'champion', 'gold', 'victory', '2027', '3d', 'nb3'],
+      },
       {
         id: 'nb3-street-puffer-jacket',
         name: 'Liquid Chrome Cropped Puffer',
