@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 512 studio-grade transparent WebP 2026/2027 design & industry assets across 26 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 72 fresh 2027 wave cutouts).
+ * 524 studio-grade transparent WebP 2026/2027 design & industry assets across 26 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 84 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -108,10 +108,94 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     id: 'nb3-streetwear-archive-2027',
     title: 'Streetwear Archive 3D',
     subtitle:
-      '40 AI 3D boxy hoodies, selvedge denim, MA-1 bombers, balaclavas, chrome chains, lug loafers & drop props',
+      '52 AI 3D boxy hoodies, biker jackets, selvedge denim, puffer vests, combat derbies, tech bags & chrome hardware',
     accentColor: '#f97316',
     badge: '3D STREET',
     items: [
+      {
+        id: 'nb3-27-sw-leather-moto-jacket',
+        name: 'Distressed Calfskin Biker Jacket',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-leather-moto-jacket.webp',
+        keywords: ['streetwear', 'leather', 'biker', 'moto', 'jacket', 'outerwear', 'archive', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-messenger-bag',
+        name: 'Cobra-Buckle Tech Messenger Bag',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-messenger-bag.webp',
+        keywords: ['streetwear', 'bag', 'messenger', 'crossbody', 'techwear', 'buckle', 'archive', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-zip-hoodie-chrome',
+        name: 'Washed Slate Boxy Zip Hoodie',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-zip-hoodie-chrome.webp',
+        keywords: ['streetwear', 'hoodie', 'zip', 'boxy', 'washed', 'slate', 'apparel', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-metal-cuff-bracelet',
+        name: 'Hammered Sterling Open Cuff',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-metal-cuff-bracelet.webp',
+        keywords: ['streetwear', 'jewelry', 'cuff', 'bracelet', 'silver', 'chrome', 'accessory', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-cargo-shorts',
+        name: 'Washed Charcoal Bellows Shorts',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-cargo-shorts.webp',
+        keywords: ['streetwear', 'shorts', 'cargo', 'charcoal', 'washed', 'apparel', 'archive', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-track-pants',
+        name: 'Obsidian Nylon Parachute Pants',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-track-pants.webp',
+        keywords: ['streetwear', 'pants', 'parachute', 'track', 'nylon', 'gorpcore', 'apparel', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-combat-derby',
+        name: 'Platform Lug Combat Derby Boot',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-combat-derby.webp',
+        keywords: ['streetwear', 'boot', 'derby', 'combat', 'lug', 'footwear', 'leather', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-chrome-beanie-visor',
+        name: 'Pierced Ring Knit Cuff Beanie',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-chrome-beanie-visor.webp',
+        keywords: ['streetwear', 'beanie', 'knit', 'hat', 'pierced', 'silver', 'headwear', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-vinyl-tote',
+        name: 'Smoked Obsidian TPU Shopper Tote',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-vinyl-tote.webp',
+        keywords: ['streetwear', 'tote', 'bag', 'vinyl', 'tpu', 'shopper', 'accessory', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-puffer-vest',
+        name: 'Liquid Silver Cropped Puffer Vest',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-puffer-vest.webp',
+        keywords: ['streetwear', 'puffer', 'vest', 'gilet', 'silver', 'metallic', 'outerwear', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-silver-signet-ring',
+        name: 'Sterling & Obsidian Signet Ring',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-silver-signet-ring.webp',
+        keywords: ['streetwear', 'ring', 'signet', 'silver', 'obsidian', 'jewelry', 'accessory', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-headphone-neck',
+        name: 'Silver & Carbon Street Headphones',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-headphone-neck.webp',
+        keywords: ['streetwear', 'headphones', 'audio', 'silver', 'carbon', 'tech', 'accessory', '2027', '3d'],
+      },
       {
         id: 'nb3-27-sw-distressed-denim',
         name: 'Wide-Leg Selvedge Baggy Denim',
