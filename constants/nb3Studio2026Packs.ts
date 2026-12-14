@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 500 studio-grade transparent WebP 2026/2027 design & industry assets across 26 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 60 fresh 2027 wave cutouts).
+ * 512 studio-grade transparent WebP 2026/2027 design & industry assets across 26 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 72 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -107,10 +107,95 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   {
     id: 'nb3-streetwear-archive-2027',
     title: 'Streetwear Archive 3D',
-    subtitle: '24 AI 3D boxy hoodies, balaclavas, Cuban chains, lug boots, cargo rigs & drop props',
+    subtitle:
+      '40 AI 3D boxy hoodies, selvedge denim, MA-1 bombers, balaclavas, chrome chains, lug loafers & drop props',
     accentColor: '#f97316',
     badge: '3D STREET',
     items: [
+      {
+        id: 'nb3-27-sw-distressed-denim',
+        name: 'Wide-Leg Selvedge Baggy Denim',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-distressed-denim.webp',
+        keywords: ['streetwear', 'denim', 'jeans', 'baggy', 'selvedge', 'archive', 'drop', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-zip-bomber',
+        name: 'Cropped MA-1 Flight Bomber',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-zip-bomber.webp',
+        keywords: ['streetwear', 'bomber', 'jacket', 'olive', 'outerwear', 'archive', 'drop', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-studded-belt',
+        name: 'Chrome Pyramid Studded Belt',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-studded-belt.webp',
+        keywords: ['streetwear', 'belt', 'leather', 'chrome', 'studs', 'accessory', 'archive', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-tactical-gloves',
+        name: 'Carbon Armored Moto Gloves',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-tactical-gloves.webp',
+        keywords: ['streetwear', 'gloves', 'gorpcore', 'tactical', 'carbon', 'moto', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-graphic-tee',
+        name: 'Boxy Acid-Wash Mock-Neck Tee',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-graphic-tee.webp',
+        keywords: ['streetwear', 'tshirt', 'tee', 'boxy', 'washed', 'blank', 'apparel', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-chrome-carabiner-keys',
+        name: 'Liquid Chrome Keychain Carabiner',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-chrome-carabiner-keys.webp',
+        keywords: ['streetwear', 'carabiner', 'keychain', 'chrome', 'silver', 'accessory', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-ski-goggles',
+        name: 'Mirrored Cobalt Alpine Goggles',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-ski-goggles.webp',
+        keywords: ['streetwear', 'goggles', 'ski', 'eyewear', 'cobalt', 'gorpcore', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-silver-wallet-chain',
+        name: 'Heavy Sterling Wallet Chain',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-silver-wallet-chain.webp',
+        keywords: ['streetwear', 'chain', 'wallet-chain', 'silver', 'cuban', 'accessory', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-waxed-trench',
+        name: 'Waxed Obsidian Tech Parka',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-waxed-trench.webp',
+        keywords: ['streetwear', 'parka', 'jacket', 'techwear', 'black', 'outerwear', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-chunky-loafer',
+        name: 'Patent Lug-Sole Chrome Loafer',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-chunky-loafer.webp',
+        keywords: ['streetwear', 'loafer', 'shoe', 'footwear', 'patent', 'lug-sole', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-foam-clog',
+        name: 'Sculpted Architectural Foam Clog',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-foam-clog.webp',
+        keywords: ['streetwear', 'clog', 'mule', 'foam', 'footwear', 'minimal', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-sw-canteen-flask',
+        name: 'Titanium & Volt Paracord Flask',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-sw-canteen-flask.webp',
+        keywords: ['streetwear', 'flask', 'bottle', 'titanium', 'gorpcore', 'paracord', '2027', '3d'],
+      },
       {
         id: 'nb3-27-street-silver-watch',
         name: 'Emerald Sunburst Steel Watch',
