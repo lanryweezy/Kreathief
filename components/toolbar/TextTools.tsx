@@ -9,6 +9,7 @@ import { Dropdown } from '../Dropdown';
 import { QuickTextEffects } from './QuickTextEffects';
 import { loadFont } from '../../services/FontLoader';
 import { TextLayer } from '../../types';
+import { computeAutoFitFontSize } from '../../utils/dynamicTextFit';
 
 interface TextToolsProps {
   layer: TextLayer;
@@ -242,6 +243,31 @@ export const TextTools = React.memo(
             width="w-7"
             title="Line Height"
           />
+          <button
+            type="button"
+            data-testid="text-autofit-toggle"
+            onClick={() => {
+              const nextEnabled = !layer.autoFit;
+              if (nextEnabled) {
+                const fitted = computeAutoFitFontSize(layer.text || '', layer.width || 240, layer.height || 80, {
+                  fontFamily: layer.fontFamily,
+                  fontWeight: layer.fontWeight,
+                  fontStyle: layer.fontStyle,
+                  lineHeight: layer.lineHeight,
+                  letterSpacing: layer.letterSpacing,
+                });
+                onUpdateTextLayer(layer.id, { autoFit: true, fontSize: fitted });
+              } else {
+                onUpdateTextLayer(layer.id, { autoFit: false });
+              }
+            }}
+            className={`px-2 py-1 rounded text-[10px] font-bold transition-colors whitespace-nowrap ${
+              layer.autoFit ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'text-gray-300 hover:text-white hover:bg-white/10'
+            }`}
+            title="Dynamic Auto-Fit Text: automatically scales font size to fill the text box as you resize"
+          >
+            Auto-Fit
+          </button>
         </div>
 
         <div className="relative">

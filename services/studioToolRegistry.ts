@@ -28,6 +28,12 @@ import { defaultGemPitchForFontSize } from '../utils/rhinestoneFilter';
 import { buildCollageOverlaysForImage } from './collageFinishingEngine';
 import { applyDocumentOperation, artboardToCreativeIR, projectIRToArtboard } from './creativeIrService';
 import { findStudio3DAssetById, searchStudio3DAssets } from './cloudAssetsService';
+import {
+  harmonizeLayerWithScene,
+  relightImageWithNB3,
+  rotateObjectWithNB3,
+  type RotateObjectAngleId,
+} from './nb3StudioFxService';
 
 export interface OpenRouterFunctionTool {
   type: 'function';
@@ -3165,6 +3171,175 @@ export function ensureStudioToolsRegistered(): void {
       };
     },
   });
+
+  // 35. harmonize_layer_with_scene — 1-click NB3 Generative Harmonize matching lighting, shadows, and color grade to the background scene
+  registerStudioTool({
+    name: 'harmonize_layer_with_scene',
+    label: 'Harmonizing subject with scene (NB3)',
+    description:
+      "Matches a foreground image/cutout layer's ambient lighting, rim highlights, shadows, and color grading seamlessly to the background layers behind it using Nano Banana 3 while keeping identity and packaging labels locked.",
+    permissionLevel: 'cost_incurring',
+    baseCostEstimate: 2,
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        layerId: { type: 'string', description: 'ID of the foreground image layer to harmonize with the scene.' },
+      },
+      required: ['layerId'],
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      const target = board?.layers.find((l) => l.id === input.layerId && l.type === 'image') as ImageLayer | undefined;
+      if (!target || !target.src) {
+        return {
+          success: false,
+          summary: `Image layer "${input.layerId}" not found.`,
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Layer not found',
+        };
+      }
+      const { src, usedBackdropReference } = await harmonizeLayerWithScene(
+        target,
+        board,
+        state.canvasBackgroundColor || '#0E1015'
+      );
+      state.saveToHistory?.();
+      state.updateLayer(target.id, { src } as any);
+      return {
+        success: true,
+        summary: `Harmonized "${target.name}" to match the ${usedBackdropReference ? 'background scene lighting and shadows' : 'canvas ambient palette'}.`,
+        didMutate: true,
+        touchedLayerIds: [target.id],
+        data: { layerId: target.id, src, usedBackdropReference },
+      };
+    },
+  });
+
+  // 36. relight_image_with_nb3 — Physical AI Relight with custom light direction, hex color tint, and intensity
+  registerStudioTool({
+    name: 'relight_image_with_nb3',
+    label: 'Relighting image with Nano Banana 3',
+    description:
+      'Physically relights an image layer with a directional key/rim light at normalized position (x: 0..1, y: 0..1), custom hex color tint, and intensity (10-100) via Nano Banana 3.',
+    permissionLevel: 'cost_incurring',
+    baseCostEstimate: 2,
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+      x: z.number().min(0).max(1).default(0.2),
+      y: z.number().min(0).max(1).default(0.2),
+      color: z.string().default('#F59E0B'),
+      intensity: z.number().min(10).max(100).default(70),
+      ambientTone: z.enum(['neutral', 'warm', 'cool', 'dramatic']).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        layerId: { type: 'string', description: 'ID of the image layer to relight.' },
+        x: { type: 'number', description: 'Normalized horizontal light origin (0=left, 0.5=center, 1=right).' },
+        y: { type: 'number', description: 'Normalized vertical light origin (0=top, 0.5=mid, 1=bottom).' },
+        color: { type: 'string', description: 'Hex light color tint (e.g., #F59E0B golden, #22D3EE cyan).' },
+        intensity: { type: 'number', description: 'Lighting intensity from 10 to 100.' },
+        ambientTone: { type: 'string', enum: ['neutral', 'warm', 'cool', 'dramatic'] },
+      },
+      required: ['layerId'],
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      const target = board?.layers.find((l) => l.id === input.layerId && l.type === 'image') as ImageLayer | undefined;
+      if (!target || !target.src) {
+        return {
+          success: false,
+          summary: `Image layer "${input.layerId}" not found.`,
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Layer not found',
+        };
+      }
+      const relitUrl = await relightImageWithNB3(target.src, {
+        enabled: true,
+        x: input.x,
+        y: input.y,
+        color: input.color,
+        intensity: input.intensity,
+        ambientTone: input.ambientTone || 'neutral',
+      });
+      state.saveToHistory?.();
+      state.updateLayer(target.id, { src: relitUrl, relight: undefined } as any);
+      return {
+        success: true,
+        summary: `Applied Nano Banana 3 physical relight (${input.color} at ${input.intensity}%) to "${target.name}".`,
+        didMutate: true,
+        touchedLayerIds: [target.id],
+        data: { layerId: target.id, src: relitUrl },
+      };
+    },
+  });
+
+  // 37. rotate_object_with_nb3 — True 3D camera/object angle turn via Nano Banana 3
+  registerStudioTool({
+    name: 'rotate_object_with_nb3',
+    label: 'Rotating object angle in 3D (NB3)',
+    description:
+      'Turns a subject or product image into a new 3D angle (left-3-4, right-3-4, side-left, side-right, top-down, low-hero, floating-tilt) via Nano Banana 3 while preserving logos, labels, and optional transparent background.',
+    permissionLevel: 'cost_incurring',
+    baseCostEstimate: 2,
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string().min(1),
+      angle: z.enum(['left-3-4', 'right-3-4', 'side-left', 'side-right', 'top-down', 'low-hero', 'floating-tilt']),
+      preserveTransparency: z.boolean().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        layerId: { type: 'string', description: 'ID of the image layer to rotate in 3D.' },
+        angle: {
+          type: 'string',
+          enum: ['left-3-4', 'right-3-4', 'side-left', 'side-right', 'top-down', 'low-hero', 'floating-tilt'],
+          description: 'Target 3D camera/object turn angle preset.',
+        },
+        preserveTransparency: {
+          type: 'boolean',
+          description: 'When true (default), re-isolates the rotated subject onto a clean transparent cutout.',
+        },
+      },
+      required: ['layerId', 'angle'],
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      const target = board?.layers.find((l) => l.id === input.layerId && l.type === 'image') as ImageLayer | undefined;
+      if (!target || !target.src) {
+        return {
+          success: false,
+          summary: `Image layer "${input.layerId}" not found.`,
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Layer not found',
+        };
+      }
+      const rotatedUrl = await rotateObjectWithNB3(target.src, input.angle as RotateObjectAngleId, {
+        preserveTransparency: input.preserveTransparency !== false,
+      });
+      state.saveToHistory?.();
+      state.updateLayer(target.id, { src: rotatedUrl } as any);
+      return {
+        success: true,
+        summary: `Rotated "${target.name}" to ${input.angle} 3D angle with Nano Banana 3.`,
+        didMutate: true,
+        touchedLayerIds: [target.id],
+        data: { layerId: target.id, src: rotatedUrl, angle: input.angle },
+      };
+    },
+  });
 }
 
 export function getOpenRouterStudioTools(): OpenRouterFunctionTool[] {
@@ -3233,9 +3408,12 @@ const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
   },
   {
     pattern:
-      /\b(remove\s*(the\s*)?(bg|background)|background\s+removal|isolate\s+(the\s+)?(subject|object)|upscale|4k|explode|decompose|inpaint|retouch|replace|edit\s*(the\s*)?(photo|image|product)|nb3|nano\s*banana|mask|clip|filter|blur|blend|shadow|glow|brightness|saturation|sharpen)\b/i,
+      /\b(remove\s*(the\s*)?(bg|background)|background\s+removal|isolate\s+(the\s+)?(subject|object)|upscale|4k|explode|decompose|inpaint|retouch|replace|edit\s*(the\s*)?(photo|image|product)|nb3|nano\s*banana|mask|clip|filter|blur|blend|shadow|glow|brightness|saturation|sharpen|harmonize|relight|lighting|spotlight|rim\s*light|turn\s*angle|rotate\s*(object|product|angle|3d)|top.?down|3\/4\s*view)\b/i,
     tools: [
       'edit_image_with_nb3',
+      'harmonize_layer_with_scene',
+      'relight_image_with_nb3',
+      'rotate_object_with_nb3',
       'remove_layer_background',
       'decompose_image_with_nb3',
       'upsample_image_4k_nb3',

@@ -13,6 +13,15 @@ import { prewarmLamaWorker } from '../../services/inpaintService';
 import { AI_CREDIT_COSTS, formatCreditCost } from '../../config/creditCosts';
 import { CollageFxControls } from './CollageFxControls';
 import type { ExpandAspectPreset, ExpandAnchor } from '../../utils/outpaintGeometry';
+import {
+  describeLightDirection,
+  harmonizeLayerWithScene,
+  RELIGHT_COLOR_PRESETS,
+  relightImageWithNB3,
+  ROTATE_OBJECT_PRESETS,
+  rotateObjectWithNB3,
+  type RotateObjectAngleId,
+} from '../../services/nb3StudioFxService';
 
 interface ImageToolsProps {
   layer: ImageLayer;
@@ -109,6 +118,22 @@ export const ImageTools = React.memo(
     const [expandPreset, setExpandPreset] = React.useState<ExpandAspectPreset>('artboard');
     const [expandAnchor, setExpandAnchor] = React.useState<ExpandAnchor>('center');
     const [expandPrompt, setExpandPrompt] = React.useState('');
+    // NB3 Generative Harmonize, AI Relight & AI 3D Rotate Object state
+    const [isHarmonizing, setIsHarmonizing] = React.useState(false);
+    const relightButtonRef = useRef<HTMLButtonElement>(null);
+    const [showRelightMenu, setShowRelightMenu] = React.useState(false);
+    const [isRelighting, setIsRelighting] = React.useState(false);
+    const [relightX, setRelightX] = React.useState<number>(() => layer.relight?.x ?? 0.22);
+    const [relightY, setRelightY] = React.useState<number>(() => layer.relight?.y ?? 0.22);
+    const [relightColor, setRelightColor] = React.useState<string>(() => layer.relight?.color ?? '#F59E0B');
+    const [relightIntensity, setRelightIntensity] = React.useState<number>(() => layer.relight?.intensity ?? 65);
+    const [relightTone, setRelightTone] = React.useState<'neutral' | 'warm' | 'cool' | 'dramatic'>(
+      () => layer.relight?.ambientTone ?? 'warm'
+    );
+    const rotateButtonRef = useRef<HTMLButtonElement>(null);
+    const [showRotateMenu, setShowRotateMenu] = React.useState(false);
+    const [isRotatingObject, setIsRotatingObject] = React.useState(false);
+    const [rotateKeepAlpha, setRotateKeepAlpha] = React.useState(true);
     const setActiveTab = useStore((state) => state.setActiveTab);
     const addToast = useStore((state) => state.addToast);
     const { isProcessing, handleEraseObject, handleMagicExtract, handleGenerativeFill } = useMagicActions();
@@ -147,6 +172,119 @@ export const ImageTools = React.memo(
         addToast(err?.message || 'Nano Banana 3 edit failed.', 'error');
       } finally {
         setIsNb3Editing(false);
+      }
+    };
+
+    const handleHarmonizeWithScene = async () => {
+      if (isHarmonizing || !layer.src) {
+        return;
+      }
+      setIsHarmonizing(true);
+      addToast('Harmonizing subject lighting & shadows to scene (NB3)...', 'info');
+      try {
+        const state = useStore.getState();
+        const activeBoard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0] || null;
+        const { src, usedBackdropReference } = await harmonizeLayerWithScene(
+          layer,
+          activeBoard,
+          state.canvasBackgroundColor || '#0E1015'
+        );
+        state.saveToHistory?.();
+        handleUpdateLayer({ src });
+        addToast(
+          usedBackdropReference
+            ? 'Harmonized lighting, shadows, and color grade to background scene.'
+            : 'Harmonized lighting and color grade to canvas ambient palette.',
+          'success'
+        );
+      } catch (err: any) {
+        addToast(err?.message || 'Harmonize failed.', 'error');
+      } finally {
+        setIsHarmonizing(false);
+      }
+    };
+
+    const updateLiveRelightPreview = (
+      next: Partial<{
+        x: number;
+        y: number;
+        color: string;
+        intensity: number;
+        ambientTone: 'neutral' | 'warm' | 'cool' | 'dramatic';
+        enabled: boolean;
+      }>
+    ) => {
+      const merged = {
+        enabled: next.enabled ?? true,
+        x: next.x ?? relightX,
+        y: next.y ?? relightY,
+        color: next.color ?? relightColor,
+        intensity: next.intensity ?? relightIntensity,
+        ambientTone: next.ambientTone ?? relightTone,
+      };
+      if (next.x !== undefined) {
+        setRelightX(next.x);
+      }
+      if (next.y !== undefined) {
+        setRelightY(next.y);
+      }
+      if (next.color !== undefined) {
+        setRelightColor(next.color);
+      }
+      if (next.intensity !== undefined) {
+        setRelightIntensity(next.intensity);
+      }
+      if (next.ambientTone !== undefined) {
+        setRelightTone(next.ambientTone);
+      }
+      handleUpdateLayer({ relight: merged });
+    };
+
+    const handleApplyPhysicalRelight = async () => {
+      if (isRelighting || !layer.src) {
+        return;
+      }
+      setShowRelightMenu(false);
+      setIsRelighting(true);
+      addToast('Applying physical AI Relight with Nano Banana 3...', 'info');
+      try {
+        const relitUrl = await relightImageWithNB3(layer.src, {
+          enabled: true,
+          x: relightX,
+          y: relightY,
+          color: relightColor,
+          intensity: relightIntensity,
+          ambientTone: relightTone,
+        });
+        useStore.getState().saveToHistory?.();
+        handleUpdateLayer({ src: relitUrl, relight: undefined });
+        addToast('Applied Nano Banana 3 physical relighting.', 'success');
+      } catch (err: any) {
+        addToast(err?.message || 'AI Relight failed.', 'error');
+      } finally {
+        setIsRelighting(false);
+      }
+    };
+
+    const handleRotateObjectAngle = async (angleId: RotateObjectAngleId) => {
+      if (isRotatingObject || !layer.src) {
+        return;
+      }
+      setShowRotateMenu(false);
+      setIsRotatingObject(true);
+      const preset = ROTATE_OBJECT_PRESETS.find((p) => p.id === angleId);
+      addToast(`Turning subject to ${preset?.label || angleId} via Nano Banana 3...`, 'info');
+      try {
+        const rotatedUrl = await rotateObjectWithNB3(layer.src, angleId, {
+          preserveTransparency: rotateKeepAlpha,
+        });
+        useStore.getState().saveToHistory?.();
+        handleUpdateLayer({ src: rotatedUrl });
+        addToast(`Rotated object to ${preset?.label || angleId}.`, 'success');
+      } catch (err: any) {
+        addToast(err?.message || 'AI Rotate Object failed.', 'error');
+      } finally {
+        setIsRotatingObject(false);
       }
     };
 
@@ -767,6 +905,223 @@ export const ImageTools = React.memo(
                   Apply
                 </button>
               </form>
+            </Dropdown>
+          </div>
+
+          {/* 1-Click Generative Harmonize (NB3 Scene Match) */}
+          <button
+            type="button"
+            data-testid="image-harmonize-btn"
+            onClick={() => void handleHarmonizeWithScene()}
+            disabled={isHarmonizing}
+            className="px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-white/15 bg-white/[0.06] hover:bg-white/12 text-zinc-100 transition-all flex items-center gap-1.5 disabled:opacity-50"
+            title="Generative Harmonize: Match lighting, rim highlights, shadows & color grade to the background scene (NB3)"
+          >
+            <Icons.Wand className="w-3.5 h-3.5" />
+            <span>{isHarmonizing ? 'Matching...' : 'Harmonize'}</span>
+          </button>
+
+          {/* Interactive AI Relight (Draggable 2D Light Source + Color + Intensity + NB3 Physical Relight) */}
+          <div className="relative">
+            <button
+              ref={relightButtonRef}
+              type="button"
+              data-testid="image-relight-btn"
+              onClick={() => {
+                setShowRelightMenu((prev) => !prev);
+                setShowRotateMenu(false);
+                setShowNb3EditMenu(false);
+              }}
+              disabled={isRelighting}
+              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1.5 ${
+                showRelightMenu || layer.relight?.enabled
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                  : 'bg-white/[0.06] hover:bg-white/12 text-zinc-100 border-white/15'
+              } disabled:opacity-50`}
+              title="AI Relight: Drag light direction, choose color tint & intensity, and apply physical NB3 relighting"
+            >
+              <Icons.Sun className="w-3.5 h-3.5" />
+              <span>{isRelighting ? 'Relighting...' : 'Relight'}</span>
+            </button>
+            <Dropdown
+              isOpen={showRelightMenu}
+              onClose={() => setShowRelightMenu(false)}
+              anchorRef={relightButtonRef}
+              className="w-72 p-3 bg-[#101013] border border-white/15 rounded-xl shadow-2xl space-y-3"
+            >
+              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+                <span>AI Relight Studio</span>
+                {layer.relight?.enabled && (
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateLayer({ relight: undefined })}
+                    className="text-zinc-400 hover:text-white underline underline-offset-2 normal-case font-medium"
+                  >
+                    Clear Preview
+                  </button>
+                )}
+              </div>
+
+              {/* Interactive 2D Draggable Light Position Pad */}
+              <div className="space-y-1">
+                <div
+                  data-testid="relight-pad"
+                  role="slider"
+                  tabIndex={0}
+                  aria-label="Light source position pad"
+                  aria-valuetext={describeLightDirection(relightX, relightY)}
+                  onPointerDown={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const updateFromEvent = (ev: PointerEvent | React.PointerEvent) => {
+                      const nx = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+                      const ny = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+                      updateLiveRelightPreview({ x: Number(nx.toFixed(2)), y: Number(ny.toFixed(2)), enabled: true });
+                    };
+                    updateFromEvent(e);
+                    const onMove = (ev: PointerEvent) => updateFromEvent(ev);
+                    const onUp = () => {
+                      window.removeEventListener('pointermove', onMove);
+                      window.removeEventListener('pointerup', onUp);
+                    };
+                    window.addEventListener('pointermove', onMove);
+                    window.addEventListener('pointerup', onUp);
+                  }}
+                  className="relative w-full h-28 rounded-xl border border-white/15 bg-[#09090c] overflow-hidden cursor-crosshair select-none"
+                  style={{
+                    backgroundImage: `radial-gradient(circle at ${Math.round(relightX * 100)}% ${Math.round(relightY * 100)}%, ${relightColor}66 0%, transparent 70%)`,
+                  }}
+                >
+                  <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none opacity-15">
+                    {Array.from({ length: 9 }).map((_, idx) => (
+                      <div key={idx} className="border border-white/20" />
+                    ))}
+                  </div>
+                  <div
+                    className="absolute w-4 h-4 -ml-2 -mt-2 rounded-full border-2 border-white shadow-[0_0_16px_rgba(255,255,255,0.8)] pointer-events-none"
+                    style={{
+                      left: `${Math.round(relightX * 100)}%`,
+                      top: `${Math.round(relightY * 100)}%`,
+                      backgroundColor: relightColor,
+                    }}
+                  />
+                </div>
+                <p className="text-[10px] text-zinc-400 truncate">{describeLightDirection(relightX, relightY)}</p>
+              </div>
+
+              {/* Color Swatches + Custom Color */}
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  {RELIGHT_COLOR_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() =>
+                        updateLiveRelightPreview({ color: preset.color, ambientTone: preset.tone, enabled: true })
+                      }
+                      className={`w-5 h-5 rounded-full border transition-transform hover:scale-110 ${
+                        relightColor.toUpperCase() === preset.color.toUpperCase()
+                          ? 'border-white scale-110'
+                          : 'border-white/25'
+                      }`}
+                      style={{ backgroundColor: preset.color }}
+                      title={preset.label}
+                      aria-label={preset.label}
+                    />
+                  ))}
+                </div>
+                <input
+                  type="color"
+                  value={relightColor}
+                  onChange={(e) => updateLiveRelightPreview({ color: e.target.value.toUpperCase(), enabled: true })}
+                  aria-label="Custom relight color"
+                  className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
+                />
+              </div>
+
+              {/* Intensity Slider */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px]">
+                  <span className="text-zinc-400 font-medium">Light Intensity</span>
+                  <span className="font-mono text-zinc-200">{relightIntensity}%</span>
+                </div>
+                <input
+                  type="range"
+                  aria-label="Relight intensity"
+                  min={15}
+                  max={100}
+                  value={relightIntensity}
+                  onChange={(e) => updateLiveRelightPreview({ intensity: Number(e.target.value), enabled: true })}
+                  className="w-full h-1.5 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-white"
+                />
+              </div>
+
+              <button
+                type="button"
+                data-testid="apply-nb3-relight-btn"
+                onClick={() => void handleApplyPhysicalRelight()}
+                disabled={isRelighting}
+                className="w-full py-2 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[11px] font-bold transition-colors disabled:opacity-40"
+              >
+                {isRelighting ? 'Relighting with NB3...' : 'Apply Physical NB3 Relight'}
+              </button>
+            </Dropdown>
+          </div>
+
+          {/* True 3D Angle Turn (AI Rotate Object via NB3) */}
+          <div className="relative">
+            <button
+              ref={rotateButtonRef}
+              type="button"
+              data-testid="image-rotate-object-btn"
+              onClick={() => {
+                setShowRotateMenu((prev) => !prev);
+                setShowRelightMenu(false);
+                setShowNb3EditMenu(false);
+              }}
+              disabled={isRotatingObject}
+              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1.5 ${
+                showRotateMenu
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                  : 'bg-white/[0.06] hover:bg-white/12 text-zinc-100 border-white/15'
+              } disabled:opacity-50`}
+              title="AI Rotate Object: Turn product or subject to a new 3D angle via Nano Banana 3"
+            >
+              <Icons.RotateCw className="w-3.5 h-3.5" />
+              <span>{isRotatingObject ? 'Turning...' : '3D Turn'}</span>
+            </button>
+            <Dropdown
+              isOpen={showRotateMenu}
+              onClose={() => setShowRotateMenu(false)}
+              anchorRef={rotateButtonRef}
+              className="w-64 p-3 bg-[#101013] border border-white/15 rounded-xl shadow-2xl space-y-2.5"
+            >
+              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+                <span>AI Rotate Object (NB3)</span>
+                <span className="font-mono text-zinc-500">True 3D</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {ROTATE_OBJECT_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => void handleRotateObjectAngle(preset.id)}
+                    disabled={isRotatingObject}
+                    className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/12 border border-white/10 text-[10px] font-semibold text-zinc-200 hover:text-white transition-colors text-left truncate disabled:opacity-40"
+                    title={preset.label}
+                  >
+                    {preset.shortLabel}
+                  </button>
+                ))}
+              </div>
+              <label className="flex items-center justify-between pt-1.5 border-t border-white/10 text-[10px] text-zinc-300 cursor-pointer">
+                <span>Keep Transparent Cutout</span>
+                <input
+                  type="checkbox"
+                  checked={rotateKeepAlpha}
+                  onChange={(e) => setRotateKeepAlpha(e.target.checked)}
+                  className="w-3.5 h-3.5 accent-white rounded cursor-pointer"
+                />
+              </label>
             </Dropdown>
           </div>
 

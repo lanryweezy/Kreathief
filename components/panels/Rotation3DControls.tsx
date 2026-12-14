@@ -2,6 +2,13 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { use3DRotation } from '../../hooks/use3DRotation';
 import { Icons } from '../../constants';
 import { Button } from '../Button';
+import { useStore } from '../../store/useStore';
+import {
+  ROTATE_OBJECT_PRESETS,
+  rotateObjectWithNB3,
+  type RotateObjectAngleId,
+} from '../../services/nb3StudioFxService';
+import type { ImageLayer } from '../../types';
 
 interface Rotation3DControlsProps {
   layerId: string;
@@ -28,6 +35,35 @@ export const Rotation3DControls: React.FC<Rotation3DControlsProps> = ({ layerId,
   const [rotateX, setRotateX] = useState(0);
   const [rotateY, setRotateY] = useState(0);
   const [showControls, setShowControls] = useState(false);
+  const [isNb3Turning, setIsNb3Turning] = useState(false);
+
+  const handleNb3AngleTurn = useCallback(
+    async (angleId: RotateObjectAngleId) => {
+      if (isNb3Turning) {
+        return;
+      }
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      const target = board?.layers.find((l) => l.id === layerId && l.type === 'image') as ImageLayer | undefined;
+      if (!target?.src) {
+        return;
+      }
+      setIsNb3Turning(true);
+      state.addToast?.(`Rotating object to ${angleId} via Nano Banana 3...`, 'info');
+      try {
+        const turnedUrl = await rotateObjectWithNB3(target.src, angleId, { preserveTransparency: true });
+        state.saveToHistory?.();
+        state.updateLayer(layerId, { src: turnedUrl } as any);
+        state.addToast?.(`Rotated object to ${angleId}.`, 'success');
+        onComplete?.();
+      } catch (err: any) {
+        state.addToast?.(err?.message || 'AI Rotate Object failed.', 'error');
+      } finally {
+        setIsNb3Turning(false);
+      }
+    },
+    [isNb3Turning, layerId, onComplete]
+  );
 
   const isImage = layerType === 'image';
 
@@ -75,13 +111,35 @@ export const Rotation3DControls: React.FC<Rotation3DControlsProps> = ({ layerId,
     <div className="space-y-3">
       {/* 3D Rotate Button */}
       {!is3DRotating && !showControls && (
-        <button
-          onClick={handleStart}
-          className="w-full flex items-center gap-2 p-2 bg-surface-dark-3 border border-gray-700 rounded-xl text-xs text-gray-300 hover:border-brand-600 hover:text-white transition-all"
-        >
-          <Icons.RotateCw className="w-4 h-4 text-brand-600" />
-          <span className="font-bold">3D Rotate with AI Fill</span>
-        </button>
+        <div className="space-y-2">
+          <button
+            onClick={handleStart}
+            className="w-full flex items-center gap-2 p-2 bg-surface-dark-3 border border-gray-700 rounded-xl text-xs text-gray-300 hover:border-brand-600 hover:text-white transition-all"
+          >
+            <Icons.RotateCw className="w-4 h-4 text-brand-600" />
+            <span className="font-bold">3D Rotate with AI Fill</span>
+          </button>
+          <div className="p-2.5 bg-surface-dark-3 border border-white/10 rounded-xl space-y-2">
+            <div className="flex items-center justify-between text-[10px]">
+              <span className="font-bold uppercase tracking-wider text-zinc-300">AI Turn Angle (NB3)</span>
+              <span className="font-mono text-zinc-500">{isNb3Turning ? 'Turning...' : '1-Click'}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {ROTATE_OBJECT_PRESETS.slice(0, 6).map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={isNb3Turning}
+                  onClick={() => void handleNb3AngleTurn(preset.id)}
+                  className="py-1 px-1.5 rounded-lg bg-white/[0.04] hover:bg-white/12 border border-white/10 text-[9.5px] font-semibold text-zinc-200 hover:text-white transition-colors truncate disabled:opacity-40"
+                  title={preset.label}
+                >
+                  {preset.shortLabel}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* 3D Rotation Controls */}

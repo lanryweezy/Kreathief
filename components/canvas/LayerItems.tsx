@@ -690,6 +690,17 @@ export const ImageLayerItem = React.memo(
                 }}
               />
             )}
+            {imgLayer.relight?.enabled && (
+              <div
+                data-testid={`relight-preview-${imgLayer.id}`}
+                className="absolute inset-0 pointer-events-none z-10"
+                style={{
+                  background: `radial-gradient(circle at ${Math.round((imgLayer.relight.x ?? 0.25) * 100)}% ${Math.round((imgLayer.relight.y ?? 0.25) * 100)}%, ${imgLayer.relight.color || '#F59E0B'} 0%, transparent 72%)`,
+                  opacity: Math.max(0.08, Math.min(0.85, (imgLayer.relight.intensity ?? 60) / 115)),
+                  mixBlendMode: imgLayer.relight.ambientTone === 'dramatic' ? 'hard-light' : 'soft-light',
+                }}
+              />
+            )}
             {imgLayer.isProcessing && (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/20 backdrop-blur-[1px] rounded-lg animate-pulse pointer-events-none">
                 <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />

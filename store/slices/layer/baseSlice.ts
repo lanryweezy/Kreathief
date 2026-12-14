@@ -3,6 +3,7 @@ import { StateCreator } from 'zustand';
 import type { StoreState } from '../../useStore';
 
 import { Layer, TextLayer, ShapeLayer, Artboard, AutoLayoutSettings } from '../../../types';
+import { computeAutoFitFontSize } from '../../../utils/dynamicTextFit';
 
 import { applyAutoLayout } from './utils';
 import { recalculateAncestorGroupBounds } from '../../../utils/groupSelection';
@@ -179,6 +180,33 @@ export const initialLayerState = {
   editingPathId: null,
 };
 
+function applyDynamicAutoFitIfEnabled(merged: Layer, patch: Partial<Layer>): Layer {
+  if (merged.type !== 'text' || !(merged as TextLayer).autoFit) {
+    return merged;
+  }
+  const textPatch = patch as Partial<TextLayer>;
+  const geometryOrCopyChanged =
+    textPatch.width !== undefined ||
+    textPatch.height !== undefined ||
+    textPatch.text !== undefined ||
+    textPatch.fontFamily !== undefined ||
+    textPatch.lineHeight !== undefined ||
+    textPatch.letterSpacing !== undefined ||
+    textPatch.autoFit === true;
+  if (!geometryOrCopyChanged || textPatch.fontSize !== undefined) {
+    return merged;
+  }
+  const tl = merged as TextLayer;
+  const fitted = computeAutoFitFontSize(tl.text || '', tl.width || 240, tl.height || 80, {
+    fontFamily: tl.fontFamily,
+    fontWeight: tl.fontWeight,
+    fontStyle: tl.fontStyle,
+    lineHeight: tl.lineHeight,
+    letterSpacing: tl.letterSpacing,
+  });
+  return { ...tl, fontSize: fitted } as Layer;
+}
+
 export const createBaseLayerSlice: StateCreator<StoreState, [], [], Partial<LayerSlice>> = (set, _get) => ({
   ...initialLayerState,
 
@@ -230,7 +258,8 @@ export const createBaseLayerSlice: StateCreator<StoreState, [], [], Partial<Laye
           if (!options?.remoteUserId && isLayerSoftLockedByOther(state.layerLocks, l.id, state.user?.id)) {
             return l;
           }
-          return { ...l, ...updates[l.id], dirty: true } as Layer;
+          const merged = { ...l, ...updates[l.id], dirty: true } as Layer;
+          return applyDynamicAutoFitIfEnabled(merged, updates[l.id]);
         }
 
         return l;
@@ -264,7 +293,8 @@ export const createBaseLayerSlice: StateCreator<StoreState, [], [], Partial<Laye
             if (changes) {
               hasChanges = true;
 
-              return { ...layer, ...changes, dirty: true } as Layer;
+              const merged = { ...layer, ...changes, dirty: true } as Layer;
+              return applyDynamicAutoFitIfEnabled(merged, changes);
             }
 
             return layer;

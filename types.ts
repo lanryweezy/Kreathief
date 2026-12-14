@@ -387,6 +387,8 @@ export interface TextLayer extends LayerBase {
   };
   // Transient flag: the layer is currently being warped/edited on the canvas
   isWarpEditing?: boolean;
+  /** When enabled, resizing the text box or editing copy auto-scales fontSize to fill the boundary cleanly. */
+  autoFit?: boolean;
 }
 
 // ── Omnichannel Campaign Generator types ──────────────────────────────
@@ -582,6 +584,19 @@ export interface TornEdgeConfig {
   seed?: number;
 }
 
+export interface RelightConfig {
+  enabled: boolean;
+  /** Normalized light position X (0 = left edge, 1 = right edge). */
+  x: number;
+  /** Normalized light position Y (0 = top edge, 1 = bottom edge). */
+  y: number;
+  /** Light tint hex color (e.g. #F59E0B golden hour, #22D3EE cyan rim). */
+  color: string;
+  /** Light strength 0-100. */
+  intensity: number;
+  ambientTone?: 'neutral' | 'warm' | 'cool' | 'dramatic';
+}
+
 export interface ImageLayer extends LayerBase {
   type: 'image';
   src: string;
@@ -589,6 +604,7 @@ export interface ImageLayer extends LayerBase {
   flipY: boolean;
   cornerRadius?: number;
   crop?: { x: number; y: number; width: number; height: number };
+  relight?: RelightConfig;
   naturalWidth?: number;
   naturalHeight?: number;
   maskPath?: string; // SVG path data for lasso cutouts

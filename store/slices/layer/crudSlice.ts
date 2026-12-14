@@ -11,6 +11,7 @@ import { smartResizeArtboard } from '../../../services/smartResizeEngine';
 import { LayerSlice } from './baseSlice';
 import { DEFAULT_LAYER_FILTERS, findLayerById, applyAutoLayout } from './utils';
 import { estimateWrappedTextDimensions } from '../../../layout/autoLayout';
+import { computeAutoFitFontSize } from '../../../utils/dynamicTextFit';
 import { DEFAULT_CORNER_RADIUS } from '../../../constants';
 import { buildSceneGraph } from '../../../types/sceneGraph';
 import { duplicateSubtree, collectSubtreeIds } from '../../../utils/sceneGraph';
@@ -132,8 +133,18 @@ const resizeLayersForSize = (currentArtboard: Artboard, newWidth: number, newHei
 
     if (cloned.type === 'text') {
       const textLayer = cloned as TextLayer;
-      const scale = Math.min(newWidth / oldWidth, newHeight / oldHeight);
-      textLayer.fontSize *= scale;
+      if (textLayer.autoFit && textLayer.width && textLayer.height) {
+        textLayer.fontSize = computeAutoFitFontSize(textLayer.text || '', textLayer.width, textLayer.height, {
+          fontFamily: textLayer.fontFamily,
+          fontWeight: textLayer.fontWeight,
+          fontStyle: textLayer.fontStyle,
+          lineHeight: textLayer.lineHeight,
+          letterSpacing: textLayer.letterSpacing,
+        });
+      } else {
+        const scale = Math.min(newWidth / oldWidth, newHeight / oldHeight);
+        textLayer.fontSize *= scale;
+      }
     }
     return cloned;
   });
@@ -739,26 +750,54 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
                 delete (sanitizedPartial as Partial<TextLayer>).text;
               }
 
-              // Dynamic text dimension estimation for auto-flow
+              // Dynamic text dimension estimation or Dynamic Auto-Fit Text
               let autoWidth = l.width;
               let autoHeight = l.height;
+              let autoFitFontSize: number | undefined;
               if (l.type === 'text') {
-                const nextText = (sanitizedPartial as Partial<TextLayer>).text ?? (l as TextLayer).text ?? '';
-                const nextFontSize =
-                  (sanitizedPartial as Partial<TextLayer>).fontSize ?? (l as TextLayer).fontSize ?? 16;
-                const nextLineHeight =
-                  (sanitizedPartial as Partial<TextLayer>).lineHeight ?? (l as TextLayer).lineHeight ?? 1.25;
-                const dims = estimateWrappedTextDimensions(
-                  nextText,
-                  nextFontSize,
-                  nextLineHeight,
-                  sanitizedPartial.width ?? l.width
-                );
-                if (sanitizedPartial.width === undefined && !l.width) {
-                  autoWidth = dims.width;
-                }
-                if (sanitizedPartial.height === undefined) {
-                  autoHeight = l.groupId ? dims.height : Math.max(l.height || 0, dims.height);
+                const textPatch = sanitizedPartial as Partial<TextLayer>;
+                const baseText = l as TextLayer;
+                const nextText = textPatch.text ?? baseText.text ?? '';
+                const nextAutoFit = textPatch.autoFit ?? baseText.autoFit ?? false;
+                const nextFontSize = textPatch.fontSize ?? baseText.fontSize ?? 16;
+                const nextLineHeight = textPatch.lineHeight ?? baseText.lineHeight ?? 1.25;
+                if (nextAutoFit) {
+                  const boxWidth = sanitizedPartial.width ?? l.width ?? 240;
+                  const boxHeight = sanitizedPartial.height ?? l.height ?? 80;
+                  autoWidth = boxWidth;
+                  autoHeight = boxHeight;
+                  const geometryOrCopyChanged =
+                    textPatch.width !== undefined ||
+                    textPatch.height !== undefined ||
+                    textPatch.text !== undefined ||
+                    textPatch.fontFamily !== undefined ||
+                    textPatch.fontWeight !== undefined ||
+                    textPatch.fontStyle !== undefined ||
+                    textPatch.lineHeight !== undefined ||
+                    textPatch.letterSpacing !== undefined ||
+                    textPatch.autoFit === true;
+                  if (geometryOrCopyChanged && textPatch.fontSize === undefined) {
+                    autoFitFontSize = computeAutoFitFontSize(nextText, boxWidth, boxHeight, {
+                      fontFamily: textPatch.fontFamily ?? baseText.fontFamily,
+                      fontWeight: textPatch.fontWeight ?? baseText.fontWeight,
+                      fontStyle: textPatch.fontStyle ?? baseText.fontStyle,
+                      lineHeight: nextLineHeight,
+                      letterSpacing: textPatch.letterSpacing ?? baseText.letterSpacing,
+                    });
+                  }
+                } else {
+                  const dims = estimateWrappedTextDimensions(
+                    nextText,
+                    nextFontSize,
+                    nextLineHeight,
+                    sanitizedPartial.width ?? l.width
+                  );
+                  if (sanitizedPartial.width === undefined && !l.width) {
+                    autoWidth = dims.width;
+                  }
+                  if (sanitizedPartial.height === undefined) {
+                    autoHeight = l.groupId ? dims.height : Math.max(l.height || 0, dims.height);
+                  }
                 }
               }
 
@@ -766,6 +805,7 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
               return {
                 ...l,
                 ...sanitizedPartial,
+                ...(autoFitFontSize !== undefined ? { fontSize: autoFitFontSize } : {}),
                 width: sanitizedPartial.width !== undefined ? sanitizedPartial.width : autoWidth,
                 height: sanitizedPartial.height !== undefined ? sanitizedPartial.height : autoHeight,
                 overrides,
