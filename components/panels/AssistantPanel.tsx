@@ -134,7 +134,7 @@ const Studio3DCutoutStrip: React.FC<{
     >
       <div className="flex items-center justify-between gap-2 text-[10px]">
         <span className="font-semibold uppercase tracking-wider text-zinc-300">
-          Matched NB3 3D Cutouts ({assets.length})
+          Studio 3D Cutouts ({assets.length})
         </span>
         <span className="text-zinc-500">
           {selectedImageLayerId ? 'Click to swap selected · + to add' : 'Click to drop on canvas'}

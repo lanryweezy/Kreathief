@@ -66,9 +66,9 @@ export async function fetchCloudStudioPacks(forceRefresh = false): Promise<Premi
       .map((p) => ({
         id: p.id,
         title: p.title,
-        subtitle: `${p.items.length} cloud-hosted Nano Banana 3 transparent 3D cutouts`,
+        subtitle: `${p.items.length} cloud-hosted Studio AI 3D transparent cutouts`,
         accentColor: p.accentColor || '#7c3aed',
-        badge: p.badge || 'NB3 CLOUD',
+        badge: p.badge || 'STUDIO 3D',
         items: p.items.map((item) => ({
           id: item.id,
           name: item.name,

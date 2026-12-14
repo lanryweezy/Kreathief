@@ -121,7 +121,7 @@ const ALL_CHRISTMAS_COLLECTION = [...NB3_CHRISTMAS_3D_ASSETS, ...CHRISTMAS_ASSET
 
 const PACK_CATEGORY_TABS: Array<{ id: 'all' | PackCategory; label: string }> = [
   { id: 'all', label: 'All Packs' },
-  { id: 'nb3-3d', label: 'NB3 3D' },
+  { id: 'nb3-3d', label: 'Studio 3D' },
   { id: 'seasonal', label: 'Christmas & NYE 2027' },
   { id: 'commerce-lifestyle', label: 'Streetwear, Music & Shop' },
   { id: 'finance-crypto', label: 'Crypto, Fintech & Prop' },
@@ -1075,7 +1075,7 @@ export const ElementsPanel = () => {
                   <span className="text-[10px] text-gray-500 font-mono">{ALL_CHRISTMAS_COLLECTION.length} assets</span>
                 </div>
                 <p className="text-[10px] text-gray-400">
-                  NB3 Luxury 3D cutouts plus festive trees, ornaments, gifts, snowflakes, bells &amp; promo badges —
+                  Studio AI 3D cutouts plus festive trees, ornaments, gifts, snowflakes, bells &amp; promo badges —
                   click any asset to add to canvas.
                 </p>
                 <div className="grid grid-cols-4 gap-2">

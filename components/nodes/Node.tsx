@@ -420,17 +420,17 @@ export function Node({
                 {node.type === 'ai-gemini' && (
                   <div>
                     <label className="text-[9px] text-white/40 uppercase font-black tracking-wider block mb-1">
-                      Gemini Model
+                      AI Image Engine
                     </label>
                     <select
-                      aria-label="Gemini model"
+                      aria-label="AI Image Engine"
                       value={node.settings.model || 'nano-banana-3'}
                       onChange={(e) => onSettingsChange?.('model', e.target.value)}
                       className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-1.5 py-1 text-[9px] text-white/80 focus:outline-none focus:border-brand-500"
                     >
-                      <option value="nano-banana-3">Nano Banana 3 (New)</option>
-                      <option value="nano-banana-2">Nano Banana v2</option>
-                      <option value="gemini-pro-vision">Gemini Pro Vision</option>
+                      <option value="nano-banana-3">Studio AI Pro (Latest)</option>
+                      <option value="nano-banana-2">Studio AI Fast</option>
+                      <option value="gemini-pro-vision">Studio Vision Pro</option>
                     </select>
                   </div>
                 )}

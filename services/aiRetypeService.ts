@@ -300,7 +300,7 @@ export async function eraseRasterTextWithNB3(imageSrc: string): Promise<string> 
     'Remove ALL overlaid text, headlines, dates, captions, and typography from this design cleanly. Seamlessly inpaint the background texture, gradients, lighting, and artwork behind the removed letters while keeping every photo, subject, illustration, and graphic element 100% untouched.';
   const cleanedRaw = await aiModelsService.editImageWithNB3(imageSrc, prompt);
   if (!cleanedRaw) {
-    throw new Error('Nano Banana 3 text removal returned no image.');
+    throw new Error('AI text removal returned no image.');
   }
   return persistTemporaryMediaUrl(cleanedRaw, { folder: 'nb3-retype-clean' }).catch(() => cleanedRaw);
 }

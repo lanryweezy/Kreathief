@@ -201,7 +201,7 @@ export async function harmonizeLayerWithScene(
   const sources = backdropRef ? [layer.src, backdropRef] : layer.src;
   const harmonizedRaw = await aiModelsService.editImageWithNB3(sources, prompt);
   if (!harmonizedRaw) {
-    throw new Error('Nano Banana 3 Harmonize returned no image.');
+    throw new Error('AI Harmonize returned no image.');
   }
 
   // Re-isolate alpha cleanly if the input was a transparent PNG/WebP cutout over a backdrop reference

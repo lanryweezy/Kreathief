@@ -151,7 +151,7 @@ export const ImageTools = React.memo(
       }
       setShowNb3EditMenu(false);
       setIsNb3Editing(true);
-      addToast('Editing image with Nano Banana 3...', 'info');
+      addToast('Editing image with AI...', 'info');
       try {
         const [{ aiModelsService }, { persistTemporaryMediaUrl }] = await Promise.all([
           import('../../services/aiModelsService'),
@@ -160,7 +160,7 @@ export const ImageTools = React.memo(
         const sources = nb3RefImage ? [layer.src, nb3RefImage] : layer.src;
         const editedUrl = await aiModelsService.editImageWithNB3(sources, instruction);
         if (!editedUrl) {
-          throw new Error('Nano Banana 3 edit returned no image');
+          throw new Error('AI image edit returned no image');
         }
         const persisted = await persistTemporaryMediaUrl(editedUrl, {
           folder: 'nb3-edits',
@@ -168,9 +168,9 @@ export const ImageTools = React.memo(
         useStore.getState().saveToHistory?.();
         handleUpdateLayer({ src: persisted });
         setNb3EditPrompt('');
-        addToast('Applied Nano Banana 3 edit.', 'success');
+        addToast('Applied AI edit.', 'success');
       } catch (err: any) {
-        addToast(err?.message || 'Nano Banana 3 edit failed.', 'error');
+        addToast(err?.message || 'AI image edit failed.', 'error');
       } finally {
         setIsNb3Editing(false);
       }
@@ -181,7 +181,7 @@ export const ImageTools = React.memo(
         return;
       }
       setIsHarmonizing(true);
-      addToast('Harmonizing subject lighting & shadows to scene (NB3)...', 'info');
+      addToast('Harmonizing subject lighting and shadows to scene...', 'info');
       try {
         const state = useStore.getState();
         const activeBoard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0] || null;
@@ -247,7 +247,7 @@ export const ImageTools = React.memo(
       }
       setShowRelightMenu(false);
       setIsRelighting(true);
-      addToast('Applying physical AI Relight with Nano Banana 3...', 'info');
+      addToast('Applying AI studio relighting...', 'info');
       try {
         const relitUrl = await relightImageWithNB3(layer.src, {
           enabled: true,
@@ -259,7 +259,7 @@ export const ImageTools = React.memo(
         });
         useStore.getState().saveToHistory?.();
         handleUpdateLayer({ src: relitUrl, relight: undefined });
-        addToast('Applied Nano Banana 3 physical relighting.', 'success');
+        addToast('Applied AI studio relighting.', 'success');
       } catch (err: any) {
         addToast(err?.message || 'AI Relight failed.', 'error');
       } finally {
@@ -274,7 +274,7 @@ export const ImageTools = React.memo(
       setShowRotateMenu(false);
       setIsRotatingObject(true);
       const preset = ROTATE_OBJECT_PRESETS.find((p) => p.id === angleId);
-      addToast(`Turning subject to ${preset?.label || angleId} via Nano Banana 3...`, 'info');
+      addToast(`Turning subject to ${preset?.label || angleId}...`, 'info');
       try {
         const rotatedUrl = await rotateObjectWithNB3(layer.src, angleId, {
           preserveTransparency: rotateKeepAlpha,
@@ -410,7 +410,7 @@ export const ImageTools = React.memo(
         });
         const projected = projectIRToArtboard(bundle.ir);
         if (projected.layers.length === 0) {
-          addToast?.('Nano Banana 3 returned an SVG with no editable layers.', 'error');
+          addToast?.('AI layer decomposition returned no editable vector layers.', 'error');
           return;
         }
         // Compiled coordinates are local to the source image; shift them onto the artboard.
@@ -608,7 +608,7 @@ export const ImageTools = React.memo(
               onClick={() => setShowExplodeMenu(!showExplodeMenu)}
               disabled={isDecomposing}
               aria-expanded={showExplodeMenu}
-              title="Hybrid Layer Exploder: Qwen-Image-Layered RGBA objects + live editable TextLayers with auto-trimmed bounds"
+              title="AI Layer Exploder: split flat images into movable transparent cutouts, vectors, and live editable text layers"
               className={`${pillBase} ${showExplodeMenu ? pillActive : pillIdle} disabled:opacity-50`}
             >
               {isDecomposing ? (
@@ -655,13 +655,13 @@ export const ImageTools = React.memo(
               </div>
 
               <div className="flex items-center justify-between gap-1.5 text-[10px]">
-                <span className="text-zinc-400">Splitter Engine</span>
+                <span className="text-zinc-400">Split Mode</span>
                 <div className="flex items-center gap-1">
                   {(
                     [
-                      { id: 'qwen', label: 'Qwen' },
-                      { id: 'nano-banana-3', label: 'NB3 RGBA' },
-                      { id: 'nb3-svg', label: 'NB3 SVG' },
+                      { id: 'qwen', label: 'Photo' },
+                      { id: 'nano-banana-3', label: 'Studio Cutout' },
+                      { id: 'nb3-svg', label: 'Vectors' },
                     ] as const
                   ).map((eng) => (
                     <button
@@ -728,8 +728,12 @@ export const ImageTools = React.memo(
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-zinc-100">
-                      RGBA Objects Only (
-                      {explodeProvider === 'nano-banana-3' ? 'NB3' : explodeProvider === 'nb3-svg' ? 'NB3 SVG' : 'Qwen'}{' '}
+                      Split Visual Layers (
+                      {explodeProvider === 'nano-banana-3'
+                        ? 'Studio'
+                        : explodeProvider === 'nb3-svg'
+                          ? 'Vector'
+                          : 'Photo'}{' '}
                       {explodeLayerCount}L)
                     </span>
                     <span
@@ -760,10 +764,10 @@ export const ImageTools = React.memo(
                   ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
                   : 'bg-white/[0.06] hover:bg-white/12 text-zinc-100 border-white/15'
               } disabled:opacity-50`}
-              title="Prompt-driven hex-exact editing, relighting & scene swap with Nano Banana 3"
+              title="Prompt-driven AI color, lighting, and scene editing"
             >
               <Icons.Sparkles className="w-3.5 h-3.5" />
-              <span>{isNb3Editing ? 'NB3...' : 'NB3 Edit'}</span>
+              <span>{isNb3Editing ? 'Editing...' : 'AI Edit'}</span>
             </button>
             <Dropdown
               isOpen={showNb3EditMenu}
@@ -772,7 +776,7 @@ export const ImageTools = React.memo(
               className="w-80 p-3 bg-[#101013] border border-white/15 rounded-xl shadow-2xl space-y-2.5"
             >
               <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-300">
-                <span>Nano Banana 3 Studio Edit</span>
+                <span>AI Studio Edit</span>
                 <span className="font-mono text-zinc-500">Multi-Ref &amp; Hex</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -825,7 +829,7 @@ export const ImageTools = React.memo(
                     type="color"
                     value={nb3HexColor}
                     onChange={(e) => setNb3HexColor(e.target.value.toUpperCase())}
-                    aria-label="Pick exact hex color for Nano Banana 3"
+                    aria-label="Pick exact hex color for AI edit"
                     className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
                   />
                   <button
@@ -873,7 +877,7 @@ export const ImageTools = React.memo(
                       type="button"
                       onClick={() => nb3RefInputRef.current?.click()}
                       className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-medium text-zinc-300 hover:text-white transition-colors"
-                      title="Attach a 2nd image for Nano Banana 3 multi-image lighting, material, or style transfer"
+                      title="Attach a 2nd image for AI lighting, material, or style transfer"
                     >
                       + Style Ref
                     </button>
@@ -916,7 +920,7 @@ export const ImageTools = React.memo(
             onClick={() => void handleHarmonizeWithScene()}
             disabled={isHarmonizing}
             className="px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-white/15 bg-white/[0.06] hover:bg-white/12 text-zinc-100 transition-all flex items-center gap-1.5 disabled:opacity-50"
-            title="Generative Harmonize: Match lighting, rim highlights, shadows & color grade to the background scene (NB3)"
+            title="Generative Harmonize: Match lighting, rim highlights, shadows, and color grade to the background scene"
           >
             <Icons.Wand className="w-3.5 h-3.5" />
             <span>{isHarmonizing ? 'Matching...' : 'Harmonize'}</span>
@@ -939,7 +943,7 @@ export const ImageTools = React.memo(
                   ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
                   : 'bg-white/[0.06] hover:bg-white/12 text-zinc-100 border-white/15'
               } disabled:opacity-50`}
-              title="AI Relight: Drag light direction, choose color tint & intensity, and apply physical NB3 relighting"
+              title="AI Relight: Drag light direction, choose color tint and intensity, and apply realistic studio relighting"
             >
               <Icons.Sun className="w-3.5 h-3.5" />
               <span>{isRelighting ? 'Relighting...' : 'Relight'}</span>
@@ -1063,7 +1067,7 @@ export const ImageTools = React.memo(
                 disabled={isRelighting}
                 className="w-full py-2 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[11px] font-bold transition-colors disabled:opacity-40"
               >
-                {isRelighting ? 'Relighting with NB3...' : 'Apply Physical NB3 Relight'}
+                {isRelighting ? 'Relighting...' : 'Apply AI Relight'}
               </button>
             </Dropdown>
           </div>
@@ -1085,7 +1089,7 @@ export const ImageTools = React.memo(
                   ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
                   : 'bg-white/[0.06] hover:bg-white/12 text-zinc-100 border-white/15'
               } disabled:opacity-50`}
-              title="AI Rotate Object: Turn product or subject to a new 3D angle via Nano Banana 3"
+              title="AI 3D Turn: Rotate product or subject to a new 3D camera angle"
             >
               <Icons.RotateCw className="w-3.5 h-3.5" />
               <span>{isRotatingObject ? 'Turning...' : '3D Turn'}</span>
@@ -1097,7 +1101,7 @@ export const ImageTools = React.memo(
               className="w-64 p-3 bg-[#101013] border border-white/15 rounded-xl shadow-2xl space-y-2.5"
             >
               <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-300">
-                <span>AI Rotate Object (NB3)</span>
+                <span>AI 3D Turn</span>
                 <span className="font-mono text-zinc-500">True 3D</span>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -1152,6 +1156,50 @@ export const ImageTools = React.memo(
                   Image AI Actions
                 </span>
                 <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMagicMenu(false);
+                      setShowNb3EditMenu(true);
+                    }}
+                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
+                  >
+                    <span className="text-[11px] font-bold text-white block">AI Edit</span>
+                    <span className="text-[9px] text-zinc-400">Prompt &amp; hex recolor</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMagicMenu(false);
+                      void handleHarmonizeWithScene();
+                    }}
+                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
+                  >
+                    <span className="text-[11px] font-bold text-white block">Harmonize</span>
+                    <span className="text-[9px] text-zinc-400">Match scene light</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMagicMenu(false);
+                      setShowRelightMenu(true);
+                    }}
+                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
+                  >
+                    <span className="text-[11px] font-bold text-white block">AI Relight</span>
+                    <span className="text-[9px] text-zinc-400">2D light direction</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMagicMenu(false);
+                      setShowRotateMenu(true);
+                    }}
+                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
+                  >
+                    <span className="text-[11px] font-bold text-white block">3D Turn</span>
+                    <span className="text-[9px] text-zinc-400">Rotate camera angle</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -1278,14 +1326,14 @@ export const ImageTools = React.memo(
                   type="text"
                   value={lassoFillPrompt}
                   onChange={(e) => setLassoFillPrompt(e.target.value)}
-                  placeholder="NB3 Fill selection..."
+                  placeholder="AI Fill selection..."
                   className="w-36 bg-[#0A0A0C] border border-white/15 focus:border-white/35 rounded-md px-2 py-1 text-[10px] text-white placeholder-zinc-500 focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={isProcessing || !lassoFillPrompt.trim()}
                   className="px-2 py-1 rounded-md bg-[#FAFAFA] hover:bg-white disabled:opacity-35 text-[#0A0A0C] text-[10px] font-bold uppercase tracking-wider transition-colors"
-                  title="Non-destructive Nano Banana 3 Generative Fill inside selection"
+                  title="Non-destructive AI Generative Fill inside selection"
                 >
                   Fill
                 </button>

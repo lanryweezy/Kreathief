@@ -140,7 +140,7 @@ export const SeamlessPatternControl: React.FC<SeamlessPatternControlProps> = ({
           <div className="flex items-center justify-between">
             <div>
               <div className="text-[11px] font-bold text-white tracking-tight">Text to Seamless Pattern</div>
-              <div className="text-[9px] text-gray-400">Generate tileable NB3 fills &amp; save to Swatch Library</div>
+              <div className="text-[9px] text-gray-400">Generate tileable AI fills &amp; save to Swatch Library</div>
             </div>
             {currentPattern?.enabled && targetShape && onUpdateShape && (
               <button

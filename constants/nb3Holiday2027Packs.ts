@@ -17,16 +17,16 @@ function buildHolidayItems(
 
 /**
  * 188 studio-grade transparent WebP Christmas & New Year 2027 3D cutouts generated with
- * Google Nano Banana 3 + Bria RMBG 2.0 lossless-alpha cutouts across 8 holiday packs.
+ * Google AI 3D + Bria RMBG 2.0 lossless-alpha cutouts across 8 holiday packs.
  * Combined with the 12 core NB3 Christmas Luxury 3D cutouts = 200 NB3 Holiday & New Year assets.
  */
 export const NB3_HOLIDAY_2027_PACKS: PremiumGraphicPack[] = [
   {
     id: 'nb3-xmas-ornaments-2027',
-    title: 'NB3 Christmas Ornaments & Decor',
-    subtitle: '24 Nano Banana 3 glass baubles, crystal snowflakes, velvet bows, bells & pine accents',
+    title: 'Christmas Ornaments & Decor',
+    subtitle: '24 AI 3D glass baubles, crystal snowflakes, velvet bows, bells & pine accents',
     accentColor: '#dc2626',
-    badge: 'NB3 XMAS',
+    badge: '3D XMAS',
     items: buildHolidayItems(
       [
         ['nb3-hol-emerald-bauble', 'Emerald Filigree Glass Bauble', 'bauble ornament emerald glass gold'],
@@ -59,10 +59,10 @@ export const NB3_HOLIDAY_2027_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-xmas-gifts-wrapping-2027',
-    title: 'NB3 Luxury Holiday Gifts & Boxes',
-    subtitle: '24 Nano Banana 3 velvet gift towers, wax-sealed parcels, hampers & gold foil bags',
+    title: 'Luxury Holiday Gifts & Boxes',
+    subtitle: '24 AI 3D velvet gift towers, wax-sealed parcels, hampers & gold foil bags',
     accentColor: '#16a34a',
-    badge: 'NB3 GIFTS',
+    badge: '3D GIFTS',
     items: buildHolidayItems(
       [
         ['nb3-hol-gift-tower', 'Stacked Velvet & Ivory Gift Tower', 'gift stack tower boxes bow'],
@@ -95,10 +95,10 @@ export const NB3_HOLIDAY_2027_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-winter-wonderland-2027',
-    title: 'NB3 Winter Wonderland & Cabin',
-    subtitle: '24 Nano Banana 3 snow chalets, crystal reindeer, cozy knits, sleds & winter wildlife',
+    title: 'Winter Wonderland & Cabin',
+    subtitle: '24 AI 3D snow chalets, crystal reindeer, cozy knits, sleds & winter wildlife',
     accentColor: '#38bdf8',
-    badge: 'NB3 WINTER',
+    badge: '3D WINTER',
     items: buildHolidayItems(
       [
         ['nb3-hol-alpine-chalet', 'Snow-Covered Nordic Timber Chalet', 'chalet cabin snow winter cozy'],
@@ -131,10 +131,10 @@ export const NB3_HOLIDAY_2027_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-festive-bakery-feast-2027',
-    title: 'NB3 Festive Bakery & Holiday Feast',
-    subtitle: '24 Nano Banana 3 hot cocoa, mulled wine, yule logs, panettone, cookies & holiday feasts',
+    title: 'Festive Bakery & Holiday Feast',
+    subtitle: '24 AI 3D hot cocoa, mulled wine, yule logs, panettone, cookies & holiday feasts',
     accentColor: '#ea580c',
-    badge: 'NB3 FEAST',
+    badge: '3D FEAST',
     items: buildHolidayItems(
       [
         ['nb3-hol-hot-cocoa', 'Marshmallow Candy-Cane Hot Cocoa', 'cocoa chocolate mug marshmallow'],
@@ -167,10 +167,10 @@ export const NB3_HOLIDAY_2027_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-north-pole-magic-2027',
-    title: 'NB3 Santa, Sleigh & North Pole',
-    subtitle: '24 Nano Banana 3 gilded sleighs, nutcrackers, ceramic snowmen, toy trains & workshop props',
+    title: 'Santa, Sleigh & North Pole',
+    subtitle: '24 AI 3D gilded sleighs, nutcrackers, ceramic snowmen, toy trains & workshop props',
     accentColor: '#e11d48',
-    badge: 'NB3 SANTA',
+    badge: '3D SANTA',
     items: buildHolidayItems(
       [
         ['nb3-hol-gold-sleigh', 'Crimson & 24K Gold Santa Sleigh', 'sleigh santa gold crimson'],
@@ -203,10 +203,10 @@ export const NB3_HOLIDAY_2027_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-newyear-2027-gala',
-    title: 'NB3 New Year 2027 Gala & Champagne',
-    subtitle: '24 Nano Banana 3 champagne ice buckets, coupe towers, masquerade masks & black-tie props',
+    title: 'New Year 2027 Gala & Champagne',
+    subtitle: '24 AI 3D champagne ice buckets, coupe towers, masquerade masks & black-tie props',
     accentColor: '#eab308',
-    badge: 'NB3 2027',
+    badge: '3D 2027',
     items: buildHolidayItems(
       [
         ['nb3-ny-ice-bucket', '24K Gold Champagne Ice Bucket', 'champagne ice bucket luxury bottle'],
@@ -239,10 +239,10 @@ export const NB3_HOLIDAY_2027_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-newyear-2027-party-neon',
-    title: 'NB3 New Year 2027 Party & Fireworks',
-    subtitle: '24 Nano Banana 3 foil balloon bouquets, chrome fireworks, disco stars & midnight neon',
+    title: 'New Year 2027 Party & Fireworks',
+    subtitle: '24 AI 3D foil balloon bouquets, chrome fireworks, disco stars & midnight neon',
     accentColor: '#a855f7',
-    badge: 'NB3 NYE',
+    badge: '3D NYE',
     items: buildHolidayItems(
       [
         ['nb3-ny-balloon-bouquet', 'Gold & Obsidian Foil Balloons', 'balloons foil mylar bouquet'],
@@ -275,10 +275,10 @@ export const NB3_HOLIDAY_2027_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-holiday-promo-sale-2027',
-    title: 'NB3 Holiday Promo & Flash Sale',
-    subtitle: '20 Nano Banana 3 festive shopping bags, gift cards, sale hang tags, seals & delivery vans',
+    title: 'Holiday Promo & Flash Sale',
+    subtitle: '20 AI 3D festive shopping bags, gift cards, sale hang tags, seals & delivery vans',
     accentColor: '#10b981',
-    badge: 'NB3 SALE',
+    badge: '3D SALE',
     items: buildHolidayItems(
       [
         ['nb3-hol-promo-bag', 'Emerald & Gold Ribbon Shop Bag', 'shopping bag retail promo'],

@@ -671,7 +671,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
             : targetAspectRatio && targetAspectRatio !== 'auto'
               ? targetAspectRatio
               : 'wider canvas';
-        get().addToast?.(`Expanded image to ${label} with Nano Banana 3.`, 'success');
+        get().addToast?.(`Expanded image to ${label} with AI.`, 'success');
       } else {
         updateLayer(id, { isProcessing: false });
       }
@@ -856,7 +856,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
         }
         saveToHistory();
         updateLayer(id, { src: newSrc, isProcessing: false });
-        get().addToast?.('Studio enhancement applied with Nano Banana 3.', 'success');
+        get().addToast?.('AI studio enhancement applied.', 'success');
       } else {
         updateLayer(id, { isProcessing: false });
       }
@@ -944,7 +944,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
         }
         saveToHistory();
         updateLayer(id, { src: newSrc, isProcessing: false });
-        get().addToast?.('Upsampled to 4K with Nano Banana 3.', 'success');
+        get().addToast?.('Upsampled to 4K resolution.', 'success');
       } else {
         updateLayer(id, { isProcessing: false });
       }
@@ -986,7 +986,7 @@ export const createAISlice: StateCreator<StoreState, [], [], AISlice> = (set, ge
       }
       saveToHistory();
       updateLayer(id, { src: persistedRetouch });
-      get().addToast?.('Studio retouch applied with Nano Banana 3.', 'success');
+      get().addToast?.('AI studio retouch applied.', 'success');
     } catch (error) {
       log.error('[AISlice] onRetouch failed', error);
       get().addToast?.('Retouch failed. Please try again.', 'error');

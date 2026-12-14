@@ -9,10 +9,10 @@ import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holida
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
-  title: 'NB3 Christmas Luxury 3D',
-  subtitle: 'Nano Banana 3 crystal baubles, velvet gifts, snow globes & festive 3D props',
+  title: 'Christmas Luxury 3D',
+  subtitle: 'AI 3D crystal baubles, velvet gifts, snow globes & festive 3D props',
   accentColor: '#ef4444',
-  badge: 'NB3 XMAS',
+  badge: '3D XMAS',
   items: [
     {
       id: 'nb3-xmas-velvet-gift',
@@ -107,10 +107,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   ...NB3_HOLIDAY_2027_PACKS,
   {
     id: 'nb3-streetwear-archive-2027',
-    title: 'NB3 Streetwear Archive 3D',
-    subtitle: '24 Nano Banana 3 boxy hoodies, balaclavas, Cuban chains, lug boots, cargo rigs & drop props',
+    title: 'Streetwear Archive 3D',
+    subtitle: '24 AI 3D boxy hoodies, balaclavas, Cuban chains, lug boots, cargo rigs & drop props',
     accentColor: '#f97316',
-    badge: 'NB3 STREET',
+    badge: '3D STREET',
     items: [
       {
         id: 'nb3-27-street-gorpcore-pack',
@@ -298,10 +298,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-album-art-3d-2027',
-    title: 'NB3 Album Art & Cover 3D',
-    subtitle: '24 Nano Banana 3 marble busts, ruby vinyls, MPC samplers, chrome roses & surreal cover sculptures',
+    title: 'Album Art & Cover 3D',
+    subtitle: '24 AI 3D marble busts, ruby vinyls, MPC samplers, chrome roses & surreal cover sculptures',
     accentColor: '#c084fc',
-    badge: 'NB3 ALBUM',
+    badge: '3D ALBUM',
     items: [
       {
         id: 'nb3-27-alb-chrome-butterfly',
@@ -489,10 +489,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-y2k-chrome-3d-2027',
-    title: 'NB3 Y2K Chrome & Cyber 3D',
-    subtitle: '24 Nano Banana 3 liquid chrome flip phones, CDs, cyber stars, translucent tech & Y2K charms',
+    title: 'Y2K Chrome & Cyber 3D',
+    subtitle: '24 AI 3D liquid chrome flip phones, CDs, cyber stars, translucent tech & Y2K charms',
     accentColor: '#ec4899',
-    badge: 'NB3 Y2K',
+    badge: '3D Y2K',
     items: [
       {
         id: 'nb3-27-y2k-liquid-heart',
@@ -681,10 +681,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   NB3_CHRISTMAS_3D_PACK,
   {
     id: 'nb3-crypto-web3-2026',
-    title: 'NB3 Crypto & Web3 3D',
-    subtitle: 'Nano Banana 3 gold Bitcoin, crystal Ethereum, trading candles & DeFi 3D props',
+    title: 'Crypto & Web3 3D',
+    subtitle: 'AI 3D gold Bitcoin, crystal Ethereum, trading candles & DeFi 3D props',
     accentColor: '#f59e0b',
-    badge: 'NB3 CRYPTO',
+    badge: '3D CRYPTO',
     items: [
       {
         id: 'nb3-crypto-btc-coin',
@@ -788,10 +788,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-fintech-banking-2026',
-    title: 'NB3 Fintech & Banking 3D',
-    subtitle: 'Nano Banana 3 obsidian metal cards, NFC tap, gold bullion & banking vaults',
+    title: 'Fintech & Banking 3D',
+    subtitle: 'AI 3D obsidian metal cards, NFC tap, gold bullion & banking vaults',
     accentColor: '#10b981',
-    badge: 'NB3 FINTECH',
+    badge: '3D FINTECH',
     items: [
       {
         id: 'nb3-27-fintech-biometric-ring',
@@ -896,9 +896,9 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   {
     id: 'nb3-liquid-glass-2026',
     title: '2026 Liquid Glass 3D',
-    subtitle: 'Nano Banana 3 dichroic glass, liquid chrome & holographic 3D props',
+    subtitle: 'AI 3D dichroic glass, liquid chrome & holographic 3D props',
     accentColor: '#38bdf8',
-    badge: 'NB3 3D',
+    badge: 'STUDIO 3D',
     items: [
       {
         id: 'nb3-27-glass-torus-knot',
@@ -1003,9 +1003,9 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   {
     id: 'nb3-inflated-clay-2026',
     title: '2026 Inflated & Clay 3D',
-    subtitle: 'Nano Banana 3 foil balloons, soft clay charms & glossy pop 3D props',
+    subtitle: 'AI 3D foil balloons, soft clay charms & glossy pop 3D props',
     accentColor: '#f472b6',
-    badge: 'NB3 3D',
+    badge: 'STUDIO 3D',
     items: [
       {
         id: 'nb3-27-clay-smiley-star',
@@ -1110,9 +1110,9 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   {
     id: 'nb3-tactile-collage-2026',
     title: '2026 Human Craft Collage',
-    subtitle: 'Nano Banana 3 torn kraft paper, masking tape, wax seals & zine props',
+    subtitle: 'AI 3D torn kraft paper, masking tape, wax seals & zine props',
     accentColor: '#f59e0b',
-    badge: 'NB3 CRAFT',
+    badge: '3D CRAFT',
     items: [
       {
         id: 'nb3-27-craft-wax-seal',
@@ -1217,9 +1217,9 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   {
     id: 'nb3-bedazzled-editorial-2026',
     title: '2026 Bedazzled & Editorial',
-    subtitle: 'Nano Banana 3 rhinestone jewels, luxury beauty & lifestyle cutouts',
+    subtitle: 'AI 3D rhinestone jewels, luxury beauty & lifestyle cutouts',
     accentColor: '#e879f9',
-    badge: 'NB3 LUX',
+    badge: '3D LUX',
     items: [
       {
         id: 'nb3-27-lux-diamond-crown',
@@ -1323,10 +1323,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-ai-robotics-2027',
-    title: 'NB3 AI, Robotics & Spatial Tech',
-    subtitle: 'Nano Banana 3 neural cores, GPU chips, spatial visors & autonomous agent 3D props',
+    title: 'AI, Robotics & Spatial Tech',
+    subtitle: 'AI 3D neural cores, GPU chips, spatial visors & autonomous agent 3D props',
     accentColor: '#38bdf8',
-    badge: 'NB3 AI',
+    badge: '3D AI',
     items: [
       {
         id: 'nb3-27-ai-smart-glasses',
@@ -1430,10 +1430,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-creator-gaming-2027',
-    title: 'NB3 Creator, Podcast & Gaming',
-    subtitle: 'Nano Banana 3 broadcast mics, play awards, controllers & esports 3D props',
+    title: 'Creator, Podcast & Gaming',
+    subtitle: 'AI 3D broadcast mics, play awards, controllers & esports 3D props',
     accentColor: '#a855f7',
-    badge: 'NB3 CREATOR',
+    badge: '3D CREATOR',
     items: [
       {
         id: 'nb3-27-creator-podcast-mic',
@@ -1537,10 +1537,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-ecommerce-drops-2027',
-    title: 'NB3 E-Commerce & Flash Drops',
-    subtitle: 'Nano Banana 3 luxury bags, unboxing mailers, 5-star ratings & retail 3D props',
+    title: 'E-Commerce & Flash Drops',
+    subtitle: 'AI 3D luxury bags, unboxing mailers, 5-star ratings & retail 3D props',
     accentColor: '#fb7185',
-    badge: 'NB3 SHOP',
+    badge: '3D SHOP',
     items: [
       {
         id: 'nb3-27-shop-unboxing-mailer',
@@ -1644,10 +1644,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-food-cafe-2027',
-    title: 'NB3 Food, Cafe & QSR',
-    subtitle: 'Nano Banana 3 gourmet burgers, iced lattes, croissants, ramen & craft drinks',
+    title: 'Food, Cafe & QSR',
+    subtitle: 'AI 3D gourmet burgers, iced lattes, croissants, ramen & craft drinks',
     accentColor: '#f97316',
-    badge: 'NB3 FOOD',
+    badge: '3D FOOD',
     items: [
       {
         id: 'nb3-27-food-iced-matcha',
@@ -1751,10 +1751,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-beauty-wellness-2027',
-    title: 'NB3 Skincare, Beauty & Wellness',
-    subtitle: 'Nano Banana 3 serum droppers, rose quartz gua sha, pilates & clean beauty cutouts',
+    title: 'Skincare, Beauty & Wellness',
+    subtitle: 'AI 3D serum droppers, rose quartz gua sha, pilates & clean beauty cutouts',
     accentColor: '#f472b6',
-    badge: 'NB3 BEAUTY',
+    badge: '3D BEAUTY',
     items: [
       {
         id: 'nb3-27-beauty-serum-dropper',
@@ -1858,10 +1858,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-realestate-green-2027',
-    title: 'NB3 Real Estate & Clean Energy',
-    subtitle: 'Nano Banana 3 luxury villas, gold keys, solar panels, EV chargers & interiors',
+    title: 'Real Estate & Clean Energy',
+    subtitle: 'AI 3D luxury villas, gold keys, solar panels, EV chargers & interiors',
     accentColor: '#14b8a6',
-    badge: 'NB3 PROP',
+    badge: '3D PROP',
     items: [
       {
         id: 'nb3-27-prop-solar-tile',
@@ -1965,10 +1965,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-afrobeats-nightlife-2027',
-    title: 'NB3 Afrobeats, Music & Nightlife',
-    subtitle: 'Nano Banana 3 talking drums, DJ decks, VIP ropes, champagne & festival props',
+    title: 'Afrobeats, Music & Nightlife',
+    subtitle: 'AI 3D talking drums, DJ decks, VIP ropes, champagne & festival props',
     accentColor: '#eab308',
-    badge: 'NB3 MUSIC',
+    badge: '3D MUSIC',
     items: [
       {
         id: 'nb3-27-music-talking-drum',
@@ -2072,10 +2072,10 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-streetwear-sports-2027',
-    title: 'NB3 2027 Streetwear & Sports',
-    subtitle: 'Nano Banana 3 chrome puffers, carbon runners, gold basketballs & New Year sparks',
+    title: '2027 Streetwear & Sports',
+    subtitle: 'AI 3D chrome puffers, carbon runners, gold basketballs & New Year sparks',
     accentColor: '#84cc16',
-    badge: 'NB3 DROP',
+    badge: '3D DROP',
     items: [
       {
         id: 'nb3-27-sports-chrome-sneaker',

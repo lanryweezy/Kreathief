@@ -2636,7 +2636,7 @@ export function ensureStudioToolsRegistered(): void {
   // 28. edit_image_with_nb3 — Flagship Google Nano Banana 3 prompt-driven hex-exact editing & relighting
   registerStudioTool({
     name: 'edit_image_with_nb3',
-    label: 'Editing image with Nano Banana 3',
+    label: 'Editing image with AI',
     description:
       'Edits an existing ImageLayer on the active artboard using Google Nano Banana 3 (hex-exact recoloring, studio relighting, background/scene replacement, material swaps, or object cleanup while preserving product labels and composition).',
     permissionLevel: 'cost_incurring',
@@ -2692,7 +2692,7 @@ export function ensureStudioToolsRegistered(): void {
       if (!editedUrl) {
         return {
           success: false,
-          summary: 'Nano Banana 3 edit returned no image.',
+          summary: 'AI image edit returned no image.',
           didMutate: false,
           touchedLayerIds: [],
           error: 'No image returned',
@@ -2706,7 +2706,7 @@ export function ensureStudioToolsRegistered(): void {
       state.updateLayer(target.id, { src: persisted } as Partial<Layer>);
       return {
         success: true,
-        summary: `Applied Nano Banana 3 edit to "${target.name || target.id}".`,
+        summary: `Applied AI edit to "${target.name || target.id}".`,
         didMutate: true,
         touchedLayerIds: [target.id],
         data: { layerId: target.id, src: persisted },
@@ -2717,7 +2717,7 @@ export function ensureStudioToolsRegistered(): void {
   // 29. decompose_image_with_nb3 — Explode any flat ImageLayer into editable NB3 SVG vector+text layers or RGBA cutouts
   registerStudioTool({
     name: 'decompose_image_with_nb3',
-    label: 'Decomposing image with Nano Banana 3',
+    label: 'Decomposing image into editable layers',
     description:
       'Explodes a flat ImageLayer into live editable native Kreathief layers using Google Nano Banana 3: mode="svg" emits compiled W3C vector paths, nested groups, and editable TextLayers (Universal SVG Compiler 2.0); mode="rgba" splits foreground/midground/background transparent RGBA cutouts.',
     permissionLevel: 'cost_incurring',
@@ -2765,7 +2765,7 @@ export function ensureStudioToolsRegistered(): void {
         if (!svgText) {
           return {
             success: false,
-            summary: 'Nano Banana 3 SVG layering returned empty SVG.',
+            summary: 'AI vector layering returned empty SVG.',
             didMutate: false,
             touchedLayerIds: [],
             error: 'Empty SVG output',
@@ -2787,7 +2787,7 @@ export function ensureStudioToolsRegistered(): void {
         if (newLayers.length === 0) {
           return {
             success: false,
-            summary: 'Compiled NB3 SVG produced 0 editable layers.',
+            summary: 'Compiled vector layers produced 0 editable layers.',
             didMutate: false,
             touchedLayerIds: [],
             error: 'No layers compiled',
@@ -2799,7 +2799,7 @@ export function ensureStudioToolsRegistered(): void {
         state.setLayers?.(nextLayers);
         return {
           success: true,
-          summary: `Decomposed "${target.name || target.id}" with Nano Banana 3 SVG into ${newLayers.length} native editable layer(s).`,
+          summary: `Decomposed "${target.name || target.id}" into ${newLayers.length} native editable vector layer(s).`,
           didMutate: true,
           touchedLayerIds: newLayers.map((l: Layer) => l.id),
           data: { layerCount: newLayers.length, mode: 'svg' },
@@ -2821,7 +2821,7 @@ export function ensureStudioToolsRegistered(): void {
       if (built.length === 0) {
         return {
           success: false,
-          summary: 'Nano Banana 3 RGBA decomposition returned no layers.',
+          summary: 'AI layer decomposition returned no layers.',
           didMutate: false,
           touchedLayerIds: [],
           error: 'No layers returned',
@@ -2833,7 +2833,7 @@ export function ensureStudioToolsRegistered(): void {
       state.setLayers?.(nextLayers);
       return {
         success: true,
-        summary: `Decomposed "${target.name || target.id}" with Nano Banana 3 RGBA into ${built.length} editable layer(s).`,
+        summary: `Decomposed "${target.name || target.id}" into ${built.length} editable layer(s).`,
         didMutate: true,
         touchedLayerIds: built.map((l: Layer) => l.id),
         data: { layerCount: built.length, mode: 'rgba' },
@@ -2844,7 +2844,7 @@ export function ensureStudioToolsRegistered(): void {
   // 30. upsample_image_4k_nb3 — Prepress 2x/4x upsampling via Google Nano Banana 3
   registerStudioTool({
     name: 'upsample_image_4k_nb3',
-    label: 'Upsampling image to 4K (Nano Banana 3)',
+    label: 'Upsampling image to 4K',
     description:
       'Upsamples an ImageLayer to high-resolution prepress quality (2x or 4x) using Google Nano Banana 3 Upsample while preserving fine typography, textures, and packaging labels.',
     permissionLevel: 'cost_incurring',
@@ -2882,7 +2882,7 @@ export function ensureStudioToolsRegistered(): void {
       if (!upsampled) {
         return {
           success: false,
-          summary: 'Nano Banana 3 upsampling returned no image.',
+          summary: 'AI 4K upsampling returned no image.',
           didMutate: false,
           touchedLayerIds: [],
           error: 'Upsample failed',
@@ -2896,7 +2896,7 @@ export function ensureStudioToolsRegistered(): void {
       state.updateLayer(target.id, { src: persisted } as Partial<Layer>);
       return {
         success: true,
-        summary: `Upsampled "${target.name || target.id}" with Nano Banana 3 (${input.scaleFactor === 4 ? '4x' : '2x'}).`,
+        summary: `Upsampled "${target.name || target.id}" (${input.scaleFactor === 4 ? '4x' : '2x'}).`,
         didMutate: true,
         touchedLayerIds: [target.id],
         data: { layerId: target.id, src: persisted },
@@ -3059,7 +3059,7 @@ export function ensureStudioToolsRegistered(): void {
   // 33. search_studio_3d_assets — Zero-cost instant search across 440+ pre-rendered NB3 transparent 3D cutouts + cloud R2/Supabase catalog
   registerStudioTool({
     name: 'search_studio_3d_assets',
-    label: 'Searching Studio NB3 3D cutouts',
+    label: 'Searching Studio 3D cutouts',
     description:
       "Instantly searches Kreathief's library of 440+ pre-rendered Nano Banana 3 transparent WebP 3D cutouts (Christmas, New Year 2027, Streetwear, Album Art, Y2K Chrome, Crypto, Fintech, AI, Creator, Food, Beauty, Real Estate, Afrobeats) plus cloud-hosted studio assets. ALWAYS call this before generate_image_asset when the user asks to add a 3D object, prop, holiday ornament, or cutout — it is instant and costs 0 AI credits.",
     permissionLevel: 'safe',
@@ -3111,7 +3111,7 @@ export function ensureStudioToolsRegistered(): void {
   // 34. add_studio_3d_asset — Place a pre-rendered transparent NB3 3D cutout onto the active artboard
   registerStudioTool({
     name: 'add_studio_3d_asset',
-    label: 'Placing Studio NB3 3D cutout',
+    label: 'Placing Studio 3D cutout',
     description:
       'Places a transparent Nano Banana 3 studio 3D cutout (returned by search_studio_3d_assets) directly onto the active artboard as an editable transparent image layer with zero generation delay and zero credit cost.',
     permissionLevel: 'safe',
@@ -3199,7 +3199,7 @@ export function ensureStudioToolsRegistered(): void {
   // 35. harmonize_layer_with_scene — 1-click NB3 Generative Harmonize matching lighting, shadows, and color grade to the background scene
   registerStudioTool({
     name: 'harmonize_layer_with_scene',
-    label: 'Harmonizing subject with scene (NB3)',
+    label: 'Harmonizing subject with scene',
     description:
       "Matches a foreground image/cutout layer's ambient lighting, rim highlights, shadows, and color grading seamlessly to the background layers behind it using Nano Banana 3 while keeping identity and packaging labels locked.",
     permissionLevel: 'cost_incurring',
@@ -3248,7 +3248,7 @@ export function ensureStudioToolsRegistered(): void {
   // 36. relight_image_with_nb3 — Physical AI Relight with custom light direction, hex color tint, and intensity
   registerStudioTool({
     name: 'relight_image_with_nb3',
-    label: 'Relighting image with Nano Banana 3',
+    label: 'Relighting image with AI',
     description:
       'Physically relights an image layer with a directional key/rim light at normalized position (x: 0..1, y: 0..1), custom hex color tint, and intensity (10-100) via Nano Banana 3.',
     permissionLevel: 'cost_incurring',
@@ -3299,7 +3299,7 @@ export function ensureStudioToolsRegistered(): void {
       state.updateLayer(target.id, { src: relitUrl, relight: undefined } as any);
       return {
         success: true,
-        summary: `Applied Nano Banana 3 physical relight (${input.color} at ${input.intensity}%) to "${target.name}".`,
+        summary: `Applied AI studio relight (${input.color} at ${input.intensity}%) to "${target.name}".`,
         didMutate: true,
         touchedLayerIds: [target.id],
         data: { layerId: target.id, src: relitUrl },
@@ -3310,7 +3310,7 @@ export function ensureStudioToolsRegistered(): void {
   // 37. rotate_object_with_nb3 — True 3D camera/object angle turn via Nano Banana 3
   registerStudioTool({
     name: 'rotate_object_with_nb3',
-    label: 'Rotating object angle in 3D (NB3)',
+    label: 'Rotating object angle in 3D',
     description:
       'Turns a subject or product image into a new 3D angle (left-3-4, right-3-4, side-left, side-right, top-down, low-hero, floating-tilt) via Nano Banana 3 while preserving logos, labels, and optional transparent background.',
     permissionLevel: 'cost_incurring',
@@ -3357,7 +3357,7 @@ export function ensureStudioToolsRegistered(): void {
       state.updateLayer(target.id, { src: rotatedUrl } as any);
       return {
         success: true,
-        summary: `Rotated "${target.name}" to ${input.angle} 3D angle with Nano Banana 3.`,
+        summary: `Rotated "${target.name}" to ${input.angle} 3D angle.`,
         didMutate: true,
         touchedLayerIds: [target.id],
         data: { layerId: target.id, src: rotatedUrl, angle: input.angle },

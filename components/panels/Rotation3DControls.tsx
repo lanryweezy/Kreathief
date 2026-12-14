@@ -49,7 +49,7 @@ export const Rotation3DControls: React.FC<Rotation3DControlsProps> = ({ layerId,
         return;
       }
       setIsNb3Turning(true);
-      state.addToast?.(`Rotating object to ${angleId} via Nano Banana 3...`, 'info');
+      state.addToast?.(`Rotating object to ${angleId}...`, 'info');
       try {
         const turnedUrl = await rotateObjectWithNB3(target.src, angleId, { preserveTransparency: true });
         state.saveToHistory?.();
@@ -121,7 +121,7 @@ export const Rotation3DControls: React.FC<Rotation3DControlsProps> = ({ layerId,
           </button>
           <div className="p-2.5 bg-surface-dark-3 border border-white/10 rounded-xl space-y-2">
             <div className="flex items-center justify-between text-[10px]">
-              <span className="font-bold uppercase tracking-wider text-zinc-300">AI Turn Angle (NB3)</span>
+              <span className="font-bold uppercase tracking-wider text-zinc-300">AI 3D Turn</span>
               <span className="font-mono text-zinc-500">{isNb3Turning ? 'Turning...' : '1-Click'}</span>
             </div>
             <div className="grid grid-cols-3 gap-1">
