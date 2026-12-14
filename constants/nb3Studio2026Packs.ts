@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 568 studio-grade transparent WebP 2026/2027 design & industry assets across 27 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 128 fresh 2027 wave cutouts).
+ * 580 studio-grade transparent WebP 2026/2027 design & industry assets across 27 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 140 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -2545,10 +2545,95 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   {
     id: 'nb3-beauty-wellness-2027',
     title: 'Skincare, Beauty & Wellness',
-    subtitle: 'AI 3D serum droppers, rose quartz gua sha, pilates & clean beauty cutouts',
+    subtitle:
+      '28 AI 3D lipsticks, crystal perfume flacons, cream swatches, LED masks, palettes, travertine plinths & skincare props',
     accentColor: '#f472b6',
     badge: '3D BEAUTY',
     items: [
+      {
+        id: 'nb3-27-beauty-velvet-lipstick',
+        name: 'Couture Crimson & Gold Lipstick',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-velvet-lipstick.webp',
+        keywords: ['beauty', 'makeup', 'lipstick', 'crimson', 'gold', 'cosmetics', 'luxury', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-beauty-crystal-perfume-flacon',
+        name: 'Faceted Rose-Amber Crystal Flacon',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-crystal-perfume-flacon.webp',
+        keywords: ['beauty', 'perfume', 'fragrance', 'crystal', 'amber', 'bottle', 'luxury', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-beauty-cream-swatch-swirl',
+        name: 'Silk Champagne Skincare Swatch',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-cream-swatch-swirl.webp',
+        keywords: ['beauty', 'skincare', 'cream', 'swatch', 'texture', 'moisturizer', 'glow', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-beauty-golden-serum-drop',
+        name: 'Golden Botanical Serum Pipette',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-golden-serum-drop.webp',
+        keywords: ['beauty', 'skincare', 'serum', 'oil', 'dropper', 'pipette', 'gold', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-beauty-compact-mirror-blush',
+        name: 'Tortoiseshell & Gold Blush Compact',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-compact-mirror-blush.webp',
+        keywords: ['beauty', 'makeup', 'blush', 'compact', 'mirror', 'cosmetics', 'luxury', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-beauty-led-beauty-mask',
+        name: 'Rose-Gold Red-Light LED Mask',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-led-beauty-mask.webp',
+        keywords: ['beauty', 'skincare', 'led', 'mask', 'clinical', 'spa', 'device', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-beauty-kabuki-makeup-brush',
+        name: 'Ebony & Champagne Kabuki Brush',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-kabuki-makeup-brush.webp',
+        keywords: ['beauty', 'makeup', 'brush', 'kabuki', 'powder', 'cosmetics', 'luxury', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-beauty-marble-display-podium',
+        name: 'Fluted Travertine & Brass Plinth',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-marble-display-podium.webp',
+        keywords: ['beauty', 'podium', 'plinth', 'pedestal', 'travertine', 'stage', 'product', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-beauty-eyeshadow-palette',
+        name: '6-Pan Rose & Bronze Eye Palette',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-eyeshadow-palette.webp',
+        keywords: ['beauty', 'makeup', 'eyeshadow', 'palette', 'bronze', 'cosmetics', 'luxury', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-beauty-botanical-hibiscus-dew',
+        name: 'Dewy Crimson Hibiscus Blossom',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-botanical-hibiscus-dew.webp',
+        keywords: ['beauty', 'botanical', 'flower', 'hibiscus', 'organic', 'skincare', 'natural', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-beauty-gold-hydrogel-patches',
+        name: '24K Gold Hydrogel Eye Patches',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-gold-hydrogel-patches.webp',
+        keywords: ['beauty', 'skincare', 'patches', 'hydrogel', 'gold', 'eye', 'spa', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-beauty-satin-hair-claw',
+        name: 'Tortoiseshell & Gold Hair Claw',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-beauty-satin-hair-claw.webp',
+        keywords: ['beauty', 'hair', 'clip', 'claw', 'tortoiseshell', 'accessory', 'lifestyle', '2027', '3d'],
+      },
       {
         id: 'nb3-27-beauty-lip-oil',
         name: 'Rose Gold Ruby Lip Oil Tube',
