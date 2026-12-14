@@ -777,11 +777,14 @@ export const ElementsPanel = () => {
       try {
         if (typeof aiModelsService?.isConfigured === 'function' && aiModelsService.isConfigured()) {
           isolatedSrc = (await aiModelsService.removeBackgroundBria(generatedUrl)) || generatedUrl;
-        } else {
-          isolatedSrc = (await removeBackground(generatedUrl)) || generatedUrl;
         }
-      } catch (bgErr) {
-        log.warn('[ElementsPanel] Background removal fallback to raw generated asset', bgErr);
+      } catch (briaErr) {
+        log.warn('[ElementsPanel] Bria RMBG 2.0 failed, trying local background removal fallback', briaErr);
+        try {
+          isolatedSrc = (await removeBackground(generatedUrl)) || generatedUrl;
+        } catch (localErr) {
+          log.warn('[ElementsPanel] Local background removal fallback also failed, keeping raw asset', localErr);
+        }
       }
 
       const assetName = `AI ${raw.slice(0, 28)}`;

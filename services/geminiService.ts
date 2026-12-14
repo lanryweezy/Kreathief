@@ -844,6 +844,15 @@ export const editImage = async (
 };
 
 export const removeBackground = async (base64Image: string): Promise<string> => {
+  try {
+    const { aiModelsService } = await import('./aiModelsService');
+    const briaResult = await aiModelsService.removeBackgroundBria(base64Image);
+    if (briaResult) {
+      return briaResult;
+    }
+  } catch (err) {
+    log.warn('Bria RMBG 2.0 failed in geminiService.removeBackground, falling back to editImage', err);
+  }
   return await editImage(
     base64Image,
     'Extract the main subject of this image and place it on a transparent background. Isolate the subject perfectly.'

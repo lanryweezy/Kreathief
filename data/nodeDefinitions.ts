@@ -431,23 +431,30 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     inputs: [{ id: 'image', label: 'Image', dataType: 'image' }],
     outputs: [{ id: 'image', label: 'Image', dataType: 'image' }],
     defaults: {},
-    execute: async (inputs, settings) => {
-      try {
-        const response = await authFetch('/api/fal', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            endpoint: 'https://fal.run/fal-ai/birefnet/v2',
-            body: { image_url: inputs.image?.src },
-          }),
-        });
-        const data = await response.json();
-        const url = data.image?.url || data.images?.[0]?.url || inputs.image?.src;
-        return { image: { ...inputs.image, src: url } };
-      } catch (err) {
-        log.warn('[BG Remove] API unavailable, passing through');
+    execute: async (inputs) => {
+      const src = inputs.image?.src;
+      if (!src) {
         return { image: inputs.image };
       }
+      try {
+        const { aiModelsService } = await import('../services/aiModelsService');
+        const url = await aiModelsService.removeBackgroundBria(src);
+        if (url) {
+          return { image: { ...inputs.image, src: url } };
+        }
+      } catch (err) {
+        log.warn('[BG Remove] Cloud Bria RMBG 2.0 unavailable, trying local fallback', err);
+      }
+      try {
+        const { removeBackground } = await import('../utils/imageProcessor');
+        const localUrl = await removeBackground(src);
+        if (localUrl) {
+          return { image: { ...inputs.image, src: localUrl } };
+        }
+      } catch (fallbackErr) {
+        log.warn('[BG Remove] Local fallback unavailable, passing through', fallbackErr);
+      }
+      return { image: inputs.image };
     },
   },
   {

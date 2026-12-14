@@ -316,11 +316,65 @@ export const aiModelsService = {
   },
 
   /**
-   * Multi-tier Background Removal:
+   * Normalize browser-local URLs (blob: or relative /images/...) into base64 data URIs
+   * so Fal.ai Bria RMBG 2.0 never fails with 422 on user uploads or relative assets.
+   */
+  async normalizeImageForCloud(imageUrl: string): Promise<string> {
+    if (!imageUrl || /^https?:\/\//i.test(imageUrl) || /^data:image\//i.test(imageUrl)) {
+      return imageUrl;
+    }
+    if (typeof fetch !== 'function') {
+      return imageUrl;
+    }
+    try {
+      const res = await fetch(imageUrl);
+      if (!res.ok) {
+        return imageUrl;
+      }
+      const blob = await res.blob();
+      // Downscale oversized uploads cleanly so request stays well within /api/fal payload limits
+      if (typeof createImageBitmap === 'function' && typeof document !== 'undefined') {
+        try {
+          const bitmap = await createImageBitmap(blob);
+          const maxDim = 2048;
+          const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+          if (scale < 1 || blob.size > 2_500_000) {
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+              bitmap.close?.();
+              return canvas.toDataURL('image/png');
+            }
+          }
+          bitmap.close?.();
+        } catch {
+          // Fall through to FileReader conversion
+        }
+      }
+      if (typeof FileReader !== 'undefined') {
+        return await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : imageUrl);
+          reader.onerror = () => resolve(imageUrl);
+          reader.readAsDataURL(blob);
+        });
+      }
+    } catch {
+      return imageUrl;
+    }
+    return imageUrl;
+  },
+
+  /**
+   * Multi-tier Background Removal (Default: Bria RMBG 2.0):
    * 1) fal-ai/bria/background/remove (Bria RMBG 2.0)
-   * 2) fal-ai/birefnet/v2 (BiRefNet v2)
+   * 2) fal-ai/birefnet/v2 (BiRefNet v2 fallback)
    */
   async removeBackgroundBria(imageUrl: string): Promise<string | undefined> {
+    const preparedUrl = await this.normalizeImageForCloud(imageUrl);
     const attempts = [
       { endpoint: 'https://fal.run/fal-ai/bria/background/remove', label: 'Bria RMBG 2.0' },
       { endpoint: 'https://fal.run/fal-ai/birefnet/v2', label: 'BiRefNet v2' },
@@ -328,7 +382,7 @@ export const aiModelsService = {
     let lastError: unknown;
     for (const attempt of attempts) {
       try {
-        const data: any = await callFalAPI(attempt.endpoint, { image_url: imageUrl }, `${attempt.label} failed`);
+        const data: any = await callFalAPI(attempt.endpoint, { image_url: preparedUrl }, `${attempt.label} failed`);
         const url = data.image?.url || data.images?.[0]?.url || data.url;
         if (url) {
           return url;
