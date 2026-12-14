@@ -268,6 +268,31 @@ export const TextTools = React.memo(
           >
             Auto-Fit
           </button>
+
+          {/* Vertical Type Toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              const nextMode = layer.writingMode === 'vertical-rl' ? 'horizontal-tb' : 'vertical-rl';
+              const currW = layer.width || 240;
+              const currH = layer.height || 80;
+              const shouldSwapBounds =
+                (nextMode === 'vertical-rl' && currW > currH * 1.2) ||
+                (nextMode === 'horizontal-tb' && currH > currW * 1.2);
+              onUpdateTextLayer(layer.id, {
+                writingMode: nextMode,
+                ...(shouldSwapBounds ? { width: Math.max(60, currH), height: Math.max(60, currW) } : {}),
+              });
+            }}
+            className={`px-2 py-1 rounded text-[10px] font-bold transition-colors whitespace-nowrap ${
+              layer.writingMode === 'vertical-rl'
+                ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                : 'text-gray-300 hover:text-white hover:bg-white/10'
+            }`}
+            title="Vertical Type Mode: switch between horizontal and vertical editorial column text"
+          >
+            {layer.writingMode === 'vertical-rl' ? 'Vertical' : 'Horiz'}
+          </button>
         </div>
 
         <div className="relative">

@@ -22,6 +22,7 @@ import {
   rotateObjectWithNB3,
   type RotateObjectAngleId,
 } from '../../services/nb3StudioFxService';
+import { AiRetypeControl } from './AiRetypeControl';
 
 interface ImageToolsProps {
   layer: ImageLayer;
@@ -1124,6 +1125,8 @@ export const ImageTools = React.memo(
               </label>
             </Dropdown>
           </div>
+
+          <AiRetypeControl layer={layer} onUpdateImageSrc={(newSrc) => handleUpdateLayer({ src: newSrc })} />
 
           <div className="relative">
             <button

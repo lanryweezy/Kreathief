@@ -567,6 +567,7 @@ export function layerToDesignNode(layer: any): DesignNode {
     lineHeight: layer.lineHeight,
     letterSpacing: layer.letterSpacing,
     textTransform: layer.textTransform,
+    writingMode: layer.writingMode,
     textShadow: layer.textShadow,
     textStroke: layer.textStroke,
     textTextureUrl: layer.textTextureUrl,
@@ -576,6 +577,7 @@ export function layerToDesignNode(layer: any): DesignNode {
     flipX: layer.flipX,
     flipY: layer.flipY,
     imageFill: layer.imageFill,
+    patternFill: layer.patternFill,
     backgroundImage: layer.backgroundImage,
     viewBox: layer.viewBox || '0 0 100 100',
     effects,
@@ -988,6 +990,16 @@ function renderNodeToSvg(
       const rVal = typeof radius === 'object' ? Math.max(radius.tl || 0, radius.tr || 0) : radius;
       const rxAttr = rVal > 0 ? ` rx="${rVal}" ry="${rVal}"` : '';
       const shapeImgSrc = (node as any).imageFill?.src || (node as any).backgroundImage;
+      const pat = (node as any).patternFill;
+
+      if (pat && pat.enabled && pat.src) {
+        const tilePx = Math.max(32, Math.round(((pat.scale || 100) / 100) * 200));
+        const rot = Number(pat.rotation || 0);
+        const patOp = Math.max(0, Math.min(1, Number(pat.opacity ?? 1)));
+        const patId = `pat-rect-${node.id}`;
+        const patDef = `<pattern id="${patId}" patternUnits="userSpaceOnUse" width="${tilePx}" height="${tilePx}"${rot ? ` patternTransform="rotate(${rot})"` : ''}><image href="${escapeXml(pat.src)}" width="${tilePx}" height="${tilePx}" preserveAspectRatio="xMidYMid slice" /></pattern>`;
+        return `<defs>${patDef}</defs><g id="${node.id}"${opacity}${transform}${blendMode}${filterAttr}><rect x="${x}" y="${y}" width="${node.width}" height="${node.height}" ${fillAttr}${rxAttr} /><rect x="${x}" y="${y}" width="${node.width}" height="${node.height}" fill="url(#${patId})" fill-opacity="${patOp}"${stroke}${rxAttr} /></g>`;
+      }
 
       if (shapeImgSrc) {
         const ar = (node as any).imageFill?.fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice';
@@ -1003,6 +1015,15 @@ function renderNodeToSvg(
 
     case 'ellipse': {
       const shapeImgSrc = (node as any).imageFill?.src || (node as any).backgroundImage;
+      const pat = (node as any).patternFill;
+      if (pat && pat.enabled && pat.src) {
+        const tilePx = Math.max(32, Math.round(((pat.scale || 100) / 100) * 200));
+        const rot = Number(pat.rotation || 0);
+        const patOp = Math.max(0, Math.min(1, Number(pat.opacity ?? 1)));
+        const patId = `pat-ellipse-${node.id}`;
+        const patDef = `<pattern id="${patId}" patternUnits="userSpaceOnUse" width="${tilePx}" height="${tilePx}"${rot ? ` patternTransform="rotate(${rot})"` : ''}><image href="${escapeXml(pat.src)}" width="${tilePx}" height="${tilePx}" preserveAspectRatio="xMidYMid slice" /></pattern>`;
+        return `<defs>${patDef}</defs><g id="${node.id}"${opacity}${transform}${blendMode}${filterAttr}><ellipse cx="${x + node.width / 2}" cy="${y + node.height / 2}" rx="${node.width / 2}" ry="${node.height / 2}" ${fillAttr} /><ellipse cx="${x + node.width / 2}" cy="${y + node.height / 2}" rx="${node.width / 2}" ry="${node.height / 2}" fill="url(#${patId})" fill-opacity="${patOp}"${stroke} /></g>`;
+      }
       if (shapeImgSrc) {
         const ar = (node as any).imageFill?.fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice';
         const clipDef = `<clipPath id="clip-ellipse-${node.id}"><ellipse cx="${x + node.width / 2}" cy="${y + node.height / 2}" rx="${node.width / 2}" ry="${node.height / 2}" /></clipPath>`;
@@ -1087,6 +1108,14 @@ function renderNodeToSvg(
 
       const lines = resolveTextLines(node as any);
       const yStep = fontSize * lineHeight;
+      const isVertical = (node as any).writingMode === 'vertical-rl';
+      const verticalAttr = isVertical
+        ? ' writing-mode="tb" style="writing-mode: vertical-rl; text-orientation: mixed;"'
+        : '';
+      if (isVertical) {
+        const vx = x + Math.max(fontSize * 0.6, node.width - fontSize * 0.5);
+        return `<text id="${node.id}" x="${vx}" y="${y}" fill="${textFill}" font-size="${fontSize}" font-family="${node.fontFamily || 'system-ui'}" font-weight="${node.fontWeight || 400}"${fontStyleAttr}${verticalAttr}${ls}${strokeAttr}${opacity}${transform}${blendMode}${filterAttr}>${escapeXml(node.text || '')}</text>`;
+      }
       if (lines.length === 1) {
         return `<text id="${node.id}" x="${tx}" y="${y + fontSize}" fill="${textFill}" font-size="${fontSize}" font-family="${node.fontFamily || 'system-ui'}" font-weight="${node.fontWeight || 400}"${fontStyleAttr} text-anchor="${textAnchor}"${ls}${strokeAttr}${opacity}${transform}${blendMode}${filterAttr}>${escapeXml(lines[0])}</text>`;
       }

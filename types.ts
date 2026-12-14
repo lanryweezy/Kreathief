@@ -389,6 +389,8 @@ export interface TextLayer extends LayerBase {
   isWarpEditing?: boolean;
   /** When enabled, resizing the text box or editing copy auto-scales fontSize to fill the boundary cleanly. */
   autoFit?: boolean;
+  /** Horizontal (standard) or vertical editorial column typography. */
+  writingMode?: 'horizontal-tb' | 'vertical-rl';
 }
 
 // ── Omnichannel Campaign Generator types ──────────────────────────────
@@ -505,6 +507,18 @@ export type ShapeType =
   | 'star_8'
   | 'path';
 
+export interface PatternFillConfig {
+  enabled: boolean;
+  src: string;
+  /** Tile width/height scale percentage (25..300, default 100 -> 200px tile). */
+  scale: number;
+  /** Pattern tile rotation in degrees (-180..180). */
+  rotation: number;
+  /** Pattern overlay opacity (0..1). */
+  opacity: number;
+  prompt?: string;
+}
+
 export interface ShapeLayer extends LayerBase {
   brushType?: string;
   strokeQuality?: 'fast' | 'best';
@@ -513,6 +527,7 @@ export interface ShapeLayer extends LayerBase {
   cornerRadius: number;
   cornerRadiusPerCorner?: CornerRadius;
   gradient?: Gradient;
+  patternFill?: PatternFillConfig;
   backgroundImage?: string;
   backgroundScale?: number;
   backgroundPositionX?: number;

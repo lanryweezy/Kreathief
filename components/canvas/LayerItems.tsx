@@ -867,6 +867,7 @@ export const ShapeLayerItem = React.memo(
           borderRadius: getRadius(),
           clipPath: shapeLayer.type === 'path' ? undefined : clipPath,
           WebkitClipPath: shapeLayer.type === 'path' ? undefined : clipPath,
+          overflow: shapeLayer.patternFill?.enabled ? 'hidden' : undefined,
           filter: shapeLayer.filters ? buildFilterString(shapeLayer.filters) : 'none',
           backdropFilter: shapeLayer.filters?.backdropBlur ? `blur(${shapeLayer.filters.backdropBlur}px)` : 'none',
           WebkitBackdropFilter: shapeLayer.filters?.backdropBlur
@@ -1211,6 +1212,34 @@ export const ShapeLayerItem = React.memo(
                   </svg>
                 );
               })()}
+            {shapeLayer.patternFill?.enabled && shapeLayer.patternFill.src && (
+              <div
+                data-testid={`shape-pattern-fill-${shapeLayer.id}`}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden"
+                style={{
+                  borderRadius: innerStyle.borderRadius,
+                  clipPath: innerStyle.clipPath,
+                  WebkitClipPath: innerStyle.WebkitClipPath,
+                }}
+              >
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '-50%',
+                    left: '-50%',
+                    width: '200%',
+                    height: '200%',
+                    backgroundImage: `url(${shapeLayer.patternFill.src})`,
+                    backgroundRepeat: 'repeat',
+                    backgroundSize: `${Math.max(32, Math.round(((shapeLayer.patternFill.scale || 100) / 100) * 200))}px`,
+                    opacity: shapeLayer.patternFill.opacity ?? 1,
+                    transform: `rotate(${shapeLayer.patternFill.rotation || 0}deg)`,
+                    transformOrigin: 'center center',
+                  }}
+                />
+              </div>
+            )}
           </div>
           {isSelected && <SelectionHandles layer={shapeLayer} onResize={onResize} onRotate={onRotate} />}
         </div>
@@ -1398,6 +1427,8 @@ export const TextLayerItem = React.memo(
               fontFeatureSettings: textLayer.ligatures !== false ? '"liga" 1, "kern" 1' : '"liga" 0, "kern" 0',
               textDecoration: textLayer.textDecoration,
               textTransform: textLayer.textTransform,
+              writingMode: textLayer.writingMode === 'vertical-rl' ? 'vertical-rl' : 'horizontal-tb',
+              textOrientation: textLayer.writingMode === 'vertical-rl' ? 'mixed' : undefined,
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',
               ...getTextShadowStyle(textLayer),

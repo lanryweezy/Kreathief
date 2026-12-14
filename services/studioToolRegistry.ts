@@ -34,6 +34,13 @@ import {
   rotateObjectWithNB3,
   type RotateObjectAngleId,
 } from './nb3StudioFxService';
+import { computeGenerativeRecolorUpdates, generateRecolorPalette } from './generativeRecolorService';
+import { createPatternFillConfig, generateSeamlessPattern, type PatternStyleId } from './seamlessPatternService';
+import {
+  buildEditableTextLayersFromRetype,
+  eraseRasterTextWithNB3,
+  identifyFontsAndTextInImage,
+} from './aiRetypeService';
 
 export interface OpenRouterFunctionTool {
   type: 'function';
@@ -3340,6 +3347,263 @@ export function ensureStudioToolsRegistered(): void {
       };
     },
   });
+
+  // 38. generative_recolor_artboard (Generative Recolor with WCAG AA auto-contrast)
+  registerStudioTool({
+    name: 'generative_recolor_artboard',
+    label: 'Recoloring artboard palette (WCAG-safe)',
+    description:
+      'Remaps the active artboard background, vector shape fills, strokes, gradients, and text colors to a cohesive color palette derived from a mood prompt (e.g. "Lagos sunset warm terracotta", "cyberpunk neon noir", "luxury matte emerald & gold") while automatically enforcing WCAG AA text contrast.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      prompt: z.string().min(2),
+      layerIds: z.array(z.string()).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['prompt'],
+      properties: {
+        prompt: {
+          type: 'string',
+          description: 'Colorway mood or theme prompt (e.g. "Lagos sunset warm terracotta").',
+        },
+        layerIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional subset of layer IDs to recolor. Omit to recolor the entire artboard.',
+        },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      if (!board) {
+        return {
+          success: false,
+          summary: 'No active artboard to recolor.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'No active artboard',
+        };
+      }
+      const palette = await generateRecolorPalette(input.prompt);
+      const useSubset = Array.isArray(input.layerIds) && input.layerIds.length > 0;
+      const result = computeGenerativeRecolorUpdates(board.layers, palette, {
+        targetLayerIds: useSubset ? input.layerIds : undefined,
+        artboardWidth: board.width,
+        artboardHeight: board.height,
+        recolorBackground: !useSubset,
+      });
+
+      state.saveToHistory?.();
+      if (result.backgroundColor) {
+        state.setCanvasBackgroundColor(result.backgroundColor);
+      }
+      if (Object.keys(result.updates).length > 0) {
+        state.updateLayers(result.updates);
+      }
+
+      return {
+        success: true,
+        summary: `Recolored ${result.recoloredLayerCount} layer(s) to "${palette.name}" (${palette.background} / ${palette.primaryAccent} / ${palette.secondaryAccent}) with WCAG AA text contrast verified.`,
+        didMutate: true,
+        touchedLayerIds: Object.keys(result.updates),
+        data: {
+          palette,
+          recoloredLayerCount: result.recoloredLayerCount,
+          wcagFixedCount: result.wcagFixedCount,
+        },
+      };
+    },
+  });
+
+  // 39. generate_seamless_pattern (Text to Seamless Pattern + Live Tiled Fill)
+  registerStudioTool({
+    name: 'generate_seamless_pattern',
+    label: 'Generating seamless repeating pattern',
+    description:
+      'Generates a seamlessly tileable 1:1 surface pattern from a prompt via Nano Banana 3 and applies it as a scalable, rotatable repeating pattern fill onto a target shape layer or full-bleed canvas background.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      prompt: z.string().min(2),
+      style: z
+        .enum([
+          'afrofuturist-gold',
+          'botanical-toile',
+          'swiss-geometric',
+          'streetwear-camo',
+          'terrazzo-luxury',
+          'y2k-chrome-grid',
+        ])
+        .optional(),
+      layerId: z.string().optional(),
+      scale: z.number().min(25).max(300).optional(),
+      rotation: z.number().min(-180).max(180).optional(),
+      opacity: z.number().min(0.1).max(1).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['prompt'],
+      properties: {
+        prompt: { type: 'string', description: 'Pattern motif prompt (e.g. "Afrofuturist gold geometric motif").' },
+        style: {
+          type: 'string',
+          enum: [
+            'afrofuturist-gold',
+            'botanical-toile',
+            'swiss-geometric',
+            'streetwear-camo',
+            'terrazzo-luxury',
+            'y2k-chrome-grid',
+          ],
+        },
+        layerId: { type: 'string', description: 'Optional shape layer ID to fill; omits to fill artboard background.' },
+        scale: { type: 'number', description: 'Tile scale percentage (25-300, default 100).' },
+        rotation: { type: 'number', description: 'Tile rotation angle in degrees (-180 to 180).' },
+        opacity: { type: 'number', description: 'Pattern overlay opacity (0.1 to 1).' },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      if (!board) {
+        return {
+          success: false,
+          summary: 'No active artboard for pattern fill.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'No active artboard',
+        };
+      }
+      const swatch = await generateSeamlessPattern(
+        input.prompt,
+        (input.style || 'afrofuturist-gold') as PatternStyleId
+      );
+      const patternFill = createPatternFillConfig(swatch.src, {
+        scale: input.scale ?? 100,
+        rotation: input.rotation ?? 0,
+        opacity: input.opacity ?? 1,
+        prompt: input.prompt,
+      });
+
+      state.saveToHistory?.();
+      if (input.layerId) {
+        state.updateLayer(input.layerId, { patternFill } as any);
+        return {
+          success: true,
+          summary: `Generated seamless pattern "${input.prompt}" and applied it to layer ${input.layerId}.`,
+          didMutate: true,
+          touchedLayerIds: [input.layerId],
+          data: { swatch, layerId: input.layerId },
+        };
+      }
+
+      const bgLayerId = generateLayerId('patbg');
+      const bgLayer: Layer = {
+        id: bgLayerId,
+        type: 'rectangle',
+        name: 'Pattern Background',
+        x: 0,
+        y: 0,
+        width: board.width || 1080,
+        height: board.height || 1080,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        visible: true,
+        color: state.canvasBackgroundColor || '#111115',
+        cornerRadius: 0,
+        patternFill,
+      };
+      state.setLayers([bgLayer, ...board.layers]);
+      return {
+        success: true,
+        summary: `Generated seamless pattern "${input.prompt}" and applied it as the canvas background.`,
+        didMutate: true,
+        touchedLayerIds: [bgLayerId],
+        data: { swatch, layerId: bgLayerId },
+      };
+    },
+  });
+
+  // 40. retype_image_to_editable_text (AI Retype: Identify Font + Replace Raster Text)
+  registerStudioTool({
+    name: 'retype_image_to_editable_text',
+    label: 'Identifying fonts & creating editable text (AI Retype)',
+    description:
+      'Inspects an uploaded flyer, poster, or logo image to identify the closest Google Font, weight, color, and bounds of every text block, spawns aligned editable TextLayers, and optionally erases the baked-in raster lettering via Nano Banana 3.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      layerId: z.string(),
+      eraseOriginalText: z.boolean().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['layerId'],
+      properties: {
+        layerId: { type: 'string', description: 'Image layer ID containing baked-in raster typography.' },
+        eraseOriginalText: {
+          type: 'boolean',
+          description: 'If true, erases the original baked-in raster text via NB3 before placing editable text layers.',
+        },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      const target = board?.layers.find((l) => l.id === input.layerId && l.type === 'image') as ImageLayer | undefined;
+      if (!board || !target || !target.src) {
+        return {
+          success: false,
+          summary: `Image layer "${input.layerId}" not found.`,
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'Layer not found',
+        };
+      }
+
+      const detected = await identifyFontsAndTextInImage(target.src);
+      if (detected.length === 0) {
+        return {
+          success: false,
+          summary: 'No readable typography detected in the selected image.',
+          didMutate: false,
+          touchedLayerIds: [],
+        };
+      }
+
+      state.saveToHistory?.();
+      if (input.eraseOriginalText) {
+        const cleaned = await eraseRasterTextWithNB3(target.src);
+        state.updateLayer(target.id, { src: cleaned } as any);
+      }
+
+      const textLayers = buildEditableTextLayersFromRetype(target, detected);
+      const latestBoard = getActiveArtboard();
+      if (latestBoard) {
+        const idx = latestBoard.layers.findIndex((l) => l.id === target.id);
+        const nextLayers = [...latestBoard.layers];
+        if (idx === -1) {
+          nextLayers.push(...textLayers);
+        } else {
+          nextLayers.splice(idx + 1, 0, ...textLayers);
+        }
+        state.setLayers(nextLayers);
+      }
+
+      const fontsSummary = [...new Set(detected.map((d) => d.fontFamily))].join(', ');
+      return {
+        success: true,
+        summary: `AI Retype matched ${detected.length} text block(s) to Google Fonts (${fontsSummary}) and created live editable text layers.`,
+        didMutate: true,
+        touchedLayerIds: [target.id, ...textLayers.map((t) => t.id)],
+        data: { detected, createdLayerIds: textLayers.map((t) => t.id) },
+      };
+    },
+  });
 }
 
 export function getOpenRouterStudioTools(): OpenRouterFunctionTool[] {
@@ -3378,8 +3642,9 @@ const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
   },
   {
     pattern:
-      /\b(color|colour|palette|contrast|dark|light|warm|cool|vibrant|muted|backdrop|bg\s+color|change\s+(the\s+)?background|background\s+(color|colour|gradient|to)|gradient|theme|harmonize|readable|readability|wcag|legib|bright|moody|luxury|minimal|neon|pastel)\b/i,
+      /\b(color|colour|recolor|recolour|colorway|palette|contrast|dark|light|warm|cool|vibrant|muted|backdrop|bg\s+color|change\s+(the\s+)?background|background\s+(color|colour|gradient|to)|gradient|theme|harmonize|readable|readability|wcag|legib|bright|moody|luxury|minimal|neon|pastel|terracotta|emerald)\b/i,
     tools: [
+      'generative_recolor_artboard',
       'set_artboard_background',
       'set_gradient_fill',
       'audit_and_fix_contrast',
@@ -3444,6 +3709,11 @@ const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
       'compose_3d_mockup',
       'export_deliverable',
     ],
+  },
+  {
+    pattern:
+      /\b(pattern|seamless|tileable|wallpaper|motif|swatch|toile|jacquard|terrazzo|retype|identify\s*font|what\s*font|find\s*font|extract\s*text|editable\s*text\s*from\s*(image|flyer|poster|logo))\b/i,
+    tools: ['generate_seamless_pattern', 'retype_image_to_editable_text', 'set_typography_style'],
   },
   {
     pattern: /\b(animate|animation|motion|entrance|bounce|fade|pulse|kinetic|video)\b/i,

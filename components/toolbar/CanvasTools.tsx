@@ -7,6 +7,8 @@ import { IconButton, Divider } from './ToolbarShared';
 import { CANVAS_EFFECT_PRESETS } from './ToolbarConstants';
 import { CanvasSizePicker } from '../CanvasSizePicker';
 import { ColorPicker } from '../ColorPicker';
+import { GenerativeRecolorControl } from './GenerativeRecolorControl';
+import { SeamlessPatternControl } from './SeamlessPatternControl';
 
 interface CanvasToolsProps {
   documentColors?: string[];
@@ -208,6 +210,8 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
       >
         <Icons.Shuffle className="w-4 h-4" />
       </IconButton>
+      <GenerativeRecolorControl />
+      <SeamlessPatternControl />
       <Divider />
 
       <div className="flex items-center gap-4 px-1">

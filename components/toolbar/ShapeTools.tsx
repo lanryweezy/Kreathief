@@ -9,6 +9,8 @@ import { Layer, ShapeLayer } from '../../types';
 import { performBooleanOnLayers } from '../../utils/booleanOperations';
 import { strokeProfileStrategies } from '../../utils/variableStroke';
 import { useStore } from '../../store/useStore';
+import { GenerativeRecolorControl } from './GenerativeRecolorControl';
+import { SeamlessPatternControl } from './SeamlessPatternControl';
 
 interface ShapeToolsProps {
   layer: Layer;
@@ -208,13 +210,7 @@ export const ShapeTools = React.memo(
     return (
       <div className="flex items-center gap-2 flex-nowrap">
         {/* Hidden file input for image fill */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={handleImageUpload}
-        />
+        <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
 
         <ColorPicker
           value={(layer as any).color}
@@ -713,6 +709,13 @@ export const ShapeTools = React.memo(
             <Icons.ExternalLink className="w-4 h-4" />
           </IconButton>
         )}
+
+        <SeamlessPatternControl
+          targetShape={layer as ShapeLayer}
+          onUpdateShape={(changes) => handleUpdateLayer(changes)}
+          compact
+        />
+        <GenerativeRecolorControl selectedLayerIds={selectedLayers.map((l) => l.id)} compact />
 
         {/* Boolean Operations - Show when 2+ layers selected */}
         {selectedLayers.length >= 2 && (
