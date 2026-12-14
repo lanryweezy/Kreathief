@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 592 studio-grade transparent WebP 2026/2027 design & industry assets across 27 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 152 fresh 2027 wave cutouts).
+ * 604 studio-grade transparent WebP 2026/2027 design & industry assets across 28 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 164 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -104,6 +104,100 @@ export const NB3_CHRISTMAS_3D_ASSETS = [...NB3_CHRISTMAS_3D_PACK.items, ...NB3_H
 
 export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   ...NB3_HOLIDAY_2027_PACKS,
+  {
+    id: 'nb3-retro-aero-zine-2027',
+    title: 'Retro UI, Aero & Analog Zine',
+    subtitle:
+      '12 AI 3D Frutiger Aero orbs, Heisei/Y3K consoles, 90s CRTs, liquid-ink type, riso scraps, specimen beetles & bento glass',
+    accentColor: '#06b6d4',
+    badge: '3D RETRO',
+    items: [
+      {
+        id: 'nb3-27-retro-frutiger-aero-orb',
+        name: 'Frutiger Aero Aqua Water Orb',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-retro-frutiger-aero-orb.webp',
+        keywords: ['frutiger-aero', 'aero', 'retro', 'y2k', 'water', 'glass', 'orb', 'bubble', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-retro-atomic-purple-handheld',
+        name: 'Heisei Atomic-Purple Console',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-retro-atomic-purple-handheld.webp',
+        keywords: ['retro', 'heisei', 'y3k', 'handheld', 'console', 'translucent', 'purple', 'nostalgia', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-retro-crt-monitor-aero',
+        name: 'Retro 90s Aqua CRT Desktop',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-retro-crt-monitor-aero.webp',
+        keywords: ['retro', 'ui', 'crt', 'monitor', '90s', 'desktop', 'computer', 'nostalgia', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-retro-minidisc-holo',
+        name: 'Iridescent Y3K Clear MiniDisc',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-retro-minidisc-holo.webp',
+        keywords: ['y3k', 'heisei', 'minidisc', 'holographic', 'retro', 'music', 'translucent', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-retro-chrome-ampersand-ink',
+        name: 'Liquid-Ink & Chrome Ampersand',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-retro-chrome-ampersand-ink.webp',
+        keywords: ['typography', 'experimental', 'ampersand', 'ink', 'chrome', 'liquid', 'letterform', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-retro-torn-riso-paper-scrap',
+        name: 'Torn Risograph Halftone Scrap',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-retro-torn-riso-paper-scrap.webp',
+        keywords: ['analog', 'texture', 'risograph', 'torn', 'paper', 'collage', 'halftone', 'zine', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-retro-specimen-beetle-pin',
+        name: 'Iridescent Museum Specimen Beetle',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-retro-specimen-beetle-pin.webp',
+        keywords: ['collage', 'scrapbook', 'specimen', 'beetle', 'scarab', 'pin', 'editorial', 'zine', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-retro-vintage-35mm-film-strip',
+        name: 'Curled 35mm Analog Film Strip',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-retro-vintage-35mm-film-strip.webp',
+        keywords: ['analog', 'film', '35mm', 'collage', 'scrapbook', 'vintage', 'photography', 'zine', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-retro-raw-travertine-pebble',
+        name: 'Raw Basalt & Gold-Vein Stone',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-retro-raw-travertine-pebble.webp',
+        keywords: ['tactile', 'texture', 'stone', 'basalt', 'organic', 'mineral', 'raw', 'editorial', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-retro-pixel-chrome-cursor',
+        name: '3D Beveled Pixel Chrome Cursor',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-retro-pixel-chrome-cursor.webp',
+        keywords: ['retro', 'ui', 'pixel', 'cursor', 'arrow', 'chrome', 'desktop', '90s', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-retro-frosted-bento-card',
+        name: 'Frosted Liquid-Glass Bento Card',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-retro-frosted-bento-card.webp',
+        keywords: ['bento', 'ui', 'glass', 'frosted', 'card', 'widget', 'grid', 'modern', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-retro-cassette-translucent',
+        name: 'Translucent Amber Cassette Tape',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-retro-cassette-translucent.webp',
+        keywords: ['analog', 'retro', 'cassette', 'tape', 'scrapbook', 'trinket', 'nostalgia', '2027', '3d'],
+      },
+    ],
+  },
   {
     id: 'nb3-streetwear-prints-2027',
     title: 'Streetwear Tee & Hoodie Prints',
