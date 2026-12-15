@@ -10,6 +10,7 @@ import { PAN_AFRICAN_CONTEMPORARY_PACKS } from './panAfricanContemporaryPacks';
 import { STREETWEAR_CULTURE_EXPANSION_PACKS } from './streetwearCultureExpansionPack';
 import { EXPANDED_PACK_ITEMS_WAVE_2A } from './expandedPackWave2A';
 import { EXPANDED_PACK_ITEMS_WAVE_2B } from './expandedPackWave2B';
+import { FOOD_HOSPITALITY_EXPANSION_ITEMS } from './foodHospitalityExpansion';
 
 export interface PremiumGraphicAsset {
   id: string;
@@ -1780,12 +1781,13 @@ const withExpandedItems = (pack: PremiumGraphicPack): PremiumGraphicPack => {
   const extra1 = EXPANDED_PACK_ITEMS[pack.id];
   const extra2a = EXPANDED_PACK_ITEMS_WAVE_2A[pack.id];
   const extra2b = EXPANDED_PACK_ITEMS_WAVE_2B[pack.id];
-  if (!extra1?.length && !extra2a?.length && !extra2b?.length) {
+  const extraFood = pack.id === 'food-hospitality-menu-2027' ? FOOD_HOSPITALITY_EXPANSION_ITEMS : undefined;
+  if (!extra1?.length && !extra2a?.length && !extra2b?.length && !extraFood?.length) {
     return pack;
   }
   return {
     ...pack,
-    items: [...pack.items, ...(extra1 || []), ...(extra2a || []), ...(extra2b || [])],
+    items: [...pack.items, ...(extra1 || []), ...(extra2a || []), ...(extra2b || []), ...(extraFood || [])],
   };
 };
 
@@ -1795,7 +1797,7 @@ export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
   ...PAN_AFRICAN_CONTEMPORARY_PACKS,
   ...FUTURE_TECH_COLLECTION_PACKS,
   ...EDITORIAL_FRAMES_INFOGRAPHICS_PACKS,
-  ...STICKERS_2D_VECTOR_PACKS,
+  ...STICKERS_2D_VECTOR_PACKS.map(withExpandedItems),
   ...TREND_2026_VECTOR_PACKS.map(withExpandedItems),
   ...BASE_PREMIUM_GRAPHIC_PACKS.map(withExpandedItems),
 ];

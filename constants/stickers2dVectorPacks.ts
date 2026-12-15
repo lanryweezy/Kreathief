@@ -1035,7 +1035,7 @@ export const STICKERS_2D_VECTOR_PACKS: PremiumGraphicPack[] = [
     id: 'food-hospitality-menu-2027',
     title: 'Food & Hospitality: Culinary & Menu Vectors',
     subtitle:
-      '15 Nigerian meals, international cuisine, specialty drinks, chef equipment, fresh ingredients & artisan dessert graphics',
+      '56 Nigerian meals, international fine dining, specialty drinks, kitchen equipment, fresh ingredients & bakery graphics',
     accentColor: '#f97316',
     badge: 'FOOD 2D',
     items: [
