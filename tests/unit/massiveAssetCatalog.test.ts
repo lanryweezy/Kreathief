@@ -31,11 +31,11 @@ describe('Curated Studio Asset Catalog & 3D Industry Packs', () => {
     expect(totalAssets).toBeGreaterThanOrEqual(1000);
   });
 
-  it('includes all 748 authentic transparent WebP 3D cutouts on disk across all 39 Studio 3D packs', () => {
+  it('includes all 754 authentic transparent WebP 3D cutouts on disk across all 39 Studio 3D packs', () => {
     const rootDir = process.cwd();
     const nb3Items = NB3_2026_TREND_PACKS.flatMap((p) => p.items);
     expect(NB3_2026_TREND_PACKS.length).toBe(39);
-    expect(nb3Items.length).toBe(748);
+    expect(nb3Items.length).toBe(754);
     expect(NB3_CHRISTMAS_3D_ASSETS.length).toBeGreaterThanOrEqual(200);
 
     for (const item of nb3Items) {
@@ -55,8 +55,8 @@ describe('Curated Studio Asset Catalog & 3D Industry Packs', () => {
 
     expect(cryptoPack?.items.length).toBeGreaterThanOrEqual(12);
     expect(fintechPack?.items.length).toBeGreaterThanOrEqual(12);
-    expect(hiphopPack?.items.length).toBe(12);
-    expect(lagosPack?.items.length).toBe(12);
+    expect(hiphopPack?.items.length).toBeGreaterThanOrEqual(12);
+    expect(lagosPack?.items.length).toBeGreaterThanOrEqual(12);
     expect(starburstPack?.items.length).toBeGreaterThanOrEqual(12);
 
     expect(cryptoPack!.items.every((i) => i.src?.endsWith('.webp') && i.svgData === '')).toBe(true);

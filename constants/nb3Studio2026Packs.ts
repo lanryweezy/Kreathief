@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 748 studio-grade transparent WebP 2026/2027 design & industry assets across 39 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 308 fresh 2027 wave cutouts).
+ * 754 studio-grade transparent WebP 2026/2027 design & industry assets across 39 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 314 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -196,6 +196,20 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
         src: '/images/studio-2026/nb3-27-hh-lowrider-wire-wheel.webp',
         keywords: ['hiphop', 'westcoast', 'lowrider', 'wheel', 'rim', 'chrome', 'whitewall', 'car', '3d'],
       },
+      {
+        id: 'nb3-27-chr-rapper-mic-pose',
+        name: 'Hip-Hop Rapper Stage Pose Character',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-chr-rapper-mic-pose.webp',
+        keywords: ['character', 'person', 'pose', 'rapper', 'hiphop', 'artist', 'singer', 'mic', 'streetwear', '3d'],
+      },
+      {
+        id: 'nb3-27-chr-dj-headphones',
+        name: 'Club DJ Headphones Portrait Character',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-chr-dj-headphones.webp',
+        keywords: ['character', 'person', 'portrait', 'dj', 'musician', 'headphones', 'hiphop', 'party', 'club', '3d'],
+      },
     ],
   },
   {
@@ -289,6 +303,13 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
         svgData: '',
         src: '/images/studio-2026/nb3-27-bb-gold-duffel-gym-bag.webp',
         keywords: ['basketball', 'nba', 'duffel', 'bag', 'leather', 'athlete', 'tunnel', 'gym', 'luxury', '3d'],
+      },
+      {
+        id: 'nb3-27-chr-basketball-dunk',
+        name: 'Pro Basketball Mid-Air Dunk Character',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-chr-basketball-dunk.webp',
+        keywords: ['character', 'person', 'athlete', 'player', 'basketball', 'nba', 'dunk', 'pose', 'sports', '3d'],
       },
     ],
   },
@@ -384,6 +405,24 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
         src: '/images/studio-2026/nb3-27-fb-championship-ring-fb.webp',
         keywords: ['football', 'nfl', 'ring', 'championship', 'superbowl', 'diamond', 'silver', 'sapphire', '3d'],
       },
+      {
+        id: 'nb3-27-chr-football-qb-throw',
+        name: 'Gridiron Quarterback Pass Character',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-chr-football-qb-throw.webp',
+        keywords: [
+          'character',
+          'person',
+          'athlete',
+          'player',
+          'football',
+          'nfl',
+          'quarterback',
+          'pose',
+          'sports',
+          '3d',
+        ],
+      },
     ],
   },
   {
@@ -477,6 +516,13 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
         svgData: '',
         src: '/images/studio-2026/nb3-27-lg-detty-december-shades.webp',
         keywords: ['lagos', 'detty', 'december', 'sunglasses', 'shades', 'gold', 'nightlife', 'afrobeats', '3d'],
+      },
+      {
+        id: 'nb3-27-chr-afrobeats-dancer',
+        name: 'Afrobeats Street Dancer Character',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-chr-afrobeats-dancer.webp',
+        keywords: ['character', 'person', 'dancer', 'pose', 'afrobeats', 'lagos', 'nigeria', 'music', 'party', '3d'],
       },
     ],
   },
@@ -4688,6 +4734,13 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
         svgData: '',
         src: '/images/studio-2026/nb3-street-helmet.webp',
         keywords: ['sports', 'motorsport', 'f1', 'racing', 'helmet', 'carbon', '3d', 'nb3'],
+      },
+      {
+        id: 'nb3-27-chr-sprinter-track',
+        name: 'Track Sprinter Explosive Stride Character',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-chr-sprinter-track.webp',
+        keywords: ['character', 'person', 'athlete', 'sprinter', 'runner', 'track', 'fitness', 'pose', 'sports', '3d'],
       },
     ],
   },
