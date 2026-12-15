@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 616 studio-grade transparent WebP 2026/2027 design & industry assets across 29 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 176 fresh 2027 wave cutouts).
+ * 620 studio-grade transparent WebP 2026/2027 design & industry assets across 29 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 180 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -200,12 +200,89 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   },
   {
     id: 'nb3-retro-aero-zine-2027',
-    title: 'Retro UI, Aero & Analog Zine',
+    title: 'Retro UI, Phone Collage & Zine',
     subtitle:
-      '12 AI 3D Frutiger Aero orbs, Heisei/Y3K consoles, 90s CRTs, liquid-ink type, riso scraps, specimen beetles & bento glass',
+      '16 AI 3D phone-native collage UI pop-ups, digicam viewfinders, Frutiger Aero orbs, Heisei consoles, riso scraps & bento glass',
     accentColor: '#06b6d4',
     badge: '3D RETRO',
     items: [
+      {
+        id: 'nb3-27-cui-airdrop-modal',
+        name: 'Frosted Glass Share Modal',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-cui-airdrop-modal.webp',
+        keywords: [
+          'collage',
+          'phone',
+          'ui',
+          'airdrop',
+          'modal',
+          'popup',
+          'glass',
+          'frosted',
+          'ios',
+          'social',
+          '2027',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-cui-music-player',
+        name: 'Mini Glass Music Player Widget',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-cui-music-player.webp',
+        keywords: [
+          'collage',
+          'phone',
+          'ui',
+          'music',
+          'player',
+          'widget',
+          'holographic',
+          'glass',
+          'vinyl',
+          '2027',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-cui-notification-bubble',
+        name: 'Tactile Push Notification Pill',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-cui-notification-bubble.webp',
+        keywords: [
+          'collage',
+          'phone',
+          'ui',
+          'notification',
+          'alert',
+          'bubble',
+          'pill',
+          'glass',
+          'social',
+          '2027',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-cui-camera-viewfinder',
+        name: 'Chrome Digicam Viewfinder Frame',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-cui-camera-viewfinder.webp',
+        keywords: [
+          'collage',
+          'camera',
+          'viewfinder',
+          'digicam',
+          'frame',
+          'rec',
+          'overlay',
+          'editorial',
+          'photo',
+          '2027',
+          '3d',
+        ],
+      },
       {
         id: 'nb3-27-retro-frutiger-aero-orb',
         name: 'Frutiger Aero Aqua Water Orb',
