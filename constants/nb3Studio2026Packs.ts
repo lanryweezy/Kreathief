@@ -1,10 +1,11 @@
 import type { PremiumGraphicPack } from './premiumGraphicPacks';
 import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
+import { NB3_WAVE3_CUTOUT_PACKS } from './nb3Wave3CutoutPacks';
 
 /**
- * 754 studio-grade transparent WebP 2026/2027 design & industry assets across 39 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 314 fresh 2027 wave cutouts).
+ * 796 studio-grade transparent WebP 2026/2027 design & industry assets across 42 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 356 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -103,6 +104,7 @@ export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
 export const NB3_CHRISTMAS_3D_ASSETS = [...NB3_CHRISTMAS_3D_PACK.items, ...NB3_HOLIDAY_2027_ALL_ASSETS];
 
 export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
+  ...NB3_WAVE3_CUTOUT_PACKS,
   ...NB3_HOLIDAY_2027_PACKS,
   {
     id: 'nb3-hiphop-culture-2027',
@@ -4751,6 +4753,9 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
  * ElementsPanel "3D Studio Props" rail for 1-click access.
  */
 const LIFESTYLE_NB3_PACK_IDS = new Set([
+  'nb3-characters-poses-2027',
+  'nb3-football-fightnight-2027',
+  'nb3-blank-packaging-2027',
   'nb3-streetwear-prints-2027',
   'nb3-streetwear-archive-2027',
   'nb3-album-art-3d-2027',
