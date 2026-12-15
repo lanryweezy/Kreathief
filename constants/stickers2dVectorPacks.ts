@@ -813,4 +813,222 @@ export const STICKERS_2D_VECTOR_PACKS: PremiumGraphicPack[] = [
       },
     ],
   },
+  {
+    id: 'future-tech-ai-hud-2027',
+    title: 'Future Technology: AI, Chips & Cyber HUD',
+    subtitle:
+      '15 autonomous robots, neural AI chips, holographic HUDs, orbital satellites, quadcopter drones & quantum machines',
+    accentColor: '#06b6d4',
+    badge: 'FUTURE TECH',
+    items: [
+      {
+        id: 'ftc27-robot-head',
+        name: 'Autonomous Humanoid Robot Visor Head',
+        keywords: ['tech', 'future', 'robot', 'android', 'ai', 'cyber', 'machine', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 130">
+          <rect x="22" y="24" width="76" height="82" rx="26" fill="#0f172a" stroke="#38bdf8" stroke-width="4"/>
+          <rect x="34" y="48" width="52" height="22" rx="11" fill="#020617" stroke="#22d3ee" stroke-width="2.5"/>
+          <circle cx="48" cy="59" r="5.5" fill="#22d3ee"/>
+          <circle cx="72" cy="59" r="5.5" fill="#22d3ee"/>
+          <line x1="60" y1="8" x2="60" y2="24" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="60" cy="8" r="5" fill="#c4f135"/>
+          <line x1="46" y1="86" x2="74" y2="86" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-mech-bot',
+        name: 'Bipedal Autonomous Mech Unit',
+        keywords: ['tech', 'future', 'robot', 'mech', 'machine', 'ai', 'blueprint', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 132">
+          <rect x="42" y="14" width="36" height="24" rx="8" fill="#1e293b" stroke="#22d3ee" stroke-width="3.5"/>
+          <rect x="49" y="22" width="22" height="7" rx="3.5" fill="#22d3ee"/>
+          <rect x="30" y="44" width="60" height="44" rx="10" fill="#0f172a" stroke="#e2e8f0" stroke-width="3.5"/>
+          <circle cx="60" cy="66" r="10" fill="none" stroke="#a855f7" stroke-width="3.5"/>
+          <circle cx="60" cy="66" r="4" fill="#22d3ee"/>
+          <path d="M22 50 V78 M98 50 V78 M44 88 V116 M76 88 V116" stroke="#94a3b8" stroke-width="7" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-spatial-headset',
+        name: 'Spatial AR/VR Neural Headset',
+        keywords: ['tech', 'future', 'ai', 'device', 'vr', 'ar', 'spatial', 'headset', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100">
+          <defs>
+            <linearGradient id="ftc27_vr_g" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="50%" stop-color="#818cf8"/>
+              <stop offset="100%" stop-color="#ec4899"/>
+            </linearGradient>
+          </defs>
+          <path d="M18 44 C18 24 38 18 80 18 C122 18 142 24 142 44 V66 C142 80 128 86 112 86 C98 86 90 74 80 74 C70 74 62 86 48 86 C32 86 18 80 18 66 Z" fill="#0f172a" stroke="#e2e8f0" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M28 46 C28 32 46 28 80 28 C114 28 132 32 132 46 V60 C132 70 122 74 110 74 C98 74 90 64 80 64 C70 64 62 74 50 74 C38 74 28 70 28 60 Z" fill="url(#ftc27_vr_g)" opacity="0.88"/>
+          <path d="M38 40 Q80 34 122 40" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-ai-orb-device',
+        name: 'Neural AI Pocket Assistant Core',
+        keywords: ['tech', 'future', 'ai', 'device', 'orb', 'assistant', 'quantum', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <defs>
+            <radialGradient id="ftc27_orb_g" cx="38%" cy="34%" r="65%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="35%" stop-color="#22d3ee"/>
+              <stop offset="75%" stop-color="#6366f1"/>
+              <stop offset="100%" stop-color="#1e1b4b"/>
+            </radialGradient>
+          </defs>
+          <circle cx="60" cy="60" r="46" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 5"/>
+          <circle cx="60" cy="60" r="34" fill="url(#ftc27_orb_g)" stroke="#e0f2fe" stroke-width="3"/>
+          <ellipse cx="60" cy="60" rx="52" ry="15" transform="rotate(-22 60 60)" fill="none" stroke="#c4f135" stroke-width="2.8"/>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-npu-chip',
+        name: 'Quantum Silicon AI Chip (NPU-X)',
+        keywords: ['tech', 'future', 'chip', 'processor', 'silicon', 'ai', 'npu', 'hardware', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130">
+          <g stroke="#38bdf8" stroke-width="4" stroke-linecap="round">
+            <line x1="42" y1="8" x2="42" y2="24"/><line x1="65" y1="8" x2="65" y2="24"/><line x1="88" y1="8" x2="88" y2="24"/>
+            <line x1="42" y1="106" x2="42" y2="122"/><line x1="65" y1="106" x2="65" y2="122"/><line x1="88" y1="106" x2="88" y2="122"/>
+            <line x1="8" y1="42" x2="24" y2="42"/><line x1="8" y1="65" x2="24" y2="65"/><line x1="8" y1="88" x2="24" y2="88"/>
+            <line x1="106" y1="42" x2="122" y2="42"/><line x1="106" y1="65" x2="122" y2="65"/><line x1="106" y1="88" x2="122" y2="88"/>
+          </g>
+          <rect x="24" y="24" width="82" height="82" rx="14" fill="#09090b" stroke="#e2e8f0" stroke-width="4"/>
+          <rect x="36" y="36" width="58" height="58" rx="8" fill="#1e293b" stroke="#22d3ee" stroke-width="2.5"/>
+          <text x="65" y="71" text-anchor="middle" font-family="Arial Black, monospace" font-weight="900" font-size="16" fill="#22d3ee" letter-spacing="1">AI</text>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-photonic-wafer',
+        name: 'Photonic Neural Silicon Die',
+        keywords: ['tech', 'future', 'chip', 'wafer', 'quantum', 'circuit', 'silicon', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="48" fill="#0f172a" stroke="#a855f7" stroke-width="4"/>
+          <g stroke="#38bdf8" stroke-width="1.8" opacity="0.8">
+            <line x1="22" y1="40" x2="98" y2="40"/><line x1="14" y1="60" x2="106" y2="60"/><line x1="22" y1="80" x2="98" y2="80"/>
+            <line x1="40" y1="22" x2="40" y2="98"/><line x1="60" y1="14" x2="60" y2="106"/><line x1="80" y1="22" x2="80" y2="98"/>
+          </g>
+          <rect x="44" y="44" width="32" height="32" rx="4" fill="#a855f7" fill-opacity="0.35" stroke="#f0abfc" stroke-width="2.5"/>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-holo-radar-hud',
+        name: 'Holographic Telemetry Radar HUD',
+        keywords: ['tech', 'future', 'holographic', 'interface', 'hud', 'radar', 'ui', 'scifi'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130">
+          <circle cx="65" cy="65" r="54" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-dasharray="16 8"/>
+          <circle cx="65" cy="65" r="40" fill="none" stroke="#38bdf8" stroke-width="2" opacity="0.7"/>
+          <circle cx="65" cy="65" r="24" fill="#22d3ee" fill-opacity="0.14" stroke="#22d3ee" stroke-width="2"/>
+          <line x1="65" y1="8" x2="65" y2="122" stroke="#38bdf8" stroke-width="1.5" opacity="0.45"/>
+          <line x1="8" y1="65" x2="122" y2="65" stroke="#38bdf8" stroke-width="1.5" opacity="0.45"/>
+          <path d="M65 65 L98 34" stroke="#c4f135" stroke-width="3.5" stroke-linecap="round"/>
+          <circle cx="94" cy="38" r="5" fill="#c4f135"/>
+          <circle cx="65" cy="65" r="4.5" fill="#ffffff"/>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-holo-window-hud',
+        name: 'Floating Holographic AI Interface Panel',
+        keywords: ['tech', 'future', 'holographic', 'interface', 'hud', 'window', 'dashboard', 'ui'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 112">
+          <path d="M16 10 H164 L170 16 V96 L160 104 H12 L6 98 V20 Z" fill="#09090b" fill-opacity="0.88" stroke="#22d3ee" stroke-width="3"/>
+          <line x1="18" y1="30" x2="158" y2="30" stroke="#22d3ee" stroke-width="1.8" opacity="0.6"/>
+          <circle cx="26" cy="20" r="3.5" fill="#c4f135"/>
+          <circle cx="38" cy="20" r="3.5" fill="#38bdf8"/>
+          <text x="152" y="24" text-anchor="end" font-family="monospace" font-weight="700" font-size="9" fill="#22d3ee">SYS.ONLINE</text>
+          <rect x="22" y="44" width="64" height="10" rx="3" fill="#22d3ee" opacity="0.75"/>
+          <rect x="22" y="62" width="108" height="8" rx="3" fill="#818cf8" opacity="0.65"/>
+          <rect x="22" y="78" width="84" height="8" rx="3" fill="#c4f135" opacity="0.8"/>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-holo-spectrum',
+        name: 'Neural Frequency Spectrum Hologram',
+        keywords: ['tech', 'future', 'holographic', 'interface', 'waveform', 'spectrum', 'ai', 'hud'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 96">
+          <rect x="6" y="10" width="168" height="76" rx="10" fill="#020617" stroke="#a855f7" stroke-width="3"/>
+          <path d="M18 58 Q34 22 50 54 T82 46 T114 58 T146 34 T164 52" fill="none" stroke="#22d3ee" stroke-width="4" stroke-linecap="round"/>
+          <path d="M18 52 Q38 74 58 46 T98 56 T138 38 T164 56" fill="none" stroke="#e879f9" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-leo-satellite',
+        name: 'Low-Earth Orbit Comms Satellite',
+        keywords: ['tech', 'future', 'satellite', 'space', 'orbit', 'comms', 'machine', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120">
+          <g transform="rotate(-18 80 60)">
+            <rect x="10" y="42" width="46" height="36" rx="4" fill="#1d4ed8" stroke="#93c5fd" stroke-width="3"/>
+            <line x1="25" y1="42" x2="25" y2="78" stroke="#93c5fd" stroke-width="1.8"/>
+            <line x1="41" y1="42" x2="41" y2="78" stroke="#93c5fd" stroke-width="1.8"/>
+            <rect x="104" y="42" width="46" height="36" rx="4" fill="#1d4ed8" stroke="#93c5fd" stroke-width="3"/>
+            <line x1="119" y1="42" x2="119" y2="78" stroke="#93c5fd" stroke-width="1.8"/>
+            <line x1="135" y1="42" x2="135" y2="78" stroke="#93c5fd" stroke-width="1.8"/>
+            <rect x="62" y="34" width="36" height="52" rx="6" fill="#e2e8f0" stroke="#09090b" stroke-width="3.5"/>
+            <path d="M68 86 Q80 104 92 86" fill="none" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="80" cy="60" r="8" fill="#0f172a" stroke="#22d3ee" stroke-width="2.5"/>
+          </g>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-orbital-dish',
+        name: 'Deep-Space Orbital Telemetry Dish',
+        keywords: ['tech', 'future', 'satellite', 'dish', 'space', 'signal', 'comms', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130">
+          <path d="M26 42 C24 78 52 104 88 102 Z" fill="#1e293b" stroke="#e2e8f0" stroke-width="4" stroke-linejoin="round"/>
+          <line x1="58" y1="70" x2="88" y2="40" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="92" cy="36" r="6" fill="#c4f135"/>
+          <path d="M98 18 A28 28 0 0 1 114 34 M102 8 A40 40 0 0 1 124 30" fill="none" stroke="#22d3ee" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M36 116 L54 96 L72 116 Z" fill="#64748b" stroke="#e2e8f0" stroke-width="3"/>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-quadcopter-drone',
+        name: 'Autonomous Quadcopter Tech Drone',
+        keywords: ['tech', 'future', 'drone', 'quadcopter', 'uav', 'robotics', 'machine', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 110">
+          <line x1="26" y1="36" x2="134" y2="36" stroke="#94a3b8" stroke-width="6" stroke-linecap="round"/>
+          <ellipse cx="26" cy="26" rx="20" ry="5" fill="#22d3ee" opacity="0.85"/>
+          <ellipse cx="134" cy="26" rx="20" ry="5" fill="#22d3ee" opacity="0.85"/>
+          <rect x="52" y="28" width="56" height="26" rx="12" fill="#0f172a" stroke="#ffffff" stroke-width="3.5"/>
+          <circle cx="80" cy="41" r="7" fill="#22d3ee"/>
+          <path d="M60 54 L46 84 M100 54 L114 84 M38 84 H62 M98 84 H122" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-stealth-drone',
+        name: 'Stealth Autonomous Wing Drone',
+        keywords: ['tech', 'future', 'drone', 'stealth', 'aerospace', 'uav', 'machine', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100">
+          <polygon points="80,14 148,68 118,82 80,62 42,82 12,68" fill="#18181b" stroke="#38bdf8" stroke-width="4" stroke-linejoin="round"/>
+          <polygon points="80,26 92,52 80,46 68,52" fill="#c4f135"/>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-robotic-arm',
+        name: 'Precision Industrial Robotic Arm',
+        keywords: ['tech', 'future', 'machine', 'robot', 'arm', 'automation', 'factory', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 130">
+          <rect x="20" y="102" width="60" height="16" rx="6" fill="#334155" stroke="#e2e8f0" stroke-width="3.5"/>
+          <line x1="50" y1="102" x2="34" y2="54" stroke="#f59e0b" stroke-width="12" stroke-linecap="round"/>
+          <line x1="34" y1="54" x2="94" y2="30" stroke="#e2e8f0" stroke-width="10" stroke-linecap="round"/>
+          <circle cx="50" cy="100" r="9" fill="#0f172a" stroke="#38bdf8" stroke-width="3.5"/>
+          <circle cx="34" cy="54" r="9" fill="#0f172a" stroke="#38bdf8" stroke-width="3.5"/>
+          <circle cx="94" cy="30" r="8" fill="#0f172a" stroke="#22d3ee" stroke-width="3.5"/>
+          <path d="M102 24 L120 18 L114 34 M102 36 L120 44 L114 28" fill="none" stroke="#22d3ee" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+      },
+      {
+        id: 'ftc27-fusion-core',
+        name: 'Quantum Fusion Core Reactor',
+        keywords: ['tech', 'future', 'machine', 'quantum', 'fusion', 'reactor', 'energy', 'scifi'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130">
+          <polygon points="65,10 114,38 114,92 65,120 16,92 16,38" fill="#020617" stroke="#22d3ee" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="65" cy="65" r="28" fill="none" stroke="#a855f7" stroke-width="4" stroke-dasharray="10 6"/>
+          <circle cx="65" cy="65" r="14" fill="#22d3ee"/>
+          <circle cx="65" cy="65" r="6" fill="#ffffff"/>
+        </svg>`,
+      },
+    ],
+  },
 ];
