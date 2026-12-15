@@ -4,8 +4,8 @@ import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holida
 import { NB3_WAVE3_CUTOUT_PACKS } from './nb3Wave3CutoutPacks';
 
 /**
- * 796 studio-grade transparent WebP 2026/2027 design & industry assets across 42 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 356 fresh 2027 wave cutouts).
+ * 800 studio-grade transparent WebP 2026/2027 design & industry assets across 42 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 360 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -3911,10 +3911,88 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
     id: 'nb3-food-cafe-2027',
     title: 'Food, Cafe & QSR',
     subtitle:
-      '24 AI 3D double cheese beef burgers, exploded tomato/onion/cheddar/patty layers, iced lattes, croissants & ramen',
+      '28 AI 3D Nigerian jollof & pepper soup, puff-puff small chops, wood-fired pizza, smash burgers, iced lattes & ramen',
     accentColor: '#f97316',
     badge: '3D FOOD',
     items: [
+      {
+        id: 'nb3-27-fh-jollof-plantain-bowl',
+        name: 'Nigerian Jollof & Fried Plantain Bowl',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fh-jollof-plantain-bowl.webp',
+        keywords: [
+          'food',
+          'jollof',
+          'rice',
+          'plantain',
+          'dodo',
+          'chicken',
+          'nigerian',
+          'lagos',
+          'african',
+          'meal',
+          'restaurant',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-fh-pepper-soup-pot',
+        name: 'Steaming Spiced Pepper Soup Pot',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fh-pepper-soup-pot.webp',
+        keywords: [
+          'food',
+          'pepper',
+          'soup',
+          'pot',
+          'nigerian',
+          'lagos',
+          'spicy',
+          'african',
+          'broth',
+          'restaurant',
+          'hospitality',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-fh-puff-puff-cone',
+        name: 'Golden Puff-Puff & Small Chops Cone',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fh-puff-puff-cone.webp',
+        keywords: [
+          'food',
+          'puff-puff',
+          'samosa',
+          'small',
+          'chops',
+          'nigerian',
+          'lagos',
+          'snack',
+          'streetfood',
+          'catering',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-fh-woodfired-pizza-slice',
+        name: 'Wood-Fired Pepperoni Pizza Slice',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-fh-woodfired-pizza-slice.webp',
+        keywords: [
+          'food',
+          'pizza',
+          'pepperoni',
+          'slice',
+          'wood-fired',
+          'italian',
+          'cheese',
+          'basil',
+          'qsr',
+          'restaurant',
+          '3d',
+        ],
+      },
       {
         id: 'nb3-27-food-double-cheese-beef-burger',
         name: 'Double Cheese Double Beef Burger',

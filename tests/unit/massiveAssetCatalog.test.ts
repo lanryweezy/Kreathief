@@ -31,11 +31,11 @@ describe('Curated Studio Asset Catalog & 3D Industry Packs', () => {
     expect(totalAssets).toBeGreaterThanOrEqual(1000);
   });
 
-  it('includes all 796 authentic transparent WebP 3D cutouts on disk across all 42 Studio 3D packs', () => {
+  it('includes all 800 authentic transparent WebP 3D cutouts on disk across all 42 Studio 3D packs', () => {
     const rootDir = process.cwd();
     const nb3Items = NB3_2026_TREND_PACKS.flatMap((p) => p.items);
     expect(NB3_2026_TREND_PACKS.length).toBe(42);
-    expect(nb3Items.length).toBe(796);
+    expect(nb3Items.length).toBe(800);
     expect(NB3_CHRISTMAS_3D_ASSETS.length).toBeGreaterThanOrEqual(200);
 
     for (const item of nb3Items) {
