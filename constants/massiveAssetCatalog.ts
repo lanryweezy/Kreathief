@@ -68,6 +68,9 @@ const PACK_PRIMARY_CATEGORY: Record<string, PackCategory> = {
   'nb3-bedazzled-editorial-2026': 'trends-2027',
 
   // Curated Bespoke Vector, Collage & Editorial Packs
+  'south-africa-contemporary-2027': 'commerce-lifestyle',
+  'kenya-nairobi-contemporary-2027': 'commerce-lifestyle',
+  'ghana-accra-contemporary-2027': 'commerce-lifestyle',
   'future-robots-drones-2027': 'tech-creator',
   'future-chips-holo-ui-2027': 'tech-creator',
   'frames-gothic-cybersigil-2027': 'trends-2027',

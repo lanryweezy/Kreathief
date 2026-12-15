@@ -420,6 +420,9 @@ export default defineConfig(({ mode }) => {
             if (normalizedId.includes('/constants/futureTechCollectionPacks')) {
               return 'chunk-future-tech-vectors';
             }
+            if (normalizedId.includes('/constants/panAfricanContemporaryPacks')) {
+              return 'chunk-african-contemporary';
+            }
             if (normalizedId.includes('/constants/expandedPackWave2A')) {
               return 'chunk-pack-expansions-a';
             }
