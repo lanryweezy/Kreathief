@@ -29,7 +29,7 @@ describe('Studio Asset Pack Integrity (No Procedural Icon/Logo Padding)', () => 
       }
     }
 
-    expect(totalNb3Items).toBe(664);
+    expect(totalNb3Items).toBe(676);
   });
 
   it('never pads any pack with procedural -ext- icon badges or fake motif tiles', () => {

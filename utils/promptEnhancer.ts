@@ -10,7 +10,7 @@ export const STUDIO_SLASH_COMMANDS: StudioSlashCommand[] = [
   {
     command: '/3d',
     label: 'Add 3D Studio Cutout',
-    description: 'Search 664+ pre-rendered Studio 3D transparent cutouts and place on canvas',
+    description: 'Search 676+ pre-rendered Studio 3D transparent cutouts and place on canvas',
     prompt: 'Search the Studio 3D cutout library for a matching 3D prop and place it cleanly into the composition: ',
     badge: '3D',
   },

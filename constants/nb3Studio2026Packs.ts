@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 664 studio-grade transparent WebP 2026/2027 design & industry assets across 32 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 224 fresh 2027 wave cutouts).
+ * 676 studio-grade transparent WebP 2026/2027 design & industry assets across 33 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 236 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -104,6 +104,111 @@ export const NB3_CHRISTMAS_3D_ASSETS = [...NB3_CHRISTMAS_3D_PACK.items, ...NB3_H
 
 export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   ...NB3_HOLIDAY_2027_PACKS,
+  {
+    id: 'nb3-human-craft-stamps-2027',
+    title: 'Human Craft & Handmade Stamps',
+    subtitle:
+      '12 naive colored-pencil wildflowers, linocut suns, stoneware mugs, wax seals, felt patches, rubber stamps, pressed flowers & woodblock art',
+    accentColor: '#ea580c',
+    badge: 'CRAFT',
+    items: [
+      {
+        id: 'nb3-27-craft-linocut-sun',
+        name: 'Hand-Carved Linocut Folk Sun',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-linocut-sun.webp',
+        keywords: ['craft', 'handmade', 'linocut', 'sun', 'blockprint', 'folk', 'terracotta', 'artisan', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-craft-pencil-bouquet',
+        name: 'Colored-Pencil Wildflower Bouquet',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-pencil-bouquet.webp',
+        keywords: [
+          'craft',
+          'handmade',
+          'pencil',
+          'flowers',
+          'bouquet',
+          'naive',
+          'botanical',
+          'stationery',
+          '2027',
+          '3d',
+        ],
+      },
+      {
+        id: 'nb3-27-craft-ceramic-coffee-mug',
+        name: 'Hand-Pinched Stoneware Mug',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-ceramic-coffee-mug.webp',
+        keywords: ['craft', 'handmade', 'ceramic', 'mug', 'coffee', 'pottery', 'cafe', 'artisan', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-craft-wax-seal-olive',
+        name: 'Crimson Botanical Wax Seal',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-wax-seal-olive.webp',
+        keywords: ['craft', 'handmade', 'wax', 'seal', 'stamp', 'olive', 'packaging', 'invitation', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-craft-embroidered-heart',
+        name: 'Hand-Stitched Felt Heart Patch',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-embroidered-heart.webp',
+        keywords: ['craft', 'handmade', 'felt', 'patch', 'embroidered', 'heart', 'stitch', 'textile', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-craft-crayon-cat',
+        name: 'Naive Wax-Crayon Folk Cat',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-crayon-cat.webp',
+        keywords: ['craft', 'handmade', 'crayon', 'cat', 'naive', 'doodle', 'zine', 'tee', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-craft-rubber-stamp-star',
+        name: 'Cobalt Botanical Rubber Stamp',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-rubber-stamp-star.webp',
+        keywords: ['craft', 'handmade', 'stamp', 'rubber', 'cobalt', 'frame', 'badge', 'label', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-craft-paper-cut-bird',
+        name: 'Cut-Paper Collage Folk Dove',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-paper-cut-bird.webp',
+        keywords: ['craft', 'handmade', 'papercut', 'dove', 'bird', 'collage', 'folk', 'editorial', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-craft-clay-lemon',
+        name: 'Polymer Clay Lemon Half',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-clay-lemon.webp',
+        keywords: ['craft', 'handmade', 'clay', 'lemon', 'citrus', 'food', 'small-batch', 'artisan', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-craft-ink-espresso-pot',
+        name: 'Brush-Ink Watercolor Moka Pot',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-ink-espresso-pot.webp',
+        keywords: ['craft', 'handmade', 'watercolor', 'ink', 'moka', 'coffee', 'espresso', 'cafe', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-craft-pressed-daisy',
+        name: 'Pressed Chamomile & Fern Specimen',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-pressed-daisy.webp',
+        keywords: ['craft', 'handmade', 'pressed', 'daisy', 'fern', 'herbarium', 'botanical', 'tape', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-craft-woodblock-fish',
+        name: 'Woodblock Print Folk Fish',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-craft-woodblock-fish.webp',
+        keywords: ['craft', 'handmade', 'woodblock', 'fish', 'print', 'indigo', 'restaurant', 'folk', '2027', '3d'],
+      },
+    ],
+  },
   {
     id: 'nb3-lowpoly-lofi-2027',
     title: 'Low-Poly 90s 3D & Lo-Fi',
