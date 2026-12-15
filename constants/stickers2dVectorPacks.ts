@@ -1031,4 +1031,201 @@ export const STICKERS_2D_VECTOR_PACKS: PremiumGraphicPack[] = [
       },
     ],
   },
+  {
+    id: 'food-hospitality-menu-2027',
+    title: 'Food & Hospitality: Culinary & Menu Vectors',
+    subtitle:
+      '15 Nigerian meals, international cuisine, specialty drinks, chef equipment, fresh ingredients & artisan dessert graphics',
+    accentColor: '#f97316',
+    badge: 'FOOD 2D',
+    items: [
+      {
+        id: 'fhp27-jollof-bowl-vec',
+        name: 'Nigerian Jollof & Plantain Bowl Graphic',
+        keywords: ['food', 'hospitality', 'nigerian', 'jollof', 'plantain', 'dodo', 'meal', 'menu', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 120">
+          <path d="M22 62 H118 C114 94 94 108 70 108 C46 108 26 94 22 62 Z" fill="#18181b" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+          <ellipse cx="70" cy="62" rx="48" ry="18" fill="#ea580c" stroke="#fef08a" stroke-width="3.5"/>
+          <ellipse cx="52" cy="58" rx="12" ry="7" transform="rotate(-18 52 58)" fill="#facc15" stroke="#92400e" stroke-width="2.5"/>
+          <ellipse cx="76" cy="54" rx="12" ry="7" transform="rotate(14 76 54)" fill="#facc15" stroke="#92400e" stroke-width="2.5"/>
+          <ellipse cx="92" cy="62" rx="11" ry="6" transform="rotate(-10 92 62)" fill="#f59e0b" stroke="#92400e" stroke-width="2.5"/>
+          <path d="M50 32 C46 22 54 16 50 10 M70 28 C66 18 74 12 70 6 M90 32 C86 22 94 16 90 10" fill="none" stroke="#fef3c7" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-peppersoup-pot',
+        name: 'Steaming Spiced Pepper Soup Pot',
+        keywords: ['food', 'hospitality', 'nigerian', 'peppersoup', 'soup', 'pot', 'meal', 'restaurant'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 120">
+          <path d="M18 56 H122 M28 56 V88 C28 100 40 108 70 108 C100 108 112 100 112 88 V56 Z" fill="#dc2626" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+          <ellipse cx="70" cy="56" rx="42" ry="11" fill="#f97316" stroke="#fef08a" stroke-width="3"/>
+          <path d="M54 34 C50 24 58 18 54 12 M72 30 C68 20 76 14 72 8 M90 34 C86 24 94 18 90 12" fill="none" stroke="#fef3c7" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-puff-puff-cone',
+        name: 'Golden Puff-Puff Small Chops Cone',
+        keywords: ['food', 'hospitality', 'nigerian', 'puffpuff', 'smallchops', 'snack', 'lagos', 'dessert'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 132">
+          <circle cx="44" cy="48" r="18" fill="#d97706" stroke="#09090b" stroke-width="3.5"/>
+          <circle cx="76" cy="48" r="18" fill="#f59e0b" stroke="#09090b" stroke-width="3.5"/>
+          <circle cx="60" cy="34" r="19" fill="#fbbf24" stroke="#09090b" stroke-width="3.5"/>
+          <polygon points="28,58 92,58 60,122" fill="#fafafa" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+          <line x1="38" y1="76" x2="82" y2="76" stroke="#10b981" stroke-width="4"/>
+          <line x1="46" y1="92" x2="74" y2="92" stroke="#dc2626" stroke-width="4"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-smash-burger',
+        name: 'Double Smash Burger Menu Icon',
+        keywords: ['food', 'hospitality', 'burger', 'qsr', 'international', 'cuisine', 'restaurant', 'fastfood'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 120">
+          <path d="M22 50 C22 24 44 16 70 16 C96 16 118 24 118 50 Z" fill="#f59e0b" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="48" cy="30" r="3" fill="#fef3c7"/><circle cx="70" cy="25" r="3" fill="#fef3c7"/><circle cx="92" cy="32" r="3" fill="#fef3c7"/>
+          <path d="M18 58 Q32 50 46 58 T74 58 T102 58 T122 58" fill="none" stroke="#22c55e" stroke-width="7" stroke-linecap="round"/>
+          <rect x="20" y="64" width="100" height="14" rx="6" fill="#78350f" stroke="#09090b" stroke-width="3.5"/>
+          <polygon points="34,64 56,82 78,64 98,80 112,64" fill="#facc15"/>
+          <rect x="20" y="80" width="100" height="14" rx="6" fill="#78350f" stroke="#09090b" stroke-width="3.5"/>
+          <rect x="22" y="96" width="96" height="14" rx="7" fill="#f59e0b" stroke="#09090b" stroke-width="4"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-artisan-pizza',
+        name: 'Wood-Fired Pepperoni Pizza Slice',
+        keywords: ['food', 'hospitality', 'pizza', 'italian', 'international', 'cuisine', 'restaurant'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130">
+          <path d="M18 28 Q65 10 112 28 L65 118 Z" fill="#facc15" stroke="#09090b" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M16 28 Q65 8 114 28" fill="none" stroke="#d97706" stroke-width="12" stroke-linecap="round"/>
+          <circle cx="52" cy="52" r="9" fill="#dc2626" stroke="#09090b" stroke-width="2.5"/>
+          <circle cx="78" cy="58" r="9" fill="#dc2626" stroke="#09090b" stroke-width="2.5"/>
+          <circle cx="64" cy="84" r="8" fill="#dc2626" stroke="#09090b" stroke-width="2.5"/>
+          <circle cx="65" cy="40" r="4" fill="#22c55e"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-ramen-bowl',
+        name: 'Artisan Steaming Ramen Bowl',
+        keywords: ['food', 'hospitality', 'ramen', 'noodles', 'asian', 'international', 'cuisine', 'restaurant'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 128">
+          <line x1="68" y1="16" x2="130" y2="32" stroke="#fef3c7" stroke-width="5" stroke-linecap="round"/>
+          <line x1="66" y1="28" x2="128" y2="42" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+          <path d="M18 62 H126 C122 98 100 114 72 114 C44 114 22 98 18 62 Z" fill="#dc2626" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+          <ellipse cx="72" cy="62" rx="54" ry="15" fill="#fbbf24" stroke="#09090b" stroke-width="3.5"/>
+          <ellipse cx="50" cy="58" rx="13" ry="9" fill="#ffffff" stroke="#09090b" stroke-width="2.5"/>
+          <circle cx="50" cy="58" r="5" fill="#f97316"/>
+          <circle cx="92" cy="60" r="10" fill="#fce7f3" stroke="#ec4899" stroke-width="2.5"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-iced-latte-cup',
+        name: 'Specialty Iced Coffee & Matcha Cup',
+        keywords: ['food', 'hospitality', 'drink', 'drinks', 'coffee', 'latte', 'cafe', 'iced'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 140">
+          <line x1="64" y1="8" x2="54" y2="46" stroke="#22c55e" stroke-width="7" stroke-linecap="round"/>
+          <path d="M26 44 C26 24 40 18 55 18 C70 18 84 24 84 44 Z" fill="#ffffff" fill-opacity="0.25" stroke="#ffffff" stroke-width="3.5"/>
+          <polygon points="24,44 86,44 76,126 34,126" fill="#fef3c7" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+          <polygon points="28,74 82,74 76,124 34,124" fill="#92400e"/>
+          <rect x="40" y="54" width="12" height="12" rx="2" fill="#ffffff" opacity="0.85"/>
+          <rect x="58" y="58" width="12" height="12" rx="2" fill="#ffffff" opacity="0.85"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-zobo-cocktail',
+        name: 'Chilled Zobo Hibiscus Citrus Cocktail',
+        keywords: ['food', 'hospitality', 'drink', 'drinks', 'zobo', 'cocktail', 'hibiscus', 'bar', 'lagos'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
+          <circle cx="84" cy="36" r="16" fill="#facc15" stroke="#09090b" stroke-width="3"/>
+          <polygon points="24,36 96,36 60,84" fill="#be123c" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+          <line x1="60" y1="84" x2="60" y2="124" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+          <line x1="38" y1="124" x2="82" y2="124" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+          <line x1="42" y1="48" x2="78" y2="48" stroke="#fda4af" stroke-width="3" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-espresso-portafilter',
+        name: 'Barista Espresso Portafilter Emblem',
+        keywords: ['food', 'hospitality', 'equipment', 'espresso', 'barista', 'coffee', 'cafe', 'restaurant'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 92">
+          <rect x="14" y="28" width="54" height="36" rx="10" fill="#cbd5e1" stroke="#09090b" stroke-width="4"/>
+          <rect x="20" y="20" width="42" height="10" rx="4" fill="#f8fafc" stroke="#09090b" stroke-width="3.5"/>
+          <path d="M68 42 H104 L160 32 C166 32 168 40 168 46 C168 52 166 60 160 60 L104 50 H68 Z" fill="#18181b" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M36 64 V78 M46 64 V78" stroke="#d97706" stroke-width="4" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-chef-cloche-crest',
+        name: 'Fine-Dining Cloche & Cutlery Crest',
+        keywords: ['food', 'hospitality', 'equipment', 'restaurant', 'chef', 'cloche', 'dining', 'hotel'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 112">
+          <circle cx="75" cy="24" r="8" fill="#facc15" stroke="#09090b" stroke-width="3.5"/>
+          <path d="M22 82 C22 46 46 32 75 32 C104 32 128 46 128 82 Z" fill="#e2e8f0" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M40 62 C44 48 56 42 66 42" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/>
+          <rect x="12" y="82" width="126" height="14" rx="7" fill="#facc15" stroke="#09090b" stroke-width="4"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-chili-spice-set',
+        name: 'Red Chili Pepper & Fresh Basil',
+        keywords: ['food', 'hospitality', 'ingredients', 'chili', 'pepper', 'spicy', 'herbs', 'cooking'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 120">
+          <path d="M92 26 C104 42 96 86 58 102 C36 110 22 104 20 96 C38 92 64 74 72 34 Z" fill="#dc2626" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M72 34 C76 22 88 18 96 22" fill="none" stroke="#22c55e" stroke-width="6" stroke-linecap="round"/>
+          <ellipse cx="42" cy="48" rx="18" ry="10" transform="rotate(-32 42 48)" fill="#22c55e" stroke="#09090b" stroke-width="3.5"/>
+          <ellipse cx="54" cy="30" rx="14" ry="8" transform="rotate(24 54 30)" fill="#16a34a" stroke="#09090b" stroke-width="3.5"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-citrus-slice-vec',
+        name: 'Fresh Sliced Citrus & Mint Ingredient',
+        keywords: ['food', 'hospitality', 'ingredients', 'citrus', 'orange', 'lemon', 'fresh', 'fruit'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="48" fill="#f97316" stroke="#09090b" stroke-width="4.5"/>
+          <circle cx="60" cy="60" r="40" fill="#fef3c7"/>
+          <circle cx="60" cy="60" r="34" fill="#fb923c"/>
+          <g stroke="#fef3c7" stroke-width="3.5">
+            <line x1="60" y1="24" x2="60" y2="96"/>
+            <line x1="24" y1="60" x2="96" y2="60"/>
+            <line x1="35" y1="35" x2="85" y2="85"/>
+            <line x1="85" y1="35" x2="35" y2="85"/>
+          </g>
+          <circle cx="60" cy="60" r="6" fill="#fef3c7"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-berry-cake-slice',
+        name: 'Artisan Strawberry Layer Cake Slice',
+        keywords: ['food', 'hospitality', 'dessert', 'desserts', 'cake', 'bakery', 'pastry', 'sweet'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 124">
+          <polygon points="20,58 118,46 118,104 20,104" fill="#fef3c7" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+          <rect x="22" y="72" width="94" height="10" fill="#f472b6"/>
+          <polygon points="20,58 92,30 118,46" fill="#f472b6" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="68" cy="30" r="11" fill="#dc2626" stroke="#09090b" stroke-width="3"/>
+          <path d="M62 18 L68 22 L74 18" fill="none" stroke="#22c55e" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-softserve-cone',
+        name: 'Swirled Soft-Serve Dessert Cone',
+        keywords: ['food', 'hospitality', 'dessert', 'desserts', 'icecream', 'cone', 'gelato', 'sweet'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 140">
+          <path d="M55 12 C62 24 76 26 76 38 C76 46 84 52 82 62 H28 C26 52 34 46 34 38 C34 26 48 24 55 12 Z" fill="#f472b6" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+          <polygon points="30,62 80,62 55,130" fill="#f59e0b" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+          <line x1="38" y1="80" x2="72" y2="80" stroke="#92400e" stroke-width="2.5"/>
+          <line x1="44" y1="98" x2="66" y2="98" stroke="#92400e" stroke-width="2.5"/>
+        </svg>`,
+      },
+      {
+        id: 'fhp27-fresh-daily-seal',
+        name: 'CHEF SPECIAL Fresh Daily Menu Stamp',
+        keywords: ['food', 'hospitality', 'menu', 'restaurant', 'badge', 'stamp', 'chef', 'fresh'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130">
+          <circle cx="65" cy="65" r="54" fill="#18181b" stroke="#f59e0b" stroke-width="5"/>
+          <circle cx="65" cy="65" r="44" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 4"/>
+          <text x="65" y="52" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="13" fill="#facc15" letter-spacing="1.5">CHEF&apos;S</text>
+          <text x="65" y="72" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="15" fill="#ffffff" letter-spacing="1.2">SPECIAL</text>
+          <text x="65" y="92" text-anchor="middle" font-family="monospace" font-weight="700" font-size="9" fill="#fb923c" letter-spacing="2">FRESH DAILY</text>
+        </svg>`,
+      },
+    ],
+  },
 ];
