@@ -4,6 +4,7 @@ import { COLLAGE_KIT_PACK } from './collageKitPack';
 import { EXPANDED_PACK_ITEMS, TREND_2026_VECTOR_PACKS } from './expandedPackItems';
 import { NB3_2026_TREND_PACKS } from './nb3Studio2026Packs';
 import { STICKERS_2D_VECTOR_PACKS } from './stickers2dVectorPacks';
+import { EDITORIAL_FRAMES_INFOGRAPHICS_PACKS } from './editorialFramesInfographicsPacks';
 
 export interface PremiumGraphicAsset {
   id: string;
@@ -1772,6 +1773,7 @@ const BASE_PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
 
 export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
   ...NB3_2026_TREND_PACKS,
+  ...EDITORIAL_FRAMES_INFOGRAPHICS_PACKS,
   ...STICKERS_2D_VECTOR_PACKS,
   ...TREND_2026_VECTOR_PACKS,
   ...BASE_PREMIUM_GRAPHIC_PACKS.map((pack) => {

@@ -411,6 +411,9 @@ export default defineConfig(({ mode }) => {
             if (normalizedId.includes('/constants/stickers2dVectorPacks')) {
               return 'chunk-2d-stickers';
             }
+            if (normalizedId.includes('/constants/editorialFramesInfographicsPacks')) {
+              return 'chunk-editorial-vectors';
+            }
             if (
               normalizedId.includes('/constants/premiumGraphicPacks') ||
               normalizedId.includes('/constants/expandedPackItems') ||
