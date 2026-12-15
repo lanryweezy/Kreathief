@@ -127,7 +127,15 @@ export const TREND_WORKFLOWS_2027: readonly TrendWorkflow2027Spec[] = [
     },
     displayFont: 'Space Grotesk',
     bodyFont: 'Space Mono',
-    recommendedAssetQueries: ['pixel chrome cursor', 'retro crt monitor', 'risograph scrap'],
+    recommendedAssetQueries: ['lowpoly 90s', 'pixel chrome cursor', 'retro crt monitor'],
+    featuredCutoutIds: [
+      'nb3-27-lofi-lowpoly-crt-pc',
+      'nb3-27-lofi-lowpoly-skull',
+      'nb3-27-lofi-lowpoly-sneaker',
+      'nb3-27-lofi-lowpoly-controller',
+      'nb3-27-lofi-lowpoly-dolphin',
+      'nb3-27-lofi-lowpoly-hand-peace',
+    ],
   },
   {
     id: 'whimsical',

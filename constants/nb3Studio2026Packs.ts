@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 652 studio-grade transparent WebP 2026/2027 design & industry assets across 31 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 212 fresh 2027 wave cutouts).
+ * 664 studio-grade transparent WebP 2026/2027 design & industry assets across 32 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 224 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -104,6 +104,100 @@ export const NB3_CHRISTMAS_3D_ASSETS = [...NB3_CHRISTMAS_3D_PACK.items, ...NB3_H
 
 export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   ...NB3_HOLIDAY_2027_PACKS,
+  {
+    id: 'nb3-lowpoly-lofi-2027',
+    title: 'Low-Poly 90s 3D & Lo-Fi',
+    subtitle:
+      '12 chunky 1990s PS1-era flat-shaded low-poly 3D sneakers, arcade cars, chrome skulls, cyber dolphins, CRT PCs & pixel burgers',
+    accentColor: '#22d3ee',
+    badge: 'LOW-POLY',
+    items: [
+      {
+        id: 'nb3-27-lofi-lowpoly-sneaker',
+        name: 'Low-Poly 90s Cobalt Sneaker',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lofi-lowpoly-sneaker.webp',
+        keywords: ['lowpoly', 'lofi', '90s', 'ps1', 'sneaker', 'shoe', 'retro', 'streetwear', 'polygon', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-lofi-lowpoly-sports-car',
+        name: 'Low-Poly Arcade Wedge Sports Car',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lofi-lowpoly-sports-car.webp',
+        keywords: ['lowpoly', 'lofi', '90s', 'arcade', 'car', 'sports', 'red', 'retro', 'polygon', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-lofi-lowpoly-skull',
+        name: 'Low-Poly Iridescent Chrome Skull',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lofi-lowpoly-skull.webp',
+        keywords: ['lowpoly', 'lofi', 'skull', 'chrome', 'faceted', 'gothic', 'streetwear', 'polygon', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-lofi-lowpoly-dolphin',
+        name: 'Low-Poly Y2K Cyber Dolphin',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lofi-lowpoly-dolphin.webp',
+        keywords: ['lowpoly', 'lofi', 'y2k', 'dolphin', 'aqua', 'cyber', 'retro', 'polygon', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-lofi-lowpoly-rose',
+        name: 'Low-Poly Crimson Polygon Rose',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lofi-lowpoly-rose.webp',
+        keywords: ['lowpoly', 'lofi', 'rose', 'flower', 'crimson', 'origami', 'retro', 'polygon', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-lofi-lowpoly-controller',
+        name: 'Low-Poly 90s Gamepad Controller',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lofi-lowpoly-controller.webp',
+        keywords: ['lowpoly', 'lofi', '90s', 'ps1', 'controller', 'gaming', 'gamepad', 'retro', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-lofi-lowpoly-boombox',
+        name: 'Low-Poly 90s Street Boombox',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lofi-lowpoly-boombox.webp',
+        keywords: ['lowpoly', 'lofi', '90s', 'boombox', 'stereo', 'music', 'hiphop', 'retro', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-lofi-lowpoly-crt-pc',
+        name: 'Low-Poly 1995 Desktop CRT PC',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lofi-lowpoly-crt-pc.webp',
+        keywords: ['lowpoly', 'lofi', '90s', 'crt', 'computer', 'desktop', 'wireframe', 'retro', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-lofi-lowpoly-earth',
+        name: 'Low-Poly Faceted Earth Globe',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lofi-lowpoly-earth.webp',
+        keywords: ['lowpoly', 'lofi', 'earth', 'globe', 'planet', 'world', 'y2k', 'polygon', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-lofi-lowpoly-burger',
+        name: 'Low-Poly PS1 Pixel Cheeseburger',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lofi-lowpoly-burger.webp',
+        keywords: ['lowpoly', 'lofi', 'ps1', 'burger', 'cheeseburger', 'food', 'pixel', 'retro', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-lofi-lowpoly-butterfly',
+        name: 'Low-Poly Monarch Polygon Butterfly',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lofi-lowpoly-butterfly.webp',
+        keywords: ['lowpoly', 'lofi', 'butterfly', 'monarch', 'orange', 'y2k', 'polygon', 'retro', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-lofi-lowpoly-hand-peace',
+        name: 'Low-Poly Chrome Peace-Sign Hand',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-lofi-lowpoly-hand-peace.webp',
+        keywords: ['lowpoly', 'lofi', 'hand', 'peace', 'chrome', 'robot', 'cgi', 'streetwear', '2027', '3d'],
+      },
+    ],
+  },
   {
     id: 'nb3-collage-phone-ui-2027',
     title: 'Phone-Native Collage UI',

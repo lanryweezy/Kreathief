@@ -48,6 +48,7 @@ const PACK_PRIMARY_CATEGORY: Record<string, PackCategory> = {
   'nb3-streetwear-sports-2027': 'commerce-lifestyle',
 
   // NB3 2026/2027 Aesthetic & Material 3D Cutout Packs
+  'nb3-lowpoly-lofi-2027': 'trends-2027',
   'nb3-collage-phone-ui-2027': 'trends-2027',
   'nb3-whimsical-mascots-2027': 'trends-2027',
   'nb3-retro-aero-zine-2027': 'trends-2027',

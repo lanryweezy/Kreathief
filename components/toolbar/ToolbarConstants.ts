@@ -79,6 +79,45 @@ export const FILTER_PRESETS: { name: string; filters: Partial<LayerFilters> }[] 
       vignette: 10,
     },
   },
+  {
+    name: '90s Flash',
+    filters: {
+      brightness: 118,
+      contrast: 142,
+      saturation: 92,
+      grayscale: 0,
+      blur: 0,
+      sepia: 0,
+      hueRotate: 0,
+      vignette: 52,
+    },
+  },
+  {
+    name: '35mm Snap',
+    filters: {
+      brightness: 108,
+      contrast: 126,
+      saturation: 114,
+      grayscale: 0,
+      blur: 0,
+      sepia: 12,
+      hueRotate: 0,
+      vignette: 35,
+    },
+  },
+  {
+    name: 'Night Flash',
+    filters: {
+      brightness: 112,
+      contrast: 135,
+      saturation: 84,
+      grayscale: 0,
+      blur: 0,
+      sepia: 0,
+      hueRotate: -8,
+      vignette: 48,
+    },
+  },
 ];
 
 export const CANVAS_EFFECT_PRESETS: { name: string; description: string; filters: Partial<CanvasFilters> }[] = [
