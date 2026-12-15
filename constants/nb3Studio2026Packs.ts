@@ -3,8 +3,8 @@ import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 
 /**
- * 604 studio-grade transparent WebP 2026/2027 design & industry assets across 28 trending packs
- * (including 200 dedicated Christmas & New Year 2027 cutouts + 164 fresh 2027 wave cutouts).
+ * 616 studio-grade transparent WebP 2026/2027 design & industry assets across 29 trending packs
+ * (including 200 dedicated Christmas & New Year 2027 cutouts + 176 fresh 2027 wave cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -104,6 +104,100 @@ export const NB3_CHRISTMAS_3D_ASSETS = [...NB3_CHRISTMAS_3D_PACK.items, ...NB3_H
 
 export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   ...NB3_HOLIDAY_2027_PACKS,
+  {
+    id: 'nb3-vintage-labels-merch-2027',
+    title: 'Vintage Labels & Merch Badges',
+    subtitle:
+      '12 blank-center heritage packaging frames, apothecary crests, rubber-hose mascots, woven patches, foil seals & Y2K badges',
+    accentColor: '#d97706',
+    badge: '3D LABELS',
+    items: [
+      {
+        id: 'nb3-27-vint-ornate-gold-label-frame',
+        name: 'Ornate Filigree Gold Label Frame',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-vint-ornate-gold-label-frame.webp',
+        keywords: ['vintage', 'label', 'frame', 'ornate', 'packaging', 'gold', 'heritage', 'logo', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-vint-apothecary-crest-badge',
+        name: 'Botanical Apothecary Brass Crest',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-vint-apothecary-crest-badge.webp',
+        keywords: ['vintage', 'apothecary', 'crest', 'packaging', 'label', 'botanical', 'brass', 'soap', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-vint-heraldic-lion-shield',
+        name: 'Engraved Gold Heraldic Shield',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-vint-heraldic-lion-shield.webp',
+        keywords: ['vintage', 'heraldic', 'shield', 'crest', 'emblem', 'monogram', 'gold', 'luxury', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-vint-engraved-ribbon-banner',
+        name: 'Crimson & Gold Heritage Scroll Ribbon',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-vint-engraved-ribbon-banner.webp',
+        keywords: ['vintage', 'ribbon', 'banner', 'scroll', 'packaging', 'label', 'heritage', 'badge', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-vint-retro-rubberhose-coffee',
+        name: 'Retro Rubber-Hose Coffee Mascot',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-vint-retro-rubberhose-coffee.webp',
+        keywords: ['retro', 'mascot', 'rubberhose', 'coffee', 'merch', 'tshirt', 'sticker', 'cartoon', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-vint-retro-globe-mascot-peace',
+        name: 'Retro Rubber-Hose Earth Mascot',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-vint-retro-globe-mascot-peace.webp',
+        keywords: ['retro', 'mascot', 'rubberhose', 'earth', 'globe', 'merch', 'streetwear', 'sticker', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-vint-diecut-lightning-badge',
+        name: 'Airbrushed Y2K Chrome Starburst Seal',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-vint-diecut-lightning-badge.webp',
+        keywords: ['y2k', 'chrome', 'starburst', 'badge', 'sticker', 'packaging', 'airbrush', 'merch', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-vint-retro-flame-banner-patch',
+        name: 'Embroidered Vintage Racing Patch',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-vint-retro-flame-banner-patch.webp',
+        keywords: ['vintage', 'patch', 'embroidered', 'racing', 'merch', 'badge', 'streetwear', 'label', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-vint-celestial-astrolabe-engraving',
+        name: 'Antique Brass Astrolabe Medallion',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-vint-celestial-astrolabe-engraving.webp',
+        keywords: ['vintage', 'astrolabe', 'engraving', 'celestial', 'brass', 'heritage', 'emblem', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-vint-botanical-rose-etching',
+        name: 'Mixed-Media Engraved Crimson Rose',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-vint-botanical-rose-etching.webp',
+        keywords: ['vintage', 'rose', 'etching', 'engraving', 'collage', 'risograph', 'mixed-media', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-vint-wax-ribbon-guarantee-seal',
+        name: 'Serrated 24K Gold Foil Award Seal',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-vint-wax-ribbon-guarantee-seal.webp',
+        keywords: ['vintage', 'seal', 'award', 'foil', 'gold', 'packaging', 'guarantee', 'badge', '2027', '3d'],
+      },
+      {
+        id: 'nb3-27-vint-airbrushed-y2k-chrome-wings',
+        name: 'Airbrushed Y2K Chrome Heart Wings',
+        svgData: '',
+        src: '/images/studio-2026/nb3-27-vint-airbrushed-y2k-chrome-wings.webp',
+        keywords: ['y2k', 'chrome', 'wings', 'heart', 'airbrush', 'packaging', 'streetwear', 'merch', '2027', '3d'],
+      },
+    ],
+  },
   {
     id: 'nb3-retro-aero-zine-2027',
     title: 'Retro UI, Aero & Analog Zine',
