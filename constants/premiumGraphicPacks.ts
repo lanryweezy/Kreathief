@@ -7,6 +7,7 @@ import { STICKERS_2D_VECTOR_PACKS } from './stickers2dVectorPacks';
 import { EDITORIAL_FRAMES_INFOGRAPHICS_PACKS } from './editorialFramesInfographicsPacks';
 import { FUTURE_TECH_COLLECTION_PACKS } from './futureTechCollectionPacks';
 import { PAN_AFRICAN_CONTEMPORARY_PACKS } from './panAfricanContemporaryPacks';
+import { STREETWEAR_CULTURE_EXPANSION_PACKS } from './streetwearCultureExpansionPack';
 import { EXPANDED_PACK_ITEMS_WAVE_2A } from './expandedPackWave2A';
 import { EXPANDED_PACK_ITEMS_WAVE_2B } from './expandedPackWave2B';
 
@@ -1790,6 +1791,7 @@ const withExpandedItems = (pack: PremiumGraphicPack): PremiumGraphicPack => {
 
 export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
   ...NB3_2026_TREND_PACKS,
+  ...STREETWEAR_CULTURE_EXPANSION_PACKS,
   ...PAN_AFRICAN_CONTEMPORARY_PACKS,
   ...FUTURE_TECH_COLLECTION_PACKS,
   ...EDITORIAL_FRAMES_INFOGRAPHICS_PACKS,

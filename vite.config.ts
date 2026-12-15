@@ -423,6 +423,9 @@ export default defineConfig(({ mode }) => {
             if (normalizedId.includes('/constants/panAfricanContemporaryPacks')) {
               return 'chunk-african-contemporary';
             }
+            if (normalizedId.includes('/constants/streetwearCultureExpansionPack')) {
+              return 'chunk-streetwear-vectors';
+            }
             if (normalizedId.includes('/constants/expandedPackWave2A')) {
               return 'chunk-pack-expansions-a';
             }
