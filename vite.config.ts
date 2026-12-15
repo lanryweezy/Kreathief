@@ -417,6 +417,9 @@ export default defineConfig(({ mode }) => {
             if (normalizedId.includes('/constants/editorialFramesInfographicsPacks')) {
               return 'chunk-editorial-vectors';
             }
+            if (normalizedId.includes('/constants/futureTechCollectionPacks')) {
+              return 'chunk-future-tech-vectors';
+            }
             if (normalizedId.includes('/constants/expandedPackWave2A')) {
               return 'chunk-pack-expansions-a';
             }
