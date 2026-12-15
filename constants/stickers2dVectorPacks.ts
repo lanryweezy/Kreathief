@@ -388,4 +388,224 @@ export const STICKERS_2D_VECTOR_PACKS: PremiumGraphicPack[] = [
       },
     ],
   },
+  {
+    id: 'streetwear-merch-graffiti-2027',
+    title: 'Streetwear Culture: Merch, Tags & Graffiti',
+    subtitle:
+      '15 streetwear tee back-prints, cybersigil wings, graffiti throw-ups, garment care tags, barcode drop labels & sneaker/hoodie graphics',
+    accentColor: '#a855f7',
+    badge: 'STREETWEAR',
+    items: [
+      {
+        id: 'swg27-cybersigil-wings',
+        name: 'Chrome Cybersigil Tribal Wings',
+        keywords: ['streetwear', 'cybersigil', 'tribal', 'wings', 'y2k', 'tshirt', 'hoodie', 'print', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 96">
+          <defs>
+            <linearGradient id="swg27_sigil_g" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="50%" stop-color="#94a3b8"/>
+              <stop offset="100%" stop-color="#e2e8f0"/>
+            </linearGradient>
+          </defs>
+          <path d="M90 48 C76 26 48 16 14 22 C38 30 52 40 62 50 C42 46 24 48 8 60 C34 56 54 60 72 64 C60 72 48 78 36 86 C58 78 76 70 90 60 C104 70 122 78 144 86 C132 78 120 72 108 64 C126 60 146 56 172 60 C156 48 138 46 118 50 C128 40 142 30 166 22 C132 16 104 26 90 48 Z" fill="url(#swg27_sigil_g)" stroke="#09090b" stroke-width="2.5" stroke-linejoin="round"/>
+          <polygon points="90,26 96,48 90,72 84,48" fill="#ffffff" stroke="#09090b" stroke-width="2"/>
+        </svg>`,
+      },
+      {
+        id: 'swg27-garment-care-tag',
+        name: 'Heavyweight Garment Care Label',
+        keywords: ['streetwear', 'label', 'tag', 'care', 'merch', 'hoodie', 'tshirt', 'apparel', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 160">
+          <rect x="12" y="10" width="116" height="140" rx="6" fill="#fafafa" stroke="#09090b" stroke-width="4"/>
+          <line x1="22" y1="36" x2="118" y2="36" stroke="#09090b" stroke-width="2.5"/>
+          <text x="70" y="28" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="11" fill="#09090b" letter-spacing="1.5">ARCHIVE 01</text>
+          <text x="24" y="54" font-family="monospace" font-weight="700" font-size="8" fill="#09090b">100% HEAVY COTTON</text>
+          <text x="24" y="66" font-family="monospace" font-weight="700" font-size="8" fill="#09090b">480 GSM / BOXY FIT</text>
+          <line x1="22" y1="78" x2="118" y2="78" stroke="#09090b" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <path d="M28 92 H52 L48 106 H32 Z" fill="none" stroke="#09090b" stroke-width="2"/>
+          <polygon points="62,106 72,90 82,106" fill="none" stroke="#09090b" stroke-width="2"/>
+          <rect x="92" y="90" width="16" height="16" fill="none" stroke="#09090b" stroke-width="2"/>
+          <circle cx="100" cy="98" r="4" fill="none" stroke="#09090b" stroke-width="1.8"/>
+          <rect x="24" y="120" width="92" height="18" fill="#09090b"/>
+          <text x="70" y="133" text-anchor="middle" font-family="monospace" font-weight="700" font-size="9" fill="#fafafa" letter-spacing="2">EDITION 2027</text>
+        </svg>`,
+      },
+      {
+        id: 'swg27-barcode-drop-label',
+        name: 'Streetwear Serial Barcode Drop Tag',
+        keywords: ['streetwear', 'barcode', 'drop', 'tag', 'label', 'packaging', 'merch', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 92">
+          <rect x="6" y="8" width="168" height="76" rx="8" fill="#09090b" stroke="#ffffff" stroke-width="3.5"/>
+          <g fill="#ffffff">
+            <rect x="20" y="20" width="4" height="36"/>
+            <rect x="28" y="20" width="2" height="36"/>
+            <rect x="34" y="20" width="7" height="36"/>
+            <rect x="45" y="20" width="3" height="36"/>
+            <rect x="52" y="20" width="5" height="36"/>
+            <rect x="62" y="20" width="2" height="36"/>
+            <rect x="68" y="20" width="8" height="36"/>
+            <rect x="80" y="20" width="3" height="36"/>
+            <rect x="88" y="20" width="6" height="36"/>
+            <rect x="98" y="20" width="2" height="36"/>
+            <rect x="104" y="20" width="5" height="36"/>
+            <rect x="114" y="20" width="3" height="36"/>
+            <rect x="121" y="20" width="7" height="36"/>
+            <rect x="132" y="20" width="2" height="36"/>
+            <rect x="138" y="20" width="6" height="36"/>
+            <rect x="148" y="20" width="4" height="36"/>
+            <rect x="156" y="20" width="3" height="36"/>
+          </g>
+          <text x="90" y="72" text-anchor="middle" font-family="monospace" font-weight="700" font-size="11" fill="#c4f135" letter-spacing="3">01-2027-DROP-88</text>
+        </svg>`,
+      },
+      {
+        id: 'swg27-graffiti-crown-tag',
+        name: 'Wildstyle Graffiti Spray Crown',
+        keywords: ['streetwear', 'graffiti', 'crown', 'tag', 'hiphop', 'spray', 'tshirt', 'print'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 112">
+          <defs>
+            <linearGradient id="swg27_crn_g" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#facc15"/>
+              <stop offset="55%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#ec4899"/>
+            </linearGradient>
+          </defs>
+          <path d="M18 82 L10 30 L48 54 L75 14 L102 54 L140 30 L132 82 Z" fill="#09090b" transform="translate(5 6)"/>
+          <path d="M18 82 L10 30 L48 54 L75 14 L102 54 L140 30 L132 82 Z" fill="url(#swg27_crn_g)" stroke="#09090b" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M22 92 Q75 102 128 92" fill="none" stroke="#c4f135" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="75" cy="14" r="6" fill="#ffffff" stroke="#09090b" stroke-width="3"/>
+          <circle cx="10" cy="30" r="5" fill="#ffffff" stroke="#09090b" stroke-width="3"/>
+          <circle cx="140" cy="30" r="5" fill="#ffffff" stroke="#09090b" stroke-width="3"/>
+        </svg>`,
+      },
+      {
+        id: 'swg27-barbed-wire-frame',
+        name: 'Streetwear Barbed Wire Oval Frame',
+        keywords: ['streetwear', 'barbed', 'wire', 'frame', 'border', 'gothic', 'grunge', 'hoodie'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 110">
+          <ellipse cx="90" cy="55" rx="76" ry="40" fill="none" stroke="#e2e8f0" stroke-width="4"/>
+          <ellipse cx="90" cy="55" rx="71" ry="35" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="10 8"/>
+          <path d="M84 10 L96 20 M96 10 L84 20 M84 90 L96 100 M96 90 L84 100 M10 49 L20 61 M20 49 L10 61 M160 49 L170 61 M170 49 L160 61" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'swg27-hoodie-silhouette-blueprint',
+        name: 'Boxy Heavyweight Hoodie Tech Spec',
+        keywords: ['streetwear', 'hoodie', 'apparel', 'blueprint', 'techpack', 'fashion', 'merch', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">
+          <path d="M46 22 Q70 8 94 22 L106 38 L128 66 L112 78 L100 62 V120 H40 V62 L28 78 L12 66 L34 38 Z" fill="#18181b" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M52 24 Q70 42 88 24" fill="none" stroke="#c4f135" stroke-width="3"/>
+          <rect x="48" y="82" width="44" height="24" rx="4" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+          <line x1="63" y1="34" x2="63" y2="54" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="77" y1="34" x2="77" y2="54" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'swg27-sneaker-profile-badge',
+        name: 'High-Top Sneaker Graphic Emblem',
+        keywords: ['streetwear', 'sneaker', 'shoe', 'kicks', 'hightop', 'fashion', 'badge', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100">
+          <path d="M22 74 V26 L48 22 L66 44 L98 48 C120 50 138 60 142 74 Z" fill="#ffffff" stroke="#09090b" stroke-width="4.5" stroke-linejoin="round"/>
+          <rect x="18" y="72" width="128" height="14" rx="5" fill="#dc2626" stroke="#09090b" stroke-width="4"/>
+          <path d="M48 44 L86 58 L60 66 Z" fill="#09090b"/>
+          <line x1="56" y1="30" x2="68" y2="34" stroke="#09090b" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="62" y1="38" x2="74" y2="42" stroke="#09090b" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'swg27-cuban-link-divider',
+        name: 'Gold Cuban Chain Graphic Divider',
+        keywords: ['streetwear', 'chain', 'cuban', 'gold', 'jewelry', 'divider', 'hiphop', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 56">
+          <g fill="none" stroke="#facc15" stroke-width="6">
+            <rect x="10" y="16" width="30" height="24" rx="12"/>
+            <rect x="34" y="16" width="30" height="24" rx="12" stroke="#b45309"/>
+            <rect x="58" y="16" width="30" height="24" rx="12"/>
+            <rect x="82" y="16" width="30" height="24" rx="12" stroke="#b45309"/>
+            <rect x="106" y="16" width="30" height="24" rx="12"/>
+            <rect x="130" y="16" width="30" height="24" rx="12" stroke="#b45309"/>
+          </g>
+        </svg>`,
+      },
+      {
+        id: 'swg27-chronograph-dial',
+        name: 'Luxury Chrono Watch Bezel Graphic',
+        keywords: ['streetwear', 'watch', 'chrono', 'luxury', 'dial', 'bezel', 'accessory', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="48" fill="#18181b" stroke="#facc15" stroke-width="6"/>
+          <circle cx="60" cy="60" r="39" fill="#09090b" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4 6"/>
+          <circle cx="60" cy="40" r="8" fill="none" stroke="#94a3b8" stroke-width="2"/>
+          <circle cx="42" cy="68" r="8" fill="none" stroke="#94a3b8" stroke-width="2"/>
+          <circle cx="78" cy="68" r="8" fill="none" stroke="#94a3b8" stroke-width="2"/>
+          <line x1="60" y1="60" x2="60" y2="30" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60" y1="60" x2="82" y2="52" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/>
+          <circle cx="60" cy="60" r="5" fill="#facc15"/>
+        </svg>`,
+      },
+      {
+        id: 'swg27-fitted-cap-crest',
+        name: 'Streetwear Fitted Cap Patch Emblem',
+        keywords: ['streetwear', 'cap', 'hat', 'fitted', 'patch', 'crest', 'fashion', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 96">
+          <path d="M24 62 C24 30 50 18 76 18 C102 18 118 32 120 62 Z" fill="#18181b" stroke="#ffffff" stroke-width="4"/>
+          <path d="M20 62 H138 C134 74 114 78 96 74 H20 Z" fill="#c4f135" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+          <polygon points="74,30 78,42 90,42 80,49 84,60 74,53 64,60 68,49 58,42 70,42" fill="#facc15"/>
+        </svg>`,
+      },
+      {
+        id: 'swg27-worldwide-arch',
+        name: 'WORLDWIDE ARCHIVE Street Crest',
+        keywords: ['streetwear', 'worldwide', 'archive', 'crest', 'tshirt', 'hoodie', 'print', 'badge'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 110">
+          <rect x="10" y="14" width="140" height="82" rx="10" fill="#09090b" stroke="#ffffff" stroke-width="4"/>
+          <rect x="18" y="22" width="124" height="66" rx="5" fill="none" stroke="#c4f135" stroke-width="2"/>
+          <text x="80" y="50" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="16" fill="#ffffff" letter-spacing="1.5">WORLDWIDE</text>
+          <text x="80" y="72" text-anchor="middle" font-family="monospace" font-weight="700" font-size="11" fill="#c4f135" letter-spacing="3">STREET ARCHIVE</text>
+        </svg>`,
+      },
+      {
+        id: 'swg27-gothic-cross-star',
+        name: 'Chrome Gothic Star Back-Print Motif',
+        keywords: ['streetwear', 'gothic', 'star', 'chrome', 'tshirt', 'hoodie', 'print', 'symbol'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <path d="M60 6 L68 48 L114 60 L68 72 L60 114 L52 72 L6 60 L52 48 Z" fill="#ffffff" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M60 22 L65 52 L98 60 L65 68 L60 98 L55 68 L22 60 L55 52 Z" fill="#09090b"/>
+          <circle cx="60" cy="60" r="8" fill="#c4f135"/>
+        </svg>`,
+      },
+      {
+        id: 'swg27-spray-drip-splatter',
+        name: 'Graffiti Aerosol Paint Drip Accent',
+        keywords: ['streetwear', 'graffiti', 'drip', 'paint', 'splatter', 'spray', 'urban', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 88">
+          <path d="M10 18 H150 V34 C140 34 138 68 130 68 C122 68 120 38 110 38 C100 38 98 80 90 80 C82 80 80 34 68 34 C58 34 56 58 48 58 C40 58 38 36 28 36 C20 36 18 48 10 44 Z" fill="#ff3b8d" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+        </svg>`,
+      },
+      {
+        id: 'swg27-size-matrix-tag',
+        name: 'Apparel Size Run S-M-L-XL Matrix',
+        keywords: ['streetwear', 'size', 'tag', 'merch', 'apparel', 'label', 'tshirt', 'hoodie'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 56">
+          <rect x="6" y="8" width="164" height="40" rx="6" fill="#09090b" stroke="#ffffff" stroke-width="3"/>
+          <rect x="90" y="13" width="34" height="30" rx="4" fill="#c4f135"/>
+          <text x="27" y="33" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="13" fill="#94a3b8">S</text>
+          <text x="67" y="33" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="13" fill="#94a3b8">M</text>
+          <text x="107" y="33" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="13" fill="#09090b">L</text>
+          <text x="148" y="33" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="13" fill="#ffffff">XL</text>
+        </svg>`,
+      },
+      {
+        id: 'swg27-no-restock-seal',
+        name: 'NO RESTOCK Heavyweight Drop Stamp',
+        keywords: ['streetwear', 'restock', 'drop', 'limited', 'stamp', 'badge', 'merch', 'promo'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="50" fill="#dc2626" stroke="#ffffff" stroke-width="5"/>
+          <circle cx="60" cy="60" r="41" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="6 4"/>
+          <text x="60" y="54" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="15" fill="#ffffff" letter-spacing="1">NO</text>
+          <text x="60" y="73" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="13" fill="#fef08a" letter-spacing="1.2">RESTOCK</text>
+        </svg>`,
+      },
+    ],
+  },
 ];
