@@ -211,10 +211,17 @@ describe('2027 Trend Workflows Engine', () => {
   it('builds executable canvas plans for all 5 2027 Trend Workflows', () => {
     const board = makeSampleArtboard();
 
-    // 1. Bedazzled -> coats headline in rhinestone surface FX
+    // 1. Bedazzled -> coats headline + hero product in crystal surface FX and drops optical sparkle flare
     const bedazzled = build2027TrendWorkflowPlan(board, 'bedazzled', { rhinestoneVariant: 'crystal-pave' });
     const headlinePatch = bedazzled.layerUpdates.find((u) => u.id === 'txt-headline')?.patch as any;
+    const heroBedazPatch = bedazzled.layerUpdates.find((u) => u.id === 'img-hero')?.patch as any;
+    expect(headlinePatch?.surfaceEffect?.enabled).toBe(true);
     expect(headlinePatch?.surfaceEffect?.preset).toBe('crystal-pave');
+    expect(heroBedazPatch?.surfaceEffect?.enabled).toBe(true);
+    expect(heroBedazPatch?.surfaceEffect?.preset).toBe('crystal-pave');
+    expect(
+      bedazzled.addedLayers.some((l) => l.type === 'image' && l.src.includes('nb3-27-bedaz-sparkle-star-cluster.webp'))
+    ).toBe(true);
     expect(bedazzled.suggestedAssets.length).toBeGreaterThanOrEqual(2);
 
     // 2. Collage Drop -> adds torn edge + tape/pin overlays + Phone-Native UI cutout

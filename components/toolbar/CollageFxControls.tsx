@@ -3,6 +3,8 @@ import type { DitherAlgorithm, ImageLayer, PrintEffectConfig, PrintEffectMode, T
 import { useStore } from '../../store/useStore';
 import { buildCollageOverlaysForImage } from '../../services/collageFinishingEngine';
 import { DITHER_DUOTONE_PRESETS } from '../../utils/collageFx';
+import { isRhinestonePreset, type RhinestoneVariant } from '../../utils/rhinestoneFilter';
+import { generateLayerId } from '../../utils/layers/layerUtils';
 
 const DITHER_ALGORITHMS: Array<{ id: DitherAlgorithm; label: string }> = [
   { id: 'atkinson', label: 'Atkinson' },
@@ -116,8 +118,126 @@ export const CollageFxControls: React.FC<CollageFxControlsProps> = ({ layer, han
     }
   };
 
+  const activeCrystalPreset: RhinestoneVariant | 'off' =
+    layer.surfaceEffect?.enabled && isRhinestonePreset(layer.surfaceEffect.preset) ? layer.surfaceEffect.preset : 'off';
+
+  const setCrystalCoat = (preset: RhinestoneVariant | 'off') => {
+    if (preset === 'off') {
+      handleUpdateLayer({
+        surfaceEffect: layer.surfaceEffect ? { ...layer.surfaceEffect, enabled: false, preset: 'none' } : undefined,
+      });
+      return;
+    }
+    const defaultScale = Math.max(
+      8,
+      Math.min(20, Math.round(Math.min(layer.width || 300, layer.height || 300) * 0.032))
+    );
+    handleUpdateLayer({
+      surfaceEffect: {
+        enabled: true,
+        preset,
+        scale: layer.surfaceEffect?.scale ?? defaultScale,
+        intensity: layer.surfaceEffect?.intensity ?? 1.15,
+      },
+    });
+  };
+
+  const addSparkleFlare = () => {
+    const flareSize = Math.round(Math.max(84, Math.min(180, Math.min(layer.width || 240, layer.height || 240) * 0.36)));
+    addLayer({
+      id: generateLayerId('image'),
+      type: 'image',
+      name: 'Optical Sparkle Flare',
+      src: '/images/studio-2026/nb3-27-bedaz-sparkle-star-cluster.webp',
+      x: Math.round(layer.x + (layer.width || 240) - flareSize * 0.65),
+      y: Math.round(layer.y - flareSize * 0.25),
+      width: flareSize,
+      height: flareSize,
+      rotation: 8,
+      opacity: 1,
+      locked: false,
+      visible: true,
+      flipX: false,
+      flipY: false,
+    });
+  };
+
   return (
     <div className="flex flex-col gap-4" data-testid="collage-fx-controls">
+      <div>
+        <div className="flex items-center justify-between mb-2 px-1">
+          <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Bedazzled Crystal Coat</h4>
+          <button
+            type="button"
+            data-testid="bedazzled-add-sparkle"
+            onClick={addSparkleFlare}
+            className="px-2 py-0.5 rounded-md border border-fuchsia-400/35 bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-[9.5px] font-bold text-fuchsia-200 transition-all"
+            title="Drop an optical chrome-diamond sparkle flare on this layer"
+          >
+            + Sparkle Flare
+          </button>
+        </div>
+        <div className="grid grid-cols-3 gap-1">
+          {(
+            [
+              { id: 'off', label: 'Off' },
+              { id: 'rhinestone', label: 'Rhinestone' },
+              { id: 'crystal-pave', label: 'Crystal Pave' },
+            ] as const
+          ).map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              data-testid={`crystal-coat-${mode.id}`}
+              onClick={() => setCrystalCoat(mode.id)}
+              className={chip(activeCrystalPreset === mode.id)}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+        {activeCrystalPreset !== 'off' && (
+          <div className="mt-2.5 flex flex-col gap-2.5">
+            <SliderRow
+              label="Gem Size"
+              testId="crystal-gem-size"
+              value={layer.surfaceEffect?.scale ?? 12}
+              min={5}
+              max={28}
+              step={1}
+              onChange={(v) =>
+                handleUpdateLayer({
+                  surfaceEffect: {
+                    enabled: true,
+                    preset: activeCrystalPreset,
+                    scale: v,
+                    intensity: layer.surfaceEffect?.intensity ?? 1.15,
+                  },
+                })
+              }
+            />
+            <SliderRow
+              label="Glint Intensity"
+              testId="crystal-glint-intensity"
+              value={layer.surfaceEffect?.intensity ?? 1.15}
+              min={0.5}
+              max={1.6}
+              step={0.05}
+              onChange={(v) =>
+                handleUpdateLayer({
+                  surfaceEffect: {
+                    enabled: true,
+                    preset: activeCrystalPreset,
+                    scale: layer.surfaceEffect?.scale ?? 12,
+                    intensity: v,
+                  },
+                })
+              }
+            />
+          </div>
+        )}
+      </div>
+
       <div>
         <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">Lo-Fi Print</h4>
         <div className="grid grid-cols-5 gap-1">

@@ -353,6 +353,7 @@ export function build2027TrendWorkflowPlan(
           fontFamily: workflow.displayFont,
           color: workflow.palette.primaryText,
           surfaceEffect: {
+            enabled: true,
             preset: variant,
             scale: pitch,
             intensity: 1.15,
@@ -370,10 +371,18 @@ export function build2027TrendWorkflowPlan(
         } as Partial<Layer>,
       });
     }
-    for (const img of primaryImages) {
+    const productTargets = options.targetLayerId ? primaryImages : nonBackdropImages;
+    for (const img of productTargets) {
+      const imgPitch = Math.max(8, Math.min(20, Math.round(Math.min(img.width || 320, img.height || 320) * 0.032)));
       layerUpdates.push({
         id: img.id,
         patch: {
+          surfaceEffect: {
+            enabled: true,
+            preset: variant,
+            scale: imgPitch,
+            intensity: 1.2,
+          },
           filters: {
             ...(img.filters || {}),
             contrast: Math.max(108, img.filters?.contrast ?? 100),
@@ -381,6 +390,42 @@ export function build2027TrendWorkflowPlan(
           },
         } as Partial<Layer>,
       });
+    }
+    if (productTargets.length > 0) {
+      notes.push(`Coated ${productTargets.length} product/image layer(s) in ${variant} faceted crystals.`);
+    }
+
+    if (options.addAccentCutout !== false) {
+      const sparkleAsset = findStudio3DAssetById('nb3-27-bedaz-sparkle-star-cluster');
+      if (sparkleAsset) {
+        const anchor = productTargets[0] || headline;
+        const flareSize = Math.round(
+          Math.max(88, Math.min(200, (anchor ? Math.min(anchor.width || 240, anchor.height || 240) : 260) * 0.36))
+        );
+        const rawX = anchor
+          ? Math.round(anchor.x + (anchor.width || 240) - flareSize * 0.65)
+          : Math.round(artboard.width - flareSize - 42);
+        const rawY = anchor ? Math.round(anchor.y - flareSize * 0.28) : 48;
+        const x = Math.max(12, Math.min(artboard.width - flareSize - 12, rawX));
+        const y = Math.max(12, Math.min(artboard.height - flareSize - 12, rawY));
+        addedLayers.push({
+          id: generateLayerId('image'),
+          type: 'image',
+          name: 'Optical Sparkle Flare',
+          src: sparkleAsset.src,
+          x,
+          y,
+          width: flareSize,
+          height: flareSize,
+          rotation: 8,
+          opacity: 1,
+          locked: false,
+          visible: true,
+          flipX: false,
+          flipY: false,
+        });
+        notes.push('Added optical chrome-diamond sparkle flare on the primary specular highlight corner.');
+      }
     }
     notes.push('Set dark gallery backdrop (#0d0a14) so crystal facets and specular highlights pop.');
   } else if (workflow.id === 'collage-drop') {
