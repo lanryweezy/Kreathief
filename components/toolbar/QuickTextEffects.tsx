@@ -81,10 +81,10 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
 
       <Dropdown anchorRef={effectsButtonRef} isOpen={showEffects} onClose={() => setShowEffects(false)} align="left">
         <div className="w-76 bg-surface-dark-3 rounded-xl shadow-2xl border border-white/10 p-3 animate-fadeIn backdrop-blur-xl">
-          {/* 1-Click Chrome & Bubble Quick Actions */}
+          {/* 1-Click Chrome, Bubble & Bedazzled Quick Actions */}
           <div className="mb-2.5">
             <div className="text-[9px] font-black uppercase tracking-wider text-gray-400 mb-1.5">
-              1-Click Chrome & Bubble
+              1-Click 2027 Surface FX
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <button
@@ -149,6 +149,36 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
                   style={{ background: 'linear-gradient(135deg,#e0f2fe,#38bdf8,#0369a1)' }}
                 />
                 <span className="truncate">Jelly Bubble</span>
+              </button>
+              <button
+                type="button"
+                data-testid="quick-fx-crystal-pave"
+                onClick={() => {
+                  onUpdateLayer(layer.id, applyTextEffectPreset(layer, 'crystalRhinestone'));
+                  setShowEffects(false);
+                }}
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-slate-200/10 hover:bg-slate-200/20 border border-slate-200/35 text-[10px] font-bold text-slate-100 transition-all cursor-pointer"
+              >
+                <span
+                  className="w-3.5 h-3.5 rounded-full shrink-0 border border-white/60"
+                  style={{ background: 'radial-gradient(circle at 35% 30%, #ffffff, #cbd5e1 55%, #334155)' }}
+                />
+                <span className="truncate">Crystal Pave</span>
+              </button>
+              <button
+                type="button"
+                data-testid="quick-fx-pink-diamante"
+                onClick={() => {
+                  onUpdateLayer(layer.id, applyTextEffectPreset(layer, 'pinkDiamante'));
+                  setShowEffects(false);
+                }}
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/40 text-[10px] font-bold text-fuchsia-200 transition-all cursor-pointer"
+              >
+                <span
+                  className="w-3.5 h-3.5 rounded-full shrink-0 border border-white/60"
+                  style={{ background: 'radial-gradient(circle at 35% 30%, #ffffff, #f472b6 50%, #9d174d)' }}
+                />
+                <span className="truncate">Pink Diamante</span>
               </button>
             </div>
           </div>

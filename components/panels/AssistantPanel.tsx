@@ -22,6 +22,11 @@ import {
   parseRichAgentSegments,
   type StudioSlashCommand,
 } from '../../utils/promptEnhancer';
+import {
+  build2027TrendWorkflowPlan,
+  TREND_WORKFLOWS_2027,
+  type TrendWorkflow2027Id,
+} from '../../services/trendWorkflows2027';
 
 const RichAgentMessage: React.FC<{ content: string }> = ({ content }) => {
   const lines = String(content || '').split('\n');
@@ -838,6 +843,25 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     agentStatus !== 'planning' &&
     agentStatus !== 'error';
 
+  const handleApply2027Trend = (workflowId: TrendWorkflow2027Id, slashCommand: string) => {
+    const state = useStore.getState();
+    const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+    if (!board || board.layers.length === 0) {
+      setInput(`${slashCommand} `);
+      return;
+    }
+    const plan = build2027TrendWorkflowPlan(board, workflowId);
+    state.saveToHistory?.();
+    state.setCanvasBackgroundColor(plan.backgroundColor);
+    for (const upd of plan.layerUpdates) {
+      state.updateLayer(upd.id, upd.patch);
+    }
+    for (const added of plan.addedLayers) {
+      state.addLayer(added);
+    }
+    state.addToast?.(`${plan.workflow.name} applied (undoable with Ctrl+Z)`, 'success');
+  };
+
   return (
     <div className="flex flex-col h-full bg-[#0A0A0C] z-[110]">
       {/* Header */}
@@ -954,6 +978,44 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 <span className="text-zinc-200 font-mono">@Layer</span> to target layers, or type{' '}
                 <span className="text-zinc-200 font-mono">/</span> for instant studio commands.
               </p>
+            </div>
+
+            {/* 1-Click 2027 Trend Workflows */}
+            <div className="space-y-2" data-testid="trend-workflows-2027-strip">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-micro font-semibold text-zinc-400 uppercase tracking-widest">
+                  2027 Trend Workflows
+                </span>
+                <span className="text-[9px] font-mono text-zinc-500">
+                  {hasLayers ? '1-click apply' : '1-click prompt'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {TREND_WORKFLOWS_2027.map((wf) => (
+                  <button
+                    key={wf.id}
+                    type="button"
+                    data-testid={`trend-wf-btn-${wf.id}`}
+                    onClick={() => handleApply2027Trend(wf.id, wf.slashCommand)}
+                    className="text-left px-2.5 py-2 bg-[#101013] hover:bg-white/[0.07] border border-white/10 hover:border-white/25 rounded-xl transition-all group"
+                    title={wf.tagline}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0 border border-white/25"
+                          style={{ backgroundColor: wf.palette.accent }}
+                        />
+                        <span className="text-[11px] font-semibold text-zinc-200 group-hover:text-white truncate">
+                          {wf.name.split(' & ')[0]}
+                        </span>
+                      </span>
+                      <span className="text-[9px] font-mono text-zinc-500 shrink-0">{wf.slashCommand}</span>
+                    </div>
+                    <span className="text-[9.5px] text-zinc-500 line-clamp-1 mt-0.5 block">{wf.tagline}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="space-y-2">
