@@ -92,7 +92,9 @@ export const TREND_WORKFLOWS_2027: readonly TrendWorkflow2027Spec[] = [
     featuredCutoutIds: [
       'nb3-27-cui-camera-viewfinder',
       'nb3-27-cui-music-player',
-      'nb3-27-cui-notification-bubble',
+      'nb3-27-cui-taped-polaroid',
+      'nb3-27-cui-voice-memo-wave',
+      'nb3-27-cui-numbered-spec-tag',
       'nb3-27-cui-airdrop-modal',
     ],
   },
@@ -143,7 +145,13 @@ export const TREND_WORKFLOWS_2027: readonly TrendWorkflow2027Spec[] = [
     displayFont: 'Fredoka',
     bodyFont: 'Plus Jakarta Sans',
     recommendedAssetQueries: ['retro mascot', 'coffee mascot', 'earth mascot', 'vinyl badge'],
-    featuredCutoutIds: ['nb3-27-vint-retro-rubberhose-coffee', 'nb3-27-vint-retro-globe-mascot-peace'],
+    featuredCutoutIds: [
+      'nb3-27-whim-googly-croissant',
+      'nb3-27-whim-smiling-matcha',
+      'nb3-27-whim-skate-mushroom',
+      'nb3-27-whim-disco-strawberry',
+      'nb3-27-vint-retro-rubberhose-coffee',
+    ],
   },
   {
     id: 'ai-ugc',
