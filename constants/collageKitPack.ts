@@ -9,7 +9,7 @@ import { hashNoise } from '../utils/collageFx';
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Tape strip with torn (zig-zag fibre) ends and straight long edges. */
-function tapeStripPath(width: number, height: number, seed: number): string {
+export function tapeStripPath(width: number, height: number, seed: number): string {
   const teeth = Math.max(6, Math.round(height / 4));
   const depth = Math.max(4, width * 0.035);
   const pts: string[] = [];
@@ -29,7 +29,7 @@ function tapeStripPath(width: number, height: number, seed: number): string {
 }
 
 /** Irregular torn paper scrap: every edge ripped with a slow wobble plus fine fibre. */
-function tornScrapPath(width: number, height: number, seed: number, amplitude: number): string {
+export function tornScrapPath(width: number, height: number, seed: number, amplitude: number): string {
   const pts: string[] = [];
   const step = Math.max(3, amplitude / 2);
   const offset = (edge: number, t: number) => {

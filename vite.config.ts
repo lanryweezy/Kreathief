@@ -414,6 +414,12 @@ export default defineConfig(({ mode }) => {
             if (normalizedId.includes('/constants/editorialFramesInfographicsPacks')) {
               return 'chunk-editorial-vectors';
             }
+            if (normalizedId.includes('/constants/expandedPackWave2A')) {
+              return 'chunk-pack-expansions-a';
+            }
+            if (normalizedId.includes('/constants/expandedPackWave2B')) {
+              return 'chunk-pack-expansions-b';
+            }
             if (
               normalizedId.includes('/constants/premiumGraphicPacks') ||
               normalizedId.includes('/constants/expandedPackItems') ||

@@ -5,6 +5,8 @@ import { EXPANDED_PACK_ITEMS, TREND_2026_VECTOR_PACKS } from './expandedPackItem
 import { NB3_2026_TREND_PACKS } from './nb3Studio2026Packs';
 import { STICKERS_2D_VECTOR_PACKS } from './stickers2dVectorPacks';
 import { EDITORIAL_FRAMES_INFOGRAPHICS_PACKS } from './editorialFramesInfographicsPacks';
+import { EXPANDED_PACK_ITEMS_WAVE_2A } from './expandedPackWave2A';
+import { EXPANDED_PACK_ITEMS_WAVE_2B } from './expandedPackWave2B';
 
 export interface PremiumGraphicAsset {
   id: string;
@@ -1771,19 +1773,23 @@ const BASE_PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
   },
 ];
 
+const withExpandedItems = (pack: PremiumGraphicPack): PremiumGraphicPack => {
+  const extra1 = EXPANDED_PACK_ITEMS[pack.id];
+  const extra2a = EXPANDED_PACK_ITEMS_WAVE_2A[pack.id];
+  const extra2b = EXPANDED_PACK_ITEMS_WAVE_2B[pack.id];
+  if (!extra1?.length && !extra2a?.length && !extra2b?.length) {
+    return pack;
+  }
+  return {
+    ...pack,
+    items: [...pack.items, ...(extra1 || []), ...(extra2a || []), ...(extra2b || [])],
+  };
+};
+
 export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
   ...NB3_2026_TREND_PACKS,
   ...EDITORIAL_FRAMES_INFOGRAPHICS_PACKS,
   ...STICKERS_2D_VECTOR_PACKS,
-  ...TREND_2026_VECTOR_PACKS,
-  ...BASE_PREMIUM_GRAPHIC_PACKS.map((pack) => {
-    const extra = EXPANDED_PACK_ITEMS[pack.id];
-    if (!extra || extra.length === 0) {
-      return pack;
-    }
-    return {
-      ...pack,
-      items: [...pack.items, ...extra],
-    };
-  }),
+  ...TREND_2026_VECTOR_PACKS.map(withExpandedItems),
+  ...BASE_PREMIUM_GRAPHIC_PACKS.map(withExpandedItems),
 ];
