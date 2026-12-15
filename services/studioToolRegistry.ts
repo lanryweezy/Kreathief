@@ -41,6 +41,7 @@ import {
   eraseRasterTextWithNB3,
   identifyFontsAndTextInImage,
 } from './aiRetypeService';
+import { applyMasterSkillToArtboard, auditCanvasWithMasterSkill, MASTER_DESIGN_SKILLS } from './masterDesignSkills';
 import {
   applyCampaignStyleAcrossArtboards,
   cloneLayerAcrossArtboards,
@@ -3848,6 +3849,117 @@ export function ensureStudioToolsRegistered(): void {
       };
     },
   });
+
+  // 45. audit_master_design_critique (Master Art Director Anti-Pattern & Thumbnail Audit)
+  registerStudioTool({
+    name: 'audit_master_design_critique',
+    label: 'Auditing canvas with Master Art Director critique',
+    description:
+      'Critiques the active artboard against any of the 16 Master Art Director Skills (Saul Bass, Chip Kidd, Massimo Vignelli, Paul Rand, Paula Scher, Jessica Walsh, David Carson, Alexey Brodovitch, Herb Lubalin, Milton Glaser, April Greiman, Sachin Teng, Tibor Kalman, Pop Art Graphic, Book Cover Pro, Minimal Storyboard). Runs quantitative checks for 150px thumbnail readability, font bloat (>2 families), size-only hierarchy, palette budget, negative space, and book-cover title safe zones.',
+    permissionLevel: 'safe',
+    mutatesCanvas: false,
+    inputSchema: z.object({
+      skillId: z.string().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        skillId: {
+          type: 'string',
+          description: `Master skill ID or name (${MASTER_DESIGN_SKILLS.map((s) => s.id).join(', ')}). Defaults to massimo-vignelli.`,
+        },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      if (!board) {
+        return {
+          success: false,
+          summary: 'No active artboard to critique.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'No active artboard',
+        };
+      }
+      const report = auditCanvasWithMasterSkill(
+        {
+          width: board.width || 1080,
+          height: board.height || 1080,
+          layers: board.layers || [],
+          backgroundColor: (board as any).backgroundColor || state.canvasBackgroundColor || '#ffffff',
+        },
+        input.skillId
+      );
+      return {
+        success: true,
+        summary: report.summary,
+        didMutate: false,
+        touchedLayerIds: [],
+        data: report,
+      };
+    },
+  });
+
+  // 46. apply_master_art_direction (1-Click Master Art Director Transformation)
+  registerStudioTool({
+    name: 'apply_master_art_direction',
+    label: 'Applying Master Art Director system',
+    description:
+      'Transforms the active artboard live layers into a cohesive Master Art Director system (curated palette, disciplined 2-font pairing, display tracking/leading, hierarchy scale, and book-cover title zone placement) in one undoable step.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      skillId: z.string().min(1),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['skillId'],
+      properties: {
+        skillId: {
+          type: 'string',
+          description: `Master skill ID or name (${MASTER_DESIGN_SKILLS.map((s) => s.id).join(', ')}).`,
+        },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      if (!board) {
+        return {
+          success: false,
+          summary: 'No active artboard to restyle.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'No active artboard',
+        };
+      }
+      const transformed = applyMasterSkillToArtboard(board, input.skillId);
+      state.saveToHistory?.();
+      state.setCanvasBackgroundColor(transformed.backgroundColor);
+      if (typeof state.setLayers === 'function') {
+        state.setLayers(transformed.layers);
+      } else {
+        for (const layer of transformed.layers) {
+          if (transformed.touchedLayerIds.includes(layer.id)) {
+            state.updateLayer(layer.id, layer);
+          }
+        }
+      }
+      return {
+        success: true,
+        summary: `Applied ${transformed.skill.name} art direction across ${transformed.touchedLayerIds.length} layer(s) (${transformed.skill.constraints.displayFont} / ${transformed.skill.constraints.bodyFont}, bg ${transformed.backgroundColor}).`,
+        didMutate: true,
+        touchedLayerIds: transformed.touchedLayerIds,
+        data: {
+          skillId: transformed.skill.id,
+          masterName: transformed.skill.name,
+          backgroundColor: transformed.backgroundColor,
+          recommended3DQueries: transformed.skill.constraints.preferred3DAssetQueries,
+        },
+      };
+    },
+  });
 }
 
 export function getOpenRouterStudioTools(): OpenRouterFunctionTool[] {
@@ -3976,6 +4088,18 @@ const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
   {
     pattern: /\b(animate|animation|motion|entrance|bounce|fade|pulse|kinetic|video)\b/i,
     tools: ['choreograph_motion'],
+  },
+  {
+    pattern:
+      /\b(director|critique|anti.?pattern|thumbnail\s*test|saul\s*bass|chip\s*kidd|vignelli|paul\s*rand|paula\s*scher|jessica\s*walsh|david\s*carson|brodovitch|lubalin|milton\s*glaser|greiman|sachin\s*teng|kalman|pop\s*art|book\s*cover|novel\s*cover|storyboard|title\s*sequence|swiss\s*grid)\b/i,
+    tools: [
+      'audit_master_design_critique',
+      'apply_master_art_direction',
+      'search_studio_3d_assets',
+      'add_studio_3d_asset',
+      'fix_layout_and_safe_zones',
+      'audit_and_fix_contrast',
+    ],
   },
   {
     pattern:

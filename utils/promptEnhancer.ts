@@ -10,18 +10,58 @@ export const STUDIO_SLASH_COMMANDS: StudioSlashCommand[] = [
   {
     command: '/3d',
     label: 'Add 3D Studio Cutout',
-    description: 'Search 440+ pre-rendered Nano Banana 3 transparent 3D cutouts and place on canvas',
+    description: 'Search 616+ pre-rendered Studio 3D transparent cutouts and place on canvas',
+    prompt: 'Search the Studio 3D cutout library for a matching 3D prop and place it cleanly into the composition: ',
+    badge: '3D',
+  },
+  {
+    command: '/director',
+    label: 'Master Art Director Style',
+    description: 'Apply Saul Bass, Chip Kidd, Vignelli, Paul Rand, Paula Scher, Jessica Walsh, Carson, or Brodovitch',
     prompt:
-      'Search the Studio NB3 3D cutout library for a matching 3D prop and place it cleanly into the composition: ',
-    badge: 'NB3 3D',
+      'Apply Master Art Director styling to this artboard (e.g. Saul Bass, Vignelli, Jessica Walsh, or Chip Kidd): ',
+    badge: 'MASTER',
+  },
+  {
+    command: '/critique',
+    label: 'Master Critique & Anti-Pattern Audit',
+    description:
+      'Score 150px thumbnail readability, font bloat, size-only hierarchy, palette budget, and breathing room',
+    prompt:
+      'Run a Master Art Director critique on this artboard checking 150px thumbnail legibility, font discipline, hierarchy, palette budget, and negative space, then recommend or apply fixes.',
+    badge: 'AUDIT',
+  },
+  {
+    command: '/book-cover',
+    label: 'Book Cover Concept Art',
+    description: 'Genre color coding, upper 30% title safe zone, lower author zone, and 100x150px thumbnail test',
+    prompt:
+      'Design and align this canvas using Book Cover Concept Art standards (single iconic visual metaphor, clear upper 30% title zone, lower author zone, and 100x150px thumbnail legibility): ',
+    badge: 'COVER',
+  },
+  {
+    command: '/pop-art',
+    label: 'Pop Art CMYK Graphic',
+    description: 'Flat saturated CMYK primary fields, heavy uniform black outlines, and bold halftone impact',
+    prompt:
+      'Transform this artboard into a bold Pop Art CMYK graphic with flat primary color fields, heavy black outlines, and punchy display typography.',
+    badge: 'POP',
+  },
+  {
+    command: '/storyboard',
+    label: 'Minimal Graphic Storyboard',
+    description: 'Silhouette readability test, 3-value contrast limit, and single-read frame clarity',
+    prompt:
+      'Refine this layout using Minimal Graphic Storyboard & Title Sequence rules (silhouette clarity, 3-value maximum, and single-read focal impact).',
+    badge: 'BOARD',
   },
   {
     command: '/holiday',
     label: 'Decorate Christmas & NYE 2027',
-    description: 'Add luxury Nano Banana 3 Christmas ornaments, gifts, or 2027 champagne cutouts',
+    description: 'Add luxury Studio 3D Christmas ornaments, gifts, or 2027 champagne cutouts',
     prompt:
-      'Decorate this layout with matching Nano Banana 3 Christmas and New Year 2027 transparent 3D cutouts without covering the headline.',
-    badge: 'NB3 3D',
+      'Decorate this layout with matching Studio 3D Christmas and New Year 2027 transparent cutouts without covering the headline.',
+    badge: '3D',
   },
   {
     command: '/contrast',
@@ -52,13 +92,13 @@ export const STUDIO_SLASH_COMMANDS: StudioSlashCommand[] = [
     label: 'Remove Image Background',
     description: 'Isolate the selected image subject onto a clean transparent cutout',
     prompt: 'Remove the background on the selected image cleanly and center the isolated cutout.',
-    badge: 'NB3',
+    badge: 'AI',
   },
   {
     command: '/upscale',
-    label: '4K Print Upsample (NB3)',
+    label: '4K Print Upsample',
     description: 'Upsample the selected image to sharp 4K resolution for commercial print',
-    prompt: 'Upsample the selected image layer to sharp 4K print resolution using Nano Banana 3.',
+    prompt: 'Upsample the selected image layer to sharp 4K print resolution.',
     badge: '4K',
   },
   {
