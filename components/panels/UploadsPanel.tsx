@@ -204,15 +204,25 @@ export const UploadsPanel: React.FC<UploadsPanelProps> = () => {
           {filteredUploads && filteredUploads.length > 0 ? (
             filteredUploads.map((url, idx) => (
               <div
-                key={idx}
-                className="aspect-square rounded-lg border border-gray-800 overflow-hidden relative group cursor-pointer bg-surface-dark-3 hover:border-brand-600 transition-all"
+                key={`${url}-${idx}`}
+                className="aspect-square rounded-lg border border-gray-800 overflow-hidden relative group cursor-pointer bg-surface-dark-3 hover:border-brand-600 transition-all flex items-center justify-center p-1"
+                style={{
+                  backgroundImage:
+                    'linear-gradient(45deg, rgba(255,255,255,0.03) 25%, transparent 25%), linear-gradient(-45deg, rgba(255,255,255,0.03) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.03) 75%), linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.03) 75%)',
+                  backgroundSize: '12px 12px',
+                  backgroundPosition: '0 0, 0 6px, 6px -6px, -6px 0px',
+                }}
                 draggable
                 onDragStart={(e) => {
                   e.dataTransfer.setData('text/plain', url);
                   e.dataTransfer.effectAllowed = 'copy';
                 }}
               >
-                <img src={url} alt="Uploaded image" className="w-full h-full object-cover pointer-events-none" loading="lazy" />
+                <img
+                  src={url}
+                  alt={`Uploaded asset ${idx + 1}`}
+                  className="w-full h-full object-contain pointer-events-none"
+                />
                 <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                   <button
                     onClick={() => onAddImageLayer && onAddImageLayer(url)}

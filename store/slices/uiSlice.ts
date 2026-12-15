@@ -281,11 +281,15 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
     const { compressImage } = await import('../../utils/imageOptimizer');
     const compressed = await Promise.all(
       files.map(async (file) => {
-        if (!file.type.startsWith('image/')) {
+        if (!file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.type === 'image/gif') {
           return URL.createObjectURL(file);
         }
-        const blob = await compressImage(file, 1920, 0.8);
-        return URL.createObjectURL(blob);
+        try {
+          const blob = await compressImage(file, 1920, 0.8);
+          return URL.createObjectURL(blob);
+        } catch {
+          return URL.createObjectURL(file);
+        }
       })
     );
     set((state) => ({ uploads: [...state.uploads, ...compressed] }));

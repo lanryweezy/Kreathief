@@ -31,8 +31,16 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number):
 }
 
 export async function compressImage(file: File, maxWidth: number = 1920, quality: number = 0.8): Promise<Blob> {
+  if (file.type === 'image/svg+xml' || file.type === 'image/gif') {
+    return file;
+  }
+
   const img = await loadImage(file);
   let { width, height } = img;
+
+  if (!width || !height) {
+    return file;
+  }
 
   if (width > maxWidth) {
     height = Math.round((height * maxWidth) / width);
@@ -42,7 +50,10 @@ export async function compressImage(file: File, maxWidth: number = 1920, quality
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return file;
+  }
   ctx.drawImage(img, 0, 0, width, height);
 
   // Only opaque source formats can be safely re-encoded as JPEG; anything that

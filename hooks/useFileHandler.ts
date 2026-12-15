@@ -263,11 +263,15 @@ export const useFileHandler = () => {
           const safeSvg = sanitizeImportedSvg(rawSvg);
           return new File([safeSvg], file.name, { type: 'image/svg+xml' });
         }
-        if (!file.type.startsWith('image/')) {
+        if (!file.type.startsWith('image/') || file.type === 'image/gif') {
           return file;
         }
-        const blob = await compressImage(file, 1920, 0.8);
-        return new File([blob], file.name, { type: blob.type });
+        try {
+          const blob = await compressImage(file, 1920, 0.8);
+          return new File([blob], file.name, { type: blob.type || file.type });
+        } catch {
+          return file;
+        }
       })
     );
 
