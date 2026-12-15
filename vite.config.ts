@@ -266,15 +266,6 @@ export default defineConfig(({ mode }) => {
               },
             },
             {
-              urlPattern: /\/assets\/.*\.(?:js|css)$/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'hashed-assets-cache',
-                cacheableResponse: { statuses: [200] },
-                expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              },
-            },
-            {
               urlPattern: /\/(?:fonts\/.*\.woff2|styles\/fonts\.css)$/i,
               handler: 'CacheFirst',
               options: {
@@ -437,7 +428,11 @@ export default defineConfig(({ mode }) => {
             if (
               normalizedId.includes('/services/agenticCopilot') ||
               normalizedId.includes('/services/studioAgentRuntime') ||
-              normalizedId.includes('/services/studioToolRegistry')
+              normalizedId.includes('/services/studioToolRegistry') ||
+              normalizedId.includes('/services/designAgentOrchestrator') ||
+              normalizedId.includes('/services/designCompositionEngine') ||
+              normalizedId.includes('/services/aiDesignDirector') ||
+              normalizedId.includes('/services/graphicDesignStyles')
             ) {
               return 'chunk-ai-copilot';
             }
@@ -463,14 +458,6 @@ export default defineConfig(({ mode }) => {
               normalizedId.includes('/services/designStyleDatabase')
             ) {
               return 'chunk-ai-intelligence';
-            }
-            if (
-              normalizedId.includes('/services/designAgentOrchestrator') ||
-              normalizedId.includes('/services/designCompositionEngine') ||
-              normalizedId.includes('/services/aiDesignDirector') ||
-              normalizedId.includes('/services/graphicDesignStyles')
-            ) {
-              return 'chunk-ai-director';
             }
             if (
               normalizedId.includes('/components/canvas/') ||

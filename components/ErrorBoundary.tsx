@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { log } from '../utils/log';
 import { getErrorDetails } from '../utils/errorMessages';
+import { BrandLoader } from './BrandLoader';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -14,11 +15,12 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
   error: Error | null;
+  isAutoReloading: boolean;
 }
 
 const REACT_185_PATTERN = /#185|maximum update depth|objects are not valid as a react child/i;
 const CHUNK_LOAD_ERROR_PATTERN =
-  /failed to fetch dynamically imported module|importing a module script failed|chunkloaderror|loading chunk .* failed|error loading dynamically imported module|unable to preload css|expected a javascript module script/i;
+  /failed to fetch dynamically imported module|importing a module script failed|chunkloaderror|loading chunk .* failed|error loading dynamically imported module|unable to preload css|expected a javascript(?:-or-wasm)? module script|mime type of "text\/html"/i;
 const CHUNK_RELOAD_STORAGE_KEY = 'kreathief_chunk_reload_at';
 
 function isReact185Error(error: Error | null): boolean {
@@ -52,11 +54,21 @@ export function isChunkLoadError(error: Error | null): boolean {
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, isAutoReloading: false };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { hasError: true, error };
+    let shouldAutoReload = false;
+    if (typeof window !== 'undefined' && isChunkLoadError(error)) {
+      try {
+        const now = Date.now();
+        const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_STORAGE_KEY) || '0');
+        shouldAutoReload = !Number.isFinite(lastReload) || now - lastReload > 60_000;
+      } catch {
+        shouldAutoReload = false;
+      }
+    }
+    return { hasError: true, error, isAutoReloading: shouldAutoReload };
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
@@ -110,7 +122,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   reset = () => {
     this.props.onReset?.();
-    this.setState({ hasError: false, error: null });
+    this.setState({ hasError: false, error: null, isAutoReloading: false });
   };
 
   resetEditorState = async () => {
@@ -164,6 +176,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   render() {
     if (this.state.hasError && this.state.error) {
+      if (this.state.isAutoReloading) {
+        return (
+          <div className="min-h-screen w-full bg-[#09090b] flex items-center justify-center">
+            <BrandLoader size="lg" />
+          </div>
+        );
+      }
       const { fallback, componentName, variant } = this.props;
       if (typeof fallback === 'function') {
         return fallback(this.state.error, this.reset);

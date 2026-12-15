@@ -1644,7 +1644,7 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     title: 'App Icon & Launch Pack Generator',
     metaTitle: 'Free App Icon Generator (iOS Xcode, Android Adaptive, Favicon.ico & OG Card) | Kreathief',
     metaDescription:
-      'Generate a complete 29-file App Icon Launch Pack ZIP in your browser: iOS AppIcon.appiconset with Contents.json, Android mipmaps + adaptive icon, multi-res favicon.ico, site.webmanifest, and 1200x630 OpenGraph card. 100% free.',
+      'Generate a complete 30-file App Icon Launch Pack ZIP in your browser: iOS AppIcon.appiconset with Contents.json, Android mipmaps + adaptive icon, multi-res favicon.ico, site.webmanifest, and 1200x630 OpenGraph card. 100% free.',
     badge: 'Free Developer & Indie Utility',
     headline: 'Generate Every iOS, Android, PWA & Favicon Size in One Click.',
     subheadline:
@@ -1693,7 +1693,7 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
       {
         step: '03',
         title: 'Download your Launch Pack ZIP',
-        description: 'Grab all 29 production assets, Xcode Contents.json, favicon.ico, and HTML tags in one click.',
+        description: 'Grab all 30 production assets, Xcode Contents.json, favicon.ico, and HTML tags in one click.',
       },
     ],
     faqs: [

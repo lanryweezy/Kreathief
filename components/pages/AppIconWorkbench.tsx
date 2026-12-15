@@ -395,24 +395,26 @@ export const AppIconWorkbench: React.FC<AppIconWorkbenchProps> = ({ onLaunchEdit
 
           {/* Primary Export + Studio Funnel */}
           <div className="p-4 rounded-2xl bg-black/30 border border-white/10 space-y-3">
-            <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="flex flex-col gap-2.5">
               <Button
                 variant="primary"
                 size="lg"
                 onClick={() => void handleDownloadPack()}
                 disabled={isExporting}
-                className="flex-1 font-bold"
+                className="w-full font-bold whitespace-nowrap"
               >
-                <Icons.Download className="w-4 h-4 mr-2" />
-                {isExporting
-                  ? `Packing (${progress}%)...`
-                  : `Download Launch Pack (.ZIP · ${estimatedFileCount} files)`}
+                <Icons.Download className="w-4 h-4 mr-2 shrink-0" />
+                <span>
+                  {isExporting
+                    ? `Packing (${progress}%)...`
+                    : `Download Launch Pack (.ZIP · ${estimatedFileCount} files)`}
+                </span>
               </Button>
               <Button
                 variant="secondary"
-                size="lg"
+                size="md"
                 onClick={() => onLaunchEditor('app-icon')}
-                className="font-semibold"
+                className="w-full font-semibold"
               >
                 Design Custom 3D Icon in Studio
               </Button>

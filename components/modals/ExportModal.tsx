@@ -1720,7 +1720,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 onClick={() => void handleExportAppIconPack()}
                 disabled={isExporting}
                 className="w-full py-2.5 px-3.5 rounded-xl border border-brand-500/35 bg-brand-500/10 hover:bg-brand-500/20 text-xs font-bold text-white transition-all flex items-center justify-between gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
-                title="Export 29-file ZIP: iOS Xcode AppIcon.appiconset, Android mipmaps & adaptive icon, multi-res favicon.ico, site.webmanifest & 1200x630 OG card"
+                title="Export 30-file ZIP: iOS Xcode AppIcon.appiconset, Android mipmaps & adaptive icon, multi-res favicon.ico, site.webmanifest & 1200x630 OG card"
               >
                 <span className="flex items-center gap-2">
                   <Icons.Download className="w-3.5 h-3.5 text-brand-300" />

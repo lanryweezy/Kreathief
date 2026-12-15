@@ -101,12 +101,15 @@ if (typeof window !== 'undefined') {
   });
 }
 
+const isDeployedOrigin =
+  typeof window !== 'undefined' && !/^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/i.test(window.location.hostname);
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <HelmetProvider>
       <BrowserRouter>
         <App />
-        <Analytics />
+        {isDeployedOrigin && <Analytics />}
       </BrowserRouter>
     </HelmetProvider>
   </React.StrictMode>
