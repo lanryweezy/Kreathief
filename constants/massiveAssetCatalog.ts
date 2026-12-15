@@ -36,6 +36,7 @@ const PACK_PRIMARY_CATEGORY: Record<string, PackCategory> = {
   'nb3-creator-gaming-2027': 'tech-creator',
 
   // NB3 Streetwear, Music, Commerce & Lifestyle 3D Cutout Packs
+  'nb3-product-podiums-2027': 'commerce-lifestyle',
   'nb3-vintage-labels-merch-2027': 'commerce-lifestyle',
   'nb3-streetwear-prints-2027': 'commerce-lifestyle',
   'nb3-streetwear-archive-2027': 'commerce-lifestyle',
@@ -48,6 +49,7 @@ const PACK_PRIMARY_CATEGORY: Record<string, PackCategory> = {
   'nb3-streetwear-sports-2027': 'commerce-lifestyle',
 
   // NB3 2026/2027 Aesthetic & Material 3D Cutout Packs
+  'nb3-splashes-motion-fx-2027': 'trends-2027',
   'nb3-human-craft-stamps-2027': 'trends-2027',
   'nb3-lowpoly-lofi-2027': 'trends-2027',
   'nb3-collage-phone-ui-2027': 'trends-2027',
