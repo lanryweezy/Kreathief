@@ -74,15 +74,19 @@ describe('Kreathief Studio Asset Ecosystem (Premium Packs, Frames & 3D Vault)', 
     }
   });
 
-  it('generates valid 3D typography SVGs across all 14 physical materials and 8 lettering classes', () => {
+  it('generates valid 3D typography SVGs across all 18 physical materials and 8 lettering classes', () => {
     const materials: Typography3DMaterial[] = [
       'liquid-chrome',
+      'chrome-drip',
       'inflatable-chrome',
       'frosted-glass',
       'foil-gold',
       'molten-gold',
+      'diamond-iced',
       'graffiti-neon',
+      'neon-tube',
       'liquid-metal',
+      'holographic-foil',
       'extruded-block',
       'foil-ruby',
       'gummy-blue',
@@ -101,8 +105,11 @@ describe('Kreathief Studio Asset Ecosystem (Premium Packs, Frames & 3D Vault)', 
     const yearSvg = build3DTypographySvg('2027', 'extruded-block');
     expect(yearSvg).toContain('viewBox="0 0 290 120"');
     expect(yearSvg).toContain('>2027</text>');
+    const longWordSvg = build3DTypographySvg('SOLD OUT', 'diamond-iced');
+    expect(longWordSvg).toContain('viewBox="0 0 450 120"');
+    expect(longWordSvg).toContain('>SOLD OUT</text>');
 
-    expect(STUDIO_3D_TYPOGRAPHY_PRESETS.length).toBeGreaterThanOrEqual(42);
+    expect(STUDIO_3D_TYPOGRAPHY_PRESETS.length).toBeGreaterThanOrEqual(58);
     expect(STUDIO_3D_PROPS.length).toBeGreaterThanOrEqual(13);
     expect(ATMOSPHERIC_GRADIENTS.length).toBeGreaterThanOrEqual(6);
   });

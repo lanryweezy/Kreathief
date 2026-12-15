@@ -1744,7 +1744,7 @@ export const ElementsPanel = () => {
               </div>
             ) : activeFilter === '3d-type' ? (
               (() => {
-                const liveText = (custom3DChar.trim() || 'A').slice(0, 6);
+                const liveText = (custom3DChar.trim() || 'A').slice(0, 10);
                 const liveSvg = build3DTypographySvg(liveText, custom3DMaterial);
                 const livePreviewUrl = svgToDataUrl(liveSvg);
                 const liveDims = get3DTypographyDimensions(liveText);
@@ -1772,7 +1772,7 @@ export const ElementsPanel = () => {
                         <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-200">
                           3D Typography &amp; Lettering Studio
                         </span>
-                        <span className="text-[9px] text-gray-500 font-mono">14 Materials</span>
+                        <span className="text-[9px] text-gray-500 font-mono">18 Materials</span>
                       </div>
                       <div className="w-full h-24 rounded-lg bg-[#14151b] border border-white/10 flex items-center justify-center p-2 overflow-hidden">
                         <img
@@ -1784,12 +1784,12 @@ export const ElementsPanel = () => {
                       <div className="flex items-center gap-2">
                         <input
                           type="text"
-                          maxLength={6}
+                          maxLength={10}
                           value={custom3DChar}
                           onChange={(e) => setCustom3DChar(e.target.value.toUpperCase())}
                           placeholder="2027"
                           aria-label="Custom 3D text or symbol"
-                          className="w-24 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-center text-sm font-black text-white focus:outline-none focus:border-white/40"
+                          className="w-28 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-center text-sm font-black text-white focus:outline-none focus:border-white/40"
                         />
                         <button
                           type="button"
