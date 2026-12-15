@@ -1,5 +1,5 @@
 import type { PremiumGraphicAsset, PremiumGraphicPack } from './premiumGraphicPacks';
-import { build3DTypographySvg, type Typography3DMaterial } from './studioAssetsLibrary';
+import { build3DTypographySvg, type Typography3DMaterial } from './typography3dEngine';
 
 /**
  * Ready-to-drop 3D Typography & Lettering Studio Packs (64 assets across 2 packs):

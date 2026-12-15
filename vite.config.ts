@@ -429,7 +429,10 @@ export default defineConfig(({ mode }) => {
             if (normalizedId.includes('/constants/foodHospitalityExpansion')) {
               return 'chunk-food-hospitality-expansion';
             }
-            if (normalizedId.includes('/constants/typography3dLetteringPack')) {
+            if (
+              normalizedId.includes('/constants/typography3dEngine') ||
+              normalizedId.includes('/constants/typography3dLetteringPack')
+            ) {
               return 'chunk-3d-typography-pack';
             }
             if (normalizedId.includes('/constants/expandedPackWave2A')) {
