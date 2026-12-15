@@ -1,7 +1,14 @@
 import React from 'react';
-import type { ImageLayer, PrintEffectConfig, PrintEffectMode, TornEdgeConfig } from '../../types';
+import type { DitherAlgorithm, ImageLayer, PrintEffectConfig, PrintEffectMode, TornEdgeConfig } from '../../types';
 import { useStore } from '../../store/useStore';
 import { buildCollageOverlaysForImage } from '../../services/collageFinishingEngine';
+import { DITHER_DUOTONE_PRESETS } from '../../utils/collageFx';
+
+const DITHER_ALGORITHMS: Array<{ id: DitherAlgorithm; label: string }> = [
+  { id: 'atkinson', label: 'Atkinson' },
+  { id: 'floyd-steinberg', label: 'Floyd' },
+  { id: 'bayer', label: 'Bayer' },
+];
 
 interface CollageFxControlsProps {
   layer: ImageLayer;
@@ -17,7 +24,7 @@ const PRINT_MODES: Array<{ id: PrintEffectMode | 'off'; label: string }> = [
 ];
 
 const MODE_DEFAULTS: Record<PrintEffectMode, Partial<PrintEffectConfig>> = {
-  dither: { cellSize: 3, contrast: 1.1, levels: 2 },
+  dither: { ditherAlgorithm: 'atkinson', cellSize: 2, contrast: 1.2, levels: 2 },
   halftone: { cellSize: 7, contrast: 1.1, angle: 45 },
   xerox: { contrast: 1.6, noise: 0.45 },
   ink: { contrast: 1.35, noise: 0.55 },
@@ -127,6 +134,70 @@ export const CollageFxControls: React.FC<CollageFxControlsProps> = ({ layer, han
         </div>
         {print?.enabled && (
           <div className="mt-3 flex flex-col gap-3">
+            {print.mode === 'dither' && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest px-0.5">
+                    Algorithm
+                  </span>
+                  <div className="grid grid-cols-3 gap-1">
+                    {DITHER_ALGORITHMS.map((algo) => (
+                      <button
+                        key={algo.id}
+                        data-testid={`dither-algo-${algo.id}`}
+                        onClick={() => setPrint({ ditherAlgorithm: algo.id })}
+                        className={chip((print.ditherAlgorithm ?? 'bayer') === algo.id)}
+                      >
+                        {algo.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest px-0.5">
+                    2027 Duotone Presets
+                  </span>
+                  <div className="grid grid-cols-3 gap-1">
+                    {DITHER_DUOTONE_PRESETS.map((preset) => {
+                      const isActive =
+                        print.inkColor?.toLowerCase() === preset.inkColor.toLowerCase() &&
+                        print.paperColor?.toLowerCase() === preset.paperColor.toLowerCase() &&
+                        (print.ditherAlgorithm ?? 'bayer') === preset.algorithm;
+                      return (
+                        <button
+                          key={preset.id}
+                          data-testid={`dither-preset-${preset.id}`}
+                          onClick={() =>
+                            setPrint({
+                              ditherAlgorithm: preset.algorithm,
+                              inkColor: preset.inkColor,
+                              paperColor: preset.paperColor,
+                              cellSize: preset.cellSize,
+                              contrast: preset.contrast,
+                              levels: preset.levels,
+                            })
+                          }
+                          className={`px-1.5 py-1.5 rounded-lg border text-[10px] font-bold flex items-center justify-center gap-1.5 transition-all ${
+                            isActive
+                              ? 'border-white bg-[#FAFAFA] text-[#0A0A0C]'
+                              : 'border-white/10 bg-black/30 text-zinc-300 hover:border-white/25 hover:text-white'
+                          }`}
+                        >
+                          <span
+                            className="inline-flex w-3 h-3 rounded-full overflow-hidden border border-white/25 shrink-0"
+                            aria-hidden="true"
+                          >
+                            <span className="w-1.5 h-3" style={{ backgroundColor: preset.inkColor }} />
+                            <span className="w-1.5 h-3" style={{ backgroundColor: preset.paperColor }} />
+                          </span>
+                          <span className="truncate">{preset.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
             {print.mode !== 'xerox' && (
               <SliderRow
                 label={print.mode === 'dither' ? 'Pixel Size' : 'Dot Pitch'}

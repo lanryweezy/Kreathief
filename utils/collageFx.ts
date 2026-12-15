@@ -10,7 +10,7 @@
  * Pixel and geometry functions are pure and deterministic (seeded) so designs re-render
  * identically across sessions, collaborators and exports.
  */
-import type { PrintEffectConfig, TornEdgeConfig } from '../types';
+import type { DitherAlgorithm, PrintEffectConfig, TornEdgeConfig } from '../types';
 
 export interface ImageDataLike {
   data: Uint8ClampedArray;
@@ -108,11 +108,90 @@ export interface ResolvedPrintParams {
   noise: number;
   seed: number;
   angle: number;
+  ditherAlgorithm: DitherAlgorithm;
 }
+
+export interface DitherDuotonePreset {
+  id: string;
+  label: string;
+  algorithm: DitherAlgorithm;
+  inkColor: string;
+  paperColor: string;
+  cellSize: number;
+  contrast: number;
+  levels: number;
+}
+
+export const DITHER_DUOTONE_PRESETS: readonly DitherDuotonePreset[] = [
+  {
+    id: 'mac-1984',
+    label: 'Mac 1984',
+    algorithm: 'atkinson',
+    inkColor: '#111318',
+    paperColor: '#f4f1ea',
+    cellSize: 2,
+    contrast: 1.2,
+    levels: 2,
+  },
+  {
+    id: 'riso-red',
+    label: 'Riso Red',
+    algorithm: 'floyd-steinberg',
+    inkColor: '#e11d48',
+    paperColor: '#faf7f0',
+    cellSize: 2,
+    contrast: 1.25,
+    levels: 2,
+  },
+  {
+    id: 'acid-lime',
+    label: 'Acid Lime',
+    algorithm: 'atkinson',
+    inkColor: '#090b0e',
+    paperColor: '#ccff00',
+    cellSize: 3,
+    contrast: 1.3,
+    levels: 2,
+  },
+  {
+    id: 'blueprint',
+    label: 'Blueprint',
+    algorithm: 'floyd-steinberg',
+    inkColor: '#1d4ed8',
+    paperColor: '#eff6ff',
+    cellSize: 2,
+    contrast: 1.15,
+    levels: 2,
+  },
+  {
+    id: 'crt-cyan',
+    label: 'CRT Cyan',
+    algorithm: 'bayer',
+    inkColor: '#0b0f1a',
+    paperColor: '#00f0ff',
+    cellSize: 3,
+    contrast: 1.35,
+    levels: 2,
+  },
+  {
+    id: 'gothic-ink',
+    label: 'Gothic',
+    algorithm: 'atkinson',
+    inkColor: '#09090b',
+    paperColor: '#dc2626',
+    cellSize: 3,
+    contrast: 1.4,
+    levels: 2,
+  },
+];
 
 export function resolvePrintParams(config: PrintEffectConfig): ResolvedPrintParams {
   const defaultInk: Rgb = config.mode === 'xerox' ? [22, 22, 24] : [17, 17, 17];
   const defaultPaper: Rgb = config.mode === 'xerox' ? [240, 237, 228] : [245, 241, 230];
+  const ditherAlgorithm: DitherAlgorithm =
+    config.ditherAlgorithm === 'atkinson' || config.ditherAlgorithm === 'floyd-steinberg'
+      ? config.ditherAlgorithm
+      : 'bayer';
   return {
     ink: parseHexColor(config.inkColor, defaultInk),
     paper: config.paperColor === 'transparent' ? null : parseHexColor(config.paperColor, defaultPaper),
@@ -121,6 +200,7 @@ export function resolvePrintParams(config: PrintEffectConfig): ResolvedPrintPara
     noise: clamp01(config.noise ?? 0.45),
     seed: Number.isFinite(config.seed) ? (config.seed as number) : 1337,
     angle: Number.isFinite(config.angle) ? (config.angle as number) : 45,
+    ditherAlgorithm,
   };
 }
 
@@ -155,6 +235,112 @@ export function applyOrderedDither(src: ImageDataLike, params: ResolvedPrintPara
     }
   }
   return { data: out, width, height };
+}
+
+/**
+ * Classic 1984 Bill Atkinson error-diffusion dither (diffuses 6/8 of quantization error to 6 neighbors).
+ * Preserves crisp midtone detail and clean paper highlights for authentic retro Macintosh / zine prints.
+ */
+export function applyAtkinsonDither(src: ImageDataLike, params: ResolvedPrintParams): ImageDataLike {
+  const { width, height, data } = src;
+  const out = new Uint8ClampedArray(data.length);
+  const steps = params.levels - 1;
+  const lum = new Float32Array(width * height);
+
+  for (let idx = 0; idx < width * height; idx++) {
+    const i = idx * 4;
+    lum[idx] = data[i + 3]! === 0 ? 1 : applyContrast(luminance01(data, i), params.contrast);
+  }
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const idx = y * width + x;
+      const i = idx * 4;
+      const alpha = data[i + 3]!;
+      if (alpha === 0) {
+        continue;
+      }
+      const oldVal = clamp01(lum[idx]!);
+      const tone = Math.round(oldVal * steps) / steps;
+      const err = (oldVal - tone) / 8;
+      writeTone(out, i, tone, params.ink, params.paper, alpha);
+
+      if (x + 1 < width) {
+        lum[idx + 1] = lum[idx + 1]! + err;
+      }
+      if (x + 2 < width) {
+        lum[idx + 2] = lum[idx + 2]! + err;
+      }
+      if (y + 1 < height) {
+        if (x - 1 >= 0) {
+          lum[idx + width - 1] = lum[idx + width - 1]! + err;
+        }
+        lum[idx + width] = lum[idx + width]! + err;
+        if (x + 1 < width) {
+          lum[idx + width + 1] = lum[idx + width + 1]! + err;
+        }
+      }
+      if (y + 2 < height) {
+        lum[idx + width * 2] = lum[idx + width * 2]! + err;
+      }
+    }
+  }
+  return { data: out, width, height };
+}
+
+/**
+ * Classic Floyd-Steinberg error-diffusion dither (7/16, 3/16, 5/16, 1/16 weights).
+ * Produces smooth fine-grain archival newsprint & risograph gradients.
+ */
+export function applyFloydSteinbergDither(src: ImageDataLike, params: ResolvedPrintParams): ImageDataLike {
+  const { width, height, data } = src;
+  const out = new Uint8ClampedArray(data.length);
+  const steps = params.levels - 1;
+  const lum = new Float32Array(width * height);
+
+  for (let idx = 0; idx < width * height; idx++) {
+    const i = idx * 4;
+    lum[idx] = data[i + 3]! === 0 ? 1 : applyContrast(luminance01(data, i), params.contrast);
+  }
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const idx = y * width + x;
+      const i = idx * 4;
+      const alpha = data[i + 3]!;
+      if (alpha === 0) {
+        continue;
+      }
+      const oldVal = clamp01(lum[idx]!);
+      const tone = Math.round(oldVal * steps) / steps;
+      const err = oldVal - tone;
+      writeTone(out, i, tone, params.ink, params.paper, alpha);
+
+      if (x + 1 < width) {
+        lum[idx + 1] = lum[idx + 1]! + (err * 7) / 16;
+      }
+      if (y + 1 < height) {
+        if (x - 1 >= 0) {
+          lum[idx + width - 1] = lum[idx + width - 1]! + (err * 3) / 16;
+        }
+        lum[idx + width] = lum[idx + width]! + (err * 5) / 16;
+        if (x + 1 < width) {
+          lum[idx + width + 1] = lum[idx + width + 1]! + err / 16;
+        }
+      }
+    }
+  }
+  return { data: out, width, height };
+}
+
+export function applyDitherByAlgorithm(src: ImageDataLike, params: ResolvedPrintParams): ImageDataLike {
+  if (params.ditherAlgorithm === 'atkinson') {
+    return applyAtkinsonDither(src, params);
+  }
+  if (params.ditherAlgorithm === 'floyd-steinberg') {
+    return applyFloydSteinbergDither(src, params);
+  }
+  return applyOrderedDither(src, params);
 }
 
 // ---------------------------------------------------------------------------
@@ -512,7 +698,7 @@ function applyPrintEffectToCanvas(
     sctx.imageSmoothingEnabled = true;
     sctx.drawImage(canvas, 0, 0, small.width, small.height);
     const img = sctx.getImageData(0, 0, small.width, small.height);
-    const result = applyOrderedDither(img, params);
+    const result = applyDitherByAlgorithm(img, params);
     img.data.set(result.data);
     sctx.putImageData(img, 0, 0);
     const out = createCanvas(W, H);

@@ -42,6 +42,8 @@ import {
   identifyFontsAndTextInImage,
 } from './aiRetypeService';
 import { applyMasterSkillToArtboard, auditCanvasWithMasterSkill, MASTER_DESIGN_SKILLS } from './masterDesignSkills';
+import { build2027TrendWorkflowPlan, TREND_WORKFLOWS_2027, type TrendWorkflow2027Id } from './trendWorkflows2027';
+import { DITHER_DUOTONE_PRESETS } from '../utils/collageFx';
 import {
   applyCampaignStyleAcrossArtboards,
   cloneLayerAcrossArtboards,
@@ -3960,6 +3962,114 @@ export function ensureStudioToolsRegistered(): void {
       };
     },
   });
+
+  // 47. apply_2027_trend_workflow (1-Click 2027 Trend Workflows: Bedazzled, Collage Drop, Lo-Fi Dither, Whimsical, AI UGC)
+  registerStudioTool({
+    name: 'apply_2027_trend_workflow',
+    label: 'Applying 2027 Trend Workflow',
+    description:
+      'Executes a 1-click 2027 visual trend workflow across the active artboard in one undoable step: "bedazzled" (rhinestone/crystal-pave headline FX + luxury gallery contrast), "collage-drop" (torn paper edge + masking tape pins + phone-native glass UI cutout), "lofi-dither" (Atkinson / Floyd-Steinberg / Bayer 1-bit bitmap dither + 2027 duotone ink palette), "whimsical" (playful mascot sticker framing + warm editorial palette), or "ai-ugc" (candid natural-daylight normalization). Returns matching 3D cutout assets for inline visual picking.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      workflowId: z.enum(['bedazzled', 'collage-drop', 'lofi-dither', 'whimsical', 'ai-ugc']),
+      ditherPresetId: z.string().optional(),
+      ditherAlgorithm: z.enum(['bayer', 'atkinson', 'floyd-steinberg']).optional(),
+      rhinestoneVariant: z.enum(['rhinestone', 'crystal-pave']).optional(),
+      addAccentCutout: z.boolean().optional(),
+      targetLayerId: z.string().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['workflowId'],
+      properties: {
+        workflowId: {
+          type: 'string',
+          enum: TREND_WORKFLOWS_2027.map((w) => w.id),
+          description: '2027 Trend Workflow ID to apply.',
+        },
+        ditherPresetId: {
+          type: 'string',
+          enum: DITHER_DUOTONE_PRESETS.map((p) => p.id),
+          description:
+            'Optional duotone ink preset for lofi-dither (mac-1984, riso-red, acid-lime, blueprint, crt-cyan, gothic-ink).',
+        },
+        ditherAlgorithm: {
+          type: 'string',
+          enum: ['atkinson', 'floyd-steinberg', 'bayer'],
+          description: 'Optional 1-bit dithering algorithm for lofi-dither.',
+        },
+        rhinestoneVariant: {
+          type: 'string',
+          enum: ['rhinestone', 'crystal-pave'],
+          description:
+            'Optional jewel finish for bedazzled (rhinestone takes fill color; crystal-pave uses clear diamond stones).',
+        },
+        addAccentCutout: {
+          type: 'boolean',
+          description: 'When true (default), places a matching Phone-Native UI or Mascot 3D cutout in a safe zone.',
+        },
+        targetLayerId: {
+          type: 'string',
+          description: 'Optional single image layer ID to target instead of all hero images.',
+        },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = getActiveArtboard();
+      if (!board) {
+        return {
+          success: false,
+          summary: 'No active artboard for 2027 Trend Workflow.',
+          didMutate: false,
+          touchedLayerIds: [],
+          error: 'No active artboard',
+        };
+      }
+
+      const plan = build2027TrendWorkflowPlan(board, input.workflowId as TrendWorkflow2027Id, {
+        ditherPresetId: input.ditherPresetId,
+        ditherAlgorithm: input.ditherAlgorithm,
+        rhinestoneVariant: input.rhinestoneVariant,
+        addAccentCutout: input.addAccentCutout,
+        targetLayerId: input.targetLayerId,
+      });
+
+      state.saveToHistory?.();
+      state.setCanvasBackgroundColor(plan.backgroundColor);
+
+      const touchedLayerIds: string[] = [];
+      for (const upd of plan.layerUpdates) {
+        state.updateLayer(upd.id, upd.patch);
+        touchedLayerIds.push(upd.id);
+      }
+      for (const added of plan.addedLayers) {
+        state.addLayer(added);
+        touchedLayerIds.push(added.id);
+      }
+
+      return {
+        success: true,
+        summary: `${plan.workflow.name} applied (${touchedLayerIds.length} layer(s) updated/added). ${plan.notes.join(' ')}`,
+        didMutate: true,
+        touchedLayerIds,
+        data: {
+          workflowId: plan.workflow.id,
+          workflowName: plan.workflow.name,
+          backgroundColor: plan.backgroundColor,
+          notes: plan.notes,
+          assets: plan.suggestedAssets.map((a) => ({
+            id: a.id,
+            name: a.name,
+            src: a.src,
+            thumbSrc: a.thumbSrc,
+            packTitle: a.packTitle,
+          })),
+        },
+      };
+    },
+  });
 }
 
 export function getOpenRouterStudioTools(): OpenRouterFunctionTool[] {
@@ -4088,6 +4198,19 @@ const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
   {
     pattern: /\b(animate|animation|motion|entrance|bounce|fade|pulse|kinetic|video)\b/i,
     tools: ['choreograph_motion'],
+  },
+  {
+    pattern:
+      /\b(bedazzled|rhinestone|crystal.?pave|sparkle.?drop|collage.?drop|phone.?collage|airdrop|digicam|lofi.?dither|bitmap.?dither|atkinson|floyd.?steinberg|1.?bit|riso.?dither|whimsical|mascot|googly|ai.?ugc|hyperreal|2027\s*trend)\b/i,
+    tools: [
+      'apply_2027_trend_workflow',
+      'search_studio_3d_assets',
+      'add_studio_3d_asset',
+      'apply_collage_fx',
+      'harmonize_layer_with_scene',
+      'relight_image_with_nb3',
+      'audit_and_fix_contrast',
+    ],
   },
   {
     pattern:

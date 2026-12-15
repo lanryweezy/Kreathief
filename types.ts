@@ -567,9 +567,13 @@ export interface ColorTint {
 /** Lo-fi print simulation baked into the image bitmap (exports with the pixels). */
 export type PrintEffectMode = 'dither' | 'halftone' | 'xerox' | 'ink';
 
+export type DitherAlgorithm = 'bayer' | 'atkinson' | 'floyd-steinberg';
+
 export interface PrintEffectConfig {
   enabled: boolean;
   mode: PrintEffectMode;
+  /** Dither algorithm when mode === 'dither' (default: 'bayer'). */
+  ditherAlgorithm?: DitherAlgorithm;
   /** Dither pixel size / halftone cell pitch, in layer (screen) pixels. */
   cellSize?: number;
   /** Halftone screen angle in degrees. */

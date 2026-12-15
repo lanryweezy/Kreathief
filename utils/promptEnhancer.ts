@@ -10,9 +10,49 @@ export const STUDIO_SLASH_COMMANDS: StudioSlashCommand[] = [
   {
     command: '/3d',
     label: 'Add 3D Studio Cutout',
-    description: 'Search 616+ pre-rendered Studio 3D transparent cutouts and place on canvas',
+    description: 'Search 620+ pre-rendered Studio 3D transparent cutouts and place on canvas',
     prompt: 'Search the Studio 3D cutout library for a matching 3D prop and place it cleanly into the composition: ',
     badge: '3D',
+  },
+  {
+    command: '/bedazzled',
+    label: '2027 Bedazzled & Crystal Drop',
+    description: 'Coat headline text in rhinestone/crystal-pave facets over a luxury contrast gallery backdrop',
+    prompt:
+      'Apply the 2027 Bedazzled & Crystal Drop workflow to this artboard (rhinestone/crystal-pave display type, luxury contrast backdrop, and matching crystal accents).',
+    badge: '2027',
+  },
+  {
+    command: '/collage-drop',
+    label: '2027 Phone-Native Collage',
+    description: 'Add torn paper edges, tape pins, and frosted phone UI / digicam viewfinder cutouts',
+    prompt:
+      'Apply the 2027 Phone-Native Collage & Editorial workflow (torn paper edge, masking tape pin, and phone-native glass UI cutout in a safe zone).',
+    badge: '2027',
+  },
+  {
+    command: '/lofi-dither',
+    label: '2027 Lo-Fi 1-Bit Dither',
+    description: 'Transform photos with 1984 Atkinson or Floyd-Steinberg 1-bit bitmap dithering + duotone ink',
+    prompt:
+      'Apply the 2027 Lo-Fi 1-Bit Bitmap Dither workflow using Atkinson or Floyd-Steinberg dithering and a duotone ink/paper theme: ',
+    badge: '2027',
+  },
+  {
+    command: '/whimsical',
+    label: '2027 Whimsical Mascot & Stickers',
+    description: 'Warm tactile stationery palette, chunky offset sticker shadows, and retro mascot cutouts',
+    prompt:
+      'Apply the 2027 Whimsical Mascot & Sticker Pack workflow with warm tactile stationery tones, playful sticker framing, and a retro mascot cutout.',
+    badge: '2027',
+  },
+  {
+    command: '/ai-ugc',
+    label: '2027 AI Hyperreal UGC Look',
+    description: 'Clean candid natural-daylight contrast, editorial type, and zero artificial neon clutter',
+    prompt:
+      'Apply the 2027 AI Hyperreal Lifestyle & UGC workflow (natural candid daylight balance, clean editorial framing, and zero artificial clutter).',
+    badge: '2027',
   },
   {
     command: '/director',
