@@ -510,3 +510,69 @@
     url('/fonts/Kreathief034.woff2') format('woff2'),
     url('/fonts/Kreathief034.ttf') format('truetype');
 }
+
+/* ===== Kreathief040 ===== */
+@font-face {
+  font-family: 'Kreathief040';
+  font-style: normal;
+  font-weight: normal;
+  font-display: swap;
+  src:
+    url('/fonts/Kreathief040.woff2') format('woff2'),
+    url('/fonts/Kreathief040.ttf') format('truetype');
+}
+
+/* ===== Kreathief041 ===== */
+@font-face {
+  font-family: 'Kreathief041';
+  font-style: normal;
+  font-weight: normal;
+  font-display: swap;
+  src:
+    url('/fonts/Kreathief041.woff2') format('woff2'),
+    url('/fonts/Kreathief041.ttf') format('truetype');
+}
+
+/* ===== Kreathief047 ===== */
+@font-face {
+  font-family: 'Kreathief047';
+  font-style: normal;
+  font-weight: normal;
+  font-display: swap;
+  src:
+    url('/fonts/Kreathief047.woff2') format('woff2'),
+    url('/fonts/Kreathief047.ttf') format('truetype');
+}
+
+/* ===== Kreathief048 ===== */
+@font-face {
+  font-family: 'Kreathief048';
+  font-style: normal;
+  font-weight: normal;
+  font-display: swap;
+  src:
+    url('/fonts/Kreathief048.woff2') format('woff2'),
+    url('/fonts/Kreathief048.ttf') format('truetype');
+}
+
+/* ===== Kreathief049 ===== */
+@font-face {
+  font-family: 'Kreathief049';
+  font-style: normal;
+  font-weight: normal;
+  font-display: swap;
+  src:
+    url('/fonts/Kreathief049.woff2') format('woff2'),
+    url('/fonts/Kreathief049.ttf') format('truetype');
+}
+
+/* ===== Kreathief050 ===== */
+@font-face {
+  font-family: 'Kreathief050';
+  font-style: normal;
+  font-weight: normal;
+  font-display: swap;
+  src:
+    url('/fonts/Kreathief050.woff2') format('woff2'),
+    url('/fonts/Kreathief050.ttf') format('truetype');
+}

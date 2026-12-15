@@ -36,6 +36,12 @@ const KREATHIEF_SHOWCASE_FONTS: Array<{ family: string; color: string }> = [
   { family: 'Kreathief032', color: '#f4f4f5' },
   { family: 'Kreathief033', color: '#ffffff' },
   { family: 'Kreathief034', color: '#e4e4e7' },
+  { family: 'Kreathief040', color: '#d4d4d8' },
+  { family: 'Kreathief041', color: '#f4f4f5' },
+  { family: 'Kreathief047', color: '#ffffff' },
+  { family: 'Kreathief048', color: '#e4e4e7' },
+  { family: 'Kreathief049', color: '#d4d4d8' },
+  { family: 'Kreathief050', color: '#f4f4f5' },
 ];
 
 interface StudioAsset {
