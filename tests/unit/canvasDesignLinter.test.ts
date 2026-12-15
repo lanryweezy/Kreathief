@@ -148,7 +148,9 @@ describe('Canvas Design Linter & Real-Time Health Engine', () => {
     expect(hierarchyIssue?.autoFix?.patch.fontSize).toBeLessThanOrEqual(48);
 
     // Verify Safe Zone Bleed
-    const bleedIssue = report.issues.find((i) => i.rule === 'RULE_SAFE_ZONE_BLEED' && i.layerId === 'layer_bleed_badge');
+    const bleedIssue = report.issues.find(
+      (i) => i.rule === 'RULE_SAFE_ZONE_BLEED' && i.layerId === 'layer_bleed_badge'
+    );
     expect(bleedIssue).toBeDefined();
     expect(bleedIssue?.autoFix?.patch.x).toBeGreaterThanOrEqual(25);
 

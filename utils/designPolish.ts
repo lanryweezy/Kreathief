@@ -52,7 +52,8 @@ export function enforceWcagContrast(layers: Layer[], background: string = '#090a
       const fill = typeof o.fill === 'string' ? o.fill : typeof o.color === 'string' ? o.color : null;
       if (!fill || !fill.startsWith('#')) continue;
       if (
-        tl.x >= o.x && tl.y >= o.y &&
+        tl.x >= o.x &&
+        tl.y >= o.y &&
         tl.x + (tl.width || 0) <= o.x + (o.width || 0) &&
         tl.y + (tl.height || 0) <= o.y + (o.height || 0)
       ) {
@@ -80,7 +81,7 @@ export function enforceTypographyHierarchy(layers: Layer[]): Layer[] {
   }, textLayers[0]);
   const maxFs = (maxFontSizeLayer as TextLayer).fontSize || 16;
 
-  return layers.map(layer => {
+  return layers.map((layer) => {
     if (layer.id === maxFontSizeLayer.id) {
       const fw = (layer as TextLayer).fontWeight;
       const fwNum = fw ? parseInt(String(fw)) : 0;
@@ -94,9 +95,9 @@ export function enforceTypographyHierarchy(layers: Layer[]): Layer[] {
 }
 
 export function addMissingShadows(layers: Layer[]): Layer[] {
-  return layers.map(layer => {
+  return layers.map((layer) => {
     const name = (layer.name || '').toLowerCase();
-    if (['button', 'card', 'badge', 'pill'].some(kw => name.includes(kw))) {
+    if (['button', 'card', 'badge', 'pill'].some((kw) => name.includes(kw))) {
       if (!layer.shadow) {
         return {
           ...layer,
@@ -151,19 +152,19 @@ export function estimateTextDimensions(
   if (ctx) {
     // Precise canvas-based measurement (works in Web Worker via OffscreenCanvas)
     ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
-    
+
     // Fallback letter spacing if canvas API doesn't support it natively
     const effectiveLetterSpacing = Math.max(0, letterSpacing);
     const words = clean.split(/\s+/);
-    
+
     let currentLineWidth = 0;
-    
+
     for (let i = 0; i < words.length; i++) {
       const word = words[i];
       // measureText provides exact pixel width for the word
-      const wordWidth = ctx.measureText(word).width + (word.length * effectiveLetterSpacing);
+      const wordWidth = ctx.measureText(word).width + word.length * effectiveLetterSpacing;
       const spaceWidth = ctx.measureText(' ').width + effectiveLetterSpacing;
-      
+
       if (currentLineWidth + wordWidth > maxWidth && currentLineWidth > 0) {
         // Wrap to next line
         lines++;
@@ -196,7 +197,7 @@ export function estimateTextDimensions(
   return {
     lines,
     height: Math.ceil(lines * fontSize * lineHeightMultiplier),
-    width: Math.ceil(maxLineWidth)
+    width: Math.ceil(maxLineWidth),
   };
 }
 
@@ -255,11 +256,21 @@ export function fixOverlappingText(layers: Layer[], canvasHeight: number): Layer
       const currentBottom = currY + currH;
 
       // Pair button/badge/pill containers with their text overlay
-      const isCurrentBtn = current.type !== 'text' && ((current.name || '').toLowerCase().includes('btn') || (current.name || '').toLowerCase().includes('button'));
-      const isNextCtaText = next.type === 'text' && ((next.name || '').toLowerCase().includes('cta') || (next.name || '').toLowerCase().includes('btn') || (next.name || '').toLowerCase().includes('button'));
+      const isCurrentBtn =
+        current.type !== 'text' &&
+        ((current.name || '').toLowerCase().includes('btn') || (current.name || '').toLowerCase().includes('button'));
+      const isNextCtaText =
+        next.type === 'text' &&
+        ((next.name || '').toLowerCase().includes('cta') ||
+          (next.name || '').toLowerCase().includes('btn') ||
+          (next.name || '').toLowerCase().includes('button'));
 
-      const isCurrentPill = current.type !== 'text' && ((current.name || '').toLowerCase().includes('pill') || (current.name || '').toLowerCase().includes('badge'));
-      const isNextPillText = next.type === 'text' && ((next.name || '').toLowerCase().includes('pill') || (next.name || '').toLowerCase().includes('badge'));
+      const isCurrentPill =
+        current.type !== 'text' &&
+        ((current.name || '').toLowerCase().includes('pill') || (current.name || '').toLowerCase().includes('badge'));
+      const isNextPillText =
+        next.type === 'text' &&
+        ((next.name || '').toLowerCase().includes('pill') || (next.name || '').toLowerCase().includes('badge'));
 
       if ((isCurrentBtn && isNextCtaText) || (isCurrentPill && isNextPillText)) {
         // Center text label vertically inside its container shape
@@ -335,19 +346,22 @@ export function ensureBackgroundGradient(result: ArtboardDesignResult): Artboard
 
 export function snapCornerRadius(value: number): number {
   const allowed = [0, 4, 8, 12, 16, 24, 32, 999];
-  return allowed.reduce((prev, curr) => Math.abs(curr - value) < Math.abs(prev - value) ? curr : prev);
+  return allowed.reduce((prev, curr) => (Math.abs(curr - value) < Math.abs(prev - value) ? curr : prev));
 }
 
 export function polishDesignOutput(result: ArtboardDesignResult): ArtboardDesignResult {
   let polishedResult = { ...result };
 
   if (polishedResult.layers) {
-    let layers = polishedResult.layers.flat().filter((l): l is Layer => Boolean(l && typeof l === 'object' && !Array.isArray(l)));
+    let layers = polishedResult.layers
+      .flat()
+      .filter((l): l is Layer => Boolean(l && typeof l === 'object' && !Array.isArray(l)));
 
     // 1. Snap coordinates to 4px grid & clamp opacity
-    layers = layers.map(layer => {
+    layers = layers.map((layer) => {
       const rawType = layer.type;
-      const normalizedType = rawType === ('rect' as any) ? 'rectangle' : rawType === ('ellipse' as any) ? 'circle' : rawType;
+      const normalizedType =
+        rawType === ('rect' as any) ? 'rectangle' : rawType === ('ellipse' as any) ? 'circle' : rawType;
       const layerColor =
         (typeof (layer as any).color === 'string' ? (layer as any).color : undefined) ||
         (typeof (layer as any).fill === 'string' ? (layer as any).fill : undefined) ||
@@ -387,14 +401,14 @@ export function polishDesignOutput(result: ArtboardDesignResult): ArtboardDesign
     // 4. Add missing shadows to interactive elements
     layers = addMissingShadows(layers);
     // 5. Handle Layouts (Auto-Layout vs fallback overlapping text fix)
-    if (layers.some(l => !!l.autoLayout)) {
+    if (layers.some((l) => !!l.autoLayout)) {
       layers = applyAutoLayout(layers);
     } else {
       layers = fixOverlappingText(layers, polishedResult.height || 1080);
     }
 
     // 6. Ensure text defaults and final grid alignment
-    layers = layers.map(layer => {
+    layers = layers.map((layer) => {
       const base = {
         ...layer,
         x: snapToGrid(layer.x),

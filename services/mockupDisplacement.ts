@@ -3,7 +3,7 @@
 // Technique 2: Cylindrical UV projection for cans/bottles/mugs (correct 180° wrap-around)
 
 export interface DisplacementConfig {
-  intensity: number;   // how many pixels to displace (0 = off, 12 = apparel, 4 = pouch)
+  intensity: number; // how many pixels to displace (0 = off, 12 = apparel, 4 = pouch)
   useCylindrical: boolean;
   cylindricalRadius?: number; // virtual radius in px
   cylindricalCenterX?: number; // 0..1 normalized
@@ -11,12 +11,12 @@ export interface DisplacementConfig {
 
 /** Default displacement configs keyed by substrateType */
 export const DISPLACEMENT_PROFILES: Record<string, DisplacementConfig> = {
-  fabric:      { intensity: 12, useCylindrical: false },
-  paper:       { intensity: 5,  useCylindrical: false },
-  cylindrical: { intensity: 0,  useCylindrical: true, cylindricalRadius: 60, cylindricalCenterX: 0.5 },
-  glass:       { intensity: 2,  useCylindrical: true, cylindricalRadius: 50, cylindricalCenterX: 0.5 },
-  device:      { intensity: 0,  useCylindrical: false },
-  flat:        { intensity: 0,  useCylindrical: false },
+  fabric: { intensity: 12, useCylindrical: false },
+  paper: { intensity: 5, useCylindrical: false },
+  cylindrical: { intensity: 0, useCylindrical: true, cylindricalRadius: 60, cylindricalCenterX: 0.5 },
+  glass: { intensity: 2, useCylindrical: true, cylindricalRadius: 50, cylindricalCenterX: 0.5 },
+  device: { intensity: 0, useCylindrical: false },
+  flat: { intensity: 0, useCylindrical: false },
 };
 
 /**

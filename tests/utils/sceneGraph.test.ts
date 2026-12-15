@@ -16,20 +16,21 @@ import {
   ungroupLayerWithSceneGraph,
 } from '../../utils/sceneGraph';
 
-const createMockLayer = (id: string, overrides: Partial<Layer> = {}): Layer => ({
-  id,
-  type: 'shape',
-  name: `Layer ${id}`,
-  x: 10,
-  y: 20,
-  width: 100,
-  height: 80,
-  rotation: 0,
-  opacity: 1,
-  locked: false,
-  visible: true,
-  ...overrides,
-} as Layer);
+const createMockLayer = (id: string, overrides: Partial<Layer> = {}): Layer =>
+  ({
+    id,
+    type: 'shape',
+    name: `Layer ${id}`,
+    x: 10,
+    y: 20,
+    width: 100,
+    height: 80,
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    visible: true,
+    ...overrides,
+  }) as Layer;
 
 describe('Scene Graph Utilities', () => {
   it('builds a hierarchy correctly and walks the tree', () => {

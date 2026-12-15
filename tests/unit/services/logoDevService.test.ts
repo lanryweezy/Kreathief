@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getLogoUrl, searchBrandLogos, fetchBrandKitFromDomain, CURATED_BRANDS } from '../../../services/logoDevService';
+import {
+  getLogoUrl,
+  searchBrandLogos,
+  fetchBrandKitFromDomain,
+  CURATED_BRANDS,
+} from '../../../services/logoDevService';
 
 describe('logoDevService', () => {
   beforeEach(() => {

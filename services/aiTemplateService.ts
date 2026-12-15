@@ -39,9 +39,7 @@ export function extractTagsFromPrompt(prompt: string, category: string): string[
 /**
  * Generates a full production-ready template JSON structure from a user prompt using Gemini.
  */
-export async function generateTemplateWithAI(
-  options: GenerateTemplateOptions
-): Promise<MarketplaceTemplate> {
+export async function generateTemplateWithAI(options: GenerateTemplateOptions): Promise<MarketplaceTemplate> {
   const category = options.category || 'Social';
   const defaultDims = CATEGORY_DIMENSIONS[category] || { width: 1080, height: 1080 };
   const width = options.width || defaultDims.width;
@@ -69,9 +67,7 @@ export async function generateTemplateWithAI(
     };
   }
 
-  const tags = options.tags && options.tags.length > 0
-    ? options.tags
-    : extractTagsFromPrompt(options.prompt, category);
+  const tags = options.tags && options.tags.length > 0 ? options.tags : extractTagsFromPrompt(options.prompt, category);
 
   const templateData = {
     name: design.title || 'AI Generated Template',

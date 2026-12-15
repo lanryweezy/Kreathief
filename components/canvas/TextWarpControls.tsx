@@ -12,7 +12,13 @@ export const TextWarpControls: React.FC<TextWarpControlsProps> = ({ layer, zoom 
   const saveToHistory = useStore((state) => state.saveToHistory);
 
   const [activeHandle, setActiveHandle] = useState<string | null>(null);
-  const startDragRef = useRef<{ startX: number; startY: number; startCurve: number; startRotateX: number; startRotateY: number }>({
+  const startDragRef = useRef<{
+    startX: number;
+    startY: number;
+    startCurve: number;
+    startRotateX: number;
+    startRotateY: number;
+  }>({
     startX: 0,
     startY: 0,
     startCurve: 0,
@@ -50,7 +56,9 @@ export const TextWarpControls: React.FC<TextWarpControlsProps> = ({ layer, zoom 
 
   const handleBezierPointerMove = useCallback(
     (e: React.PointerEvent, handleId: string) => {
-      if (activeHandle !== handleId) {return;}
+      if (activeHandle !== handleId) {
+        return;
+      }
       e.stopPropagation();
 
       const dy = (e.clientY - startDragRef.current.startY) / zoom;
@@ -178,7 +186,14 @@ export const TextWarpControls: React.FC<TextWarpControlsProps> = ({ layer, zoom 
 
               {/* Anchors */}
               <circle cx={p0.x} cy={p0.y} r={4 / zoom} fill="#a855f7" stroke="#090a0f" strokeWidth={1.5 / zoom} />
-              <circle cx={waveMid.x} cy={waveMid.y} r={4 / zoom} fill="#a855f7" stroke="#090a0f" strokeWidth={1.5 / zoom} />
+              <circle
+                cx={waveMid.x}
+                cy={waveMid.y}
+                r={4 / zoom}
+                fill="#a855f7"
+                stroke="#090a0f"
+                strokeWidth={1.5 / zoom}
+              />
               <circle cx={p2.x} cy={p2.y} r={4 / zoom} fill="#a855f7" stroke="#090a0f" strokeWidth={1.5 / zoom} />
             </>
           )}

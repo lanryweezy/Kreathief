@@ -110,10 +110,7 @@ describe('KDAB Benchmark Evaluation Suite', () => {
         width: 1080,
         height: 1350,
         source: 'blueprint',
-        criticFeedback: [
-          'Geometry judge: 100/100, no structural findings',
-          'Visual critic score: 91/100',
-        ],
+        criticFeedback: ['Geometry judge: 100/100, no structural findings', 'Visual critic score: 91/100'],
       },
       task
     );

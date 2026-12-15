@@ -13,11 +13,7 @@
 import { Layer } from '../types';
 import { log } from '../utils/log';
 import { solveDesignLayers } from '../utils/designSolver';
-import {
-  DesignConstraint,
-  ConstraintViolation,
-  validateDesignConstraints,
-} from './designIntentGraph';
+import { DesignConstraint, ConstraintViolation, validateDesignConstraints } from './designIntentGraph';
 
 export type RepairOperation =
   | { type: 'align'; axis: 'left' | 'center-x' | 'right'; targetIds: string[]; referenceId?: string }
@@ -54,25 +50,23 @@ function execute(layers: Layer[], op: RepairOperation, canvas: { width: number; 
       const reference = op.referenceId ? (byId.get(op.referenceId) as any) : undefined;
       if (reference) {
         const anchor =
-          op.axis === 'left' ? reference.x
-            : op.axis === 'right' ? reference.x + reference.width
+          op.axis === 'left'
+            ? reference.x
+            : op.axis === 'right'
+              ? reference.x + reference.width
               : reference.x + reference.width / 2;
         for (const t of targets) {
           if (t.id === reference.id) continue;
-          t.x = op.axis === 'left' ? anchor
-            : op.axis === 'right' ? anchor - t.width
-              : anchor - t.width / 2;
+          t.x = op.axis === 'left' ? anchor : op.axis === 'right' ? anchor - t.width : anchor - t.width / 2;
         }
       } else if (targets.length) {
         // Self-consensus: pull to the median of the chosen axis.
-        const vals = targets.map((t) =>
-          op.axis === 'left' ? t.x : op.axis === 'right' ? t.x + t.width : t.x + t.width / 2
-        ).sort((a, b) => a - b);
+        const vals = targets
+          .map((t) => (op.axis === 'left' ? t.x : op.axis === 'right' ? t.x + t.width : t.x + t.width / 2))
+          .sort((a, b) => a - b);
         const median = vals[Math.floor(vals.length / 2)];
         for (const t of targets) {
-          t.x = op.axis === 'left' ? median
-            : op.axis === 'right' ? median - t.width
-              : median - t.width / 2;
+          t.x = op.axis === 'left' ? median : op.axis === 'right' ? median - t.width : median - t.width / 2;
         }
       }
       break;
@@ -175,7 +169,11 @@ export function runRepair(
       const candidate = execute(current, op, canvas);
       const after = validateDesignConstraints(candidate, constraints, canvas).length;
       if (after > baselineViolations) {
-        entries.push({ operation: op, accepted: false, reason: `would introduce ${after - baselineViolations} constraint violation(s)` });
+        entries.push({
+          operation: op,
+          accepted: false,
+          reason: `would introduce ${after - baselineViolations} constraint violation(s)`,
+        });
         rejected++;
         continue;
       }

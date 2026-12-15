@@ -359,25 +359,27 @@ export function parseLayoutIntent(prompt: string): {
   }
 
   // Parse constraints
-  const horizontalConstraint = p.includes('stretch full width') || p.includes('full width')
-    ? 'both'
-    : p.includes('pin to right') || p.includes('align right')
-    ? 'end'
-    : p.includes('center horizontally')
-    ? 'center'
-    : p.includes('scale')
-    ? 'scale'
-    : 'start';
+  const horizontalConstraint =
+    p.includes('stretch full width') || p.includes('full width')
+      ? 'both'
+      : p.includes('pin to right') || p.includes('align right')
+        ? 'end'
+        : p.includes('center horizontally')
+          ? 'center'
+          : p.includes('scale')
+            ? 'scale'
+            : 'start';
 
-  const verticalConstraint = p.includes('stretch full height') || p.includes('full height')
-    ? 'both'
-    : p.includes('pin to bottom') || p.includes('align bottom')
-    ? 'end'
-    : p.includes('center vertically')
-    ? 'center'
-    : p.includes('scale')
-    ? 'scale'
-    : 'start';
+  const verticalConstraint =
+    p.includes('stretch full height') || p.includes('full height')
+      ? 'both'
+      : p.includes('pin to bottom') || p.includes('align bottom')
+        ? 'end'
+        : p.includes('center vertically')
+          ? 'center'
+          : p.includes('scale')
+            ? 'scale'
+            : 'start';
 
   if (
     p.includes('pin') ||

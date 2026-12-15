@@ -83,9 +83,8 @@ const CATEGORIES = ['All', 'Y2K & Chrome', 'High Fashion', 'Streetwear', '3D & S
 export const TemplateGallery: React.FC<{ onGetStarted?: () => void }> = ({ onGetStarted }) => {
   const [activeTab, setActiveTab] = useState<string>('All');
 
-  const filtered = activeTab === 'All'
-    ? TEMPLATE_COLLECTIONS
-    : TEMPLATE_COLLECTIONS.filter((t) => t.category === activeTab);
+  const filtered =
+    activeTab === 'All' ? TEMPLATE_COLLECTIONS : TEMPLATE_COLLECTIONS.filter((t) => t.category === activeTab);
 
   return (
     <section id="templates" className="py-36 relative bg-surface-dark-0 overflow-hidden">
@@ -129,7 +128,12 @@ export const TemplateGallery: React.FC<{ onGetStarted?: () => void }> = ({ onGet
         </div>
 
         {/* Gallery Grid */}
-        <motion.div layout id="templates-grid" data-testid="dashboard-templates-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <motion.div
+          layout
+          id="templates-grid"
+          data-testid="dashboard-templates-grid"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
+        >
           <AnimatePresence>
             {filtered.map((item, idx) => (
               <motion.div
@@ -169,9 +173,7 @@ export const TemplateGallery: React.FC<{ onGetStarted?: () => void }> = ({ onGet
                     <h3 className="text-white font-black text-lg tracking-tight mb-1 group-hover:text-neutral-300 transition-colors">
                       {item.title}
                     </h3>
-                    <p className="text-neutral-400 text-xs font-mono">
-                      Fully Layered • Click to Clone
-                    </p>
+                    <p className="text-neutral-400 text-xs font-mono">Fully Layered • Click to Clone</p>
                   </div>
 
                   <div className="w-10 h-10 rounded-2xl bg-white text-black flex items-center justify-center transform group-hover:scale-110 group-hover:rotate-45 transition-transform duration-300 shadow-xl shrink-0">

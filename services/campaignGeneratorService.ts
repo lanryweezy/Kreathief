@@ -5,7 +5,14 @@
  */
 
 import { v4 as uuidv4 } from 'uuid';
-import { Artboard, Layer, CampaignArchetype, CampaignFormatId, CampaignFormatConfig, CampaignGenerationOptions } from '../types';
+import {
+  Artboard,
+  Layer,
+  CampaignArchetype,
+  CampaignFormatId,
+  CampaignFormatConfig,
+  CampaignGenerationOptions,
+} from '../types';
 import { log } from '../utils/log';
 
 export const CAMPAIGN_FORMATS: CampaignFormatConfig[] = [
@@ -222,9 +229,7 @@ export function extractCampaignCopy(prompt: string, brandOverride?: string, ctaO
 
   // Extract promo code
   const codeMatch = p.match(/(?:code|promo)\s+([A-Za-z0-9_-]+)/i);
-  const promoCode = codeMatch
-    ? `USE CODE: ${codeMatch[1].toUpperCase()}`
-    : 'USE CODE: KREA2026';
+  const promoCode = codeMatch ? `USE CODE: ${codeMatch[1].toUpperCase()}` : 'USE CODE: KREA2026';
 
   const badge = offer
     ? `SPECIAL OFFER • ${offer}`
@@ -232,15 +237,18 @@ export function extractCampaignCopy(prompt: string, brandOverride?: string, ctaO
       ? 'NEW COLLECTION DROP'
       : 'EXCLUSIVE ACCESS';
 
-  const subheadline = p.length > 20
-    ? `Discover premium quality engineered for visionary creators.`
-    : `Elevate your workflow with state of the art creative tools.`;
+  const subheadline =
+    p.length > 20
+      ? `Discover premium quality engineered for visionary creators.`
+      : `Elevate your workflow with state of the art creative tools.`;
 
-  const ctaText = ctaOverride || (p.toLowerCase().includes('shop') || p.toLowerCase().includes('buy')
-    ? 'SHOP NOW'
-    : p.toLowerCase().includes('event') || p.toLowerCase().includes('join')
-      ? 'RESERVE SPOT'
-      : 'EXPLORE COLLECTION');
+  const ctaText =
+    ctaOverride ||
+    (p.toLowerCase().includes('shop') || p.toLowerCase().includes('buy')
+      ? 'SHOP NOW'
+      : p.toLowerCase().includes('event') || p.toLowerCase().includes('join')
+        ? 'RESERVE SPOT'
+        : 'EXPLORE COLLECTION');
 
   return {
     brandName,
@@ -257,12 +265,7 @@ export function extractCampaignCopy(prompt: string, brandOverride?: string, ctaO
 /**
  * Generates coordinated layers for the 1:1 Feed Post format
  */
-function buildFeed1x1Layers(
-  theme: CampaignArchetypeTheme,
-  copy: CampaignCopy,
-  W: number,
-  H: number
-): Layer[] {
+function buildFeed1x1Layers(theme: CampaignArchetypeTheme, copy: CampaignCopy, W: number, H: number): Layer[] {
   const layers: Layer[] = [];
 
   // Decorative background ambient glow circle
@@ -470,12 +473,7 @@ function buildFeed1x1Layers(
 /**
  * Generates coordinated layers for the 9:16 Story / Reels format
  */
-function buildStory9x16Layers(
-  theme: CampaignArchetypeTheme,
-  copy: CampaignCopy,
-  W: number,
-  H: number
-): Layer[] {
+function buildStory9x16Layers(theme: CampaignArchetypeTheme, copy: CampaignCopy, W: number, H: number): Layer[] {
   const layers: Layer[] = [];
 
   // Top Brand Header
@@ -675,12 +673,7 @@ function buildStory9x16Layers(
 /**
  * Generates coordinated layers for the 16:9 Landscape Web Banner format
  */
-function buildBanner16x9Layers(
-  theme: CampaignArchetypeTheme,
-  copy: CampaignCopy,
-  W: number,
-  H: number
-): Layer[] {
+function buildBanner16x9Layers(theme: CampaignArchetypeTheme, copy: CampaignCopy, W: number, H: number): Layer[] {
   const layers: Layer[] = [];
 
   // Left Column Layout (Content & CTA)
@@ -900,12 +893,7 @@ function buildBanner16x9Layers(
 /**
  * Generates coordinated layers for the 4:5 Poster / Flyer format
  */
-function buildPoster4x5Layers(
-  theme: CampaignArchetypeTheme,
-  copy: CampaignCopy,
-  W: number,
-  H: number
-): Layer[] {
+function buildPoster4x5Layers(theme: CampaignArchetypeTheme, copy: CampaignCopy, W: number, H: number): Layer[] {
   const layers: Layer[] = [];
 
   // Elegant Outer Border Frame
@@ -1129,9 +1117,7 @@ export interface CampaignGenerationResult {
 export async function generateOmnichannelCampaign(
   options: CampaignGenerationOptions
 ): Promise<CampaignGenerationResult> {
-  const archetypeKey = (options.archetype && CAMPAIGN_ARCHETYPES[options.archetype])
-    ? options.archetype
-    : 'cyberpunk';
+  const archetypeKey = options.archetype && CAMPAIGN_ARCHETYPES[options.archetype] ? options.archetype : 'cyberpunk';
   const theme = { ...CAMPAIGN_ARCHETYPES[archetypeKey] };
 
   if (options.primaryColor) {
@@ -1146,9 +1132,10 @@ export async function generateOmnichannelCampaign(
     copy.promoCode = options.promoCode;
   }
 
-  const selectedFormatIds = options.formats && options.formats.length > 0
-    ? options.formats
-    : (['feed_1_1', 'story_9_16', 'banner_16_9', 'poster_4_5'] as CampaignFormatId[]);
+  const selectedFormatIds =
+    options.formats && options.formats.length > 0
+      ? options.formats
+      : (['feed_1_1', 'story_9_16', 'banner_16_9', 'poster_4_5'] as CampaignFormatId[]);
 
   const formatsToGenerate = CAMPAIGN_FORMATS.filter((f) => selectedFormatIds.includes(f.id));
 

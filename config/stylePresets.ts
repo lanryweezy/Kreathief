@@ -23,7 +23,8 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#06b6d4', '#8b5cf6', '#ec4899', '#0f172a', '#3b82f6'],
     aspects: ['style', 'palette', 'lighting', 'mood'],
     extracted: {
-      summary: 'futuristic cyberpunk aesthetic with neon rim lights, dark reflective surfaces, and glowing holographic elements',
+      summary:
+        'futuristic cyberpunk aesthetic with neon rim lights, dark reflective surfaces, and glowing holographic elements',
       palette: ['#06b6d4', '#8b5cf6', '#ec4899', '#0f172a', '#3b82f6'],
       textures: 'glass, polished chrome, wet asphalt, glowing plasma',
       composition: 'dynamic angled framing with high depth and vibrant luminous accents',
@@ -42,7 +43,8 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#dc2626', '#d97706', '#1e293b', '#f8fafc', '#2563eb'],
     aspects: ['style', 'palette', 'composition', 'illustrationStyle'],
     extracted: {
-      summary: 'clean Bauhaus modernist graphic design with bold primary color blocks, clean geometric grids, and purposeful asymmetry',
+      summary:
+        'clean Bauhaus modernist graphic design with bold primary color blocks, clean geometric grids, and purposeful asymmetry',
       palette: ['#dc2626', '#d97706', '#1e293b', '#f8fafc', '#2563eb'],
       textures: 'matte uncoated paper, clean flat print finish',
       composition: 'strict mathematical grid layout with stark contrasting negative space',
@@ -61,7 +63,8 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#818cf8', '#38bdf8', '#34d399', '#ffffff', '#1e1b4b'],
     aspects: ['style', 'palette', 'lighting'],
     extracted: {
-      summary: 'frosted glassmorphism 3D render with soft chromatic diffusion, smooth rounded edges, and pastel iridescence',
+      summary:
+        'frosted glassmorphism 3D render with soft chromatic diffusion, smooth rounded edges, and pastel iridescence',
       palette: ['#818cf8', '#38bdf8', '#34d399', '#ffffff', '#1e1b4b'],
       textures: 'translucent frosted glass, subtle iridescent sheen, smooth silicone',
       composition: 'floating central isometric composition with layered depth',
@@ -80,7 +83,8 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#f43f5e', '#fb923c', '#0d9488', '#fef3c7', '#475569'],
     aspects: ['style', 'palette', 'illustrationStyle'],
     extracted: {
-      summary: 'retro risograph print style with tactile halftone dot grain, organic ink overlay misalignment, and vibrant spot colors',
+      summary:
+        'retro risograph print style with tactile halftone dot grain, organic ink overlay misalignment, and vibrant spot colors',
       palette: ['#f43f5e', '#fb923c', '#0d9488', '#fef3c7', '#475569'],
       textures: 'textured recycled paper, distinct risograph halftone dot grain, slight ink bleed',
       composition: 'artistic poster composition with layered screen-printed shapes',
@@ -99,7 +103,8 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#f5f5f4', '#d6d3d1', '#78716c', '#292524', '#b45309'],
     aspects: ['style', 'palette', 'lighting', 'mood'],
     extracted: {
-      summary: 'minimalist Scandinavian studio photography with warm organic materials, neutral earth tones, and soft natural sunlight',
+      summary:
+        'minimalist Scandinavian studio photography with warm organic materials, neutral earth tones, and soft natural sunlight',
       palette: ['#f5f5f4', '#d6d3d1', '#78716c', '#292524', '#b45309'],
       textures: 'raw natural linen, light oak wood, smooth ceramic, limewash plaster',
       composition: 'spacious airy composition with balanced negative space',
@@ -118,7 +123,8 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#10b981', '#38bdf8', '#fbbf24', '#f0fdf4', '#1e3a8a'],
     aspects: ['style', 'palette', 'mood', 'illustrationStyle'],
     extracted: {
-      summary: 'nostalgic hand-painted anime landscape inspired by Studio Ghibli, featuring lush greenery, puffy cumulus clouds, and watercolor washes',
+      summary:
+        'nostalgic hand-painted anime landscape inspired by Studio Ghibli, featuring lush greenery, puffy cumulus clouds, and watercolor washes',
       palette: ['#10b981', '#38bdf8', '#fbbf24', '#f0fdf4', '#1e3a8a'],
       textures: 'gouache and watercolor paint on rough watercolor paper',
       composition: 'wide panoramic landscape with rich foreground detailing and vast sky',
@@ -138,10 +144,12 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#C5A258', '#2D6A4F', '#8B0000', '#F2E8D5', '#5C4033'],
     aspects: ['style', 'palette', 'composition', 'illustrationStyle'],
     extracted: {
-      summary: 'folk art motifs with ornamental borders, hand-drawn flora and fauna, rich jewel tones balanced with earthy neutrals, rooted in regional craft traditions',
+      summary:
+        'folk art motifs with ornamental borders, hand-drawn flora and fauna, rich jewel tones balanced with earthy neutrals, rooted in regional craft traditions',
       palette: ['#C5A258', '#2D6A4F', '#8B0000', '#F2E8D5', '#5C4033'],
       textures: 'hand-drawn botanical illustrations, ornamental borders, artisanal paper, woven textile references',
-      composition: 'symmetrical arrangements with ornamental frames creating visual rhythm, folk-inspired balanced layouts',
+      composition:
+        'symmetrical arrangements with ornamental frames creating visual rhythm, folk-inspired balanced layouts',
       typography: 'rustic artisanal serifs with handcrafted flair, decorative display with ornamental flourishes',
       mood: 'warm, authentic, culturally rooted, heritage, artisanal',
       lighting: 'warm natural daylight on textured paper, soft ambient glow',
@@ -157,10 +165,12 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#B8A9C9', '#E8A598', '#A3B18A', '#F5F0E8', '#FF1744'],
     aspects: ['style', 'palette', 'composition', 'mood'],
     extracted: {
-      summary: 'surreal abstract juxtapositions with twisted geometry, optical illusions, soft psychedelic palettes, and bold custom typography that doubles as artwork — a rebellion against AI-generated sameness',
+      summary:
+        'surreal abstract juxtapositions with twisted geometry, optical illusions, soft psychedelic palettes, and bold custom typography that doubles as artwork — a rebellion against AI-generated sameness',
       palette: ['#B8A9C9', '#E8A598', '#A3B18A', '#F5F0E8', '#FF1744'],
       textures: 'mixed smooth digital forms with raw organic surfaces, layered 2D and 3D elements',
-      composition: 'surreal juxtapositions with twisted geometry, optical illusions, unexpected depth through 2D/3D fusion',
+      composition:
+        'surreal juxtapositions with twisted geometry, optical illusions, unexpected depth through 2D/3D fusion',
       typography: 'big bold custom type that functions as both text and artwork, distorted experimental letterforms',
       mood: 'trippy, dreamlike, bold, individualistic, anti-corporate',
       lighting: 'soft psychedelic glow, muted neon washes, atmospheric haze',
@@ -176,10 +186,13 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#F43F5E', '#D4A373', '#0D9488', '#FEF3C7', '#475569'],
     aspects: ['style', 'palette', 'textures', 'illustrationStyle'],
     extracted: {
-      summary: 'digitally created embroidery, stitching, felt and fabric textures, paper cutouts, patchwork compositions with visible seams and crafted imperfections — handmade warmth as counterpoint to AI slickness',
+      summary:
+        'digitally created embroidery, stitching, felt and fabric textures, paper cutouts, patchwork compositions with visible seams and crafted imperfections — handmade warmth as counterpoint to AI slickness',
       palette: ['#F43F5E', '#D4A373', '#0D9488', '#FEF3C7', '#475569'],
-      textures: 'digitally-created embroidery, felt, wool, cotton fabric, paper cutouts, stitched borders, glued-edge effects',
-      composition: 'patchwork compositions combining contrasting textures, collage-style layering with visible craft marks',
+      textures:
+        'digitally-created embroidery, felt, wool, cotton fabric, paper cutouts, stitched borders, glued-edge effects',
+      composition:
+        'patchwork compositions combining contrasting textures, collage-style layering with visible craft marks',
       typography: 'mixed hand-stitched lettering, sewn-looking text, hand-drawn imperfect letterforms',
       mood: 'handmade, warm, approachable, authentic, wabi-sabi',
       lighting: 'warm natural daylight on textured materials, soft shadows on tactile surfaces',
@@ -195,7 +208,8 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#0A0A0A', '#E63946', '#00F0FF', '#FFFFFF', '#FFD700'],
     aspects: ['style', 'palette', 'lighting', 'mood'],
     extracted: {
-      summary: 'bold red-and-black palettes with neon accents, gritty high-contrast photography, blurred motion effects, oversized bold typography — inspired by Japanese street culture and noir cinema',
+      summary:
+        'bold red-and-black palettes with neon accents, gritty high-contrast photography, blurred motion effects, oversized bold typography — inspired by Japanese street culture and noir cinema',
       palette: ['#0A0A0A', '#E63946', '#00F0FF', '#FFFFFF', '#FFD700'],
       textures: 'gritty urban surfaces, wet asphalt reflections, film grain, motion blur streaks',
       composition: 'high-contrast cinematic compositions with dramatic focal points, underground print culture layouts',
@@ -214,10 +228,12 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#4FC3F7', '#66BB6A', '#FFD54F', '#FFFFFF', '#1565C0'],
     aspects: ['style', 'palette', 'lighting', 'mood'],
     extracted: {
-      summary: 'early-2000s techno-optimism revival with bright utopian gradients, bubbly rounded typography, organic nature-meets-tech imagery, and glossy skeuomorphic details — catalyzed by Apple iOS 26',
+      summary:
+        'early-2000s techno-optimism revival with bright utopian gradients, bubbly rounded typography, organic nature-meets-tech imagery, and glossy skeuomorphic details — catalyzed by Apple iOS 26',
       palette: ['#4FC3F7', '#66BB6A', '#FFD54F', '#FFFFFF', '#1565C0'],
       textures: 'glossy surfaces, translucent glass, water droplets, fresh leaves, smooth silicone, iridescent sheen',
-      composition: 'optimistic compositions communicating harmony between nature and technology, floating elements with depth',
+      composition:
+        'optimistic compositions communicating harmony between nature and technology, floating elements with depth',
       typography: 'bubbly rounded sans-serif with soft edges, friendly and approachable, Web 2.0 nostalgia',
       mood: 'optimistic, utopian, fresh, hopeful, nature-tech harmony',
       lighting: 'bright diffused daylight, soft lens flares, luminous gradients, golden hour warmth',
@@ -233,10 +249,12 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#D4A373', '#E8A598', '#A3B18A', '#F5F0E8', '#475569'],
     aspects: ['style', 'palette', 'mood', 'lighting'],
     extracted: {
-      summary: 'grainy film photography with light leaks, faded colors, harsh flash, cropped frames, and hand-drawn captions — closer to memory than marketing, unapologetically authentic',
+      summary:
+        'grainy film photography with light leaks, faded colors, harsh flash, cropped frames, and hand-drawn captions — closer to memory than marketing, unapologetically authentic',
       palette: ['#D4A373', '#E8A598', '#A3B18A', '#F5F0E8', '#475569'],
       textures: 'film grain, light leaks, faded color shifts, Polaroid borders, flash photography harshness',
-      composition: 'cropped frames cutting off subjects unexpectedly, casual unstaged compositions, accidental-feeling framing',
+      composition:
+        'cropped frames cutting off subjects unexpectedly, casual unstaged compositions, accidental-feeling framing',
       typography: 'hand-drawn scrawled captions, doodles, underlined words, marker annotations',
       mood: 'nostalgic, authentic, raw, personal, Gen Z allergic-to-perfection',
       lighting: 'harsh direct flash, warm film grain, golden hour haze, light leak artifacts',
@@ -252,7 +270,8 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#F4C2C2', '#87CEEB', '#7CB342', '#FFD54F', '#C4B7D4'],
     aspects: ['style', 'palette', 'mood', 'lighting'],
     extracted: {
-      summary: 'digitally amplified botanical landscapes and surreal florals with hazy Gen Z blur, romantic pastel palettes, and painterly gradients — escapist, cinematic, tender',
+      summary:
+        'digitally amplified botanical landscapes and surreal florals with hazy Gen Z blur, romantic pastel palettes, and painterly gradients — escapist, cinematic, tender',
       palette: ['#F4C2C2', '#87CEEB', '#7CB342', '#FFD54F', '#C4B7D4'],
       textures: 'soft petal layers, hazy atmospheric fog, painterly watercolor washes, botanical detail',
       composition: 'immersive cinematic compositions with surreal depth, amplified scale botanical elements',
@@ -271,10 +290,12 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#FF7F6B', '#5BA4A4', '#F5C542', '#B8A9C9', '#F5F0E8'],
     aspects: ['style', 'palette', 'mood', 'illustrationStyle'],
     extracted: {
-      summary: 'kawaii-inspired characters with pixel art accents, toy-like shapes, Y2K aesthetics updated with clean layouts and bright gradients — nostalgic yet polished, playful and approachable',
+      summary:
+        'kawaii-inspired characters with pixel art accents, toy-like shapes, Y2K aesthetics updated with clean layouts and bright gradients — nostalgic yet polished, playful and approachable',
       palette: ['#FF7F6B', '#5BA4A4', '#F5C542', '#B8A9C9', '#F5F0E8'],
       textures: 'smooth glossy surfaces, pixel grids, sticker-like elements, toy plastic finishes',
-      composition: 'clean structured layouts with fun character details, balanced neutral bases with saturated accent pops',
+      composition:
+        'clean structured layouts with fun character details, balanced neutral bases with saturated accent pops',
       typography: 'clean modern sans-serif contrasting playful visuals, pixel-style fonts for tech elements',
       mood: 'playful, nostalgic, fun, approachable, character-driven',
       lighting: 'bright even lighting, colorful gradient backgrounds, cheerful illumination',
@@ -290,10 +311,12 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#1A1A1A', '#9E9E9E', '#FF0000', '#FFFFFF', '#4A6274'],
     aspects: ['style', 'palette', 'composition', 'typography'],
     extracted: {
-      summary: 'utilitarian layouts inspired by technical documentation, shipping labels, and industrial packaging — barcodes, QR codes, regulatory marks, and tiny text used as deliberate stylistic design elements',
+      summary:
+        'utilitarian layouts inspired by technical documentation, shipping labels, and industrial packaging — barcodes, QR codes, regulatory marks, and tiny text used as deliberate stylistic design elements',
       palette: ['#1A1A1A', '#9E9E9E', '#FF0000', '#FFFFFF', '#4A6274'],
       textures: 'industrial label surfaces, technical documentation grids, barcode patterns, regulatory stamp marks',
-      composition: 'dense information-driven layouts mimicking technical documentation, structured hierarchies with deliberate precision',
+      composition:
+        'dense information-driven layouts mimicking technical documentation, structured hierarchies with deliberate precision',
       typography: 'stark mechanical monospaced type, tiny text blocks scattered intentionally, utilitarian sans-serif',
       mood: 'precise, technical, authoritative, functional, deliberately stark',
       lighting: 'flat even industrial lighting, high-contrast black and white with single accent',
@@ -309,10 +332,12 @@ export const CURATED_STYLE_PRESETS: StylePresetItem[] = [
     palette: ['#FF0000', '#000000', '#FFD700', '#FFFFFF', '#FF6B00'],
     aspects: ['style', 'palette', 'composition', 'mood'],
     extracted: {
-      summary: 'bold edgy collage with sharp angular cuts, fragmented photography, raw layering of text and shapes, distorted proportions — punk zine energy meets contemporary design',
+      summary:
+        'bold edgy collage with sharp angular cuts, fragmented photography, raw layering of text and shapes, distorted proportions — punk zine energy meets contemporary design',
       palette: ['#FF0000', '#000000', '#FFD700', '#FFFFFF', '#FF6B00'],
       textures: 'torn paper edges, photocopier grain, ripped surfaces, clashing material layers',
-      composition: 'angular cutouts with raw layering, fragmented imagery reassembled with sharp cuts, deliberate visual chaos',
+      composition:
+        'angular cutouts with raw layering, fragmented imagery reassembled with sharp cuts, deliberate visual chaos',
       typography: 'raw distorted mixed sizes and weights, torn and reassembled letterforms, punk-inspired placement',
       mood: 'rebellious, energetic, raw, confrontational, underground',
       lighting: 'high-contrast black and white with selective color, photocopier degradation effects',

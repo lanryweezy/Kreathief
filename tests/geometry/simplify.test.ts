@@ -13,8 +13,7 @@ import {
 import { Point } from '../../geometry/bezier';
 import { VectorPath } from '../../types';
 
-const allPoints = (d: string): Point[] =>
-  parsePathData(d).flatMap((s) => s.pts);
+const allPoints = (d: string): Point[] => parsePathData(d).flatMap((s) => s.pts);
 
 const bbox = (d: string) => {
   const pts = allPoints(d);

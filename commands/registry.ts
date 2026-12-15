@@ -262,7 +262,13 @@ const builtins: Command[] = [
         state.updateLayer?.(selectedId, { autoLayout: undefined });
       } else {
         state.updateLayer?.(selectedId, {
-          autoLayout: { direction: 'row', padding: 16, spacing: 12, alignment: 'center', sizing: { width: 'hug', height: 'hug' } },
+          autoLayout: {
+            direction: 'row',
+            padding: 16,
+            spacing: 12,
+            alignment: 'center',
+            sizing: { width: 'hug', height: 'hug' },
+          },
         });
       }
     },

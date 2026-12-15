@@ -49,8 +49,7 @@ function getGuestSessionId(): string | null {
       return null;
     }
     const rawGuest =
-      window.localStorage.getItem('kreathief_guest_session') ||
-      window.localStorage.getItem('kreathief_qa_session');
+      window.localStorage.getItem('kreathief_guest_session') || window.localStorage.getItem('kreathief_qa_session');
     if (!rawGuest) {
       return null;
     }

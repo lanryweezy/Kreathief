@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  resolveChildConstraints,
-  applyConstraints,
-  inferConstraints,
-} from '../../layout/constraints';
+import { resolveChildConstraints, applyConstraints, inferConstraints } from '../../layout/constraints';
 import { Layer } from '../../types';
 
 const createLayer = (partial: Partial<Layer> = {}): Layer =>
@@ -21,7 +17,7 @@ const createLayer = (partial: Partial<Layer> = {}): Layer =>
     visible: true,
     color: '#3b82f6',
     ...partial,
-  } as Layer);
+  }) as Layer;
 
 describe('Constraints Engine - resolveChildConstraints', () => {
   const parentPrev = { width: 100, height: 100 };

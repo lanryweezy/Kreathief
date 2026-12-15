@@ -47,16 +47,9 @@ describe('ContextMenu AI Action Registry & SVG Utilities', () => {
       addToast: mockAddToast,
     };
 
-    lintAction?.execute(
-      'layer_dark_text',
-      mockStore.artboards[0].layers[0],
-      mockStore
-    );
+    lintAction?.execute('layer_dark_text', mockStore.artboards[0].layers[0], mockStore);
 
-    expect(mockUpdateLayer).toHaveBeenCalledWith(
-      'layer_dark_text',
-      expect.objectContaining({ color: '#ffffff' })
-    );
+    expect(mockUpdateLayer).toHaveBeenCalledWith('layer_dark_text', expect.objectContaining({ color: '#ffffff' }));
     expect(mockAddToast).toHaveBeenCalledWith(
       expect.stringContaining('Applied 1 design & contrast auto-fix'),
       'success'
@@ -95,11 +88,7 @@ describe('ContextMenu AI Action Registry & SVG Utilities', () => {
       addToast: mockAddToast,
     };
 
-    lintAction?.execute(
-      'layer_clean',
-      mockStore.artboards[0].layers[0],
-      mockStore
-    );
+    lintAction?.execute('layer_clean', mockStore.artboards[0].layers[0], mockStore);
 
     expect(mockUpdateLayer).not.toHaveBeenCalled();
     expect(mockAddToast).toHaveBeenCalledWith(

@@ -14,7 +14,12 @@ test.describe('Comprehensive App Visual & UX Audit', () => {
   test('Walk through all app views, panels, modals and capture visual audit', async ({ page }) => {
     test.setTimeout(180000);
 
-    const issues: Array<{ category: string; description: string; severity: 'critical' | 'warning' | 'info'; screenshot?: string }> = [];
+    const issues: Array<{
+      category: string;
+      description: string;
+      severity: 'critical' | 'warning' | 'info';
+      screenshot?: string;
+    }> = [];
     const consoleLogs: Array<{ type: string; text: string }> = [];
 
     page.on('console', (msg) => {
@@ -100,7 +105,9 @@ test.describe('Comprehensive App Visual & UX Audit', () => {
 
     for (const panel of panelsToAudit) {
       try {
-        const tabBtn = page.locator(`aside button[aria-label="${panel.id}"], button[aria-label="${panel.label}"]`).first();
+        const tabBtn = page
+          .locator(`aside button[aria-label="${panel.id}"], button[aria-label="${panel.label}"]`)
+          .first();
         if (await tabBtn.isVisible()) {
           await tabBtn.click();
           await page.waitForTimeout(800);
@@ -123,7 +130,9 @@ test.describe('Comprehensive App Visual & UX Audit', () => {
 
     // 7. Modals: Export Modal
     try {
-      const exportBtn = page.locator('button[aria-label="Export design"], [data-testid="export-btn"], button:has-text("Export")').first();
+      const exportBtn = page
+        .locator('button[aria-label="Export design"], [data-testid="export-btn"], button:has-text("Export")')
+        .first();
       if (await exportBtn.isVisible()) {
         await exportBtn.click();
         await page.waitForTimeout(600);
@@ -148,7 +157,9 @@ test.describe('Comprehensive App Visual & UX Audit', () => {
 
     // 9. Modals: Pricing / Credit Modal
     try {
-      const pricingTrigger = page.locator('button:has-text("Upgrade"), button:has-text("Plan"), [data-testid="pricing-modal-btn"]').first();
+      const pricingTrigger = page
+        .locator('button:has-text("Upgrade"), button:has-text("Plan"), [data-testid="pricing-modal-btn"]')
+        .first();
       if (await pricingTrigger.isVisible()) {
         await pricingTrigger.click();
         await page.waitForTimeout(600);

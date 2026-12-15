@@ -8,10 +8,7 @@ interface AutoLayoutSectionProps {
   onUpdateLayers: (updates: Record<string, Partial<Layer>>) => void;
 }
 
-export const AutoLayoutSection: React.FC<AutoLayoutSectionProps> = ({
-  selectedLayers,
-  onUpdateLayers,
-}) => {
+export const AutoLayoutSection: React.FC<AutoLayoutSectionProps> = ({ selectedLayers, onUpdateLayers }) => {
   const [show4WayPadding, setShow4WayPadding] = useState(false);
 
   if (!selectedLayers || selectedLayers.length === 0) return null;
@@ -73,9 +70,7 @@ export const AutoLayoutSection: React.FC<AutoLayoutSectionProps> = ({
       {/* Auto Layout Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
-            Auto Layout
-          </span>
+          <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Auto Layout</span>
           {isAutoLayoutEnabled && (
             <span className="px-1.5 py-0.5 text-[9px] font-semibold bg-brand-500/20 text-brand-400 rounded">
               Active
@@ -101,9 +96,7 @@ export const AutoLayoutSection: React.FC<AutoLayoutSectionProps> = ({
         <div className="space-y-3 bg-surface-dark-3/60 p-3 rounded-xl border border-gray-800/80">
           {/* Direction */}
           <div className="space-y-1.5">
-            <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">
-              Direction
-            </label>
+            <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">Direction</label>
             <div className="grid grid-cols-2 gap-1.5 bg-black/40 p-1 rounded-lg">
               <button
                 type="button"
@@ -136,9 +129,7 @@ export const AutoLayoutSection: React.FC<AutoLayoutSectionProps> = ({
           <div className="grid grid-cols-2 gap-3">
             {/* Alignment */}
             <div className="space-y-1.5">
-              <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">
-                Alignment
-              </label>
+              <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">Alignment</label>
               <select
                 value={autoLayout.alignment || 'center'}
                 onChange={(e) => updateAutoLayout({ alignment: e.target.value as any })}
@@ -155,9 +146,7 @@ export const AutoLayoutSection: React.FC<AutoLayoutSectionProps> = ({
 
             {/* Gap / Spacing */}
             <div className="space-y-1.5">
-              <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">
-                Gap (px)
-              </label>
+              <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">Gap (px)</label>
               <input
                 type="number"
                 min="0"
@@ -171,9 +160,7 @@ export const AutoLayoutSection: React.FC<AutoLayoutSectionProps> = ({
           {/* Padding */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">
-                Padding
-              </label>
+              <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">Padding</label>
               <button
                 type="button"
                 onClick={() => setShow4WayPadding(!show4WayPadding)}
@@ -260,9 +247,7 @@ export const AutoLayoutSection: React.FC<AutoLayoutSectionProps> = ({
           {/* Sizing Modes */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">
-                Width Sizing
-              </label>
+              <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">Width Sizing</label>
               <select
                 value={autoLayout.sizing?.width || 'hug'}
                 onChange={(e) =>
@@ -282,9 +267,7 @@ export const AutoLayoutSection: React.FC<AutoLayoutSectionProps> = ({
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">
-                Height Sizing
-              </label>
+              <label className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">Height Sizing</label>
               <select
                 value={autoLayout.sizing?.height || 'hug'}
                 onChange={(e) =>

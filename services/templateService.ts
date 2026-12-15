@@ -27,15 +27,15 @@ export class TemplateService {
   static async getCommunityTemplates(category?: string): Promise<TemplateMetadata[]> {
     try {
       // Simulate network delay
-      await new Promise(resolve => setTimeout(resolve, 800));
-      
+      await new Promise((resolve) => setTimeout(resolve, 800));
+
       const stored = localStorage.getItem(TEMPLATES_STORAGE_KEY);
       let templates: TemplateMetadata[] = stored ? JSON.parse(stored) : this.getMockTemplates();
-      
+
       if (category && category !== 'All') {
-        templates = templates.filter(t => t.category.toLowerCase() === category.toLowerCase());
+        templates = templates.filter((t) => t.category.toLowerCase() === category.toLowerCase());
       }
-      
+
       return templates;
     } catch (error) {
       log.error('Failed to get community templates', error);
@@ -49,11 +49,11 @@ export class TemplateService {
   static async submitTemplate(artboard: Artboard, metadata: Partial<TemplateMetadata>): Promise<boolean> {
     try {
       // Simulate upload delay
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
       const stored = localStorage.getItem(TEMPLATES_STORAGE_KEY);
       const templates: TemplateMetadata[] = stored ? JSON.parse(stored) : this.getMockTemplates();
-      
+
       const newTemplate: TemplateMetadata = {
         id: uuidv4(),
         name: metadata.name || 'Untitled Template',
@@ -68,10 +68,10 @@ export class TemplateService {
         width: artboard.width,
         height: artboard.height,
       };
-      
+
       templates.unshift(newTemplate);
       localStorage.setItem(TEMPLATES_STORAGE_KEY, JSON.stringify(templates));
-      
+
       log.info('Template submitted successfully', newTemplate.id);
       return true;
     } catch (error) {
@@ -88,8 +88,8 @@ export class TemplateService {
     try {
       log.info('Generating AI template for prompt:', prompt);
       // Simulate heavy AI processing delay
-      await new Promise(resolve => setTimeout(resolve, 3000));
-      
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+
       // We return a hard-coded mocked response for safety,
       // but ideally this parses a JSON response from Gemini into Kreathief Layers.
       const generatedLayers: Layer[] = [
@@ -106,7 +106,7 @@ export class TemplateService {
           opacity: 100,
           blendMode: 'normal',
           locked: true,
-          hidden: false
+          hidden: false,
         } as any,
         {
           id: uuidv4(),
@@ -126,8 +126,8 @@ export class TemplateService {
           opacity: 100,
           blendMode: 'normal',
           locked: false,
-          hidden: false
-        } as any
+          hidden: false,
+        } as any,
       ];
 
       return {
@@ -141,7 +141,7 @@ export class TemplateService {
         likes: 0,
         layers: generatedLayers,
         width,
-        height
+        height,
       };
     } catch (error) {
       log.error('AI Template Generation failed', error);
@@ -162,7 +162,7 @@ export class TemplateService {
         likes: 340,
         width: 1080,
         height: 1080,
-        layers: [] // Real layers would go here
+        layers: [], // Real layers would go here
       },
       {
         id: 'mock-2',
@@ -175,8 +175,8 @@ export class TemplateService {
         likes: 120,
         width: 1080,
         height: 1350,
-        layers: []
-      }
+        layers: [],
+      },
     ];
   }
 }

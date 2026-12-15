@@ -31,17 +31,17 @@ export interface CapabilityDefinition<TInput = any, TOutput = any> {
   description: string;
   permissionLevel: PermissionLevel;
   baseCostEstimate: number; // Baseline cost in credits/cents
-  
+
   // Zod schemas to enforce strict JSON contracts
   inputSchema: z.ZodType<TInput>;
   outputSchema: z.ZodType<TOutput>;
 
   // Execution
   execute: (input: TInput, context: CapabilityContext) => Promise<CapabilityResult<TOutput>>;
-  
+
   // Rollback logic for the Undo strategy
   undo?: (input: TInput, output: TOutput, context: CapabilityContext) => Promise<void>;
-  
+
   // Validation
   validate?: (input: TInput) => boolean | string;
 }
@@ -65,8 +65,8 @@ class AgentRegistry {
    * Safe execution harness with built-in observability and schema validation
    */
   public async executeCapability<TInput, TOutput>(
-    name: string, 
-    input: TInput, 
+    name: string,
+    input: TInput,
     context: CapabilityContext
   ): Promise<CapabilityResult<TOutput>> {
     const cap = this.capabilities.get(name);
@@ -80,11 +80,11 @@ class AgentRegistry {
     const validationResult = cap.inputSchema.safeParse(input);
     if (!validationResult.success) {
       console.error(`[AGENT EXEC] Validation failed for ${name}:`, validationResult.error);
-      return { 
-        success: false, 
-        error: `Malformed input schema for ${name}: ${validationResult.error.message}`, 
-        costIncurred: 0, 
-        timestamp: Date.now() 
+      return {
+        success: false,
+        error: `Malformed input schema for ${name}: ${validationResult.error.message}`,
+        costIncurred: 0,
+        timestamp: Date.now(),
       };
     }
 
@@ -99,25 +99,24 @@ class AgentRegistry {
     // 3. Execution
     try {
       const result = await cap.execute(input, context);
-      
+
       // 4. Output Schema Validation
       if (result.success && result.data) {
         const outValidation = cap.outputSchema.safeParse(result.data);
         if (!outValidation.success) {
-           console.error(`[AGENT EXEC] Output validation failed for ${name}:`, outValidation.error);
-           // Even if execution worked, we fail it if it breaks the AST contract
-           return { 
-             success: false, 
-             error: `Capability produced malformed output: ${outValidation.error.message}`, 
-             costIncurred: result.costIncurred, 
-             timestamp: Date.now() 
-           };
+          console.error(`[AGENT EXEC] Output validation failed for ${name}:`, outValidation.error);
+          // Even if execution worked, we fail it if it breaks the AST contract
+          return {
+            success: false,
+            error: `Capability produced malformed output: ${outValidation.error.message}`,
+            costIncurred: result.costIncurred,
+            timestamp: Date.now(),
+          };
         }
       }
 
       console.log(`[AGENT EXEC] Success ${name}`);
       return result;
-
     } catch (err: any) {
       console.error(`[AGENT EXEC] Error in ${name}:`, err);
       return { success: false, error: err.message, costIncurred: 0, timestamp: Date.now() };

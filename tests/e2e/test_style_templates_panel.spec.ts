@@ -8,8 +8,8 @@ test.describe('Editor Templates Panel — 195 Style Presets E2E Visual Verificat
     test.setTimeout(180000);
     await page.setViewportSize({ width: 1600, height: 1000 });
 
-    page.on('console', msg => console.log('PAGE LOG:', msg.text()));
-    page.on('pageerror', err => console.log('PAGE ERROR:', err.message, err.stack));
+    page.on('console', (msg) => console.log('PAGE LOG:', msg.text()));
+    page.on('pageerror', (err) => console.log('PAGE ERROR:', err.message, err.stack));
 
     await page.addInitScript(() => {
       const userSession = JSON.stringify({
@@ -30,8 +30,11 @@ test.describe('Editor Templates Panel — 195 Style Presets E2E Visual Verificat
 
     // 1. Ensure the sidepanel is open and on the Templates tab
     const stylesTabBtn = page.locator('[data-testid="template-tab-styles"]');
-    if (!await stylesTabBtn.isVisible()) {
-      const templatesNavBtn = page.locator('#sidebar-container button, nav button').filter({ hasText: 'Templates' }).first();
+    if (!(await stylesTabBtn.isVisible())) {
+      const templatesNavBtn = page
+        .locator('#sidebar-container button, nav button')
+        .filter({ hasText: 'Templates' })
+        .first();
       if (await templatesNavBtn.isVisible()) {
         await templatesNavBtn.click();
         await page.waitForTimeout(500);

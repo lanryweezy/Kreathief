@@ -3,25 +3,25 @@
 This folder is **generated** by `tests/unit/vectorOutputQuality.benchmark.test.ts`.
 It exists to answer one question with inspectable proof rather than marketing:
 
-> When a professional opens a file Kreathief exports, is it a *real, editable
-> vector* — clean paths, sensible node counts, separated colors, live text — or
+> When a professional opens a file Kreathief exports, is it a _real, editable
+> vector_ — clean paths, sensible node counts, separated colors, live text — or
 > is it a raster image pretending to be a vector?
 
 ## What's here
 
-| File | What it is |
-| --- | --- |
-| `*.svg` | Sample exports (logo mark, wordmark, boolean badge, icon set) produced by the **real** export path (`services/exportService.ts`). Open them at full resolution / import into Illustrator, Figma, Affinity. |
-| `golden/` | Two text-export modes as a **golden-file corpus**: `text-editable.svg` keeps live `<text>`, `text-outline.svg` has fonts converted to `<path>` outlines (no font needed). Open both to confirm they render identically. |
-| `report.json` | Machine-readable metrics per sample: `score`, `vectorPrimitives`, `editableText`, `distinctFills`, `rasterImages`, `hiddenRasterInClip`, `maxAnchorsPerPath`, `curveRatio`. |
-| `competitors/` | *(optional)* Drop rival exports here as `.svg` and the **same analyzer** scores them — see below. |
+| File           | What it is                                                                                                                                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `*.svg`        | Sample exports (logo mark, wordmark, boolean badge, icon set) produced by the **real** export path (`services/exportService.ts`). Open them at full resolution / import into Illustrator, Figma, Affinity.              |
+| `golden/`      | Two text-export modes as a **golden-file corpus**: `text-editable.svg` keeps live `<text>`, `text-outline.svg` has fonts converted to `<path>` outlines (no font needed). Open both to confirm they render identically. |
+| `report.json`  | Machine-readable metrics per sample: `score`, `vectorPrimitives`, `editableText`, `distinctFills`, `rasterImages`, `hiddenRasterInClip`, `maxAnchorsPerPath`, `curveRatio`.                                             |
+| `competitors/` | _(optional)_ Drop rival exports here as `.svg` and the **same analyzer** scores them — see below.                                                                                                                       |
 
 ## Capabilities this harness proves (Phase 1)
 
 - **Clean-vector export pass** (`geometry/simplify.ts`, opt-in per node via
   `node.cleanVector`): reduces anchor count + coordinate precision without changing
   the visible shape. The `Clean-vector export pass` test shows a bloated traced path
-  drop node count through the *real* serializer while staying well-formed vector.
+  drop node count through the _real_ serializer while staying well-formed vector.
 - **Editable-text vs outline mode** (`exportToSvg(..., { outlineText })` and the
   `exportToSvgWithTextOutlines` browser bridge): the same wordmark exports as either
   live `<text>` or `<path>` outlines, and outline mode falls back to `<text>` if a
@@ -29,7 +29,7 @@ It exists to answer one question with inspectable proof rather than marketing:
 - **A second SVG-gen path that can't dead-end** (`config/imageModels.ts`
   `capabilities.rasterToVector` + `getVectorTraceFallbackModel`, wired through
   `imageGenService`): if the native-SVG model (Recraft) is down, generation routes to
-  the best *trace-friendly raster model* and promotes its output to vector via
+  the best _trace-friendly raster model_ and promotes its output to vector via
   ImageTracer, parsed back with the pure `utils/svgIngest.ts` kernel. The routing is
   a data decision with a **negative control** (photographic models must NOT be
   trace-routed) in `tests/unit/imageModelVectorRouting.test.ts`.
@@ -57,12 +57,12 @@ Put a competitor's exported `.svg` into `competitors/` (e.g. a logo exported fro
 Recraft / Illustrator / Figma / Affinity / Linearity) and re-run the test. It
 scores every file with identical rules and prints a comparison table. A claim of
 "best" only means something when measured on the same yardstick as the
-alternatives — so the harness is built to be pointed *at us* exactly as hard as
+alternatives — so the harness is built to be pointed _at us_ exactly as hard as
 at them.
 
 ## A note on honesty
 
 `raster-trap` is a **negative control**: a shape filled with a raster photo. The
-suite *requires* it to score poorly. If it ever scored high, the benchmark would
+suite _requires_ it to score poorly. If it ever scored high, the benchmark would
 be a rubber stamp — so a green run means the analyzer genuinely discriminates
 real vector from fake.

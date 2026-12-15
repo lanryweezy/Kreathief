@@ -8,8 +8,8 @@ test.describe('Editor Text Effects Presets Engine E2E Visual Verification', () =
     test.setTimeout(120000);
     await page.setViewportSize({ width: 1600, height: 1000 });
 
-    page.on('console', msg => console.log('PAGE LOG:', msg.text()));
-    page.on('pageerror', err => console.log('PAGE ERROR:', err.message, err.stack));
+    page.on('console', (msg) => console.log('PAGE LOG:', msg.text()));
+    page.on('pageerror', (err) => console.log('PAGE ERROR:', err.message, err.stack));
 
     await page.addInitScript(() => {
       const userSession = JSON.stringify({

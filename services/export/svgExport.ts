@@ -1,10 +1,5 @@
 import { DesignNode } from '../../types/design';
-import {
-  cleanSvgMarkup,
-  exportToSvg,
-  exportToSvgWithTextOutlines,
-  exportToSVG,
-} from '../exportService';
+import { cleanSvgMarkup, exportToSvg, exportToSvgWithTextOutlines, exportToSVG } from '../exportService';
 
 export { cleanSvgMarkup, exportToSvg, exportToSvgWithTextOutlines, exportToSVG };
 

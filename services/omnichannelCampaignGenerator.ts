@@ -109,12 +109,7 @@ export async function generateOmnichannelCampaign(
     const { width, height, name, id } = format;
 
     // Generate base composition tailored for dimensions
-    const compResult = buildCompositionForArchetype(
-      archetype,
-      width,
-      height,
-      prompt
-    );
+    const compResult = buildCompositionForArchetype(archetype, width, height, prompt);
 
     // Apply master polish (grid alignment, typography hierarchy, auto-layout, WCAG AAA contrast)
     const polished = polishDesignOutput({

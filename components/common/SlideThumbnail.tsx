@@ -8,12 +8,7 @@ interface SlideThumbnailProps {
   height?: number;
 }
 
-export const SlideThumbnail: React.FC<SlideThumbnailProps> = ({
-  artboard,
-  isActive,
-  width = 320,
-  height = 180,
-}) => {
+export const SlideThumbnail: React.FC<SlideThumbnailProps> = ({ artboard, isActive, width = 320, height = 180 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {

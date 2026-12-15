@@ -1,13 +1,7 @@
 import { Layer } from '../types';
 
 export type AutoLayoutDirection = 'horizontal' | 'vertical';
-export type AutoLayoutAlignment =
-  | 'start'
-  | 'center'
-  | 'end'
-  | 'space-between'
-  | 'space-around'
-  | 'space-evenly';
+export type AutoLayoutAlignment = 'start' | 'center' | 'end' | 'space-between' | 'space-around' | 'space-evenly';
 export type AutoLayoutSizing = 'fixed' | 'hug' | 'fill';
 
 export interface AutoLayoutProps {
@@ -63,4 +57,3 @@ export interface InstanceOverride {
   property: string; // The property name (e.g., 'text', 'fill', 'color')
   value: any;
 }
-

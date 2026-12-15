@@ -21,9 +21,7 @@ export const MagicEraserOverlay = () => {
   const activeArtboard = artboards.find((a) => a.id === activeArtboardId);
   if (!activeArtboard) return null;
 
-  const eraserMasks = activeArtboard.layers.filter(
-    (l) => (l as { brushType?: string }).brushType === 'magic_eraser'
-  );
+  const eraserMasks = activeArtboard.layers.filter((l) => (l as { brushType?: string }).brushType === 'magic_eraser');
 
   if (eraserMasks.length === 0) return null;
 
@@ -49,9 +47,9 @@ export const MagicEraserOverlay = () => {
       });
 
       // 2. Locate target ImageLayer (either selected or overlapping the mask)
-      const selectedImage = activeArtboard.layers.find(
-        (l) => l.type === 'image' && selectedLayerIds.includes(l.id)
-      ) as ImageLayer | undefined;
+      const selectedImage = activeArtboard.layers.find((l) => l.type === 'image' && selectedLayerIds.includes(l.id)) as
+        | ImageLayer
+        | undefined;
 
       const overlappingImage = activeArtboard.layers
         .slice()
@@ -66,10 +64,7 @@ export const MagicEraserOverlay = () => {
       const targetImage = selectedImage || overlappingImage;
 
       if (!targetImage || !targetImage.src) {
-        addToast?.(
-          'Please draw over or select an image layer to erase objects from it.',
-          'warning'
-        );
+        addToast?.('Please draw over or select an image layer to erase objects from it.', 'warning');
         setIsProcessing(false);
         return;
       }
@@ -119,12 +114,7 @@ export const MagicEraserOverlay = () => {
 
       // Try Cloud Fast SDXL Inpainting first
       try {
-        resultUrl = await aiRemoveObjectWithCanvas(
-          targetImage.src,
-          maskCanvas,
-          targetImage.width,
-          targetImage.height
-        );
+        resultUrl = await aiRemoveObjectWithCanvas(targetImage.src, maskCanvas, targetImage.width, targetImage.height);
       } catch (cloudErr) {
         console.warn('[MagicEraser] Cloud inpainting failed, attempting local inpainting:', cloudErr);
       }
@@ -167,10 +157,7 @@ export const MagicEraserOverlay = () => {
         addToast?.('✨ Object erased successfully!', 'success');
       } else {
         // If all AI fails, clean up mask and notify user
-        addToast?.(
-          'Could not inpaint image. Ensure an AI provider (Fal.ai / SDXL) is configured.',
-          'error'
-        );
+        addToast?.('Could not inpaint image. Ensure an AI provider (Fal.ai / SDXL) is configured.', 'error');
       }
     } catch (err: any) {
       console.error('[MagicEraserOverlay] Erase error:', err);

@@ -97,4 +97,3 @@ globalThis.fetch = vi.fn(async (input: any, init?: any) => {
   }
   return { ok: false, status: 404 } as any;
 });
-

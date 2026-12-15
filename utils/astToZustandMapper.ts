@@ -7,7 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
  */
 export function mapASTToLayers(graph: KreathiefSceneGraph, artboardWidth: number, artboardHeight: number): Layer[] {
   const reactLayers: Layer[] = [];
-  
+
   // Flatten recursive structure while preserving absolute positions
   const flattenNodes = (nodes: ASTLayerNode[], parentX = 0, parentY = 0) => {
     for (const node of nodes) {
@@ -35,7 +35,7 @@ export function mapASTToLayers(graph: KreathiefSceneGraph, artboardWidth: number
         opacity: 1,
         locked: false,
         visible: true,
-        zIndex: node.zIndex || reactLayers.length
+        zIndex: node.zIndex || reactLayers.length,
       };
 
       if (node.type === 'shape' || node.type === 'container') {
@@ -43,18 +43,19 @@ export function mapASTToLayers(graph: KreathiefSceneGraph, artboardWidth: number
           ...baseLayer,
           type: 'rectangle', // Map AST shape to rectangle for now
           color: node.style?.fill?.color || '#000000',
-          cornerRadius: Array.isArray(node.style?.cornerRadius) ? (node.style.cornerRadius[0] || 0) : (node.style?.cornerRadius || 0)
+          cornerRadius: Array.isArray(node.style?.cornerRadius)
+            ? node.style.cornerRadius[0] || 0
+            : node.style?.cornerRadius || 0,
         };
         // Handle Gradients
         if (node.style?.fill?.type === 'radial_gradient' || node.style?.fill?.type === 'linear_gradient') {
-           shapeLayer.backgroundGradient = {
-             type: node.style.fill.type === 'radial_gradient' ? 'radial' : 'linear',
-             colors: node.style.fill.stops?.map(s => ({ color: s.color, position: s.offset * 100 })) || []
-           };
+          shapeLayer.backgroundGradient = {
+            type: node.style.fill.type === 'radial_gradient' ? 'radial' : 'linear',
+            colors: node.style.fill.stops?.map((s) => ({ color: s.color, position: s.offset * 100 })) || [],
+          };
         }
         reactLayers.push(shapeLayer);
-      } 
-      else if (node.type === 'text' || node.type === 'vector_badge') {
+      } else if (node.type === 'text' || node.type === 'vector_badge') {
         const textLayer: TextLayer = {
           ...baseLayer,
           type: 'text',
@@ -68,33 +69,32 @@ export function mapASTToLayers(graph: KreathiefSceneGraph, artboardWidth: number
           textAlign: 'center',
           letterSpacing: 0,
           lineHeight: 1.2,
-          textTransform: 'none'
+          textTransform: 'none',
         };
-        
+
         // Map 3D Extrusion
         if (node.style?.extrusion) {
-           textLayer.warpParams = {
-             rotateX: 0,
-             rotateY: 0,
-             perspective: 1000,
-             depth3d: node.style.extrusion.depth,
-             is3dExtrusion: true
-           };
-           textLayer.depthColor = node.style.extrusion.color;
-           textLayer.depth = node.style.extrusion.depth;
+          textLayer.warpParams = {
+            rotateX: 0,
+            rotateY: 0,
+            perspective: 1000,
+            depth3d: node.style.extrusion.depth,
+            is3dExtrusion: true,
+          };
+          textLayer.depthColor = node.style.extrusion.color;
+          textLayer.depth = node.style.extrusion.depth;
         }
 
         // Map Strokes
         if (node.style?.stroke) {
-           textLayer.textStroke = {
-             width: node.style.stroke.width,
-             color: node.style.stroke.color
-           };
+          textLayer.textStroke = {
+            width: node.style.stroke.width,
+            color: node.style.stroke.color,
+          };
         }
-        
+
         reactLayers.push(textLayer);
-      }
-      else if (node.type === 'raster_asset') {
+      } else if (node.type === 'raster_asset') {
         const imageLayer: ImageLayer = {
           ...baseLayer,
           type: 'image',
@@ -103,32 +103,31 @@ export function mapASTToLayers(graph: KreathiefSceneGraph, artboardWidth: number
           flipY: false,
         };
         reactLayers.push(imageLayer);
-      }
-      else if (node.type === 'group' && node.children) {
+      } else if (node.type === 'group' && node.children) {
         // We calculate absolute layouts for children
         let currentY = y;
         const gap = node.layoutEngine?.gap || 0;
-        
+
         for (const child of node.children) {
           // Flatten Flex groups directly to absolute coordinates for the canvas
           // Center alignment horizontally
-          const childX = x + (w / 2);
-          
+          const childX = x + w / 2;
+
           if (child.type === 'text') {
-             // Mock text height spacing for flex layouts
-             const hOffset = child.style?.fontSize || 40;
-             child.transform = { bounds: { x: 0, y: 0, width: 0, height: 0 } };
-             flattenNodes([child], childX, currentY);
-             currentY += hOffset + gap;
+            // Mock text height spacing for flex layouts
+            const hOffset = child.style?.fontSize || 40;
+            child.transform = { bounds: { x: 0, y: 0, width: 0, height: 0 } };
+            flattenNodes([child], childX, currentY);
+            currentY += hOffset + gap;
           } else if (child.type === 'container') {
-             // Basic mock sizing for wrappers
-             const boxH = (child.children?.[0]?.style?.fontSize || 40) + 40;
-             child.transform = { bounds: { x: 0, y: 0, width: 0, height: 0 } };
-             flattenNodes([child], childX - 200, currentY - 20); // rough centering
-             currentY += boxH + gap;
+            // Basic mock sizing for wrappers
+            const boxH = (child.children?.[0]?.style?.fontSize || 40) + 40;
+            child.transform = { bounds: { x: 0, y: 0, width: 0, height: 0 } };
+            flattenNodes([child], childX - 200, currentY - 20); // rough centering
+            currentY += boxH + gap;
           } else {
-             child.transform = { bounds: { x: 0, y: 0, width: 0, height: 0 } };
-             flattenNodes([child], childX, currentY);
+            child.transform = { bounds: { x: 0, y: 0, width: 0, height: 0 } };
+            flattenNodes([child], childX, currentY);
           }
         }
       }
@@ -136,7 +135,7 @@ export function mapASTToLayers(graph: KreathiefSceneGraph, artboardWidth: number
   };
 
   flattenNodes(graph.sceneGraph.layers);
-  
+
   // Final z-index sort
   return reactLayers.sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
 }

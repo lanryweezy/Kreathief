@@ -13,7 +13,11 @@ export class MultiJudgeEvalService {
   /**
    * Geometry Judge: Mathematically evaluates the AST for structural design flaws.
    */
-  public evaluateGeometry(layers: Layer[], canvasWidth: number, canvasHeight: number): { score: number; flags: string[] } {
+  public evaluateGeometry(
+    layers: Layer[],
+    canvasWidth: number,
+    canvasHeight: number
+  ): { score: number; flags: string[] } {
     let penalty = 0;
     const flags: string[] = [];
 
@@ -29,12 +33,12 @@ export class MultiJudgeEvalService {
     });
 
     // 2. Check Overlapping Text (Basic AABB Collision)
-    const textLayers = layers.filter(l => l.type === 'text');
+    const textLayers = layers.filter((l) => l.type === 'text');
     for (let i = 0; i < textLayers.length; i++) {
       for (let j = i + 1; j < textLayers.length; j++) {
         const t1 = textLayers[i];
         const t2 = textLayers[j];
-        
+
         const overlap = !(
           t1.x + t1.width < t2.x ||
           t2.x + t2.width < t1.x ||
@@ -65,7 +69,7 @@ export class MultiJudgeEvalService {
       setTimeout(() => {
         resolve({
           score: 88,
-          flags: ['VLM: Color palette slightly deviates from "cyberpunk" theme.']
+          flags: ['VLM: Color palette slightly deviates from "cyberpunk" theme.'],
         });
       }, 800);
     });
@@ -74,7 +78,12 @@ export class MultiJudgeEvalService {
   /**
    * Master Eval: Runs all judges and calculates the KDAB/HIR metrics.
    */
-  public async runFullEvaluation(prompt: string, layers: Layer[], canvasW: number, canvasH: number): Promise<EvaluationScore> {
+  public async runFullEvaluation(
+    prompt: string,
+    layers: Layer[],
+    canvasW: number,
+    canvasH: number
+  ): Promise<EvaluationScore> {
     const geo = this.evaluateGeometry(layers, canvasW, canvasH);
     const vlm = await this.evaluateVLM(prompt, JSON.stringify(layers));
 
@@ -84,14 +93,14 @@ export class MultiJudgeEvalService {
     let hir = (criticalIssues / Math.max(layers.length, 1)) * 100;
     hir = Math.min(100, Math.max(0, hir));
 
-    const overall = (geo.score * 0.6) + (vlm.score * 0.4);
+    const overall = geo.score * 0.6 + vlm.score * 0.4;
 
     return {
       geometryScore: geo.score,
       vlmScore: vlm.score,
       hirMetric: hir,
       overall,
-      flags: [...geo.flags, ...vlm.flags]
+      flags: [...geo.flags, ...vlm.flags],
     };
   }
 }

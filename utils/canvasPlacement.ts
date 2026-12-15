@@ -106,4 +106,3 @@ export function placeDesignNonDestructively(
   };
   return { artboards: [...artboards, board], activeArtboardId: board.id, placedOnNewArtboard: true };
 }
-

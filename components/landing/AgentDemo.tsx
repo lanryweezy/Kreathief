@@ -137,7 +137,9 @@ export const AgentDemo: React.FC<{ onGetStarted: () => void }> = ({ onGetStarted
             <div className="w-2.5 h-2.5 rounded-full bg-red-500/70" />
             <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/70" />
             <div className="w-2.5 h-2.5 rounded-full bg-green-500/70" />
-            <span className="ml-3 text-[10px] font-black uppercase tracking-[0.25em] text-white/40">Creative Agent</span>
+            <span className="ml-3 text-[10px] font-black uppercase tracking-[0.25em] text-white/40">
+              Creative Agent
+            </span>
             {stage !== 'idle' && (
               <button
                 onClick={reset}
@@ -284,8 +286,8 @@ export const AgentDemo: React.FC<{ onGetStarted: () => void }> = ({ onGetStarted
                     className="bg-white/[0.04] border border-white/10 rounded-2xl p-5"
                   >
                     <p className="text-[13px] text-gray-300 leading-relaxed font-medium">
-                      Done — every layer in that preview is real and editable. Headlines are text, not pixels;
-                      your judgment skips were logged as reversible assumptions.
+                      Done — every layer in that preview is real and editable. Headlines are text, not pixels; your
+                      judgment skips were logged as reversible assumptions.
                     </p>
                     <div className="flex flex-wrap items-center gap-3 mt-4">
                       <button

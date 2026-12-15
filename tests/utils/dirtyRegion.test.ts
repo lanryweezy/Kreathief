@@ -1,24 +1,20 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import {
-  DirtyRegionTracker,
-  rectsIntersect,
-  unionRects,
-  dirtyRegionTracker,
-} from '../../utils/dirtyRegion';
+import { DirtyRegionTracker, rectsIntersect, unionRects, dirtyRegionTracker } from '../../utils/dirtyRegion';
 import { Layer } from '../../types';
 
-const makeMockLayer = (id: string, x: number, y: number, width: number, height: number): Layer => ({
-  id,
-  type: 'shape',
-  x,
-  y,
-  width,
-  height,
-  rotation: 0,
-  opacity: 1,
-  locked: false,
-  visible: true,
-} as Layer);
+const makeMockLayer = (id: string, x: number, y: number, width: number, height: number): Layer =>
+  ({
+    id,
+    type: 'shape',
+    x,
+    y,
+    width,
+    height,
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    visible: true,
+  }) as Layer;
 
 describe('DirtyRegionTracker', () => {
   let tracker: DirtyRegionTracker;

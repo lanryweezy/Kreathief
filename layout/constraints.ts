@@ -41,14 +41,16 @@ export function resolveChildConstraints(
       newWidth = child.width;
       break;
 
-    case 'end': { // Right
+    case 'end': {
+      // Right
       const rightMargin = prevW - (child.x + child.width);
       newX = nextW - rightMargin - child.width;
       newWidth = child.width;
       break;
     }
 
-    case 'center': { // Center
+    case 'center': {
+      // Center
       const childCenterX = child.x + child.width / 2;
       const prevCenterX = prevW / 2;
       const offsetFromCenter = childCenterX - prevCenterX;
@@ -58,14 +60,16 @@ export function resolveChildConstraints(
       break;
     }
 
-    case 'scale': { // Scale
+    case 'scale': {
+      // Scale
       const scaleFactorX = nextW / prevW;
       newX = child.x * scaleFactorX;
       newWidth = Math.max(1, child.width * scaleFactorX);
       break;
     }
 
-    case 'both': { // Left & Right (Stretch)
+    case 'both': {
+      // Left & Right (Stretch)
       const leftMargin = child.x;
       const rightMargin = prevW - (child.x + child.width);
       newX = leftMargin;
@@ -84,14 +88,16 @@ export function resolveChildConstraints(
       newHeight = child.height;
       break;
 
-    case 'end': { // Bottom
+    case 'end': {
+      // Bottom
       const bottomMargin = prevH - (child.y + child.height);
       newY = nextH - bottomMargin - child.height;
       newHeight = child.height;
       break;
     }
 
-    case 'center': { // Center
+    case 'center': {
+      // Center
       const childCenterY = child.y + child.height / 2;
       const prevCenterY = prevH / 2;
       const offsetFromCenterY = childCenterY - prevCenterY;
@@ -101,14 +107,16 @@ export function resolveChildConstraints(
       break;
     }
 
-    case 'scale': { // Scale
+    case 'scale': {
+      // Scale
       const scaleFactorY = nextH / prevH;
       newY = child.y * scaleFactorY;
       newHeight = Math.max(1, child.height * scaleFactorY);
       break;
     }
 
-    case 'both': { // Top & Bottom (Stretch)
+    case 'both': {
+      // Top & Bottom (Stretch)
       const topMargin = child.y;
       const bottomMargin = prevH - (child.y + child.height);
       newY = topMargin;
@@ -128,11 +136,7 @@ export function resolveChildConstraints(
 /**
  * Applies constraints to a list of children when parent dimensions change.
  */
-export function applyConstraints(
-  parentPrev: RectDimensions,
-  parentNext: RectDimensions,
-  children: Layer[]
-): Layer[] {
+export function applyConstraints(parentPrev: RectDimensions, parentNext: RectDimensions, children: Layer[]): Layer[] {
   if (parentPrev.width === parentNext.width && parentPrev.height === parentNext.height) {
     return children;
   }

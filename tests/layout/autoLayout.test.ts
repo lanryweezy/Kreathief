@@ -1,10 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  computeAutoLayout,
-  applyAutoLayout,
-  normalizePadding,
-  parseLayoutIntent,
-} from '../../layout/autoLayout';
+import { computeAutoLayout, applyAutoLayout, normalizePadding, parseLayoutIntent } from '../../layout/autoLayout';
 import { Layer } from '../../types';
 
 describe('Auto Layout Engine - normalizePadding', () => {

@@ -35,7 +35,9 @@ export class UpdateLayerCommand implements Command {
     // Perform update
     const state = useStore.getState();
     const artboardIndex = state.artboards.findIndex((a) => a.id === this.activeArtboardId);
-    if (artboardIndex === -1) {return;}
+    if (artboardIndex === -1) {
+      return;
+    }
 
     const artboard = state.artboards[artboardIndex];
     const newLayers = artboard.layers.map((l) => (l.id === this.layerId ? { ...l, ...this.newState } : l));
@@ -50,7 +52,9 @@ export class UpdateLayerCommand implements Command {
     // Revert update
     const state = useStore.getState();
     const artboardIndex = state.artboards.findIndex((a) => a.id === this.activeArtboardId);
-    if (artboardIndex === -1) {return;}
+    if (artboardIndex === -1) {
+      return;
+    }
 
     const artboard = state.artboards[artboardIndex];
     const newLayers = artboard.layers.map((l) => (l.id === this.layerId ? { ...l, ...this.oldState } : l));

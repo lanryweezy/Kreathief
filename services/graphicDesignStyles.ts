@@ -86,7 +86,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: 'Late 2010s – 2026 UI',
     icon: '🍱',
     tagline: 'Modular compartmentalized balance and modern UI hierarchy',
-    description: 'Inspired by Japanese bento boxes and Apple keynotes. Rounded modular cards with clear separation, micro-data, and structured content blocks.',
+    description:
+      'Inspired by Japanese bento boxes and Apple keynotes. Rounded modular cards with clear separation, micro-data, and structured content blocks.',
     badge: 'MODULAR BENTO SYSTEM',
     palette: {
       primary: '#6366f1',
@@ -114,7 +115,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '2020s – 2026 Luminous Trend',
     icon: '🌌',
     tagline: 'Radiant Northern Lights gradients, soft cosmic glow, and ethereal calm',
-    description: 'Luminous multi-color transitions with deep purples, teals, and soft magenta. Atmospheric, dreamy, and quietly futuristic.',
+    description:
+      'Luminous multi-color transitions with deep purples, teals, and soft magenta. Atmospheric, dreamy, and quietly futuristic.',
     badge: 'AURORA LUMINESCENCE',
     palette: {
       primary: '#a855f7',
@@ -142,7 +144,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '2022 – 2026 Modern Web',
     icon: '⚡',
     tagline: 'High-voltage saturated blocks, 4px black borders, and hard zero-blur drop shadows',
-    description: 'Raw, honest, and delightfully loud. Defies sterile corporate minimalism with bold primary/fluorescent blocks, rotated stickers, and thick black rules.',
+    description:
+      'Raw, honest, and delightfully loud. Defies sterile corporate minimalism with bold primary/fluorescent blocks, rotated stickers, and thick black rules.',
     badge: 'HIGH VOLTAGE NEO-BRUTAL',
     palette: {
       primary: '#facc15',
@@ -170,7 +173,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: 'High Fashion & Haute Couture',
     icon: '⚜️',
     tagline: 'Refined editorial serifs, generous tracking, and golden restraint',
-    description: 'Haute couture editorial aesthetics. High-contrast display serifs, bespoke ligatures, obsidian grounds, and razor-thin gold framing.',
+    description:
+      'Haute couture editorial aesthetics. High-contrast display serifs, bespoke ligatures, obsidian grounds, and razor-thin gold framing.',
     badge: 'HAUTE COUTURE EDITORIAL',
     palette: {
       primary: '#d4af37',
@@ -198,7 +202,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '2025–2026 Technical Information',
     icon: '📐',
     tagline: 'Aesthetics of technical information: timestamps, coordinates, and industrial precision',
-    description: 'As featured in It\'s Nice That & Nike campaigns. Blueprint crosshairs, spec sheet numbering, measurement ticks, and raw data furniture.',
+    description:
+      "As featured in It's Nice That & Nike campaigns. Blueprint crosshairs, spec sheet numbering, measurement ticks, and raw data furniture.",
     badge: 'TECHNICAL SPEC 01-X',
     palette: {
       primary: '#38bdf8',
@@ -226,7 +231,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '2025–2026 Visual Index',
     icon: '🗂️',
     tagline: 'Curated flat-lay inventory grids, specimen numbering, and personal archive aesthetic',
-    description: 'The joy of collecting and organizing. Numbered compartmental cells, specimen labels, clean outlines, and catalog-style presentation.',
+    description:
+      'The joy of collecting and organizing. Numbered compartmental cells, specimen labels, clean outlines, and catalog-style presentation.',
     badge: 'CURATED SPECIMEN SHEET',
     palette: {
       primary: '#0f766e',
@@ -254,7 +260,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '2024–2026 New Maximalism',
     icon: '🎉',
     tagline: 'More is more: fearless color combinations, rich layered patterns, and joyful energy',
-    description: 'Challenging sterile minimalism with an explosion of color, overlapping geometric cards, bold contrasts, and vibrant optimism.',
+    description:
+      'Challenging sterile minimalism with an explosion of color, overlapping geometric cards, bold contrasts, and vibrant optimism.',
     badge: 'MORE IS MORE',
     palette: {
       primary: '#ec4899',
@@ -282,7 +289,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '1919 – 1933',
     icon: '📐',
     tagline: 'Form follows function with radical primary geometry',
-    description: 'Founded by Walter Gropius and Herbert Bayer. Pure red, yellow, blue, and black. Asymmetric balance and geometric clarity.',
+    description:
+      'Founded by Walter Gropius and Herbert Bayer. Pure red, yellow, blue, and black. Asymmetric balance and geometric clarity.',
     badge: 'FORM FOLLOWS FUNCTION',
     palette: {
       primary: '#e52421',
@@ -310,7 +318,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '1920s – 1930s',
     icon: '🍸',
     tagline: 'Roaring twenties luxury, stepped geometry, and gold glamor',
-    description: 'Symmetrical vertical lines, metallic gold accents, deep obsidian and emerald backgrounds, and decadent ornate elegance.',
+    description:
+      'Symmetrical vertical lines, metallic gold accents, deep obsidian and emerald backgrounds, and decadent ornate elegance.',
     badge: 'GRAND METROPOLIS',
     palette: {
       primary: '#d4af37',
@@ -338,7 +347,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '1890 – 1910',
     icon: '🌿',
     tagline: 'Whiplash curves, organic botanical framing, and romantic handcrafted elegance',
-    description: 'Alphonse Mucha and Gustav Klimt aesthetic. Elegant flowing vines, stylized florals, gentle arches, and warm vintage romance.',
+    description:
+      'Alphonse Mucha and Gustav Klimt aesthetic. Elegant flowing vines, stylized florals, gentle arches, and warm vintage romance.',
     badge: 'ORGANIC WHIPLASH',
     palette: {
       primary: '#059669',
@@ -366,7 +376,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '1950s – International',
     icon: '🇨🇭',
     tagline: 'Mathematical grid precision, Helvetica clarity, and objective photography',
-    description: 'Josef Müller-Brockmann and Armin Hofmann. Rigid multi-column asymmetric grid, flush-left typography, and structured graphic hierarchy.',
+    description:
+      'Josef Müller-Brockmann and Armin Hofmann. Rigid multi-column asymmetric grid, flush-left typography, and structured graphic hierarchy.',
     badge: 'INTERNATIONAL TYPOGRAPHY',
     palette: {
       primary: '#d92b27',
@@ -394,7 +405,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '1950s – 1960s',
     icon: '💥',
     tagline: 'Bold commercial irony, Ben-Day dots, and high contrast',
-    description: 'Andy Warhol & Roy Lichtenstein aesthetic. Vibrant primary inks, thick black outlines, comic book dialogue boxes, and mass culture satire.',
+    description:
+      'Andy Warhol & Roy Lichtenstein aesthetic. Vibrant primary inks, thick black outlines, comic book dialogue boxes, and mass culture satire.',
     badge: 'POP CULTURE BOOM',
     palette: {
       primary: '#ffe500',
@@ -422,7 +434,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '1980s Memphis Group',
     icon: '🎨',
     tagline: 'Playful rebellion, geometric confetti, and rule-breaking irony',
-    description: 'Ettore Sottsass and Memphis Milano. Vibrant pastel combinations, squiggles, rotated geometric accents, and bold rejection of boring grids.',
+    description:
+      'Ettore Sottsass and Memphis Milano. Vibrant pastel combinations, squiggles, rotated geometric accents, and bold rejection of boring grids.',
     badge: 'MEMPHIS MILANO 1981',
     palette: {
       primary: '#ff6b8b',
@@ -450,7 +463,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: 'Early 20th Century',
     icon: '🏛️',
     tagline: 'Functionality, clarity, and simplified geometric form',
-    description: 'Pioneered by Paul Rand and IBM. Pure sans-serif typography, structured grid systems, and bold primary contrasts.',
+    description:
+      'Pioneered by Paul Rand and IBM. Pure sans-serif typography, structured grid systems, and bold primary contrasts.',
     badge: 'MODERNIST GRID',
     palette: {
       primary: '#0f172a',
@@ -478,7 +492,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '1999–2000s & 2026 Revival',
     icon: '💿',
     tagline: 'Liquid chrome, holographic sheen, tech UI overlays, and optimistic millennium futurism',
-    description: 'Early internet optimism meets cyberpunk. Iridescent neon gradients, starbursts, matrix grid lines, and glossy cyber typography.',
+    description:
+      'Early internet optimism meets cyberpunk. Iridescent neon gradients, starbursts, matrix grid lines, and glossy cyber typography.',
     badge: 'SYSTEM 2000 CYBER',
     palette: {
       primary: '#00f0ff',
@@ -506,7 +521,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '80s Arcade & Retro-Futurism',
     icon: '🌴',
     tagline: 'Neon grid horizons, wireframe sunsets, and 80s arcade adrenaline',
-    description: 'Electric sunsets, neon wireframe horizons, glowing palms, and high-contrast synth soundtrack aesthetics.',
+    description:
+      'Electric sunsets, neon wireframe horizons, glowing palms, and high-contrast synth soundtrack aesthetics.',
     badge: 'RETRO FUTURE 1984',
     palette: {
       primary: '#ff007f',
@@ -534,7 +550,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: 'Late 1960s',
     icon: '🌀',
     tagline: 'Vibrant mind-bending color, swirling patterns, and surreal rhythm',
-    description: 'San Francisco youth rebellion and rock posters. Saturated neon contrasts, concentric circular vibrations, and mind-expanding counter-culture art.',
+    description:
+      'San Francisco youth rebellion and rock posters. Saturated neon contrasts, concentric circular vibrations, and mind-expanding counter-culture art.',
     badge: 'ELECTRIC CONSCIOUSNESS',
     palette: {
       primary: '#ccff00',
@@ -562,7 +579,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: 'Print Studio Revival',
     icon: '🖨️',
     tagline: 'Vibrant dual-spot ink colors, paper grain, and beautiful misregistration charm',
-    description: 'The tactile beauty of real riso machines. Fluro pink and cornflower blue inks, slight intentional print offset, and warm analog personality.',
+    description:
+      'The tactile beauty of real riso machines. Fluro pink and cornflower blue inks, slight intentional print offset, and warm analog personality.',
     badge: 'RISO TWO-TONE SPOT',
     palette: {
       primary: '#ff4071',
@@ -590,7 +608,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '2026 Pick-and-Mix Expression',
     icon: '✂️',
     tagline: 'Expressive scale shifts, mixed fonts, and rule-breaking ransom-note rhythm',
-    description: 'Type as the hero visual material. Juxtaposing condensed sans with sweeping serifs, angled sticker badges, and high-energy diagonal layouts.',
+    description:
+      'Type as the hero visual material. Juxtaposing condensed sans with sweeping serifs, angled sticker badges, and high-energy diagonal layouts.',
     badge: 'EXPRESSIVE TYPE EXPERIMENT',
     palette: {
       primary: '#ef4444',
@@ -618,7 +637,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '1970s DIY & 2026 Anti-Polish',
     icon: '🎸',
     tagline: 'Photocopier grit, ripped tape accents, stark high contrast, and raw DIY defiance',
-    description: 'Human fingerprints and intentional chaos. Pure black, raw white, acid red warnings, rough paper noise, and unapologetic attitude.',
+    description:
+      'Human fingerprints and intentional chaos. Pure black, raw white, acid red warnings, rough paper noise, and unapologetic attitude.',
     badge: 'DIY RESISTANCE',
     palette: {
       primary: '#dc2626',
@@ -646,7 +666,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '1960s – Present',
     icon: '🕊️',
     tagline: 'As little design as possible — Dieter Rams',
-    description: 'Extreme negative space, restrained neutral monochrome, exquisite typography, and absolute focus on essential message.',
+    description:
+      'Extreme negative space, restrained neutral monochrome, exquisite typography, and absolute focus on essential message.',
     badge: 'LESS BUT BETTER',
     palette: {
       primary: '#18181b',
@@ -674,7 +695,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '2020s Zen Living',
     icon: '🎋',
     tagline: 'Japanese minimalism meets Scandinavian warmth: earthy tranquility and organic balance',
-    description: 'Muted stone and sand palettes, gentle wabi-sabi asymmetry, warm linen textures, and deeply calm negative space.',
+    description:
+      'Muted stone and sand palettes, gentle wabi-sabi asymmetry, warm linen textures, and deeply calm negative space.',
     badge: 'ORGANIC SERENITY',
     palette: {
       primary: '#3d372e',
@@ -702,7 +724,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: 'Mid-20th – Modern Web',
     icon: '⚡',
     tagline: 'Raw confrontation, stark contrast, and exposed structural grid',
-    description: 'Bloomberg Businessweek and Balenciaga. Thick stark black borders, monospace labels, high-voltage neon accents, and intentional gritty anti-design.',
+    description:
+      'Bloomberg Businessweek and Balenciaga. Thick stark black borders, monospace labels, high-voltage neon accents, and intentional gritty anti-design.',
     badge: 'RAW ARCHITECTURE',
     palette: {
       primary: '#dfff00',
@@ -730,7 +753,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: '2010s – Digital Era',
     icon: '📱',
     tagline: 'Pure 2D clarity, vivid color blocks, and functional minimalism',
-    description: 'Apple iOS 7 and Material Design foundation. Clean cards, zero artificial skeuomorphic bevels, crisp iconography, and supreme usability.',
+    description:
+      'Apple iOS 7 and Material Design foundation. Clean cards, zero artificial skeuomorphic bevels, crisp iconography, and supreme usability.',
     badge: '2D PURE DIGITAL',
     palette: {
       primary: '#3b82f6',
@@ -758,7 +782,8 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     era: 'Present & 2026 Trends',
     icon: '✨',
     tagline: 'Bold experimental typography, high-fashion framing, and modern agency polish',
-    description: 'Jessica Walsh (&Walsh) and Pentagram. Blending digital vectors, editorial photography, high-saturation accents, and sophisticated cultural consciousness.',
+    description:
+      'Jessica Walsh (&Walsh) and Pentagram. Blending digital vectors, editorial photography, high-saturation accents, and sophisticated cultural consciousness.',
     badge: 'GLOBAL CONTEMPORARY',
     palette: {
       primary: '#ffffff',
@@ -780,7 +805,6 @@ export const GRAPHIC_DESIGN_STYLES: Record<GraphicDesignStyleId, GraphicDesignSt
     },
   },
 };
-
 
 /**
  * Extensibility Point: GraphicDesignStyleStrategy Registry
@@ -1157,7 +1181,7 @@ export function buildBentoGridDesign(opts: StyleBuildOptions): ArtboardDesignRes
       name: 'Bento Photo Label',
       text: 'LIVE PRODUCTION ASSET',
       x: width * 0.64,
-      y: height * 0.50,
+      y: height * 0.5,
       width: width * 0.28,
       height: 18,
       fontSize: 10,
@@ -2846,7 +2870,7 @@ function internalBuildComposition(
             type: 'rectangle',
             name: `${s.name} Badge`,
             x: width * 0.08,
-            y: height * 0.60,
+            y: height * 0.6,
             width: width * 0.36,
             height: 32,
             color: s.palette.surface,
@@ -3051,7 +3075,11 @@ export function classifyDesignMovement(prompt: string): GraphicDesignStyleId | n
   if (/bento|bento grid|bento-grid|modular card|compartment|apple keynote grid/.test(p)) {
     return 'bentoGrid';
   }
-  if (/aurora|ethereal|northern light|iridescent|glowing gradient|dreamy mist|liquid glass|kinetic stretch|calm ui/.test(p)) {
+  if (
+    /aurora|ethereal|northern light|iridescent|glowing gradient|dreamy mist|liquid glass|kinetic stretch|calm ui/.test(
+      p
+    )
+  ) {
     return 'aurora';
   }
   if (/neo-brutal|neobrutal|hard shadow|4px border|bold solid color|brutalist web/.test(p)) {

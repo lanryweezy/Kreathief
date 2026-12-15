@@ -12,7 +12,7 @@ export function generateStressTestLayers(count: number, canvasWidth: number, can
     const x = Math.random() * (canvasWidth - 50);
     const y = Math.random() * (canvasHeight - 50);
     const color = colors[Math.floor(Math.random() * colors.length)];
-    
+
     if (isText) {
       newLayers.push({
         id: uuidv4(),
@@ -83,8 +83,8 @@ export async function executeFullBenchmarkSuite() {
   const store = useStore.getState();
   const artboards = store.artboards;
   const activeArtboardId = store.activeArtboardId;
-  const currentArtboard = artboards.find(a => a.id === activeArtboardId);
-  
+  const currentArtboard = artboards.find((a) => a.id === activeArtboardId);
+
   if (!currentArtboard) {
     log.error('No active artboard to run benchmarks');
     return;
@@ -99,29 +99,29 @@ export async function executeFullBenchmarkSuite() {
 
   for (const count of thresholds) {
     log.info(`Generating ${count} layers...`);
-    
+
     // Clear canvas
     store.updateArtboard(activeArtboardId, { layers: [] });
-    
+
     // Generate new stress layers
     const stressLayers = generateStressTestLayers(count, currentArtboard.width, currentArtboard.height);
-    
+
     // Add all layers
     store.addLayers(stressLayers);
-    
+
     // Wait a brief moment for React to finish rendering the DOM nodes
-    await new Promise(r => setTimeout(r, 500));
-    
+    await new Promise((r) => setTimeout(r, 500));
+
     log.info(`Measuring FPS for ${count} layers...`);
     const fps = await runFpsBenchmark(2000); // Sample over 2 seconds
-    
+
     results[count] = Math.round(fps);
     log.info(`Result: ${count} layers -> ${results[count]} FPS`);
   }
 
   // Restore original layers
   store.updateArtboard(activeArtboardId, { layers: originalLayers });
-  
+
   log.info('--- Benchmark Complete ---', results);
   store.addToast(`Benchmark complete: 1K layers @ ${results[1000]} FPS`, 'success');
 }

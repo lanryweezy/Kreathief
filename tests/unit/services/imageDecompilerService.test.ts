@@ -6,7 +6,8 @@ import {
 } from '../../../services/imageDecompilerService';
 
 describe('Image Decompiler & Editable Graphic Extraction Engine', () => {
-  const sampleBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const sampleBase64 =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
   it('generates a valid procedural decompile fallback structure', () => {
     const fallback = generateProceduralDecompileFallback(sampleBase64);

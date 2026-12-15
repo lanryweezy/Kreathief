@@ -62,10 +62,10 @@ export interface ASTLayerNode {
   type: LayerType;
   role?: LayerRole;
   zIndex?: number;
-  
+
   // Normalized positioning
   transform?: NormalizedTransform;
-  
+
   // Flex layout for groups
   layoutEngine?: {
     display: 'flex';
@@ -80,7 +80,7 @@ export interface ASTLayerNode {
   style?: ASTStyle;
   semantics?: Record<string, any>;
   compositing?: Record<string, any>;
-  
+
   // Hierarchy
   children?: ASTLayerNode[];
 }
@@ -105,7 +105,7 @@ export interface ASTStyle {
     bottom: number;
     left: number;
   };
-  
+
   // Text specifics
   fontFamily?: string;
   fontWeight?: number;

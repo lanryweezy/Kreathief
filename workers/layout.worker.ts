@@ -2,7 +2,7 @@ import { applyAutoLayout } from '../layout/autoLayout';
 
 self.onmessage = (e: MessageEvent) => {
   const { type, payload, id } = e.data;
-  
+
   try {
     if (type === 'APPLY_AUTO_LAYOUT') {
       const { layers } = payload;

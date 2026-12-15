@@ -16,9 +16,7 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({ error, resetErrorB
         <h3 className="text-white font-medium text-sm mb-1" title={error.message || 'Component Error'}>
           {getErrorDetails(error).message}
         </h3>
-        <p className="text-red-300/70 text-xs text-center mb-3 max-w-[200px]">
-          {getErrorDetails(error).suggestion}
-        </p>
+        <p className="text-red-300/70 text-xs text-center mb-3 max-w-[200px]">{getErrorDetails(error).suggestion}</p>
         {resetErrorBoundary && (
           <button
             onClick={resetErrorBoundary}
@@ -41,14 +39,10 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({ error, resetErrorB
         <h1 className="text-2xl font-bold text-white mb-2" title={error.message || 'Error'}>
           {getErrorDetails(error).message}
         </h1>
-        <p className="text-gray-400 mb-8 leading-relaxed">
-          {getErrorDetails(error).suggestion}
-        </p>
+        <p className="text-gray-400 mb-8 leading-relaxed">{getErrorDetails(error).suggestion}</p>
 
         <div className="bg-surface-dark-3 rounded-lg p-4 border border-gray-800 mb-8 text-left overflow-hidden">
-          <p className="font-mono text-red-400 text-xs break-all">
-            {error.message || 'Unknown Error'}
-          </p>
+          <p className="font-mono text-red-400 text-xs break-all">{error.message || 'Unknown Error'}</p>
         </div>
 
         <div className="flex gap-4 justify-center">

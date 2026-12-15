@@ -21,7 +21,7 @@ export interface CreativeBrief {
   tone?: string[];
   callToAction?: string;
   deadline?: string;
-  
+
   /**
    * Confidence tracking ledger.
    * Key matches the top-level property name.

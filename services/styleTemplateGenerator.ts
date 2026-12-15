@@ -49,7 +49,15 @@ function textLayer(opts: Partial<TextLayer> & Pick<TextLayer, 'text' | 'x' | 'y'
   } as TextLayer;
 }
 
-function shapeLayer(opts: { shapeType: string; x: number; y: number; width: number; height: number; color?: string; cornerRadius?: number }): ShapeLayer {
+function shapeLayer(opts: {
+  shapeType: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color?: string;
+  cornerRadius?: number;
+}): ShapeLayer {
   return {
     id: makeId(),
     type: 'shape' as const,
@@ -72,7 +80,10 @@ function shapeLayer(opts: { shapeType: string; x: number; y: number; width: numb
 /**
  * Generate a set of templates for a given style
  */
-export function generateStyleTemplates(style: DesignStyleEntry, format: 'instagram' | 'story' | 'presentation' = 'instagram'): StyleTemplate[] {
+export function generateStyleTemplates(
+  style: DesignStyleEntry,
+  format: 'instagram' | 'story' | 'presentation' = 'instagram'
+): StyleTemplate[] {
   const dims = {
     instagram: { width: 1080, height: 1080 },
     story: { width: 1080, height: 1920 },
@@ -98,7 +109,8 @@ export function generateStyleTemplates(style: DesignStyleEntry, format: 'instagr
       // Background accent shape
       shapeLayer({
         shapeType: 'rect',
-        x: 0, y: 0,
+        x: 0,
+        y: 0,
         width: dims.width,
         height: dims.height * 0.45,
         color: p.primary,
@@ -198,7 +210,8 @@ export function generateStyleTemplates(style: DesignStyleEntry, format: 'instagr
       // Left half color block
       shapeLayer({
         shapeType: 'rect',
-        x: 0, y: 0,
+        x: 0,
+        y: 0,
         width: dims.width * 0.5,
         height: dims.height,
         color: p.primary,
@@ -346,7 +359,9 @@ export function generateStyleTemplates(style: DesignStyleEntry, format: 'instagr
  * Generate templates for ALL styles in the database.
  * Returns a flat array grouped by style.
  */
-export function generateAllStyleTemplates(format: 'instagram' | 'story' | 'presentation' = 'instagram'): StyleTemplate[] {
+export function generateAllStyleTemplates(
+  format: 'instagram' | 'story' | 'presentation' = 'instagram'
+): StyleTemplate[] {
   const allStyles = getAllStyles();
   const templates: StyleTemplate[] = [];
 
@@ -363,7 +378,7 @@ export function generateAllStyleTemplates(format: 'instagram' | 'story' | 'prese
 export function getStylePreviewTemplates(count: number = 12): StyleTemplate[] {
   const allStyles = getAllStyles();
   // Pick one template from each of the first N styles
-  return allStyles.slice(0, count).map(style => {
+  return allStyles.slice(0, count).map((style) => {
     const templates = generateStyleTemplates(style, 'instagram');
     return templates[0]; // Return the Bold Hero template for each
   });

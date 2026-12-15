@@ -165,7 +165,7 @@ export const createStyleSlice: StateCreator<StoreState, [], [], Partial<LayerSli
     set((state) => ({
       artboards: state.artboards.map((a: Artboard) => ({
         ...a,
-        layers: a.layers.map((l) => (l.id === id ? { ...l, ...updates } as Layer : l)),
+        layers: a.layers.map((l) => (l.id === id ? ({ ...l, ...updates } as Layer) : l)),
       })),
     })),
 
@@ -173,7 +173,7 @@ export const createStyleSlice: StateCreator<StoreState, [], [], Partial<LayerSli
     set((state) => ({
       artboards: state.artboards.map((a: Artboard) => ({
         ...a,
-        layers: a.layers.map((l) => (l.id === targetId ? { ...l, maskLayerId: maskId || undefined } as Layer : l)),
+        layers: a.layers.map((l) => (l.id === targetId ? ({ ...l, maskLayerId: maskId || undefined } as Layer) : l)),
       })),
     })),
 });

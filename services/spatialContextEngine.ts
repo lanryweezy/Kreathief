@@ -88,12 +88,8 @@ export function resolveSpatialContext(
  * Builds an LLM-parsable spatial prompt prefix that injects exact coordinates and element hierarchies.
  */
 export function buildSpatialPromptContext(pin: SpatialPin, artboard: Artboard): string {
-  const target = pin.targetLayerId
-    ? artboard.layers.find((l) => l.id === pin.targetLayerId)
-    : undefined;
-  const nearby = pin.nearbyLayerIds
-    .map((id) => artboard.layers.find((l) => l.id === id)?.name || id)
-    .filter(Boolean);
+  const target = pin.targetLayerId ? artboard.layers.find((l) => l.id === pin.targetLayerId) : undefined;
+  const nearby = pin.nearbyLayerIds.map((id) => artboard.layers.find((l) => l.id === id)?.name || id).filter(Boolean);
 
   let summary = `[SPATIAL PIN CONTEXT]: Location (${pin.x}px, ${pin.y}px) in "${pin.zoneSummary}" of artboard (${artboard.width}x${artboard.height}). `;
   if (target) {
@@ -117,41 +113,100 @@ export function buildSpatialPromptContext(pin: SpatialPin, artboard: Artboard): 
  * Suggests contextual 1-click actions depending on the element under the pin.
  */
 export function suggestSpatialActions(pin: SpatialPin, artboard: Artboard): SpatialActionSuggestion[] {
-  const target = pin.targetLayerId
-    ? artboard.layers.find((l) => l.id === pin.targetLayerId)
-    : undefined;
+  const target = pin.targetLayerId ? artboard.layers.find((l) => l.id === pin.targetLayerId) : undefined;
 
   if (target?.type === 'text') {
     return [
-      { id: 'punchier', label: '⚡ Punchier Copy', prompt: 'Make this text copy punchier, more engaging, and high-converting' },
-      { id: 'contrast', label: '🎨 Fix Contrast', prompt: 'Adjust text color to guarantee WCAG AAA contrast against background' },
-      { id: 'badge', label: '🏷️ Add Pill Badge', prompt: `Add a vibrant pill badge beside this text at (${pin.x + 80}, ${pin.y})` },
-      { id: 'font_scale', label: '📐 Hero Scale (+25%)', prompt: 'Scale this headline font size up by 25% and center-align' },
+      {
+        id: 'punchier',
+        label: '⚡ Punchier Copy',
+        prompt: 'Make this text copy punchier, more engaging, and high-converting',
+      },
+      {
+        id: 'contrast',
+        label: '🎨 Fix Contrast',
+        prompt: 'Adjust text color to guarantee WCAG AAA contrast against background',
+      },
+      {
+        id: 'badge',
+        label: '🏷️ Add Pill Badge',
+        prompt: `Add a vibrant pill badge beside this text at (${pin.x + 80}, ${pin.y})`,
+      },
+      {
+        id: 'font_scale',
+        label: '📐 Hero Scale (+25%)',
+        prompt: 'Scale this headline font size up by 25% and center-align',
+      },
     ];
   }
 
   if (target?.type === 'image') {
     return [
-      { id: 'rmbg', label: '✂️ Cutout Subject (Bria)', prompt: 'Remove background from this image leaving crisp transparent cutout' },
-      { id: 'upscale', label: '💎 4K Clarity Upscale', prompt: 'Upscale and sharpen this image with neural texture restoration' },
-      { id: 'vectorize', label: '⚡ Trace to SVG Vector', prompt: 'Convert this raster artwork into clean, scalable SVG vector paths' },
-      { id: 'shadow', label: '🌑 Add Soft Depth Shadow', prompt: 'Add an aesthetic diffused drop shadow to lift this image' },
+      {
+        id: 'rmbg',
+        label: '✂️ Cutout Subject (Bria)',
+        prompt: 'Remove background from this image leaving crisp transparent cutout',
+      },
+      {
+        id: 'upscale',
+        label: '💎 4K Clarity Upscale',
+        prompt: 'Upscale and sharpen this image with neural texture restoration',
+      },
+      {
+        id: 'vectorize',
+        label: '⚡ Trace to SVG Vector',
+        prompt: 'Convert this raster artwork into clean, scalable SVG vector paths',
+      },
+      {
+        id: 'shadow',
+        label: '🌑 Add Soft Depth Shadow',
+        prompt: 'Add an aesthetic diffused drop shadow to lift this image',
+      },
     ];
   }
 
-  if (target?.type === 'rectangle' || (target?.type as string) === 'circle' || (target?.type as string) === 'ellipse' || target?.type === 'path') {
+  if (
+    target?.type === 'rectangle' ||
+    (target?.type as string) === 'circle' ||
+    (target?.type as string) === 'ellipse' ||
+    target?.type === 'path'
+  ) {
     return [
-      { id: 'glassmorphism', label: '🔮 Frosted Glassmorphism', prompt: 'Style this shape with frosted glass backdrop blur, white border glow, and subtle shadow' },
-      { id: 'gradient', label: '🌈 Mesh Gradient Fill', prompt: 'Apply a modern chromatic gradient fill to this vector element' },
+      {
+        id: 'glassmorphism',
+        label: '🔮 Frosted Glassmorphism',
+        prompt: 'Style this shape with frosted glass backdrop blur, white border glow, and subtle shadow',
+      },
+      {
+        id: 'gradient',
+        label: '🌈 Mesh Gradient Fill',
+        prompt: 'Apply a modern chromatic gradient fill to this vector element',
+      },
       { id: 'glow', label: '✨ Neon Outer Glow', prompt: 'Add vibrant electric neon glow and soften stroke edges' },
     ];
   }
 
   // Empty canvas
   return [
-    { id: 'add_cta', label: '🔘 Insert CTA Button Here', prompt: `Insert a sleek rounded CTA button ("Get Started ➔") right at (${pin.x}, ${pin.y})` },
-    { id: 'add_badge', label: '🏷️ Insert Highlight Pill', prompt: `Insert a glowing pill badge ("NEW RELEASE") at (${pin.x}, ${pin.y})` },
-    { id: 'add_subhead', label: '📝 Insert Supporting Text', prompt: `Insert clean body subtitle text at (${pin.x}, ${pin.y})` },
-    { id: 'add_shape', label: '📦 Insert Glass Card', prompt: `Insert a modern frosted container card centered at (${pin.x}, ${pin.y})` },
+    {
+      id: 'add_cta',
+      label: '🔘 Insert CTA Button Here',
+      prompt: `Insert a sleek rounded CTA button ("Get Started ➔") right at (${pin.x}, ${pin.y})`,
+    },
+    {
+      id: 'add_badge',
+      label: '🏷️ Insert Highlight Pill',
+      prompt: `Insert a glowing pill badge ("NEW RELEASE") at (${pin.x}, ${pin.y})`,
+    },
+    {
+      id: 'add_subhead',
+      label: '📝 Insert Supporting Text',
+      prompt: `Insert clean body subtitle text at (${pin.x}, ${pin.y})`,
+    },
+    {
+      id: 'add_shape',
+      label: '📦 Insert Glass Card',
+      prompt: `Insert a modern frosted container card centered at (${pin.x}, ${pin.y})`,
+    },
   ];
 }

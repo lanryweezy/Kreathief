@@ -43,9 +43,7 @@ const ExplodedLayerItem: React.FC<ExplodedLayerItemProps> = ({
           <div className="h-4 bg-white/20 rounded-md w-2/3 mx-auto" />
         </div>
       )}
-      {layer.type === 'image' && (
-        <Icons.Image className="w-16 h-16 opacity-30 text-white" />
-      )}
+      {layer.type === 'image' && <Icons.Image className="w-16 h-16 opacity-30 text-white" />}
 
       {/* Floating Label */}
       <motion.div
@@ -125,7 +123,10 @@ export const LayerBreakdown: React.FC = () => {
   ];
 
   return (
-    <section ref={containerRef} className="relative py-32 bg-[#050508] overflow-hidden min-h-[120vh] flex flex-col items-center justify-center">
+    <section
+      ref={containerRef}
+      className="relative py-32 bg-[#050508] overflow-hidden min-h-[120vh] flex flex-col items-center justify-center"
+    >
       {/* Ambient background gradients */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-neutral-600/5 blur-[120px] rounded-full pointer-events-none" />
       <div className="absolute top-1/4 -right-32 w-[500px] h-[500px] bg-amber-600/5 blur-[100px] rounded-full pointer-events-none" />
@@ -141,22 +142,39 @@ export const LayerBreakdown: React.FC = () => {
           >
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 mb-6">
               <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-              <span className="text-xs font-mono font-bold tracking-widest text-neutral-300 uppercase">Not just an image</span>
+              <span className="text-xs font-mono font-bold tracking-widest text-neutral-300 uppercase">
+                Not just an image
+              </span>
             </div>
 
             <h2 className="text-5xl md:text-6xl font-black text-white tracking-tighter leading-[1.1] mb-6 text-balance">
-              Generate <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-amber-500">editable layers</span>, not flat pixels.
+              Generate{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-amber-500">
+                editable layers
+              </span>
+              , not flat pixels.
             </h2>
 
             <p className="text-lg text-neutral-400 leading-relaxed mb-8 text-balance">
-              Most AI tools spit out a flattened, uneditable JPEG. Kreathief understands design composition. It acts as an intelligent creative director, separating typography, cutouts, textures, and vectors into an infinite-resolution, fully editable stack.
+              Most AI tools spit out a flattened, uneditable JPEG. Kreathief understands design composition. It acts as
+              an intelligent creative director, separating typography, cutouts, textures, and vectors into an
+              infinite-resolution, fully editable stack.
             </p>
 
             <div className="flex flex-col gap-4">
               {[
-                { title: 'Semantic Separation', desc: 'AI automatically routes vectors, images, and fonts to their native formats.' },
-                { title: 'Infinite Typography', desc: 'Text is never baked into the raster. It remains perfectly editable vectors.' },
-                { title: 'Non-Destructive', desc: 'Swap models, change background colors, or adjust blend modes instantly.' },
+                {
+                  title: 'Semantic Separation',
+                  desc: 'AI automatically routes vectors, images, and fonts to their native formats.',
+                },
+                {
+                  title: 'Infinite Typography',
+                  desc: 'Text is never baked into the raster. It remains perfectly editable vectors.',
+                },
+                {
+                  title: 'Non-Destructive',
+                  desc: 'Swap models, change background colors, or adjust blend modes instantly.',
+                },
               ].map((feature, i) => (
                 <div key={i} className="flex gap-4">
                   <div className="mt-1 flex-shrink-0 w-6 h-6 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-400">
@@ -174,10 +192,7 @@ export const LayerBreakdown: React.FC = () => {
 
         {/* Right Side: 3D Exploded Layers */}
         <div className="w-full lg:w-7/12 h-[600px] flex items-center justify-center relative perspective-[2000px]">
-          <motion.div
-            className="relative w-64 md:w-80 aspect-[9/16] transform-style-3d"
-            style={{ rotateX, rotateZ }}
-          >
+          <motion.div className="relative w-64 md:w-80 aspect-[9/16] transform-style-3d" style={{ rotateX, rotateZ }}>
             {layers.map((layer, index) => (
               <ExplodedLayerItem
                 key={layer.id}

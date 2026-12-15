@@ -28,7 +28,7 @@ registerBrushStrategy('eraser', {
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
     ctx.lineWidth = brushSize;
     return true;
-  }
+  },
 });
 
 registerBrushStrategy('calligraphy', {
@@ -36,7 +36,7 @@ registerBrushStrategy('calligraphy', {
     ctx.lineCap = 'butt';
     ctx.lineWidth = pressureWidth * 1.5;
     return true;
-  }
+  },
 });
 
 registerBrushStrategy('oil', {
@@ -45,7 +45,7 @@ registerBrushStrategy('oil', {
     ctx.shadowBlur = 4;
     ctx.shadowColor = brushColor;
     return true;
-  }
+  },
 });
 
 registerBrushStrategy('crayon', {
@@ -53,7 +53,7 @@ registerBrushStrategy('crayon', {
     ctx.lineWidth = pressureWidth;
     ctx.setLineDash([2, 5]);
     return true;
-  }
+  },
 });
 
 registerBrushStrategy('pencil', {
@@ -61,7 +61,7 @@ registerBrushStrategy('pencil', {
     ctx.lineWidth = 1;
     ctx.globalAlpha = brushOpacity * 0.7 * (0.5 + ptPressure * 0.5);
     return true;
-  }
+  },
 });
 
 registerBrushStrategy('watercolor', {
@@ -71,7 +71,7 @@ registerBrushStrategy('watercolor', {
     ctx.shadowBlur = 10;
     ctx.shadowColor = brushColor;
     return true;
-  }
+  },
 });
 
 registerBrushStrategy('splatter', {
@@ -82,7 +82,7 @@ registerBrushStrategy('splatter', {
     ctx.arc(drawX, drawY, pressureWidth * (0.5 + Math.random()), 0, Math.PI * 2);
     ctx.fill();
     return false;
-  }
+  },
 });
 
 registerBrushStrategy('texture', {
@@ -93,5 +93,5 @@ registerBrushStrategy('texture', {
     ctx.shadowColor = brushColor;
     ctx.setLineDash([1, 2]);
     return true;
-  }
+  },
 });

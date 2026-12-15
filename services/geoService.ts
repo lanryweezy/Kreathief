@@ -39,8 +39,27 @@ const AFRICAN_TIMEZONES = new Set([
 ]);
 
 const AFRICAN_COUNTRY_CODES = new Set([
-  'NG', 'GH', 'KE', 'ZA', 'EG', 'RW', 'UG', 'TZ', 'ET', 'SN',
-  'CI', 'CM', 'MA', 'DZ', 'TN', 'AO', 'MZ', 'ZW', 'ZM', 'BW', 'NA'
+  'NG',
+  'GH',
+  'KE',
+  'ZA',
+  'EG',
+  'RW',
+  'UG',
+  'TZ',
+  'ET',
+  'SN',
+  'CI',
+  'CM',
+  'MA',
+  'DZ',
+  'TN',
+  'AO',
+  'MZ',
+  'ZW',
+  'ZM',
+  'BW',
+  'NA',
 ]);
 
 class GeoService {

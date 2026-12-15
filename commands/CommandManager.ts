@@ -26,14 +26,18 @@ export class CommandManager {
   }
 
   static undo() {
-    if (this.past.length === 0) {return;}
+    if (this.past.length === 0) {
+      return;
+    }
     const command = this.past.pop()!;
     command.undo();
     this.future.push(command);
   }
 
   static redo() {
-    if (this.future.length === 0) {return;}
+    if (this.future.length === 0) {
+      return;
+    }
     const command = this.future.pop()!;
     command.execute();
     this.past.push(command);

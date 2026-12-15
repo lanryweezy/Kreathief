@@ -34,8 +34,7 @@ interface Row {
   metrics: VectorQualityMetrics;
 }
 
-const render = (c: (typeof BENCHMARK_CASES)[number]): string =>
-  exportToSvg(c.nodes, c.background, c.width, c.height);
+const render = (c: (typeof BENCHMARK_CASES)[number]): string => exportToSvg(c.nodes, c.background, c.width, c.height);
 
 describe('Vector output-quality benchmark (exported SVG is real, editable vector)', () => {
   const rows: Row[] = [];
@@ -102,7 +101,15 @@ describe('Vector output-quality benchmark (exported SVG is real, editable vector
       const c = BENCHMARK_CASES.find((x) => x.name === r.name)!;
       writeFileSync(join(OUT_DIR, `${r.name}.svg`), render(c), 'utf8');
     }
-    writeFileSync(join(OUT_DIR, 'report.json'), JSON.stringify(rows.map((r) => r.metrics), null, 2), 'utf8');
+    writeFileSync(
+      join(OUT_DIR, 'report.json'),
+      JSON.stringify(
+        rows.map((r) => r.metrics),
+        null,
+        2
+      ),
+      'utf8'
+    );
     expect(existsSync(join(OUT_DIR, 'report.json'))).toBe(true);
 
     // Human-readable scorecard.
@@ -183,7 +190,11 @@ describe('Head-to-head competitor scoring (same analyzer)', () => {
     const promptsPath = join(COMPETITOR_DIR, 'prompts.json');
     writeFileSync(
       promptsPath,
-      JSON.stringify(HEAD_TO_HEAD_PROMPTS.map((p) => ({ id: p.id, label: p.label, prompt: p.prompt })), null, 2),
+      JSON.stringify(
+        HEAD_TO_HEAD_PROMPTS.map((p) => ({ id: p.id, label: p.label, prompt: p.prompt })),
+        null,
+        2
+      ),
       'utf8'
     );
     const roundTrip = JSON.parse(readFileSync(promptsPath, 'utf8'));
@@ -204,7 +215,9 @@ describe('Head-to-head competitor scoring (same analyzer)', () => {
       metrics: analyzeSvg(render(c), `kreathief-${c.name}`),
     }));
     if (files.length === 0) {
-      console.log('[vector-quality] competitors/ is empty — template README written; drop rival SVGs to enable scoring.');
+      console.log(
+        '[vector-quality] competitors/ is empty — template README written; drop rival SVGs to enable scoring.'
+      );
       writeFileSync(join(COMPETITOR_DIR, 'kreathief-baseline.md'), mdTable(ours), 'utf8');
       return;
     }
@@ -231,10 +244,21 @@ describe('Head-to-head competitor scoring (same analyzer)', () => {
     writeFileSync(join(COMPETITOR_DIR, 'head-to-head.md'), mdTable(all), 'utf8');
     writeFileSync(
       join(COMPETITOR_DIR, 'competitors-report.json'),
-      JSON.stringify(all.map((r) => ({ tool: r.tool, file: r.file, metrics: r.metrics })), null, 2),
+      JSON.stringify(
+        all.map((r) => ({ tool: r.tool, file: r.file, metrics: r.metrics })),
+        null,
+        2
+      ),
       'utf8'
     );
-    console.table(all.map((r) => ({ file: r.file, score: r.metrics.score, raster: r.metrics.rasterImages, anchors: r.metrics.totalAnchors })));
+    console.table(
+      all.map((r) => ({
+        file: r.file,
+        score: r.metrics.score,
+        raster: r.metrics.rasterImages,
+        anchors: r.metrics.totalAnchors,
+      }))
+    );
     expect(all.length).toBeGreaterThan(ours.length);
     expect(existsSync(join(COMPETITOR_DIR, 'head-to-head.md'))).toBe(true);
   });
@@ -393,7 +417,11 @@ describe('Editable-text vs outline mode (Phase 1.4)', () => {
     writeFileSync(join(goldenDir, 'text-editable.svg'), editable, 'utf8');
     writeFileSync(join(goldenDir, 'text-outline.svg'), outlined, 'utf8');
     // Round-trip: reopen what we wrote and confirm it is still clean vector.
-    expect(analyzeSvg(readFileSync(join(goldenDir, 'text-editable.svg'), 'utf8'), 'golden-editable').wellFormed).toBe(true);
-    expect(analyzeSvg(readFileSync(join(goldenDir, 'text-outline.svg'), 'utf8'), 'golden-outline').wellFormed).toBe(true);
+    expect(analyzeSvg(readFileSync(join(goldenDir, 'text-editable.svg'), 'utf8'), 'golden-editable').wellFormed).toBe(
+      true
+    );
+    expect(analyzeSvg(readFileSync(join(goldenDir, 'text-outline.svg'), 'utf8'), 'golden-outline').wellFormed).toBe(
+      true
+    );
   });
 });

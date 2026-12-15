@@ -2,7 +2,10 @@
 export function hexToHSL(hex: string): { h: number; s: number; l: number } {
   hex = hex.replace(/^#/, '');
   if (hex.length === 3) {
-    hex = hex.split('').map(c => c + c).join('');
+    hex = hex
+      .split('')
+      .map((c) => c + c)
+      .join('');
   }
   if (hex.length !== 6) {
     hex = '000000'; // Default invalid
@@ -12,16 +15,25 @@ export function hexToHSL(hex: string): { h: number; s: number; l: number } {
   let g = parseInt(hex.slice(2, 4), 16) / 255;
   let b = parseInt(hex.slice(4, 6), 16) / 255;
 
-  let max = Math.max(r, g, b), min = Math.min(r, g, b);
-  let h = 0, s = 0, l = (max + min) / 2;
+  let max = Math.max(r, g, b),
+    min = Math.min(r, g, b);
+  let h = 0,
+    s = 0,
+    l = (max + min) / 2;
 
   if (max !== min) {
     let d = max - min;
     s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
     switch (max) {
-      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-      case g: h = (b - r) / d + 2; break;
-      case b: h = (r - g) / d + 4; break;
+      case r:
+        h = (g - b) / d + (g < b ? 6 : 0);
+        break;
+      case g:
+        h = (b - r) / d + 2;
+        break;
+      case b:
+        h = (r - g) / d + 4;
+        break;
     }
     h /= 6;
   }
@@ -30,11 +42,13 @@ export function hexToHSL(hex: string): { h: number; s: number; l: number } {
 
 export function hslToHex(h: number, s: number, l: number): string {
   l /= 100;
-  const a = s * Math.min(l, 1 - l) / 100;
+  const a = (s * Math.min(l, 1 - l)) / 100;
   const f = (n: number) => {
     const k = (n + h / 30) % 12;
     const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
-    return Math.round(255 * color).toString(16).padStart(2, '0');
+    return Math.round(255 * color)
+      .toString(16)
+      .padStart(2, '0');
   };
   return `#${f(0)}${f(8)}${f(4)}`;
 }
@@ -94,7 +108,7 @@ export function generateBrandAwarePalette(brandColors: string[]): {
   const primary = brandColors.length > 0 ? brandColors[0] : '#3b82f6';
   const secondary = brandColors.length > 1 ? brandColors[1] : generateAnalogousPalette(primary, 2)[1];
   const accent = brandColors.length > 2 ? brandColors[2] : generateComplementaryPalette(primary)[1];
-  
+
   return {
     primary,
     secondary,
@@ -102,14 +116,14 @@ export function generateBrandAwarePalette(brandColors: string[]): {
     background: '#ffffff',
     backgroundDark: '#0f172a',
     text: '#0f172a',
-    textMuted: '#64748b'
+    textMuted: '#64748b',
   };
 }
 
 export function generatePalettePromptConstraint(prompt: string, brandColors?: string[]): string {
   const lowerPrompt = prompt.toLowerCase();
-  let baseColor = '#3b82f6'; 
-  
+  let baseColor = '#3b82f6';
+
   if (lowerPrompt.includes('warm')) baseColor = '#f59e0b';
   else if (lowerPrompt.includes('cool')) baseColor = '#0ea5e9';
   else if (lowerPrompt.includes('dark')) baseColor = '#1e1b4b';
@@ -124,15 +138,15 @@ export function generatePalettePromptConstraint(prompt: string, brandColors?: st
   }
 
   const { h, s, l } = hexToHSL(baseColor);
-  
+
   const primary = hslToHex(h, s, l);
   const secondary = hslToHex((h + 30) % 360, s, l);
   const accent = hslToHex((h + 180) % 360, s, l);
-  
+
   const bgL = lowerPrompt.includes('dark') ? 10 : 98;
   const background = hslToHex(h, s * 0.2, bgL);
   const surface = hslToHex(h, s * 0.3, bgL > 50 ? bgL - 5 : bgL + 5);
-  
+
   const text = deriveAccessibleTextColor(background);
   const textMuted = text === '#ffffff' ? '#94a3b8' : '#64748b';
 

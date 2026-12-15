@@ -71,12 +71,7 @@ const ROLE_IMPORTANCE: Record<SemanticLayerRole, number> = {
 };
 
 function overlaps(a: Layer, b: Layer): boolean {
-  return !(
-    a.x + a.width < b.x ||
-    b.x + b.width < a.x ||
-    a.y + a.height < b.y ||
-    b.y + b.height < a.y
-  );
+  return !(a.x + a.width < b.x || b.x + b.width < a.x || a.y + a.height < b.y || b.y + b.height < a.y);
 }
 
 /**
@@ -93,22 +88,21 @@ export function buildDesignIntentGraph(
   } = {}
 ): DesignIntentGraph {
   const protectedRoles = new Set(options.protectedRoles || []);
-  const maxFont = Math.max(
-    1,
-    ...layers.filter((l) => l.type === 'text').map((l) => (l as TextLayer).fontSize || 0)
-  );
+  const maxFont = Math.max(1, ...layers.filter((l) => l.type === 'text').map((l) => (l as TextLayer).fontSize || 0));
 
   const nodes: DesignIntentNode[] = layers.map((layer) => {
     const role = classifyLayerRole(layer, layers, canvas.width, canvas.height);
     const preview =
       layer.type === 'text'
-        ? `: "${String((layer as TextLayer).text || '').replace(/\s+/g, ' ').slice(0, 40)}"`
+        ? `: "${String((layer as TextLayer).text || '')
+            .replace(/\s+/g, ' ')
+            .slice(0, 40)}"`
         : '';
     const importance =
       role === 'headline' && layer.type === 'text'
         ? 1
         : role === 'subheadline' && layer.type === 'text'
-          ? 0.5 + 0.2 * ((layer as TextLayer).fontSize || 0) / maxFont
+          ? 0.5 + (0.2 * ((layer as TextLayer).fontSize || 0)) / maxFont
           : ROLE_IMPORTANCE[role];
 
     return {
@@ -179,10 +173,7 @@ export function describeIntentGraphForPrompt(graph: DesignIntentGraph): string {
 }
 
 /** Find nodes a user phrase refers to ("the headline", "logo", "CTA"). */
-export function findNodesByPhrase(
-  graph: DesignIntentGraph,
-  phrase: string
-): DesignIntentNode[] {
+export function findNodesByPhrase(graph: DesignIntentGraph, phrase: string): DesignIntentNode[] {
   const p = phrase.toLowerCase().trim();
   const roleAliases: Array<[RegExp, SemanticLayerRole[]]> = [
     [/head\s*line|title|main\s*(copy|text)/, ['headline']],
@@ -206,10 +197,10 @@ export function findNodesByPhrase(
 // ─── Constraint graph: what must remain true ───────────────────────────────
 
 export type DesignConstraintType =
-  | 'text_fidelity'      // exact copy survives (BizGenEval/STRICT constraint class)
-  | 'inside_bounds'      // fully on canvas
-  | 'inside_safe_zone'   // critical elements respect print/story safe margins
-  | 'dominates'          // headline stays visually dominant over its rival
+  | 'text_fidelity' // exact copy survives (BizGenEval/STRICT constraint class)
+  | 'inside_bounds' // fully on canvas
+  | 'inside_safe_zone' // critical elements respect print/story safe margins
+  | 'dominates' // headline stays visually dominant over its rival
   | 'protected_immutable'; // locked/user-protected layers keep position/scale/style
 
 export interface DesignConstraint {
@@ -233,10 +224,7 @@ export interface ConstraintViolation {
  * the solver and repair engine must never break — the research's "MUST remain
  * true" tree (exact text, safe zones, dominance, protection).
  */
-export function deriveDesignConstraints(
-  graph: DesignIntentGraph,
-  layers: Layer[]
-): DesignConstraint[] {
+export function deriveDesignConstraints(graph: DesignIntentGraph, layers: Layer[]): DesignConstraint[] {
   const layerById = new Map(layers.map((l) => [l.id, l]));
   const constraints: DesignConstraint[] = [];
 
@@ -313,13 +301,26 @@ export function validateDesignConstraints(
         }
         break;
       case 'inside_bounds':
-        if (layer.x < -0.5 || layer.y < -0.5 || layer.x + layer.width > canvas.width + 0.5 || layer.y + layer.height > canvas.height + 0.5) {
+        if (
+          layer.x < -0.5 ||
+          layer.y < -0.5 ||
+          layer.x + layer.width > canvas.width + 0.5 ||
+          layer.y + layer.height > canvas.height + 0.5
+        ) {
           violations.push({ constraintId: c.id, message: `${layer.name || c.targetId} left the canvas` });
         }
         break;
       case 'inside_safe_zone':
-        if (layer.x < safe - 0.5 || layer.y < safe - 0.5 || layer.x + layer.width > canvas.width - safe + 0.5 || layer.y + layer.height > canvas.height - safe + 0.5) {
-          violations.push({ constraintId: c.id, message: `${layer.name || c.targetId} violates the ${safe}px safe zone` });
+        if (
+          layer.x < safe - 0.5 ||
+          layer.y < safe - 0.5 ||
+          layer.x + layer.width > canvas.width - safe + 0.5 ||
+          layer.y + layer.height > canvas.height - safe + 0.5
+        ) {
+          violations.push({
+            constraintId: c.id,
+            message: `${layer.name || c.targetId} violates the ${safe}px safe zone`,
+          });
         }
         break;
       case 'dominates': {
@@ -333,7 +334,13 @@ export function validateDesignConstraints(
       }
       case 'protected_immutable': {
         const p = c.param || {};
-        if (!near(layer.x, p.x) || !near(layer.y, p.y) || !near(layer.width, p.width) || !near(layer.height, p.height) || !near(layer.opacity, p.opacity)) {
+        if (
+          !near(layer.x, p.x) ||
+          !near(layer.y, p.y) ||
+          !near(layer.width, p.width) ||
+          !near(layer.height, p.height) ||
+          !near(layer.opacity, p.opacity)
+        ) {
           violations.push({ constraintId: c.id, message: `Protected layer ${layer.name || c.targetId} was altered` });
         }
         break;

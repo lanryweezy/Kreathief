@@ -6,11 +6,7 @@
     {
       "id": "elite_001",
       "style": "Swiss Maximalism",
-      "tags": [
-        "typography-heavy",
-        "grid-breaking",
-        "high-contrast"
-      ],
+      "tags": ["typography-heavy", "grid-breaking", "high-contrast"],
       "source_url": "mock_url/swiss_poster_1.jpg",
       "vlm_prompt": "A bold Swiss maximalist poster featuring intersecting stark typography over a neon yellow background.",
       "status": "pending_download"
@@ -18,12 +14,7 @@
     {
       "id": "elite_002",
       "style": "Lagos Cyberpunk",
-      "tags": [
-        "afrofuturism",
-        "neon",
-        "complex-layering",
-        "3d-elements"
-      ],
+      "tags": ["afrofuturism", "neon", "complex-layering", "3d-elements"],
       "source_url": "mock_url/lagos_cyber_1.jpg",
       "vlm_prompt": "An aggressive, vibrant Afrofuturist club flyer with glowing neon 3D shapes overlapping deep earth-toned portrait silhouettes.",
       "status": "pending_download"
@@ -31,11 +22,7 @@
     {
       "id": "elite_003",
       "style": "Editorial Brutalism",
-      "tags": [
-        "minimal",
-        "monochrome",
-        "print-layout"
-      ],
+      "tags": ["minimal", "monochrome", "print-layout"],
       "source_url": "mock_url/editorial_brutal_1.jpg",
       "vlm_prompt": "A stark black and white editorial spread with massive 900-weight typography bleeding off the edges of the canvas.",
       "status": "pending_download"

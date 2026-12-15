@@ -23,7 +23,6 @@ export const ScrollShowcase: React.FC = () => {
   return (
     <section className="py-28 relative bg-surface-dark-0 overflow-hidden border-y border-white/5">
       <div className="max-w-7xl mx-auto px-6 text-center mb-16 relative z-10">
-
         <motion.h2
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -45,7 +44,10 @@ export const ScrollShowcase: React.FC = () => {
       </div>
 
       {/* Infinite Scrolling Galleries */}
-      <div className="space-y-6 select-none" style={{ maskImage: 'linear-gradient(to right, transparent, black 12%, black 88%, transparent)' }}>
+      <div
+        className="space-y-6 select-none"
+        style={{ maskImage: 'linear-gradient(to right, transparent, black 12%, black 88%, transparent)' }}
+      >
         {/* Row 1 */}
         <div className="flex gap-6 animate-marquee-row hover:[animation-play-state:paused]">
           {[...ART_ROW_1, ...ART_ROW_1, ...ART_ROW_1].map((item, i) => (

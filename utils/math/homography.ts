@@ -11,7 +11,7 @@ export function getHomographyMatrix(
     { x: 0, y: 0 },
     { x: w, y: 0 },
     { x: w, y: h },
-    { x: 0, y: h }
+    { x: 0, y: h },
   ];
 
   // Construct 8x8 system: A * h = b
@@ -28,14 +28,10 @@ export function getHomographyMatrix(
   }
 
   // Solve 8x8 system via standard Gaussian Elimination
-  const hVec = solveGaussian(A, b); 
-  
+  const hVec = solveGaussian(A, b);
+
   // Return column-major 3x3 matrix for WebGL uniform or CSS matrix3d
-  return [
-    hVec[0], hVec[3], hVec[6],
-    hVec[1], hVec[4], hVec[7],
-    hVec[2], hVec[5], 1.0
-  ];
+  return [hVec[0], hVec[3], hVec[6], hVec[1], hVec[4], hVec[7], hVec[2], hVec[5], 1.0];
 }
 
 function solveGaussian(A: number[][], b: number[]): number[] {

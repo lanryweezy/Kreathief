@@ -9,7 +9,8 @@ describe('Dashboard AI Agent - Visual Reference Ingestion & Steal/Remix Flow', (
   });
 
   it('attaches and stores a visual reference in the global store', async () => {
-    const mockReferenceImage = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const mockReferenceImage =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
     await useStore.getState().setStyleReference(mockReferenceImage, 'retro_flyer.png');
 
     const ref = useStore.getState().styleReference;
@@ -73,7 +74,8 @@ describe('Dashboard AI Agent - Visual Reference Ingestion & Steal/Remix Flow', (
       },
     };
 
-    const effectivePrompt = 'Reverse-engineer and remix the attached visual reference into a complete multi-layer editable design for Instagram Post';
+    const effectivePrompt =
+      'Reverse-engineer and remix the attached visual reference into a complete multi-layer editable design for Instagram Post';
 
     const composed = composeGenerationPrompt({
       prompt: effectivePrompt,

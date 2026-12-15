@@ -20,9 +20,7 @@ export class ShapeToolsPage {
     this.triangleBtn = page.locator('button[title*="Triangle"]').first();
     this.starBtn = page.locator('button[title*="Star"]').first();
     this.colorPicker = page.locator('input[type="color"], [data-testid="color-picker"]');
-    this.opacitySlider = page.locator(
-      'input[type="range"][aria-label*="Opacity"], input[aria-label*="opacity"]'
-    );
+    this.opacitySlider = page.locator('input[type="range"][aria-label*="Opacity"], input[aria-label*="opacity"]');
   }
 
   async openElementsPanel() {

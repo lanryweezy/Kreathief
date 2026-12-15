@@ -5,7 +5,6 @@ import { iconScoutService } from './iconScoutService';
 import { getFallbackPhotos } from './fallbackPhotos';
 import { authFetch } from '../utils/authFetch';
 
-
 export interface NormalizedAsset {
   id: string;
   url: string;
@@ -127,7 +126,7 @@ registerSearchProvider({
       log.error('Pexels fetch failed, falling back to curated photos', err);
       return getFallbackPhotos(query, 'pexels');
     }
-  }
+  },
 });
 
 registerSearchProvider({
@@ -157,7 +156,7 @@ registerSearchProvider({
       log.error('Pixabay fetch failed, falling back to curated photos', err);
       return getFallbackPhotos(query, 'pixabay');
     }
-  }
+  },
 });
 
 registerSearchProvider({

@@ -8,18 +8,25 @@ import { TextLayer, Layer } from '../../types';
 import { fuzzyMatch } from '../../utils/search';
 
 export const TypographyPairingsPanel: React.FC = () => {
-  const { artboards, activeArtboardId, selectedLayerIds, updateLayer, harmonizeArtboardTypography, addToast, saveToHistory } =
-    useStore(
-      useShallow((state) => ({
-        artboards: state.artboards,
-        activeArtboardId: state.activeArtboardId,
-        selectedLayerIds: state.selectedLayerIds,
-        updateLayer: state.updateLayer,
-        harmonizeArtboardTypography: state.harmonizeArtboardTypography,
-        addToast: state.addToast,
-        saveToHistory: state.saveToHistory,
-      }))
-    );
+  const {
+    artboards,
+    activeArtboardId,
+    selectedLayerIds,
+    updateLayer,
+    harmonizeArtboardTypography,
+    addToast,
+    saveToHistory,
+  } = useStore(
+    useShallow((state) => ({
+      artboards: state.artboards,
+      activeArtboardId: state.activeArtboardId,
+      selectedLayerIds: state.selectedLayerIds,
+      updateLayer: state.updateLayer,
+      harmonizeArtboardTypography: state.harmonizeArtboardTypography,
+      addToast: state.addToast,
+      saveToHistory: state.saveToHistory,
+    }))
+  );
 
   const categories = useMemo(() => getCategoriesWithPairings(), []);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -35,7 +42,8 @@ export const TypographyPairingsPanel: React.FC = () => {
     [activeArtboard]
   );
 
-  const selectedTextLayerId = selectedLayerIds && selectedLayerIds.length > 0 ? selectedLayerIds[selectedLayerIds.length - 1] : null;
+  const selectedTextLayerId =
+    selectedLayerIds && selectedLayerIds.length > 0 ? selectedLayerIds[selectedLayerIds.length - 1] : null;
   const isTextSelected = Boolean(textLayers.some((t) => t.id === selectedTextLayerId));
 
   const allPairings = useMemo(() => {
@@ -140,9 +148,7 @@ export const TypographyPairingsPanel: React.FC = () => {
               <span className="text-[10px] font-black uppercase tracking-wider text-brand-400">
                 {style.replace(/_/g, ' ')}
               </span>
-              <span className="text-[9px] text-gray-500 font-medium lowercase">
-                {pairing.mood}
-              </span>
+              <span className="text-[9px] text-gray-500 font-medium lowercase">{pairing.mood}</span>
             </div>
 
             {/* Typography Preview Sample */}

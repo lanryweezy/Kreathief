@@ -40,7 +40,7 @@ describe('KT-062 — vague prompt asks (recall)', () => {
 describe('KT-063 — clear prompt fires silently (precision)', () => {
   it('a complete brief gets ZERO questions and executes immediately', () => {
     const r = assessDesignRequest(
-      "Promote the Saturday Jollof cook-off (1pm to 6pm, Ibadan) to young professionals — " +
+      'Promote the Saturday Jollof cook-off (1pm to 6pm, Ibadan) to young professionals — ' +
         "1080x1350 Instagram post, bold and colorful, headline: 'FIRE & FLAVOR'",
       EMPTY
     );
@@ -77,10 +77,7 @@ describe('KT-064 — judgment escape hatch', () => {
   });
 
   it('mentioned-but-missing contact facts become an explicit MISSING entry, never a fake number', () => {
-    const r = assessDesignRequest(
-      'Make a flyer for my bakery, include my phone number and price — you decide.',
-      EMPTY
-    );
+    const r = assessDesignRequest('Make a flyer for my bakery, include my phone number and price — you decide.', EMPTY);
     expect(r.status).toBe('ready_with_assumptions');
     const contact = r.assumptions.find((a) => a.id === 'a_contact');
     expect(contact).toBeDefined();
@@ -128,12 +125,7 @@ describe('KT-066 — design-by-inspection (vague edit on an open canvas)', () =>
   });
 
   it('answering the scope question never re-asks it', () => {
-    const next = applyClarificationAnswer(
-      'make it better',
-      boardCtx,
-      'improvementScope',
-      'All of them, worst first'
-    );
+    const next = applyClarificationAnswer('make it better', boardCtx, 'improvementScope', 'All of them, worst first');
     expect(keys(next)).not.toContain('improvementScope');
     expect(next.status).not.toBe('needs_questions');
   });
@@ -172,10 +164,7 @@ describe('KT-067 — no interrogation loops', () => {
   });
 
   it('business facts arrive via free text and retire the blocking question', () => {
-    const first = assessDesignRequest(
-      'Promote Zenith Bakery next week — include the date and price',
-      EMPTY
-    );
+    const first = assessDesignRequest('Promote Zenith Bakery next week — include the date and price', EMPTY);
     expect(keys(first)).toContain('exactContent');
     const answered = applyClarificationAnswer(
       'Promote Zenith Bakery next week — include the date and price',
@@ -206,12 +195,7 @@ describe('brief + ledger helpers', () => {
 
   it('geometry issue codes map to human weaknesses, deduplicated', () => {
     expect(
-      geometryIssuesToWeaknesses([
-        'out_of_bounds',
-        'text_overlap',
-        'out_of_bounds',
-        'unknown_future_issue',
-      ])
+      geometryIssuesToWeaknesses(['out_of_bounds', 'text_overlap', 'out_of_bounds', 'unknown_future_issue'])
     ).toEqual(['elements hanging off the edge', 'colliding text blocks']);
   });
 });

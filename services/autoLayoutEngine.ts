@@ -15,25 +15,24 @@ export const resolveAutoLayouts = (layers: Layer[]): Layer[] => {
   const layerMap = new Map<string, Layer>();
   layers.forEach((l) => layerMap.set(l.id, { ...l }));
 
-  const groupsWithAutoLayout = layers.filter(
-    (l): l is GroupLayer => l.type === 'group' && !!l.autoLayout
-  );
+  const groupsWithAutoLayout = layers.filter((l): l is GroupLayer => l.type === 'group' && !!l.autoLayout);
 
-  // Simple heuristic for bottom-up: sort by depth if we had a tree, 
-  // but we can just resolve iteratively. Since we only have one-level groups typically 
+  // Simple heuristic for bottom-up: sort by depth if we had a tree,
+  // but we can just resolve iteratively. Since we only have one-level groups typically
   // or flat layers pointing to groupId, we can just process all groups.
   // In a true deep tree, we'd build a dependency graph.
 
   groupsWithAutoLayout.forEach((group) => {
     const settings = group.autoLayout!;
-    const children = group.children
-      .map((childId) => layerMap.get(childId))
-      .filter((l): l is Layer => !!l && l.visible); // Only layout visible children
+    const children = group.children.map((childId) => layerMap.get(childId)).filter((l): l is Layer => !!l && l.visible); // Only layout visible children
 
     if (children.length === 0) return;
 
     // Parse padding
-    let pt = 0, pr = 0, pb = 0, pl = 0;
+    let pt = 0,
+      pr = 0,
+      pb = 0,
+      pl = 0;
     if (typeof settings.padding === 'number') {
       pt = pr = pb = pl = settings.padding;
     } else if (settings.padding) {
@@ -51,7 +50,7 @@ export const resolveAutoLayouts = (layers: Layer[]): Layer[] => {
     let currentX = pl;
     let currentY = pt;
     let maxCrossSize = 0;
-    
+
     // We will collect the bounding box of the contents
     let contentWidth = 0;
     let contentHeight = 0;
@@ -62,11 +61,11 @@ export const resolveAutoLayouts = (layers: Layer[]): Layer[] => {
         child.x = group.x + currentX;
         // Cross axis alignment (start, center, end)
         if (settings.alignment === 'center') {
-           // We will fix cross-axis alignment after finding max cross size
+          // We will fix cross-axis alignment after finding max cross size
         } else if (settings.alignment === 'end') {
-           // Wait for maxCrossSize
+          // Wait for maxCrossSize
         } else {
-           child.y = group.y + currentY; // start
+          child.y = group.y + currentY; // start
         }
 
         currentX += child.width + (index < children.length - 1 ? spacing : 0);
@@ -75,7 +74,7 @@ export const resolveAutoLayouts = (layers: Layer[]): Layer[] => {
         child.y = group.y + currentY;
         // Cross axis alignment
         if (settings.alignment === 'start') {
-           child.x = group.x + currentX;
+          child.x = group.x + currentX;
         }
 
         currentY += child.height + (index < children.length - 1 ? spacing : 0);
@@ -89,13 +88,21 @@ export const resolveAutoLayouts = (layers: Layer[]): Layer[] => {
     // 2. Second pass: Cross axis alignment
     children.forEach((child) => {
       if (isRow) {
-        if (settings.alignment === 'center' || settings.alignment === 'space-around' || settings.alignment === 'space-evenly') {
+        if (
+          settings.alignment === 'center' ||
+          settings.alignment === 'space-around' ||
+          settings.alignment === 'space-evenly'
+        ) {
           child.y = group.y + pt + (maxCrossSize - child.height) / 2;
         } else if (settings.alignment === 'end') {
           child.y = group.y + pt + maxCrossSize - child.height;
         }
       } else {
-        if (settings.alignment === 'center' || settings.alignment === 'space-around' || settings.alignment === 'space-evenly') {
+        if (
+          settings.alignment === 'center' ||
+          settings.alignment === 'space-around' ||
+          settings.alignment === 'space-evenly'
+        ) {
           child.x = group.x + pl + (maxCrossSize - child.width) / 2;
         } else if (settings.alignment === 'end') {
           child.x = group.x + pl + maxCrossSize - child.width;
@@ -113,10 +120,10 @@ export const resolveAutoLayouts = (layers: Layer[]): Layer[] => {
     if (sizingHeight === 'hug') {
       group.height = contentHeight;
     }
-    
+
     // Save updated group back to map
     layerMap.set(group.id, group);
-    children.forEach(c => layerMap.set(c.id, c));
+    children.forEach((c) => layerMap.set(c.id, c));
   });
 
   return Array.from(layerMap.values());

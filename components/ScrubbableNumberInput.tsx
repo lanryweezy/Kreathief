@@ -29,7 +29,6 @@ export const ScrubbableNumberInput: React.FC<ScrubbableNumberInputProps> = ({
   const currentValue = useRef(value);
   currentValue.current = value;
 
-
   const handlePointerDown = (e: React.PointerEvent) => {
     setIsDragging(true);
     startX.current = e.clientX;
@@ -40,15 +39,15 @@ export const ScrubbableNumberInput: React.FC<ScrubbableNumberInputProps> = ({
   const handlePointerMove = (e: React.PointerEvent) => {
     if (!isDragging) return;
     const deltaX = e.clientX - startX.current;
-    
+
     // Fine control with shift, faster with alt
     const modifier = e.shiftKey ? 0.1 : e.altKey ? 10 : 1;
     let newValue = startValue.current + deltaX * step * modifier;
-    
+
     if (snapToZeroRange > 0 && Math.abs(newValue) <= snapToZeroRange) {
-       newValue = 0;
+      newValue = 0;
     }
-    
+
     newValue = Math.max(min, Math.min(max, newValue));
     onChange(Math.round(newValue));
   };

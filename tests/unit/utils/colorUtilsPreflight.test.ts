@@ -1,10 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  rgbToCMYK,
-  rgbToCMYKCoated,
-  estimateInkCoverage,
-  getInkCoverageWarning,
-} from '../../../utils/colorUtils';
+import { rgbToCMYK, rgbToCMYKCoated, estimateInkCoverage, getInkCoverageWarning } from '../../../utils/colorUtils';
 
 /**
  * Print-preflight ink-coverage helpers (Phase 1.1).

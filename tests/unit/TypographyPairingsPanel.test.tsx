@@ -125,9 +125,11 @@ describe('TypographyPairingsPanel Component', () => {
     expect(applyBtns.length).toBeGreaterThan(0);
 
     fireEvent.click(applyBtns[0]);
-    expect(mockHarmonizeArtboardTypography).toHaveBeenCalledWith(expect.objectContaining({
-      heading: expect.any(String),
-      body: expect.any(String),
-    }));
+    expect(mockHarmonizeArtboardTypography).toHaveBeenCalledWith(
+      expect.objectContaining({
+        heading: expect.any(String),
+        body: expect.any(String),
+      })
+    );
   });
 });

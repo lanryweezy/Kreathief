@@ -36,10 +36,7 @@ export const PACKAGING_COLOR_SWATCHES: SubstrateColorSwatch[] = [
   { id: 'silver_foil', name: 'Silver Foil', hex: '#b0b8c1', category: 'packaging' },
 ];
 
-export const ALL_COLOR_SWATCHES: SubstrateColorSwatch[] = [
-  ...APPAREL_COLOR_SWATCHES,
-  ...PACKAGING_COLOR_SWATCHES,
-];
+export const ALL_COLOR_SWATCHES: SubstrateColorSwatch[] = [...APPAREL_COLOR_SWATCHES, ...PACKAGING_COLOR_SWATCHES];
 
 /**
  * Hex color to RGB components
@@ -109,7 +106,7 @@ export function recolorSubstrate(
     const recoloredB = Math.round(target.b * shadowFactor);
 
     // Blend between original and recolored
-    data[i]     = Math.min(255, Math.round(r * (1 - strength) + recoloredR * strength));
+    data[i] = Math.min(255, Math.round(r * (1 - strength) + recoloredR * strength));
     data[i + 1] = Math.min(255, Math.round(g * (1 - strength) + recoloredG * strength));
     data[i + 2] = Math.min(255, Math.round(b * (1 - strength) + recoloredB * strength));
   }

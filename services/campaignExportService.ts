@@ -56,9 +56,7 @@ export async function exportCampaignToZip(
   await Promise.all(
     artboards.map(async (artboard, idx) => {
       try {
-        const safeName = (artboard.name || `Asset_${idx + 1}`)
-          .replace(/[^a-zA-Z0-9_-]/g, '_')
-          .replace(/_+/g, '_');
+        const safeName = (artboard.name || `Asset_${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_');
 
         if (format === 'svg') {
           const svgString = await exportToSVG(

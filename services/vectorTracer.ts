@@ -23,14 +23,14 @@ export class VectorTracerService {
           if (!ctx) return reject(new Error('Failed to get 2d context'));
 
           ctx.drawImage(img, 0, 0);
-          
+
           // Image data for tracing
           const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          
+
           // Dynamic import of imagetracerjs
           const ImageTracerModule = await import('imagetracerjs');
           const ImageTracer = ImageTracerModule.default || ImageTracerModule;
-          
+
           ImageTracer.imageToSVG(
             imageData,
             (svgStr: string) => {

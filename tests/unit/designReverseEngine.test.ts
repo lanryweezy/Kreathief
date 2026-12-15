@@ -155,4 +155,3 @@ describe('Design Reverse-Engineering & AST Prompt Synthesis Engine', () => {
     expect(promptSpec.fullMasterPrompt).toContain('Visual Hierarchy:');
   });
 });
-

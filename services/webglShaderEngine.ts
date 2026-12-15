@@ -78,11 +78,11 @@ export class ShaderPostProcessor {
   private canvas: HTMLCanvasElement;
   private gl: WebGLRenderingContext;
   private program: WebGLProgram;
-  
+
   private positionBuffer: WebGLBuffer;
   private texCoordBuffer: WebGLBuffer;
   private texture: WebGLTexture;
-  
+
   // Uniform locations
   private timeLocation: WebGLUniformLocation | null;
   private aberrationLocation: WebGLUniformLocation | null;
@@ -92,28 +92,24 @@ export class ShaderPostProcessor {
     this.canvas = document.createElement('canvas');
     this.canvas.width = width;
     this.canvas.height = height;
-    
+
     const gl = this.canvas.getContext('webgl');
-    if (!gl) {throw new Error('WebGL not supported');}
+    if (!gl) {
+      throw new Error('WebGL not supported');
+    }
     this.gl = gl;
 
     this.program = this.createProgram(VERTEX_SHADER, FRAGMENT_SHADER);
     this.gl.useProgram(this.program);
 
     // Setup Geometry (Full-screen quad)
-    const positions = new Float32Array([
-      -1.0, -1.0,  1.0, -1.0,  -1.0,  1.0,
-      -1.0,  1.0,  1.0, -1.0,   1.0,  1.0,
-    ]);
+    const positions = new Float32Array([-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, -1.0, 1.0, 1.0, -1.0, 1.0, 1.0]);
     this.positionBuffer = this.gl.createBuffer()!;
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.positionBuffer);
     this.gl.bufferData(this.gl.ARRAY_BUFFER, positions, this.gl.STATIC_DRAW);
 
     // Setup Texture Coordinates (Flipped Y for WebGL vs Canvas2D mismatch)
-    const texCoords = new Float32Array([
-      0.0, 1.0,  1.0, 1.0,  0.0, 0.0,
-      0.0, 0.0,  1.0, 1.0,  1.0, 0.0,
-    ]);
+    const texCoords = new Float32Array([0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0]);
     this.texCoordBuffer = this.gl.createBuffer()!;
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.texCoordBuffer);
     this.gl.bufferData(this.gl.ARRAY_BUFFER, texCoords, this.gl.STATIC_DRAW);
@@ -140,13 +136,13 @@ export class ShaderPostProcessor {
    * Reads the 2D canvas frame, applies shaders, and renders to the WebGL canvas.
    */
   public renderFrame(
-    sourceCanvas: HTMLCanvasElement | HTMLImageElement, 
-    time: number, 
-    aberrationIntensity: number, 
+    sourceCanvas: HTMLCanvasElement | HTMLImageElement,
+    time: number,
+    aberrationIntensity: number,
     vhsIntensity: number
   ) {
     const gl = this.gl;
-    
+
     // Upload the 2D canvas frame as a texture to the GPU
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
@@ -180,7 +176,9 @@ export class ShaderPostProcessor {
 
   private createShader(type: number, source: string): WebGLShader {
     const shader = this.gl.createShader(type);
-    if (!shader) {throw new Error('Shader creation failed');}
+    if (!shader) {
+      throw new Error('Shader creation failed');
+    }
     this.gl.shaderSource(shader, source);
     this.gl.compileShader(shader);
     if (!this.gl.getShaderParameter(shader, this.gl.COMPILE_STATUS)) {
@@ -194,14 +192,16 @@ export class ShaderPostProcessor {
   private createProgram(vsSource: string, fsSource: string): WebGLProgram {
     const vertexShader = this.createShader(this.gl.VERTEX_SHADER, vsSource);
     const fragmentShader = this.createShader(this.gl.FRAGMENT_SHADER, fsSource);
-    
+
     const program = this.gl.createProgram();
-    if (!program) {throw new Error('Program creation failed');}
-    
+    if (!program) {
+      throw new Error('Program creation failed');
+    }
+
     this.gl.attachShader(program, vertexShader);
     this.gl.attachShader(program, fragmentShader);
     this.gl.linkProgram(program);
-    
+
     if (!this.gl.getProgramParameter(program, this.gl.LINK_STATUS)) {
       console.error(this.gl.getProgramInfoLog(program));
       throw new Error('Program link error');

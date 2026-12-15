@@ -1,18 +1,7 @@
-import {
-  exportToPrintPDF,
-  PDFExportOptions,
-} from '../exportService';
-import {
-  exportArtboardToNativePdf,
-  exportToNativePdf,
-  NativePdfOptions,
-} from '../nativePdfService';
+import { exportToPrintPDF, PDFExportOptions } from '../exportService';
+import { exportArtboardToNativePdf, exportToNativePdf, NativePdfOptions } from '../nativePdfService';
 
-export {
-  exportToPrintPDF,
-  exportArtboardToNativePdf,
-  exportToNativePdf,
-};
+export { exportToPrintPDF, exportArtboardToNativePdf, exportToNativePdf };
 export type { PDFExportOptions, NativePdfOptions };
 
 /**
@@ -31,12 +20,7 @@ export async function exportPdf(
 ): Promise<void> {
   const fileName = options.fileName || 'design';
   if (options.native) {
-    await exportToNativePdf(
-      artboardsOrLayers,
-      fileName,
-      options.backgroundColor || '#ffffff',
-      { isPro: true }
-    );
+    await exportToNativePdf(artboardsOrLayers, fileName, options.backgroundColor || '#ffffff', { isPro: true });
   } else {
     const w = options.width || 1080;
     const h = options.height || 1080;

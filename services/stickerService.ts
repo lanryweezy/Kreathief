@@ -1,4 +1,4 @@
-import { fuzzyMatch } from "../utils/search";
+import { fuzzyMatch } from '../utils/search';
 import { log } from '../utils/log';
 import { authFetch } from '../utils/authFetch';
 

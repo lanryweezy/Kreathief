@@ -78,8 +78,7 @@ export function analyzeSvg(svg: string, label = 'untitled'): VectorQualityMetric
   const nanTokens = countMatches(svg, /NaN/g);
   const undefinedTokens = countMatches(svg, /undefined/g);
   // A <g> with only whitespace (and optional comments) between its tags.
-  const emptyGroups =
-    countMatches(svg, /<g\b[^>]*>(?:\s|<!--[\s\S]*?-->)*<\/g>/g);
+  const emptyGroups = countMatches(svg, /<g\b[^>]*>(?:\s|<!--[\s\S]*?-->)*<\/g>/g);
 
   // Raster detection.
   const imageTags = svg.match(/<image\b[^>]*>/g) || [];
@@ -89,7 +88,7 @@ export function analyzeSvg(svg: string, label = 'untitled'): VectorQualityMetric
       /\sclip-path\s*=/.test(t) ||
       /display\s*:\s*none/i.test(t) ||
       /visibility\s*:\s*hidden/i.test(t) ||
-      /\sopacity\s*=\s*["']0["']/.test(t),
+      /\sopacity\s*=\s*["']0["']/.test(t)
   ).length;
 
   // Editable geometry.

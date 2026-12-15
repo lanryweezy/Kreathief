@@ -47,9 +47,7 @@ export interface DecompiledDesign {
 /**
  * Parses a flat image using Gemini Vision into structured editable layers.
  */
-export async function decompileFlatImageWithLLM(
-  base64Image: string
-): Promise<DecompiledDesign> {
+export async function decompileFlatImageWithLLM(base64Image: string): Promise<DecompiledDesign> {
   const { data: b64Data, mimeType } = cleanBase64(base64Image);
 
   const prompt = `You are a master Graphic Design Reverse-Engineering AI.
@@ -108,10 +106,7 @@ Key rules:
       contents: [
         {
           role: 'user',
-          parts: [
-            { text: prompt },
-            { inlineData: { data: b64Data, mimeType } },
-          ],
+          parts: [{ text: prompt }, { inlineData: { data: b64Data, mimeType } }],
         },
       ],
       generationConfig: {
@@ -174,9 +169,7 @@ Key rules:
 /**
  * Procedural fallback for decompilation when offline or LLM unavailable
  */
-export function generateProceduralDecompileFallback(
-  base64Image: string
-): DecompiledDesign {
+export function generateProceduralDecompileFallback(base64Image: string): DecompiledDesign {
   return {
     name: 'Decompiled Graphic (Procedural)',
     width: 1080,

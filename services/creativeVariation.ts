@@ -75,18 +75,84 @@ export interface FontPairing {
 }
 
 export const FONT_PAIRINGS: FontPairing[] = [
-  { name: 'Editorial Luxe', heading: 'Playfair Display', body: 'Inter', headingScale: 0.96, fits: ['luxury', 'editorial', 'fashion', 'realEstate', 'food'] },
-  { name: 'Tech Grotesk', heading: 'Space Grotesk', body: 'Inter', headingScale: 0.97, fits: ['saas', 'cyberpunk', 'education', 'ecommerce'] },
-  { name: 'Impact Poster', heading: 'Bebas Neue', body: 'Montserrat', headingScale: 1.08, fits: ['event', 'fitness', 'cyberpunk', 'africanMarket', 'food'] },
-  { name: 'Modern Serif', heading: 'DM Serif Display', body: 'DM Sans', headingScale: 0.96, fits: ['editorial', 'luxury', 'realEstate', 'education', 'food'] },
-  { name: 'Avant-Garde', heading: 'Syne', body: 'Manrope', headingScale: 0.9, fits: ['fashion', 'editorial', 'event', 'saas'] },
-  { name: 'Brutalist Block', heading: 'Archivo Black', body: 'Archivo', headingScale: 0.88, fits: ['fitness', 'event', 'ecommerce', 'cyberpunk', 'fashion'] },
-  { name: 'Refined Classic', heading: 'Cormorant Garamond', body: 'Lato', headingScale: 1.02, fits: ['luxury', 'realEstate', 'editorial'] },
-  { name: 'Bold Condensed', heading: 'Anton', body: 'Roboto', headingScale: 1.0, fits: ['fitness', 'event', 'africanMarket', 'ecommerce', 'food'] },
-  { name: 'Soft Serif', heading: 'Fraunces', body: 'Work Sans', headingScale: 0.94, fits: ['food', 'education', 'editorial', 'africanMarket'] },
-  { name: 'Wide Display', heading: 'Unbounded', body: 'Plus Jakarta Sans', headingScale: 0.84, fits: ['saas', 'cyberpunk', 'event', 'fashion'] },
+  {
+    name: 'Editorial Luxe',
+    heading: 'Playfair Display',
+    body: 'Inter',
+    headingScale: 0.96,
+    fits: ['luxury', 'editorial', 'fashion', 'realEstate', 'food'],
+  },
+  {
+    name: 'Tech Grotesk',
+    heading: 'Space Grotesk',
+    body: 'Inter',
+    headingScale: 0.97,
+    fits: ['saas', 'cyberpunk', 'education', 'ecommerce'],
+  },
+  {
+    name: 'Impact Poster',
+    heading: 'Bebas Neue',
+    body: 'Montserrat',
+    headingScale: 1.08,
+    fits: ['event', 'fitness', 'cyberpunk', 'africanMarket', 'food'],
+  },
+  {
+    name: 'Modern Serif',
+    heading: 'DM Serif Display',
+    body: 'DM Sans',
+    headingScale: 0.96,
+    fits: ['editorial', 'luxury', 'realEstate', 'education', 'food'],
+  },
+  {
+    name: 'Avant-Garde',
+    heading: 'Syne',
+    body: 'Manrope',
+    headingScale: 0.9,
+    fits: ['fashion', 'editorial', 'event', 'saas'],
+  },
+  {
+    name: 'Brutalist Block',
+    heading: 'Archivo Black',
+    body: 'Archivo',
+    headingScale: 0.88,
+    fits: ['fitness', 'event', 'ecommerce', 'cyberpunk', 'fashion'],
+  },
+  {
+    name: 'Refined Classic',
+    heading: 'Cormorant Garamond',
+    body: 'Lato',
+    headingScale: 1.02,
+    fits: ['luxury', 'realEstate', 'editorial'],
+  },
+  {
+    name: 'Bold Condensed',
+    heading: 'Anton',
+    body: 'Roboto',
+    headingScale: 1.0,
+    fits: ['fitness', 'event', 'africanMarket', 'ecommerce', 'food'],
+  },
+  {
+    name: 'Soft Serif',
+    heading: 'Fraunces',
+    body: 'Work Sans',
+    headingScale: 0.94,
+    fits: ['food', 'education', 'editorial', 'africanMarket'],
+  },
+  {
+    name: 'Wide Display',
+    heading: 'Unbounded',
+    body: 'Plus Jakarta Sans',
+    headingScale: 0.84,
+    fits: ['saas', 'cyberpunk', 'event', 'fashion'],
+  },
   { name: 'Geometric Clean', heading: 'Outfit', body: 'Inter', headingScale: 1.0, fits: [] },
-  { name: 'Statement Fatface', heading: 'Abril Fatface', body: 'Poppins', headingScale: 0.92, fits: ['fashion', 'food', 'event', 'editorial'] },
+  {
+    name: 'Statement Fatface',
+    heading: 'Abril Fatface',
+    body: 'Poppins',
+    headingScale: 0.92,
+    fits: ['fashion', 'food', 'event', 'editorial'],
+  },
 ];
 
 export interface ArtDirection {
@@ -96,18 +162,73 @@ export interface ArtDirection {
 }
 
 export const ART_DIRECTIONS: ArtDirection[] = [
-  { id: 'swiss', name: 'Swiss International Grid', brief: 'Strict modular grid, flush-left ragged-right type, generous margins, one bold accent colour, asymmetric balance.' },
-  { id: 'editorial', name: 'Editorial Magazine Cover', brief: 'Masthead-scale headline, layered cover lines, subject overlapping the title, refined serif/sans contrast.' },
-  { id: 'brutalist', name: 'Brutalist Raw Type', brief: 'Oversized heavy type, hard edges, visible structure, high contrast blocks, deliberate tension, no soft gradients.' },
-  { id: 'minimal-luxury', name: 'Minimal Luxury Whitespace', brief: 'At least 45% negative space, small elegant type, thin rules, restrained 2-3 colour palette, quiet confidence.' },
-  { id: 'asymmetric-split', name: 'Asymmetric Split Tension', brief: '60/40 or 70/30 split, image bleeding off one edge, type anchored to the opposite corner, strong diagonal eye path.' },
-  { id: 'kinetic-diagonal', name: 'Kinetic Diagonal', brief: 'Rotated type band or shapes at 8-15°, motion energy, layered overlapping elements, dynamic reading flow.' },
-  { id: 'bauhaus', name: 'Bauhaus Geometric', brief: 'Primary geometric shapes (circle, square, triangle) as structural elements, primary-adjacent palette, clean sans type.' },
-  { id: 'retro-futurist', name: 'Retro-Futurist Glow', brief: 'Deep dark field, luminous gradient orbs, chrome/neon accents, wide display type, cinematic atmosphere.' },
-  { id: 'collage', name: 'Collage Cutout Layering', brief: 'Cut-out subject over torn/offset colour planes, sticker-like badges, playful overlaps, handmade energy.' },
-  { id: 'type-hero', name: 'Oversized Typographic Hero', brief: 'Typography IS the visual: one word filling 60-80% of the width, image secondary or cropped inside the letters region.' },
-  { id: 'spatial-depth', name: 'Spatial Depth Planes', brief: 'Foreground/midground/background planes with scale contrast, soft shadows, subject breaking the frame for depth.' },
-  { id: 'organic-fluid', name: 'Organic Fluid Shapes', brief: 'Soft blob shapes, rounded containers, warm harmonious palette, friendly humanist type, gentle flow.' },
+  {
+    id: 'swiss',
+    name: 'Swiss International Grid',
+    brief:
+      'Strict modular grid, flush-left ragged-right type, generous margins, one bold accent colour, asymmetric balance.',
+  },
+  {
+    id: 'editorial',
+    name: 'Editorial Magazine Cover',
+    brief: 'Masthead-scale headline, layered cover lines, subject overlapping the title, refined serif/sans contrast.',
+  },
+  {
+    id: 'brutalist',
+    name: 'Brutalist Raw Type',
+    brief:
+      'Oversized heavy type, hard edges, visible structure, high contrast blocks, deliberate tension, no soft gradients.',
+  },
+  {
+    id: 'minimal-luxury',
+    name: 'Minimal Luxury Whitespace',
+    brief:
+      'At least 45% negative space, small elegant type, thin rules, restrained 2-3 colour palette, quiet confidence.',
+  },
+  {
+    id: 'asymmetric-split',
+    name: 'Asymmetric Split Tension',
+    brief:
+      '60/40 or 70/30 split, image bleeding off one edge, type anchored to the opposite corner, strong diagonal eye path.',
+  },
+  {
+    id: 'kinetic-diagonal',
+    name: 'Kinetic Diagonal',
+    brief: 'Rotated type band or shapes at 8-15°, motion energy, layered overlapping elements, dynamic reading flow.',
+  },
+  {
+    id: 'bauhaus',
+    name: 'Bauhaus Geometric',
+    brief:
+      'Primary geometric shapes (circle, square, triangle) as structural elements, primary-adjacent palette, clean sans type.',
+  },
+  {
+    id: 'retro-futurist',
+    name: 'Retro-Futurist Glow',
+    brief: 'Deep dark field, luminous gradient orbs, chrome/neon accents, wide display type, cinematic atmosphere.',
+  },
+  {
+    id: 'collage',
+    name: 'Collage Cutout Layering',
+    brief: 'Cut-out subject over torn/offset colour planes, sticker-like badges, playful overlaps, handmade energy.',
+  },
+  {
+    id: 'type-hero',
+    name: 'Oversized Typographic Hero',
+    brief:
+      'Typography IS the visual: one word filling 60-80% of the width, image secondary or cropped inside the letters region.',
+  },
+  {
+    id: 'spatial-depth',
+    name: 'Spatial Depth Planes',
+    brief:
+      'Foreground/midground/background planes with scale contrast, soft shadows, subject breaking the frame for depth.',
+  },
+  {
+    id: 'organic-fluid',
+    name: 'Organic Fluid Shapes',
+    brief: 'Soft blob shapes, rounded containers, warm harmonious palette, friendly humanist type, gentle flow.',
+  },
 ];
 
 export const COPY_ANGLES = [
@@ -191,13 +312,19 @@ function hexToRgb(hex: string): [number, number, number] | null {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return null;
   let h = m[1];
-  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  if (h.length === 3)
+    h = h
+      .split('')
+      .map((c) => c + c)
+      .join('');
   const n = parseInt(h, 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
-  r /= 255; g /= 255; b /= 255;
+  r /= 255;
+  g /= 255;
+  b /= 255;
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   const l = (max + min) / 2;
@@ -215,7 +342,10 @@ function hslToHex(h: number, s: number, l: number): string {
   const k = (n: number) => (n + h / 30) % 12;
   const a = s * Math.min(l, 1 - l);
   const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  const to = (x: number) => Math.round(x * 255).toString(16).padStart(2, '0');
+  const to = (x: number) =>
+    Math.round(x * 255)
+      .toString(16)
+      .padStart(2, '0');
   return `#${to(f(0))}${to(f(8))}${to(f(4))}`;
 }
 
@@ -240,7 +370,9 @@ function shiftLayerColors(layer: any, degrees: number): void {
   for (const gKey of ['gradient', 'fill', 'fillGradient']) {
     const g = layer[gKey];
     if (g && typeof g === 'object' && Array.isArray(g.stops)) {
-      g.stops = g.stops.map((stop: any) => (stop && typeof stop.color === 'string' ? { ...stop, color: shiftHue(stop.color, degrees) } : stop));
+      g.stops = g.stops.map((stop: any) =>
+        stop && typeof stop.color === 'string' ? { ...stop, color: shiftHue(stop.color, degrees) } : stop
+      );
     }
   }
 }
@@ -312,7 +444,10 @@ export function applyDesignGenome(layers: Layer[], genome: DesignGenome, ctx: Va
     if (candidates.length > 1) {
       for (const layer of out) {
         if (layer && layer.type === 'image' && /hero photo/i.test(layer.name || '')) {
-          const currentIdx = Math.max(0, candidates.findIndex((c) => c.url === layer.src));
+          const currentIdx = Math.max(
+            0,
+            candidates.findIndex((c) => c.url === layer.src)
+          );
           const next = candidates[(currentIdx + genome.photoOffset) % candidates.length];
           if (next && next.url !== layer.src) {
             layer.src = next.url;

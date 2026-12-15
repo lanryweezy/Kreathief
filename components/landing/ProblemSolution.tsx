@@ -36,7 +36,8 @@ export const ProblemSolution: React.FC = () => {
             transition={{ delay: 0.1 }}
             className="text-lg sm:text-xl text-neutral-400 max-w-2xl mx-auto"
           >
-            Exporting PNGs from Midjourney, vectorizing in Illustrator, laying out in Figma, and retouching in Photoshop is killing your creative momentum.
+            Exporting PNGs from Midjourney, vectorizing in Illustrator, laying out in Figma, and retouching in Photoshop
+            is killing your creative momentum.
           </motion.p>
         </div>
 
@@ -66,7 +67,10 @@ export const ProblemSolution: React.FC = () => {
                   { tool: 'Photoshop', pain: 'Heavy desktop install; destructive edits and version conflict' },
                   { tool: 'Illustrator', pain: 'Steep learning curve; no generative prompt iteration' },
                 ].map((item, idx) => (
-                  <div key={idx} className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 flex items-start gap-3.5">
+                  <div
+                    key={idx}
+                    className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 flex items-start gap-3.5"
+                  >
                     <span className="text-red-400 font-bold shrink-0 mt-0.5">✕</span>
                     <div>
                       <div className="text-white font-bold text-sm">{item.tool}</div>
@@ -105,12 +109,27 @@ export const ProblemSolution: React.FC = () => {
 
               <div className="space-y-4 mb-8">
                 {[
-                  { feature: 'Prompt to Vector Canvas', benefit: 'Every AI generation yields editable shapes, text paths, and layers' },
-                  { feature: 'Sub-Pixel Bézier Precision', benefit: 'Mathematical path editing alongside generative raster fill' },
-                  { feature: 'Spatial 3D & Inpainting', benefit: 'Warp text along 3D curves and erase objects with neural inpainting' },
-                  { feature: 'Universal Zero-Friction Export', benefit: 'One click export to SVG, 300 DPI CMYK PDF/X, or layered PSD' },
+                  {
+                    feature: 'Prompt to Vector Canvas',
+                    benefit: 'Every AI generation yields editable shapes, text paths, and layers',
+                  },
+                  {
+                    feature: 'Sub-Pixel Bézier Precision',
+                    benefit: 'Mathematical path editing alongside generative raster fill',
+                  },
+                  {
+                    feature: 'Spatial 3D & Inpainting',
+                    benefit: 'Warp text along 3D curves and erase objects with neural inpainting',
+                  },
+                  {
+                    feature: 'Universal Zero-Friction Export',
+                    benefit: 'One click export to SVG, 300 DPI CMYK PDF/X, or layered PSD',
+                  },
                 ].map((item, idx) => (
-                  <div key={idx} className="p-4 rounded-2xl bg-purple-500/[0.04] border border-purple-500/20 flex items-start gap-3.5">
+                  <div
+                    key={idx}
+                    className="p-4 rounded-2xl bg-purple-500/[0.04] border border-purple-500/20 flex items-start gap-3.5"
+                  >
                     <span className="text-emerald-400 font-bold shrink-0 mt-0.5">✓</span>
                     <div>
                       <div className="text-white font-bold text-sm">{item.feature}</div>

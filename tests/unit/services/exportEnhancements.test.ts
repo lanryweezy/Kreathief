@@ -33,8 +33,12 @@ describe('Export Enhancements (Font embedding & Color tint)', () => {
     const svg = await exportToSVG(800, 600, '#000000', layers);
     expect(svg).toContain('<defs>');
     expect(svg).toContain('<style>');
-    expect(svg).toContain('@import url(\'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap\');');
-    expect(svg).toContain('@import url(\'https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap\');');
+    expect(svg).toContain(
+      "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');"
+    );
+    expect(svg).toContain(
+      "@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');"
+    );
   });
 
   it('does not embed @import for generic system fonts', async () => {

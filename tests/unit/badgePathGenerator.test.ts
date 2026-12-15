@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  BADGE_PRESETS,
-  generateBadgeLayers,
-  BadgeConfig,
-} from '../../services/badgePathGenerator';
+import { BADGE_PRESETS, generateBadgeLayers, BadgeConfig } from '../../services/badgePathGenerator';
 import { TextLayer, ShapeLayer } from '../../types';
 
 describe('BadgePathGenerator', () => {

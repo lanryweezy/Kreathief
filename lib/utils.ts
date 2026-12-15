@@ -11,7 +11,7 @@ export function hexToRgba(hex: string, alpha: number): string {
   // Bolt: Optimized from RegExp to Number('0x' + str) + bitwise ops. Avoids slow regex execution during frequent canvas renders.
   const cleanHex = hex.charCodeAt(0) === 35 ? hex.slice(1) : hex; // 35 is '#'
   if (cleanHex.length === 6) {
-    const val = Number("0x" + cleanHex);
+    const val = Number('0x' + cleanHex);
     if (!Number.isNaN(val)) {
       return `rgba(${(val >> 16) & 255}, ${(val >> 8) & 255}, ${val & 255}, ${alpha})`;
     }

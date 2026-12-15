@@ -156,7 +156,7 @@ export const createComponentSlice: StateCreator<StoreState, [], [], Partial<Laye
     const tl = foundInfo.layer as Layer;
     const overrides = new Set<string>(tl.overrides || []);
     for (const key of Object.keys(partial)) {
-      if (COMPONENT_SYNCABLE_PROPERTIES.includes(key as typeof COMPONENT_SYNCABLE_PROPERTIES[number])) {
+      if (COMPONENT_SYNCABLE_PROPERTIES.includes(key as (typeof COMPONENT_SYNCABLE_PROPERTIES)[number])) {
         overrides.add(key);
       }
     }
@@ -305,9 +305,7 @@ export const createComponentSlice: StateCreator<StoreState, [], [], Partial<Laye
       return;
     }
 
-    const def = (state.componentDefinitions as Map<string, ComponentDefinition>)?.get(
-      foundInfo.layer.masterId
-    );
+    const def = (state.componentDefinitions as Map<string, ComponentDefinition>)?.get(foundInfo.layer.masterId);
     if (!def) {
       return;
     }

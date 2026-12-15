@@ -50,7 +50,9 @@ describe('Graphic Design Styles & 2026 Trends Engine', () => {
     expect(classifyDesignMovement('Create a modular bento grid layout for SaaS analytics')).toBe('bentoGrid');
     expect(classifyDesignMovement('Ethereal aurora northern lights background for wellness app')).toBe('aurora');
     expect(classifyDesignMovement('Bold neo-brutalism streetwear poster with 4px border')).toBe('neoBrutalism');
-    expect(classifyDesignMovement('Haute couture luxury typography for gold perfume branding')).toBe('luxuryTypography');
+    expect(classifyDesignMovement('Haute couture luxury typography for gold perfume branding')).toBe(
+      'luxuryTypography'
+    );
     expect(classifyDesignMovement('Y2K cybercore liquid chrome metallic rave flyer')).toBe('y2k');
     expect(classifyDesignMovement('Synthwave neon grid sunset album art')).toBe('synthwave');
     expect(classifyDesignMovement('Bauhaus form follows function poster')).toBe('bauhaus');

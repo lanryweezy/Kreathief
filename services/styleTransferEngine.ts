@@ -24,7 +24,9 @@ export interface StyleTransferOptions {
  */
 function getRelativeLuminance(hexColor: string): number {
   const cleanHex = hexColor.replace('#', '').slice(0, 6);
-  if (cleanHex.length < 6) {return 0.5;}
+  if (cleanHex.length < 6) {
+    return 0.5;
+  }
 
   const r = parseInt(cleanHex.substring(0, 2), 16) / 255;
   const g = parseInt(cleanHex.substring(2, 4), 16) / 255;
@@ -51,11 +53,7 @@ export function getContrastRatio(foregroundHex: string, backgroundHex: string): 
 /**
  * Auto-corrects text color to achieve WCAG AAA contrast (>= 7:1) or AA (>= 4.5:1) against background.
  */
-export function ensureAccessibleContrast(
-  textColor: string,
-  backgroundColor: string,
-  minRatio: number = 4.5
-): string {
+export function ensureAccessibleContrast(textColor: string, backgroundColor: string, minRatio: number = 4.5): string {
   const currentRatio = getContrastRatio(textColor, backgroundColor);
   if (currentRatio >= minRatio) {
     return textColor;
@@ -65,11 +63,15 @@ export function ensureAccessibleContrast(
   // If dark background (lum < 0.5), shift toward pure white; if light background, shift toward dark
   if (bgLum < 0.5) {
     const whiteRatio = getContrastRatio('#ffffff', backgroundColor);
-    if (whiteRatio >= minRatio) {return '#ffffff';}
+    if (whiteRatio >= minRatio) {
+      return '#ffffff';
+    }
     return '#f8fafc';
   } else {
     const darkRatio = getContrastRatio('#090a15', backgroundColor);
-    if (darkRatio >= minRatio) {return '#090a15';}
+    if (darkRatio >= minRatio) {
+      return '#090a15';
+    }
     return '#111827';
   }
 }
@@ -77,11 +79,7 @@ export function ensureAccessibleContrast(
 /**
  * Transforms an existing Artboard into a selected Graphic Design Style.
  */
-export function applyStyleTransfer(
-  artboard: Artboard,
-  styleId: string,
-  options: StyleTransferOptions = {}
-): Artboard {
+export function applyStyleTransfer(artboard: Artboard, styleId: string, options: StyleTransferOptions = {}): Artboard {
   const style = DESIGN_STYLE_DATABASE[styleId] || DESIGN_STYLE_DATABASE.bentoGrid;
   const palette = style.palette;
   const typo = style.typography;
@@ -113,9 +111,7 @@ export function applyStyleTransfer(
           txt.fontFamily = typo.headlineFont;
           txt.fontWeight = (typo.headlineWeight || 'bold') as any;
           txt.letterSpacing = typo.letterSpacing;
-          txt.color = enforceContrast
-            ? ensureAccessibleContrast(palette.text, palette.background, 7.0)
-            : palette.text;
+          txt.color = enforceContrast ? ensureAccessibleContrast(palette.text, palette.background, 7.0) : palette.text;
           if (typo.textTransform === 'uppercase' && !options.preserveTextCase) {
             txt.text = txt.text.toUpperCase();
           }
@@ -153,9 +149,7 @@ export function applyStyleTransfer(
         case 'hero_badge':
           txt.fontFamily = typo.accentFont || typo.headlineFont;
           txt.fontWeight = 'bold';
-          txt.color = enforceContrast
-            ? ensureAccessibleContrast(palette.accent, palette.surface, 4.5)
-            : palette.accent;
+          txt.color = enforceContrast ? ensureAccessibleContrast(palette.accent, palette.surface, 4.5) : palette.accent;
           if (!options.preserveTextCase) {
             txt.text = txt.text.toUpperCase();
           }
@@ -178,9 +172,7 @@ export function applyStyleTransfer(
 
         default:
           txt.fontFamily = typo.bodyFont;
-          txt.color = enforceContrast
-            ? ensureAccessibleContrast(palette.text, palette.background, 4.5)
-            : palette.text;
+          txt.color = enforceContrast ? ensureAccessibleContrast(palette.text, palette.background, 4.5) : palette.text;
           break;
       }
     }
@@ -255,10 +247,7 @@ export function applyStyleTransfer(
 /**
  * Generates harmonic color permutations within the same design movement.
  */
-export function shuffleStyleVariations(
-  artboard: Artboard,
-  styleId: string
-): Artboard {
+export function shuffleStyleVariations(artboard: Artboard, styleId: string): Artboard {
   const style = DESIGN_STYLE_DATABASE[styleId] || DESIGN_STYLE_DATABASE.bentoGrid;
   const p = style.palette;
 
@@ -305,4 +294,3 @@ export function shuffleStyleVariations(
 }
 
 export const applyAestheticMovement = applyStyleTransfer;
-

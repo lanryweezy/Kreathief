@@ -106,7 +106,9 @@ export class TemplatesPage {
 
   async verifyCategoryFilter(category: string) {
     await this.openTemplatesPanel();
-    const categoryTitle = this.page.locator('[data-testid="template-panel-category-title"], [data-testid="panel-header-title"], h3').first();
+    const categoryTitle = this.page
+      .locator('[data-testid="template-panel-category-title"], [data-testid="panel-header-title"], h3')
+      .first();
     await expect(categoryTitle).toContainText(category, { ignoreCase: true });
   }
 }

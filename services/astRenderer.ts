@@ -14,7 +14,7 @@ export class ASTRenderer {
   public render(graph: KreathiefSceneGraph) {
     // Sort layers by zIndex
     const layers = [...graph.sceneGraph.layers].sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
-    
+
     for (const layer of layers) {
       this.renderNode(layer);
     }
@@ -66,24 +66,26 @@ export class ASTRenderer {
         if (node.layoutEngine && node.children) {
           this.renderFlexGroup(node.children, x, y, w, h, node.layoutEngine);
         } else if (node.children) {
-          node.children.forEach(child => this.renderNode(child, x, y));
+          node.children.forEach((child) => this.renderNode(child, x, y));
         }
         break;
     }
 
     // Group containers can also have non-flex children
     if (node.type === 'container' && node.children) {
-      node.children.forEach(child => this.renderNode(child, x, y));
+      node.children.forEach((child) => this.renderNode(child, x, y));
     }
 
     this.ctx.restore();
   }
 
   private renderShape(x: number, y: number, w: number, h: number, style?: ASTStyle) {
-    if (!style?.fill) {return;}
+    if (!style?.fill) {
+      return;
+    }
 
     this.ctx.beginPath();
-    
+
     // Simple rounded rect
     let radius = 0;
     if (Array.isArray(style.cornerRadius) && style.cornerRadius.length > 0) {
@@ -101,9 +103,9 @@ export class ASTRenderer {
       const cx = x + (style.fill.cx || 0.5) * w;
       const cy = y + (style.fill.cy || 0.5) * h;
       const r = (style.fill.r || 0.5) * Math.max(w, h);
-      
+
       const grad = this.ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      style.fill.stops.forEach(stop => {
+      style.fill.stops.forEach((stop) => {
         grad.addColorStop(stop.offset, stop.color);
       });
       this.ctx.fillStyle = grad;
@@ -120,12 +122,14 @@ export class ASTRenderer {
   }
 
   private renderText(text: string, x: number, y: number, style?: ASTStyle) {
-    if (!style) {return;}
+    if (!style) {
+      return;
+    }
 
     this.ctx.font = `${style.fontWeight || 400} ${style.fontSize || 24}px "${style.fontFamily || 'sans-serif'}"`;
     this.ctx.textBaseline = 'top';
     this.ctx.textAlign = 'center'; // Simplify alignment for the AST layout
-    
+
     // Adjust x to be center since we use center align
     const cx = x;
     const cy = y;
@@ -159,7 +163,7 @@ export class ASTRenderer {
     this.ctx.strokeStyle = '#590DF2';
     this.ctx.lineWidth = 4;
     this.ctx.strokeRect(x, y, w, h);
-    
+
     this.ctx.fillStyle = '#ffffff';
     this.ctx.font = 'bold 24px sans-serif';
     this.ctx.textAlign = 'center';
@@ -170,22 +174,22 @@ export class ASTRenderer {
   private renderFlexGroup(children: ASTLayerNode[], x: number, y: number, w: number, h: number, layoutEngine: any) {
     // A simplified flexbox layout simulator
     const gap = layoutEngine.gap || 0;
-    
+
     let currentY = y;
-    
+
     for (const child of children) {
       // Create a simulated transform for the child based on flex positioning
       // We assume center alignment for this simple AST rendering
-      const childX = x + (w / 2);
-      
+      const childX = x + w / 2;
+
       // We pass the absolute calculated positions back into renderNode
       // But text nodes usually use the X as center
       child.transform = {
-        bounds: { x: 0, y: 0, width: 0, height: 0 }
+        bounds: { x: 0, y: 0, width: 0, height: 0 },
       };
-      
+
       this.renderNode(child, childX, currentY);
-      
+
       // Advance layout (assuming fixed height jumps for the demo)
       currentY += gap + (child.style?.fontSize ? child.style.fontSize : 40);
     }

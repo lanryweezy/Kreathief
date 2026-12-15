@@ -12,7 +12,7 @@ describe('Prompt Archetype Strategy Registry', () => {
       label: 'Fantasy Art',
       icon: 'Sword',
       guidance: 'Emphasize high fantasy: magical glowing runes, mythical creatures, dramatic lighting.',
-      localSuffix: ', epic fantasy illustration, magical elements, highly detailed'
+      localSuffix: ', epic fantasy illustration, magical elements, highly detailed',
     };
 
     registerPromptArchetypeStrategy(mockStrategy);

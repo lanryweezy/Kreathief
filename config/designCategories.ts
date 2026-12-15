@@ -66,12 +66,14 @@ export interface DesignCategory {
 export const TREND_DESCRIPTIONS: Record<TrendName, { name: string; summary: string; keywords: string[] }> = {
   'elemental-folk': {
     name: 'Elemental Folk',
-    summary: 'Folk art motifs, ornamental borders, hand-drawn flora/fauna, jewel tones + earthy neutrals, rustic artisanal typography.',
+    summary:
+      'Folk art motifs, ornamental borders, hand-drawn flora/fauna, jewel tones + earthy neutrals, rustic artisanal typography.',
     keywords: ['folk', 'heritage', 'hand-drawn', 'ornamental', 'botanical', 'artisanal', 'jewel-tones', 'earthy'],
   },
   'hyper-individualism': {
     name: 'Hyper-Individualism',
-    summary: 'Surreal, trippy, twisted geometry, soft psychedelic palettes, bold custom type as artwork. Anti-AI sameness.',
+    summary:
+      'Surreal, trippy, twisted geometry, soft psychedelic palettes, bold custom type as artwork. Anti-AI sameness.',
     keywords: ['surreal', 'trippy', 'psychedelic', 'bold', 'custom-type', 'abstract', 'distorted', 'individual'],
   },
   'tactile-craft': {
@@ -130,7 +132,8 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     secondaryTrend: 'frutiger-aero',
     palette: {
       name: 'Beyond-Blue Trust',
-      description: 'Move beyond generic corporate blue. Purple (Nubank), coral (Monzo), black (Mercury), gradients (Revolut).',
+      description:
+        'Move beyond generic corporate blue. Purple (Nubank), coral (Monzo), black (Mercury), gradients (Revolut).',
       primary: ['#6C5CE7', '#00D2D3', '#0A0A0A', '#FF6B6B'],
       accent: ['#FFD700', '#00FF88'],
       background: '#0A0A0A',
@@ -143,14 +146,28 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       style: 'Clean, modern, tech-forward. Monospace for data credibility.',
     },
     composition: [
-      { name: 'Data Hierarchy', description: 'Clear visual hierarchy for financial data. One primary metric per screen.' },
+      {
+        name: 'Data Hierarchy',
+        description: 'Clear visual hierarchy for financial data. One primary metric per screen.',
+      },
       { name: 'Trust Signals', description: 'Compliance badges, security indicators, transparent fee visualization.' },
       { name: 'Thumb-Zone Navigation', description: 'Bottom-sheet nav, gesture controls, mobile-first.' },
     ],
-    photographyDirection: 'Abstract over literal. Avoid coin/flying-money clichés. Use data-inspired visuals, abstract shapes.',
+    photographyDirection:
+      'Abstract over literal. Avoid coin/flying-money clichés. Use data-inspired visuals, abstract shapes.',
     dosAndDonts: {
-      dos: ['Dark mode as default', 'Progressive disclosure', 'Data storytelling over static charts', 'AI personalization in UI'],
-      donts: ['Generic corporate blue', 'Coin/flying money imagery', 'Dense spreadsheet dumps', 'Hidden fees in design'],
+      dos: [
+        'Dark mode as default',
+        'Progressive disclosure',
+        'Data storytelling over static charts',
+        'AI personalization in UI',
+      ],
+      donts: [
+        'Generic corporate blue',
+        'Coin/flying money imagery',
+        'Dense spreadsheet dumps',
+        'Hidden fees in design',
+      ],
     },
     canvasRecommendations: ['Dashboard layouts', 'Mobile app screens', 'Social media ads', 'Presentation slides'],
   },
@@ -179,14 +196,23 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       style: 'Typography IS the design. Multiple fonts creating visual energy. Oversized display type.',
     },
     composition: [
-      { name: 'Type Collage', description: 'Multiple fonts, sizes, and styles in one composition for instant visual energy.' },
+      {
+        name: 'Type Collage',
+        description: 'Multiple fonts, sizes, and styles in one composition for instant visual energy.',
+      },
       { name: 'Asymmetric Editorial', description: 'Off-grid typography, intentional tension, dynamic layouts.' },
       { name: 'Mixed-Media Layering', description: 'Photography + illustration + texture + typography coexisting.' },
     ],
-    photographyDirection: 'Candid, unstaged, film-grain. Behind-the-scenes. Flash photography. "Caught mid-moment" authenticity.',
+    photographyDirection:
+      'Candid, unstaged, film-grain. Behind-the-scenes. Flash photography. "Caught mid-moment" authenticity.',
     dosAndDonts: {
       dos: ['Bold custom typography', 'Hand-drawn elements', 'Grainy film textures', 'Community-driven brand systems'],
-      donts: ['Generic geometric sans-serif only', 'Over-polished AI imagery', 'Static non-animated brands', 'Corporate-safe layouts'],
+      donts: [
+        'Generic geometric sans-serif only',
+        'Over-polished AI imagery',
+        'Static non-animated brands',
+        'Corporate-safe layouts',
+      ],
     },
     canvasRecommendations: ['Instagram posts', 'Lookbook pages', 'Campaign posters', 'Social media stories'],
   },
@@ -202,7 +228,8 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     secondaryTrend: 'tactile-craft',
     palette: {
       name: 'Muted Psychedelic',
-      description: 'Softer psychedelic tones replacing harsh neons. Charli XCX "brat" effect — bold minimalism with personality.',
+      description:
+        'Softer psychedelic tones replacing harsh neons. Charli XCX "brat" effect — bold minimalism with personality.',
       primary: ['#8B5CF6', '#EC4899', '#F59E0B', '#10B981'],
       accent: ['#000000', '#FFFFFF'],
       background: '#0D0D0D',
@@ -215,16 +242,35 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       style: 'Typography as primary visual element. 68% of breakout covers use bold minimalism.',
     },
     composition: [
-      { name: 'Bold Minimalism', description: 'Clean, uncluttered with striking typographic elements. 1-3 colors max.' },
+      {
+        name: 'Bold Minimalism',
+        description: 'Clean, uncluttered with striking typographic elements. 1-3 colors max.',
+      },
       { name: 'Single Focal Point', description: 'One dominant element. Must work at 300x300px thumbnail.' },
       { name: 'Concept-Driven', description: 'Narrative album art that tells a story, not just looks cool.' },
     ],
-    photographyDirection: 'Film-grain, sepia, muted tones. Distorted/glitched portraits. Mixed-media collage. AI-enhanced surrealism as collaborative tool.',
+    photographyDirection:
+      'Film-grain, sepia, muted tones. Distorted/glitched portraits. Mixed-media collage. AI-enhanced surrealism as collaborative tool.',
     dosAndDonts: {
-      dos: ['Design for streaming thumbnails (300x300px)', 'Animate for Spotify Canvas', 'Use mixed-media collage', 'Text fidelity — exact lyrics'],
-      donts: ['Generic AI-generated imagery', 'Over-polished sterile perfection', 'Designs that fail at thumbnail size', 'Static-only artwork'],
+      dos: [
+        'Design for streaming thumbnails (300x300px)',
+        'Animate for Spotify Canvas',
+        'Use mixed-media collage',
+        'Text fidelity — exact lyrics',
+      ],
+      donts: [
+        'Generic AI-generated imagery',
+        'Over-polished sterile perfection',
+        'Designs that fail at thumbnail size',
+        'Static-only artwork',
+      ],
     },
-    canvasRecommendations: ['Square album art (3000x3000)', 'Spotify Canvas (8s loop)', 'Social media promos', 'Vinyl sleeve'],
+    canvasRecommendations: [
+      'Square album art (3000x3000)',
+      'Spotify Canvas (8s loop)',
+      'Social media promos',
+      'Vinyl sleeve',
+    ],
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -252,13 +298,27 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     },
     composition: [
       { name: 'Dual-Scale Design', description: 'Must stop scroll at thumbnail AND reward physical inspection.' },
-      { name: 'Genre Signaling', description: 'Readers decide in 1-2 seconds. Visual language must match genre expectations.' },
+      {
+        name: 'Genre Signaling',
+        description: 'Readers decide in 1-2 seconds. Visual language must match genre expectations.',
+      },
       { name: 'Serialized Identity', description: 'Consistent design language across imprint titles.' },
     ],
-    photographyDirection: 'Hand-painted artwork with modern typography overlay. One-color covers with distorted objects. Painterly/digital painting.',
+    photographyDirection:
+      'Hand-painted artwork with modern typography overlay. One-color covers with distorted objects. Painterly/digital painting.',
     dosAndDonts: {
-      dos: ['Typography as 70-80% of cover', 'Design for thumbnail first', 'Genre-appropriate signaling', 'Hand-painted/illustrated artwork'],
-      donts: ['Small delicate typography', 'Low-contrast type on backgrounds', 'Generic stock photography', 'Designing for only one size'],
+      dos: [
+        'Typography as 70-80% of cover',
+        'Design for thumbnail first',
+        'Genre-appropriate signaling',
+        'Hand-painted/illustrated artwork',
+      ],
+      donts: [
+        'Small delicate typography',
+        'Low-contrast type on backgrounds',
+        'Generic stock photography',
+        'Designing for only one size',
+      ],
     },
     canvasRecommendations: ['Standard book cover', 'Ebook thumbnail', 'Social media promo', 'Audiobook cover'],
   },
@@ -291,12 +351,18 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       { name: 'Single CTA', description: 'One clear action per design. Reduce visual clutter.' },
       { name: 'Mobile-First', description: 'Design for phone screens. 64% of opens on mobile.' },
     ],
-    photographyDirection: 'UGC-style outperforms polished (2.64% vs 1.78% CTR). Native-style creative. Candid, unstaged.',
+    photographyDirection:
+      'UGC-style outperforms polished (2.64% vs 1.78% CTR). Native-style creative. Candid, unstaged.',
     dosAndDonts: {
       dos: ['UGC-style creative', 'Motion in frame 1', 'Sound-on design', '8-10 carousel slides'],
       donts: ['Over-polished brand ads', 'Static-only content', 'Multiple competing CTAs', 'Text-heavy designs'],
     },
-    canvasRecommendations: ['Instagram post (1080x1080)', 'Instagram story (1080x1920)', 'Facebook ad (1200x628)', 'Carousel (1080x1080)'],
+    canvasRecommendations: [
+      'Instagram post (1080x1080)',
+      'Instagram story (1080x1920)',
+      'Facebook ad (1200x628)',
+      'Carousel (1080x1080)',
+    ],
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -325,9 +391,13 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     composition: [
       { name: 'Single Focal Point', description: '69% of breakout thumbnails use a face. 921K more views on average.' },
       { name: 'Curiosity Gap', description: 'Create implicit question that can only be answered by watching.' },
-      { name: 'Safe Zones', description: 'Avoid lower-right (timestamp) and bottom (progress bar). Design at 1280x760.' },
+      {
+        name: 'Safe Zones',
+        description: 'Avoid lower-right (timestamp) and bottom (progress bar). Design at 1280x760.',
+      },
     ],
-    photographyDirection: 'Dedicated thumbnail photos (not video frames). Exaggerated expressions. Background simplification (darken/blur/desaturate).',
+    photographyDirection:
+      'Dedicated thumbnail photos (not video frames). Exaggerated expressions. Background simplification (darken/blur/desaturate).',
     dosAndDonts: {
       dos: ['Faces with emotion', '0-3 words', 'High contrast', 'Design for mobile (1 inch wide)'],
       donts: ['Overcrowded (4+ elements)', 'Neutral expressions', '7+ words', 'Misleading clickbait'],
@@ -363,7 +433,8 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       { name: 'One Insight Per Visual', description: 'Charts are messages, not just metrics.' },
       { name: 'Scrollytelling', description: 'Guided, annotated scroll experiences for complex data.' },
     ],
-    photographyDirection: 'Quirky hand-drawn illustrations. Pixel art revival. Mixed-media layering. Tactile craft textures.',
+    photographyDirection:
+      'Quirky hand-drawn illustrations. Pixel art revival. Mixed-media layering. Tactile craft textures.',
     dosAndDonts: {
       dos: ['One insight per chart', 'Data storytelling', 'Accessible color coding', 'Animated transitions'],
       donts: ['3D pie charts', 'Static chart dumps', 'Rainbow color scales', 'Screenshot Excel charts'],
@@ -395,14 +466,28 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       style: 'Bold custom display for personality. Serif fonts making comeback for food brands.',
     },
     composition: [
-      { name: 'Candid Photography', description: 'Grainy film, harsh flash, messy tables, half-eaten food. THE food photography direction of 2026.' },
+      {
+        name: 'Candid Photography',
+        description: 'Grainy film, harsh flash, messy tables, half-eaten food. THE food photography direction of 2026.',
+      },
       { name: 'Ornamental Borders', description: 'Folk-inspired decorative frames for menus and packaging.' },
-      { name: 'Generous Whitespace', description: 'Let food breathe. Don\'t overcrowd the composition.' },
+      { name: 'Generous Whitespace', description: "Let food breathe. Don't overcrowd the composition." },
     ],
-    photographyDirection: 'Candid Camera Roll is THE direction — grainy film textures, harsh flash, messy tables, half-eaten food, light leaks, "accidental" compositions.',
+    photographyDirection:
+      'Candid Camera Roll is THE direction — grainy film textures, harsh flash, messy tables, half-eaten food, light leaks, "accidental" compositions.',
     dosAndDonts: {
-      dos: ['Candid unstaged food photography', 'Hand-drawn menu elements', 'Folk-inspired packaging', 'Warm earthy palettes'],
-      donts: ['Perfectly styled studio shots', 'Over-saturated HDR food photos', 'Stock food photography', 'Sterile white backgrounds'],
+      dos: [
+        'Candid unstaged food photography',
+        'Hand-drawn menu elements',
+        'Folk-inspired packaging',
+        'Warm earthy palettes',
+      ],
+      donts: [
+        'Perfectly styled studio shots',
+        'Over-saturated HDR food photos',
+        'Stock food photography',
+        'Sterile white backgrounds',
+      ],
     },
     canvasRecommendations: ['Menu design', 'Instagram post', 'Food packaging', 'Restaurant branding'],
   },
@@ -435,7 +520,8 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       { name: 'Minimal Layout', description: 'Focus on properties. Clean, uncluttered, hero-image-driven.' },
       { name: 'Video-First', description: '403% more inquiries for listings with video.' },
     ],
-    photographyDirection: 'Candid, unstaged, film-grain. Drone/aerial as standard (68% faster sales). Moody atmospheric lighting.',
+    photographyDirection:
+      'Candid, unstaged, film-grain. Drone/aerial as standard (68% faster sales). Moody atmospheric lighting.',
     dosAndDonts: {
       dos: ['Video-first listings', 'Drone/aerial photography', 'Agent-as-brand positioning', 'Mobile-first design'],
       donts: ['Over-staged HDR shots', 'Stock photography', 'Generic "top agent" positioning', 'Desktop-only layouts'],
@@ -467,16 +553,35 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       style: 'Approachable, friendly. Minimum 16px body. Variable fonts for accessibility.',
     },
     composition: [
-      { name: 'Accessibility First', description: 'WCAG 2.2 AA minimum. 48x48dp touch targets. 7:1 contrast for critical data.' },
-      { name: 'Progressive Disclosure', description: 'Overview first, details on demand. Don\'t overwhelm patients.' },
+      {
+        name: 'Accessibility First',
+        description: 'WCAG 2.2 AA minimum. 48x48dp touch targets. 7:1 contrast for critical data.',
+      },
+      { name: 'Progressive Disclosure', description: "Overview first, details on demand. Don't overwhelm patients." },
       { name: 'Reassuring Feedback', description: 'Micro-interactions that confirm actions and reduce anxiety.' },
     ],
-    photographyDirection: 'Candid, authentic moments. Real patients/staff (with consent). Natural light, warm environments.',
+    photographyDirection:
+      'Candid, authentic moments. Real patients/staff (with consent). Natural light, warm environments.',
     dosAndDonts: {
-      dos: ['Warm human-centered branding', 'Accessibility from day one', 'Plain language (6th-8th grade)', 'Dark mode option'],
-      donts: ['Cold institutional aesthetics', 'Generic doctor stock photos', 'Neon-Noir (too anxiety-inducing)', 'Autoplaying animations'],
+      dos: [
+        'Warm human-centered branding',
+        'Accessibility from day one',
+        'Plain language (6th-8th grade)',
+        'Dark mode option',
+      ],
+      donts: [
+        'Cold institutional aesthetics',
+        'Generic doctor stock photos',
+        'Neon-Noir (too anxiety-inducing)',
+        'Autoplaying animations',
+      ],
     },
-    canvasRecommendations: ['Health app dashboard', 'Medical infographic', 'Pharma packaging', 'Wellness brand identity'],
+    canvasRecommendations: [
+      'Health app dashboard',
+      'Medical infographic',
+      'Pharma packaging',
+      'Wellness brand identity',
+    ],
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -504,15 +609,33 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     },
     composition: [
       { name: 'Character-Driven', description: 'Mascots and animated characters guiding users through flows.' },
-      { name: 'Gamified Progress', description: 'Progress visualization that feels playful (growing plants, filling jars).' },
+      {
+        name: 'Gamified Progress',
+        description: 'Progress visualization that feels playful (growing plants, filling jars).',
+      },
       { name: 'Card-Based UI', description: 'Generous padding, rounded corners (12-16px), subtle shadows.' },
     ],
     photographyDirection: 'Candid student life. Real environments, not stock. Hand-drawn accents on photos.',
     dosAndDonts: {
-      dos: ['Warm cream backgrounds with texture', 'Character-driven navigation', 'Bento box dashboards', 'Accessible design'],
-      donts: ['Cold clinical palettes', 'Sterile white backgrounds', 'Dense text-heavy layouts', 'Generic stock photos'],
+      dos: [
+        'Warm cream backgrounds with texture',
+        'Character-driven navigation',
+        'Bento box dashboards',
+        'Accessible design',
+      ],
+      donts: [
+        'Cold clinical palettes',
+        'Sterile white backgrounds',
+        'Dense text-heavy layouts',
+        'Generic stock photos',
+      ],
     },
-    canvasRecommendations: ['Course thumbnail', 'Learning platform UI', 'Educational infographic', 'University branding'],
+    canvasRecommendations: [
+      'Course thumbnail',
+      'Learning platform UI',
+      'Educational infographic',
+      'University branding',
+    ],
   },
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -539,14 +662,26 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       style: 'Serif revival for luxury. Bold condensed for advertising. Gender-neutral palettes moving beyond pink.',
     },
     composition: [
-      { name: 'Minimalist Maximalism', description: 'Clean foundation + one bold element (intricate pattern, saturated accent).' },
-      { name: 'Ingredient-Forward', description: 'Apothecary aesthetic — botanical illustrations, science-backed visual language.' },
+      {
+        name: 'Minimalist Maximalism',
+        description: 'Clean foundation + one bold element (intricate pattern, saturated accent).',
+      },
+      {
+        name: 'Ingredient-Forward',
+        description: 'Apothecary aesthetic — botanical illustrations, science-backed visual language.',
+      },
       { name: 'AR Integration', description: 'QR codes unlocking try-on experiences, sourcing stories.' },
     ],
-    photographyDirection: 'Real skin texture (pores, freckles). Diverse skin tones. Close-up texture shots. Natural lighting.',
+    photographyDirection:
+      'Real skin texture (pores, freckles). Diverse skin tones. Close-up texture shots. Natural lighting.',
     dosAndDonts: {
       dos: ['Metallic/chrome finishes', 'Diverse representation', 'Real skin texture', 'Matte tactile finishes'],
-      donts: ['Millennial pink everything', 'Over-retouched imagery', 'Generic luxury scripts', 'Single beauty standard'],
+      donts: [
+        'Millennial pink everything',
+        'Over-retouched imagery',
+        'Generic luxury scripts',
+        'Single beauty standard',
+      ],
     },
     canvasRecommendations: ['Product packaging', 'Social media ad', 'Brand identity', 'Campaign poster'],
   },
@@ -579,10 +714,16 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       { name: 'Local > Global', description: 'Destination-specific visual language beats universal templates.' },
       { name: 'Sustainability Forward', description: 'Eco-credentials integrated into visual identity.' },
     ],
-    photographyDirection: 'Authentic candid moments. Local culture immersion. Moody atmospheric lighting. First-person POV.',
+    photographyDirection:
+      'Authentic candid moments. Local culture immersion. Moody atmospheric lighting. First-person POV.',
     dosAndDonts: {
       dos: ['Destination-specific palettes', 'Sustainability storytelling', '3D virtual tours', 'Personalized visuals'],
-      donts: ['Generic stock travel photos', 'Over-processed HDR', 'Neon/electric color schemes', 'One-size-fits-all branding'],
+      donts: [
+        'Generic stock travel photos',
+        'Over-processed HDR',
+        'Neon/electric color schemes',
+        'One-size-fits-all branding',
+      ],
     },
     canvasRecommendations: ['Social media post', 'Brochure page', 'Hotel branding', 'Tourism campaign'],
   },
@@ -647,13 +788,22 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       style: 'All-caps for impact. Type with integrated texture/material effects (chrome, neon, emboss).',
     },
     composition: [
-      { name: 'Cinematic Depth', description: 'Layered compositions: foreground particles + midground character + atmospheric background.' },
+      {
+        name: 'Cinematic Depth',
+        description: 'Layered compositions: foreground particles + midground character + atmospheric background.',
+      },
       { name: 'Motion-First', description: 'Static design is insufficient. Every asset needs animated version.' },
       { name: '3D-Integrated', description: 'Blender Cycles renders integrated into 2D layouts.' },
     ],
-    photographyDirection: 'Dramatic rim lighting on players. Particle effects. 3D character renders. Dark backgrounds with high-contrast focal elements.',
+    photographyDirection:
+      'Dramatic rim lighting on players. Particle effects. 3D character renders. Dark backgrounds with high-contrast focal elements.',
     dosAndDonts: {
-      dos: ['Motion design as standard deliverable', 'Comprehensive brand systems', '3D-integrated designs', 'Social media-first formats'],
+      dos: [
+        'Motion design as standard deliverable',
+        'Comprehensive brand systems',
+        '3D-integrated designs',
+        'Social media-first formats',
+      ],
       donts: ['Flat minimal logos', 'Static-only assets', 'Pastel gaming palettes', 'Script/calligraphic fonts'],
     },
     canvasRecommendations: ['Tournament poster', 'Stream overlay', 'Team branding', 'Social media campaign'],
@@ -684,13 +834,22 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     },
     composition: [
       { name: 'Cinematic CGI', description: 'Full CGI photorealism for car reveals. Dramatic environmental lighting.' },
-      { name: 'Dynamic Personalization', description: 'Data-driven, user-specific visuals. 40% higher revenue (McKinsey).' },
+      {
+        name: 'Dynamic Personalization',
+        description: 'Data-driven, user-specific visuals. 40% higher revenue (McKinsey).',
+      },
       { name: 'Minimalist Maximalism', description: 'Clean foundation + one bold element.' },
     ],
-    photographyDirection: 'Dramatic environmental lighting. Moody cinematic car-in-landscape. Detail close-ups. Drone/aerial.',
+    photographyDirection:
+      'Dramatic environmental lighting. Moody cinematic car-in-landscape. Detail close-ups. Drone/aerial.',
     dosAndDonts: {
       dos: ['Dynamic brand systems', 'EV-specific palettes', 'Sustainability-forward design', 'AR/VR showrooms'],
-      donts: ['Generic "car on road" shots', 'Cold sterile all-gray palettes', 'Static identity systems', 'Neon-overload "future" aesthetics'],
+      donts: [
+        'Generic "car on road" shots',
+        'Cold sterile all-gray palettes',
+        'Static identity systems',
+        'Neon-overload "future" aesthetics',
+      ],
     },
     canvasRecommendations: ['Car reveal poster', 'Social media ad', 'Dealership material', 'Auto show display'],
   },
@@ -723,10 +882,21 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       { name: 'Generative Identity', description: 'SVG-native logos that work as on-chain NFTs.' },
       { name: 'Glassmorphism', description: 'Frosted glass panels over dark backgrounds for DeFi dashboards.' },
     ],
-    photographyDirection: 'Hand-drawn elements for trust. Folk-inspired PFPs with deep lore. Animated/interactive NFTs.',
+    photographyDirection:
+      'Hand-drawn elements for trust. Folk-inspired PFPs with deep lore. Animated/interactive NFTs.',
     dosAndDonts: {
-      dos: ['Dark mode as default', 'Motion/animation in brand DNA', 'Monospace for data credibility', 'Community-contributed art'],
-      donts: ['Generic crypto blue', 'Overused blue-purple gradients', 'Identical "futuristic" gradient blobs', 'Static logos'],
+      dos: [
+        'Dark mode as default',
+        'Motion/animation in brand DNA',
+        'Monospace for data credibility',
+        'Community-contributed art',
+      ],
+      donts: [
+        'Generic crypto blue',
+        'Overused blue-purple gradients',
+        'Identical "futuristic" gradient blobs',
+        'Static logos',
+      ],
     },
     canvasRecommendations: ['Token landing page', 'NFT collection art', 'DeFi dashboard', 'Social media campaign'],
   },
@@ -756,13 +926,27 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     },
     composition: [
       { name: 'Community-Centered', description: 'Build brand from ground up with beneficiary/staff participation.' },
-      { name: 'Data + Story', description: 'Separate visual systems for data (Micro-Industrial) and storytelling (Candid).' },
+      {
+        name: 'Data + Story',
+        description: 'Separate visual systems for data (Micro-Industrial) and storytelling (Candid).',
+      },
       { name: 'Brand as Organizing Tool', description: 'Taglines as rallying cries. Logos on protest signs.' },
     ],
-    photographyDirection: 'Candid, unstaged field photography. Grain and imperfection = trust. Real beneficiary stories.',
+    photographyDirection:
+      'Candid, unstaged field photography. Grain and imperfection = trust. Real beneficiary stories.',
     dosAndDonts: {
-      dos: ['Community-centered design process', 'Historically-rooted typefaces', 'Candid field photography', 'Accessible design'],
-      donts: ['Corporate-safe templates', 'Generic stock diversity photos', 'Fear-based messaging without hope', 'Top-down rebrands'],
+      dos: [
+        'Community-centered design process',
+        'Historically-rooted typefaces',
+        'Candid field photography',
+        'Accessible design',
+      ],
+      donts: [
+        'Corporate-safe templates',
+        'Generic stock diversity photos',
+        'Fear-based messaging without hope',
+        'Top-down rebrands',
+      ],
     },
     canvasRecommendations: ['Annual report', 'Fundraising campaign', 'Social media graphics', 'Event poster'],
   },
@@ -791,14 +975,30 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
       style: 'Serif for authority + sans for readability. Oversized bold for hero moments.',
     },
     composition: [
-      { name: 'Structured Hierarchy', description: 'Clean, organized layouts mirroring legal documentation precision.' },
-      { name: 'Heritage Markers', description: '"Est. 1987," founding dates, years of experience prominently displayed.' },
+      {
+        name: 'Structured Hierarchy',
+        description: 'Clean, organized layouts mirroring legal documentation precision.',
+      },
+      {
+        name: 'Heritage Markers',
+        description: '"Est. 1987," founding dates, years of experience prominently displayed.',
+      },
       { name: 'Tactile Quality', description: 'Premium paper stocks, embossing, foil stamping on physical materials.' },
     ],
     photographyDirection: 'Candid, unstaged team photos. Natural lighting. Real office environments.',
     dosAndDonts: {
-      dos: ['Modern serif typography', 'Rich jewel tone palettes', 'Premium tactile materials', 'QR codes as design features'],
-      donts: ['Generic scales/gavels imagery', 'Default system fonts', 'Pure black-and-white only', 'Thin ultra-light weights'],
+      dos: [
+        'Modern serif typography',
+        'Rich jewel tone palettes',
+        'Premium tactile materials',
+        'QR codes as design features',
+      ],
+      donts: [
+        'Generic scales/gavels imagery',
+        'Default system fonts',
+        'Pure black-and-white only',
+        'Thin ultra-light weights',
+      ],
     },
     canvasRecommendations: ['Business card', 'Letterhead', 'Website hero', 'Presentation deck'],
   },
@@ -849,11 +1049,42 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Audio & Media',
     primaryTrend: 'hyper-individualism',
     secondaryTrend: 'neon-noir',
-    palette: { name: 'Genre-Coded', description: 'Red/orange for true crime, blue/green for business, bright for comedy.', primary: ['#E63946', '#2E5090', '#FFD700', '#0A0A0A'], accent: ['#00F0FF', '#FF1744'], background: '#0A0A0A', text: '#FFFFFF' },
-    typography: { heading: 'Bold custom display, 5 words max', body: 'N/A — minimal text on cover art', accent: 'Genre-appropriate type', style: 'Must be readable at 55x55px phone thumbnail. High contrast non-negotiable.' },
-    composition: [{ name: '55px First', description: 'Design for smallest display first. High contrast survives thumbnail compression.' }, { name: 'Genre Signaling', description: 'Use expected genre colors for instant recognition.' }],
+    palette: {
+      name: 'Genre-Coded',
+      description: 'Red/orange for true crime, blue/green for business, bright for comedy.',
+      primary: ['#E63946', '#2E5090', '#FFD700', '#0A0A0A'],
+      accent: ['#00F0FF', '#FF1744'],
+      background: '#0A0A0A',
+      text: '#FFFFFF',
+    },
+    typography: {
+      heading: 'Bold custom display, 5 words max',
+      body: 'N/A — minimal text on cover art',
+      accent: 'Genre-appropriate type',
+      style: 'Must be readable at 55x55px phone thumbnail. High contrast non-negotiable.',
+    },
+    composition: [
+      {
+        name: '55px First',
+        description: 'Design for smallest display first. High contrast survives thumbnail compression.',
+      },
+      { name: 'Genre Signaling', description: 'Use expected genre colors for instant recognition.' },
+    ],
     photographyDirection: 'Bold, expressive, artistic. Artist imagery, dramatic lighting. Genre-dependent.',
-    dosAndDonts: { dos: ['Design for 55px thumbnail', 'Genre-appropriate signaling', '3000x3000px master file', 'Dark mode awareness'], donts: ['Overly busy covers', 'Episode numbers in main art', 'Microphone imagery as default', 'Thin fonts at small sizes'] },
+    dosAndDonts: {
+      dos: [
+        'Design for 55px thumbnail',
+        'Genre-appropriate signaling',
+        '3000x3000px master file',
+        'Dark mode awareness',
+      ],
+      donts: [
+        'Overly busy covers',
+        'Episode numbers in main art',
+        'Microphone imagery as default',
+        'Thin fonts at small sizes',
+      ],
+    },
     canvasRecommendations: ['Podcast cover (3000x3000)', 'Audiogram (1080x1920)', 'Episode art', 'Social media promo'],
   },
 
@@ -863,11 +1094,34 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Events & Celebrations',
     primaryTrend: 'hyper-bloom',
     secondaryTrend: 'tactile-craft',
-    palette: { name: 'Romantic Botanical', description: 'Blush pinks, sky blues, meadow greens, buttercup yellows. Soft gradients.', primary: ['#F4C2C2', '#87CEEB', '#7CB342', '#FFD54F'], accent: ['#C5A258', '#B87333'], background: '#FAF7F4', text: '#2C2C2C' },
-    typography: { heading: 'Hand-drawn calligraphy + clean sans-serif', body: 'Elegant serif or clean sans', accent: 'Folk-inspired ornamental type', style: 'Mix of script + sans-serif. Serif fonts back in wedding contexts.' },
-    composition: [{ name: 'Botanical Maximalism', description: 'Dreamy, surreal floral compositions with soft gradients.' }, { name: 'Tactile Print', description: 'Letterpress, embossing, wax seals, textured stocks trending UP.' }],
+    palette: {
+      name: 'Romantic Botanical',
+      description: 'Blush pinks, sky blues, meadow greens, buttercup yellows. Soft gradients.',
+      primary: ['#F4C2C2', '#87CEEB', '#7CB342', '#FFD54F'],
+      accent: ['#C5A258', '#B87333'],
+      background: '#FAF7F4',
+      text: '#2C2C2C',
+    },
+    typography: {
+      heading: 'Hand-drawn calligraphy + clean sans-serif',
+      body: 'Elegant serif or clean sans',
+      accent: 'Folk-inspired ornamental type',
+      style: 'Mix of script + sans-serif. Serif fonts back in wedding contexts.',
+    },
+    composition: [
+      { name: 'Botanical Maximalism', description: 'Dreamy, surreal floral compositions with soft gradients.' },
+      { name: 'Tactile Print', description: 'Letterpress, embossing, wax seals, textured stocks trending UP.' },
+    ],
     photographyDirection: 'Dreamy, hazy, romantic. "Gen Z blur" — out of focus but emotionally rich.',
-    dosAndDonts: { dos: ['Hand-drawn elements', 'Soft romantic gradients', 'Tactile print finishes', 'Mixed typography'], donts: ['Ultra-slick digital minimalism', 'AI-perfect layouts', 'Neon-bright palettes', 'Standard rectangular formats only'] },
+    dosAndDonts: {
+      dos: ['Hand-drawn elements', 'Soft romantic gradients', 'Tactile print finishes', 'Mixed typography'],
+      donts: [
+        'Ultra-slick digital minimalism',
+        'AI-perfect layouts',
+        'Neon-bright palettes',
+        'Standard rectangular formats only',
+      ],
+    },
     canvasRecommendations: ['Wedding invitation', 'Event poster', 'Festival identity', 'Corporate event material'],
   },
 
@@ -877,11 +1131,34 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Architecture & Design',
     primaryTrend: 'tactile-craft',
     secondaryTrend: 'elemental-folk',
-    palette: { name: 'Faded Splendor', description: 'Dark walnut, plum noir, persimmon. Pantone 2026 colors.', primary: ['#351E28', '#5C4033', '#FF5C34', '#AEB8A0'], accent: ['#C5A258', '#E9F056'], background: '#F5F0EB', text: '#1A1A1A' },
-    typography: { heading: 'Refined serif with editorial weight', body: 'Warm sans-serif with humanist touches', accent: 'All-caps tracking for firm names', style: 'High-contrast modern serifs. Generous whitespace. Gallery-like confidence.' },
-    composition: [{ name: 'Material Tension', description: 'Contrasting raw vs polished, natural stone vs lacquer.' }, { name: 'Color Drenching', description: 'Immersive monochromatic environments. 149% spike in Zillow mentions.' }],
+    palette: {
+      name: 'Faded Splendor',
+      description: 'Dark walnut, plum noir, persimmon. Pantone 2026 colors.',
+      primary: ['#351E28', '#5C4033', '#FF5C34', '#AEB8A0'],
+      accent: ['#C5A258', '#E9F056'],
+      background: '#F5F0EB',
+      text: '#1A1A1A',
+    },
+    typography: {
+      heading: 'Refined serif with editorial weight',
+      body: 'Warm sans-serif with humanist touches',
+      accent: 'All-caps tracking for firm names',
+      style: 'High-contrast modern serifs. Generous whitespace. Gallery-like confidence.',
+    },
+    composition: [
+      { name: 'Material Tension', description: 'Contrasting raw vs polished, natural stone vs lacquer.' },
+      { name: 'Color Drenching', description: 'Immersive monochromatic environments. 149% spike in Zillow mentions.' },
+    ],
     photographyDirection: 'Moody atmospheric lighting. Dark sultry tones. Material close-ups. "Lived-in" staging.',
-    dosAndDonts: { dos: ['Dark wood tones (walnut, espresso)', 'Heritage narratives', 'Curved organic layouts', 'Social-media-optimized compositions'], donts: ['Bleached/white-washed wood', 'Cool grey everything', 'Rigid symmetric grids', 'PDF-only portfolios'] },
+    dosAndDonts: {
+      dos: [
+        'Dark wood tones (walnut, espresso)',
+        'Heritage narratives',
+        'Curved organic layouts',
+        'Social-media-optimized compositions',
+      ],
+      donts: ['Bleached/white-washed wood', 'Cool grey everything', 'Rigid symmetric grids', 'PDF-only portfolios'],
+    },
     canvasRecommendations: ['Portfolio page', 'Project presentation', 'Social media post', 'Brand identity'],
   },
 
@@ -891,11 +1168,34 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Film & Entertainment',
     primaryTrend: 'neon-noir',
     secondaryTrend: 'distorted-cut',
-    palette: { name: 'Cinematic Noir', description: 'Dominant red + black + neon accents. Soft psychedelic for indie.', primary: ['#0A0A0A', '#FF0000', '#00F0FF', '#FFFFFF'], accent: ['#FFD700', '#8B5CF6'], background: '#0A0A0A', text: '#FFFFFF' },
-    typography: { heading: 'Custom hand-lettered, distorted, experimental', body: 'Clean sans for supporting info', accent: 'Gothic + candy mix for Y2K', style: 'Typography as artwork. Variable fonts with animation for title sequences.' },
-    composition: [{ name: 'Single Iconic Image', description: 'Strong singular visual metaphor over busy composites.' }, { name: 'Layered Depth', description: '2D/3D fusion creating dimensional impact.' }],
+    palette: {
+      name: 'Cinematic Noir',
+      description: 'Dominant red + black + neon accents. Soft psychedelic for indie.',
+      primary: ['#0A0A0A', '#FF0000', '#00F0FF', '#FFFFFF'],
+      accent: ['#FFD700', '#8B5CF6'],
+      background: '#0A0A0A',
+      text: '#FFFFFF',
+    },
+    typography: {
+      heading: 'Custom hand-lettered, distorted, experimental',
+      body: 'Clean sans for supporting info',
+      accent: 'Gothic + candy mix for Y2K',
+      style: 'Typography as artwork. Variable fonts with animation for title sequences.',
+    },
+    composition: [
+      { name: 'Single Iconic Image', description: 'Strong singular visual metaphor over busy composites.' },
+      { name: 'Layered Depth', description: '2D/3D fusion creating dimensional impact.' },
+    ],
     photographyDirection: 'Cinematic chiaroscuro lighting. Motion blur. Single focal point with typographic hierarchy.',
-    dosAndDonts: { dos: ['Custom/distorted typography', 'Neon-Noir palette', 'Motion blur effects', 'Candid BTS content'], donts: ['Floating heads composites', 'Generic geometric sans-serifs', 'Default "cinematic" fonts (Trajan)', 'One-size-fits-all templates'] },
+    dosAndDonts: {
+      dos: ['Custom/distorted typography', 'Neon-Noir palette', 'Motion blur effects', 'Candid BTS content'],
+      donts: [
+        'Floating heads composites',
+        'Generic geometric sans-serifs',
+        'Default "cinematic" fonts (Trajan)',
+        'One-size-fits-all templates',
+      ],
+    },
     canvasRecommendations: ['Movie poster', 'Festival branding', 'Streaming thumbnail', 'Social media campaign'],
   },
 
@@ -905,11 +1205,34 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Publishing & Media',
     primaryTrend: 'tactile-craft',
     secondaryTrend: 'distorted-cut',
-    palette: { name: 'Jewel Tones + Faded Film', description: 'Rich jewel tones for features. Faded film tones for candid.', primary: ['#2D6A4F', '#4A0E0E', '#C5A258', '#F5F0E8'], accent: ['#FF1744', '#00CED1'], background: '#FAF7F4', text: '#1A1A1A' },
-    typography: { heading: 'Bold custom display, oversized', body: 'Clean readable serif or sans', accent: 'Hand-drawn scrawled captions', style: 'Typography as primary visual element. Mixed type families standard.' },
-    composition: [{ name: 'Broken Grid', description: 'Asymmetric, overlapping, deliberately disrupted layouts.' }, { name: 'Collage Layering', description: 'Mixed textures, paper-cut edges, stitched borders.' }],
+    palette: {
+      name: 'Jewel Tones + Faded Film',
+      description: 'Rich jewel tones for features. Faded film tones for candid.',
+      primary: ['#2D6A4F', '#4A0E0E', '#C5A258', '#F5F0E8'],
+      accent: ['#FF1744', '#00CED1'],
+      background: '#FAF7F4',
+      text: '#1A1A1A',
+    },
+    typography: {
+      heading: 'Bold custom display, oversized',
+      body: 'Clean readable serif or sans',
+      accent: 'Hand-drawn scrawled captions',
+      style: 'Typography as primary visual element. Mixed type families standard.',
+    },
+    composition: [
+      { name: 'Broken Grid', description: 'Asymmetric, overlapping, deliberately disrupted layouts.' },
+      { name: 'Collage Layering', description: 'Mixed textures, paper-cut edges, stitched borders.' },
+    ],
     photographyDirection: 'Grainy film, harsh flash, cropped frames. Distorted/fragmented portraiture.',
-    dosAndDonts: { dos: ['Collage-based compositions', 'Bold expressive typography', 'Candid photography', 'Layered depth'], donts: ['Rigid 12-column uniformity', 'Over-polished studio photography', 'Flat single-layer layouts', 'Corporate templates'] },
+    dosAndDonts: {
+      dos: ['Collage-based compositions', 'Bold expressive typography', 'Candid photography', 'Layered depth'],
+      donts: [
+        'Rigid 12-column uniformity',
+        'Over-polished studio photography',
+        'Flat single-layer layouts',
+        'Corporate templates',
+      ],
+    },
     canvasRecommendations: ['Magazine cover', 'Feature spread', 'Newsletter header', 'Blog graphics'],
   },
 
@@ -919,11 +1242,42 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Product & Packaging',
     primaryTrend: 'elemental-folk',
     secondaryTrend: 'tactile-craft',
-    palette: { name: 'Earthy + Jewel', description: 'Rich jewel tones + earthy neutrals. Kraft and natural material tones.', primary: ['#2D6A4F', '#8B0000', '#C5A258', '#D4A373'], accent: ['#FFD700', '#C0C0C0'], background: '#F5F0EB', text: '#2C2C2C' },
-    typography: { heading: 'Serif revival — authoritative, timeless', body: 'Clean sans for regulatory info', accent: 'Hand-engraved style for luxury', style: 'Serif fonts making major comeback. Heritage Etch for luxury. Apothecary for wellness.' },
-    composition: [{ name: 'Material Honesty', description: 'Let kraft paper be kraft paper. Don\'t cover sustainable materials with glossy finishes.' }, { name: 'Narrative Pop', description: 'Words as main design element. Editorial layouts on packaging.' }],
+    palette: {
+      name: 'Earthy + Jewel',
+      description: 'Rich jewel tones + earthy neutrals. Kraft and natural material tones.',
+      primary: ['#2D6A4F', '#8B0000', '#C5A258', '#D4A373'],
+      accent: ['#FFD700', '#C0C0C0'],
+      background: '#F5F0EB',
+      text: '#2C2C2C',
+    },
+    typography: {
+      heading: 'Serif revival — authoritative, timeless',
+      body: 'Clean sans for regulatory info',
+      accent: 'Hand-engraved style for luxury',
+      style: 'Serif fonts making major comeback. Heritage Etch for luxury. Apothecary for wellness.',
+    },
+    composition: [
+      {
+        name: 'Material Honesty',
+        description: "Let kraft paper be kraft paper. Don't cover sustainable materials with glossy finishes.",
+      },
+      { name: 'Narrative Pop', description: 'Words as main design element. Editorial layouts on packaging.' },
+    ],
     photographyDirection: 'Botanical illustrations. Hand-drawn elements. Material textures as design features.',
-    dosAndDonts: { dos: ['Sustainable materials with premium aesthetics', 'QR codes as design features', 'Artist collaborations', 'Heritage craft details'], donts: ['Generic "eco" leaf logos', 'Glossy over-laminated finishes', 'Overdesigned cluttered labels', 'Single-use plastic aesthetics'] },
+    dosAndDonts: {
+      dos: [
+        'Sustainable materials with premium aesthetics',
+        'QR codes as design features',
+        'Artist collaborations',
+        'Heritage craft details',
+      ],
+      donts: [
+        'Generic "eco" leaf logos',
+        'Glossy over-laminated finishes',
+        'Overdesigned cluttered labels',
+        'Single-use plastic aesthetics',
+      ],
+    },
     canvasRecommendations: ['Product label', 'Box packaging', 'Bottle label', 'Shopping bag'],
   },
 
@@ -933,11 +1287,33 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Branding & Identity',
     primaryTrend: 'elemental-folk',
     secondaryTrend: 'hyper-individualism',
-    palette: { name: 'Earthy Warmth + Rich Nocturnals', description: 'Oat/clay/sage for approachable. Midnight/forest/wine for premium.', primary: ['#D4A373', '#8B9D83', '#0A1128', '#2D4A3E'], accent: ['#C5A258', '#FF5C34'], background: '#F5F0EB', text: '#1A1A1A' },
-    typography: { heading: 'Bespoke/custom serifs with personality', body: 'Clean sans for body text', accent: 'Hand-drawn/artisanal for warmth', style: 'Two poles: warm rounded (approachable) vs blackletter/gothic (dramatic). Middle ground of "clean corporate sans" is weakest.' },
-    composition: [{ name: 'Morph-Marks', description: 'Animated/responsive logos. Motion-capable variant as standard.' }, { name: 'One Intentional Blip', description: 'Single off-move as signature — tilted shape, quirky gap, hand-drawn wobble.' }],
+    palette: {
+      name: 'Earthy Warmth + Rich Nocturnals',
+      description: 'Oat/clay/sage for approachable. Midnight/forest/wine for premium.',
+      primary: ['#D4A373', '#8B9D83', '#0A1128', '#2D4A3E'],
+      accent: ['#C5A258', '#FF5C34'],
+      background: '#F5F0EB',
+      text: '#1A1A1A',
+    },
+    typography: {
+      heading: 'Bespoke/custom serifs with personality',
+      body: 'Clean sans for body text',
+      accent: 'Hand-drawn/artisanal for warmth',
+      style:
+        'Two poles: warm rounded (approachable) vs blackletter/gothic (dramatic). Middle ground of "clean corporate sans" is weakest.',
+    },
+    composition: [
+      { name: 'Morph-Marks', description: 'Animated/responsive logos. Motion-capable variant as standard.' },
+      {
+        name: 'One Intentional Blip',
+        description: 'Single off-move as signature — tilted shape, quirky gap, hand-drawn wobble.',
+      },
+    ],
     photographyDirection: 'N/A for logos. For brand collateral: candid, authentic, imperfect.',
-    dosAndDonts: { dos: ['Human imperfection', 'Warmth and tactility', 'Motion-capable logos', 'Multi-script versions'], donts: ['Hyper-polished samey logos', 'Cold corporate minimalism', 'Loud rainbow gradients', 'Static-only logos'] },
+    dosAndDonts: {
+      dos: ['Human imperfection', 'Warmth and tactility', 'Motion-capable logos', 'Multi-script versions'],
+      donts: ['Hyper-polished samey logos', 'Cold corporate minimalism', 'Loud rainbow gradients', 'Static-only logos'],
+    },
     canvasRecommendations: ['Logo design', 'Brand identity system', 'Business card', 'Brand guidelines'],
   },
 
@@ -947,11 +1323,34 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Email Marketing',
     primaryTrend: 'frutiger-aero',
     secondaryTrend: 'micro-industrial',
-    palette: { name: 'Warm + Gradient Accent', description: 'Warm neutrals with soft gradient accents. Dark mode-aware.', primary: ['#F5F5F5', '#6CB4EE', '#7DD8C3', '#1A1A1A'], accent: ['#FF6B6B', '#4ECDC4'], background: '#FFFFFF', text: '#1A1A1A' },
-    typography: { heading: 'Clean readable sans (16px+ body minimum)', body: 'System-safe web fonts', accent: 'Brand fonts in headers where supported', style: 'Live text over images. Semantic HTML structure. BLUF (Bottom Line Up Front).' },
-    composition: [{ name: 'Single-Column Mobile', description: '64% of opens on mobile. Most reliable structure.' }, { name: 'One CTA', description: 'Reduce visual clutter. One clear action per email.' }],
+    palette: {
+      name: 'Warm + Gradient Accent',
+      description: 'Warm neutrals with soft gradient accents. Dark mode-aware.',
+      primary: ['#F5F5F5', '#6CB4EE', '#7DD8C3', '#1A1A1A'],
+      accent: ['#FF6B6B', '#4ECDC4'],
+      background: '#FFFFFF',
+      text: '#1A1A1A',
+    },
+    typography: {
+      heading: 'Clean readable sans (16px+ body minimum)',
+      body: 'System-safe web fonts',
+      accent: 'Brand fonts in headers where supported',
+      style: 'Live text over images. Semantic HTML structure. BLUF (Bottom Line Up Front).',
+    },
+    composition: [
+      { name: 'Single-Column Mobile', description: '64% of opens on mobile. Most reliable structure.' },
+      { name: 'One CTA', description: 'Reduce visual clutter. One clear action per email.' },
+    ],
     photographyDirection: 'Minimal imagery. Live text preferred. Compact, optimized images.',
-    dosAndDonts: { dos: ['Mobile-first single-column', 'Dark mode optimization', 'BIMI logos', 'Modular content blocks'], donts: ['Full-screen hero images', 'Text baked into images', 'Hidden unsubscribe links', 'Multiple competing CTAs'] },
+    dosAndDonts: {
+      dos: ['Mobile-first single-column', 'Dark mode optimization', 'BIMI logos', 'Modular content blocks'],
+      donts: [
+        'Full-screen hero images',
+        'Text baked into images',
+        'Hidden unsubscribe links',
+        'Multiple competing CTAs',
+      ],
+    },
     canvasRecommendations: ['Email template', 'Newsletter header', 'Promotional email', 'Email signature'],
   },
 
@@ -961,11 +1360,37 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Web & Digital',
     primaryTrend: 'frutiger-aero',
     secondaryTrend: 'tactile-craft',
-    palette: { name: 'Soft Gradient + Bold Accent', description: 'Soft gradients with bold accent colors. Neon glows for heroes.', primary: ['#F7F9FC', '#6CB4EE', '#7DD8C3', '#0A0A0A'], accent: ['#FF6B6B', '#8B5CF6'], background: '#FFFFFF', text: '#1A1A1A' },
-    typography: { heading: 'Serifs everywhere — display + body', body: 'Clean readable sans (16-18px)', accent: 'Experimental display for hero sections', style: 'Type-only heroes. Serifs returning strongly. Variable fonts standard.' },
-    composition: [{ name: 'Scrollytelling', description: 'Narrative-driven scroll experiences. Large images + text via animations.' }, { name: 'Dynamic Layouts', description: 'Off-grid, overlapping, asymmetric. Breaking rigid grids.' }],
+    palette: {
+      name: 'Soft Gradient + Bold Accent',
+      description: 'Soft gradients with bold accent colors. Neon glows for heroes.',
+      primary: ['#F7F9FC', '#6CB4EE', '#7DD8C3', '#0A0A0A'],
+      accent: ['#FF6B6B', '#8B5CF6'],
+      background: '#FFFFFF',
+      text: '#1A1A1A',
+    },
+    typography: {
+      heading: 'Serifs everywhere — display + body',
+      body: 'Clean readable sans (16-18px)',
+      accent: 'Experimental display for hero sections',
+      style: 'Type-only heroes. Serifs returning strongly. Variable fonts standard.',
+    },
+    composition: [
+      {
+        name: 'Scrollytelling',
+        description: 'Narrative-driven scroll experiences. Large images + text via animations.',
+      },
+      { name: 'Dynamic Layouts', description: 'Off-grid, overlapping, asymmetric. Breaking rigid grids.' },
+    ],
     photographyDirection: 'Human scribble overlays. Candid photography. Hand-drawn elements as anti-AI authenticity.',
-    dosAndDonts: { dos: ['Type-only hero sections', 'AI-powered personalization', 'Micro-interactions', 'Accessibility-first'], donts: ['Carousel/slider heroes', 'Auto-playing video with sound', 'Aggressive pop-ups', 'Generic "Learn More" CTAs'] },
+    dosAndDonts: {
+      dos: ['Type-only hero sections', 'AI-powered personalization', 'Micro-interactions', 'Accessibility-first'],
+      donts: [
+        'Carousel/slider heroes',
+        'Auto-playing video with sound',
+        'Aggressive pop-ups',
+        'Generic "Learn More" CTAs',
+      ],
+    },
     canvasRecommendations: ['Landing page hero', 'Feature section', 'Pricing page', 'About page'],
   },
 
@@ -975,11 +1400,42 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Artificial Intelligence',
     primaryTrend: 'micro-industrial',
     secondaryTrend: 'frutiger-aero',
-    palette: { name: 'Warm + Technical', description: 'Warm tones (peach, coral, earth) moving away from cold blue/purple AI cliché.', primary: ['#E8A598', '#A3B18A', '#6C5CE7', '#0A0A0A'], accent: ['#00F0FF', '#FFD700'], background: '#0A0A0A', text: '#F0F0F0' },
-    typography: { heading: 'Custom display with personality', body: 'Clean sans (Inter, DM Sans)', accent: 'Monospace for developer tools', style: 'Sans serif + uppercase dominant but with increasing demand for custom/distinctive letterforms.' },
-    composition: [{ name: 'Personality Over Polish', description: 'Distinctive beats perfect. A brand with quirks is more memorable.' }, { name: 'Technical Authenticity', description: 'Micro-Industrial for dev tools. Information-dense layouts.' }],
+    palette: {
+      name: 'Warm + Technical',
+      description: 'Warm tones (peach, coral, earth) moving away from cold blue/purple AI cliché.',
+      primary: ['#E8A598', '#A3B18A', '#6C5CE7', '#0A0A0A'],
+      accent: ['#00F0FF', '#FFD700'],
+      background: '#0A0A0A',
+      text: '#F0F0F0',
+    },
+    typography: {
+      heading: 'Custom display with personality',
+      body: 'Clean sans (Inter, DM Sans)',
+      accent: 'Monospace for developer tools',
+      style: 'Sans serif + uppercase dominant but with increasing demand for custom/distinctive letterforms.',
+    },
+    composition: [
+      {
+        name: 'Personality Over Polish',
+        description: 'Distinctive beats perfect. A brand with quirks is more memorable.',
+      },
+      { name: 'Technical Authenticity', description: 'Micro-Industrial for dev tools. Information-dense layouts.' },
+    ],
     photographyDirection: 'Candid, unstaged. Hand-drawn annotations. Mix polished product UI with raw human context.',
-    dosAndDonts: { dos: ['Warm color palettes', 'Hand-drawn humanizing elements', 'Show real products/people', 'Distinctive brand identity'], donts: ['Generic AI brain imagery', 'Electric blue + white default', 'Abstract particle/network visuals', '"Powered by AI" as visual crutch'] },
+    dosAndDonts: {
+      dos: [
+        'Warm color palettes',
+        'Hand-drawn humanizing elements',
+        'Show real products/people',
+        'Distinctive brand identity',
+      ],
+      donts: [
+        'Generic AI brain imagery',
+        'Electric blue + white default',
+        'Abstract particle/network visuals',
+        '"Powered by AI" as visual crutch',
+      ],
+    },
     canvasRecommendations: ['Product landing page', 'Developer docs', 'Pitch deck', 'Conference branding'],
   },
 
@@ -989,11 +1445,42 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Environment & Sustainability',
     primaryTrend: 'elemental-folk',
     secondaryTrend: 'tactile-craft',
-    palette: { name: 'Earthy Jewel + Carbon-Conscious', description: 'Rich jewel tones + earthy neutrals. Dark mode for carbon consciousness.', primary: ['#2D6A4F', '#8B0000', '#C5A258', '#D4A373'], accent: ['#FFD700', '#008080'], background: '#F5F0EB', text: '#2C2C2C' },
-    typography: { heading: 'Rustic artisanal with handcrafted flair', body: 'Clean readable sans', accent: 'Hand-drawn for authenticity', style: 'Bold high-contrast for urgency. Editorial typography for storytelling.' },
-    composition: [{ name: 'Transparency as Design', description: 'Micro-Industrial — barcodes, regulatory marks, ingredient lists as bold features.' }, { name: 'Zero-Waste Workflow', description: 'Modular systems, print-on-demand, carbon-conscious color choices.' }],
+    palette: {
+      name: 'Earthy Jewel + Carbon-Conscious',
+      description: 'Rich jewel tones + earthy neutrals. Dark mode for carbon consciousness.',
+      primary: ['#2D6A4F', '#8B0000', '#C5A258', '#D4A373'],
+      accent: ['#FFD700', '#008080'],
+      background: '#F5F0EB',
+      text: '#2C2C2C',
+    },
+    typography: {
+      heading: 'Rustic artisanal with handcrafted flair',
+      body: 'Clean readable sans',
+      accent: 'Hand-drawn for authenticity',
+      style: 'Bold high-contrast for urgency. Editorial typography for storytelling.',
+    },
+    composition: [
+      {
+        name: 'Transparency as Design',
+        description: 'Micro-Industrial — barcodes, regulatory marks, ingredient lists as bold features.',
+      },
+      { name: 'Zero-Waste Workflow', description: 'Modular systems, print-on-demand, carbon-conscious color choices.' },
+    ],
     photographyDirection: 'Real supply chain photography. Candid, imperfect. Show real people, real places, real data.',
-    dosAndDonts: { dos: ['Specific data as design elements', 'Real photography over stock', 'Material honesty', 'Certification-forward design'], donts: ['Generic leaf/globe logos', 'All-green color schemes', 'Vague sustainability claims', 'Stock nature photography'] },
+    dosAndDonts: {
+      dos: [
+        'Specific data as design elements',
+        'Real photography over stock',
+        'Material honesty',
+        'Certification-forward design',
+      ],
+      donts: [
+        'Generic leaf/globe logos',
+        'All-green color schemes',
+        'Vague sustainability claims',
+        'Stock nature photography',
+      ],
+    },
     canvasRecommendations: ['Brand identity', 'Packaging', 'Campaign poster', 'Impact report'],
   },
 
@@ -1003,12 +1490,41 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Children & Family',
     primaryTrend: 'digi-cute',
     secondaryTrend: 'frutiger-aero',
-    palette: { name: 'Bright Saturated + Gender-Neutral', description: 'Bright saturated primaries with soft gradients. Earth tones for organic.', primary: ['#FF7F6B', '#5BA4A4', '#F5C542', '#B8A9C9'], accent: ['#FF1744', '#00CED1'], background: '#FFF8F0', text: '#2C2C2C' },
-    typography: { heading: 'Bubbly rounded sans (Nunito, Quicksand, Baloo)', body: 'Clean readable sans (16px+ minimum)', accent: 'Hand-drawn for celebrations', style: 'Rounded, friendly, screen-optimized. Dyslexia-friendly options standard.' },
-    composition: [{ name: 'Character-Driven', description: 'Mascots and animated characters integrated into navigation and feedback.' }, { name: 'Soft Skeuomorphism', description: 'Buttons that look tactile and pressable. Textures mimicking real materials.' }],
+    palette: {
+      name: 'Bright Saturated + Gender-Neutral',
+      description: 'Bright saturated primaries with soft gradients. Earth tones for organic.',
+      primary: ['#FF7F6B', '#5BA4A4', '#F5C542', '#B8A9C9'],
+      accent: ['#FF1744', '#00CED1'],
+      background: '#FFF8F0',
+      text: '#2C2C2C',
+    },
+    typography: {
+      heading: 'Bubbly rounded sans (Nunito, Quicksand, Baloo)',
+      body: 'Clean readable sans (16px+ minimum)',
+      accent: 'Hand-drawn for celebrations',
+      style: 'Rounded, friendly, screen-optimized. Dyslexia-friendly options standard.',
+    },
+    composition: [
+      {
+        name: 'Character-Driven',
+        description: 'Mascots and animated characters integrated into navigation and feedback.',
+      },
+      {
+        name: 'Soft Skeuomorphism',
+        description: 'Buttons that look tactile and pressable. Textures mimicking real materials.',
+      },
+    ],
     photographyDirection: 'Hand-drawn illustration dominance. Traditional media preferred. Inclusive representation.',
-    dosAndDonts: { dos: ['Hand-drawn illustration', 'Gender-neutral palettes', 'Character-driven design', 'Inclusive representation'], donts: ['Overly polished AI art', 'Harsh neon palettes', 'Strict pink/blue coding', 'Generic clip-art'] },
-    canvasRecommendations: ['Book cover', 'Toy packaging', 'App UI', 'Children\'s clothing'],
+    dosAndDonts: {
+      dos: [
+        'Hand-drawn illustration',
+        'Gender-neutral palettes',
+        'Character-driven design',
+        'Inclusive representation',
+      ],
+      donts: ['Overly polished AI art', 'Harsh neon palettes', 'Strict pink/blue coding', 'Generic clip-art'],
+    },
+    canvasRecommendations: ['Book cover', 'Toy packaging', 'App UI', "Children's clothing"],
   },
 
   {
@@ -1017,11 +1533,44 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Luxury & High-End',
     primaryTrend: 'tactile-craft',
     secondaryTrend: 'elemental-folk',
-    palette: { name: 'New Neutrals + Deep Dramatic', description: 'Warm ivory/taupe/charcoal for quiet luxury. Oxblood/midnight/gold for dramatic.', primary: ['#F5F0E8', '#B8AFA6', '#4A0E0E', '#0A1128'], accent: ['#C5A258', '#8B0000'], background: '#F5F0E8', text: '#1A1A1A' },
-    typography: { heading: 'Custom bespoke serifs with subtle personality', body: 'Clean sans (Neue Haas Grotesk, Söhne)', accent: 'Hand-drawn artisanal scripts', style: 'High-contrast serif + clean sans pairings. Condensed tightly-tracked capitals. Ultra-thin whispers fading.' },
-    composition: [{ name: 'Minimalist Maximalism', description: 'Clean foundation + ONE bold intricate element. Bottega Veneta approach.' }, { name: 'Restraint', description: 'One strong idea per composition. Earn every element. Silence speaks.' }],
-    photographyDirection: 'Candid over composed. Film grain. Craft documentation. Close-ups of hands, tools, materials.',
-    dosAndDonts: { dos: ['Visible craft and imperfection', 'Material honesty in packaging', 'Heritage as design language', 'Platform-fluid identities'], donts: ['AI-polished template perfection', 'Generic gold foil on everything', 'Excessive plastic/laminate', 'Neon for neon\'s sake'] },
+    palette: {
+      name: 'New Neutrals + Deep Dramatic',
+      description: 'Warm ivory/taupe/charcoal for quiet luxury. Oxblood/midnight/gold for dramatic.',
+      primary: ['#F5F0E8', '#B8AFA6', '#4A0E0E', '#0A1128'],
+      accent: ['#C5A258', '#8B0000'],
+      background: '#F5F0E8',
+      text: '#1A1A1A',
+    },
+    typography: {
+      heading: 'Custom bespoke serifs with subtle personality',
+      body: 'Clean sans (Neue Haas Grotesk, Söhne)',
+      accent: 'Hand-drawn artisanal scripts',
+      style:
+        'High-contrast serif + clean sans pairings. Condensed tightly-tracked capitals. Ultra-thin whispers fading.',
+    },
+    composition: [
+      {
+        name: 'Minimalist Maximalism',
+        description: 'Clean foundation + ONE bold intricate element. Bottega Veneta approach.',
+      },
+      { name: 'Restraint', description: 'One strong idea per composition. Earn every element. Silence speaks.' },
+    ],
+    photographyDirection:
+      'Candid over composed. Film grain. Craft documentation. Close-ups of hands, tools, materials.',
+    dosAndDonts: {
+      dos: [
+        'Visible craft and imperfection',
+        'Material honesty in packaging',
+        'Heritage as design language',
+        'Platform-fluid identities',
+      ],
+      donts: [
+        'AI-polished template perfection',
+        'Generic gold foil on everything',
+        'Excessive plastic/laminate',
+        "Neon for neon's sake",
+      ],
+    },
     canvasRecommendations: ['Brand identity', 'Packaging', 'Campaign poster', 'Event invitation'],
   },
 
@@ -1031,11 +1580,43 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Retail & Commerce',
     primaryTrend: 'candid-camera-roll',
     secondaryTrend: 'frutiger-aero',
-    palette: { name: 'Bold Saturated + Gradient', description: 'Rich jewel tones, soft gradients, neutral + saturated accent.', primary: ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4'], accent: ['#FFEAA7', '#DDA0DD'], background: '#FFFFFF', text: '#2D3436' },
-    typography: { heading: 'Bold custom type as artwork', body: 'Clean readable sans (16px+)', accent: 'Hand-drawn for authenticity', style: 'Big bold custom typefaces. Serif fonts returning. High-contrast pairings.' },
-    composition: [{ name: 'Mobile-First Checkout', description: '76% of Gen Z discover on social. Digital wallets = 66% of spending.' }, { name: 'Personalization', description: '70%+ expect personalization. Drives 40% more revenue.' }],
-    photographyDirection: 'Candid/unstaged product photography. Natural light. Contextual lifestyle shots. AI-generated backgrounds.',
-    dosAndDonts: { dos: ['Candid product photography', 'Mobile-first wallet-integrated checkout', 'AI-powered recommendations', 'Storytelling through heritage'], donts: ['Cookie-cutter templates', 'Overly polished studio shots', 'Multi-step desktop checkout', 'Generic stock imagery'] },
+    palette: {
+      name: 'Bold Saturated + Gradient',
+      description: 'Rich jewel tones, soft gradients, neutral + saturated accent.',
+      primary: ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4'],
+      accent: ['#FFEAA7', '#DDA0DD'],
+      background: '#FFFFFF',
+      text: '#2D3436',
+    },
+    typography: {
+      heading: 'Bold custom type as artwork',
+      body: 'Clean readable sans (16px+)',
+      accent: 'Hand-drawn for authenticity',
+      style: 'Big bold custom typefaces. Serif fonts returning. High-contrast pairings.',
+    },
+    composition: [
+      {
+        name: 'Mobile-First Checkout',
+        description: '76% of Gen Z discover on social. Digital wallets = 66% of spending.',
+      },
+      { name: 'Personalization', description: '70%+ expect personalization. Drives 40% more revenue.' },
+    ],
+    photographyDirection:
+      'Candid/unstaged product photography. Natural light. Contextual lifestyle shots. AI-generated backgrounds.',
+    dosAndDonts: {
+      dos: [
+        'Candid product photography',
+        'Mobile-first wallet-integrated checkout',
+        'AI-powered recommendations',
+        'Storytelling through heritage',
+      ],
+      donts: [
+        'Cookie-cutter templates',
+        'Overly polished studio shots',
+        'Multi-step desktop checkout',
+        'Generic stock imagery',
+      ],
+    },
     canvasRecommendations: ['Product listing', 'Sale banner', 'Social media ad', 'Email campaign'],
   },
 
@@ -1045,11 +1626,34 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Creator Economy',
     primaryTrend: 'candid-camera-roll',
     secondaryTrend: 'hyper-individualism',
-    palette: { name: 'Soft Psychedelic + Romantic', description: 'Muted purples, warm corals, sage greens. Romantic pastels for beauty.', primary: ['#B8A9C9', '#E8A598', '#A3B18A', '#F4C2C2'], accent: ['#FF1744', '#00CED1'], background: '#FAF7F4', text: '#2C2C2C' },
-    typography: { heading: 'Bold custom display type as artwork', body: 'Clean sans for body text', accent: 'Hand-drawn/scrawled captions', style: 'Instagram native fonts for casual. Custom display for professional. 3-5 color palette.' },
-    composition: [{ name: 'Photo Dumps', description: 'Raw, unedited collections in carousel format (up to 20 images).' }, { name: 'Grid Curation', description: 'Preview feed before posting. Consistent visual identity.' }],
+    palette: {
+      name: 'Soft Psychedelic + Romantic',
+      description: 'Muted purples, warm corals, sage greens. Romantic pastels for beauty.',
+      primary: ['#B8A9C9', '#E8A598', '#A3B18A', '#F4C2C2'],
+      accent: ['#FF1744', '#00CED1'],
+      background: '#FAF7F4',
+      text: '#2C2C2C',
+    },
+    typography: {
+      heading: 'Bold custom display type as artwork',
+      body: 'Clean sans for body text',
+      accent: 'Hand-drawn/scrawled captions',
+      style: 'Instagram native fonts for casual. Custom display for professional. 3-5 color palette.',
+    },
+    composition: [
+      { name: 'Photo Dumps', description: 'Raw, unedited collections in carousel format (up to 20 images).' },
+      { name: 'Grid Curation', description: 'Preview feed before posting. Consistent visual identity.' },
+    ],
     photographyDirection: 'Grainy film, flash photography, "almost accidental." Blurred/out-of-focus for fashion.',
-    dosAndDonts: { dos: ['Embrace imperfection', 'Consistent 3-5 color palette', 'Mobile-first design', 'Custom typography'], donts: ['Over-curated perfection', 'Generic Canva templates', 'Single-font boring branding', 'Ignoring platform formats'] },
+    dosAndDonts: {
+      dos: ['Embrace imperfection', 'Consistent 3-5 color palette', 'Mobile-first design', 'Custom typography'],
+      donts: [
+        'Over-curated perfection',
+        'Generic Canva templates',
+        'Single-font boring branding',
+        'Ignoring platform formats',
+      ],
+    },
     canvasRecommendations: ['Instagram post', 'Story template', 'Media kit', 'YouTube thumbnail'],
   },
 
@@ -1059,11 +1663,42 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'Music & Events',
     primaryTrend: 'neon-noir',
     secondaryTrend: 'hyper-individualism',
-    palette: { name: 'Neon-Noir + Soft Psychedelic', description: 'Red/black/neon for urgency. Soft psychedelic for dreamy.', primary: ['#0A0A0A', '#FF0000', '#00F0FF', '#B8A9C9'], accent: ['#FFD700', '#FF1744'], background: '#0A0A0A', text: '#FFFFFF' },
-    typography: { heading: 'Typography as artwork — custom, distorted, illustrative', body: 'Clean sans for details', accent: 'Hand-drawn scrawled text', style: 'Oversized bold type that functions as both text and artwork. Distorted letterforms.' },
-    composition: [{ name: 'Underground Print Culture', description: 'Zine-like, rebellious, raw layouts influenced by punk and street culture.' }, { name: 'Layered Depth', description: 'Mixing 2D and 3D, combining flat and textured.' }],
+    palette: {
+      name: 'Neon-Noir + Soft Psychedelic',
+      description: 'Red/black/neon for urgency. Soft psychedelic for dreamy.',
+      primary: ['#0A0A0A', '#FF0000', '#00F0FF', '#B8A9C9'],
+      accent: ['#FFD700', '#FF1744'],
+      background: '#0A0A0A',
+      text: '#FFFFFF',
+    },
+    typography: {
+      heading: 'Typography as artwork — custom, distorted, illustrative',
+      body: 'Clean sans for details',
+      accent: 'Hand-drawn scrawled text',
+      style: 'Oversized bold type that functions as both text and artwork. Distorted letterforms.',
+    },
+    composition: [
+      {
+        name: 'Underground Print Culture',
+        description: 'Zine-like, rebellious, raw layouts influenced by punk and street culture.',
+      },
+      { name: 'Layered Depth', description: 'Mixing 2D and 3D, combining flat and textured.' },
+    ],
     photographyDirection: 'High-quality photography deliberately chopped and distorted. Motion blur. Cinematic.',
-    dosAndDonts: { dos: ['Psychedelic surrealism (soft palette)', 'Raw collage and angular cuts', 'Typography as art', 'Cultural identity in festival branding'], donts: ['AI-perfect sterile visuals', 'Over-saturated digital neons', 'Template-driven design', 'Corporate-clean layouts'] },
+    dosAndDonts: {
+      dos: [
+        'Psychedelic surrealism (soft palette)',
+        'Raw collage and angular cuts',
+        'Typography as art',
+        'Cultural identity in festival branding',
+      ],
+      donts: [
+        'AI-perfect sterile visuals',
+        'Over-saturated digital neons',
+        'Template-driven design',
+        'Corporate-clean layouts',
+      ],
+    },
     canvasRecommendations: ['Concert poster', 'Festival identity', 'Tour poster', 'Social media promo'],
   },
 
@@ -1073,11 +1708,34 @@ export const DESIGN_CATEGORIES: DesignCategory[] = [
     sector: 'User Interface & Experience',
     primaryTrend: 'frutiger-aero',
     secondaryTrend: 'micro-industrial',
-    palette: { name: 'Soft Pastels + Semantic Tokens', description: 'Muted calming tones. Semantic color tokens. Dark mode as default.', primary: ['#F7F9FC', '#6CB4EE', '#A8D5BA', '#0A0A0F'], accent: ['#00FF88', '#FF6B6B'], background: '#0A0A0F', text: '#F0F0F0' },
-    typography: { heading: 'Variable sans (Inter, Geist, Satoshi)', body: 'Clean sans (16-18px minimum)', accent: 'Monospace for data (JetBrains Mono)', style: 'Variable fonts with tabular figure variants. Serif renaissance for marketing pages.' },
-    composition: [{ name: 'Bento Grid', description: 'Modular, card-based layouts. Self-contained widgets.' }, { name: 'Command Palette', description: 'Cmd+K universal search becoming standard.' }],
+    palette: {
+      name: 'Soft Pastels + Semantic Tokens',
+      description: 'Muted calming tones. Semantic color tokens. Dark mode as default.',
+      primary: ['#F7F9FC', '#6CB4EE', '#A8D5BA', '#0A0A0F'],
+      accent: ['#00FF88', '#FF6B6B'],
+      background: '#0A0A0F',
+      text: '#F0F0F0',
+    },
+    typography: {
+      heading: 'Variable sans (Inter, Geist, Satoshi)',
+      body: 'Clean sans (16-18px minimum)',
+      accent: 'Monospace for data (JetBrains Mono)',
+      style: 'Variable fonts with tabular figure variants. Serif renaissance for marketing pages.',
+    },
+    composition: [
+      { name: 'Bento Grid', description: 'Modular, card-based layouts. Self-contained widgets.' },
+      { name: 'Command Palette', description: 'Cmd+K universal search becoming standard.' },
+    ],
     photographyDirection: 'Minimal. Illustration for empty states. Data visualization as primary visual.',
-    dosAndDonts: { dos: ['Dark mode as default', 'Token-first design systems', 'AI-narrated data insights', 'Progressive disclosure'], donts: ['Pure black (#000) backgrounds', '3D pie charts', 'Rigid 12-column grids', 'Light-only interfaces'] },
+    dosAndDonts: {
+      dos: [
+        'Dark mode as default',
+        'Token-first design systems',
+        'AI-narrated data insights',
+        'Progressive disclosure',
+      ],
+      donts: ['Pure black (#000) backgrounds', '3D pie charts', 'Rigid 12-column grids', 'Light-only interfaces'],
+    },
     canvasRecommendations: ['Dashboard layout', 'Analytics panel', 'Admin UI', 'Mobile app screen'],
   },
 ];
@@ -1115,21 +1773,21 @@ export function matchCategoryFromIntent(intent: string): DesignCategory | undefi
 
   // Sector keyword match
   const sectorKeywords: Record<string, string[]> = {
-    'fintech': ['bank', 'finance', 'payment', 'crypto', 'defi', 'money', 'financial'],
-    'streetwear': ['streetwear', 'fashion', 'clothing', 'apparel', 'wear', 'outfit'],
+    fintech: ['bank', 'finance', 'payment', 'crypto', 'defi', 'money', 'financial'],
+    streetwear: ['streetwear', 'fashion', 'clothing', 'apparel', 'wear', 'outfit'],
     'music-covers': ['album', 'cover art', 'music cover', 'single art', 'ep cover'],
     'book-covers': ['book', 'novel', 'ebook', 'audiobook', 'publishing'],
     'social-media-ads': ['ad', 'advertisement', 'social ad', 'promo', 'promotion'],
     'youtube-thumbnails': ['youtube', 'thumbnail', 'video cover'],
     'food-restaurant': ['food', 'restaurant', 'cafe', 'bakery', 'menu', 'dining', 'chef'],
     'real-estate': ['real estate', 'property', 'house', 'apartment', 'listing'],
-    'healthcare': ['health', 'medical', 'hospital', 'pharma', 'wellness', 'doctor'],
-    'education': ['education', 'school', 'university', 'course', 'learning', 'elearning'],
+    healthcare: ['health', 'medical', 'hospital', 'pharma', 'wellness', 'doctor'],
+    education: ['education', 'school', 'university', 'course', 'learning', 'elearning'],
     'beauty-cosmetics': ['beauty', 'cosmetic', 'skincare', 'makeup', 'perfume', 'fragrance'],
     'travel-hospitality': ['travel', 'hotel', 'resort', 'tourism', 'airline', 'hospitality'],
     'sports-fitness': ['sport', 'fitness', 'gym', 'workout', 'athletic', 'training'],
     'gaming-esports': ['gaming', 'esports', 'game', 'twitch', 'stream'],
-    'automotive': ['car', 'auto', 'vehicle', 'ev', 'automotive', 'dealership'],
+    automotive: ['car', 'auto', 'vehicle', 'ev', 'automotive', 'dealership'],
     'crypto-web3': ['crypto', 'web3', 'blockchain', 'nft', 'defi', 'dao', 'token'],
     'ngo-nonprofit': ['ngo', 'nonprofit', 'charity', 'foundation', 'humanitarian'],
     'legal-professional': ['law', 'legal', 'lawyer', 'attorney', 'accounting', 'consulting'],

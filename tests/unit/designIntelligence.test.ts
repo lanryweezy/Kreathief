@@ -13,11 +13,7 @@ import {
 } from '../../services/designIntentGraph';
 import { runRepair } from '../../services/repairEngine';
 import { auditGeometry } from '../../utils/geometryJudge';
-import {
-  planDesignCommand,
-  extractProtectedRoles,
-  applyDesignCommand,
-} from '../../services/semanticTransformation';
+import { planDesignCommand, extractProtectedRoles, applyDesignCommand } from '../../services/semanticTransformation';
 import { Layer } from '../../types';
 
 const CANVAS = { width: 1080, height: 1350 };
@@ -36,18 +32,68 @@ const base = (over: Partial<Layer> & Record<string, any>): Layer =>
   }) as Layer;
 
 const makeLayers = (): Layer[] => [
-  base({ id: 'bg', type: 'rectangle', name: 'Background', x: 0, y: 0, width: 1080, height: 1350, color: '#0b1020' } as any),
+  base({
+    id: 'bg',
+    type: 'rectangle',
+    name: 'Background',
+    x: 0,
+    y: 0,
+    width: 1080,
+    height: 1350,
+    color: '#0b1020',
+  } as any),
   base({ id: 'hero', type: 'image', name: 'Product Hero', x: 240, y: 380, width: 600, height: 600 } as any),
   base({
-    id: 'headline', type: 'text', name: 'Headline', text: 'SUMMER DROP', x: 140, y: 160,
-    width: 800, height: 120, fontSize: 96, color: '#ffffff', letterSpacing: 0, lineHeight: 1.1,
+    id: 'headline',
+    type: 'text',
+    name: 'Headline',
+    text: 'SUMMER DROP',
+    x: 140,
+    y: 160,
+    width: 800,
+    height: 120,
+    fontSize: 96,
+    color: '#ffffff',
+    letterSpacing: 0,
+    lineHeight: 1.1,
   } as any),
   base({
-    id: 'sub', type: 'text', name: 'Subheadline', text: 'New collection live now', x: 240, y: 300,
-    width: 600, height: 60, fontSize: 28, color: '#cbd5e1', letterSpacing: 0, lineHeight: 1.4,
+    id: 'sub',
+    type: 'text',
+    name: 'Subheadline',
+    text: 'New collection live now',
+    x: 240,
+    y: 300,
+    width: 600,
+    height: 60,
+    fontSize: 28,
+    color: '#cbd5e1',
+    letterSpacing: 0,
+    lineHeight: 1.4,
   } as any),
-  base({ id: 'cta', type: 'text', name: 'CTA', text: 'SHOP NOW →', x: 440, y: 1100, width: 200, height: 40, fontSize: 22, color: '#f59e0b' } as any),
-  base({ id: 'blob1', type: 'circle', name: 'decorative blob', x: 60, y: 900, width: 120, height: 120, color: '#7c3aed', opacity: 1 } as any),
+  base({
+    id: 'cta',
+    type: 'text',
+    name: 'CTA',
+    text: 'SHOP NOW →',
+    x: 440,
+    y: 1100,
+    width: 200,
+    height: 40,
+    fontSize: 22,
+    color: '#f59e0b',
+  } as any),
+  base({
+    id: 'blob1',
+    type: 'circle',
+    name: 'decorative blob',
+    x: 60,
+    y: 900,
+    width: 120,
+    height: 120,
+    color: '#7c3aed',
+    opacity: 1,
+  } as any),
 ];
 
 describe('Design Intent Graph', () => {
@@ -104,7 +150,10 @@ describe('Command planning (KT-051/052/054/056 parsing)', () => {
 
   it('parses recomposition targets only when the command is about sizing', () => {
     expect(planDesignCommand('make it work at 1080x1920', CANVAS).relayoutTo).toEqual({ width: 1080, height: 1920 });
-    expect(planDesignCommand('resize this to a story format', CANVAS).relayoutTo).toEqual({ width: 1080, height: 1920 });
+    expect(planDesignCommand('resize this to a story format', CANVAS).relayoutTo).toEqual({
+      width: 1080,
+      height: 1920,
+    });
     // "tell a story" is not a format request.
     expect(planDesignCommand('make it tell a story', CANVAS).relayoutTo).toBeNull();
   });
@@ -195,8 +244,8 @@ describe('Constraint graph — what must remain true (KT-054/KT-061)', () => {
 
     expect(byType.get('tf_headline')).toBe('text_fidelity');
     expect(byType.get('sz_headline')).toBe('inside_safe_zone'); // importance 1 ≥ 0.75
-    expect(byType.get('ib_blob1')).toBe('inside_bounds');       // decorative
-    expect(byType.get('pi_hero')).toBe('protected_immutable');  // locked
+    expect(byType.get('ib_blob1')).toBe('inside_bounds'); // decorative
+    expect(byType.get('pi_hero')).toBe('protected_immutable'); // locked
     expect(byType.get('dom_headline')).toBe('dominates');
   });
 
@@ -207,9 +256,9 @@ describe('Constraint graph — what must remain true (KT-054/KT-061)', () => {
     expect(validateDesignConstraints(layers, constraints, CANVAS)).toHaveLength(0);
 
     const broken = layers.map((l) => ({ ...l }) as Layer);
-    (broken.find((l) => l.id === 'headline') as any).text = 'SUMMER DR0P';   // fidelity
-    (broken.find((l) => l.id === 'cta') as any).x = 10;                       // safe zone
-    (broken.find((l) => l.id === 'blob1') as any).y = 2000;                   // bounds… off-canvas
+    (broken.find((l) => l.id === 'headline') as any).text = 'SUMMER DR0P'; // fidelity
+    (broken.find((l) => l.id === 'cta') as any).x = 10; // safe zone
+    (broken.find((l) => l.id === 'blob1') as any).y = 2000; // bounds… off-canvas
     const violations = validateDesignConstraints(broken, constraints, CANVAS);
     const ids = violations.map((v) => v.constraintId);
     expect(ids).toContain('tf_headline');
@@ -222,9 +271,7 @@ describe('Constraint graph — what must remain true (KT-054/KT-061)', () => {
     (layers.find((l) => l.id === 'hero') as any).locked = true;
     const graph = buildDesignIntentGraph(layers, CANVAS);
     const constraints = deriveDesignConstraints(graph, layers);
-    const moved = layers.map((l) =>
-      l.id === 'hero' ? ({ ...l, x: 300 } as Layer) : l
-    );
+    const moved = layers.map((l) => (l.id === 'hero' ? ({ ...l, x: 300 } as Layer) : l));
     expect(validateDesignConstraints(moved, constraints, CANVAS).map((v) => v.constraintId)).toContain('pi_hero');
   });
 });
@@ -238,9 +285,9 @@ describe('Geometry judge — deterministic, evidence-bearing findings (KT-057..0
 
   it('flags overflow, safe-zone breach and text collisions WITH evidence + repair ops', () => {
     const layers = makeLayers();
-    (layers.find((l) => l.id === 'sub') as any).y = 220;                      // collides with headline
-    (layers.find((l) => l.id === 'cta') as any).x = 20;                        // critical label in the 54px safe zone
-    (layers.find((l) => l.id === 'blob1') as any).x = 1030;                    // hangs off the right edge
+    (layers.find((l) => l.id === 'sub') as any).y = 220; // collides with headline
+    (layers.find((l) => l.id === 'cta') as any).x = 20; // critical label in the 54px safe zone
+    (layers.find((l) => l.id === 'blob1') as any).x = 1030; // hangs off the right edge
     const audit = auditGeometry(layers, CANVAS);
     const issues = audit.findings.map((f) => f.issue);
 
@@ -265,8 +312,28 @@ describe('Geometry judge — deterministic, evidence-bearing findings (KT-057..0
     // stack (headline → sub) and the footer CTA are separate layout regions.
     const layers = makeLayers().filter((l) => l.id !== 'cta');
     layers.push(
-      base({ id: 'cta_btn', type: 'rectangle', name: 'Shop button', x: 420, y: 1090, width: 240, height: 60, color: '#f59e0b' } as any),
-      base({ id: 'cta2', type: 'text', name: 'CTA label', text: 'SHOP', x: 460, y: 1100, width: 160, height: 40, fontSize: 22, color: '#0b1020' } as any),
+      base({
+        id: 'cta_btn',
+        type: 'rectangle',
+        name: 'Shop button',
+        x: 420,
+        y: 1090,
+        width: 240,
+        height: 60,
+        color: '#f59e0b',
+      } as any),
+      base({
+        id: 'cta2',
+        type: 'text',
+        name: 'CTA label',
+        text: 'SHOP',
+        x: 460,
+        y: 1100,
+        width: 160,
+        height: 40,
+        fontSize: 22,
+        color: '#0b1020',
+      } as any)
     );
     const findings = auditGeometry(layers, CANVAS).findings;
     expect(findings.some((f) => f.issue === 'text_overlap')).toBe(false);
@@ -276,8 +343,7 @@ describe('Geometry judge — deterministic, evidence-bearing findings (KT-057..0
 });
 
 describe('Repair engine — LLM proposes, compiler decides (KT-059/KT-061)', () => {
-  const of = (layers: Layer[]) =>
-    deriveDesignConstraints(buildDesignIntentGraph(layers, CANVAS), layers);
+  const of = (layers: Layer[]) => deriveDesignConstraints(buildDesignIntentGraph(layers, CANVAS), layers);
 
   it('accepts repairs that restore constraints and rejects ones that break them', () => {
     const layers = makeLayers();
@@ -291,9 +357,7 @@ describe('Repair engine — LLM proposes, compiler decides (KT-059/KT-061)', () 
 
     // Accept: pulling an overflowing critical layer back into the safe zone
     // is a strict improvement (same op the geometry judge proposes).
-    const broken = layers.map((l) =>
-      l.id === 'cta' ? ({ ...l, x: 1000 } as Layer) : l
-    );
+    const broken = layers.map((l) => (l.id === 'cta' ? ({ ...l, x: 1000 } as Layer) : l));
     const accepted = runRepair(broken, [{ type: 'contain', targetId: 'cta', safeInset: 54 }], CANVAS, of(broken));
     expect(accepted.acceptedCount).toBe(1);
     expect(accepted.remainingViolations).toHaveLength(0);
@@ -304,7 +368,10 @@ describe('Repair engine — LLM proposes, compiler decides (KT-059/KT-061)', () 
     (layers.find((l) => l.id === 'hero') as any).locked = true;
     const res = runRepair(
       layers,
-      [{ type: 'move', targetId: 'hero', dx: 100, dy: 100 }, { type: 'scale', targetId: 'hero', factor: 0.8 }],
+      [
+        { type: 'move', targetId: 'hero', dx: 100, dy: 100 },
+        { type: 'scale', targetId: 'hero', factor: 0.8 },
+      ],
       CANVAS,
       of(layers)
     );
@@ -318,7 +385,9 @@ describe('Repair engine — LLM proposes, compiler decides (KT-059/KT-061)', () 
     (layers.find((l) => l.id === 'blob1') as any).x = 1030; // hang off-canvas
 
     const before = auditGeometry(layers, CANVAS);
-    const ops = before.findings.map((f) => f.repair).filter(Boolean) as import('../../services/repairEngine').RepairOperation[];
+    const ops = before.findings
+      .map((f) => f.repair)
+      .filter(Boolean) as import('../../services/repairEngine').RepairOperation[];
     const res = runRepair(layers, ops, CANVAS, of(layers));
     const after = auditGeometry(res.layers, CANVAS);
 
@@ -326,9 +395,7 @@ describe('Repair engine — LLM proposes, compiler decides (KT-059/KT-061)', () 
     expect(res.remainingViolations).toHaveLength(0);
     // Repaired, not regenerated: every text block is byte-identical copy-wise.
     for (const id of ['headline', 'sub', 'cta']) {
-      expect((res.layers.find((l) => l.id === id) as any).text).toBe(
-        (layers.find((l) => l.id === id) as any).text
-      );
+      expect((res.layers.find((l) => l.id === id) as any).text).toBe((layers.find((l) => l.id === id) as any).text);
     }
     // Layer identities survive the repair batch.
     expect(res.layers.map((l) => l.id)).toEqual(layers.map((l) => l.id));
