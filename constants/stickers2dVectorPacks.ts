@@ -1,0 +1,391 @@
+import type { PremiumGraphicPack } from './premiumGraphicPacks';
+
+/**
+ * 30 hand-crafted, zero-dependency 2D stickers and editorial vector elements
+ * covering arrows, stars, flames, badges, symbols, doodles, icons, speech bubbles,
+ * hand-drawn illustrations, and decorative shapes.
+ * All SVG def IDs are uniquely prefixed (`stk27_`) to prevent DOM collisions.
+ */
+export const STICKERS_2D_VECTOR_PACKS: PremiumGraphicPack[] = [
+  {
+    id: 'stickers-2d-street-2027',
+    title: '2D Stickers: Y2K & Streetwear',
+    subtitle:
+      '15 die-cut arrows, sparkle stars, racing flames, promo badges, Y2K symbols, comic speech bubbles & icons',
+    accentColor: '#ec4899',
+    badge: '2D STICKERS',
+    items: [
+      {
+        id: 'stk27-curved-arrow',
+        name: 'Die-Cut Curved Pointer Arrow',
+        keywords: ['arrow', 'pointer', 'sticker', '2d', 'vector', 'cta', 'direction', 'streetwear'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 120">
+          <path d="M18 92 C28 38 66 24 106 38" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round"/>
+          <path d="M88 18 L120 40 L90 58" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M18 92 C28 38 66 24 106 38" fill="none" stroke="#09090b" stroke-width="11" stroke-linecap="round"/>
+          <path d="M88 18 L120 40 L90 58" fill="none" stroke="#09090b" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M18 92 C28 38 66 24 106 38" fill="none" stroke="#c4f135" stroke-width="6" stroke-linecap="round"/>
+          <path d="M88 18 L120 40 L90 58" fill="none" stroke="#c4f135" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-block-arrow',
+        name: 'Brutalist Block Direction Arrow',
+        keywords: ['arrow', 'block', 'brutalist', 'sticker', '2d', 'vector', 'cta', 'bold'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100">
+          <path d="M12 34 H74 V14 L128 50 L74 86 V66 H12 Z" fill="#ffffff" stroke="#ffffff" stroke-width="14" stroke-linejoin="round"/>
+          <path d="M16 38 H78 V18 L130 54 L78 90 V70 H16 Z" fill="#09090b"/>
+          <path d="M12 34 H74 V14 L128 50 L74 86 V66 H12 Z" fill="#ff3b8d" stroke="#09090b" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M22 44 H78" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-y2k-stars',
+        name: 'Y2K Chrome Sparkle Star Cluster',
+        keywords: ['star', 'stars', 'sparkle', 'y2k', 'sticker', '2d', 'vector', 'glitter'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <defs>
+            <linearGradient id="stk27_star_g" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="50%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#a855f7"/>
+            </linearGradient>
+          </defs>
+          <path d="M52 10 Q54 48 92 52 Q54 56 52 94 Q50 56 12 52 Q50 48 52 10 Z" fill="#ffffff" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
+          <path d="M52 10 Q54 48 92 52 Q54 56 52 94 Q50 56 12 52 Q50 48 52 10 Z" fill="url(#stk27_star_g)" stroke="#09090b" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M94 68 Q95 84 110 86 Q95 88 94 104 Q93 88 78 86 Q93 84 94 68 Z" fill="#facc15" stroke="#09090b" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="94" cy="24" r="6" fill="#ff3b8d" stroke="#09090b" stroke-width="2.5"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-serrated-star',
+        name: '12-Point Acid Burst Star Sticker',
+        keywords: ['star', 'starburst', 'burst', 'badge', 'sticker', '2d', 'vector', 'promo'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <polygon points="60,6 71,24 91,14 90,35 112,38 99,55 114,72 93,78 96,99 76,94 66,114 54,96 34,106 35,85 13,82 26,65 11,48 32,42 29,21 49,26" fill="#ffffff" stroke="#ffffff" stroke-width="9" stroke-linejoin="round"/>
+          <polygon points="60,6 71,24 91,14 90,35 112,38 99,55 114,72 93,78 96,99 76,94 66,114 54,96 34,106 35,85 13,82 26,65 11,48 32,42 29,21 49,26" fill="#c4f135" stroke="#09090b" stroke-width="3.5" stroke-linejoin="round"/>
+          <circle cx="60" cy="60" r="22" fill="#09090b"/>
+          <polygon points="60,44 64,56 76,56 66,63 70,75 60,68 50,75 54,63 44,56 56,56" fill="#facc15"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-racing-flame',
+        name: 'Racing Streetwear Flame Decal',
+        keywords: ['flame', 'flames', 'fire', 'racing', 'streetwear', 'sticker', '2d', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <defs>
+            <linearGradient id="stk27_flm_g" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stop-color="#fef08a"/>
+              <stop offset="45%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#dc2626"/>
+            </linearGradient>
+          </defs>
+          <path d="M62 10 C78 28 96 42 94 72 C92 94 76 110 58 110 C34 110 22 92 26 68 C28 54 38 46 42 36 C44 48 50 50 54 44 C56 32 52 20 62 10 Z" fill="#ffffff" stroke="#ffffff" stroke-width="11" stroke-linejoin="round"/>
+          <path d="M62 10 C78 28 96 42 94 72 C92 94 76 110 58 110 C34 110 22 92 26 68 C28 54 38 46 42 36 C44 48 50 50 54 44 C56 32 52 20 62 10 Z" fill="url(#stk27_flm_g)" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M60 54 C70 66 76 76 72 90 C68 100 54 102 48 92 C42 82 50 68 60 54 Z" fill="#fef08a"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-neon-flames',
+        name: 'Acid-Cyan Twin Flame Sticker',
+        keywords: ['flame', 'flames', 'fire', 'neon', 'cyber', 'sticker', '2d', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 100">
+          <defs>
+            <linearGradient id="stk27_nflm_g" x1="0%" y1="50%" x2="100%" y2="50%">
+              <stop offset="0%" stop-color="#22d3ee"/>
+              <stop offset="55%" stop-color="#a855f7"/>
+              <stop offset="100%" stop-color="#ec4899"/>
+            </linearGradient>
+          </defs>
+          <path d="M14 78 C24 44 52 22 86 16 C72 34 78 44 108 32 C94 52 100 60 128 54 C104 82 64 90 14 78 Z" fill="#ffffff" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
+          <path d="M14 78 C24 44 52 22 86 16 C72 34 78 44 108 32 C94 52 100 60 128 54 C104 82 64 90 14 78 Z" fill="url(#stk27_nflm_g)" stroke="#09090b" stroke-width="4" stroke-linejoin="round"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-new-drop-badge',
+        name: 'Die-Cut NEW DROP Sticker Badge',
+        keywords: ['badge', 'drop', 'new', 'sticker', '2d', 'promo', 'ecommerce', 'streetwear'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 88">
+          <rect x="10" y="12" width="140" height="64" rx="16" transform="rotate(-4 80 44)" fill="#ffffff" stroke="#ffffff" stroke-width="10"/>
+          <rect x="14" y="16" width="140" height="64" rx="16" transform="rotate(-4 80 44)" fill="#09090b"/>
+          <rect x="10" y="12" width="140" height="64" rx="16" transform="rotate(-4 80 44)" fill="#facc15" stroke="#09090b" stroke-width="4"/>
+          <text x="80" y="52" text-anchor="middle" transform="rotate(-4 80 44)" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="22" fill="#09090b" letter-spacing="1">NEW DROP</text>
+        </svg>`,
+      },
+      {
+        id: 'stk27-limited-seal',
+        name: 'Holo LIMITED Pill Badge',
+        keywords: ['badge', 'limited', 'pill', 'sticker', '2d', 'promo', 'holo', 'label'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 72">
+          <defs>
+            <linearGradient id="stk27_holo_b" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f472b6"/>
+              <stop offset="50%" stop-color="#818cf8"/>
+              <stop offset="100%" stop-color="#22d3ee"/>
+            </linearGradient>
+          </defs>
+          <rect x="10" y="12" width="140" height="48" rx="24" fill="#ffffff" stroke="#ffffff" stroke-width="8"/>
+          <rect x="10" y="12" width="140" height="48" rx="24" fill="url(#stk27_holo_b)" stroke="#09090b" stroke-width="4"/>
+          <rect x="17" y="19" width="126" height="34" rx="17" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-dasharray="5 4"/>
+          <text x="80" y="42" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="16" fill="#ffffff" letter-spacing="2">LIMITED</text>
+        </svg>`,
+      },
+      {
+        id: 'stk27-acid-smiley',
+        name: 'Acid Smiley Street Symbol',
+        keywords: ['symbol', 'smiley', 'acid', 'y2k', 'sticker', '2d', 'streetwear', 'icon'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="46" fill="#ffffff" stroke="#ffffff" stroke-width="10"/>
+          <circle cx="60" cy="60" r="46" fill="#facc15" stroke="#09090b" stroke-width="5"/>
+          <ellipse cx="44" cy="48" rx="6" ry="10" fill="#09090b"/>
+          <ellipse cx="76" cy="48" rx="6" ry="10" fill="#09090b"/>
+          <path d="M36 68 Q60 94 84 68" fill="none" stroke="#09090b" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M33 65 L40 72 M87 65 L80 72" stroke="#09090b" stroke-width="4" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-orbit-globe',
+        name: 'Y2K Orbit Globe Symbol',
+        keywords: ['symbol', 'globe', 'orbit', 'worldwide', 'y2k', 'sticker', '2d', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="38" fill="#09090b" stroke="#ffffff" stroke-width="8"/>
+          <circle cx="60" cy="60" r="36" fill="#18181b" stroke="#38bdf8" stroke-width="3.5"/>
+          <ellipse cx="60" cy="60" rx="18" ry="36" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+          <line x1="24" y1="60" x2="96" y2="60" stroke="#38bdf8" stroke-width="2.5"/>
+          <path d="M30 42 Q60 50 90 42 M30 78 Q60 70 90 78" fill="none" stroke="#38bdf8" stroke-width="2.2"/>
+          <ellipse cx="60" cy="60" rx="52" ry="16" transform="rotate(-24 60 60)" fill="none" stroke="#c4f135" stroke-width="4"/>
+          <circle cx="104" cy="40" r="5" fill="#facc15"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-lightning-icon',
+        name: 'Die-Cut High-Voltage Bolt Icon',
+        keywords: ['icon', 'lightning', 'bolt', 'flash', 'energy', 'sticker', '2d', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120">
+          <polygon points="58,8 18,64 48,64 38,112 84,52 54,52" fill="#ffffff" stroke="#ffffff" stroke-width="12" stroke-linejoin="round"/>
+          <polygon points="58,8 18,64 48,64 38,112 84,52 54,52" fill="#facc15" stroke="#09090b" stroke-width="4.5" stroke-linejoin="round"/>
+          <polygon points="56,18 32,58 52,58 46,94 70,58 50,58" fill="#fef08a" opacity="0.65"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-checker-heart',
+        name: 'Pop Checker Heart Icon Sticker',
+        keywords: ['icon', 'heart', 'checker', 'pop', 'y2k', 'sticker', '2d', 'love'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 112">
+          <path d="M60 98 C56 95 16 68 16 38 C16 20 30 10 44 10 C53 10 58 16 60 22 C62 16 67 10 76 10 C90 10 104 20 104 38 C104 68 64 95 60 98 Z" fill="#ffffff" stroke="#ffffff" stroke-width="11" stroke-linejoin="round"/>
+          <path d="M60 98 C56 95 16 68 16 38 C16 20 30 10 44 10 C53 10 58 16 60 22 C62 16 67 10 76 10 C90 10 104 20 104 38 C104 68 64 95 60 98 Z" fill="#ff3b8d" stroke="#09090b" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M32 32 C34 22 44 20 48 24" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-comic-bubble',
+        name: 'Comic Pop Speech Bubble',
+        keywords: ['speech', 'bubble', 'comic', 'callout', 'sticker', '2d', 'vector', 'text'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 112">
+          <path d="M22 14 H128 A14 14 0 0 1 142 28 V68 A14 14 0 0 1 128 82 H62 L34 102 L40 82 H22 A14 14 0 0 1 8 68 V28 A14 14 0 0 1 22 14 Z" fill="#09090b" transform="translate(5 5)"/>
+          <path d="M22 14 H128 A14 14 0 0 1 142 28 V68 A14 14 0 0 1 128 82 H62 L34 102 L40 82 H22 A14 14 0 0 1 8 68 V28 A14 14 0 0 1 22 14 Z" fill="#ffffff" stroke="#09090b" stroke-width="4.5" stroke-linejoin="round"/>
+          <circle cx="52" cy="48" r="6" fill="#ff3b8d"/>
+          <circle cx="75" cy="48" r="6" fill="#facc15"/>
+          <circle cx="98" cy="48" r="6" fill="#22d3ee"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-pixel-bubble',
+        name: 'Retro Pixel Speech Bubble',
+        keywords: ['speech', 'bubble', 'pixel', 'retro', '90s', 'sticker', '2d', 'chat'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 108">
+          <path d="M18 12 H130 V18 H136 V70 H130 V76 H58 V84 H48 V92 H36 V76 H18 V70 H12 V18 H18 Z" fill="#09090b" transform="translate(5 5)"/>
+          <path d="M18 12 H130 V18 H136 V70 H130 V76 H58 V84 H48 V92 H36 V76 H18 V70 H12 V18 H18 Z" fill="#c4f135" stroke="#09090b" stroke-width="4.5" stroke-linejoin="miter"/>
+          <rect x="28" y="32" width="58" height="8" fill="#09090b"/>
+          <rect x="28" y="48" width="90" height="8" fill="#09090b"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-racing-ribbon',
+        name: 'Checkered Racing Decorative Ribbon',
+        keywords: ['decorative', 'shape', 'ribbon', 'checker', 'racing', 'banner', '2d', 'streetwear'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 56">
+          <rect x="6" y="10" width="168" height="36" rx="6" fill="#ffffff" stroke="#09090b" stroke-width="4"/>
+          <rect x="10" y="14" width="16" height="14" fill="#09090b"/>
+          <rect x="42" y="14" width="16" height="14" fill="#09090b"/>
+          <rect x="74" y="14" width="16" height="14" fill="#09090b"/>
+          <rect x="106" y="14" width="16" height="14" fill="#09090b"/>
+          <rect x="138" y="14" width="16" height="14" fill="#09090b"/>
+          <rect x="26" y="28" width="16" height="14" fill="#09090b"/>
+          <rect x="58" y="28" width="16" height="14" fill="#09090b"/>
+          <rect x="90" y="28" width="16" height="14" fill="#09090b"/>
+          <rect x="122" y="28" width="16" height="14" fill="#09090b"/>
+          <rect x="154" y="28" width="16" height="14" fill="#09090b"/>
+        </svg>`,
+      },
+    ],
+  },
+  {
+    id: 'vectors-handdrawn-editorial-2027',
+    title: 'Hand-Drawn Doodles & Editorial Vectors',
+    subtitle:
+      '15 sketched arrows, naive stars, speech clouds, craft badges, hand-drawn illustrations & decorative shapes',
+    accentColor: '#f59e0b',
+    badge: 'DOODLES 2D',
+    items: [
+      {
+        id: 'stk27-loop-arrow',
+        name: 'Hand-Drawn Looped Swirl Arrow',
+        keywords: ['arrow', 'doodle', 'handdrawn', 'loop', 'swirl', 'sketch', '2d', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 110">
+          <path d="M16 86 C36 74 52 54 44 38 C36 22 18 36 28 52 C42 74 84 64 116 32" fill="none" stroke="#fafafa" stroke-width="5" stroke-linecap="round"/>
+          <path d="M96 28 L120 28 L114 52" fill="none" stroke="#fafafa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-triple-arrows',
+        name: 'Sketchy Emphasis Triple Arrows',
+        keywords: ['arrow', 'arrows', 'doodle', 'handdrawn', 'callout', 'sketch', '2d', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 110">
+          <path d="M16 28 Q54 22 96 34 M80 22 L98 34 L82 44" fill="none" stroke="#fb923c" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M14 56 Q58 50 104 58 M88 46 L106 58 L88 68" fill="none" stroke="#facc15" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M20 84 Q56 78 94 86 M78 74 L96 86 L78 96" fill="none" stroke="#fb923c" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-naive-sun',
+        name: 'Hand-Drawn Folk Sunburst Star',
+        keywords: ['star', 'sun', 'doodle', 'handdrawn', 'illustration', 'naive', '2d', 'craft'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="24" fill="#f59e0b" stroke="#fef3c7" stroke-width="3.5"/>
+          <path d="M60 10 L60 28 M60 92 L60 110 M10 60 L28 60 M92 60 L110 60 M24 24 L37 37 M83 83 L96 96 M96 24 L83 37 M37 83 L24 96" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="52" cy="56" r="2.6" fill="#09090b"/>
+          <circle cx="68" cy="56" r="2.6" fill="#09090b"/>
+          <path d="M52 66 Q60 72 68 66" fill="none" stroke="#09090b" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-doodle-twinkles',
+        name: 'Notebook Doodle Sparkle Set',
+        keywords: ['star', 'stars', 'sparkle', 'doodle', 'handdrawn', 'twinkle', '2d', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <path d="M46 14 L52 42 L80 48 L52 54 L46 82 L40 54 L12 48 L40 42 Z" fill="none" stroke="#fef08a" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M90 62 L94 78 L110 82 L94 86 L90 102 L86 86 L70 82 L86 78 Z" fill="#fef08a"/>
+          <path d="M88 18 L92 30 L104 34 L92 38 L88 50 L84 38 L72 34 L84 30 Z" fill="none" stroke="#f472b6" stroke-width="3.2" stroke-linejoin="round"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-sketch-flame',
+        name: 'Hand-Sketched Campfire Flame',
+        keywords: ['flame', 'fire', 'doodle', 'handdrawn', 'sketch', 'camp', '2d', 'illustration'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 120">
+          <path d="M56 12 C74 34 90 50 86 78 C82 98 68 108 54 108 C34 108 22 92 26 70 C30 54 40 46 44 34 C48 46 54 44 56 12 Z" fill="none" stroke="#fb923c" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M55 56 C64 68 68 78 64 90 C60 98 48 98 44 88 C42 78 48 66 55 56 Z" fill="#facc15"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-craft-badge',
+        name: 'Serrated HANDMADE Craft Stamp',
+        keywords: ['badge', 'stamp', 'handmade', 'craft', 'editorial', 'label', '2d', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="48" fill="none" stroke="#fb923c" stroke-width="4" stroke-dasharray="8 5"/>
+          <circle cx="60" cy="60" r="39" fill="none" stroke="#fb923c" stroke-width="2"/>
+          <text x="60" y="54" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="12" fill="#fef3c7" letter-spacing="1.2">HAND</text>
+          <text x="60" y="72" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="12" fill="#fb923c" letter-spacing="1.5">MADE</text>
+        </svg>`,
+      },
+      {
+        id: 'stk27-original-oval',
+        name: 'Editorial 100% ORIGINAL Oval Badge',
+        keywords: ['badge', 'original', 'stamp', 'editorial', 'vintage', '2d', 'label'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 96">
+          <ellipse cx="80" cy="48" rx="70" ry="38" fill="none" stroke="#e2e8f0" stroke-width="4"/>
+          <ellipse cx="80" cy="48" rx="61" ry="30" fill="none" stroke="#e2e8f0" stroke-width="1.6"/>
+          <text x="80" y="42" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="13" fill="#facc15" letter-spacing="1">100%</text>
+          <text x="80" y="61" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="14" fill="#ffffff" letter-spacing="1.8">ORIGINAL</text>
+        </svg>`,
+      },
+      {
+        id: 'stk27-infinity-loop',
+        name: 'Hand-Drawn Infinity Orbit Symbol',
+        keywords: ['symbol', 'infinity', 'loop', 'doodle', 'handdrawn', 'decorative', '2d', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 80">
+          <path d="M40 20 C16 20 12 60 40 60 C62 60 88 20 110 20 C138 20 134 60 110 60 C88 60 62 20 40 20 Z" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M42 26 C22 26 20 54 42 54 C62 54 88 26 108 26 C128 26 126 54 108 54 C88 54 62 26 42 26 Z" fill="none" stroke="#e0f2fe" stroke-width="2" stroke-dasharray="6 5"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-speech-cloud',
+        name: 'Hand-Drawn Thought Cloud Bubble',
+        keywords: ['speech', 'bubble', 'thought', 'cloud', 'doodle', 'handdrawn', '2d', 'comic'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 114">
+          <path d="M36 74 C20 74 12 62 16 48 C18 36 30 30 40 32 C46 16 66 12 80 20 C94 12 116 18 120 34 C134 36 140 50 134 62 C130 74 116 78 104 76 C94 84 74 84 64 76 C54 82 42 80 36 74 Z" fill="#ffffff" stroke="#09090b" stroke-width="4.5" stroke-linejoin="round"/>
+          <circle cx="38" cy="92" r="7" fill="#ffffff" stroke="#09090b" stroke-width="3.5"/>
+          <circle cx="24" cy="103" r="4.5" fill="#ffffff" stroke="#09090b" stroke-width="3"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-shout-bubble',
+        name: 'Comic Shout Starburst Bubble',
+        keywords: ['speech', 'bubble', 'shout', 'comic', 'burst', 'callout', '2d', 'sticker'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 116">
+          <polygon points="75,6 90,26 118,12 112,38 142,40 120,60 138,82 108,82 110,104 82,90 66,110 58,86 24,96 36,72 8,60 32,46 18,22 48,32 54,10" fill="#fef08a" stroke="#09090b" stroke-width="4.5" stroke-linejoin="round"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-doodle-coffee',
+        name: 'Hand-Drawn Steaming Coffee Cup',
+        keywords: ['illustration', 'handdrawn', 'coffee', 'cup', 'cafe', 'doodle', '2d', 'craft'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <path d="M40 24 C36 16 44 12 40 6 M56 24 C52 16 60 12 56 6 M72 24 C68 16 76 12 72 6" fill="none" stroke="#fef3c7" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M24 38 H86 V74 C86 92 72 104 55 104 C38 104 24 92 24 74 Z" fill="#fef3c7" stroke="#09090b" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M86 48 H98 C106 48 108 58 106 66 C104 74 96 78 86 78" fill="none" stroke="#fef3c7" stroke-width="6" stroke-linecap="round"/>
+          <path d="M24 62 Q55 70 86 62" fill="none" stroke="#b45309" stroke-width="4"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-doodle-daisy',
+        name: 'Naive Hand-Drawn Daisy Flower',
+        keywords: ['illustration', 'handdrawn', 'flower', 'daisy', 'botanical', 'doodle', '2d', 'craft'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <ellipse cx="60" cy="24" rx="13" ry="20" fill="#ffffff" stroke="#09090b" stroke-width="3.5"/>
+          <ellipse cx="60" cy="96" rx="13" ry="20" fill="#ffffff" stroke="#09090b" stroke-width="3.5"/>
+          <ellipse cx="24" cy="60" rx="20" ry="13" fill="#ffffff" stroke="#09090b" stroke-width="3.5"/>
+          <ellipse cx="96" cy="60" rx="20" ry="13" fill="#ffffff" stroke="#09090b" stroke-width="3.5"/>
+          <ellipse cx="34" cy="34" rx="13" ry="19" transform="rotate(-45 34 34)" fill="#ffffff" stroke="#09090b" stroke-width="3.5"/>
+          <ellipse cx="86" cy="86" rx="13" ry="19" transform="rotate(-45 86 86)" fill="#ffffff" stroke="#09090b" stroke-width="3.5"/>
+          <ellipse cx="86" cy="34" rx="13" ry="19" transform="rotate(45 86 34)" fill="#ffffff" stroke="#09090b" stroke-width="3.5"/>
+          <ellipse cx="34" cy="86" rx="13" ry="19" transform="rotate(45 34 86)" fill="#ffffff" stroke="#09090b" stroke-width="3.5"/>
+          <circle cx="60" cy="60" r="18" fill="#facc15" stroke="#09090b" stroke-width="4"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-doodle-vinyl',
+        name: 'Hand-Drawn Vinyl & Music Notes',
+        keywords: ['illustration', 'handdrawn', 'vinyl', 'music', 'record', 'doodle', '2d', 'album'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 120">
+          <circle cx="56" cy="64" r="42" fill="#18181b" stroke="#ffffff" stroke-width="4"/>
+          <circle cx="56" cy="64" r="30" fill="none" stroke="#52525b" stroke-width="2" stroke-dasharray="14 8"/>
+          <circle cx="56" cy="64" r="15" fill="#ec4899" stroke="#ffffff" stroke-width="2.5"/>
+          <circle cx="56" cy="64" r="4" fill="#18181b"/>
+          <path d="M98 46 V16 L118 12 V38" fill="none" stroke="#c4f135" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="92" cy="48" r="6" fill="#c4f135"/>
+          <circle cx="112" cy="40" r="6" fill="#c4f135"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-scallop-frame',
+        name: 'Scalloped Postage Decorative Frame',
+        keywords: ['decorative', 'shape', 'frame', 'scallop', 'postage', 'stamp', '2d', 'border'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">
+          <rect x="14" y="14" width="112" height="112" rx="14" fill="none" stroke="#f8fafc" stroke-width="6" stroke-dasharray="12 10" stroke-linecap="round"/>
+          <rect x="24" y="24" width="92" height="92" rx="8" fill="none" stroke="#facc15" stroke-width="3"/>
+        </svg>`,
+      },
+      {
+        id: 'stk27-wave-divider',
+        name: 'Organic Wavy Decorative Divider',
+        keywords: ['decorative', 'shape', 'divider', 'wave', 'squiggle', 'editorial', '2d', 'border'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 48">
+          <path d="M10 24 Q25 8 40 24 T70 24 T100 24 T130 24 T160 24" fill="none" stroke="#f472b6" stroke-width="6" stroke-linecap="round"/>
+          <path d="M10 34 Q25 18 40 34 T70 34 T100 34 T130 34 T160 34" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round" opacity="0.85"/>
+        </svg>`,
+      },
+    ],
+  },
+];

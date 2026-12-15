@@ -408,6 +408,9 @@ export default defineConfig(({ mode }) => {
             if (normalizedId.includes('/constants/nb3Holiday2027Packs')) {
               return 'chunk-holiday-assets';
             }
+            if (normalizedId.includes('/constants/stickers2dVectorPacks')) {
+              return 'chunk-2d-stickers';
+            }
             if (
               normalizedId.includes('/constants/premiumGraphicPacks') ||
               normalizedId.includes('/constants/expandedPackItems') ||
