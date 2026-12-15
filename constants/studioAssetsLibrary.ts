@@ -2,13 +2,52 @@ import { Gradient } from '../types';
 import { NB3_STUDIO_3D_PROPS } from './nb3Studio2026Packs';
 
 export type Typography3DMaterial =
+  | 'liquid-chrome'
+  | 'inflatable-chrome'
+  | 'frosted-glass'
   | 'foil-gold'
+  | 'graffiti-neon'
+  | 'liquid-metal'
+  | 'extruded-block'
   | 'foil-ruby'
   | 'gummy-blue'
   | 'gummy-pink'
   | 'concrete'
   | 'faceted-mint'
-  | 'cartoon-clay';
+  | 'cartoon-clay'
+  | 'molten-gold';
+
+export type Typography3DCategory =
+  | 'all'
+  | 'chrome'
+  | 'inflatable'
+  | 'glass'
+  | 'gold'
+  | 'graffiti'
+  | 'liquid-metal'
+  | 'numbers'
+  | 'symbols';
+
+export const STUDIO_3D_TYPOGRAPHY_MATERIALS: Array<{
+  id: Typography3DMaterial;
+  label: string;
+  category: Exclude<Typography3DCategory, 'all' | 'numbers' | 'symbols'>;
+}> = [
+  { id: 'liquid-chrome', label: 'Chrome', category: 'chrome' },
+  { id: 'inflatable-chrome', label: 'Inflatable', category: 'inflatable' },
+  { id: 'frosted-glass', label: 'Glass', category: 'glass' },
+  { id: 'foil-gold', label: 'Gold Foil', category: 'gold' },
+  { id: 'molten-gold', label: 'Molten Gold', category: 'gold' },
+  { id: 'graffiti-neon', label: 'Graffiti 3D', category: 'graffiti' },
+  { id: 'liquid-metal', label: 'Liquid Metal', category: 'liquid-metal' },
+  { id: 'extruded-block', label: 'Extruded 3D', category: 'chrome' },
+  { id: 'foil-ruby', label: 'Ruby Foil', category: 'inflatable' },
+  { id: 'gummy-blue', label: 'Blue Balloon', category: 'inflatable' },
+  { id: 'gummy-pink', label: 'Pink Balloon', category: 'inflatable' },
+  { id: 'concrete', label: 'Concrete', category: 'chrome' },
+  { id: 'faceted-mint', label: 'Mint Glass', category: 'glass' },
+  { id: 'cartoon-clay', label: 'Clay Pop', category: 'graffiti' },
+];
 
 export interface Studio3DProp {
   id: string;
@@ -41,19 +80,232 @@ export interface AtmosphericGradientPreset {
   keywords: string[];
 }
 
+function escapeSvgXml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function hashTypographyKey(input: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
 /**
- * Generates a scalable, transparent SVG 3D character in one of 7 physical material finishes.
+ * Computes responsive SVG viewBox dimensions for 1-to-6 character 3D typography glyphs.
+ */
+export function get3DTypographyDimensions(text: string): { width: number; height: number; fontSize: number } {
+  const len = Math.max(1, Math.min(6, (text || 'A').trim().length));
+  if (len <= 1) {
+    return { width: 120, height: 120, fontSize: 92 };
+  }
+  if (len === 2) {
+    return { width: 170, height: 120, fontSize: 84 };
+  }
+  if (len === 3) {
+    return { width: 230, height: 120, fontSize: 78 };
+  }
+  if (len === 4) {
+    return { width: 290, height: 120, fontSize: 74 };
+  }
+  return { width: 350, height: 120, fontSize: 66 };
+}
+
+/**
+ * Generates a scalable, transparent SVG 3D letter, word (up to 6 chars), number, or symbol
+ * in one of 14 physical 3D material finishes (chrome, inflatable, glass, gold, graffiti, liquid metal, extruded).
  */
 export function build3DTypographySvg(char: string, material: Typography3DMaterial): string {
-  const safeChar = (char || 'A')
-    .slice(0, 2)
-    .toUpperCase()
-    .replace(/[<>&"']/g, '');
-  const uid = `t3d_${material.replace(/[^a-z0-9]/g, '')}_${safeChar.charCodeAt(0)}`;
+  const raw = (char || 'A').trim().slice(0, 6).toUpperCase() || 'A';
+  const safeXml = escapeSvgXml(raw);
+  const { width: vw, height: vh, fontSize: fs } = get3DTypographyDimensions(raw);
+  const cx = Math.round(vw / 2);
+  const cy = 92;
+  const uid = `t3d_${material.replace(/[^a-z0-9]/g, '')}_${hashTypographyKey(raw)}`;
+
+  const buildExtrusionStack = (
+    steps: number,
+    dxStep: number,
+    dyStep: number,
+    fills: string[],
+    fontFamily: string,
+    extraStroke?: string
+  ): string => {
+    const layers: string[] = [];
+    for (let i = steps; i >= 1; i--) {
+      const fill = fills[Math.min(fills.length - 1, Math.floor(((i - 1) / Math.max(1, steps)) * fills.length))];
+      layers.push(
+        `<text x="${(cx + i * dxStep).toFixed(1)}" y="${(cy + i * dyStep).toFixed(1)}" text-anchor="middle" font-family="${fontFamily}" font-weight="900" font-size="${fs}" fill="${fill}"${extraStroke || ''}>${safeXml}</text>`
+      );
+    }
+    return layers.join('\n        ');
+  };
 
   switch (material) {
+    case 'liquid-chrome': {
+      const ff = 'Arial Black, Impact, sans-serif';
+      const stack = buildExtrusionStack(5, 1.3, 1.6, ['#475569', '#334155', '#1e293b', '#0f172a'], ff);
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <linearGradient id="${uid}_g" x1="0%" y1="0%" x2="12%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="22%" stop-color="#cbd5e1"/>
+            <stop offset="46%" stop-color="#0f172a"/>
+            <stop offset="52%" stop-color="#f8fafc"/>
+            <stop offset="76%" stop-color="#94a3b8"/>
+            <stop offset="100%" stop-color="#e2e8f0"/>
+          </linearGradient>
+          <filter id="${uid}_s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#000000" flood-opacity="0.45"/>
+          </filter>
+        </defs>
+        ${stack}
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round" filter="url(#${uid}_s)">${safeXml}</text>
+        <text x="${cx - 1.5}" y="${cy - 2.5}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.72">${safeXml}</text>
+      </svg>`;
+    }
+
+    case 'inflatable-chrome': {
+      const ff = 'Arial Rounded MT Bold, Arial Black, sans-serif';
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <radialGradient id="${uid}_g" cx="35%" cy="24%" r="74%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="26%" stop-color="#e0e7ff"/>
+            <stop offset="54%" stop-color="#818cf8"/>
+            <stop offset="78%" stop-color="#312e81"/>
+            <stop offset="100%" stop-color="#c4b5fd"/>
+          </radialGradient>
+          <filter id="${uid}_s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="7" stdDeviation="5" flood-color="#1e1b4b" flood-opacity="0.45"/>
+          </filter>
+        </defs>
+        <text x="${cx + 2}" y="${cy + 3}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="12" stroke-linejoin="round">${safeXml}</text>
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#e0e7ff" stroke-width="7" stroke-linejoin="round" paint-order="stroke fill" filter="url(#${uid}_s)">${safeXml}</text>
+        <text x="${cx - 2.5}" y="${cy - 3.5}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-opacity="0.65" stroke-linejoin="round">${safeXml}</text>
+      </svg>`;
+    }
+
+    case 'frosted-glass': {
+      const ff = 'Arial Black, Impact, sans-serif';
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <linearGradient id="${uid}_g" x1="12%" y1="0%" x2="88%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+            <stop offset="35%" stop-color="#bae6fd" stop-opacity="0.45"/>
+            <stop offset="68%" stop-color="#c4b5fd" stop-opacity="0.38"/>
+            <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0.68"/>
+          </linearGradient>
+          <linearGradient id="${uid}_rim" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="48%" stop-color="#38bdf8"/>
+            <stop offset="100%" stop-color="#f472b6"/>
+          </linearGradient>
+          <filter id="${uid}_s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#0284c7" flood-opacity="0.35"/>
+          </filter>
+        </defs>
+        <text x="${cx + 4}" y="${cy + 4}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="#38bdf8" fill-opacity="0.22">${safeXml}</text>
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="url(#${uid}_rim)" stroke-width="3" stroke-linejoin="round" filter="url(#${uid}_s)">${safeXml}</text>
+        <text x="${cx - 2}" y="${cy - 3}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-opacity="0.82">${safeXml}</text>
+      </svg>`;
+    }
+
+    case 'graffiti-neon': {
+      const ff = 'Impact, Arial Black, sans-serif';
+      const stack = buildExtrusionStack(
+        6,
+        1.7,
+        1.8,
+        ['#09090b', '#09090b'],
+        ff,
+        ' stroke="#09090b" stroke-width="10" stroke-linejoin="round"'
+      );
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <linearGradient id="${uid}_g" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#facc15"/>
+            <stop offset="42%" stop-color="#ec4899"/>
+            <stop offset="78%" stop-color="#8b5cf6"/>
+            <stop offset="100%" stop-color="#22d3ee"/>
+          </linearGradient>
+        </defs>
+        ${stack}
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#09090b" stroke-width="8" stroke-linejoin="round" paint-order="stroke fill">${safeXml}</text>
+        <text x="${cx - 2}" y="${cy - 3}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-opacity="0.72" stroke-dasharray="18 6">${safeXml}</text>
+      </svg>`;
+    }
+
+    case 'liquid-metal': {
+      const ff = 'Arial Black, Impact, sans-serif';
+      const stack = buildExtrusionStack(5, 1.4, 1.5, ['#3b0764', '#1e1b4b', '#09090b'], ff);
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <linearGradient id="${uid}_g" x1="5%" y1="0%" x2="95%" y2="100%">
+            <stop offset="0%" stop-color="#f5d0fe"/>
+            <stop offset="20%" stop-color="#c084fc"/>
+            <stop offset="42%" stop-color="#0f172a"/>
+            <stop offset="56%" stop-color="#38bdf8"/>
+            <stop offset="76%" stop-color="#e2e8f0"/>
+            <stop offset="100%" stop-color="#1e293b"/>
+          </linearGradient>
+          <filter id="${uid}_s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#581c87" flood-opacity="0.45"/>
+          </filter>
+        </defs>
+        ${stack}
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#e9d5ff" stroke-width="2.2" stroke-linejoin="round" filter="url(#${uid}_s)">${safeXml}</text>
+        <text x="${cx - 2}" y="${cy - 3}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.7">${safeXml}</text>
+      </svg>`;
+    }
+
+    case 'extruded-block': {
+      const ff = 'Impact, Arial Black, sans-serif';
+      const stack = buildExtrusionStack(7, 1.6, 1.8, ['#1d4ed8', '#1e40af', '#1e3a8a', '#172554'], ff);
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <linearGradient id="${uid}_g" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="45%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#ea580c"/>
+          </linearGradient>
+        </defs>
+        ${stack}
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#fef9c3" stroke-width="2" stroke-linejoin="round">${safeXml}</text>
+      </svg>`;
+    }
+
+    case 'molten-gold': {
+      const ff = 'Arial Black, Impact, sans-serif';
+      const stack = buildExtrusionStack(6, 1.4, 1.7, ['#b45309', '#92400e', '#78350f', '#451a03'], ff);
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <linearGradient id="${uid}_g" x1="10%" y1="0%" x2="90%" y2="100%">
+            <stop offset="0%" stop-color="#fef9c3"/>
+            <stop offset="22%" stop-color="#facc15"/>
+            <stop offset="48%" stop-color="#92400e"/>
+            <stop offset="68%" stop-color="#fde047"/>
+            <stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+          <filter id="${uid}_s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#451a03" flood-opacity="0.45"/>
+          </filter>
+        </defs>
+        ${stack}
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#fef08a" stroke-width="2.5" stroke-linejoin="round" filter="url(#${uid}_s)">${safeXml}</text>
+        <text x="${cx - 2}" y="${cy - 3}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.68">${safeXml}</text>
+      </svg>`;
+    }
+
     case 'foil-gold':
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
         <defs>
           <linearGradient id="${uid}_g" x1="15%" y1="0%" x2="85%" y2="100%">
             <stop offset="0%" stop-color="#fff7c2"/>
@@ -66,12 +318,13 @@ export function build3DTypographySvg(char: string, material: Typography3DMateria
             <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#000000" flood-opacity="0.38"/>
           </filter>
         </defs>
-        <text x="60" y="92" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="94" fill="url(#${uid}_g)" stroke="#fef08a" stroke-width="2.5" stroke-linejoin="round" filter="url(#${uid}_s)">${safeChar}</text>
-        <text x="58" y="88" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="94" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-opacity="0.55">${safeChar}</text>
+        <text x="${cx + 3}" y="${cy + 4}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="#78350f">${safeXml}</text>
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#fef08a" stroke-width="2.5" stroke-linejoin="round" filter="url(#${uid}_s)">${safeXml}</text>
+        <text x="${cx - 2}" y="${cy - 4}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-opacity="0.55">${safeXml}</text>
       </svg>`;
 
     case 'foil-ruby':
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
         <defs>
           <linearGradient id="${uid}_g" x1="10%" y1="5%" x2="90%" y2="95%">
             <stop offset="0%" stop-color="#fda4af"/>
@@ -84,12 +337,12 @@ export function build3DTypographySvg(char: string, material: Typography3DMateria
             <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#000000" flood-opacity="0.38"/>
           </filter>
         </defs>
-        <text x="60" y="92" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="94" fill="url(#${uid}_g)" stroke="#fecdd3" stroke-width="2" stroke-linejoin="round" filter="url(#${uid}_s)">${safeChar}</text>
-        <text x="57" y="88" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="94" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.5">${safeChar}</text>
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#fecdd3" stroke-width="2" stroke-linejoin="round" filter="url(#${uid}_s)">${safeXml}</text>
+        <text x="${cx - 3}" y="${cy - 4}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.5">${safeXml}</text>
       </svg>`;
 
     case 'gummy-blue':
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
         <defs>
           <radialGradient id="${uid}_g" cx="35%" cy="28%" r="72%">
             <stop offset="0%" stop-color="#93c5fd"/>
@@ -101,12 +354,12 @@ export function build3DTypographySvg(char: string, material: Typography3DMateria
             <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.35"/>
           </filter>
         </defs>
-        <text x="60" y="92" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial Black, sans-serif" font-weight="900" font-size="94" fill="url(#${uid}_g)" stroke="#1e40af" stroke-width="4" stroke-linejoin="round" filter="url(#${uid}_s)">${safeChar}</text>
-        <text x="57" y="88" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial Black, sans-serif" font-weight="900" font-size="94" fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity="0.45">${safeChar}</text>
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial Black, sans-serif" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#1e40af" stroke-width="4" stroke-linejoin="round" filter="url(#${uid}_s)">${safeXml}</text>
+        <text x="${cx - 3}" y="${cy - 4}" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial Black, sans-serif" font-weight="900" font-size="${fs}" fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity="0.45">${safeXml}</text>
       </svg>`;
 
     case 'gummy-pink':
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
         <defs>
           <radialGradient id="${uid}_g" cx="35%" cy="28%" r="72%">
             <stop offset="0%" stop-color="#fdf2f8"/>
@@ -118,12 +371,12 @@ export function build3DTypographySvg(char: string, material: Typography3DMateria
             <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#500724" flood-opacity="0.35"/>
           </filter>
         </defs>
-        <text x="60" y="92" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial Black, sans-serif" font-weight="900" font-size="94" fill="url(#${uid}_g)" stroke="#ec4899" stroke-width="3.5" stroke-linejoin="round" filter="url(#${uid}_s)">${safeChar}</text>
-        <text x="57" y="88" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial Black, sans-serif" font-weight="900" font-size="94" fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity="0.55">${safeChar}</text>
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial Black, sans-serif" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#ec4899" stroke-width="3.5" stroke-linejoin="round" filter="url(#${uid}_s)">${safeXml}</text>
+        <text x="${cx - 3}" y="${cy - 4}" text-anchor="middle" font-family="Arial Rounded MT Bold, Arial Black, sans-serif" font-weight="900" font-size="${fs}" fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity="0.55">${safeXml}</text>
       </svg>`;
 
     case 'concrete':
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
         <defs>
           <linearGradient id="${uid}_g" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stop-color="#d6d3d1"/>
@@ -131,12 +384,12 @@ export function build3DTypographySvg(char: string, material: Typography3DMateria
             <stop offset="100%" stop-color="#78716c"/>
           </linearGradient>
         </defs>
-        <text x="65" y="96" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="92" fill="#44403c">${safeChar}</text>
-        <text x="60" y="91" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="92" fill="url(#${uid}_g)" stroke="#e7e5e4" stroke-width="1.5">${safeChar}</text>
+        <text x="${cx + 5}" y="${cy + 5}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="#44403c">${safeXml}</text>
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#e7e5e4" stroke-width="1.5">${safeXml}</text>
       </svg>`;
 
     case 'faceted-mint':
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
         <defs>
           <linearGradient id="${uid}_g" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stop-color="#ccfbf1"/>
@@ -144,16 +397,16 @@ export function build3DTypographySvg(char: string, material: Typography3DMateria
             <stop offset="100%" stop-color="#0d9488"/>
           </linearGradient>
         </defs>
-        <text x="65" y="95" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="92" fill="#115e59">${safeChar}</text>
-        <text x="60" y="90" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="92" fill="url(#${uid}_g)" stroke="#99f6e4" stroke-width="1.8">${safeChar}</text>
+        <text x="${cx + 5}" y="${cy + 5}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="#115e59">${safeXml}</text>
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#99f6e4" stroke-width="1.8">${safeXml}</text>
       </svg>`;
 
     case 'cartoon-clay':
     default:
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-        <text x="63" y="95" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="90" fill="#7e22ce" stroke="#7e22ce" stroke-width="14" stroke-linejoin="round">${safeChar}</text>
-        <text x="60" y="91" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="90" fill="#facc15" stroke="#a855f7" stroke-width="7" stroke-linejoin="round">${safeChar}</text>
-        <text x="60" y="91" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="90" fill="#fde047">${safeChar}</text>
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <text x="${cx + 3}" y="${cy + 4}" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="${fs}" fill="#7e22ce" stroke="#7e22ce" stroke-width="14" stroke-linejoin="round">${safeXml}</text>
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="${fs}" fill="#facc15" stroke="#a855f7" stroke-width="7" stroke-linejoin="round">${safeXml}</text>
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="${fs}" fill="#fde047">${safeXml}</text>
       </svg>`;
   }
 }
@@ -162,34 +415,278 @@ export const STUDIO_3D_TYPOGRAPHY_PRESETS: Array<{
   id: string;
   char: string;
   material: Typography3DMaterial;
+  category: Exclude<Typography3DCategory, 'all'>;
   name: string;
   keywords: string[];
 }> = [
+  // Chrome Letters
   {
-    id: 't3d-gold-N',
-    char: 'N',
-    material: 'foil-gold',
-    name: 'Gold Foil N',
-    keywords: ['3d', 'letter', 'foil', 'balloon', 'gold', 'n'],
+    id: 't3d-chrome-A',
+    char: 'A',
+    material: 'liquid-chrome',
+    category: 'chrome',
+    name: 'Chrome Letter A',
+    keywords: ['3d', 'chrome', 'letter', 'metallic', 'silver', 'a'],
+  },
+  {
+    id: 't3d-chrome-K',
+    char: 'K',
+    material: 'liquid-chrome',
+    category: 'chrome',
+    name: 'Chrome Letter K',
+    keywords: ['3d', 'chrome', 'letter', 'metallic', 'silver', 'k'],
+  },
+  {
+    id: 't3d-chrome-X',
+    char: 'X',
+    material: 'liquid-chrome',
+    category: 'chrome',
+    name: 'Chrome Letter X',
+    keywords: ['3d', 'chrome', 'letter', 'metallic', 'y2k', 'x'],
+  },
+  {
+    id: 't3d-chrome-VIP',
+    char: 'VIP',
+    material: 'liquid-chrome',
+    category: 'chrome',
+    name: 'Chrome VIP Badge',
+    keywords: ['3d', 'chrome', 'word', 'vip', 'flyer', 'club'],
+  },
+  {
+    id: 't3d-chrome-NEW',
+    char: 'NEW',
+    material: 'liquid-chrome',
+    category: 'chrome',
+    name: 'Chrome NEW Tag',
+    keywords: ['3d', 'chrome', 'word', 'new', 'drop', 'launch'],
+  },
+  // Inflatable Text & Balloons
+  {
+    id: 't3d-infl-HYPE',
+    char: 'HYPE',
+    material: 'inflatable-chrome',
+    category: 'inflatable',
+    name: 'Inflatable HYPE',
+    keywords: ['3d', 'inflatable', 'balloon', 'puffy', 'hype', 'poster'],
+  },
+  {
+    id: 't3d-infl-POP',
+    char: 'POP',
+    material: 'gummy-pink',
+    category: 'inflatable',
+    name: 'Inflatable Pink POP',
+    keywords: ['3d', 'inflatable', 'balloon', 'pink', 'pop'],
+  },
+  {
+    id: 't3d-infl-B',
+    char: 'B',
+    material: 'inflatable-chrome',
+    category: 'inflatable',
+    name: 'Inflatable Chrome B',
+    keywords: ['3d', 'inflatable', 'balloon', 'letter', 'b'],
   },
   {
     id: 't3d-ruby-A',
     char: 'A',
     material: 'foil-ruby',
+    category: 'inflatable',
     name: 'Ruby Foil A',
     keywords: ['3d', 'letter', 'foil', 'balloon', 'red', 'a'],
   },
   {
-    id: 't3d-ruby-T',
-    char: 'T',
-    material: 'foil-ruby',
-    name: 'Ruby Foil T',
-    keywords: ['3d', 'letter', 'foil', 'balloon', 'red', 't'],
+    id: 't3d-pink-O',
+    char: 'O',
+    material: 'gummy-pink',
+    category: 'inflatable',
+    name: 'Balloon Pink O',
+    keywords: ['3d', 'letter', 'gummy', 'bubble', 'pink', 'o'],
+  },
+  {
+    id: 't3d-pink-X',
+    char: 'X',
+    material: 'gummy-pink',
+    category: 'inflatable',
+    name: 'Balloon Pink X',
+    keywords: ['3d', 'letter', 'gummy', 'bubble', 'pink', 'x'],
+  },
+  // Glass Lettering
+  {
+    id: 't3d-glass-G',
+    char: 'G',
+    material: 'frosted-glass',
+    category: 'glass',
+    name: 'Frosted Glass G',
+    keywords: ['3d', 'glass', 'crystal', 'letter', 'frosted', 'g'],
+  },
+  {
+    id: 't3d-glass-AIR',
+    char: 'AIR',
+    material: 'frosted-glass',
+    category: 'glass',
+    name: 'Glass AIR Wordmark',
+    keywords: ['3d', 'glass', 'crystal', 'air', 'editorial'],
+  },
+  {
+    id: 't3d-glass-01',
+    char: '01',
+    material: 'frosted-glass',
+    category: 'glass',
+    name: 'Frosted Glass 01',
+    keywords: ['3d', 'glass', 'number', '01', 'minimal'],
+  },
+  {
+    id: 't3d-mint-2',
+    char: '2',
+    material: 'faceted-mint',
+    category: 'glass',
+    name: 'Faceted Mint 2',
+    keywords: ['3d', 'number', 'faceted', 'mint', 'glass', '2'],
+  },
+  {
+    id: 't3d-mint-4',
+    char: '4',
+    material: 'faceted-mint',
+    category: 'glass',
+    name: 'Faceted Mint 4',
+    keywords: ['3d', 'number', 'faceted', 'mint', 'glass', '4'],
+  },
+  // Gold Lettering
+  {
+    id: 't3d-gold-24K',
+    char: '24K',
+    material: 'molten-gold',
+    category: 'gold',
+    name: 'Molten Gold 24K',
+    keywords: ['3d', 'gold', 'luxury', '24k', 'metallic'],
+  },
+  {
+    id: 't3d-gold-PRO',
+    char: 'PRO',
+    material: 'molten-gold',
+    category: 'gold',
+    name: 'Molten Gold PRO',
+    keywords: ['3d', 'gold', 'luxury', 'pro', 'badge'],
+  },
+  {
+    id: 't3d-gold-N',
+    char: 'N',
+    material: 'foil-gold',
+    category: 'gold',
+    name: 'Gold Foil N',
+    keywords: ['3d', 'letter', 'foil', 'balloon', 'gold', 'n'],
+  },
+  {
+    id: 't3d-gold-1',
+    char: '1',
+    material: 'foil-gold',
+    category: 'gold',
+    name: 'Gold Foil 1',
+    keywords: ['3d', 'number', 'foil', 'gold', '1'],
+  },
+  // Graffiti 3D
+  {
+    id: 't3d-graf-YO',
+    char: 'YO!',
+    material: 'graffiti-neon',
+    category: 'graffiti',
+    name: 'Graffiti 3D YO!',
+    keywords: ['3d', 'graffiti', 'street', 'hiphop', 'neon', 'yo'],
+  },
+  {
+    id: 't3d-graf-RAW',
+    char: 'RAW',
+    material: 'graffiti-neon',
+    category: 'graffiti',
+    name: 'Graffiti 3D RAW',
+    keywords: ['3d', 'graffiti', 'street', 'hiphop', 'raw'],
+  },
+  {
+    id: 't3d-graf-Z',
+    char: 'Z',
+    material: 'graffiti-neon',
+    category: 'graffiti',
+    name: 'Graffiti Wildstyle Z',
+    keywords: ['3d', 'graffiti', 'letter', 'neon', 'z'],
+  },
+  {
+    id: 't3d-clay-A',
+    char: 'A',
+    material: 'cartoon-clay',
+    category: 'graffiti',
+    name: 'Clay Pop A',
+    keywords: ['3d', 'letter', 'cartoon', 'clay', 'yellow', 'a'],
+  },
+  {
+    id: 't3d-clay-X',
+    char: 'X',
+    material: 'cartoon-clay',
+    category: 'graffiti',
+    name: 'Clay Pop X',
+    keywords: ['3d', 'letter', 'cartoon', 'clay', 'yellow', 'x'],
+  },
+  // Liquid Metal
+  {
+    id: 't3d-lmet-Y2K',
+    char: 'Y2K',
+    material: 'liquid-metal',
+    category: 'liquid-metal',
+    name: 'Liquid Metal Y2K',
+    keywords: ['3d', 'liquid', 'metal', 'y2k', 'cyber', 'chrome'],
+  },
+  {
+    id: 't3d-lmet-M',
+    char: 'M',
+    material: 'liquid-metal',
+    category: 'liquid-metal',
+    name: 'Liquid Metal M',
+    keywords: ['3d', 'liquid', 'metal', 'letter', 'cyber', 'm'],
+  },
+  {
+    id: 't3d-lmet-V',
+    char: 'V',
+    material: 'liquid-metal',
+    category: 'liquid-metal',
+    name: 'Liquid Metal V',
+    keywords: ['3d', 'liquid', 'metal', 'letter', 'cyber', 'v'],
+  },
+  {
+    id: 't3d-lmet-00',
+    char: '00',
+    material: 'liquid-metal',
+    category: 'liquid-metal',
+    name: 'Liquid Metal 00',
+    keywords: ['3d', 'liquid', 'metal', 'number', '00'],
+  },
+  // Extruded Numbers
+  {
+    id: 't3d-ext-2027',
+    char: '2027',
+    material: 'extruded-block',
+    category: 'numbers',
+    name: 'Extruded 2027',
+    keywords: ['3d', 'number', 'extruded', '2027', 'newyear', 'poster'],
+  },
+  {
+    id: 't3d-ext-num1',
+    char: '#1',
+    material: 'extruded-block',
+    category: 'numbers',
+    name: 'Extruded #1',
+    keywords: ['3d', 'number', 'extruded', 'rank', 'sports', '1'],
+  },
+  {
+    id: 't3d-ext-50',
+    char: '50%',
+    material: 'extruded-block',
+    category: 'numbers',
+    name: 'Extruded 50% Promo',
+    keywords: ['3d', 'number', 'extruded', 'sale', 'discount', '50'],
   },
   {
     id: 't3d-concrete-B',
     char: 'B',
     material: 'concrete',
+    category: 'numbers',
     name: 'Concrete B',
     keywords: ['3d', 'letter', 'concrete', 'stone', 'brutalist', 'b'],
   },
@@ -197,41 +694,15 @@ export const STUDIO_3D_TYPOGRAPHY_PRESETS: Array<{
     id: 't3d-concrete-3',
     char: '3',
     material: 'concrete',
+    category: 'numbers',
     name: 'Concrete 3',
     keywords: ['3d', 'number', 'concrete', 'stone', '3'],
-  },
-  {
-    id: 't3d-mint-2',
-    char: '2',
-    material: 'faceted-mint',
-    name: 'Faceted Mint 2',
-    keywords: ['3d', 'number', 'faceted', 'mint', '2'],
-  },
-  {
-    id: 't3d-mint-4',
-    char: '4',
-    material: 'faceted-mint',
-    name: 'Faceted Mint 4',
-    keywords: ['3d', 'number', 'faceted', 'mint', '4'],
-  },
-  {
-    id: 't3d-clay-A',
-    char: 'A',
-    material: 'cartoon-clay',
-    name: 'Cartoon Clay A',
-    keywords: ['3d', 'letter', 'cartoon', 'clay', 'yellow', 'a'],
-  },
-  {
-    id: 't3d-clay-X',
-    char: 'X',
-    material: 'cartoon-clay',
-    name: 'Cartoon Clay X',
-    keywords: ['3d', 'letter', 'cartoon', 'clay', 'yellow', 'x'],
   },
   {
     id: 't3d-gummy-0',
     char: '0',
     material: 'gummy-blue',
+    category: 'numbers',
     name: 'Glossy Blue 0',
     keywords: ['3d', 'number', 'gummy', 'bubble', 'blue', '0'],
   },
@@ -239,29 +710,58 @@ export const STUDIO_3D_TYPOGRAPHY_PRESETS: Array<{
     id: 't3d-gummy-6',
     char: '6',
     material: 'gummy-blue',
+    category: 'numbers',
     name: 'Glossy Blue 6',
     keywords: ['3d', 'number', 'gummy', 'bubble', 'blue', '6'],
   },
+  // 3D Symbols
   {
-    id: 't3d-pink-O',
-    char: 'O',
-    material: 'gummy-pink',
-    name: 'Gummy Pink O',
-    keywords: ['3d', 'letter', 'gummy', 'bubble', 'pink', 'o'],
+    id: 't3d-sym-dollar',
+    char: '$',
+    material: 'molten-gold',
+    category: 'symbols',
+    name: '3D Gold Dollar $',
+    keywords: ['3d', 'symbol', 'dollar', 'money', 'gold', 'finance'],
   },
   {
-    id: 't3d-pink-X',
-    char: 'X',
-    material: 'gummy-pink',
-    name: 'Gummy Pink X',
-    keywords: ['3d', 'letter', 'gummy', 'bubble', 'pink', 'x'],
+    id: 't3d-sym-percent',
+    char: '%',
+    material: 'extruded-block',
+    category: 'symbols',
+    name: '3D Extruded Percent %',
+    keywords: ['3d', 'symbol', 'percent', 'sale', 'promo', 'discount'],
   },
   {
-    id: 't3d-gold-1',
-    char: '1',
-    material: 'foil-gold',
-    name: 'Gold Foil 1',
-    keywords: ['3d', 'number', 'foil', 'gold', '1'],
+    id: 't3d-sym-hash',
+    char: '#',
+    material: 'liquid-chrome',
+    category: 'symbols',
+    name: '3D Chrome Hashtag #',
+    keywords: ['3d', 'symbol', 'hashtag', 'chrome', 'social', 'number'],
+  },
+  {
+    id: 't3d-sym-amp',
+    char: '&',
+    material: 'frosted-glass',
+    category: 'symbols',
+    name: '3D Glass Ampersand &',
+    keywords: ['3d', 'symbol', 'ampersand', 'glass', 'editorial', 'wedding'],
+  },
+  {
+    id: 't3d-sym-bang',
+    char: '!',
+    material: 'graffiti-neon',
+    category: 'symbols',
+    name: '3D Graffiti Exclamation !',
+    keywords: ['3d', 'symbol', 'exclamation', 'graffiti', 'hype', 'alert'],
+  },
+  {
+    id: 't3d-sym-plus',
+    char: '+',
+    material: 'liquid-metal',
+    category: 'symbols',
+    name: '3D Liquid Metal Plus +',
+    keywords: ['3d', 'symbol', 'plus', 'metal', 'cyber', 'add'],
   },
 ];
 

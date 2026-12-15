@@ -18,11 +18,14 @@ import { FRAME_LIBRARY, FramePreset, FrameSubcategory } from '../../constants/fr
 import {
   STUDIO_3D_PROPS,
   STUDIO_3D_TYPOGRAPHY_PRESETS,
+  STUDIO_3D_TYPOGRAPHY_MATERIALS,
   CURATED_VECTOR_PACKS,
   ATMOSPHERIC_GRADIENTS,
   MATERIAL_PATTERN_PACK,
   build3DTypographySvg,
+  get3DTypographyDimensions,
   Typography3DMaterial,
+  Typography3DCategory,
   AtmosphericGradientPreset,
   MaterialPatternPreset,
 } from '../../constants/studioAssetsLibrary';
@@ -224,8 +227,9 @@ export const ElementsPanel = () => {
   const [cloudPacks, setCloudPacks] = useState<PremiumGraphicPack[]>([]);
 
   // 3D Typography customizer state
-  const [custom3DChar, setCustom3DChar] = useState('K');
-  const [custom3DMaterial, setCustom3DMaterial] = useState<Typography3DMaterial>('foil-gold');
+  const [custom3DChar, setCustom3DChar] = useState('2027');
+  const [custom3DMaterial, setCustom3DMaterial] = useState<Typography3DMaterial>('liquid-chrome');
+  const [type3DCategory, setType3DCategory] = useState<Typography3DCategory>('all');
 
   // Inline AI Isolated Asset Generator state
   const [aiAssetPrompt, setAiAssetPrompt] = useState('');
@@ -1739,75 +1743,132 @@ export const ElementsPanel = () => {
                 </div>
               </div>
             ) : activeFilter === '3d-type' ? (
-              <div className="flex flex-col gap-3">
-                <div className="p-3 rounded-xl bg-surface-dark-3 border border-white/10 flex flex-col gap-2.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-200">
-                    Custom 3D Letter / Number
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      maxLength={2}
-                      value={custom3DChar}
-                      onChange={(e) => setCustom3DChar(e.target.value.toUpperCase())}
-                      placeholder="A"
-                      className="w-14 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-center text-sm font-black text-white focus:outline-none focus:border-white/40"
-                    />
-                    <button
-                      onClick={() => {
-                        const char = (custom3DChar.trim() || 'A').slice(0, 2);
-                        const svg = build3DTypographySvg(char, custom3DMaterial);
-                        internalAddImageLayer(svgToDataUrl(svg), `3D ${custom3DMaterial} ${char}`, 260, 260);
-                      }}
-                      className="flex-1 py-1.5 px-3 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      Insert 3D "{custom3DChar || 'A'}"
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { id: 'foil-gold', label: 'Gold Foil' },
-                        { id: 'foil-ruby', label: 'Ruby Foil' },
-                        { id: 'gummy-blue', label: 'Blue Gummy' },
-                        { id: 'gummy-pink', label: 'Pink Gummy' },
-                        { id: 'concrete', label: 'Concrete' },
-                        { id: 'faceted-mint', label: 'Mint Facet' },
-                        { id: 'cartoon-clay', label: 'Clay Pop' },
-                      ] as Array<{ id: Typography3DMaterial; label: string }>
-                    ).map((mat) => (
-                      <button
-                        key={mat.id}
-                        onClick={() => setCustom3DMaterial(mat.id)}
-                        className={`px-2 py-1 rounded-md text-[9px] font-bold transition-all cursor-pointer ${
-                          custom3DMaterial === mat.id
-                            ? 'bg-[#FAFAFA] text-[#0A0A0C]'
-                            : 'bg-white/5 text-gray-400 hover:text-white'
-                        }`}
-                      >
-                        {mat.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              (() => {
+                const liveText = (custom3DChar.trim() || 'A').slice(0, 6);
+                const liveSvg = build3DTypographySvg(liveText, custom3DMaterial);
+                const livePreviewUrl = svgToDataUrl(liveSvg);
+                const liveDims = get3DTypographyDimensions(liveText);
+                const insertW = Math.round(liveDims.width * 2.1);
+                const insertH = Math.round(liveDims.height * 2.1);
+                const filtered3DTypePresets = STUDIO_3D_TYPOGRAPHY_PRESETS.filter(
+                  (preset) => type3DCategory === 'all' || preset.category === type3DCategory
+                );
+                const TYPE_3D_TABS: Array<{ id: Typography3DCategory; label: string }> = [
+                  { id: 'all', label: 'All' },
+                  { id: 'chrome', label: 'Chrome' },
+                  { id: 'inflatable', label: 'Inflatable' },
+                  { id: 'glass', label: 'Glass' },
+                  { id: 'gold', label: 'Gold' },
+                  { id: 'graffiti', label: 'Graffiti' },
+                  { id: 'liquid-metal', label: 'Liquid Metal' },
+                  { id: 'numbers', label: 'Numbers' },
+                  { id: 'symbols', label: 'Symbols' },
+                ];
 
-                <div className="grid grid-cols-3 gap-2.5">
-                  {STUDIO_3D_TYPOGRAPHY_PRESETS.map((preset) => {
-                    const dataUrl = svgToDataUrl(build3DTypographySvg(preset.char, preset.material));
-                    return (
-                      <button
-                        key={preset.id}
-                        onClick={() => internalAddImageLayer(dataUrl, preset.name, 260, 260)}
-                        className="group relative aspect-square bg-surface-dark-3 border border-gray-800 hover:border-white/40 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.04] cursor-pointer"
-                        title={preset.name}
-                      >
-                        {renderBadge('3d')}
-                        <img src={dataUrl} alt={preset.name} className="w-full h-full object-contain" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                return (
+                  <div className="flex flex-col gap-3">
+                    <div className="p-3 rounded-xl bg-surface-dark-3 border border-white/10 flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-200">
+                          3D Typography &amp; Lettering Studio
+                        </span>
+                        <span className="text-[9px] text-gray-500 font-mono">14 Materials</span>
+                      </div>
+                      <div className="w-full h-24 rounded-lg bg-[#14151b] border border-white/10 flex items-center justify-center p-2 overflow-hidden">
+                        <img
+                          src={livePreviewUrl}
+                          alt={`3D ${custom3DMaterial} ${liveText} preview`}
+                          className="max-w-full max-h-full object-contain"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          maxLength={6}
+                          value={custom3DChar}
+                          onChange={(e) => setCustom3DChar(e.target.value.toUpperCase())}
+                          placeholder="2027"
+                          aria-label="Custom 3D text or symbol"
+                          className="w-24 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-center text-sm font-black text-white focus:outline-none focus:border-white/40"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            internalAddImageLayer(
+                              livePreviewUrl,
+                              `3D ${custom3DMaterial} ${liveText}`,
+                              insertW,
+                              insertH
+                            );
+                          }}
+                          className="flex-1 py-1.5 px-3 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-xs font-bold transition-colors cursor-pointer truncate"
+                        >
+                          Insert 3D &ldquo;{liveText}&rdquo;
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {STUDIO_3D_TYPOGRAPHY_MATERIALS.map((mat) => (
+                          <button
+                            key={mat.id}
+                            type="button"
+                            onClick={() => setCustom3DMaterial(mat.id)}
+                            className={`px-2 py-1 rounded-md text-[9px] font-bold transition-all cursor-pointer ${
+                              custom3DMaterial === mat.id
+                                ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                                : 'bg-white/5 text-gray-400 hover:text-white'
+                            }`}
+                          >
+                            {mat.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 shrink-0 min-h-[28px] custom-scrollbar no-scrollbar">
+                      {TYPE_3D_TABS.map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setType3DCategory(tab.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                            type3DCategory === tab.id
+                              ? 'bg-[#FAFAFA] text-[#0A0A0C] border border-white'
+                              : 'bg-white/[0.04] text-gray-400 hover:text-white border border-white/10'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {filtered3DTypePresets.map((preset) => {
+                        const dataUrl = svgToDataUrl(build3DTypographySvg(preset.char, preset.material));
+                        const dims = get3DTypographyDimensions(preset.char);
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() =>
+                              internalAddImageLayer(
+                                dataUrl,
+                                preset.name,
+                                Math.round(dims.width * 2.1),
+                                Math.round(dims.height * 2.1)
+                              )
+                            }
+                            className="group relative aspect-square bg-surface-dark-3 border border-gray-800 hover:border-white/40 rounded-xl flex flex-col items-center justify-center p-2 transition-all hover:scale-[1.04] cursor-pointer"
+                            title={preset.name}
+                          >
+                            {renderBadge('3d')}
+                            <img src={dataUrl} alt={preset.name} className="w-full h-full object-contain" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()
             ) : activeFilter === 'gradients' ? (
               <div className="flex flex-col gap-2.5">
                 <p className="text-[10px] text-gray-400">
