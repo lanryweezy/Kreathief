@@ -64,7 +64,14 @@ export const TREND_WORKFLOWS_2027: readonly TrendWorkflow2027Spec[] = [
     displayFont: 'Syne',
     bodyFont: 'Space Grotesk',
     recommendedAssetQueries: ['crystal sparkle', 'rhinestone bow', 'bedazzled heart'],
-    featuredCutoutIds: ['nb3-27-lux-diamond-crown', 'nb3-27-lux-pearl-bow', 'nb3-27-lux-crystal-heel'],
+    featuredCutoutIds: [
+      'nb3-27-bedaz-sparkle-star-cluster',
+      'nb3-27-bedaz-rhinestone-bow',
+      'nb3-27-bedaz-crystal-heart',
+      'nb3-27-bedaz-rhinestone-phone-case',
+      'nb3-27-bedaz-crystal-lip-gloss',
+      'nb3-27-bedaz-pearl-gem-frame',
+    ],
   },
   {
     id: 'collage-drop',
