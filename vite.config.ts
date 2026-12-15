@@ -405,11 +405,13 @@ export default defineConfig(({ mode }) => {
             if (normalizedId.includes('/constants/massiveAssetCatalog')) {
               return 'chunk-asset-catalog';
             }
+            if (normalizedId.includes('/constants/nb3Holiday2027Packs')) {
+              return 'chunk-holiday-assets';
+            }
             if (
               normalizedId.includes('/constants/premiumGraphicPacks') ||
               normalizedId.includes('/constants/expandedPackItems') ||
               normalizedId.includes('/constants/nb3Studio2026Packs') ||
-              normalizedId.includes('/constants/nb3Holiday2027Packs') ||
               normalizedId.includes('/services/textureOverlayEngine') ||
               normalizedId.includes('/services/scalableAssetsService')
             ) {
@@ -425,14 +427,20 @@ export default defineConfig(({ mode }) => {
             ) {
               return 'chunk-llm-client';
             }
+            if (normalizedId.includes('/services/graphicDesignStyles')) {
+              return 'chunk-design-styles';
+            }
+            if (
+              normalizedId.includes('/services/designAgentOrchestrator') ||
+              normalizedId.includes('/services/designCompositionEngine') ||
+              normalizedId.includes('/services/aiDesignDirector')
+            ) {
+              return 'chunk-ai-orchestrator';
+            }
             if (
               normalizedId.includes('/services/agenticCopilot') ||
               normalizedId.includes('/services/studioAgentRuntime') ||
-              normalizedId.includes('/services/studioToolRegistry') ||
-              normalizedId.includes('/services/designAgentOrchestrator') ||
-              normalizedId.includes('/services/designCompositionEngine') ||
-              normalizedId.includes('/services/aiDesignDirector') ||
-              normalizedId.includes('/services/graphicDesignStyles')
+              normalizedId.includes('/services/studioToolRegistry')
             ) {
               return 'chunk-ai-copilot';
             }

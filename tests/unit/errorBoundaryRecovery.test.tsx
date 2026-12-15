@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { ErrorBoundary, isChunkLoadError } from '../../components/ErrorBoundary';
 
 const ThrowChunkError: React.FC = () => {
@@ -32,7 +32,7 @@ describe('ErrorBoundary production crash & stale-chunk recovery', () => {
     expect(isChunkLoadError(new Error('Normal validation failure'))).toBe(false);
   });
 
-  it('triggers a single guarded reload on stale chunk errors and shows friendly update fallback if reload already ran', () => {
+  it('triggers a single guarded reload on stale chunk errors and shows friendly update fallback if reload already ran', async () => {
     const reloadMock = vi.fn();
     Object.defineProperty(window, 'location', {
       configurable: true,
@@ -40,14 +40,16 @@ describe('ErrorBoundary production crash & stale-chunk recovery', () => {
       value: { ...originalLocation, reload: reloadMock },
     });
 
-    // First stale-chunk error triggers a guarded reload once
+    // First stale-chunk error renders a quiet BrandLoader and triggers a single guarded reload
     const { unmount } = render(
       <ErrorBoundary componentName="Studio" variant="fullscreen">
         <ThrowChunkError />
       </ErrorBoundary>
     );
-    expect(reloadMock).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('New Studio Version Available')).toBeTruthy();
+    await waitFor(() => {
+      expect(reloadMock).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByText('New Studio Version Available')).toBeNull();
     unmount();
 
     // Second stale-chunk error within 60s MUST NOT trigger an infinite reload loop

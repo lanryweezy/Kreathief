@@ -179,7 +179,7 @@ export function getErrorDetails(error: Error | unknown): ErrorDetails {
 
   // Network and permission checks follow policy/rate-limit/timeout so safety blocks, 429s, and aborts match first
   if (
-    /(?:network\s?error|failed to fetch|load failed|err_network|err_internet_disconnected|connection\s+(?:refused|reset|failed|lost|closed)|offline|\b50[23]\b)/.test(
+    /(?:network\s?error|network\s+request\s+failed|failed to fetch|fetch\s+failed|load failed|err_network|err_internet_disconnected|connection\s+(?:refused|reset|failed|lost|closed)|offline|\b50[23]\b)/.test(
       errorMessage
     )
   ) {

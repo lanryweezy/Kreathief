@@ -18,8 +18,8 @@ import {
 import { TEXT_EFFECT_STUDIO_CATEGORIES, getPresetsByCategory } from '../../services/textEffectPresets';
 
 describe('Kreathief Studio Asset Ecosystem (Premium Packs, Frames & 3D Vault)', () => {
-  it('provides 27 cohesive studio graphic packs (12+ items each) with valid SVGs/WebPs and zero duplicate defs IDs', () => {
-    expect(PREMIUM_GRAPHIC_PACKS).toHaveLength(27);
+  it('provides 62+ cohesive studio graphic packs (12+ items each) with valid SVGs/WebPs and zero duplicate defs IDs', () => {
+    expect(PREMIUM_GRAPHIC_PACKS.length).toBeGreaterThanOrEqual(62);
 
     const seenPackIds = new Set<string>();
     const seenAssetIds = new Set<string>();

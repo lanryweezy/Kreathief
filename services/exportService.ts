@@ -3020,16 +3020,45 @@ async function extendPngBytesWithMirrorBleed(pngBytes: Uint8Array, bleedPx: numb
     const copy = new Uint8Array(pngBytes.byteLength);
     copy.set(pngBytes);
     const srcBlob = new Blob([copy.buffer], { type: 'image/png' });
-    const srcUrl = URL.createObjectURL(srcBlob);
-    try {
+
+    // JSDOM cannot decode binary PNG blobs into Image/ImageBitmap; skip mirror-bleed extension in headless test DOMs.
+    if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '')) {
+      return pngBytes;
+    }
+
+    let drawable: CanvasImageSource;
+    let w = 0;
+    let h = 0;
+    let cleanup: (() => void) | undefined;
+
+    if (typeof createImageBitmap === 'function') {
+      const bitmap = await createImageBitmap(srcBlob);
+      drawable = bitmap;
+      w = bitmap.width;
+      h = bitmap.height;
+      cleanup = () => bitmap.close?.();
+    } else {
+      const srcUrl = URL.createObjectURL(srcBlob);
+      cleanup = () => URL.revokeObjectURL(srcUrl);
       const img = await new Promise<HTMLImageElement>((resolve, reject) => {
         const el = new Image();
-        el.onload = () => resolve(el);
-        el.onerror = () => reject(new Error('Failed to decode PNG for bleed extension'));
+        const timer = setTimeout(() => reject(new Error('Timed out decoding PNG for bleed extension')), 1500);
+        el.onload = () => {
+          clearTimeout(timer);
+          resolve(el);
+        };
+        el.onerror = () => {
+          clearTimeout(timer);
+          reject(new Error('Failed to decode PNG for bleed extension'));
+        };
         el.src = srcUrl;
       });
-      const w = img.naturalWidth || img.width;
-      const h = img.naturalHeight || img.height;
+      drawable = img;
+      w = img.naturalWidth || img.width;
+      h = img.naturalHeight || img.height;
+    }
+
+    try {
       const b = Math.min(bleedPx, Math.floor(Math.min(w, h) / 2));
       if (w <= 0 || h <= 0 || b <= 0) {
         return pngBytes;
@@ -3044,19 +3073,19 @@ async function extendPngBytesWithMirrorBleed(pngBytes: Uint8Array, bleedPx: numb
       }
 
       // 1) Center 1:1 unstretched trim artwork
-      ctx.drawImage(img, b, b, w, h);
+      ctx.drawImage(drawable, b, b, w, h);
 
       // 2) Top & bottom mirrored bleed strips
       ctx.save();
       ctx.translate(b, b);
       ctx.scale(1, -1);
-      ctx.drawImage(img, 0, 0, w, b, 0, 0, w, b);
+      ctx.drawImage(drawable, 0, 0, w, b, 0, 0, w, b);
       ctx.restore();
 
       ctx.save();
       ctx.translate(b, b + h);
       ctx.scale(1, -1);
-      ctx.drawImage(img, 0, h - b, w, b, 0, -b, w, b);
+      ctx.drawImage(drawable, 0, h - b, w, b, 0, -b, w, b);
       ctx.restore();
 
       // 3) Left & right mirrored bleed strips (sampling extended vertical height to fill corners seamlessly)
@@ -3078,7 +3107,7 @@ async function extendPngBytesWithMirrorBleed(pngBytes: Uint8Array, bleedPx: numb
       }
       return new Uint8Array(await outBlob.arrayBuffer());
     } finally {
-      URL.revokeObjectURL(srcUrl);
+      cleanup?.();
     }
   } catch (err) {
     log.warn('[exportService] Bleed mirror extension skipped; proceeding with trim raster', err);
