@@ -23,6 +23,7 @@ import { Toggle } from '../Toggle';
 import { StaticLayerRenderer } from '../StaticLayerRenderer';
 import { computeProjectVersionHash, formatShortVersionHash } from '../../utils/reviewUtils';
 import { canNativeShareFiles, shareOrDownloadBlob } from '../../utils/shareExport';
+import { generateAppIconLaunchPackZip } from '../../utils/appIconPackGenerator';
 import { EXPORT_PRESETS, type ExportFormatType, type ExportModalProps } from './export/exportPresets';
 
 const DevModeModal = React.lazy(() => import('./DevModeModal').then((m) => ({ default: m.DevModeModal })));
@@ -880,6 +881,69 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     }
   };
 
+  const handleExportAppIconPack = async () => {
+    setIsExporting(true);
+    setExportProgress(5);
+    setExportStage('Rendering active artboard for App Icon Pack...');
+    try {
+      let pngBlob: Blob | null = onGetPngBlob ? await onGetPngBlob() : null;
+      if (!pngBlob) {
+        const activeBoard = artboards?.find((a) => a.id === activeArtboardId) || artboards?.[0];
+        if (!activeBoard) {
+          throw new Error('No active artboard available to export.');
+        }
+        const bw = activeBoard.width || currentSize.width || 1024;
+        const bh = activeBoard.height || currentSize.height || 1024;
+        pngBlob = await exportDesignToImage(activeBoard.layers || [], {
+          width: bw,
+          height: bh,
+          format: 'png',
+          quality: 1,
+          background: true,
+          backgroundColor: activeBoard.backgroundColor || canvasBackgroundColor || '#0f172a',
+          artboardId: activeBoard.id,
+          baseWidth: bw,
+          baseHeight: bh,
+        });
+      }
+      if (!pngBlob) {
+        throw new Error('Could not render active artboard PNG.');
+      }
+      const sourceDataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to encode canvas snapshot.'));
+        reader.readAsDataURL(pngBlob);
+      });
+
+      const result = await generateAppIconLaunchPackZip(
+        sourceDataUrl,
+        {
+          appName: projectTitle && projectTitle !== 'Untitled Design' ? projectTitle : filename || 'My App',
+          tagline: 'Built with Kreathief Studio',
+          backgroundColor: canvasBackgroundColor || '#0f172a',
+          useGradient: false,
+          paddingPercent: 0,
+        },
+        (pct, stageLabel) => {
+          setExportProgress(pct);
+          setExportStage(stageLabel);
+        }
+      );
+
+      downloadBlob(result.blob, result.filename);
+      analyticsService.trackExport('png', 1, { appIconPack: true, fileCount: result.fileCount });
+      addToast(`Exported App Icon Launch Pack (${result.fileCount} files: iOS, Android, Web & OG)!`, 'success');
+    } catch (e: any) {
+      log.error('[ExportModal] App Icon Pack export failed', e);
+      addToast(e?.message || 'Failed to export App Icon Launch Pack.', 'error');
+    } finally {
+      setIsExporting(false);
+      setExportStage('');
+      setExportProgress(0);
+    }
+  };
+
   const handleCopySvgToClipboard = async () => {
     if (!selectedLayerIds || selectedLayerIds.length !== 1) {
       addToast('Select exactly one layer to copy as SVG', 'warning');
@@ -1648,6 +1712,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   </div>
                 </button>
               </div>
+
+              {/* 1-Click App Icon & Launch Pack (.ZIP) */}
+              <button
+                type="button"
+                data-testid="export-app-icon-pack-btn"
+                onClick={() => void handleExportAppIconPack()}
+                disabled={isExporting}
+                className="w-full py-2.5 px-3.5 rounded-xl border border-brand-500/35 bg-brand-500/10 hover:bg-brand-500/20 text-xs font-bold text-white transition-all flex items-center justify-between gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+                title="Export 29-file ZIP: iOS Xcode AppIcon.appiconset, Android mipmaps & adaptive icon, multi-res favicon.ico, site.webmanifest & 1200x630 OG card"
+              >
+                <span className="flex items-center gap-2">
+                  <Icons.Download className="w-3.5 h-3.5 text-brand-300" />
+                  <span>1-Click App Icon & Launch Pack (.ZIP)</span>
+                </span>
+                <span className="text-micro font-mono text-brand-200">iOS | Android | ICO | OG</span>
+              </button>
             </div>
           </div>
 

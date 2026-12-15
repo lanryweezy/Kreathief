@@ -1639,6 +1639,82 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     ],
     relatedSlugs: ['smart-resize', 'cmyk-print-pdf', 'ai-brand-poster-maker'],
   },
+  'app-icon-generator': {
+    slug: 'app-icon-generator',
+    title: 'App Icon & Launch Pack Generator',
+    metaTitle: 'Free App Icon Generator (iOS Xcode, Android Adaptive, Favicon.ico & OG Card) | Kreathief',
+    metaDescription:
+      'Generate a complete 29-file App Icon Launch Pack ZIP in your browser: iOS AppIcon.appiconset with Contents.json, Android mipmaps + adaptive icon, multi-res favicon.ico, site.webmanifest, and 1200x630 OpenGraph card. 100% free.',
+    badge: 'Free Developer & Indie Utility',
+    headline: 'Generate Every iOS, Android, PWA & Favicon Size in One Click.',
+    subheadline:
+      'Drop any square logo or design to preview live iOS squircle, Android adaptive circle, macOS dock, and 16px browser tab icons — then export a ready-to-ship Launch Pack ZIP with zero sign-up.',
+    heroCta: 'Design Custom 3D App Icon in Kreathief',
+    editorToolParam: 'app-icon',
+    demoType: 'resize',
+    benefits: [
+      {
+        title: 'Drop-In Xcode & Android Bundles',
+        description:
+          'Exports a complete ios/AppIcon.appiconset folder with valid Contents.json plus Android Play Store 512px, mipmap densities, and 432px adaptive foreground icons.',
+        iconName: 'Layers',
+      },
+      {
+        title: 'Real Multi-Resolution favicon.ico + PWA',
+        description:
+          'Encodes a crisp multi-step downscaled binary favicon.ico (16/32/48px), apple-touch-icon, maskable 512px PWA icon, site.webmanifest, and copy-paste HTML head tags.',
+        iconName: 'Code',
+      },
+      {
+        title: 'Auto-Composed 1200x630 Social OG Card',
+        description:
+          'Includes a studio-lit OpenGraph launch card featuring your squircle app icon, app title, and tagline for crisp previews on X, LinkedIn, Slack, and iMessage.',
+        iconName: 'Sparkles',
+      },
+      {
+        title: '100% Private In-Browser Processing',
+        description:
+          'Every PNG, binary ICO, and ZIP archive is rendered locally on your machine with zero server uploads and zero watermarks.',
+        iconName: 'Lock',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Upload your icon or logo',
+        description: 'Drop any PNG, SVG, WebP, or JPG artwork and adjust padding or gradient backing live.',
+      },
+      {
+        step: '02',
+        title: 'Preview across every OS',
+        description:
+          'Inspect iOS squircle, Android adaptive circle, macOS dock, and 16px browser tab clarity in Light or Dark mode.',
+      },
+      {
+        step: '03',
+        title: 'Download your Launch Pack ZIP',
+        description: 'Grab all 29 production assets, Xcode Contents.json, favicon.ico, and HTML tags in one click.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'What sizes are included in the App Icon Launch Pack ZIP?',
+        answer:
+          'The ZIP includes 10 iOS AppIcon sizes (40px to 1024px) plus Xcode Contents.json, 7 Android sizes (Play Store 512px, mdpi-xxxhdpi mipmaps, and 432px adaptive foreground), Web/PWA icons (16/32/48/180/192/512/maskable + real multi-res favicon.ico + site.webmanifest + head-tags.html), and a 1200x630 OpenGraph launch card.',
+      },
+      {
+        question: 'Does the iOS icon stay full-bleed square without baked-in rounded corners?',
+        answer:
+          'Yes. Apple rejects App Store icons with transparent rounded corners, so our iOS exports stay full-bleed square while the live preview shows the exact iOS squircle mask.',
+      },
+      {
+        question: 'Can I also export App Icon Launch Packs from designs I make in Kreathief Studio?',
+        answer:
+          'Yes. Open the Export modal inside the Kreathief Editor and click App Icon Pack (.ZIP) to export your active artboard directly as a complete multi-platform launch bundle.',
+      },
+    ],
+    relatedSlugs: ['safe-zone-checker', 'mockup-generator', 'ai-brand-poster-maker'],
+  },
 };
 
 export const SEGMENT_ALIASES: Record<string, string> = {

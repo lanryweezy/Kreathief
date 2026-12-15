@@ -14,6 +14,7 @@ import {
   type SafeZonePlatform,
 } from '../../utils/cmykGamutScan';
 import { Button } from '../Button';
+import { AppIconWorkbench } from './AppIconWorkbench';
 
 interface ToolWorkbenchProps {
   feature: FeaturePageData;
@@ -77,6 +78,7 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
   const isPsdTool = feature.slug === 'psd-editor-online' || feature.editorToolParam === 'psd';
   const isCmykTool = feature.slug === 'cmyk-print-pdf' || feature.editorToolParam === 'cmyk-pdf';
   const isSafeZoneTool = feature.slug === 'safe-zone-checker';
+  const isAppIconTool = feature.slug === 'app-icon-generator';
 
   useEffect(() => {
     if (!isCmykTool) {
@@ -792,7 +794,9 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
         </div>
       )}
 
-      {!isPsdTool && !isCmykTool && !isSafeZoneTool && !isPromptTool && (
+      {isAppIconTool && <AppIconWorkbench onLaunchEditor={onLaunchEditor} />}
+
+      {!isPsdTool && !isCmykTool && !isSafeZoneTool && !isPromptTool && !isAppIconTool && (
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <input
             ref={fileInputRef}
