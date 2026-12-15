@@ -1772,7 +1772,9 @@ export const ElementsPanel = () => {
                         <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-200">
                           3D Typography &amp; Lettering Studio
                         </span>
-                        <span className="text-[9px] text-gray-500 font-mono">18 Materials</span>
+                        <span className="text-[9px] text-gray-500 font-mono">
+                          {STUDIO_3D_TYPOGRAPHY_MATERIALS.length} Materials
+                        </span>
                       </div>
                       <div className="w-full h-24 rounded-lg bg-[#14151b] border border-white/10 flex items-center justify-center p-2 overflow-hidden">
                         <img
@@ -1821,6 +1823,24 @@ export const ElementsPanel = () => {
                             {mat.label}
                           </button>
                         ))}
+                      </div>
+                      <div className="flex items-center gap-1 overflow-x-auto pt-1 border-t border-white/5 custom-scrollbar no-scrollbar">
+                        {['2027', 'DROP', 'VIP', 'SALE', 'LIVE', '50%', '#1', '₦', '$', '%', '&', '@', '∞', '★'].map(
+                          (token) => (
+                            <button
+                              key={token}
+                              type="button"
+                              onClick={() => setCustom3DChar(token)}
+                              className={`px-2 py-0.5 rounded text-[9px] font-black whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                                custom3DChar === token
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-white/[0.04] text-gray-400 hover:text-white hover:bg-white/10'
+                              }`}
+                            >
+                              {token}
+                            </button>
+                          )
+                        )}
                       </div>
                     </div>
 

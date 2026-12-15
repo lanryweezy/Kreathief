@@ -4,14 +4,20 @@ import { NB3_STUDIO_3D_PROPS } from './nb3Studio2026Packs';
 export type Typography3DMaterial =
   | 'liquid-chrome'
   | 'chrome-drip'
+  | 'chrome-razor'
   | 'inflatable-chrome'
+  | 'balloon-gold'
   | 'frosted-glass'
+  | 'prism-glass'
   | 'foil-gold'
   | 'molten-gold'
+  | 'obsidian-gold'
   | 'diamond-iced'
   | 'graffiti-neon'
+  | 'graffiti-wildstyle'
   | 'neon-tube'
   | 'liquid-metal'
+  | 'acid-slime'
   | 'holographic-foil'
   | 'extruded-block'
   | 'foil-ruby'
@@ -39,14 +45,20 @@ export const STUDIO_3D_TYPOGRAPHY_MATERIALS: Array<{
 }> = [
   { id: 'liquid-chrome', label: 'Chrome', category: 'chrome' },
   { id: 'chrome-drip', label: 'Chrome Drip', category: 'chrome' },
+  { id: 'chrome-razor', label: 'Razor Chrome', category: 'chrome' },
   { id: 'inflatable-chrome', label: 'Inflatable', category: 'inflatable' },
+  { id: 'balloon-gold', label: 'Gold Balloon', category: 'inflatable' },
   { id: 'frosted-glass', label: 'Glass', category: 'glass' },
+  { id: 'prism-glass', label: 'Prism Glass', category: 'glass' },
   { id: 'foil-gold', label: 'Gold Foil', category: 'gold' },
   { id: 'molten-gold', label: 'Molten Gold', category: 'gold' },
+  { id: 'obsidian-gold', label: 'Obsidian Gold', category: 'gold' },
   { id: 'diamond-iced', label: 'Iced Diamond', category: 'gold' },
   { id: 'graffiti-neon', label: 'Graffiti 3D', category: 'graffiti' },
+  { id: 'graffiti-wildstyle', label: 'Wildstyle 3D', category: 'graffiti' },
   { id: 'neon-tube', label: 'Neon Tube', category: 'graffiti' },
   { id: 'liquid-metal', label: 'Liquid Metal', category: 'liquid-metal' },
+  { id: 'acid-slime', label: 'Acid Liquid', category: 'liquid-metal' },
   { id: 'holographic-foil', label: 'Holo Foil', category: 'liquid-metal' },
   { id: 'extruded-block', label: 'Extruded 3D', category: 'chrome' },
   { id: 'foil-ruby', label: 'Ruby Foil', category: 'inflatable' },
@@ -134,15 +146,15 @@ export function get3DTypographyDimensions(text: string): { width: number; height
 
 /**
  * Generates a scalable, transparent SVG 3D letter, word (up to 10 chars), number, or symbol
- * in one of 18 physical 3D material finishes (chrome, inflatable, glass, gold, diamond, graffiti, neon, liquid metal, extruded).
+ * in one of 24 physical 3D material finishes (chrome, inflatable, glass, gold, diamond, graffiti, neon, liquid metal, extruded).
  */
-export function build3DTypographySvg(char: string, material: Typography3DMaterial): string {
+export function build3DTypographySvg(char: string, material: Typography3DMaterial, idPrefix = 't3d'): string {
   const raw = (char || 'A').trim().slice(0, 10).toUpperCase() || 'A';
   const safeXml = escapeSvgXml(raw);
   const { width: vw, height: vh, fontSize: fs } = get3DTypographyDimensions(raw);
   const cx = Math.round(vw / 2);
   const cy = 92;
-  const uid = `t3d_${material.replace(/[^a-z0-9]/g, '')}_${hashTypographyKey(raw)}`;
+  const uid = `${idPrefix}_${material.replace(/[^a-z0-9]/g, '')}_${hashTypographyKey(raw)}`;
 
   const buildExtrusionStack = (
     steps: number,
@@ -501,6 +513,129 @@ export function build3DTypographySvg(char: string, material: Typography3DMateria
         <text x="${cx + 5}" y="${cy + 5}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="#115e59">${safeXml}</text>
         <text x="${cx}" y="${cy}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#99f6e4" stroke-width="1.8">${safeXml}</text>
       </svg>`;
+
+    case 'chrome-razor': {
+      const ff = 'Impact, Arial Black, sans-serif';
+      const stack = buildExtrusionStack(8, 1.1, 1.8, ['#38bdf8', '#334155', '#0f172a', '#020617'], ff);
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <linearGradient id="${uid}_g" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="22%" stop-color="#bae6fd"/>
+            <stop offset="46%" stop-color="#0f172a"/>
+            <stop offset="53%" stop-color="#f0abfc"/>
+            <stop offset="76%" stop-color="#94a3b8"/>
+            <stop offset="100%" stop-color="#ffffff"/>
+          </linearGradient>
+          <filter id="${uid}_s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#38bdf8" flood-opacity="0.45"/>
+          </filter>
+        </defs>
+        ${stack}
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="miter" filter="url(#${uid}_s)">${safeXml}</text>
+      </svg>`;
+    }
+
+    case 'balloon-gold': {
+      const ff = 'Arial Black, sans-serif';
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <radialGradient id="${uid}_g" cx="38%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#fffbeb"/>
+            <stop offset="28%" stop-color="#fde047"/>
+            <stop offset="68%" stop-color="#d97706"/>
+            <stop offset="100%" stop-color="#78350f"/>
+          </radialGradient>
+          <filter id="${uid}_s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="8" stdDeviation="4" flood-color="#451a03" flood-opacity="0.45"/>
+          </filter>
+        </defs>
+        <text x="${cx + 3}" y="${cy + 5}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="#78350f" stroke="#78350f" stroke-width="16" stroke-linejoin="round">${safeXml}</text>
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#fef08a" stroke-width="9" stroke-linejoin="round" filter="url(#${uid}_s)">${safeXml}</text>
+        <text x="${cx - 2}" y="${cy - 4}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="none" stroke="#ffffff" stroke-opacity="0.72" stroke-width="2.2" stroke-linejoin="round">${safeXml}</text>
+      </svg>`;
+    }
+
+    case 'prism-glass': {
+      const ff = 'Arial Black, sans-serif';
+      const stack = buildExtrusionStack(5, 1.0, 1.5, ['#38bdf8', '#818cf8', '#c084fc'], ff);
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <linearGradient id="${uid}_g" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.92"/>
+            <stop offset="45%" stop-color="#c084fc" stop-opacity="0.45"/>
+            <stop offset="100%" stop-color="#f472b6" stop-opacity="0.82"/>
+          </linearGradient>
+          <linearGradient id="${uid}_r" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="50%" stop-color="#67e8f9"/>
+            <stop offset="100%" stop-color="#f472b6"/>
+          </linearGradient>
+        </defs>
+        <g opacity="0.42">${stack}</g>
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="url(#${uid}_r)" stroke-width="3.2" stroke-linejoin="round">${safeXml}</text>
+      </svg>`;
+    }
+
+    case 'graffiti-wildstyle': {
+      const ff = 'Impact, Arial Black, sans-serif';
+      const stack = buildExtrusionStack(
+        9,
+        1.3,
+        1.7,
+        ['#18181b', '#09090b'],
+        ff,
+        ' stroke="#09090b" stroke-width="10" stroke-linejoin="round"'
+      );
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <linearGradient id="${uid}_g" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#facc15"/>
+            <stop offset="48%" stop-color="#f97316"/>
+            <stop offset="100%" stop-color="#ec4899"/>
+          </linearGradient>
+        </defs>
+        ${stack}
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#09090b" stroke-width="6" stroke-linejoin="round">${safeXml}</text>
+        <text x="${cx - 1.5}" y="${cy - 3}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="none" stroke="#ffffff" stroke-opacity="0.78" stroke-width="1.6">${safeXml}</text>
+      </svg>`;
+    }
+
+    case 'obsidian-gold': {
+      const ff = 'Arial Black, Impact, sans-serif';
+      const stack = buildExtrusionStack(7, 1.1, 1.8, ['#fef08a', '#d4af37', '#b45309', '#78350f'], ff);
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <linearGradient id="${uid}_g" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#3f3f46"/>
+            <stop offset="50%" stop-color="#18181b"/>
+            <stop offset="100%" stop-color="#09090b"/>
+          </linearGradient>
+        </defs>
+        ${stack}
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#facc15" stroke-width="3.2" stroke-linejoin="round">${safeXml}</text>
+      </svg>`;
+    }
+
+    case 'acid-slime': {
+      const ff = 'Arial Black, sans-serif';
+      const stack = buildExtrusionStack(7, 0.9, 2.0, ['#4d7c0f', '#1a2e05', '#09090b'], ff);
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}">
+        <defs>
+          <linearGradient id="${uid}_g" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ecfccb"/>
+            <stop offset="32%" stop-color="#c4f135"/>
+            <stop offset="72%" stop-color="#65a30d"/>
+            <stop offset="100%" stop-color="#bef264"/>
+          </linearGradient>
+          <filter id="${uid}_s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#84cc16" flood-opacity="0.45"/>
+          </filter>
+        </defs>
+        ${stack}
+        <text x="${cx}" y="${cy}" text-anchor="middle" font-family="${ff}" font-weight="900" font-size="${fs}" fill="url(#${uid}_g)" stroke="#ecfccb" stroke-width="2.4" stroke-linejoin="round" filter="url(#${uid}_s)">${safeXml}</text>
+      </svg>`;
+    }
 
     case 'cartoon-clay':
     default:
@@ -991,6 +1126,391 @@ export const STUDIO_3D_TYPOGRAPHY_PRESETS: Array<{
     category: 'inflatable',
     name: 'Ruby Foil HOT',
     keywords: ['3d', 'hot', 'foil', 'promo', 'trending'],
+  },
+  // Wave 2 Expanded 3D Typography & Lettering Presets (+48 across all 8 classes -> 106 total)
+  {
+    id: 't3d-razor-B',
+    char: 'B',
+    material: 'chrome-razor',
+    category: 'chrome',
+    name: 'Razor Chrome B',
+    keywords: ['3d', 'chrome', 'letter', 'razor', 'b', 'y2k'],
+  },
+  {
+    id: 't3d-razor-C',
+    char: 'C',
+    material: 'chrome-razor',
+    category: 'chrome',
+    name: 'Razor Chrome C',
+    keywords: ['3d', 'chrome', 'letter', 'razor', 'c', 'y2k'],
+  },
+  {
+    id: 't3d-razor-D',
+    char: 'D',
+    material: 'chrome-razor',
+    category: 'chrome',
+    name: 'Razor Chrome D',
+    keywords: ['3d', 'chrome', 'letter', 'razor', 'd', 'y2k'],
+  },
+  {
+    id: 't3d-razor-E',
+    char: 'E',
+    material: 'liquid-chrome',
+    category: 'chrome',
+    name: 'Chrome Letter E',
+    keywords: ['3d', 'chrome', 'letter', 'e', 'silver'],
+  },
+  {
+    id: 't3d-razor-F',
+    char: 'F',
+    material: 'chrome-drip',
+    category: 'chrome',
+    name: 'Chrome Drip F',
+    keywords: ['3d', 'chrome', 'letter', 'f', 'drip'],
+  },
+  {
+    id: 't3d-razor-H',
+    char: 'H',
+    material: 'chrome-razor',
+    category: 'chrome',
+    name: 'Razor Chrome H',
+    keywords: ['3d', 'chrome', 'letter', 'h', 'y2k'],
+  },
+  {
+    id: 't3d-razor-M',
+    char: 'M',
+    material: 'liquid-chrome',
+    category: 'chrome',
+    name: 'Chrome Letter M',
+    keywords: ['3d', 'chrome', 'letter', 'm', 'silver'],
+  },
+  {
+    id: 't3d-razor-R',
+    char: 'R',
+    material: 'chrome-razor',
+    category: 'chrome',
+    name: 'Razor Chrome R',
+    keywords: ['3d', 'chrome', 'letter', 'r', 'y2k'],
+  },
+  {
+    id: 't3d-razor-S',
+    char: 'S',
+    material: 'chrome-drip',
+    category: 'chrome',
+    name: 'Chrome Drip S',
+    keywords: ['3d', 'chrome', 'letter', 's', 'drip'],
+  },
+  {
+    id: 't3d-razor-Z',
+    char: 'Z',
+    material: 'chrome-razor',
+    category: 'chrome',
+    name: 'Razor Chrome Z',
+    keywords: ['3d', 'chrome', 'letter', 'z', 'y2k'],
+  },
+  {
+    id: 't3d-inf-pop',
+    char: 'POP',
+    material: 'balloon-gold',
+    category: 'inflatable',
+    name: 'Gold Balloon POP',
+    keywords: ['3d', 'inflatable', 'balloon', 'pop', 'gold'],
+  },
+  {
+    id: 't3d-inf-fun',
+    char: 'FUN',
+    material: 'gummy-pink',
+    category: 'inflatable',
+    name: 'Pink Balloon FUN',
+    keywords: ['3d', 'inflatable', 'balloon', 'fun', 'pink'],
+  },
+  {
+    id: 't3d-inf-yay',
+    char: 'YAY',
+    material: 'gummy-blue',
+    category: 'inflatable',
+    name: 'Blue Balloon YAY',
+    keywords: ['3d', 'inflatable', 'balloon', 'yay', 'blue'],
+  },
+  {
+    id: 't3d-inf-wow',
+    char: 'WOW',
+    material: 'balloon-gold',
+    category: 'inflatable',
+    name: 'Gold Balloon WOW',
+    keywords: ['3d', 'inflatable', 'balloon', 'wow', 'promo'],
+  },
+  {
+    id: 't3d-inf-cool',
+    char: 'COOL',
+    material: 'inflatable-chrome',
+    category: 'inflatable',
+    name: 'Chrome Balloon COOL',
+    keywords: ['3d', 'inflatable', 'balloon', 'cool', 'chrome'],
+  },
+  {
+    id: 't3d-inf-party',
+    char: 'PARTY',
+    material: 'foil-ruby',
+    category: 'inflatable',
+    name: 'Ruby Balloon PARTY',
+    keywords: ['3d', 'inflatable', 'balloon', 'party', 'flyer'],
+  },
+  {
+    id: 't3d-gls-pure',
+    char: 'PURE',
+    material: 'prism-glass',
+    category: 'glass',
+    name: 'Prism Glass PURE',
+    keywords: ['3d', 'glass', 'prism', 'pure', 'beauty'],
+  },
+  {
+    id: 't3d-gls-aura',
+    char: 'AURA',
+    material: 'prism-glass',
+    category: 'glass',
+    name: 'Prism Glass AURA',
+    keywords: ['3d', 'glass', 'prism', 'aura', 'glow'],
+  },
+  {
+    id: 't3d-gls-ice',
+    char: 'ICE',
+    material: 'frosted-glass',
+    category: 'glass',
+    name: 'Frosted Glass ICE',
+    keywords: ['3d', 'glass', 'frosted', 'ice', 'cool'],
+  },
+  {
+    id: 't3d-gls-air',
+    char: 'AIR',
+    material: 'faceted-mint',
+    category: 'glass',
+    name: 'Mint Glass AIR',
+    keywords: ['3d', 'glass', 'mint', 'air', 'clean'],
+  },
+  {
+    id: 't3d-gls-glow',
+    char: 'GLOW',
+    material: 'prism-glass',
+    category: 'glass',
+    name: 'Prism Glass GLOW',
+    keywords: ['3d', 'glass', 'prism', 'glow', 'skincare'],
+  },
+  {
+    id: 't3d-gls-zero',
+    char: 'ZERO',
+    material: 'frosted-glass',
+    category: 'glass',
+    name: 'Frosted Glass ZERO',
+    keywords: ['3d', 'glass', 'zero', 'minimal'],
+  },
+  {
+    id: 't3d-gld-king',
+    char: 'KING',
+    material: 'obsidian-gold',
+    category: 'gold',
+    name: 'Obsidian Gold KING',
+    keywords: ['3d', 'gold', 'obsidian', 'king', 'luxury'],
+  },
+  {
+    id: 't3d-gld-boss',
+    char: 'BOSS',
+    material: 'obsidian-gold',
+    category: 'gold',
+    name: 'Obsidian Gold BOSS',
+    keywords: ['3d', 'gold', 'obsidian', 'boss', 'luxury'],
+  },
+  {
+    id: 't3d-gld-luxe',
+    char: 'LUXE',
+    material: 'foil-gold',
+    category: 'gold',
+    name: 'Gold Foil LUXE',
+    keywords: ['3d', 'gold', 'luxe', 'luxury', 'fashion'],
+  },
+  {
+    id: 't3d-gld-win',
+    char: 'WIN',
+    material: 'molten-gold',
+    category: 'gold',
+    name: 'Molten Gold WIN',
+    keywords: ['3d', 'gold', 'win', 'sports', 'award'],
+  },
+  {
+    id: 't3d-gld-pro',
+    char: 'PRO',
+    material: 'obsidian-gold',
+    category: 'gold',
+    name: 'Obsidian Gold PRO',
+    keywords: ['3d', 'gold', 'pro', 'saas', 'badge'],
+  },
+  {
+    id: 't3d-gld-icon',
+    char: 'ICON',
+    material: 'diamond-iced',
+    category: 'gold',
+    name: 'Iced Diamond ICON',
+    keywords: ['3d', 'diamond', 'iced', 'icon', 'hiphop'],
+  },
+  {
+    id: 't3d-grf-hype',
+    char: 'HYPE',
+    material: 'graffiti-wildstyle',
+    category: 'graffiti',
+    name: 'Wildstyle 3D HYPE',
+    keywords: ['3d', 'graffiti', 'wildstyle', 'hype', 'streetwear'],
+  },
+  {
+    id: 't3d-grf-fire',
+    char: 'FIRE',
+    material: 'graffiti-wildstyle',
+    category: 'graffiti',
+    name: 'Wildstyle 3D FIRE',
+    keywords: ['3d', 'graffiti', 'wildstyle', 'fire', 'drop'],
+  },
+  {
+    id: 't3d-grf-rave',
+    char: 'RAVE',
+    material: 'graffiti-neon',
+    category: 'graffiti',
+    name: 'Neon Graffiti RAVE',
+    keywords: ['3d', 'graffiti', 'neon', 'rave', 'club'],
+  },
+  {
+    id: 't3d-grf-vibe',
+    char: 'VIBE',
+    material: 'graffiti-wildstyle',
+    category: 'graffiti',
+    name: 'Wildstyle 3D VIBE',
+    keywords: ['3d', 'graffiti', 'vibe', 'music', 'afrobeats'],
+  },
+  {
+    id: 't3d-grf-boom',
+    char: 'BOOM',
+    material: 'cartoon-clay',
+    category: 'graffiti',
+    name: 'Clay Pop BOOM',
+    keywords: ['3d', 'graffiti', 'clay', 'boom', 'comic'],
+  },
+  {
+    id: 't3d-grf-club',
+    char: 'CLUB',
+    material: 'neon-tube',
+    category: 'graffiti',
+    name: 'Neon Tube CLUB',
+    keywords: ['3d', 'neon', 'club', 'nightlife', 'flyer'],
+  },
+  {
+    id: 't3d-lm-cyber',
+    char: 'CYBER',
+    material: 'liquid-metal',
+    category: 'liquid-metal',
+    name: 'Liquid Metal CYBER',
+    keywords: ['3d', 'liquid-metal', 'cyber', 'y2k', 'future'],
+  },
+  {
+    id: 't3d-lm-acid',
+    char: 'ACID',
+    material: 'acid-slime',
+    category: 'liquid-metal',
+    name: 'Acid Liquid ACID',
+    keywords: ['3d', 'acid', 'liquid', 'slime', 'streetwear'],
+  },
+  {
+    id: 't3d-lm-wave',
+    char: 'WAVE',
+    material: 'holographic-foil',
+    category: 'liquid-metal',
+    name: 'Holo Foil WAVE',
+    keywords: ['3d', 'holo', 'wave', 'liquid-metal', 'music'],
+  },
+  {
+    id: 't3d-lm-drop',
+    char: 'DROP',
+    material: 'acid-slime',
+    category: 'liquid-metal',
+    name: 'Acid Liquid DROP',
+    keywords: ['3d', 'acid', 'drop', 'streetwear', 'launch'],
+  },
+  {
+    id: 't3d-lm-next',
+    char: 'NEXT',
+    material: 'liquid-metal',
+    category: 'liquid-metal',
+    name: 'Liquid Metal NEXT',
+    keywords: ['3d', 'liquid-metal', 'next', 'tech', 'ai'],
+  },
+  {
+    id: 't3d-lm-flux',
+    char: 'FLUX',
+    material: 'holographic-foil',
+    category: 'liquid-metal',
+    name: 'Holo Foil FLUX',
+    keywords: ['3d', 'holo', 'flux', 'y2k'],
+  },
+  {
+    id: 't3d-num-50pct',
+    char: '50%',
+    material: 'extruded-block',
+    category: 'numbers',
+    name: 'Extruded 3D 50%',
+    keywords: ['3d', 'number', '50%', 'sale', 'discount', 'extruded'],
+  },
+  {
+    id: 't3d-num-100',
+    char: '100',
+    material: 'obsidian-gold',
+    category: 'numbers',
+    name: 'Obsidian Gold 100',
+    keywords: ['3d', 'number', '100', 'gold', 'score'],
+  },
+  {
+    id: 't3d-num-247',
+    char: '24/7',
+    material: 'chrome-razor',
+    category: 'numbers',
+    name: 'Razor Chrome 24/7',
+    keywords: ['3d', 'number', '24/7', 'chrome', 'always'],
+  },
+  {
+    id: 't3d-num-no1',
+    char: '#1',
+    material: 'balloon-gold',
+    category: 'numbers',
+    name: 'Gold Balloon #1',
+    keywords: ['3d', 'number', '#1', 'winner', 'gold'],
+  },
+  {
+    id: 't3d-sym-euro',
+    char: '€',
+    material: 'obsidian-gold',
+    category: 'symbols',
+    name: 'Obsidian Gold Euro €',
+    keywords: ['3d', 'symbol', 'euro', 'currency', 'finance'],
+  },
+  {
+    id: 't3d-sym-pound',
+    char: '£',
+    material: 'foil-gold',
+    category: 'symbols',
+    name: 'Gold Foil Pound £',
+    keywords: ['3d', 'symbol', 'pound', 'currency', 'finance'],
+  },
+  {
+    id: 't3d-sym-heart',
+    char: '♥',
+    material: 'foil-ruby',
+    category: 'symbols',
+    name: 'Ruby Foil Heart ♥',
+    keywords: ['3d', 'symbol', 'heart', 'love', 'ruby'],
+  },
+  {
+    id: 't3d-sym-crown',
+    char: '♛',
+    material: 'balloon-gold',
+    category: 'symbols',
+    name: 'Gold Balloon Crown ♛',
+    keywords: ['3d', 'symbol', 'crown', 'king', 'luxury'],
   },
 ];
 

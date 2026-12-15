@@ -74,18 +74,24 @@ describe('Kreathief Studio Asset Ecosystem (Premium Packs, Frames & 3D Vault)', 
     }
   });
 
-  it('generates valid 3D typography SVGs across all 18 physical materials and 8 lettering classes', () => {
+  it('generates valid 3D typography SVGs across all 24 physical materials and 8 lettering classes', () => {
     const materials: Typography3DMaterial[] = [
       'liquid-chrome',
       'chrome-drip',
+      'chrome-razor',
       'inflatable-chrome',
+      'balloon-gold',
       'frosted-glass',
+      'prism-glass',
       'foil-gold',
       'molten-gold',
+      'obsidian-gold',
       'diamond-iced',
       'graffiti-neon',
+      'graffiti-wildstyle',
       'neon-tube',
       'liquid-metal',
+      'acid-slime',
       'holographic-foil',
       'extruded-block',
       'foil-ruby',
@@ -109,7 +115,7 @@ describe('Kreathief Studio Asset Ecosystem (Premium Packs, Frames & 3D Vault)', 
     expect(longWordSvg).toContain('viewBox="0 0 450 120"');
     expect(longWordSvg).toContain('>SOLD OUT</text>');
 
-    expect(STUDIO_3D_TYPOGRAPHY_PRESETS.length).toBeGreaterThanOrEqual(58);
+    expect(STUDIO_3D_TYPOGRAPHY_PRESETS.length).toBeGreaterThanOrEqual(106);
     expect(STUDIO_3D_PROPS.length).toBeGreaterThanOrEqual(13);
     expect(ATMOSPHERIC_GRADIENTS.length).toBeGreaterThanOrEqual(6);
   });

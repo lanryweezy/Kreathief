@@ -8,6 +8,7 @@ import { EDITORIAL_FRAMES_INFOGRAPHICS_PACKS } from './editorialFramesInfographi
 import { FUTURE_TECH_COLLECTION_PACKS } from './futureTechCollectionPacks';
 import { PAN_AFRICAN_CONTEMPORARY_PACKS } from './panAfricanContemporaryPacks';
 import { STREETWEAR_CULTURE_EXPANSION_PACKS } from './streetwearCultureExpansionPack';
+import { TYPOGRAPHY_3D_LETTERING_PACKS } from './typography3dLetteringPack';
 import { EXPANDED_PACK_ITEMS_WAVE_2A } from './expandedPackWave2A';
 import { EXPANDED_PACK_ITEMS_WAVE_2B } from './expandedPackWave2B';
 import { FOOD_HOSPITALITY_EXPANSION_ITEMS } from './foodHospitalityExpansion';
@@ -1793,6 +1794,7 @@ const withExpandedItems = (pack: PremiumGraphicPack): PremiumGraphicPack => {
 
 export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
   ...NB3_2026_TREND_PACKS,
+  ...TYPOGRAPHY_3D_LETTERING_PACKS,
   ...STREETWEAR_CULTURE_EXPANSION_PACKS,
   ...PAN_AFRICAN_CONTEMPORARY_PACKS,
   ...FUTURE_TECH_COLLECTION_PACKS,
