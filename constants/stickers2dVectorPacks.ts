@@ -608,4 +608,209 @@ export const STICKERS_2D_VECTOR_PACKS: PremiumGraphicPack[] = [
       },
     ],
   },
+  {
+    id: 'african-contemporary-editorial-2027',
+    title: 'African Contemporary Life & Lagos Editorial',
+    subtitle:
+      '15 Lagos transport, Adire/Ankara fashion motifs, Lekki bridge skyline, Afrobeats music, Yabacon tech, Naira fintech & Eko stamps',
+    accentColor: '#10b981',
+    badge: 'LAGOS 2D',
+    items: [
+      {
+        id: 'afr27-danfo-stripe-badge',
+        name: 'Lagos Danfo Express Route Badge',
+        keywords: ['lagos', 'danfo', 'transport', 'bus', 'nigeria', 'eko', 'yellow', 'badge', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 84">
+          <rect x="6" y="8" width="168" height="68" rx="12" fill="#facc15" stroke="#09090b" stroke-width="5"/>
+          <rect x="6" y="34" width="168" height="8" fill="#09090b"/>
+          <rect x="6" y="46" width="168" height="6" fill="#09090b"/>
+          <text x="90" y="28" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="14" fill="#09090b" letter-spacing="2">OSHODI - VI - LEKKI</text>
+          <text x="90" y="68" text-anchor="middle" font-family="monospace" font-weight="800" font-size="11" fill="#09090b" letter-spacing="3">EKO EXPRESS</text>
+        </svg>`,
+      },
+      {
+        id: 'afr27-lagos-route-pin',
+        name: 'Lagos Island Transit Pin Emblem',
+        keywords: ['lagos', 'transport', 'map', 'pin', 'island', 'lekki', 'nigeria', 'location'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 132">
+          <path d="M60 10 C32 10 14 32 14 58 C14 90 60 122 60 122 C60 122 106 90 106 58 C106 32 88 10 60 10 Z" fill="#10b981" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/>
+          <circle cx="60" cy="54" r="24" fill="#09090b" stroke="#facc15" stroke-width="4"/>
+          <text x="60" y="60" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="15" fill="#facc15" letter-spacing="1">LOS</text>
+        </svg>`,
+      },
+      {
+        id: 'afr27-adire-indigo-tile',
+        name: 'Adire Indigo Geometric Textile Motif',
+        keywords: ['african', 'lagos', 'fashion', 'adire', 'indigo', 'textile', 'pattern', 'yoruba', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <rect x="8" y="8" width="104" height="104" rx="14" fill="#1e3a8a" stroke="#e0f2fe" stroke-width="4"/>
+          <polygon points="60,18 102,60 60,102 18,60" fill="none" stroke="#93c5fd" stroke-width="3.5"/>
+          <polygon points="60,34 86,60 60,86 34,60" fill="none" stroke="#ffffff" stroke-width="3"/>
+          <circle cx="60" cy="60" r="10" fill="#facc15"/>
+          <circle cx="30" cy="30" r="5" fill="#93c5fd"/>
+          <circle cx="90" cy="30" r="5" fill="#93c5fd"/>
+          <circle cx="30" cy="90" r="5" fill="#93c5fd"/>
+          <circle cx="90" cy="90" r="5" fill="#93c5fd"/>
+        </svg>`,
+      },
+      {
+        id: 'afr27-asooke-crest',
+        name: 'Royal Aso-Oke & Gele Fashion Crest',
+        keywords: ['african', 'lagos', 'fashion', 'asooke', 'gele', 'owambe', 'emerald', 'gold', 'crest'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 112">
+          <path d="M18 76 C22 36 46 20 70 20 C94 20 118 36 122 76 Z" fill="#065f46" stroke="#facc15" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M26 64 Q70 36 114 64 M34 50 Q70 28 106 50" fill="none" stroke="#facc15" stroke-width="3"/>
+          <rect x="22" y="76" width="96" height="16" rx="8" fill="#facc15" stroke="#09090b" stroke-width="3.5"/>
+          <circle cx="70" cy="18" r="6" fill="#dc2626" stroke="#facc15" stroke-width="2.5"/>
+        </svg>`,
+      },
+      {
+        id: 'afr27-ankara-diamond',
+        name: 'Contemporary Ankara Sunburst Emblem',
+        keywords: ['african', 'fashion', 'ankara', 'pattern', 'geometric', 'gold', 'textile', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <polygon points="60,8 112,60 60,112 8,60" fill="#ea580c" stroke="#09090b" stroke-width="4.5" stroke-linejoin="round"/>
+          <polygon points="60,24 96,60 60,96 24,60" fill="#facc15" stroke="#09090b" stroke-width="3.5"/>
+          <polygon points="60,40 80,60 60,80 40,60" fill="#065f46"/>
+          <circle cx="60" cy="60" r="8" fill="#ffffff"/>
+        </svg>`,
+      },
+      {
+        id: 'afr27-jollof-stamp',
+        name: 'Smoky Party Jollof Culinary Seal',
+        keywords: ['lagos', 'food', 'jollof', 'rice', 'nigeria', 'restaurant', 'menu', 'badge', 'stamp'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130">
+          <circle cx="65" cy="65" r="54" fill="#dc2626" stroke="#fef08a" stroke-width="5"/>
+          <circle cx="65" cy="65" r="44" fill="none" stroke="#fef08a" stroke-width="2" stroke-dasharray="5 4"/>
+          <text x="65" y="54" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="14" fill="#fef08a" letter-spacing="1.5">PARTY</text>
+          <text x="65" y="76" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="18" fill="#ffffff" letter-spacing="1">JOLLOF</text>
+          <text x="65" y="94" text-anchor="middle" font-family="monospace" font-weight="700" font-size="9" fill="#fef08a" letter-spacing="2">SMOKY &amp; HOT</text>
+        </svg>`,
+      },
+      {
+        id: 'afr27-suya-grill-badge',
+        name: 'Lagos Suya Night-Grill Flame Emblem',
+        keywords: ['lagos', 'food', 'suya', 'grill', 'yaji', 'nightlife', 'restaurant', 'badge'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 88">
+          <rect x="8" y="10" width="140" height="68" rx="14" fill="#09090b" stroke="#f97316" stroke-width="4.5"/>
+          <path d="M36 22 C44 32 48 40 46 52 C44 62 36 66 30 62 C22 58 22 46 28 38 C32 32 34 26 36 22 Z" fill="#f97316"/>
+          <text x="94" y="44" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="19" fill="#ffffff" letter-spacing="2">SUYA</text>
+          <text x="94" y="64" text-anchor="middle" font-family="monospace" font-weight="700" font-size="10" fill="#facc15" letter-spacing="2">YAJI SPICE</text>
+        </svg>`,
+      },
+      {
+        id: 'afr27-gangan-rhythm',
+        name: 'Afrobeats Gangan Drum Emblem',
+        keywords: ['lagos', 'music', 'afrobeats', 'gangan', 'talking', 'drum', 'nigeria', 'concert'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 130">
+          <path d="M26 20 H94 L74 65 L94 110 H26 L46 65 Z" fill="#b45309" stroke="#fef08a" stroke-width="4.5" stroke-linejoin="round"/>
+          <ellipse cx="60" cy="20" rx="34" ry="8" fill="#fef3c7" stroke="#09090b" stroke-width="3"/>
+          <ellipse cx="60" cy="110" rx="34" ry="8" fill="#78350f" stroke="#fef08a" stroke-width="3"/>
+          <line x1="36" y1="26" x2="50" y2="104" stroke="#fef3c7" stroke-width="2.5"/>
+          <line x1="60" y1="28" x2="60" y2="102" stroke="#fef3c7" stroke-width="2.5"/>
+          <line x1="84" y1="26" x2="70" y2="104" stroke="#fef3c7" stroke-width="2.5"/>
+        </svg>`,
+      },
+      {
+        id: 'afr27-afrobeats-wave',
+        name: 'Afrobeats Live Soundwave Badge',
+        keywords: ['lagos', 'music', 'afrobeats', 'soundwave', 'concert', 'detty', 'december', 'flyer'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 76">
+          <rect x="6" y="8" width="164" height="60" rx="30" fill="#09090b" stroke="#10b981" stroke-width="4"/>
+          <g stroke="#facc15" stroke-width="5" stroke-linecap="round">
+            <line x1="32" y1="30" x2="32" y2="46"/>
+            <line x1="44" y1="20" x2="44" y2="56"/>
+            <line x1="56" y1="26" x2="56" y2="50"/>
+            <line x1="68" y1="18" x2="68" y2="58"/>
+          </g>
+          <text x="122" y="44" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="14" fill="#ffffff" letter-spacing="1.2">AFROBEATS</text>
+        </svg>`,
+      },
+      {
+        id: 'afr27-lekki-bridge-lineart',
+        name: 'Lekki-Ikoyi Link Bridge Architectural Vector',
+        keywords: ['lagos', 'architecture', 'lekki', 'ikoyi', 'bridge', 'landmark', 'eko', 'lineart'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 116">
+          <line x1="12" y1="88" x2="168" y2="88" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+          <path d="M90 14 L74 102 M90 14 L106 102" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>
+          <g stroke="#facc15" stroke-width="2.2">
+            <line x1="90" y1="22" x2="24" y2="86"/>
+            <line x1="90" y1="32" x2="42" y2="86"/>
+            <line x1="90" y1="44" x2="58" y2="86"/>
+            <line x1="90" y1="22" x2="156" y2="86"/>
+            <line x1="90" y1="32" x2="138" y2="86"/>
+            <line x1="90" y1="44" x2="122" y2="86"/>
+          </g>
+        </svg>`,
+      },
+      {
+        id: 'afr27-vi-skyline',
+        name: 'Victoria Island Geometric Skyline',
+        keywords: ['lagos', 'architecture', 'skyline', 'victoria', 'island', 'buildings', 'city', 'vector'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 96">
+          <path d="M12 84 V52 H32 V84 M36 84 V34 H58 V84 M62 84 V18 H88 V84 M92 84 V30 H116 V84 M120 84 V44 H142 V84 M146 84 V56 H168 V84" fill="#18181b" stroke="#38bdf8" stroke-width="3.5" stroke-linejoin="round"/>
+          <line x1="8" y1="84" x2="172" y2="84" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>
+          <rect x="68" y="28" width="6" height="6" fill="#facc15"/>
+          <rect x="78" y="28" width="6" height="6" fill="#facc15"/>
+          <rect x="68" y="42" width="6" height="6" fill="#facc15"/>
+          <rect x="100" y="40" width="6" height="6" fill="#38bdf8"/>
+        </svg>`,
+      },
+      {
+        id: 'afr27-yabacon-tech-crest',
+        name: 'Yabacon Valley Tech Startup Crest',
+        keywords: ['lagos', 'technology', 'yaba', 'yabacon', 'startup', 'africa', 'fintech', 'circuit'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">
+          <polygon points="70,10 124,40 124,100 70,130 16,100 16,40" fill="#09090b" stroke="#10b981" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M44 50 H64 V70 H96 M44 90 H76 V70" fill="none" stroke="#22d3ee" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="44" cy="50" r="5" fill="#10b981"/>
+          <circle cx="96" cy="70" r="5" fill="#facc15"/>
+          <circle cx="44" cy="90" r="5" fill="#22d3ee"/>
+        </svg>`,
+      },
+      {
+        id: 'afr27-naira-pay-badge',
+        name: 'Instant Naira Fintech Pay Emblem',
+        keywords: ['lagos', 'technology', 'fintech', 'naira', 'payment', 'nigeria', 'banking', 'badge'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130">
+          <defs>
+            <linearGradient id="afr27_ngn_g" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#10b981"/>
+              <stop offset="100%" stop-color="#047857"/>
+            </linearGradient>
+          </defs>
+          <circle cx="65" cy="65" r="52" fill="url(#afr27_ngn_g)" stroke="#ffffff" stroke-width="5"/>
+          <text x="65" y="82" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="52" fill="#ffffff">₦</text>
+        </svg>`,
+      },
+      {
+        id: 'afr27-eko-vibe-stamp',
+        name: 'EKO NO WAHALA Street Stamp',
+        keywords: ['lagos', 'eko', 'everyday', 'culture', 'nigeria', 'stamp', 'badge', 'pidgin'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 88">
+          <rect x="8" y="10" width="148" height="68" rx="10" transform="rotate(-3 82 44)" fill="#10b981" stroke="#09090b" stroke-width="4.5"/>
+          <text x="82" y="42" text-anchor="middle" transform="rotate(-3 82 44)" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="16" fill="#09090b" letter-spacing="1.5">EKO FOR SHOW</text>
+          <text x="82" y="62" text-anchor="middle" transform="rotate(-3 82 44)" font-family="monospace" font-weight="800" font-size="10" fill="#ffffff" letter-spacing="2.5">LAGOS • 2027</text>
+        </svg>`,
+      },
+      {
+        id: 'afr27-lagos-sunset-palm',
+        name: 'Detty December Palm Sunset Emblem',
+        keywords: ['lagos', 'detty', 'december', 'sunset', 'palm', 'beach', 'everyday', 'party'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130">
+          <defs>
+            <linearGradient id="afr27_sun_g" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stop-color="#facc15"/>
+              <stop offset="55%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#ec4899"/>
+            </linearGradient>
+          </defs>
+          <circle cx="65" cy="65" r="50" fill="url(#afr27_sun_g)" stroke="#ffffff" stroke-width="4.5"/>
+          <path d="M22 86 H108 M28 96 H102" stroke="#09090b" stroke-width="4" stroke-linecap="round"/>
+          <path d="M64 106 C64 80 68 62 76 44" fill="none" stroke="#09090b" stroke-width="6" stroke-linecap="round"/>
+          <path d="M76 44 C60 32 44 36 34 48 M76 44 C66 26 52 20 40 24 M76 44 C90 30 104 34 112 46 M76 44 C90 42 100 50 104 60" fill="none" stroke="#09090b" stroke-width="5" stroke-linecap="round"/>
+        </svg>`,
+      },
+    ],
+  },
 ];
