@@ -2,6 +2,7 @@ import type { PremiumGraphicPack } from './premiumGraphicPacks';
 import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 import { NB3_WAVE3_CUTOUT_PACKS } from './nb3Wave3CutoutPacks';
+import { NB3_WAVE4_CUTOUT_PACKS } from './nb3Wave4CutoutPacks';
 
 /**
  * 800 studio-grade transparent WebP 2026/2027 design & industry assets across 42 trending packs
@@ -104,6 +105,7 @@ export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
 export const NB3_CHRISTMAS_3D_ASSETS = [...NB3_CHRISTMAS_3D_PACK.items, ...NB3_HOLIDAY_2027_ALL_ASSETS];
 
 export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
+  ...NB3_WAVE4_CUTOUT_PACKS,
   ...NB3_WAVE3_CUTOUT_PACKS,
   ...NB3_HOLIDAY_2027_PACKS,
   {
@@ -4831,6 +4833,9 @@ export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
  * ElementsPanel "3D Studio Props" rail for 1-click access.
  */
 const LIFESTYLE_NB3_PACK_IDS = new Set([
+  'nb3-faith-gospel-2027',
+  'nb3-weddings-events-2027',
+  'nb3-natural-botanical-props-2027',
   'nb3-characters-poses-2027',
   'nb3-football-fightnight-2027',
   'nb3-blank-packaging-2027',
