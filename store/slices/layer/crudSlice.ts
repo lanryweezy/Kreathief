@@ -157,10 +157,20 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
     const lastArtboard = get().artboards[get().artboards.length - 1];
     const x = lastArtboard ? lastArtboard.x + lastArtboard.width + 100 : 0;
 
-    set((state) => ({
-      artboards: [...state.artboards, { id, name, x, y: 0, width, height, layers: [] }],
-      activeArtboardId: id,
-    }));
+    set((state) => {
+      const prevGlobalBg = state.canvasBackgroundColor || '#ffffff';
+      const normalizedExisting = state.artboards.map((ab) =>
+        ab.backgroundColor ? ab : { ...ab, backgroundColor: prevGlobalBg }
+      );
+      return {
+        artboards: [
+          ...normalizedExisting,
+          { id, name, x, y: 0, width, height, backgroundColor: '#ffffff', layers: [] },
+        ],
+        activeArtboardId: id,
+        canvasBackgroundColor: '#ffffff',
+      };
+    });
   },
 
   magicResize: (newWidth: number, newHeight: number, newName?: string) => {
@@ -192,7 +202,7 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
           width: newWidth,
           height: newHeight,
           layers: newLayers,
-          backgroundColor: currentArtboard.backgroundColor,
+          backgroundColor: currentArtboard.backgroundColor || state.canvasBackgroundColor || '#ffffff',
         },
       ],
       activeArtboardId: id,
@@ -235,6 +245,8 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
         y: 0,
         width: f.width,
         height: f.height,
+        backgroundColor:
+          adapted.backgroundColor || currentArtboard.backgroundColor || state.canvasBackgroundColor || '#ffffff',
       };
       nextX += f.width + 100;
       return artboard;
@@ -307,6 +319,7 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
       ...structuredClone(source),
       id: duplicatedId,
       name: `${source.name || 'Artboard'} Copy`,
+      backgroundColor: source.backgroundColor || state.canvasBackgroundColor || '#ffffff',
       layers: clonedLayers,
     };
 

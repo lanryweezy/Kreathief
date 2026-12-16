@@ -53,7 +53,25 @@ export const createCanvasSlice: StateCreator<StoreState, [], [], CanvasSlice> = 
   },
   setCanvasBackgroundColor: (canvasBackgroundColor) => {
     get().saveToHistory?.();
-    set({ canvasBackgroundColor });
+    set((state) => {
+      const prevGlobalBg = state.canvasBackgroundColor || '#ffffff';
+      const activeId = state.activeArtboardId;
+      const artboards = Array.isArray(state.artboards)
+        ? state.artboards.map((ab) => {
+            if (ab.id === activeId) {
+              return { ...ab, backgroundColor: canvasBackgroundColor };
+            }
+            // Preserve every other artboard's existing visual background so changing
+            // the active artboard never leaks onto sibling artboards on the workspace.
+            return ab.backgroundColor ? ab : { ...ab, backgroundColor: prevGlobalBg };
+          })
+        : state.artboards;
+
+      return {
+        canvasBackgroundColor,
+        artboards,
+      };
+    });
   },
   setCanvasFilters: (input) => {
     // saveToHistory is debounced, so slider drags collapse into one entry

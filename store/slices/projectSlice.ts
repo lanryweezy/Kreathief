@@ -447,12 +447,16 @@ export const createProjectSlice: StateCreator<StoreState, [], [], ProjectSlice> 
       ];
     }
 
+    const fallbackBg = project.state.canvasBackgroundColor || '#ffffff';
+    artboards = artboards.map((ab: any) => (ab.backgroundColor ? ab : { ...ab, backgroundColor: fallbackBg }));
+    const activeBoard = artboards.find((ab: any) => ab.id === activeArtboardId) || artboards[0];
+
     set({
       projectId: project.id,
       projectTitle: project.name,
       artboards,
       activeArtboardId,
-      canvasBackgroundColor: project.state.canvasBackgroundColor || '#ffffff',
+      canvasBackgroundColor: activeBoard?.backgroundColor || fallbackBg,
       canvasFilters: project.state.canvasFilters || {
         brightness: 100,
         contrast: 100,

@@ -167,6 +167,8 @@ export const initialLayerState = {
 
       height: 1080,
 
+      backgroundColor: '#ffffff',
+
       layers: [],
     },
   ],
@@ -216,11 +218,13 @@ export const createBaseLayerSlice: StateCreator<StoreState, [], [], Partial<Laye
 
   setActiveArtboardId: (id) =>
     set((state) => {
+      const target = state.artboards.find((a: Artboard) => a.id === id);
+      const nextBg = target?.backgroundColor || state.canvasBackgroundColor;
       if (state.activeArtboardId === id) {
-        return { activeArtboardId: id };
+        return { activeArtboardId: id, canvasBackgroundColor: nextBg };
       }
 
-      return { activeArtboardId: id, selectedLayerIds: [] };
+      return { activeArtboardId: id, selectedLayerIds: [], canvasBackgroundColor: nextBg };
     }),
 
   updateArtboard: (id, partial) =>

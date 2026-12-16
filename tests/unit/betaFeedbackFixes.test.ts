@@ -7,6 +7,7 @@ import {
 } from '../../utils/blurEngine';
 import { clampCropRect, computeImageEdgeResizeCrop, computeImageRenderGeometry } from '../../utils/imageEdgeResize';
 import { exportToSvg } from '../../services/exportService';
+import { useStore } from '../../store/useStore';
 
 describe('Beta feedback regression tests', () => {
   describe('Blur engine & persistence fixes', () => {
@@ -189,6 +190,35 @@ describe('Beta feedback regression tests', () => {
       expect(svg).toContain('y="-90"');
       expect(svg).toContain('width="800"');
       expect(svg).toContain('height="600"');
+    });
+  });
+
+  describe('Per-artboard independent background colors', () => {
+    it('changes only the selected artboard background without affecting sibling artboards', () => {
+      const store = useStore.getState();
+      store.setArtboards([
+        { id: 'ab-1', name: 'Artboard 1', x: 0, y: 0, width: 1080, height: 1080, layers: [] },
+        { id: 'ab-2', name: 'Artboard 2', x: 1180, y: 0, width: 1080, height: 1080, layers: [] },
+      ]);
+      useStore.setState({ activeArtboardId: 'ab-1', canvasBackgroundColor: '#ffffff' });
+
+      // Select artboard 2 and change its background to navy
+      useStore.getState().setActiveArtboardId('ab-2');
+      useStore.getState().setCanvasBackgroundColor('#0f172a');
+
+      const afterFirstChange = useStore.getState();
+      expect(afterFirstChange.artboards.find((a) => a.id === 'ab-1')?.backgroundColor).toBe('#ffffff');
+      expect(afterFirstChange.artboards.find((a) => a.id === 'ab-2')?.backgroundColor).toBe('#0f172a');
+      expect(afterFirstChange.canvasBackgroundColor).toBe('#0f172a');
+
+      // Switch back to artboard 1 -> toolbar color syncs to #ffffff; change it to warm gold
+      useStore.getState().setActiveArtboardId('ab-1');
+      expect(useStore.getState().canvasBackgroundColor).toBe('#ffffff');
+
+      useStore.getState().setCanvasBackgroundColor('#fef3c7');
+      const afterSecondChange = useStore.getState();
+      expect(afterSecondChange.artboards.find((a) => a.id === 'ab-1')?.backgroundColor).toBe('#fef3c7');
+      expect(afterSecondChange.artboards.find((a) => a.id === 'ab-2')?.backgroundColor).toBe('#0f172a');
     });
   });
 });

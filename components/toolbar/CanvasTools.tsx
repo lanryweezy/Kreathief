@@ -18,6 +18,8 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
   // ⚡ Bolt Optimization: Consolidate multiple useStore hooks into a single useShallow call
   // to reduce subscription overhead and prevent unnecessary re-renders.
   const {
+    artboards,
+    activeArtboardId,
     canvasBackgroundColor,
     setCanvasBackgroundColor,
     canvasFilters,
@@ -33,6 +35,8 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
     setSpatialPinMode,
   } = useStore(
     useShallow((state) => ({
+      artboards: state.artboards,
+      activeArtboardId: state.activeArtboardId,
       canvasBackgroundColor: state.canvasBackgroundColor,
       setCanvasBackgroundColor: state.setCanvasBackgroundColor,
       canvasFilters: state.canvasFilters,
@@ -197,7 +201,7 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
       </div>
 
       <ColorPicker
-        value={canvasBackgroundColor}
+        value={artboards.find((a) => a.id === activeArtboardId)?.backgroundColor || canvasBackgroundColor}
         onChange={(color) => {
           setCanvasBackgroundColor(color);
         }}
