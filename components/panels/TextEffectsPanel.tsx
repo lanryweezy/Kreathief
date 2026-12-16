@@ -1,5 +1,5 @@
 import { Icons } from '../../constants';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { PanelHeader } from './PanelHeader';
 import {
   TEXT_EFFECT_PRESETS,
@@ -10,6 +10,27 @@ import {
   TextEffectCategory,
   TextEffectPreset,
 } from '../../services/textEffectPresets';
+import { normalizeHexColor } from '../../utils/editableSvgElement';
+
+const EFFECT_QUICK_SWATCHES = [
+  { name: 'Gold', hex: '#D4AF37' },
+  { name: 'Crimson', hex: '#EF4444' },
+  { name: 'Emerald', hex: '#10B981' },
+  { name: 'Royal Blue', hex: '#2563EB' },
+  { name: 'Cyan', hex: '#06B6D4' },
+  { name: 'Hot Pink', hex: '#EC4899' },
+  { name: 'Violet', hex: '#8B5CF6' },
+  { name: 'Amber', hex: '#F59E0B' },
+  { name: 'Pure White', hex: '#FFFFFF' },
+  { name: 'Obsidian', hex: '#111827' },
+];
+
+function safeHexInputValue(raw: unknown, fallback = '#ffffff'): string {
+  if (typeof raw !== 'string') {
+    return fallback;
+  }
+  return normalizeHexColor(raw) || fallback;
+}
 
 interface TextEffectsPanelProps {
   effects?: {
@@ -87,6 +108,64 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
   const [lightAngle, setLightAngle] = useState(effects.warpParams?.lightAngle ?? 45);
   const [warpEditing, setWarpEditing] = useState(!!effects.isWarpEditing);
 
+  // Full color control state for text fill, gradients, 3D depth/echo, and surface FX tinting
+  const [fillColor, setFillColor] = useState(() => safeHexInputValue(effects.color, '#ffffff'));
+  const [gradEnabled, setGradEnabled] = useState(Boolean(effects.gradient?.enabled));
+  const [gradStart, setGradStart] = useState(() =>
+    safeHexInputValue(effects.gradient?.startColor || effects.gradient?.colors?.[0]?.color, '#ff007f')
+  );
+  const [gradEnd, setGradEnd] = useState(() =>
+    safeHexInputValue(
+      effects.gradient?.endColor || effects.gradient?.colors?.[effects.gradient?.colors?.length - 1]?.color,
+      '#38bdf8'
+    )
+  );
+  const [depthColor, setDepthColor] = useState(() => safeHexInputValue(effects.depthColor, '#1f2937'));
+  const [surfaceTint, setSurfaceTint] = useState(() =>
+    safeHexInputValue(effects.surfaceEffect?.tintColor || effects.color, '#38bdf8')
+  );
+
+  // Sync local controls whenever the user selects a different text layer or changes properties externally
+  useEffect(() => {
+    setStyleType(effects.styleType || 'normal');
+    setWarpStyle(effects.warpStyle || 'none');
+    setCurve(effects.curve || 0);
+    setDepth(effects.depth || 0);
+    setNeonEnabled(Boolean(effects.neonGlow?.enabled));
+    setNeonColor(safeHexInputValue(effects.neonGlow?.color, '#7d2ae8'));
+    setNeonIntensity(effects.neonGlow?.intensity ?? 50);
+    setNeonSpread(effects.neonGlow?.spread ?? 30);
+    setNeonFlicker(Boolean(effects.neonGlow?.flicker));
+    setShadowEnabled(Boolean(effects.textShadow));
+    setShadowX(effects.textShadow?.offsetX ?? 2);
+    setShadowY(effects.textShadow?.offsetY ?? 2);
+    setShadowBlur(effects.textShadow?.blur ?? 4);
+    setShadowColor(safeHexInputValue(effects.textShadow?.color, '#000000'));
+    setStrokeEnabled(Boolean(effects.textStroke));
+    setStrokeWidth(effects.textStroke?.width ?? 1);
+    setStrokeColor(safeHexInputValue(effects.textStroke?.color, '#000000'));
+    setWarpRotateX(effects.warpParams?.rotateX ?? 0);
+    setWarpRotateY(effects.warpParams?.rotateY ?? 0);
+    setWarpPerspective(effects.warpParams?.perspective ?? 800);
+    setExtrusion3d(Boolean(effects.warpParams?.is3dExtrusion));
+    setDepth3d(effects.warpParams?.depth3d ?? 12);
+    setLightAngle(effects.warpParams?.lightAngle ?? 45);
+    setWarpEditing(Boolean(effects.isWarpEditing));
+    setFillColor(safeHexInputValue(effects.color, '#ffffff'));
+    setGradEnabled(Boolean(effects.gradient?.enabled));
+    setGradStart(safeHexInputValue(effects.gradient?.startColor || effects.gradient?.colors?.[0]?.color, '#ff007f'));
+    setGradEnd(
+      safeHexInputValue(
+        effects.gradient?.endColor || effects.gradient?.colors?.[effects.gradient?.colors?.length - 1]?.color,
+        '#38bdf8'
+      )
+    );
+    setDepthColor(safeHexInputValue(effects.depthColor, '#1f2937'));
+    if (effects.surfaceEffect?.tintColor) {
+      setSurfaceTint(safeHexInputValue(effects.surfaceEffect.tintColor, '#38bdf8'));
+    }
+  }, [effects]);
+
   const handleStyleTypeChange = useCallback(
     (type: 'normal' | 'hollow' | 'lift' | 'echo' | 'emboss' | 'deboss') => {
       setStyleType(type);
@@ -129,52 +208,219 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
     [effects, onChange]
   );
 
-  const handleNeonChange = useCallback(
-    (enabledOverride?: boolean) => {
+  const handleFillColorChange = useCallback(
+    (nextColor: string) => {
+      setFillColor(nextColor);
+      setGradEnabled(false);
+      const nextSurface = effects.surfaceEffect?.enabled
+        ? { ...effects.surfaceEffect, tintColor: nextColor }
+        : effects.surfaceEffect;
+      if (effects.surfaceEffect?.enabled) {
+        setSurfaceTint(nextColor);
+      }
+      const nextStroke =
+        styleType === 'hollow' && effects.color === 'transparent'
+          ? { width: strokeWidth || 1.5, color: nextColor }
+          : effects.textStroke;
       onChange({
         ...effects,
-        neonGlow: {
-          enabled: enabledOverride !== undefined ? enabledOverride : neonEnabled,
-          color: neonColor,
-          intensity: neonIntensity,
-          spread: neonSpread,
-          flicker: neonFlicker,
+        color: nextColor,
+        gradient: { ...(effects.gradient || {}), enabled: false },
+        ...(nextSurface !== undefined ? { surfaceEffect: nextSurface } : {}),
+        ...(nextStroke !== undefined ? { textStroke: nextStroke } : {}),
+      });
+    },
+    [effects, onChange, styleType, strokeWidth]
+  );
+
+  const handleGradientColorChange = useCallback(
+    (patch: { enabled?: boolean; startColor?: string; endColor?: string }) => {
+      const nextEnabled = patch.enabled !== undefined ? patch.enabled : gradEnabled;
+      const nextStart = patch.startColor !== undefined ? patch.startColor : gradStart;
+      const nextEnd = patch.endColor !== undefined ? patch.endColor : gradEnd;
+      setGradEnabled(nextEnabled);
+      setGradStart(nextStart);
+      setGradEnd(nextEnd);
+      const angle = effects.gradient?.angle ?? 180;
+      if (nextEnabled) {
+        onChange({
+          ...effects,
+          color: `linear-gradient(${angle}deg, ${nextStart} 0%, ${nextEnd} 100%)`,
+          gradient: {
+            enabled: true,
+            startColor: nextStart,
+            endColor: nextEnd,
+            angle,
+          },
+        });
+      } else {
+        onChange({
+          ...effects,
+          color: fillColor,
+          gradient: {
+            enabled: false,
+            startColor: nextStart,
+            endColor: nextEnd,
+            angle,
+          },
+        });
+      }
+    },
+    [effects, onChange, gradEnabled, gradStart, gradEnd, fillColor]
+  );
+
+  const handleSurfaceTintChange = useCallback(
+    (nextTint: string | undefined) => {
+      if (nextTint) {
+        setSurfaceTint(nextTint);
+      }
+      if (!effects.surfaceEffect?.enabled) {
+        return;
+      }
+      onChange({
+        ...effects,
+        surfaceEffect: {
+          ...effects.surfaceEffect,
+          tintColor: nextTint,
         },
       });
     },
-    [effects, neonEnabled, neonColor, neonIntensity, neonSpread, neonFlicker]
+    [effects, onChange]
+  );
+
+  const handleDepthColorChange = useCallback(
+    (nextColor: string) => {
+      setDepthColor(nextColor);
+      onChange({ ...effects, depthColor: nextColor });
+    },
+    [effects, onChange]
+  );
+
+  const handleRecolorWholeEffect = useCallback(
+    (accentHex: string) => {
+      setFillColor(accentHex);
+      setGradEnabled(false);
+      const patch: Record<string, any> = {
+        ...effects,
+        color: styleType === 'hollow' && effects.color === 'transparent' ? 'transparent' : accentHex,
+        gradient: { ...(effects.gradient || {}), enabled: false },
+      };
+      if (effects.surfaceEffect?.enabled) {
+        setSurfaceTint(accentHex);
+        patch.surfaceEffect = { ...effects.surfaceEffect, tintColor: accentHex };
+      }
+      if (neonEnabled || effects.neonGlow?.enabled) {
+        setNeonColor(accentHex);
+        patch.neonGlow = {
+          enabled: true,
+          color: accentHex,
+          intensity: neonIntensity,
+          spread: neonSpread,
+          flicker: neonFlicker,
+        };
+      }
+      if (strokeEnabled || effects.textStroke || styleType === 'hollow') {
+        setStrokeEnabled(true);
+        setStrokeColor(accentHex);
+        patch.textStroke = { width: strokeWidth || 1.5, color: accentHex };
+      }
+      if (styleType === 'echo' || depth > 0) {
+        setDepthColor(accentHex);
+        patch.depthColor = accentHex;
+      }
+      onChange(patch);
+    },
+    [
+      effects,
+      onChange,
+      styleType,
+      neonEnabled,
+      neonIntensity,
+      neonSpread,
+      neonFlicker,
+      strokeEnabled,
+      strokeWidth,
+      depth,
+    ]
+  );
+
+  const handleNeonChange = useCallback(
+    (
+      overrides?: Partial<{
+        enabled: boolean;
+        color: string;
+        intensity: number;
+        spread: number;
+        flicker: boolean;
+      }>
+    ) => {
+      const next = {
+        enabled: overrides?.enabled !== undefined ? overrides.enabled : neonEnabled,
+        color: overrides?.color !== undefined ? overrides.color : neonColor,
+        intensity: overrides?.intensity !== undefined ? overrides.intensity : neonIntensity,
+        spread: overrides?.spread !== undefined ? overrides.spread : neonSpread,
+        flicker: overrides?.flicker !== undefined ? overrides.flicker : neonFlicker,
+      };
+      onChange({
+        ...effects,
+        neonGlow: next,
+      });
+    },
+    [effects, onChange, neonEnabled, neonColor, neonIntensity, neonSpread, neonFlicker]
   );
 
   const handleShadowChange = useCallback(
-    (enabledOverride?: boolean) => {
-      const enabled = enabledOverride !== undefined ? enabledOverride : shadowEnabled;
+    (
+      overrides?: Partial<{
+        enabled: boolean;
+        offsetX: number;
+        offsetY: number;
+        blur: number;
+        color: string;
+      }>
+    ) => {
+      const enabled = overrides?.enabled !== undefined ? overrides.enabled : shadowEnabled;
       if (enabled) {
         onChange({
           ...effects,
-          textShadow: { offsetX: shadowX, offsetY: shadowY, blur: shadowBlur, color: shadowColor },
+          textShadow: {
+            offsetX: overrides?.offsetX !== undefined ? overrides.offsetX : shadowX,
+            offsetY: overrides?.offsetY !== undefined ? overrides.offsetY : shadowY,
+            blur: overrides?.blur !== undefined ? overrides.blur : shadowBlur,
+            color: overrides?.color !== undefined ? overrides.color : shadowColor,
+          },
         });
       } else {
         // Explicit undefined is required: updateLayer shallow-merges, so omitting the key would keep the old shadow
         onChange({ ...effects, textShadow: undefined });
       }
     },
-    [effects, shadowEnabled, shadowX, shadowY, shadowBlur, shadowColor]
+    [effects, onChange, shadowEnabled, shadowX, shadowY, shadowBlur, shadowColor]
   );
 
   const handleStrokeChange = useCallback(
-    (enabledOverride?: boolean) => {
-      const enabled = enabledOverride !== undefined ? enabledOverride : strokeEnabled;
+    (
+      overrides?: Partial<{
+        enabled: boolean;
+        width: number;
+        color: string;
+      }>
+    ) => {
+      const enabled = overrides?.enabled !== undefined ? overrides.enabled : strokeEnabled;
       if (enabled) {
         onChange({
           ...effects,
-          textStroke: { width: strokeWidth, color: strokeColor },
+          textStroke: {
+            width: overrides?.width !== undefined ? overrides.width : strokeWidth,
+            color: overrides?.color !== undefined ? overrides.color : strokeColor,
+          },
         });
       } else {
         // Explicit undefined is required: updateLayer shallow-merges, so omitting the key would keep the old stroke
         onChange({ ...effects, textStroke: undefined });
       }
     },
-    [effects, strokeEnabled, strokeWidth, strokeColor]
+    [effects, onChange, strokeEnabled, strokeWidth, strokeColor]
   );
 
   const handleWarpParamsChange = useCallback(
@@ -296,6 +542,147 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
         }
       />
       <div className="flex-1 overflow-y-auto p-4 custom-scrollbar space-y-6 flex flex-col">
+        {/* Effect & Text Color Controls */}
+        <div
+          data-testid="text-effect-color-controls"
+          className="space-y-3 bg-white/[0.04] p-3.5 rounded-2xl border border-white/10"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <Icons.Palette className="w-3.5 h-3.5 text-zinc-200" />
+              <label className="text-[10px] font-black text-white uppercase tracking-widest">
+                Text &amp; Effect Colors
+              </label>
+            </div>
+            <div className="flex p-0.5 bg-black/40 rounded-lg border border-white/10">
+              <button
+                type="button"
+                onClick={() => handleGradientColorChange({ enabled: false })}
+                className={`px-2 py-0.5 text-[9px] font-bold rounded transition-colors ${
+                  !gradEnabled ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Solid
+              </button>
+              <button
+                type="button"
+                onClick={() => handleGradientColorChange({ enabled: true })}
+                className={`px-2 py-0.5 text-[9px] font-bold rounded transition-colors ${
+                  gradEnabled ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                Gradient
+              </button>
+            </div>
+          </div>
+
+          {!gradEnabled ? (
+            <div className="flex items-center justify-between bg-black/25 px-2.5 py-2 rounded-xl border border-white/5">
+              <span className="text-[10px] font-bold text-zinc-300 uppercase tracking-wider">Text Fill Color</span>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono text-zinc-300 uppercase">{fillColor}</span>
+                <input
+                  aria-label="Text Fill Color"
+                  data-testid="effect-fill-color-input"
+                  type="color"
+                  value={fillColor}
+                  onChange={(e) => handleFillColorChange(e.target.value)}
+                  className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex items-center justify-between bg-black/25 px-2.5 py-1.5 rounded-xl border border-white/5 cursor-pointer">
+                <span className="text-[9px] font-bold text-zinc-400 uppercase">Start</span>
+                <input
+                  aria-label="Gradient Start Color"
+                  type="color"
+                  value={gradStart}
+                  onChange={(e) => handleGradientColorChange({ enabled: true, startColor: e.target.value })}
+                  className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
+                />
+              </label>
+              <label className="flex items-center justify-between bg-black/25 px-2.5 py-1.5 rounded-xl border border-white/5 cursor-pointer">
+                <span className="text-[9px] font-bold text-zinc-400 uppercase">End</span>
+                <input
+                  aria-label="Gradient End Color"
+                  type="color"
+                  value={gradEnd}
+                  onChange={(e) => handleGradientColorChange({ enabled: true, endColor: e.target.value })}
+                  className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
+                />
+              </label>
+            </div>
+          )}
+
+          {effects.surfaceEffect?.enabled && effects.surfaceEffect.preset !== 'none' && (
+            <div className="flex items-center justify-between bg-black/25 px-2.5 py-2 rounded-xl border border-white/10">
+              <div className="flex flex-col">
+                <span className="text-[10px] font-bold text-white uppercase tracking-wider">Effect Tint</span>
+                <span className="text-[9px] text-zinc-400 capitalize">
+                  {String(effects.surfaceEffect.preset).replace(/-/g, ' ')}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {effects.surfaceEffect.tintColor && (
+                  <button
+                    type="button"
+                    onClick={() => handleSurfaceTintChange(undefined)}
+                    className="text-[9px] text-zinc-400 hover:text-white underline"
+                  >
+                    Reset
+                  </button>
+                )}
+                <input
+                  aria-label="Surface Effect Tint Color"
+                  data-testid="surface-effect-tint-input"
+                  type="color"
+                  value={surfaceTint}
+                  onChange={(e) => handleSurfaceTintChange(e.target.value)}
+                  className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
+                />
+              </div>
+            </div>
+          )}
+
+          {(styleType === 'echo' || depth > 0 || extrusion3d) && (
+            <div className="flex items-center justify-between bg-black/25 px-2.5 py-2 rounded-xl border border-white/5">
+              <span className="text-[10px] font-bold text-zinc-300 uppercase tracking-wider">3D / Echo Color</span>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono text-zinc-300 uppercase">{depthColor}</span>
+                <input
+                  aria-label="3D Echo Depth Color"
+                  data-testid="effect-depth-color-input"
+                  type="color"
+                  value={depthColor}
+                  onChange={(e) => handleDepthColorChange(e.target.value)}
+                  className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-1.5 pt-1">
+            <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest block">
+              1-Click Recolor Effect
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {EFFECT_QUICK_SWATCHES.map((swatch) => (
+                <button
+                  key={swatch.hex}
+                  type="button"
+                  title={`Recolor effect to ${swatch.name}`}
+                  aria-label={`Recolor effect to ${swatch.name}`}
+                  onClick={() => handleRecolorWholeEffect(swatch.hex)}
+                  className="w-5 h-5 rounded-full border border-white/25 hover:scale-110 hover:border-white transition-transform cursor-pointer"
+                  style={{ backgroundColor: swatch.hex }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
         {/* Signature Style Presets */}
         <div className="space-y-3 bg-white/[0.03] p-3 rounded-2xl border border-white/10">
           <div className="flex items-center justify-between">
@@ -612,11 +999,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
             <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Text Shadow</label>
             <button
               onClick={() => {
-                setShadowEnabled((prev) => {
-                  const next = !prev;
-                  handleShadowChange(next);
-                  return next;
-                });
+                const next = !shadowEnabled;
+                setShadowEnabled(next);
+                handleShadowChange({ enabled: next });
               }}
               className={`w-10 h-5 rounded-full relative transition-colors ${shadowEnabled ? 'bg-[#FAFAFA]' : 'bg-white/10'}`}
             >
@@ -637,8 +1022,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                     type="color"
                     value={shadowColor}
                     onChange={(e) => {
-                      setShadowColor(e.target.value);
-                      handleShadowChange();
+                      const val = e.target.value;
+                      setShadowColor(val);
+                      handleShadowChange({ color: val });
                     }}
                     className="w-6 h-6 rounded-lg bg-transparent border-none cursor-pointer"
                   />
@@ -656,8 +1042,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   max="20"
                   value={shadowX}
                   onChange={(e) => {
-                    setShadowX(parseInt(e.target.value));
-                    handleShadowChange();
+                    const val = parseInt(e.target.value, 10);
+                    setShadowX(val);
+                    handleShadowChange({ offsetX: val });
                   }}
                   className="w-full accent-white"
                 />
@@ -674,8 +1061,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   max="20"
                   value={shadowY}
                   onChange={(e) => {
-                    setShadowY(parseInt(e.target.value));
-                    handleShadowChange();
+                    const val = parseInt(e.target.value, 10);
+                    setShadowY(val);
+                    handleShadowChange({ offsetY: val });
                   }}
                   className="w-full accent-white"
                 />
@@ -692,8 +1080,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   max="50"
                   value={shadowBlur}
                   onChange={(e) => {
-                    setShadowBlur(parseInt(e.target.value));
-                    handleShadowChange();
+                    const val = parseInt(e.target.value, 10);
+                    setShadowBlur(val);
+                    handleShadowChange({ blur: val });
                   }}
                   className="w-full accent-white"
                 />
@@ -708,11 +1097,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
             <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Text Stroke</label>
             <button
               onClick={() => {
-                setStrokeEnabled((prev) => {
-                  const next = !prev;
-                  handleStrokeChange(next);
-                  return next;
-                });
+                const next = !strokeEnabled;
+                setStrokeEnabled(next);
+                handleStrokeChange({ enabled: next });
               }}
               className={`w-10 h-5 rounded-full relative transition-colors ${strokeEnabled ? 'bg-[#FAFAFA]' : 'bg-white/10'}`}
             >
@@ -733,8 +1120,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                     type="color"
                     value={strokeColor}
                     onChange={(e) => {
-                      setStrokeColor(e.target.value);
-                      handleStrokeChange();
+                      const val = e.target.value;
+                      setStrokeColor(val);
+                      handleStrokeChange({ color: val });
                     }}
                     className="w-6 h-6 rounded-lg bg-transparent border-none cursor-pointer"
                   />
@@ -753,8 +1141,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   step="0.5"
                   value={strokeWidth}
                   onChange={(e) => {
-                    setStrokeWidth(parseFloat(e.target.value));
-                    handleStrokeChange();
+                    const val = parseFloat(e.target.value);
+                    setStrokeWidth(val);
+                    handleStrokeChange({ width: val });
                   }}
                   className="w-full accent-white"
                 />
@@ -769,11 +1158,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
             <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Neon Aura</label>
             <button
               onClick={() => {
-                setNeonEnabled((prev) => {
-                  const next = !prev;
-                  handleNeonChange(next);
-                  return next;
-                });
+                const next = !neonEnabled;
+                setNeonEnabled(next);
+                handleNeonChange({ enabled: next });
               }}
               className={`w-10 h-5 rounded-full relative transition-colors ${neonEnabled ? 'bg-[#FAFAFA]' : 'bg-white/10'}`}
             >
@@ -794,8 +1181,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                     type="color"
                     value={neonColor}
                     onChange={(e) => {
-                      setNeonColor(e.target.value);
-                      handleNeonChange();
+                      const val = e.target.value;
+                      setNeonColor(val);
+                      handleNeonChange({ color: val });
                     }}
                     className="w-6 h-6 rounded-lg bg-transparent border-none cursor-pointer"
                   />
@@ -816,8 +1204,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   max="100"
                   value={neonIntensity}
                   onChange={(e) => {
-                    setNeonIntensity(parseInt(e.target.value));
-                    handleNeonChange();
+                    const val = parseInt(e.target.value, 10);
+                    setNeonIntensity(val);
+                    handleNeonChange({ intensity: val });
                   }}
                   className="w-full accent-white"
                 />
@@ -835,8 +1224,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   max="50"
                   value={neonSpread}
                   onChange={(e) => {
-                    setNeonSpread(parseInt(e.target.value));
-                    handleNeonChange();
+                    const val = parseInt(e.target.value, 10);
+                    setNeonSpread(val);
+                    handleNeonChange({ spread: val });
                   }}
                   className="w-full accent-white"
                 />
@@ -846,8 +1236,9 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                 <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Dynamic Flicker</label>
                 <button
                   onClick={() => {
-                    setNeonFlicker(!neonFlicker);
-                    handleNeonChange();
+                    const next = !neonFlicker;
+                    setNeonFlicker(next);
+                    handleNeonChange({ flicker: next });
                   }}
                   className={`w-8 h-4 rounded-full relative transition-colors ${neonFlicker ? 'bg-[#FAFAFA]' : 'bg-white/10'}`}
                 >

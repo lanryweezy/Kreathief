@@ -184,6 +184,11 @@ export const SidePanel = React.memo(
                 {activeTab === NavTab.TEXT_EFFECTS && selectedTextLayer && (
                   <TextEffectsPanel
                     effects={{
+                      color: selectedTextLayer.color,
+                      gradient: selectedTextLayer.gradient,
+                      depthColor: selectedTextLayer.depthColor,
+                      surfaceEffect: selectedTextLayer.surfaceEffect,
+                      fontSize: selectedTextLayer.fontSize,
                       styleType: selectedTextLayer.styleType,
                       warpStyle: selectedTextLayer.warpStyle,
                       curve: selectedTextLayer.curve,

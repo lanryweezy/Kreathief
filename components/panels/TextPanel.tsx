@@ -20,6 +20,7 @@ import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { Input } from '../Input';
 import { Button } from '../Button';
 import { BADGE_PRESETS, BadgeConfig, generateBadgeLayers } from '../../services/badgePathGenerator';
+import { normalizeHexColor } from '../../utils/editableSvgElement';
 
 // Flatten relevant fonts for "All" tab
 const ALL_FONTS = FONT_FAMILIES;
@@ -600,6 +601,76 @@ export const TextPanel: React.FC = () => {
                 <span className="text-xs font-bold">Sync Style to All Matching</span>
               </button>
             </div>
+            <div className="mb-4 p-3 rounded-xl bg-surface-dark-3 border border-white/10 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-micro font-bold text-gray-300 uppercase tracking-wider">Text Color</label>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-mono text-gray-400 uppercase">
+                    {normalizeHexColor(selectedTextLayer.color) || 'CUSTOM'}
+                  </span>
+                  <input
+                    type="color"
+                    aria-label="Selected text color"
+                    data-testid="text-panel-color-input"
+                    value={normalizeHexColor(selectedTextLayer.color) || '#ffffff'}
+                    onChange={(e) => {
+                      const nextColor = e.target.value;
+                      updateLayer(selectedTextLayer.id, {
+                        color: nextColor,
+                        gradient: {
+                          ...(selectedTextLayer.gradient || { startColor: nextColor, endColor: nextColor, angle: 90 }),
+                          enabled: false,
+                        },
+                        ...(selectedTextLayer.surfaceEffect?.enabled
+                          ? { surfaceEffect: { ...selectedTextLayer.surfaceEffect, tintColor: nextColor } }
+                          : {}),
+                        ...(selectedTextLayer.styleType === 'hollow' && selectedTextLayer.color === 'transparent'
+                          ? { textStroke: { width: selectedTextLayer.textStroke?.width || 1.5, color: nextColor } }
+                          : {}),
+                      });
+                    }}
+                    className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  '#FFFFFF',
+                  '#000000',
+                  '#EF4444',
+                  '#F59E0B',
+                  '#10B981',
+                  '#2563EB',
+                  '#8B5CF6',
+                  '#EC4899',
+                  '#D4AF37',
+                ].map((swatch) => (
+                  <button
+                    key={swatch}
+                    type="button"
+                    aria-label={`Set text color ${swatch}`}
+                    onClick={() =>
+                      updateLayer(selectedTextLayer.id, {
+                        color: swatch,
+                        gradient: {
+                          ...(selectedTextLayer.gradient || { startColor: swatch, endColor: swatch, angle: 90 }),
+                          enabled: false,
+                        },
+                        ...(selectedTextLayer.surfaceEffect?.enabled
+                          ? { surfaceEffect: { ...selectedTextLayer.surfaceEffect, tintColor: swatch } }
+                          : {}),
+                        ...(selectedTextLayer.styleType === 'hollow' && selectedTextLayer.color === 'transparent'
+                          ? { textStroke: { width: selectedTextLayer.textStroke?.width || 1.5, color: swatch } }
+                          : {}),
+                      })
+                    }
+                    className="w-5 h-5 rounded-full border border-white/25 hover:scale-110 hover:border-white transition-transform cursor-pointer"
+                    style={{ backgroundColor: swatch }}
+                  />
+                ))}
+              </div>
+            </div>
+
             <div className="mb-4">
               <label className="text-micro font-bold text-gray-400 uppercase tracking-wider mb-2 block">Weight</label>
               <div className="flex flex-wrap gap-1.5">
@@ -1235,7 +1306,26 @@ export const TextPanel: React.FC = () => {
         {/* Effects Tab */}
         {activeTextTab === 'effects' && (
           <TextEffectsPanel
-            effects={textEffects}
+            effects={
+              selectedTextLayer
+                ? {
+                    ...textEffects,
+                    color: selectedTextLayer.color,
+                    gradient: selectedTextLayer.gradient,
+                    depthColor: selectedTextLayer.depthColor,
+                    surfaceEffect: selectedTextLayer.surfaceEffect,
+                    fontSize: selectedTextLayer.fontSize,
+                    styleType: selectedTextLayer.styleType,
+                    warpStyle: selectedTextLayer.warpStyle,
+                    curve: selectedTextLayer.curve,
+                    depth: selectedTextLayer.depth,
+                    neonGlow: selectedTextLayer.neonGlow,
+                    textShadow: selectedTextLayer.textShadow,
+                    textStroke: selectedTextLayer.textStroke,
+                    warpParams: (selectedTextLayer as any).warpParams,
+                  }
+                : textEffects
+            }
             onChange={(effects) => {
               setTextEffects(effects);
               if (selectedTextLayer) {

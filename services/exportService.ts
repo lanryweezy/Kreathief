@@ -24,6 +24,12 @@ import { cleanPathData, type CleanOptions } from '../geometry/simplify';
 import { type ExportOptions, resolveExportNodeType } from './export/exportTypes';
 import { authFetch } from '../utils/authFetch';
 import { buildRhinestoneFilterPrimitives, isRhinestonePreset } from '../utils/rhinestoneFilter';
+import {
+  buildSurfaceTintMatrix,
+  buildSurfaceHighlightColor,
+  buildCustomGradientMapTables,
+  parseHexToRgb01,
+} from '../utils/surfaceTint';
 import { clampCropRect } from '../utils/imageEdgeResize';
 import { applyImageFiltersToCanvas, isDefaultImageFilters } from '../utils/blurEngine';
 
@@ -711,27 +717,45 @@ function renderEffectDefs(
         b: '0.04 0.04 0.92 0.95',
       },
     };
+    const customTint =
+      surfaceEffect.tintColor && parseHexToRgb01(surfaceEffect.tintColor) ? surfaceEffect.tintColor : null;
+    const customTintMatrix = customTint ? buildSurfaceTintMatrix(customTint) : null;
     if (isRhinestonePreset(surfaceEffect.preset)) {
-      filterPrimitives += buildRhinestoneFilterPrimitives({
+      const baseRs = buildRhinestoneFilterPrimitives({
         variant: surfaceEffect.preset,
         scale: surfaceEffect.scale,
         intensity,
         prefix: `rs${nodeId.replace(/[^a-zA-Z0-9]/g, '')}`,
       });
+      filterPrimitives += customTintMatrix
+        ? `${baseRs}<feColorMatrix type="matrix" values="${customTintMatrix}" result="customTint" /><feComposite in="customTint" in2="SourceAlpha" operator="in" />`
+        : baseRs;
     } else if (gradientMaps[surfaceEffect.preset]) {
-      const gm = gradientMaps[surfaceEffect.preset];
+      const gm = (customTint && buildCustomGradientMapTables(customTint)) || gradientMaps[surfaceEffect.preset];
       filterPrimitives += `<feColorMatrix in="SourceGraphic" type="saturate" values="0" result="gmMono" /><feComponentTransfer in="gmMono" result="gmMapped"><feFuncR type="table" tableValues="${gm.r}" /><feFuncG type="table" tableValues="${gm.g}" /><feFuncB type="table" tableValues="${gm.b}" /></feComponentTransfer><feComposite in="gmMapped" in2="SourceAlpha" operator="in" />`;
     } else if (surfaceEffect.preset === 'bubble-gloss') {
-      filterPrimitives += `<feGaussianBlur in="SourceAlpha" stdDeviation="${4.5 * intensity}" result="sBlur" /><feSpecularLighting in="sBlur" surfaceScale="${7 * intensity}" specularConstant="${1.35 * intensity}" specularExponent="22" lighting-color="#ffffff" result="sSpec"><fePointLight x="-120" y="-160" z="240" /></feSpecularLighting><feComposite in="sSpec" in2="SourceAlpha" operator="in" result="sSpecMask" /><feComposite in="SourceGraphic" in2="sSpecMask" operator="arithmetic" k1="0" k2="1" k3="0.92" k4="0" result="sInflated" /><feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#09090b" flood-opacity="0.35" />`;
+      const bLight = customTint ? buildSurfaceHighlightColor(customTint) : '#ffffff';
+      const bTail = customTintMatrix
+        ? `<feColorMatrix in="sInflated" type="matrix" values="${customTintMatrix}" result="sTintedBubble" /><feComposite in="sTintedBubble" in2="SourceAlpha" operator="in" result="sBubbleClipped" /><feDropShadow in="sBubbleClipped" dx="0" dy="6" stdDeviation="4" flood-color="#09090b" flood-opacity="0.35" />`
+        : `<feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#09090b" flood-opacity="0.35" />`;
+      filterPrimitives += `<feGaussianBlur in="SourceAlpha" stdDeviation="${4.5 * intensity}" result="sBlur" /><feSpecularLighting in="sBlur" surfaceScale="${7 * intensity}" specularConstant="${1.35 * intensity}" specularExponent="22" lighting-color="${bLight}" result="sSpec"><fePointLight x="-120" y="-160" z="240" /></feSpecularLighting><feComposite in="sSpec" in2="SourceAlpha" operator="in" result="sSpecMask" /><feComposite in="SourceGraphic" in2="sSpecMask" operator="arithmetic" k1="0" k2="1" k3="0.92" k4="0" result="sInflated" />${bTail}`;
     } else {
       const isGold = surfaceEffect.preset === 'gold-chrome';
       const isRose = surfaceEffect.preset === 'rose-chrome';
-      const lightColor = isGold ? '#fef08a' : isRose ? '#fbcfe8' : '#f8fafc';
-      const tintMatrix = isGold
-        ? '1.15 0 0 0 0.08  0.88 0 0 0 0.02  0.22 0 0 0 0  0 0 0 1 0'
-        : isRose
-          ? '1.12 0 0 0 0.08  0.66 0 0 0 0.02  0.86 0 0 0 0.06  0 0 0 1 0'
-          : '0.96 0 0 0 0.02  1.00 0 0 0 0.03  1.08 0 0 0 0.06  0 0 0 1 0';
+      const lightColor = customTint
+        ? buildSurfaceHighlightColor(customTint)
+        : isGold
+          ? '#fef08a'
+          : isRose
+            ? '#fbcfe8'
+            : '#f8fafc';
+      const tintMatrix =
+        customTintMatrix ||
+        (isGold
+          ? '1.15 0 0 0 0.08  0.88 0 0 0 0.02  0.22 0 0 0 0  0 0 0 1 0'
+          : isRose
+            ? '1.12 0 0 0 0.08  0.66 0 0 0 0.02  0.86 0 0 0 0.06  0 0 0 1 0'
+            : '0.96 0 0 0 0.02  1.00 0 0 0 0.03  1.08 0 0 0 0.06  0 0 0 1 0');
       filterPrimitives += `<feColorMatrix in="SourceGraphic" type="saturate" values="0" result="sMono" /><feGaussianBlur in="SourceAlpha" stdDeviation="${3.2 * intensity}" result="sBevel" /><feSpecularLighting in="sBevel" surfaceScale="${6.5 * intensity}" specularConstant="${1.65 * intensity}" specularExponent="26" lighting-color="${lightColor}" result="sSpec"><fePointLight x="-110" y="-150" z="220" /></feSpecularLighting><feComposite in="sSpec" in2="SourceAlpha" operator="in" result="sSpecMask" /><feComponentTransfer in="sMono" result="sCurve"><feFuncR type="table" tableValues="0.92 0.14 0.96 0.24 1.0" /><feFuncG type="table" tableValues="0.94 0.16 0.97 0.26 1.0" /><feFuncB type="table" tableValues="0.98 0.22 1.00 0.32 1.0" /></feComponentTransfer><feComposite in="sCurve" in2="sSpecMask" operator="arithmetic" k1="0" k2="0.82" k3="0.95" k4="0" result="sMetal" /><feColorMatrix in="sMetal" type="matrix" values="${tintMatrix}" result="sTinted" /><feComposite in="sTinted" in2="SourceAlpha" operator="in" result="sClipped" /><feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#020617" flood-opacity="0.48" />`;
     }
     hasFilter = true;

@@ -4,6 +4,7 @@ import { Dropdown } from '../Dropdown';
 import { TextLayer } from '../../types';
 import { ScrubbableNumberInput } from '../ScrubbableNumberInput';
 import { TEXT_EFFECT_PRESETS, TEXT_EFFECT_PRESET_LIST, applyTextEffectPreset } from '../../services/textEffectPresets';
+import { normalizeHexColor } from '../../utils/editableSvgElement';
 
 interface QuickTextEffectsProps {
   layer: TextLayer;
@@ -62,6 +63,26 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
   const setCurve = (value: number) => {
     onUpdateLayer(layer.id, { curve: value });
     setShowEffects(false);
+  };
+
+  const applyQuickEffectColor = (hex: string) => {
+    const patch: Partial<TextLayer> = {
+      color: layer.styleType === 'hollow' && layer.color === 'transparent' ? 'transparent' : hex,
+      gradient: { ...(layer.gradient || { startColor: hex, endColor: hex, angle: 180 }), enabled: false },
+    };
+    if (layer.surfaceEffect?.enabled) {
+      patch.surfaceEffect = { ...layer.surfaceEffect, tintColor: hex };
+    }
+    if (layer.neonGlow?.enabled) {
+      patch.neonGlow = { ...layer.neonGlow, color: hex };
+    }
+    if (layer.textStroke || layer.styleType === 'hollow') {
+      patch.textStroke = { width: layer.textStroke?.width || 1.5, color: hex };
+    }
+    if (layer.depth && layer.depth > 0) {
+      patch.depthColor = hex;
+    }
+    onUpdateLayer(layer.id, patch);
   };
 
   return (
@@ -208,36 +229,61 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
           </div>
 
           {activeTab === 'presets' && (
-            <div className="grid grid-cols-2 gap-1.5 max-h-64 overflow-y-auto custom-scrollbar pr-0.5">
-              {TEXT_EFFECT_PRESET_LIST.map((preset) => (
-                <button
-                  key={preset.id}
-                  data-testid={`quick-preset-${preset.id}`}
-                  onClick={() => {
-                    onUpdateLayer(layer.id, applyTextEffectPreset(layer, preset.id));
-                    setShowEffects(false);
-                  }}
-                  className="flex items-center gap-2 p-1.5 rounded-lg bg-white/5 hover:bg-purple-600/20 border border-white/10 hover:border-purple-500/40 text-left transition-all group"
-                >
-                  <div
-                    className="w-7 h-7 rounded-md flex items-center justify-center text-xs font-black shrink-0"
-                    style={{
-                      backgroundColor: preset.previewBg,
-                      color: preset.previewColor,
-                      textShadow: preset.previewTextShadow,
-                      border: preset.previewBorder || '1px solid rgba(255,255,255,0.08)',
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-1.5 max-h-60 overflow-y-auto custom-scrollbar pr-0.5">
+                {TEXT_EFFECT_PRESET_LIST.map((preset) => (
+                  <button
+                    key={preset.id}
+                    data-testid={`quick-preset-${preset.id}`}
+                    onClick={() => {
+                      onUpdateLayer(layer.id, applyTextEffectPreset(layer, preset.id));
+                      setShowEffects(false);
                     }}
+                    className="flex items-center gap-2 p-1.5 rounded-lg bg-white/5 hover:bg-purple-600/20 border border-white/10 hover:border-purple-500/40 text-left transition-all group"
                   >
-                    {preset.icon}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[10px] font-bold text-white group-hover:text-purple-300 truncate">
-                      {preset.name}
+                    <div
+                      className="w-7 h-7 rounded-md flex items-center justify-center text-xs font-black shrink-0"
+                      style={{
+                        backgroundColor: preset.previewBg,
+                        color: preset.previewColor,
+                        textShadow: preset.previewTextShadow,
+                        border: preset.previewBorder || '1px solid rgba(255,255,255,0.08)',
+                      }}
+                    >
+                      {preset.icon}
                     </div>
-                    <div className="text-[8px] text-gray-400 truncate uppercase">{preset.category}</div>
-                  </div>
-                </button>
-              ))}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[10px] font-bold text-white group-hover:text-purple-300 truncate">
+                        {preset.name}
+                      </div>
+                      <div className="text-[8px] text-gray-400 truncate uppercase">{preset.category}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-gray-400">Recolor FX</span>
+                <div className="flex items-center gap-1">
+                  {['#D4AF37', '#EF4444', '#10B981', '#2563EB', '#EC4899', '#FFFFFF'].map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      title={`Recolor active effect to ${hex}`}
+                      onClick={() => applyQuickEffectColor(hex)}
+                      className="w-4 h-4 rounded-full border border-white/30 hover:scale-110 transition-transform cursor-pointer"
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    aria-label="Custom effect color"
+                    data-testid="quick-fx-custom-color"
+                    value={normalizeHexColor(layer.surfaceEffect?.tintColor || layer.color) || '#ffffff'}
+                    onChange={(e) => applyQuickEffectColor(e.target.value)}
+                    className="w-5 h-5 rounded border border-white/25 bg-transparent cursor-pointer"
+                  />
+                </div>
+              </div>
             </div>
           )}
 
@@ -302,6 +348,128 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
                   </span>
                   {has3D && <Icons.Check className="w-3.5 h-3.5" />}
                 </button>
+              </div>
+
+              {/* Effect Color Controls */}
+              <div className="border-t border-white/10 pt-3 mb-3 space-y-2">
+                <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Effect Colors</h4>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <label className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] text-gray-200 cursor-pointer">
+                    <span>Fill</span>
+                    <input
+                      type="color"
+                      aria-label="Quick text fill color"
+                      value={normalizeHexColor(layer.color) || '#ffffff'}
+                      onChange={(e) =>
+                        onUpdateLayer(layer.id, {
+                          color: e.target.value,
+                          gradient: {
+                            ...(layer.gradient || { startColor: e.target.value, endColor: e.target.value, angle: 180 }),
+                            enabled: false,
+                          },
+                        })
+                      }
+                      className="w-5 h-5 rounded bg-transparent border-0 cursor-pointer"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] text-gray-200 cursor-pointer">
+                    <span>Stroke</span>
+                    <input
+                      type="color"
+                      aria-label="Quick text stroke color"
+                      value={normalizeHexColor(layer.textStroke?.color) || '#000000'}
+                      onChange={(e) =>
+                        onUpdateLayer(layer.id, {
+                          textStroke: { width: layer.textStroke?.width || 2, color: e.target.value },
+                        })
+                      }
+                      className="w-5 h-5 rounded bg-transparent border-0 cursor-pointer"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] text-gray-200 cursor-pointer">
+                    <span>Shadow</span>
+                    <input
+                      type="color"
+                      aria-label="Quick text shadow color"
+                      value={normalizeHexColor(layer.textShadow?.color || layer.shadow?.color) || '#000000'}
+                      onChange={(e) =>
+                        onUpdateLayer(layer.id, {
+                          textShadow: {
+                            offsetX: layer.textShadow?.offsetX ?? 3,
+                            offsetY: layer.textShadow?.offsetY ?? 3,
+                            blur: layer.textShadow?.blur ?? 6,
+                            color: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-5 h-5 rounded bg-transparent border-0 cursor-pointer"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] text-gray-200 cursor-pointer">
+                    <span>Glow</span>
+                    <input
+                      type="color"
+                      aria-label="Quick neon glow color"
+                      value={normalizeHexColor(layer.neonGlow?.color) || '#38bdf8'}
+                      onChange={(e) =>
+                        onUpdateLayer(layer.id, {
+                          neonGlow: {
+                            enabled: true,
+                            color: e.target.value,
+                            intensity: layer.neonGlow?.intensity ?? 55,
+                            spread: layer.neonGlow?.spread ?? 20,
+                            flicker: Boolean(layer.neonGlow?.flicker),
+                          },
+                        })
+                      }
+                      className="w-5 h-5 rounded bg-transparent border-0 cursor-pointer"
+                    />
+                  </label>
+                  {hasSurfaceFx && (
+                    <label className="col-span-2 flex items-center justify-between px-2 py-1.5 rounded-lg bg-white/10 border border-white/15 text-[10px] text-white font-semibold cursor-pointer">
+                      <span>Surface FX Tint</span>
+                      <div className="flex items-center gap-2">
+                        {layer.surfaceEffect?.tintColor && (
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.preventDefault();
+                              onUpdateLayer(layer.id, {
+                                surfaceEffect: { ...layer.surfaceEffect!, tintColor: undefined },
+                              });
+                            }}
+                            className="text-[9px] text-zinc-300 hover:text-white underline"
+                          >
+                            Reset
+                          </button>
+                        )}
+                        <input
+                          type="color"
+                          aria-label="Quick surface FX tint color"
+                          value={normalizeHexColor(layer.surfaceEffect?.tintColor || layer.color) || '#38bdf8'}
+                          onChange={(e) =>
+                            onUpdateLayer(layer.id, {
+                              surfaceEffect: { ...layer.surfaceEffect!, tintColor: e.target.value },
+                            })
+                          }
+                          className="w-5 h-5 rounded bg-transparent border-0 cursor-pointer"
+                        />
+                      </div>
+                    </label>
+                  )}
+                  {has3D && (
+                    <label className="col-span-2 flex items-center justify-between px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] text-gray-200 cursor-pointer">
+                      <span>3D Depth Color</span>
+                      <input
+                        type="color"
+                        aria-label="Quick 3D depth color"
+                        value={normalizeHexColor(layer.depthColor) || '#333333'}
+                        onChange={(e) => onUpdateLayer(layer.id, { depthColor: e.target.value })}
+                        className="w-5 h-5 rounded bg-transparent border-0 cursor-pointer"
+                      />
+                    </label>
+                  )}
+                </div>
               </div>
 
               {/* Transform Types */}

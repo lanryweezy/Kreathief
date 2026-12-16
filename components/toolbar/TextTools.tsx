@@ -166,6 +166,18 @@ export const TextTools = React.memo(
                   ...((layer as any).gradient || { type: 'linear', colors: [] }),
                   enabled: false,
                 },
+                // When a Surface Effect (Liquid Chrome, Gold, Bubble, Rhinestone, etc.) is active,
+                // picking a solid color also tints the surface effect so the user has full color control.
+                ...(!gradient && layer.surfaceEffect?.enabled && typeof color === 'string' && color.startsWith('#')
+                  ? { surfaceEffect: { ...layer.surfaceEffect, tintColor: color } }
+                  : {}),
+                ...(!gradient &&
+                layer.styleType === 'hollow' &&
+                layer.color === 'transparent' &&
+                typeof color === 'string' &&
+                color.startsWith('#')
+                  ? { textStroke: { width: layer.textStroke?.width || 1.5, color } }
+                  : {}),
               })
             }
             documentColors={documentColors}

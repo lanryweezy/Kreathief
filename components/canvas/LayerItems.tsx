@@ -25,6 +25,13 @@ import { BrushStrokeRenderer } from '../../services/brushEngine';
 import { formatFontVariationSettings, loadFont } from '../../services/FontLoader';
 import { useStore } from '../../store/useStore';
 import { buildRhinestoneFilterPrimitives, isRhinestonePreset } from '../../utils/rhinestoneFilter';
+import { isSvgDataUrl, parseEditableSvg } from '../../utils/editableSvgElement';
+import {
+  buildSurfaceTintMatrix,
+  buildSurfaceHighlightColor,
+  buildCustomGradientMapTables,
+  parseHexToRgb01,
+} from '../../utils/surfaceTint';
 
 function formatFontFamilyCss(family: unknown): string {
   const raw = safeStr(family, 'sans-serif');
@@ -105,8 +112,18 @@ export const SurfaceEffectFilter = React.memo(
 
     const intensity = Math.max(0.4, Math.min(1.6, effect.intensity ?? 1));
     const filterId = scopeId ? `surface-${scopeId}-${layerId}` : `surface-${layerId}`;
+    const customTint = effect.tintColor && parseHexToRgb01(effect.tintColor) ? effect.tintColor : null;
+    const customTintMatrix = customTint ? buildSurfaceTintMatrix(customTint) : null;
 
     if (isRhinestonePreset(effect.preset)) {
+      const basePrimitives = buildRhinestoneFilterPrimitives({
+        variant: effect.preset,
+        scale: effect.scale,
+        intensity,
+      });
+      const tintedPrimitives = customTintMatrix
+        ? `${basePrimitives}<feColorMatrix type="matrix" values="${customTintMatrix}" result="customTint" /><feComposite in="customTint" in2="SourceAlpha" operator="in" />`
+        : basePrimitives;
       return (
         <svg
           width="0"
@@ -122,11 +139,7 @@ export const SurfaceEffectFilter = React.memo(
             height="130%"
             colorInterpolationFilters="sRGB"
             dangerouslySetInnerHTML={{
-              __html: buildRhinestoneFilterPrimitives({
-                variant: effect.preset,
-                scale: effect.scale,
-                intensity,
-              }),
+              __html: tintedPrimitives,
             }}
           />
         </svg>
@@ -134,7 +147,7 @@ export const SurfaceEffectFilter = React.memo(
     }
 
     if (GRADIENT_MAP_TABLES[effect.preset]) {
-      const map = GRADIENT_MAP_TABLES[effect.preset];
+      const map = (customTint && buildCustomGradientMapTables(customTint)) || GRADIENT_MAP_TABLES[effect.preset];
       return (
         <svg
           width="0"
@@ -170,7 +183,7 @@ export const SurfaceEffectFilter = React.memo(
               surfaceScale={7 * intensity}
               specularConstant={1.35 * intensity}
               specularExponent={22}
-              lightingColor="#ffffff"
+              lightingColor={customTint ? buildSurfaceHighlightColor(customTint) : '#ffffff'}
               result="specOut"
             >
               <fePointLight x="-120" y="-160" z="240" />
@@ -186,7 +199,22 @@ export const SurfaceEffectFilter = React.memo(
               k4="0"
               result="inflated"
             />
-            <feDropShadow dx="0" dy="6" stdDeviation="4" floodColor="#09090b" floodOpacity="0.35" />
+            {customTintMatrix ? (
+              <>
+                <feColorMatrix in="inflated" type="matrix" values={customTintMatrix} result="tintedInflated" />
+                <feComposite in="tintedInflated" in2="SourceAlpha" operator="in" result="finalBubble" />
+                <feDropShadow
+                  in="finalBubble"
+                  dx="0"
+                  dy="6"
+                  stdDeviation="4"
+                  floodColor="#09090b"
+                  floodOpacity="0.35"
+                />
+              </>
+            ) : (
+              <feDropShadow dx="0" dy="6" stdDeviation="4" floodColor="#09090b" floodOpacity="0.35" />
+            )}
           </filter>
         </svg>
       );
@@ -194,12 +222,20 @@ export const SurfaceEffectFilter = React.memo(
 
     const isGold = effect.preset === 'gold-chrome';
     const isRose = effect.preset === 'rose-chrome';
-    const lightColor = isGold ? '#fef08a' : isRose ? '#fbcfe8' : '#f8fafc';
-    const tintMatrix = isGold
-      ? '1.15 0 0 0 0.08  0.88 0 0 0 0.02  0.22 0 0 0 0  0 0 0 1 0'
-      : isRose
-        ? '1.12 0 0 0 0.08  0.66 0 0 0 0.02  0.86 0 0 0 0.06  0 0 0 1 0'
-        : '0.96 0 0 0 0.02  1.00 0 0 0 0.03  1.08 0 0 0 0.06  0 0 0 1 0';
+    const lightColor = customTint
+      ? buildSurfaceHighlightColor(customTint)
+      : isGold
+        ? '#fef08a'
+        : isRose
+          ? '#fbcfe8'
+          : '#f8fafc';
+    const tintMatrix =
+      customTintMatrix ||
+      (isGold
+        ? '1.15 0 0 0 0.08  0.88 0 0 0 0.02  0.22 0 0 0 0  0 0 0 1 0'
+        : isRose
+          ? '1.12 0 0 0 0.08  0.66 0 0 0 0.02  0.86 0 0 0 0.06  0 0 0 1 0'
+          : '0.96 0 0 0 0.02  1.00 0 0 0 0.03  1.08 0 0 0 0.06  0 0 0 1 0');
 
     return (
       <svg
@@ -618,6 +654,10 @@ export const ImageLayerItem = React.memo(
             }
             if (!imgLayer.locked) {
               e.stopPropagation();
+              if (isSvgDataUrl(imgLayer.src) && parseEditableSvg(imgLayer.src).textSlots.length > 0) {
+                window.dispatchEvent(new CustomEvent('open-svg-text-editor', { detail: { layerId: imgLayer.id } }));
+                return;
+              }
               const st = useStore.getState();
               if (st.isCropMode && st.croppingLayerId === imgLayer.id) {
                 st.applyCrop();
@@ -1475,7 +1515,13 @@ export const TextLayerItem = React.memo(
                     WebkitTextStroke: `${textLayer.textStroke.width}px ${safeStr(textLayer.textStroke.color, '#7d2ae8')}`,
                   }
                 : textLayer.styleType === 'hollow'
-                  ? { WebkitTextStroke: '1px #7d2ae8' }
+                  ? {
+                      WebkitTextStroke: `1.5px ${
+                        textLayer.color && textLayer.color !== 'transparent' && !isGradientColor
+                          ? safeStr(textLayer.color, '#7d2ae8')
+                          : '#7d2ae8'
+                      }`,
+                    }
                   : {}),
               ...(textLayer.warpStyle && textLayer.warpStyle !== 'none'
                 ? textLayer.warpStyle === 'flag' || (isEditing && textLayer.warpStyle === 'wave')

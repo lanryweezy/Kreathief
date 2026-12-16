@@ -304,6 +304,8 @@ export interface SurfaceEffectConfig {
   intensity?: number;
   /** Pattern cell size in layer pixels (rhinestone gem pitch). */
   scale?: number;
+  /** Optional custom hex color tint to recolor chrome, bubble, rhinestone, or gradient-map FX. */
+  tintColor?: string;
 }
 
 export interface LayerInteraction {

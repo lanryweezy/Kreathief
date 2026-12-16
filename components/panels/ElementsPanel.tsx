@@ -1114,13 +1114,21 @@ export const ElementsPanel = () => {
                 <div className="grid grid-cols-3 gap-2">
                   {DANFO_ASSETS.map((item) => {
                     const dataUrl = svgToDataUrl(item.svgData);
+                    const hasEditableText = Boolean(item.svgData && /<text\b/i.test(item.svgData));
                     return (
                       <button
                         key={item.id}
                         onClick={() => internalAddImageLayer(dataUrl, item.name, 320, 220)}
-                        className="group aspect-[4/3] rounded-xl bg-surface-dark-3 border border-white/10 hover:border-amber-400/70 flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
-                        title={item.name}
+                        className="relative group aspect-[4/3] rounded-xl bg-surface-dark-3 border border-white/10 hover:border-amber-400/70 flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
+                        title={
+                          hasEditableText ? `${item.name} (Double-click on canvas to edit words & colors)` : item.name
+                        }
                       >
+                        {hasEditableText && (
+                          <span className="absolute top-1 right-1 px-1 py-0.5 rounded bg-white/15 border border-white/20 text-[7px] font-black uppercase tracking-wider text-white pointer-events-none">
+                            TXT
+                          </span>
+                        )}
                         <img src={dataUrl} alt={item.name} className="w-full h-full object-contain" />
                       </button>
                     );
@@ -1148,13 +1156,21 @@ export const ElementsPanel = () => {
                   <div className="grid grid-cols-4 gap-2">
                     {activePack.items.slice(0, visiblePackItems).map((item) => {
                       const dataUrl = item.src || (item.svgData ? svgToDataUrl(item.svgData) : '');
+                      const hasEditableText = Boolean(item.svgData && /<text\b/i.test(item.svgData));
                       return (
                         <button
                           key={item.id}
                           onClick={() => internalAddImageLayer(dataUrl, item.name, 260, 260)}
-                          className="group aspect-square rounded-xl bg-surface-dark-3 border border-white/10 hover:border-accent flex items-center justify-center p-2 transition-all hover:scale-[1.06] cursor-pointer"
-                          title={item.name}
+                          className="relative group aspect-square rounded-xl bg-surface-dark-3 border border-white/10 hover:border-accent flex items-center justify-center p-2 transition-all hover:scale-[1.06] cursor-pointer"
+                          title={
+                            hasEditableText ? `${item.name} (Double-click on canvas to edit words & colors)` : item.name
+                          }
                         >
+                          {hasEditableText && (
+                            <span className="absolute top-1 right-1 px-1 py-0.5 rounded bg-white/15 border border-white/20 text-[7px] font-black uppercase tracking-wider text-white pointer-events-none">
+                              TXT
+                            </span>
+                          )}
                           <img src={dataUrl} alt={item.name} className="w-full h-full object-contain" loading="lazy" />
                         </button>
                       );
