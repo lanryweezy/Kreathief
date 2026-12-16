@@ -5,6 +5,7 @@ import { DASHBOARD_FORMAT_OPTIONS, DASHBOARD_STYLE_SUGGESTIONS } from './dashboa
 import { Icons } from '../constants';
 import { STARTER_TEMPLATES, createProjectFromTemplate } from '../data/templates';
 import { ConfirmModal } from './modals/ConfirmModal';
+import { CreateProjectModal } from './modals/CreateProjectModal';
 import { PricingModal } from './PricingModal';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -125,6 +126,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
       document.removeEventListener('focusin', handleFocusIn);
     };
   }, [profileDropdownOpen]);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const showPricingModal = useStore((state) => (state as any).showPricingModal);
   const setShowPricingModal = useStore((state) => (state as any).setShowPricingModal);
   const credits = useStore((state) => (state as any).credits ?? 50);
@@ -692,6 +694,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
     setEditingProjectId(null);
   };
 
+  const handleCreateCustomBlankProject = async (size: CanvasSize) => {
+    const projectName = size.name?.trim() || `Untitled (${size.width}x${size.height})`;
+    const newProjectId = await createProject(projectName, size);
+    setShowCreateModal(false);
+    const createdProject = useStore.getState().projects.find((p) => p.id === newProjectId);
+    if (createdProject) {
+      loadProject(createdProject.id);
+      onOpenProject(createdProject);
+    } else {
+      onCreateProject();
+    }
+  };
+
   const handleStartFromTemplate = async (templateId: string) => {
     const template = STARTER_TEMPLATES.find((t) => t.id === templateId);
     if (!template) {
@@ -848,6 +863,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
               className="bg-white/[0.04] border border-white/10 rounded-full pl-10 pr-4 py-2 text-sm font-normal tracking-normal text-zinc-100 placeholder:text-zinc-500 w-64 focus:outline-none focus:border-white/30 focus:w-80 transition-all"
             />
           </div>
+
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            data-testid="dashboard-header-new-design-btn"
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold shrink-0"
+            title="Create a new blank design with custom size or paper preset (A4, A3, Letter, Social)"
+          >
+            <Icons.Plus className="w-3.5 h-3.5" />
+            <span>New Design</span>
+          </Button>
 
           <div className="hidden md:block h-7 w-px bg-white/10 mx-1"></div>
 
@@ -1613,8 +1641,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                         data-testid="dashboard-new-blank-btn"
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
-                        onClick={onCreateProject}
-                        title="Start a new blank design"
+                        onClick={() => setShowCreateModal(true)}
+                        title="Create a new blank canvas with custom dimensions or paper size"
                         aria-label="Blank Canvas"
                         className="group bg-surface-dark-2 border border-dashed border-white/15 hover:border-white/40 rounded-xl overflow-hidden cursor-pointer transition-all shadow-lg hover:shadow-xl text-left flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                       >
@@ -1631,7 +1659,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                             <div className="font-bold text-sm text-white truncate mb-1 group-hover:text-zinc-200 transition-colors">
                               Blank Canvas
                             </div>
-                            <div className="text-xs text-muted">Start from scratch</div>
+                            <div className="text-xs text-muted">Custom size, A4, print &amp; social</div>
                           </div>
                         </div>
                       </motion.button>
@@ -1939,6 +1967,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
       )}
 
       {showPricingModal && <PricingModal onClose={() => setShowPricingModal(false)} />}
+
+      <CreateProjectModal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        onCreate={handleCreateCustomBlankProject}
+        subtitle="Pick a paper/social preset or enter any custom width and height."
+        confirmLabel="Create Blank Canvas"
+      />
 
       <ConfirmModal
         isOpen={deleteConfirm.isOpen}

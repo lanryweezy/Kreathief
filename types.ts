@@ -152,12 +152,18 @@ export interface AnimationSettings {
   smartAnimateEasing?: 'ease' | 'ease-in-out' | 'ease-out' | 'spring' | 'bounce' | 'linear';
 }
 
+export type BlurMode = 'gaussian' | 'motion' | 'spin' | 'zoom' | 'tilt-shift';
+
 export interface LayerFilters {
   brightness: number; // 100 default
   contrast: number; // 100 default
   saturation: number; // 100 default
   grayscale: number; // 0 default
   blur: number; // 0 default
+  blurType?: BlurMode; // 'gaussian' default
+  blurAngle?: number; // 0-360 deg for motion / tilt-shift
+  blurCenterX?: number; // 0-100 % for spin / zoom / tilt-shift
+  blurCenterY?: number; // 0-100 % for spin / zoom / tilt-shift
   sepia: number; // 0 default
   hueRotate: number; // 0 default
   vignette: number; // 0 default
@@ -710,6 +716,10 @@ export interface CanvasFilters {
   sepia: number; // %
   grayscale: number; // %
   blur: number; // px
+  blurType?: BlurMode;
+  blurAngle?: number;
+  blurCenterX?: number;
+  blurCenterY?: number;
   opacity: number; // 0-1
   vignette: number; // 0-100
   hueRotate: number; // deg

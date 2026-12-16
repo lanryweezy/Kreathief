@@ -15,7 +15,7 @@ interface HeaderProps {
   onDownload: () => void;
   onBack?: () => void;
   isNavigating?: boolean;
-  onNew?: (project: Project) => void;
+  onNew?: () => void;
   onAddArtboard?: () => void;
   onDeleteArtboard?: () => void;
   onOpenCommunity?: () => void;
@@ -171,6 +171,21 @@ export const Header: React.FC<HeaderProps> = ({
           </Button>
         )}
 
+        {onNew && (
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid="header-new-project-btn"
+            onClick={onNew}
+            title="Save current design and start a brand-new blank canvas/project"
+            aria-label="New project"
+            className="flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold"
+          >
+            <Icons.Plus className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">New</span>
+          </Button>
+        )}
+
         <div className="flex items-center gap-0.5">
           <Button
             variant="ghost"
@@ -307,6 +322,20 @@ export const Header: React.FC<HeaderProps> = ({
 
             {showHeaderOverflow && (
               <div className="absolute right-0 mt-2 w-52 rounded-xl bg-surface-dark-2 border border-white/10 shadow-2xl p-2 z-50 flex flex-col gap-1.5">
+                {onNew && (
+                  <button
+                    type="button"
+                    data-testid="overflow-new-project-btn"
+                    onClick={() => {
+                      setShowHeaderOverflow(false);
+                      onNew();
+                    }}
+                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold text-white bg-white/5 hover:bg-white/10 transition-colors"
+                  >
+                    <span>Save &amp; New Canvas...</span>
+                    <Icons.Plus className="w-3.5 h-3.5 text-zinc-300" />
+                  </button>
+                )}
                 <button
                   type="button"
                   data-testid="cmyk-soft-proof-toggle"

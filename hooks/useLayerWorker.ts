@@ -10,6 +10,7 @@ import { Layer, ImageLayer } from '../types';
 import { maskWorkerService } from '../services/maskWorkerService';
 import { heavyService } from '../services/heavyService';
 import { isCollageFxActive, renderCollageImage } from '../utils/collageFx';
+import { getImageFilterCacheKey, isDefaultImageFilters } from '../utils/blurEngine';
 
 const revokeBlobUrlSafely = (url: string | null) => {
   if (url && url.startsWith('blob:') && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
@@ -42,9 +43,7 @@ export const useProcessedImage = (layer: ImageLayer | null) => {
     if (!layer?.filters) {
       return '';
     }
-    const f = layer.filters;
-    // Fast hash of filter values to avoid JSON.stringify overhead
-    return `${f.brightness}-${f.contrast}-${f.saturation}-${f.sepia}-${f.grayscale}-${f.blur}-${f.vignette || 0}-${f.hueRotate || 0}`;
+    return getImageFilterCacheKey(layer.filters);
   }, [layer?.filters]);
 
   // Collage FX depend on the visible crop and on-screen scale (rip size and dither pitch are in layer px)
@@ -68,17 +67,7 @@ export const useProcessedImage = (layer: ImageLayer | null) => {
     }
 
     // Optimization: Skip if no filters are active (all at defaults)
-    const f = layer.filters;
-    const isDefault =
-      !f ||
-      (f.brightness === 100 &&
-        f.contrast === 100 &&
-        f.saturation === 100 &&
-        f.sepia === 0 &&
-        f.grayscale === 0 &&
-        f.blur === 0 &&
-        (f.vignette || 0) === 0 &&
-        (f.hueRotate || 0) === 0);
+    const isDefault = isDefaultImageFilters(layer.filters);
     const hasCollageFx = collageKey !== '';
 
     if (isDefault && !hasCollageFx) {
@@ -124,6 +113,8 @@ export const useProcessedImage = (layer: ImageLayer | null) => {
           revokeBlobUrlSafely(filteredUrl);
         }
         if (isMounted) {
+          // Clear any stale processed URL so live CSS filter preview stays active rather than vanishing
+          replaceProcessedUrl(null);
           setIsProcessing(false);
         }
       }

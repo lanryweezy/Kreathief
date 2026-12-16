@@ -1,4 +1,5 @@
 import ImageTracer from 'imagetracerjs';
+import { applyImageFiltersToCanvas } from '../utils/blurEngine';
 
 function getPixel(data: Uint8ClampedArray, x: number, y: number, width: number) {
   const idx = (y * width + x) * 4;
@@ -269,32 +270,14 @@ async function applyFiltersToImage(imageSrc: string, filters: any): Promise<stri
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const ctx = canvas.getContext('2d');
   if (!ctx) {
+    bitmap.close();
     throw new Error('Offscreen context failed');
   }
 
-  // Apply filters using Canvas context for speed where possible
-  const filterStr = `brightness(${filters.brightness}%) contrast(${filters.contrast}%) saturate(${filters.saturation}%) sepia(${filters.sepia}%) grayscale(${filters.grayscale}%) blur(${filters.blur}px) hue-rotate(${filters.hueRotate || 0}deg)`;
-  ctx.filter = filterStr;
-  ctx.drawImage(bitmap, 0, 0);
+  // Scale blur radius gently for high-res photos so a 10px slider looks consistent across 1K and 4K images
+  const blurScale = Math.max(1, Math.min(3, Math.max(bitmap.width, bitmap.height) / 1000));
+  applyImageFiltersToCanvas(bitmap, ctx, bitmap.width, bitmap.height, filters, { blurScale });
   bitmap.close();
-
-  // If vignette is requested, apply it manually via pixel manipulation or radial gradient
-  if (filters.vignette > 0) {
-    const radius = Math.max(canvas.width, canvas.height) / 1.5;
-    const gradient = ctx.createRadialGradient(
-      canvas.width / 2,
-      canvas.height / 2,
-      0,
-      canvas.width / 2,
-      canvas.height / 2,
-      radius
-    );
-    gradient.addColorStop(0, 'rgba(0,0,0,0)');
-    gradient.addColorStop(1, `rgba(0,0,0,${filters.vignette / 100})`);
-    ctx.filter = 'none';
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
 
   const blob = await canvas.convertToBlob({ type: 'image/png' });
   return URL.createObjectURL(blob);

@@ -24,6 +24,8 @@ import { cleanPathData, type CleanOptions } from '../geometry/simplify';
 import { type ExportOptions, resolveExportNodeType } from './export/exportTypes';
 import { authFetch } from '../utils/authFetch';
 import { buildRhinestoneFilterPrimitives, isRhinestonePreset } from '../utils/rhinestoneFilter';
+import { clampCropRect } from '../utils/imageEdgeResize';
+import { applyImageFiltersToCanvas, isDefaultImageFilters } from '../utils/blurEngine';
 
 export type { ExportOptions };
 const resolveNodeType = resolveExportNodeType;
@@ -1198,7 +1200,8 @@ function renderNodeToSvg(
 
     case 'image':
       if (node.imageUrl) {
-        const ar = node.imageFit === 'contain' ? 'xMidYMid meet' : node.imageFit === 'fill' ? 'none' : 'xMidYMid slice';
+        const ar =
+          node.imageFit === 'contain' ? 'xMidYMid meet' : node.imageFit === 'cover' ? 'xMidYMid slice' : 'none';
         const radius = node.cornerRadiusPerCorner || node.cornerRadius || 0;
         const rVal = typeof radius === 'object' ? Math.max(radius.tl || 0, radius.tr || 0) : radius;
         const rxAttr = rVal > 0 ? ` rx="${rVal}" ry="${rVal}"` : '';
@@ -1208,9 +1211,27 @@ function renderNodeToSvg(
         if ((node as any).maskPath) {
           clipDef = `<clipPath id="clip-mask-${node.id}"><path d="${(node as any).maskPath}" /></clipPath>`;
           clipAttr = ` clip-path="url(#clip-mask-${node.id})"`;
-        } else if (rVal > 0) {
+        } else if (rVal > 0 || node.crop) {
           clipDef = `<clipPath id="clip-${node.id}"><rect x="${x}" y="${y}" width="${node.width}" height="${node.height}"${rxAttr} /></clipPath>`;
           clipAttr = ` clip-path="url(#clip-${node.id})"`;
+        }
+
+        let imgX = x;
+        let imgY = y;
+        let imgW = node.width;
+        let imgH = node.height;
+        let imgAr = ar;
+        if (node.crop && node.crop.width > 0 && node.crop.height > 0) {
+          const natW = (node as any).naturalWidth || node.crop.width;
+          const natH = (node as any).naturalHeight || node.crop.height;
+          const safeCrop = clampCropRect(node.crop, natW, natH);
+          const sx = node.width / Math.max(1e-6, safeCrop.width);
+          const sy = node.height / Math.max(1e-6, safeCrop.height);
+          imgX = x - safeCrop.x * sx;
+          imgY = y - safeCrop.y * sy;
+          imgW = natW * sx;
+          imgH = natH * sy;
+          imgAr = 'none';
         }
 
         const strokeSvg = stroke
@@ -1236,7 +1257,7 @@ function renderNodeToSvg(
           tintSvg = `<rect x="${x}" y="${y}" width="${node.width}" height="${node.height}" fill="${tint.color}" opacity="${tintOp}" style="mix-blend-mode:${tintBlend}"${rxAttr}${clipAttr} />`;
         }
 
-        return `${clipDef ? `<defs>${clipDef}</defs>` : ''}<g id="${node.id}"${opacity}${transform}${blendMode}${filterAttr}><image x="${x}" y="${y}" width="${node.width}" height="${node.height}" href="${escapeXml(node.imageUrl)}" preserveAspectRatio="${ar}"${clipAttr} />${tintSvg}${inpaintSvg}${strokeSvg}</g>`;
+        return `${clipDef ? `<defs>${clipDef}</defs>` : ''}<g id="${node.id}"${opacity}${transform}${blendMode}${filterAttr}><image x="${imgX}" y="${imgY}" width="${imgW}" height="${imgH}" href="${escapeXml(node.imageUrl)}" preserveAspectRatio="${imgAr}"${clipAttr} />${tintSvg}${inpaintSvg}${strokeSvg}</g>`;
       }
       return `<g id="${node.id}"${opacity}${transform}${blendMode}${filterAttr}>
     <rect x="${x}" y="${y}" width="${node.width}" height="${node.height}" fill="${surface[3]}" />
@@ -1950,20 +1971,44 @@ export async function exportToCanvas(
           }
 
           if (img && img.naturalWidth > 0) {
+            // If multi-mode blur (motion/spin/zoom/tilt-shift) or Gaussian blur is active on this node,
+            // pre-render through the shared blurEngine so canvas export matches the live studio 1:1.
+            let drawSource: HTMLImageElement | HTMLCanvasElement = img;
+            const nodeFilters = (node as any).filters;
+            const hasSpecialBlur =
+              nodeFilters &&
+              typeof nodeFilters.blur === 'number' &&
+              nodeFilters.blur > 0 &&
+              nodeFilters.blurType &&
+              nodeFilters.blurType !== 'gaussian';
+            if (hasSpecialBlur && typeof document !== 'undefined') {
+              const filteredCanvas = document.createElement('canvas');
+              filteredCanvas.width = img.naturalWidth;
+              filteredCanvas.height = img.naturalHeight;
+              const fCtx = filteredCanvas.getContext('2d');
+              if (fCtx) {
+                const blurScale = Math.max(1, Math.min(3, Math.max(img.naturalWidth, img.naturalHeight) / 1000));
+                applyImageFiltersToCanvas(img, fCtx, img.naturalWidth, img.naturalHeight, nodeFilters, { blurScale });
+                drawSource = filteredCanvas;
+                ctx.filter = 'none';
+              }
+            }
+
             if (node.crop) {
+              const safeCrop = clampCropRect(node.crop, img.naturalWidth, img.naturalHeight);
               ctx.drawImage(
-                img,
-                node.crop.x,
-                node.crop.y,
-                node.crop.width,
-                node.crop.height,
+                drawSource,
+                safeCrop.x,
+                safeCrop.y,
+                safeCrop.width,
+                safeCrop.height,
                 x,
                 y,
                 node.width,
                 node.height
               );
             } else {
-              const fit = node.imageFit || 'cover';
+              const fit = node.imageFit || 'fill';
               let sx = 0,
                 sy = 0,
                 sw = img.naturalWidth,
@@ -1993,7 +2038,7 @@ export async function exportToCanvas(
                   dx = x + (node.width - dw) / 2;
                 }
               }
-              ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+              ctx.drawImage(drawSource, sx, sy, sw, sh, dx, dy, dw, dh);
             }
 
             if (node.inpaintNodes && node.inpaintNodes.length > 0) {
@@ -2429,12 +2474,16 @@ export async function exportDesignToImage(
       if (sourceArtboardEl && !hasOverrideLayers(nodes, sourceArtboardEl)) {
         const baseWidth = parseFloat(sourceArtboardEl.style.width) || sourceArtboardEl.offsetWidth || options.width;
         const baseHeight = parseFloat(sourceArtboardEl.style.height) || sourceArtboardEl.offsetHeight || options.height;
-        const scale = options.width / baseWidth;
+        const scaleX = options.width / Math.max(1, baseWidth);
+        const scaleY = options.height / Math.max(1, baseHeight);
+        const captureScale = Math.max(scaleX, scaleY, 1);
 
         const clone = sourceArtboardEl.cloneNode(true) as HTMLElement;
-        // Strip out interactive chrome, selection handles, and rings
+        // Remove artboard selection ring classes without stripping user layers
+        clone.classList.remove('ring-2', 'ring-1', 'ring-brand-600/50', 'ring-white/10');
+        // Strip out interactive chrome, selection handles, and hover outlines
         const unwanted = clone.querySelectorAll(
-          '[data-export-ignore="true"], #multi-selection-box, .selection-handle, .selection-box, .crop-overlay, [class*="ring-2"], [data-testid="selection-box"]'
+          '[data-export-ignore="true"], #multi-selection-box, .selection-handle, .selection-box, .crop-overlay, [data-testid="selection-box"], [data-testid^="hover-outline-"], [data-testid^="group-context-outline-"]'
         );
         unwanted.forEach((el) => el.remove());
 
@@ -2444,6 +2493,8 @@ export async function exportDesignToImage(
           clone.style.backgroundColor = options.backgroundColor;
         }
 
+        // Canvas-level filters are applied cleanly on the final 2D canvas so html2canvas does not drop them
+        clone.style.filter = 'none';
         clone.style.width = `${baseWidth}px`;
         clone.style.height = `${baseHeight}px`;
         clone.style.transform = 'none';
@@ -2455,8 +2506,15 @@ export async function exportDesignToImage(
         clone.scrollLeft = 0;
 
         // Fix html2canvas incompatibilities so export matches the live canvas:
-        // 1) Replace object-fit: cover/contain <img> with background-size divs (html2canvas stretches <img>)
+        // 1) Ensure image elements are never clipped by Tailwind max-width: 100%
+        // 2) Only replace object-cover/object-contain <img> without inline crop transforms
         clone.querySelectorAll('img').forEach((img) => {
+          img.style.maxWidth = 'none';
+          img.style.maxHeight = 'none';
+          const hasInlineCropTransform = Boolean(img.style.transform && img.style.transform.includes('translate'));
+          if (hasInlineCropTransform) {
+            return;
+          }
           const fit =
             img.style.objectFit ||
             (img.className.includes('object-cover')
@@ -2496,9 +2554,11 @@ export async function exportDesignToImage(
           }
         });
 
+        // Mount at origin (0, 0) behind the app shell rather than -99999px so html2canvas
+        // never suffers viewport/scroll clipping on tall or wide artboards.
         const wrapper = document.createElement('div');
         wrapper.style.position = 'fixed';
-        wrapper.style.left = '-99999px';
+        wrapper.style.left = '0';
         wrapper.style.top = '0';
         wrapper.style.width = `${baseWidth}px`;
         wrapper.style.height = `${baseHeight}px`;
@@ -2513,6 +2573,41 @@ export async function exportDesignToImage(
             await document.fonts.ready;
           }
 
+          // Ensure every cloned image has finished decoding before rasterizing
+          const clonedImgs = Array.from(clone.querySelectorAll('img'));
+          await Promise.all(
+            clonedImgs.map(async (img) => {
+              if (!img.complete) {
+                await new Promise<void>((resolve) => {
+                  img.onload = () => resolve();
+                  img.onerror = () => resolve();
+                });
+              }
+              if (typeof img.decode === 'function') {
+                await img.decode().catch(() => {});
+              }
+              // Bake any un-baked CSS filter (e.g. blur/brightness/contrast) directly onto an offscreen canvas
+              // because html2canvas silently ignores CSS filter on <img>.
+              const rawFilter = img.style.filter;
+              if (rawFilter && rawFilter !== 'none' && img.naturalWidth > 0 && img.naturalHeight > 0) {
+                try {
+                  const tempC = document.createElement('canvas');
+                  tempC.width = img.naturalWidth;
+                  tempC.height = img.naturalHeight;
+                  const tCtx = tempC.getContext('2d');
+                  if (tCtx) {
+                    tCtx.filter = rawFilter;
+                    tCtx.drawImage(img, 0, 0);
+                    img.src = tempC.toDataURL('image/png');
+                    img.style.filter = 'none';
+                  }
+                } catch {
+                  // Ignore CORS-tainted canvas fallback
+                }
+              }
+            })
+          );
+
           const { default: html2canvas } = await import('html2canvas');
           const resolvedBgColor =
             options.background === false
@@ -2520,22 +2615,50 @@ export async function exportDesignToImage(
                 ? '#ffffff'
                 : null
               : options.backgroundColor || '#ffffff';
-          const canvas = await html2canvas(clone, {
+          const capturedCanvas = await html2canvas(clone, {
+            x: 0,
+            y: 0,
             width: baseWidth,
             height: baseHeight,
-            scale: scale > 0 ? scale : 1,
+            scale: captureScale,
             scrollX: 0,
             scrollY: 0,
-            windowWidth: baseWidth,
-            windowHeight: baseHeight,
+            windowWidth: Math.max(window.innerWidth || 0, Math.ceil(baseWidth)),
+            windowHeight: Math.max(window.innerHeight || 0, Math.ceil(baseHeight)),
             useCORS: true,
             allowTaint: false,
             backgroundColor: resolvedBgColor,
             logging: false,
           });
 
+          const targetW = Math.max(1, Math.round(options.width));
+          const targetH = Math.max(1, Math.round(options.height));
+          const needsCanvasFilters = options.filters && !isDefaultImageFilters(options.filters);
+          const needsResize = capturedCanvas.width !== targetW || capturedCanvas.height !== targetH;
+
+          let finalCanvas = capturedCanvas;
+          if (needsResize || needsCanvasFilters) {
+            finalCanvas = document.createElement('canvas');
+            finalCanvas.width = targetW;
+            finalCanvas.height = targetH;
+            const finalCtx = finalCanvas.getContext('2d');
+            if (finalCtx) {
+              if (resolvedBgColor) {
+                finalCtx.fillStyle = resolvedBgColor;
+                finalCtx.fillRect(0, 0, targetW, targetH);
+              }
+              if (needsCanvasFilters) {
+                applyImageFiltersToCanvas(capturedCanvas, finalCtx, targetW, targetH, options.filters, {
+                  blurScale: Math.max(1, targetW / Math.max(1, baseWidth)),
+                });
+              } else {
+                finalCtx.drawImage(capturedCanvas, 0, 0, targetW, targetH);
+              }
+            }
+          }
+
           const blob = await new Promise<Blob | null>((resolve) => {
-            canvas.toBlob((b) => resolve(b), mimeType, quality);
+            finalCanvas.toBlob((b) => resolve(b), mimeType, quality);
           });
           if (blob && blob.size > 0) {
             return blob;
@@ -2550,11 +2673,13 @@ export async function exportDesignToImage(
       if (Array.isArray(nodes) && nodes.length > 0 && typeof createRoot === 'function') {
         const baseWidth = options.baseWidth || options.width;
         const baseHeight = options.baseHeight || options.height;
-        const scale = options.width / baseWidth;
+        const scaleX = options.width / Math.max(1, baseWidth);
+        const scaleY = options.height / Math.max(1, baseHeight);
+        const captureScale = Math.max(scaleX, scaleY, 1);
 
         const wrapper = document.createElement('div');
         wrapper.style.position = 'fixed';
-        wrapper.style.left = '-99999px';
+        wrapper.style.left = '0';
         wrapper.style.top = '0';
         wrapper.style.width = `${baseWidth}px`;
         wrapper.style.height = `${baseHeight}px`;
@@ -2595,17 +2720,36 @@ export async function exportDesignToImage(
 
           const imgElements = Array.from(wrapper.querySelectorAll('img'));
           await Promise.all(
-            imgElements.map(
-              (img) =>
-                new Promise<void>((resolve) => {
-                  if (img.complete) {
-                    resolve();
-                  } else {
-                    img.onload = () => resolve();
-                    img.onerror = () => resolve();
+            imgElements.map(async (img) => {
+              img.style.maxWidth = 'none';
+              img.style.maxHeight = 'none';
+              if (!img.complete) {
+                await new Promise<void>((resolve) => {
+                  img.onload = () => resolve();
+                  img.onerror = () => resolve();
+                });
+              }
+              if (typeof img.decode === 'function') {
+                await img.decode().catch(() => {});
+              }
+              const rawFilter = img.style.filter;
+              if (rawFilter && rawFilter !== 'none' && img.naturalWidth > 0 && img.naturalHeight > 0) {
+                try {
+                  const tempC = document.createElement('canvas');
+                  tempC.width = img.naturalWidth;
+                  tempC.height = img.naturalHeight;
+                  const tCtx = tempC.getContext('2d');
+                  if (tCtx) {
+                    tCtx.filter = rawFilter;
+                    tCtx.drawImage(img, 0, 0);
+                    img.src = tempC.toDataURL('image/png');
+                    img.style.filter = 'none';
                   }
-                })
-            )
+                } catch {
+                  // Ignore CORS-tainted canvas fallback
+                }
+              }
+            })
           );
 
           const targetEl = (wrapper.firstElementChild as HTMLElement) || wrapper;
@@ -2616,18 +2760,50 @@ export async function exportDesignToImage(
                 ? '#ffffff'
                 : null
               : options.backgroundColor || '#ffffff';
-          const canvas = await html2canvas(targetEl, {
+          const capturedCanvas = await html2canvas(targetEl, {
+            x: 0,
+            y: 0,
             width: baseWidth,
             height: baseHeight,
-            scale: scale > 0 ? scale : 1,
+            scale: captureScale,
+            scrollX: 0,
+            scrollY: 0,
+            windowWidth: Math.max(window.innerWidth || 0, Math.ceil(baseWidth)),
+            windowHeight: Math.max(window.innerHeight || 0, Math.ceil(baseHeight)),
             useCORS: true,
             allowTaint: false,
             backgroundColor: resolvedBgColor,
             logging: false,
           });
 
+          const targetW = Math.max(1, Math.round(options.width));
+          const targetH = Math.max(1, Math.round(options.height));
+          const needsCanvasFilters = options.filters && !isDefaultImageFilters(options.filters);
+          const needsResize = capturedCanvas.width !== targetW || capturedCanvas.height !== targetH;
+
+          let finalCanvas = capturedCanvas;
+          if (needsResize || needsCanvasFilters) {
+            finalCanvas = document.createElement('canvas');
+            finalCanvas.width = targetW;
+            finalCanvas.height = targetH;
+            const finalCtx = finalCanvas.getContext('2d');
+            if (finalCtx) {
+              if (resolvedBgColor) {
+                finalCtx.fillStyle = resolvedBgColor;
+                finalCtx.fillRect(0, 0, targetW, targetH);
+              }
+              if (needsCanvasFilters) {
+                applyImageFiltersToCanvas(capturedCanvas, finalCtx, targetW, targetH, options.filters, {
+                  blurScale: Math.max(1, targetW / Math.max(1, baseWidth)),
+                });
+              } else {
+                finalCtx.drawImage(capturedCanvas, 0, 0, targetW, targetH);
+              }
+            }
+          }
+
           const blob = await new Promise<Blob | null>((resolve) => {
-            canvas.toBlob((b) => resolve(b), mimeType, quality);
+            finalCanvas.toBlob((b) => resolve(b), mimeType, quality);
           });
           if (blob && blob.size > 0) {
             return blob;

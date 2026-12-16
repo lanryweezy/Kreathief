@@ -19,6 +19,9 @@ import { useFileHandler } from '../hooks/useFileHandler';
 import { createShortShareLink, generateShareLink } from '../utils/shareUtils';
 import { storageService } from '../services/storageService';
 const ExportModal = React.lazy(() => import('./modals/ExportModal').then((m) => ({ default: m.ExportModal })));
+const CreateProjectModal = React.lazy(() =>
+  import('./modals/CreateProjectModal').then((m) => ({ default: m.CreateProjectModal }))
+);
 const ShareModal = React.lazy(() => import('./modals/ShareModal').then((m) => ({ default: m.ShareModal })));
 const ReviewCommentsPanel = React.lazy(() =>
   import('./panels/ReviewCommentsPanel').then((m) => ({ default: m.ReviewCommentsPanel }))
@@ -157,6 +160,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   }, [selectedLayerIds]);
 
   const [showExport, setShowExport] = useState(false);
+  const [showCreateProjectModal, setShowCreateProjectModal] = useState(false);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   const [showCommunityModal, setShowCommunityModal] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -451,6 +455,35 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     onBack();
   }, [onBack, handleExportDataUrl, projectId]);
 
+  const handleSaveAndCreateNewProject = useCallback(
+    async (size: { width: number; height: number; name: string }) => {
+      try {
+        const store = useStore.getState();
+        const currentId = store.projectId;
+        await store.saveProject();
+        try {
+          const thumb = await handleExportDataUrl();
+          if (currentId && thumb) {
+            await store.updateProject(currentId, { thumbnail: thumb });
+          }
+        } catch {
+          // Thumbnail capture is best-effort
+        }
+        const projectName = size.name?.trim() || `Untitled (${size.width}x${size.height})`;
+        await store.createProject(projectName, size);
+        useStore.getState().setSelectedLayerIds([]);
+        setShowCreateProjectModal(false);
+        useStore
+          .getState()
+          .addToast?.(`Saved previous project and created new canvas (${size.width} x ${size.height}px)`, 'success');
+      } catch (err) {
+        log.error('Failed to save and create new project', err);
+        useStore.getState().addToast?.('Could not create new project. Please try again.', 'error');
+      }
+    },
+    [handleExportDataUrl]
+  );
+
   const handleAddLogoToCanvas = (url: string) => {
     useStore.getState().addImageLayer(url, 'Logo');
   };
@@ -480,7 +513,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
           onDownload={() => setShowExport(true)}
           onBack={handleBack}
           isNavigating={isNavigating}
-          onNew={() => useStore.getState().createProject('New Project')}
+          onNew={() => setShowCreateProjectModal(true)}
           onOpenCommunity={() => setShowCommunityModal(true)}
           user={user}
           zoom={zoom}
@@ -974,6 +1007,15 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
 
       <ErrorBoundary componentName="Modals" variant="widget">
         <React.Suspense fallback={null}>
+          {showCreateProjectModal && (
+            <CreateProjectModal
+              isOpen={showCreateProjectModal}
+              onClose={() => setShowCreateProjectModal(false)}
+              onCreate={handleSaveAndCreateNewProject}
+              subtitle="Your current project will be saved automatically before opening a brand-new canvas."
+              confirmLabel="Save Current & Open New Canvas"
+            />
+          )}
           {showExport && (
             <ExportModal
               onClose={() => setShowExport(false)}

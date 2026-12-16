@@ -235,13 +235,22 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
             val: canvasFilters.saturation,
             key: 'saturation',
             max: 200,
+            defaultVal: 100,
             title: 'Saturation (Double-click to reset)',
+          },
+          {
+            icon: Icons.Eye,
+            val: canvasFilters.blur,
+            key: 'blur',
+            max: 40,
+            defaultVal: 0,
+            title: 'Canvas Blur (Double-click to reset)',
           },
         ].map((item: any) => (
           <div key={item.key} className="flex items-center gap-2 group" title={item.title}>
             <item.icon
               className="w-3.5 h-3.5 text-gray-500 group-hover:text-white transition-colors cursor-pointer"
-              onDoubleClick={() => setCanvasFilters({ ...canvasFilters, [item.key]: 100 })}
+              onDoubleClick={() => setCanvasFilters({ ...canvasFilters, [item.key]: item.defaultVal ?? 100 })}
             />
             <label className="sr-only" htmlFor={`filter-${item.key}`}>
               {item.title}
@@ -253,8 +262,8 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
               min="0"
               max={item.max}
               aria-label={item.title}
-              value={(canvasFilters as any)[item.key] ?? 100}
-              onChange={(e) => setCanvasFilters({ ...canvasFilters, [item.key]: parseInt(e.target.value) })}
+              value={(canvasFilters as any)[item.key] ?? item.defaultVal ?? 100}
+              onChange={(e) => setCanvasFilters({ ...canvasFilters, [item.key]: parseInt(e.target.value, 10) })}
               className="w-16 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-brand-600 hover:bg-white/20 transition-colors"
             />
           </div>

@@ -392,8 +392,14 @@ export const StudioShell: React.FC<StudioShellProps> = ({
     navigate('/editor');
   };
 
-  const handleCreateProject = () => {
-    setCurrentProject(undefined);
+  const handleCreateProject = async () => {
+    const newId = await useStore.getState().createProject('Untitled Design', {
+      width: 1080,
+      height: 1080,
+      name: 'Instagram Post',
+    });
+    const created = useStore.getState().projects.find((p) => p.id === newId);
+    setCurrentProject(created);
     navigate('/editor');
   };
 

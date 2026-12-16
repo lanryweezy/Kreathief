@@ -30,6 +30,7 @@ export interface ExportStrategyContext {
   fileName: string;
   bgColor: string;
   textureOverlay?: any;
+  canvasFilters?: any;
   format: ExportOptions['format'];
   quality: number;
   printOptions?: exportService.PDFExportOptions;
@@ -133,6 +134,7 @@ const fallbackExportStrategy: ExportStrategy = {
         background: includeBg,
         backgroundColor: ctx.bgColor,
         textureOverlay: ctx.textureOverlay,
+        filters: ctx.canvasFilters,
         artboardId: ctx.artboardId,
         baseWidth: ctx.sourceWidth,
         baseHeight: ctx.sourceHeight,
@@ -297,23 +299,70 @@ export const useFileHandler = () => {
           storeState.artboards.find((a) => a.id === storeState.activeArtboardId) || storeState.artboards[0];
         const cascade = ((targetArtboard?.layers.length || 0) % 8) * 24;
 
-        addLayers(
+        const boardWidth = targetArtboard?.width || canvasSize.width || 1080;
+        const boardHeight = targetArtboard?.height || canvasSize.height || 1080;
+        const maxInitialDim = Math.max(240, Math.min(boardWidth, boardHeight) * 0.65);
+
+        const measuredImages = await Promise.all(
           cachedUrls.map(
-            (url: string, idx: number) =>
+            (url: string) =>
+              new Promise<{ url: string; naturalWidth: number; naturalHeight: number; width: number; height: number }>(
+                (resolve) => {
+                  const img = new Image();
+                  img.onload = () => {
+                    const natW = img.naturalWidth || 400;
+                    const natH = img.naturalHeight || 400;
+                    const scale = Math.min(1, maxInitialDim / Math.max(natW, natH));
+                    resolve({
+                      url,
+                      naturalWidth: natW,
+                      naturalHeight: natH,
+                      width: Math.max(40, Math.round(natW * scale)),
+                      height: Math.max(40, Math.round(natH * scale)),
+                    });
+                  };
+                  img.onerror = () => {
+                    resolve({ url, naturalWidth: 400, naturalHeight: 400, width: 320, height: 320 });
+                  };
+                  img.src = url;
+                }
+              )
+          )
+        );
+
+        addLayers(
+          measuredImages.map(
+            (item, idx: number) =>
               ({
                 id: generateLayerId('image'),
                 type: 'image',
                 name: `Image ${idx + 1}`,
-                src: url,
-                x: canvasSize.width / 2 - 100 + cascade + idx * 20,
-                y: canvasSize.height / 2 - 100 + cascade + idx * 20,
-                width: 200,
-                height: 200,
+                src: item.url,
+                x: Math.round(boardWidth / 2 - item.width / 2 + cascade + idx * 20),
+                y: Math.round(boardHeight / 2 - item.height / 2 + cascade + idx * 20),
+                width: item.width,
+                height: item.height,
+                naturalWidth: item.naturalWidth,
+                naturalHeight: item.naturalHeight,
                 rotation: 0,
                 opacity: 1,
                 locked: false,
                 visible: true,
-                filters: { ...canvasFilters },
+                filters: {
+                  brightness: 100,
+                  contrast: 100,
+                  saturation: 100,
+                  sepia: 0,
+                  grayscale: 0,
+                  blur: 0,
+                  blurType: 'gaussian',
+                  blurAngle: 0,
+                  blurCenterX: 50,
+                  blurCenterY: 50,
+                  opacity: 1,
+                  vignette: 0,
+                  hueRotate: 0,
+                },
                 blendMode: 'normal',
                 skewX: 0,
                 skewY: 0,
@@ -328,25 +377,6 @@ export const useFileHandler = () => {
         const handleFileUpload = useStore.getState().handleFileUpload;
         if (handleFileUpload) {
           handleFileUpload(compressedFiles);
-        }
-
-        if (setCanvasFilters) {
-          // Only reset canvasFilters if they haven't been customized
-          const currentFilters = useStore.getState().canvasFilters;
-          const isDefault = currentFilters?.brightness === 100 && currentFilters?.contrast === 100;
-          if (isDefault) {
-            setCanvasFilters({
-              brightness: 100,
-              contrast: 100,
-              saturation: 100,
-              sepia: 0,
-              grayscale: 0,
-              blur: 0,
-              opacity: 1,
-              vignette: 0,
-              hueRotate: 0,
-            });
-          }
         }
       }
     });
@@ -452,6 +482,7 @@ export const useFileHandler = () => {
         fileName,
         bgColor,
         textureOverlay: activeArtboard?.textureOverlay,
+        canvasFilters: store.canvasFilters,
         format,
         quality,
         printOptions,

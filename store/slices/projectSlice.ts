@@ -313,7 +313,9 @@ export const createProjectSlice: StateCreator<StoreState, [], [], ProjectSlice> 
         lastSaved: new Date(),
         // Only clear the dirty flag if no new edits landed while the save was in flight
         hasUnsavedChanges: state.past !== pastAtSaveStart,
-        projects: state.projects.map((p: Project) => (p.id === projectId ? updatedProject : p)),
+        projects: state.projects.some((p: Project) => p.id === projectId)
+          ? state.projects.map((p: Project) => (p.id === projectId ? updatedProject : p))
+          : [updatedProject, ...state.projects],
       }));
     } catch (e) {
       log.error('Save failed', e, { projectId });

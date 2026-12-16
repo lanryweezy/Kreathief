@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Layer, ResizeHandle, Artboard } from '../../types';
 import { useStore } from '../../store/useStore';
 import { isLayerSoftLockedByOther } from '../../store/slices/collaborationSlice';
+import { computeImageEdgeResizeCrop } from '../../utils/imageEdgeResize';
 import { collaborationService } from '../../services/collaborationService';
 import { haptics } from '../../utils/haptics';
 import {
@@ -400,41 +401,24 @@ export const useLayerTransformation = ({
           partial.fontSize = Math.max(4, state.initialFontSize * scaleFactor);
         }
 
-        // Image Cropping: Adjust crop values when resizing from a single edge handle (n, s, e, w)
+        // Image edge resize/crop: shrink crops cleanly from the dragged edge;
+        // expanding outward reveals cropped pixels first and then cover-scales smoothly
+        // without opening blank gaps or shifting content unexpectedly.
         if (targetLayer?.type === 'image' && handle.length === 1) {
           const imgLayer = targetLayer as any;
           const naturalW = imgLayer.naturalWidth || imgLayer.width;
           const naturalH = imgLayer.naturalHeight || imgLayer.height;
-          const oldCrop = imgLayer.crop || { x: 0, y: 0, width: naturalW, height: naturalH };
-          const S = initialWidth / (oldCrop.width || 1);
-          const newCrop = { ...oldCrop };
-
-          if (isAlt) {
-            if (handle === 'e' || handle === 'w') {
-              const dw = newWidth - initialWidth;
-              newCrop.width = newWidth / S;
-              newCrop.x = Math.max(0, oldCrop.x - dw / S / 2);
-            } else if (handle === 's' || handle === 'n') {
-              const dh = newHeight - initialHeight;
-              newCrop.height = newHeight / S;
-              newCrop.y = Math.max(0, oldCrop.y - dh / S / 2);
-            }
-          } else {
-            if (handle === 'e') {
-              newCrop.width = newWidth / S;
-            } else if (handle === 'w') {
-              const dw = initialWidth - newWidth;
-              newCrop.x = Math.max(0, oldCrop.x + dw / S);
-              newCrop.width = newWidth / S;
-            } else if (handle === 's') {
-              newCrop.height = newHeight / S;
-            } else if (handle === 'n') {
-              const dh = initialHeight - newHeight;
-              newCrop.y = Math.max(0, oldCrop.y + dh / S);
-              newCrop.height = newHeight / S;
-            }
-          }
-          partial.crop = newCrop;
+          partial.crop = computeImageEdgeResizeCrop({
+            handle: handle as 'n' | 's' | 'e' | 'w',
+            initialWidth,
+            initialHeight,
+            newWidth,
+            newHeight,
+            naturalWidth: naturalW,
+            naturalHeight: naturalH,
+            oldCrop: imgLayer.crop,
+            isAlt,
+          });
         }
 
         if (isAlt) {

@@ -17,6 +17,7 @@ import {
 import { getLayerClipPath, getAnimationStyle } from '../../utils/layerRendering';
 import { buildVariableStrokeOutline, profileWidthFn } from '../../utils/variableStroke';
 import { buildFilterString, getLayerStyle } from '../../utils/layers';
+import { computeImageRenderGeometry } from '../../utils/imageEdgeResize';
 import { hexToRgba } from '../../lib/utils';
 import { SelectionHandles } from './SelectionHandles';
 
@@ -526,10 +527,9 @@ export const ImageLayerItem = React.memo(
       const scaleY = imgLayer.flipY ? -1 : 1;
       const animStyle = getAnimationStyle(isSelected && previewAnimation ? previewAnimation : imgLayer.animation);
 
-      const naturalWidth = imgLayer.naturalWidth || imgLayer.width;
-      const naturalHeight = imgLayer.naturalHeight || imgLayer.height;
-      const crop = imgLayer.crop || { x: 0, y: 0, width: naturalWidth, height: naturalHeight };
-      const imgScale = imgLayer.width / crop.width;
+      const renderGeom = computeImageRenderGeometry(imgLayer);
+      const crop = renderGeom.crop;
+      const imgScale = renderGeom.scaleX;
 
       const maskWrapperStyle = React.useMemo(
         () => ({
@@ -552,15 +552,29 @@ export const ImageLayerItem = React.memo(
           backdropFilter: imgLayer.filters?.backdropBlur ? `blur(${imgLayer.filters.backdropBlur}px)` : 'none',
           WebkitBackdropFilter: imgLayer.filters?.backdropBlur ? `blur(${imgLayer.filters.backdropBlur}px)` : 'none',
         }),
-        [imgLayer.cornerRadius, animStyle, imgLayer.maskType, imgLayer.maskPath, imgLayer.maskDataURL, maskPath]
+        [
+          imgLayer.cornerRadius,
+          animStyle,
+          imgLayer.maskType,
+          imgLayer.maskPath,
+          imgLayer.maskDataURL,
+          maskPath,
+          imgLayer.filters?.backdropBlur,
+        ]
       );
 
       const filtersJson = imgLayer.filters ? JSON.stringify(imgLayer.filters) : '';
-      const imgStyle = React.useMemo(
-        () => ({
-          width: naturalWidth * imgScale,
-          height: naturalHeight * imgScale,
-          transform: `translate(${-crop.x * imgScale}px, ${-crop.y * imgScale}px) scale(${scaleX}, ${scaleY})`,
+      const imgStyle = React.useMemo(() => {
+        const flipTransform =
+          scaleX !== 1 || scaleY !== 1
+            ? ` translate(${scaleX < 0 ? renderGeom.renderWidth : 0}px, ${scaleY < 0 ? renderGeom.renderHeight : 0}px) scale(${scaleX}, ${scaleY})`
+            : '';
+        return {
+          width: renderGeom.renderWidth,
+          height: renderGeom.renderHeight,
+          maxWidth: 'none' as const,
+          maxHeight: 'none' as const,
+          transform: `translate(${renderGeom.offsetX}px, ${renderGeom.offsetY}px)${flipTransform}`,
           transformOrigin: 'top left',
           filter: imgLayer.filters
             ? optimizedSrc
@@ -570,9 +584,17 @@ export const ImageLayerItem = React.memo(
                 : 'none'
               : `${imgLayer.filters.artisticFilter ? `url(#${imgLayer.filters.artisticFilter}) ` : ''}${buildFilterString(imgLayer.filters)}`
             : 'none',
-        }),
-        [naturalWidth, imgScale, crop.x, crop.y, scaleX, scaleY, filtersJson, optimizedSrc]
-      );
+        };
+      }, [
+        renderGeom.renderWidth,
+        renderGeom.renderHeight,
+        renderGeom.offsetX,
+        renderGeom.offsetY,
+        scaleX,
+        scaleY,
+        filtersJson,
+        optimizedSrc,
+      ]);
 
       return (
         <div
@@ -610,9 +632,25 @@ export const ImageLayerItem = React.memo(
           data-layer-id={imgLayer.id}
           style={(() => {
             const base = getLayerStyle(imgLayer);
+            const transformParts: string[] = [];
+            if (imgLayer.perspective) {
+              transformParts.push(`perspective(${imgLayer.perspective}px)`);
+            }
+            if (imgLayer.rotateX) {
+              transformParts.push(`rotateX(${imgLayer.rotateX}deg)`);
+            }
+            if (imgLayer.rotateY) {
+              transformParts.push(`rotateY(${imgLayer.rotateY}deg)`);
+            }
+            if (imgLayer.rotation) {
+              transformParts.push(`rotate(${imgLayer.rotation}deg)`);
+            }
+            if (imgLayer.skewX || imgLayer.skewY) {
+              transformParts.push(`skew(${imgLayer.skewX || 0}deg, ${imgLayer.skewY || 0}deg)`);
+            }
             return {
               ...base,
-              transform: `${imgLayer.perspective ? `perspective(${imgLayer.perspective}px)` : ''} rotateX(${imgLayer.rotateX || 0}deg) rotateY(${imgLayer.rotateY || 0}deg) ${base.transform} skew(${imgLayer.skewX || 0}deg, ${imgLayer.skewY || 0}deg)`,
+              transform: transformParts.length > 0 ? transformParts.join(' ') : undefined,
               boxShadow:
                 imgLayer.shadow && typeof imgLayer.shadow === 'object'
                   ? `${imgLayer.shadow.offsetX}px ${imgLayer.shadow.offsetY}px ${imgLayer.shadow.blur}px ${safeStr(imgLayer.shadow.color, '#000000')}`
@@ -622,7 +660,7 @@ export const ImageLayerItem = React.memo(
                   ? `${imgLayer.stroke.width}px solid ${safeStr(imgLayer.stroke.color, '#000000')}`
                   : 'none',
               borderRadius: `${imgLayer.cornerRadius || 0}px`,
-              willChange: 'transform',
+              willChange: transformParts.length > 0 ? 'transform' : undefined,
             };
           })()}
         >

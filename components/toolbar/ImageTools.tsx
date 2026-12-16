@@ -2,7 +2,8 @@ import React, { useRef } from 'react';
 import { Icons } from '../../constants';
 import { IconButton, Divider, CompactInput } from './ToolbarShared';
 import { FILTER_PRESETS } from './ToolbarConstants';
-import { ImageLayer } from '../../types';
+import { BlurMode, ImageLayer } from '../../types';
+import { normalizeImageFilters } from '../../utils/blurEngine';
 import { Dropdown } from '../Dropdown';
 import { useStore } from '../../store/useStore';
 import { NavTab } from '../../types';
@@ -87,6 +88,8 @@ export const ImageTools = React.memo(
     const filtersButtonRef = useRef<HTMLButtonElement>(null);
     const adjustmentsButtonRef = useRef<HTMLButtonElement>(null);
     const [showAdjustments, setShowAdjustments] = React.useState(false);
+    const blurButtonRef = useRef<HTMLButtonElement>(null);
+    const [showBlurMenu, setShowBlurMenu] = React.useState(false);
     const tintButtonRef = useRef<HTMLButtonElement>(null);
     const [showTint, setShowTint] = React.useState(false);
     const resizeButtonRef = useRef<HTMLButtonElement>(null);
@@ -1795,6 +1798,218 @@ export const ImageTools = React.memo(
 
           <div className="relative">
             <button
+              ref={blurButtonRef}
+              type="button"
+              data-testid="image-blur-btn"
+              onClick={() => setShowBlurMenu(!showBlurMenu)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${
+                showBlurMenu
+                  ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                  : (layer.filters?.blur ?? 0) > 0
+                    ? 'bg-white/12 border-white/30 text-white'
+                    : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-white/[0.06]'
+              }`}
+              title="Blur Studio (Gaussian, Motion, Spin, Zoom, Tilt-Shift)"
+            >
+              <Icons.Droplet className="w-3.5 h-3.5" />
+              <span>Blur</span>
+              {(layer.filters?.blur ?? 0) > 0 && (
+                <span className="text-[9px] font-mono opacity-80">{layer.filters?.blur}px</span>
+              )}
+            </button>
+            <Dropdown
+              anchorRef={blurButtonRef}
+              isOpen={showBlurMenu}
+              onClose={() => setShowBlurMenu(false)}
+              align="left"
+            >
+              {(() => {
+                const nf = normalizeImageFilters(layer.filters);
+                const updateBlurFilter = (patch: Partial<typeof nf>) => {
+                  handleUpdateLayer({
+                    filters: {
+                      ...nf,
+                      artisticFilter: layer.filters?.artisticFilter,
+                      backdropBlur: layer.filters?.backdropBlur,
+                      ...patch,
+                    },
+                  });
+                };
+                const blurModes: Array<{ id: BlurMode; label: string; desc: string }> = [
+                  { id: 'gaussian', label: 'Gaussian', desc: 'Smooth uniform lens blur' },
+                  { id: 'motion', label: 'Motion', desc: 'Directional speed smear' },
+                  { id: 'spin', label: 'Spin', desc: 'Rotational vortex blur' },
+                  { id: 'zoom', label: 'Zoom', desc: 'Radial burst from center' },
+                  { id: 'tilt-shift', label: 'Tilt-Shift', desc: 'Sharp focus band + bokeh' },
+                ];
+                return (
+                  <div className="w-72 bg-[#101013] rounded-xl shadow-2xl border border-white/10 p-3.5 animate-fadeIn backdrop-blur-xl flex flex-col gap-3">
+                    <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                      <span className="text-[11px] font-bold text-white uppercase tracking-wider">Blur Studio</span>
+                      {nf.blur > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateBlurFilter({
+                              blur: 0,
+                              blurType: 'gaussian',
+                              blurAngle: 0,
+                              blurCenterX: 50,
+                              blurCenterY: 50,
+                            })
+                          }
+                          className="text-[10px] text-red-400 hover:text-red-300 font-bold px-2 py-0.5 rounded hover:bg-red-500/10 transition-colors"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+
+                    <div>
+                      <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest block mb-1.5">
+                        Blur Type
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {blurModes.map((mode) => (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            data-testid={`blur-mode-${mode.id}`}
+                            title={mode.desc}
+                            onClick={() =>
+                              updateBlurFilter({
+                                blurType: mode.id,
+                                blur: nf.blur > 0 ? nf.blur : 10,
+                              })
+                            }
+                            className={`px-2 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${
+                              nf.blurType === mode.id
+                                ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                                : 'bg-black/30 border-white/10 text-zinc-300 hover:text-white hover:border-white/25'
+                            }`}
+                          >
+                            {mode.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex justify-between items-center">
+                        <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">
+                          Strength
+                        </label>
+                        <span className="text-[10px] font-mono text-zinc-200 font-bold bg-white/10 px-1.5 rounded">
+                          {nf.blur}px
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        aria-label="Blur strength"
+                        min={0}
+                        max={50}
+                        value={nf.blur}
+                        onDoubleClick={() => updateBlurFilter({ blur: 0 })}
+                        onChange={(e) => updateBlurFilter({ blur: parseInt(e.target.value, 10) })}
+                        className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                      />
+                    </div>
+
+                    {(nf.blurType === 'motion' || nf.blurType === 'tilt-shift') && (
+                      <div className="flex flex-col gap-1.5 pt-1 border-t border-white/10">
+                        <div className="flex justify-between items-center">
+                          <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">
+                            Direction Angle
+                          </label>
+                          <span className="text-[10px] font-mono text-zinc-200 font-bold bg-white/10 px-1.5 rounded">
+                            {nf.blurAngle}°
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          aria-label="Blur angle"
+                          min={0}
+                          max={360}
+                          value={nf.blurAngle}
+                          onDoubleClick={() => updateBlurFilter({ blurAngle: 0 })}
+                          onChange={(e) => updateBlurFilter({ blurAngle: parseInt(e.target.value, 10) })}
+                          className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                        />
+                        <div className="grid grid-cols-4 gap-1">
+                          {[0, 45, 90, 135].map((deg) => (
+                            <button
+                              key={deg}
+                              type="button"
+                              onClick={() => updateBlurFilter({ blurAngle: deg })}
+                              className={`py-1 rounded text-[9px] font-mono font-bold border transition-colors ${
+                                nf.blurAngle === deg
+                                  ? 'bg-white/20 border-white/40 text-white'
+                                  : 'bg-black/25 border-white/10 text-zinc-400 hover:text-white'
+                              }`}
+                            >
+                              {deg}°
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {(nf.blurType === 'spin' || nf.blurType === 'zoom' || nf.blurType === 'tilt-shift') && (
+                      <div className="flex flex-col gap-2 pt-1 border-t border-white/10">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">
+                            Focal Center
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateBlurFilter({ blurCenterX: 50, blurCenterY: 50 })}
+                            className="text-[9px] text-zinc-400 hover:text-white underline"
+                          >
+                            Center
+                          </button>
+                        </div>
+                        {nf.blurType !== 'tilt-shift' && (
+                          <div className="flex flex-col gap-1">
+                            <div className="flex justify-between text-[9px] text-zinc-400">
+                              <span>Horizontal (X)</span>
+                              <span className="font-mono text-zinc-200">{nf.blurCenterX}%</span>
+                            </div>
+                            <input
+                              type="range"
+                              aria-label="Blur focal center X"
+                              min={0}
+                              max={100}
+                              value={nf.blurCenterX}
+                              onChange={(e) => updateBlurFilter({ blurCenterX: parseInt(e.target.value, 10) })}
+                              className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                            />
+                          </div>
+                        )}
+                        <div className="flex flex-col gap-1">
+                          <div className="flex justify-between text-[9px] text-zinc-400">
+                            <span>Vertical (Y)</span>
+                            <span className="font-mono text-zinc-200">{nf.blurCenterY}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            aria-label="Blur focal center Y"
+                            min={0}
+                            max={100}
+                            value={nf.blurCenterY}
+                            onChange={(e) => updateBlurFilter({ blurCenterY: parseInt(e.target.value, 10) })}
+                            className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </Dropdown>
+          </div>
+
+          <div className="relative">
+            <button
               ref={adjustmentsButtonRef}
               onClick={() => setShowAdjustments(!showAdjustments)}
               className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${showAdjustments ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-white/[0.06]'}`}
@@ -1807,7 +2022,7 @@ export const ImageTools = React.memo(
               onClose={() => setShowAdjustments(false)}
               align="left"
             >
-              <div className="w-64 bg-[#101013] rounded-xl shadow-2xl border border-white/10 p-4 animate-fadeIn backdrop-blur-xl flex flex-col gap-4">
+              <div className="w-64 bg-[#101013] rounded-xl shadow-2xl border border-white/10 p-4 animate-fadeIn backdrop-blur-xl flex flex-col gap-4 max-h-[65vh] overflow-y-auto custom-scrollbar">
                 <div className="text-[9px] text-zinc-500 text-center uppercase tracking-widest font-bold mb-1">
                   Double-click sliders to reset
                 </div>
@@ -1819,10 +2034,11 @@ export const ImageTools = React.memo(
                   { label: 'Warmth (Sepia)', prop: 'sepia', min: 0, max: 100 },
                   { label: 'Grayscale', prop: 'grayscale', min: 0, max: 100 },
                   { label: 'Vignette', prop: 'vignette', min: 0, max: 100 },
-                  { label: 'Blur', prop: 'blur', min: 0, max: 20 },
+                  { label: 'Blur', prop: 'blur', min: 0, max: 50 },
                 ].map((adj) => {
                   const defaultValue =
                     adj.prop === 'brightness' || adj.prop === 'contrast' || adj.prop === 'saturation' ? 100 : 0;
+                  const nf = normalizeImageFilters(layer.filters);
                   return (
                     <div key={adj.prop} className="flex flex-col gap-1.5">
                       <div className="flex justify-between items-center">
@@ -1830,19 +2046,33 @@ export const ImageTools = React.memo(
                           {adj.label}
                         </label>
                         <span className="text-[10px] font-mono text-zinc-200 font-bold bg-white/10 px-1.5 rounded">
-                          {(layer.filters as any)?.[adj.prop] ?? defaultValue}
+                          {(nf as any)[adj.prop] ?? defaultValue}
                         </span>
                       </div>
                       <input
                         type="range"
                         min={adj.min}
                         max={adj.max}
-                        value={(layer.filters as any)?.[adj.prop] ?? defaultValue}
+                        value={(nf as any)[adj.prop] ?? defaultValue}
                         onDoubleClick={() => {
-                          handleUpdateLayer({ filters: { ...layer.filters, [adj.prop]: defaultValue } });
+                          handleUpdateLayer({
+                            filters: {
+                              ...nf,
+                              artisticFilter: layer.filters?.artisticFilter,
+                              backdropBlur: layer.filters?.backdropBlur,
+                              [adj.prop]: defaultValue,
+                            },
+                          });
                         }}
                         onChange={(e) => {
-                          handleUpdateLayer({ filters: { ...layer.filters, [adj.prop]: parseInt(e.target.value) } });
+                          handleUpdateLayer({
+                            filters: {
+                              ...nf,
+                              artisticFilter: layer.filters?.artisticFilter,
+                              backdropBlur: layer.filters?.backdropBlur,
+                              [adj.prop]: parseInt(e.target.value, 10),
+                            },
+                          });
                         }}
                         className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white transition-all"
                         title="Double-click to reset"
