@@ -333,6 +333,80 @@ export class AuthService {
   }
 
   /**
+   * Sign in with a Google One Tap ID token (JWT) via Supabase Auth
+   */
+  async signInWithGoogleIdToken(idToken: string, nonce: string): Promise<AuthResult> {
+    try {
+      if (!idToken) {
+        return { user: null, error: 'Missing Google credential token' };
+      }
+
+      try {
+        localStorage.removeItem('kreathief_guest_session');
+      } catch {
+        // Ignore storage restrictions
+      }
+
+      const { data, error } = await supabase.auth.signInWithIdToken({
+        provider: 'google',
+        token: idToken,
+        nonce,
+      });
+
+      if (error) {
+        logger.error('Google One Tap sign in failed', { error: error.message });
+        logSecurityEvent('LOGIN_ATTEMPT', 'anonymous', {
+          method: 'google_one_tap',
+          success: false,
+          error: error.message,
+        });
+        analyticsService.track('auth_signin', {
+          success: false,
+          method: 'google_one_tap',
+          code: getErrorDetails(error).code,
+        });
+        return { user: null, error: error.message };
+      }
+
+      if (!data.user) {
+        return { user: null, error: 'No user returned from Google sign in' };
+      }
+
+      const profile = await this.fetchProfile(data.user.id);
+
+      const user: User = {
+        id: data.user.id,
+        email: data.user.email || '',
+        name:
+          profile?.name ||
+          data.user.user_metadata?.full_name ||
+          data.user.user_metadata?.name ||
+          data.user.email?.split('@')[0] ||
+          'User',
+        plan: profile?.plan || 'free',
+        avatar:
+          profile?.avatar ||
+          data.user.user_metadata?.avatar_url ||
+          data.user.user_metadata?.picture ||
+          `https://api.dicebear.com/7.x/bottts/svg?seed=${data.user.id}`,
+      };
+
+      log.info('[AuthService] Google One Tap sign in successful', { userId: user.id });
+      logSecurityEvent('LOGIN_ATTEMPT', user.id, { method: 'google_one_tap', success: true });
+      analyticsService.track('auth_signin', { success: true, method: 'google_one_tap' });
+      return { user, error: null };
+    } catch (err) {
+      logger.error('Google One Tap sign in error', { error: err });
+      analyticsService.track('auth_signin', {
+        success: false,
+        method: 'google_one_tap',
+        code: getErrorDetails(err).code,
+      });
+      return { user: null, error: getErrorDetails(err).message };
+    }
+  }
+
+  /**
    * Sign out and clear session
    */
   async signOut(): Promise<void> {
@@ -340,6 +414,13 @@ export class AuthService {
       // Clear QA bypass if exists
       localStorage.removeItem('kreathief_qa_session');
       localStorage.removeItem('kreathief_guest_session');
+
+      // Prevent Google One Tap from immediately auto-signing back in after explicit sign out
+      if (typeof window !== 'undefined') {
+        const gsi = (window as unknown as { google?: { accounts?: { id?: { disableAutoSelect?: () => void } } } })
+          .google?.accounts?.id;
+        gsi?.disableAutoSelect?.();
+      }
 
       // Sign out from Supabase
       await supabase.auth.signOut();

@@ -42,6 +42,7 @@ const APIPage = React.lazy(() => import('./components/pages/StaticPages').then((
 const PwaInstallBanner = React.lazy(() =>
   import('./components/ui/PwaInstallBanner').then((m) => ({ default: m.PwaInstallBanner }))
 );
+const GoogleOneTap = React.lazy(() => import('./components/GoogleOneTap').then((m) => ({ default: m.GoogleOneTap })));
 
 const LoadingFallback = () => <BrandLoader fullScreen size="lg" />;
 
@@ -170,6 +171,14 @@ const App: React.FC = () => {
           <Route path="/canvas" element={<Navigate to="/node" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+      </Suspense>
+      <Suspense fallback={null}>
+        <GoogleOneTap
+          context="use"
+          onSuccess={() => {
+            navigate('/dashboard', { replace: true });
+          }}
+        />
       </Suspense>
       {deferredInstallPrompt && (
         <Suspense fallback={null}>

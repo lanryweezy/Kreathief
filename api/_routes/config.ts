@@ -26,6 +26,9 @@ export default async function handler(req: Request) {
         url: process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL,
         anonKey: process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY,
       },
+      google: {
+        clientId: (process.env.VITE_GOOGLE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || '').trim(),
+      },
     };
 
     return new Response(JSON.stringify(publicConfig), {

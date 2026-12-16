@@ -8,6 +8,7 @@ vi.mock('../lib/supabase/client', () => {
   const mockSupabase = {
     auth: {
       signInWithPassword: vi.fn(),
+      signInWithIdToken: vi.fn(),
       signUp: vi.fn(),
       getSession: vi.fn(),
       signOut: vi.fn(),
@@ -254,14 +255,86 @@ describe('AuthService', () => {
     });
   });
 
+  describe('signInWithGoogleIdToken', () => {
+    it('authenticates via Supabase signInWithIdToken with nonce and returns hydrated user', async () => {
+      localStorage.setItem('kreathief_guest_session', '{"id":"guest_1"}');
+      vi.mocked(supabase.auth.signInWithIdToken).mockResolvedValue({
+        data: {
+          user: {
+            id: 'google-user-123',
+            email: 'creator@example.com',
+            user_metadata: { full_name: 'Ada Creator', picture: 'https://lh3.googleusercontent.com/a/avatar' },
+          },
+        },
+        error: null,
+      } as any);
+
+      vi.mocked(supabase.from).mockImplementation((table: string) => {
+        if (table === 'profiles') {
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            single: vi.fn().mockResolvedValue({ data: { name: 'Ada Creator', plan: 'pro' }, error: null }),
+          } as any;
+        }
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          insert: vi.fn().mockResolvedValue({ error: null }),
+        } as any;
+      });
+
+      const result = await authService.signInWithGoogleIdToken('mock-google-jwt', 'raw-nonce-abc');
+
+      expect(supabase.auth.signInWithIdToken).toHaveBeenCalledWith({
+        provider: 'google',
+        token: 'mock-google-jwt',
+        nonce: 'raw-nonce-abc',
+      });
+      expect(localStorage.getItem('kreathief_guest_session')).toBeNull();
+      expect(result.error).toBeNull();
+      expect(result.user).toEqual({
+        id: 'google-user-123',
+        email: 'creator@example.com',
+        name: 'Ada Creator',
+        plan: 'pro',
+        avatar: 'https://lh3.googleusercontent.com/a/avatar',
+      });
+    });
+
+    it('returns an error when Supabase rejects the Google ID token', async () => {
+      vi.mocked(supabase.from).mockReturnValue({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        single: vi.fn(),
+        insert: vi.fn().mockResolvedValue({ error: null }),
+      } as any);
+      vi.mocked(supabase.auth.signInWithIdToken).mockResolvedValue({
+        data: { user: null },
+        error: new Error('Invalid nonce'),
+      } as any);
+
+      const result = await authService.signInWithGoogleIdToken('bad-token', 'bad-nonce');
+
+      expect(result.user).toBeNull();
+      expect(result.error).toContain('Invalid nonce');
+    });
+  });
+
   describe('signOut', () => {
-    it('should clear both QA and Supabase sessions', async () => {
+    it('should clear both QA and Supabase sessions and disable Google One Tap auto-select', async () => {
       localStorage.setItem('kreathief_qa_session', 'mock-data');
+      const disableAutoSelect = vi.fn();
+      (window as any).google = { accounts: { id: { disableAutoSelect } } };
 
       await authService.signOut();
 
       expect(localStorage.getItem('kreathief_qa_session')).toBeNull();
+      expect(disableAutoSelect).toHaveBeenCalledTimes(1);
       expect(supabase.auth.signOut).toHaveBeenCalled();
+
+      delete (window as any).google;
     });
   });
 

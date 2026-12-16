@@ -8,6 +8,7 @@ import { Input } from './Input';
 import { Button } from './Button';
 import { getErrorDetails } from '../utils/errorMessages';
 import { OptimizedPicture } from './ui/OptimizedPicture';
+import { GoogleOneTap } from './GoogleOneTap';
 
 interface AuthProps {
   onLogin: (user: User) => void;
@@ -129,6 +130,17 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
 
   return (
     <div className="min-h-dvh w-full bg-surface-dark-0 flex flex-col items-center justify-center relative overflow-x-hidden px-4 py-14 sm:p-6">
+      <GoogleOneTap
+        enabled={!isResetPasswordRoute && !isForgotPassword && !confirmationPendingEmail && !resetEmailSent && !loading}
+        context={isSignUp ? 'signup' : 'signin'}
+        onSuccess={(loggedInUser) => {
+          setError(null);
+          onLogin(loggedInUser);
+        }}
+        onError={(errMessage) => {
+          setError(errMessage);
+        }}
+      />
       {/* Background Elements */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
         <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] bg-white/[0.03] rounded-full blur-[140px]"></div>

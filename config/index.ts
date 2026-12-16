@@ -46,6 +46,11 @@ export const config = {
     useQABypass: getOptionalEnv('VITE_USE_QA_BYPASS', 'false') === 'true',
   },
 
+  // Google Identity Services (One Tap)
+  google: {
+    clientId: getOptionalEnv('VITE_GOOGLE_CLIENT_ID'),
+  },
+
   // AI Services
   ai: {
     gemini: {
@@ -142,4 +147,4 @@ export const validateConfig = (): void => {
 };
 
 // Export individual modules for convenience
-export const { app, supabase, ai, storage, canvas, performance, ui, features, security } = config;
+export const { app, supabase, google, ai, storage, canvas, performance, ui, features, security } = config;

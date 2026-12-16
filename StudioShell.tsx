@@ -282,8 +282,13 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             })
             .catch(() => {});
         }
-        if (location.pathname === '/auth') {
-          navigate('/dashboard');
+        if (window.location.pathname === '/auth') {
+          const queryRedirect = new URLSearchParams(window.location.search).get('redirect');
+          const target =
+            queryRedirect && queryRedirect.startsWith('/') && !queryRedirect.startsWith('//')
+              ? queryRedirect
+              : '/dashboard';
+          navigate(target, { replace: true });
         }
       }
     });
