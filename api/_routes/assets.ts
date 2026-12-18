@@ -121,60 +121,159 @@ async function handleGet(req: Request, corsHeaders: Record<string, string>): Pro
   const q = sanitizePostgrestFilter(url.searchParams.get('q') || '');
   const category = sanitizePostgrestFilter(url.searchParams.get('category') || '');
   const packId = sanitizePostgrestFilter(url.searchParams.get('pack') || '');
-  const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || '60') || 60));
+  const limit = Math.min(2000, Math.max(1, Number(url.searchParams.get('limit') || '60') || 60));
   const offset = Math.max(0, Number(url.searchParams.get('offset') || '0') || 0);
 
-  const params = new URLSearchParams();
-  params.set(
-    'select',
-    'id,pack_id,pack_title,pack_badge,pack_accent,category,name,thumb_url,full_url,storage_provider,width,height,keywords,source_model,created_at'
-  );
-  params.set('is_public', 'eq.true');
-  params.set('order', 'created_at.desc');
-  params.set('limit', String(limit));
-  params.set('offset', String(offset));
+  const queryTokens = q
+    ? Array.from(
+        new Set(
+          q
+            .toLowerCase()
+            .split(/\s+/)
+            .map((t) => t.replace(/[^a-z0-9-]/g, ''))
+            .filter((t) => t.length >= 2)
+        )
+      ).slice(0, 5)
+    : [];
 
-  if (category && category !== 'all') {
-    params.set('category', `eq.${category}`);
-  }
-  if (packId) {
-    params.set('pack_id', `eq.${packId}`);
-  }
-  if (q) {
-    const firstToken = q.split(/\s+/)[0] || q;
-    params.set('or', `(name.ilike.*${q}*,pack_title.ilike.*${q}*,keywords.cs.{${firstToken.toLowerCase()}})`);
-  }
+  const buildBaseParams = (chunkLimit: number, chunkOffset: number): URLSearchParams => {
+    const params = new URLSearchParams();
+    params.set(
+      'select',
+      'id,pack_id,pack_title,pack_badge,pack_accent,category,name,thumb_url,full_url,storage_provider,width,height,keywords,source_model,created_at'
+    );
+    params.set('is_public', 'eq.true');
+    params.set('order', 'created_at.desc');
+    params.set('limit', String(chunkLimit));
+    params.set('offset', String(chunkOffset));
+
+    if (category && category !== 'all') {
+      params.set('category', `eq.${category}`);
+    }
+    if (packId) {
+      params.set('pack_id', `eq.${packId}`);
+    }
+    if (q) {
+      const orClauses = new Set<string>([`name.ilike.*${q}*`, `pack_title.ilike.*${q}*`, `category.ilike.*${q}*`]);
+      for (const tok of queryTokens) {
+        orClauses.add(`name.ilike.*${tok}*`);
+        orClauses.add(`pack_title.ilike.*${tok}*`);
+        orClauses.add(`category.ilike.*${tok}*`);
+        orClauses.add(`keywords.cs.{${tok}}`);
+      }
+      params.set('or', `(${Array.from(orClauses).join(',')})`);
+    }
+    return params;
+  };
 
   try {
-    const res = await fetchWithTimeout(
-      `${supa.url}/rest/v1/studio_assets?${params.toString()}`,
-      {
-        headers: {
-          apikey: supa.key,
-          Authorization: `Bearer ${supa.key}`,
-          Prefer: 'count=exact',
-        },
-      },
-      8_000
-    );
+    // PostgREST caps a single query at 1000 rows; fetch in 1000-row pages when limit > 1000.
+    // For search queries (q present), fetch a wider candidate pool so multi-token ranking finds every tagged match.
+    const fetchTarget = q ? Math.min(1000, Math.max(limit * 3, 250)) : limit;
+    const pageSize = 1000;
+    let rows: CloudStudioAssetRow[] = [];
+    let total = 0;
 
-    if (!res.ok) {
-      // Table not migrated yet (404 / 42P01) -> gracefully degrade without breaking studio UI
-      log.warn('[api/assets] Supabase studio_assets query returned non-OK', { status: res.status });
-      return new Response(JSON.stringify({ items: [], packs: [], total: 0, storageProvider }), {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Cache-Control': 'public, s-maxage=60',
-          ...corsHeaders,
+    for (let fetched = 0; fetched < fetchTarget; fetched += pageSize) {
+      const chunkLimit = Math.min(pageSize, fetchTarget - fetched);
+      const chunkOffset = offset + fetched;
+      const params = buildBaseParams(chunkLimit, chunkOffset);
+      const res = await fetchWithTimeout(
+        `${supa.url}/rest/v1/studio_assets?${params.toString()}`,
+        {
+          headers: {
+            apikey: supa.key,
+            Authorization: `Bearer ${supa.key}`,
+            Prefer: 'count=exact',
+          },
         },
-      });
+        10_000
+      );
+
+      if (!res.ok) {
+        if (fetched === 0) {
+          // Table not migrated yet (404 / 42P01) -> gracefully degrade without breaking studio UI
+          log.warn('[api/assets] Supabase studio_assets query returned non-OK', { status: res.status });
+          return new Response(JSON.stringify({ items: [], packs: [], total: 0, storageProvider }), {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/json',
+              'Cache-Control': 'public, s-maxage=60',
+              ...corsHeaders,
+            },
+          });
+        }
+        break;
+      }
+
+      const chunk = (await res.json()) as CloudStudioAssetRow[];
+      const contentRange = res.headers.get('content-range') || '';
+      const totalMatch = contentRange.match(/\/(\d+)$/);
+      if (totalMatch) {
+        total = Number(totalMatch[1]);
+      }
+      rows.push(...chunk);
+      if (chunk.length < chunkLimit) {
+        break;
+      }
     }
 
-    const rows = (await res.json()) as CloudStudioAssetRow[];
-    const contentRange = res.headers.get('content-range') || '';
-    const totalMatch = contentRange.match(/\/(\d+)$/);
-    const total = totalMatch ? Number(totalMatch[1]) : rows.length;
+    if (!total) {
+      total = rows.length;
+    }
+
+    // Score & rank search results so exact tag/name hits and multi-token matches always float to the top
+    if (q && rows.length > 0) {
+      const lowerQ = q.toLowerCase();
+      const scored = rows.map((row) => {
+        const lowerName = (row.name || '').toLowerCase();
+        const lowerPack = (row.pack_title || '').toLowerCase();
+        const lowerCat = (row.category || '').toLowerCase();
+        const lowerKws = Array.isArray(row.keywords) ? row.keywords.map((k) => k.toLowerCase()) : [];
+        let score = 0;
+        let matchedTokens = 0;
+
+        if (lowerName === lowerQ) {
+          score += 120;
+        } else if (lowerName.includes(lowerQ)) {
+          score += 70;
+        }
+        if (lowerKws.some((k) => k === lowerQ)) {
+          score += 65;
+        }
+        if (lowerPack.includes(lowerQ) || lowerCat.includes(lowerQ)) {
+          score += 30;
+        }
+
+        for (const tok of queryTokens) {
+          let hit = false;
+          if (lowerName.includes(tok)) {
+            score += 28;
+            hit = true;
+          }
+          if (lowerKws.some((k) => k === tok)) {
+            score += 26;
+            hit = true;
+          } else if (lowerKws.some((k) => k.includes(tok))) {
+            score += 14;
+            hit = true;
+          }
+          if (lowerPack.includes(tok) || lowerCat.includes(tok)) {
+            score += 10;
+            hit = true;
+          }
+          if (hit) {
+            matchedTokens += 1;
+          }
+        }
+        if (queryTokens.length > 1 && matchedTokens === queryTokens.length) {
+          score += 50;
+        }
+        return { row, score, matchedTokens };
+      });
+      scored.sort((a, b) => b.score - a.score || b.matchedTokens - a.matchedTokens);
+      rows = scored.slice(0, limit).map((s) => s.row);
+    }
 
     const packMap = new Map<
       string,

@@ -56,7 +56,7 @@ export async function fetchCloudStudioPacks(forceRefresh = false): Promise<Premi
     return cachedCloudPacks.data;
   }
   try {
-    const res = await fetch('/api/assets?limit=200');
+    const res = await fetch('/api/assets?limit=2000');
     if (!res.ok) {
       return [];
     }
@@ -73,6 +73,7 @@ export async function fetchCloudStudioPacks(forceRefresh = false): Promise<Premi
           id: item.id,
           name: item.name,
           src: item.src,
+          thumbSrc: item.thumbSrc || item.src,
           svgData: '',
           keywords: item.keywords || [],
         })),
@@ -213,7 +214,43 @@ export function searchLocalNb3CutoutsScored(query: string, limit = 12): ScoredSt
 }
 
 /**
- * Searches all 440 built-in Nano Banana 3 transparent WebP 3D cutouts plus any cloud-hosted
+ * Full-database cloud search against /api/assets?q=... so every tagged asset in Supabase/R2
+ * is searchable even when the cloud catalog scales to tens of thousands of cutouts.
+ */
+export async function searchCloudStudioAssets(query: string, limit = 120): Promise<Studio3DAssetHit[]> {
+  const cleanQuery = query.trim();
+  if (!cleanQuery || typeof fetch !== 'function') {
+    return [];
+  }
+  try {
+    const qs = new URLSearchParams();
+    qs.set('q', cleanQuery);
+    qs.set('limit', String(Math.min(500, Math.max(1, limit))));
+    const res = await fetch(`/api/assets?${qs.toString()}`);
+    if (!res.ok) {
+      return [];
+    }
+    const json = (await res.json()) as CloudAssetsApiResponse;
+    return (json.items || [])
+      .filter((row) => Boolean(row.src))
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        src: row.src,
+        thumbSrc: row.thumbSrc || row.src,
+        packId: row.packId,
+        packTitle: row.packTitle,
+        keywords: row.keywords || [],
+        source: 'cloud-nb3' as const,
+      }));
+  } catch (err) {
+    log.warn('[cloudAssetsService] Cloud search failed', err);
+    return [];
+  }
+}
+
+/**
+ * Searches all built-in Nano Banana 3 transparent WebP 3D cutouts plus all cloud-hosted
  * studio_assets in R2 / Supabase Storage. Used by both ElementsPanel and the AI Design Agent.
  */
 export async function searchStudio3DAssets(query: string, limit = 12): Promise<Studio3DAssetHit[]> {
@@ -291,7 +328,7 @@ export async function searchStudio3DAssets(query: string, limit = 12): Promise<S
       if (cleanQuery) {
         qs.set('q', cleanQuery);
       }
-      qs.set('limit', String(Math.min(40, limit * 2)));
+      qs.set('limit', String(Math.min(200, Math.max(60, limit * 3))));
       const res = await fetch(`/api/assets?${qs.toString()}`);
       if (res.ok) {
         const json = (await res.json()) as CloudAssetsApiResponse;

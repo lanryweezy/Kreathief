@@ -18,6 +18,7 @@ export interface PremiumGraphicAsset {
   name: string;
   svgData: string;
   src?: string;
+  thumbSrc?: string;
   keywords: string[];
 }
 

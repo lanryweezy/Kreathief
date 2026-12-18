@@ -33,7 +33,7 @@ import { PREMIUM_GRAPHIC_PACKS, PremiumGraphicPack } from '../../constants/premi
 import { CHRISTMAS_ASSETS } from '../../constants/christmasAssetsPack';
 import { NB3_CHRISTMAS_3D_ASSETS } from '../../constants/nb3Studio2026Packs';
 import { packMatchesCategory, PackCategory } from '../../constants/massiveAssetCatalog';
-import { fetchCloudStudioPacks } from '../../services/cloudAssetsService';
+import { fetchCloudStudioPacks, searchCloudStudioAssets } from '../../services/cloudAssetsService';
 import { DANFO_ASSETS } from '../../constants/danfoAssetsPack';
 import {
   FLUENT_3D_CATALOG,
@@ -470,9 +470,11 @@ export const ElementsPanel = () => {
       }
     }
 
+    const seenResultIds = new Set<string>();
     if (
       query.trim() &&
       (filterCategory === 'all' ||
+        filterCategory === '3d' ||
         filterCategory === 'christmas' ||
         filterCategory === 'danfo' ||
         filterCategory === 'illustrations' ||
@@ -491,10 +493,11 @@ export const ElementsPanel = () => {
             break;
           }
           if (packMatchesTitle || fuzzyMatch(q, item.name) || item.keywords.some((k) => fuzzyMatch(q, k))) {
+            seenResultIds.add(item.id);
             results.push({
               id: `pack-${item.id}`,
               name: item.name,
-              thumbnailUrl: item.src || '',
+              thumbnailUrl: item.thumbSrc || item.src || '',
               url: item.src,
               source: pack.title,
               svgData: item.svgData,
@@ -508,6 +511,36 @@ export const ElementsPanel = () => {
 
     try {
       const promises: Promise<any>[] = [];
+
+      // Always search the full Supabase / R2 studio_assets catalog on the server so every tagged
+      // cloud asset is discoverable regardless of browse pagination limits.
+      if (
+        query.trim() &&
+        (filterCategory === 'all' ||
+          filterCategory === '3d' ||
+          filterCategory === 'packs' ||
+          filterCategory === 'illustrations' ||
+          filterCategory === 'stickers' ||
+          filterCategory === 'danfo' ||
+          filterCategory === 'christmas')
+      ) {
+        promises.push(
+          searchCloudStudioAssets(q, 120).then((hits) =>
+            hits
+              .filter((hit) => !seenResultIds.has(hit.id))
+              .map((hit) => ({
+                id: `cloud-${hit.id}`,
+                name: hit.name,
+                thumbnailUrl: hit.thumbSrc || hit.src,
+                url: hit.src,
+                source: hit.packTitle || 'Studio 3D',
+                assetType: '3d' as const,
+                width: 320,
+                height: 320,
+              }))
+          )
+        );
+      }
 
       if (filterCategory === 'all' || filterCategory === '3d') {
         promises.push(
@@ -921,9 +954,26 @@ export const ElementsPanel = () => {
     if (cloudPacks.length === 0) {
       return PREMIUM_GRAPHIC_PACKS;
     }
+    const cloudById = new Map(cloudPacks.map((p) => [p.id, p]));
     const existingIds = new Set(PREMIUM_GRAPHIC_PACKS.map((p) => p.id));
     const uniqueCloud = cloudPacks.filter((p) => !existingIds.has(p.id));
-    return [...uniqueCloud, ...PREMIUM_GRAPHIC_PACKS];
+    // Merge new cloud items into matching local packs (e.g. nb3-corporate-legal-2027 15 local + 10 cloud = 25)
+    const mergedLocal = PREMIUM_GRAPHIC_PACKS.map((localPack) => {
+      const cloudMatch = cloudById.get(localPack.id);
+      if (!cloudMatch) {
+        return localPack;
+      }
+      const seenItemIds = new Set(localPack.items.map((i) => i.id));
+      const extraItems = cloudMatch.items.filter((i) => !seenItemIds.has(i.id));
+      if (extraItems.length === 0) {
+        return localPack;
+      }
+      return {
+        ...localPack,
+        items: [...localPack.items, ...extraItems],
+      };
+    });
+    return [...uniqueCloud, ...mergedLocal];
   }, [cloudPacks]);
 
   const activePack: PremiumGraphicPack | null = useMemo(
@@ -1156,6 +1206,7 @@ export const ElementsPanel = () => {
                   <div className="grid grid-cols-4 gap-2">
                     {activePack.items.slice(0, visiblePackItems).map((item) => {
                       const dataUrl = item.src || (item.svgData ? svgToDataUrl(item.svgData) : '');
+                      const previewUrl = item.thumbSrc || dataUrl;
                       const hasEditableText = Boolean(item.svgData && /<text\b/i.test(item.svgData));
                       return (
                         <button
@@ -1171,7 +1222,12 @@ export const ElementsPanel = () => {
                               TXT
                             </span>
                           )}
-                          <img src={dataUrl} alt={item.name} className="w-full h-full object-contain" loading="lazy" />
+                          <img
+                            src={previewUrl}
+                            alt={item.name}
+                            className="w-full h-full object-contain"
+                            loading="lazy"
+                          />
                         </button>
                       );
                     })}
@@ -1244,7 +1300,7 @@ export const ElementsPanel = () => {
                               {pack.items.slice(0, 6).map((item) => (
                                 <div key={item.id} className="aspect-square flex items-center justify-center p-0.5">
                                   <img
-                                    src={item.src || (item.svgData ? svgToDataUrl(item.svgData) : '')}
+                                    src={item.thumbSrc || item.src || (item.svgData ? svgToDataUrl(item.svgData) : '')}
                                     alt={item.name}
                                     className="w-full h-full object-contain"
                                     loading="lazy"
@@ -2137,7 +2193,7 @@ export const ElementsPanel = () => {
                       {pack.items.slice(0, 6).map((item) => (
                         <div key={item.id} className="aspect-square flex items-center justify-center p-0.5">
                           <img
-                            src={item.src || (item.svgData ? svgToDataUrl(item.svgData) : '')}
+                            src={item.thumbSrc || item.src || (item.svgData ? svgToDataUrl(item.svgData) : '')}
                             alt={item.name}
                             className="w-full h-full object-contain"
                             loading="lazy"
