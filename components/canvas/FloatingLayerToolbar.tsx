@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
-import { Layer } from '../../types';
+import { Layer, ImageLayer, TextLayer } from '../../types';
 import { GeometryOracle } from '../../utils/geometryOracle';
+import { extractSvgTextToEditableLayers, parseEditableSvg, updateEditableSvg } from '../../utils/editableSvgElement';
 
 interface FloatingLayerToolbarProps {
   selectedLayerIds: string[];
@@ -37,6 +38,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
 
     const [showOpacity, setShowOpacity] = useState(false);
     const [showAIPopover, setShowAIPopover] = useState(false);
+    const [showInlineSvgPopover, setShowInlineSvgPopover] = useState(false);
     const [aiPrompt, setAiPrompt] = useState('');
     const isOpacityBatchOpenRef = useRef(false);
 
@@ -59,6 +61,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
       if (isInteracting) {
         setShowOpacity(false);
         setShowAIPopover(false);
+        setShowInlineSvgPopover(false);
         finishOpacityBatch();
       }
     }, [isInteracting, finishOpacityBatch]);
@@ -137,6 +140,11 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
     );
 
     const primary = selectedLayers[0];
+    const inlineSvgInfo = useMemo(
+      () =>
+        selectedLayers.length === 1 && primary?.type === 'image' ? parseEditableSvg((primary as ImageLayer).src) : null,
+      [selectedLayers.length, primary]
+    );
 
     const quickAiChips = useMemo(() => {
       if (!primary) {
@@ -276,6 +284,206 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
             </div>
           )}
         </div>
+        {/* Direct Inline SVG Word & Color-Stop Editing + Text Effect Color Stops (Item 14) */}
+        {selectedLayers.length === 1 && primary?.type === 'image' && inlineSvgInfo?.isSvg && (
+          <>
+            <div className="flex items-center gap-1 px-1" data-testid="flt-svg-inline-colors">
+              {inlineSvgInfo.paletteColors.slice(0, 4).map((hex) => (
+                <label
+                  key={hex}
+                  className="w-4 h-4 rounded-full border border-white/40 cursor-pointer relative overflow-hidden hover:scale-110 transition-transform"
+                  style={{ backgroundColor: hex }}
+                  title={`Click to recolor ${hex} directly on canvas`}
+                >
+                  <input
+                    type="color"
+                    aria-label={`Recolor SVG swatch ${hex}`}
+                    value={hex}
+                    onChange={(e) => {
+                      const nextSrc = updateEditableSvg((primary as ImageLayer).src, {
+                        colorReplacements: { [hex]: e.target.value },
+                      });
+                      updateLayer(primary.id, { src: nextSrc });
+                    }}
+                    className="opacity-0 absolute inset-0 cursor-pointer"
+                  />
+                </label>
+              ))}
+              {inlineSvgInfo.textSlots.length > 0 && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="flt-svg-inline-words-btn"
+                    onClick={() => {
+                      setShowOpacity(false);
+                      setShowAIPopover(false);
+                      setShowInlineSvgPopover((v) => !v);
+                    }}
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                      showInlineSvgPopover
+                        ? 'bg-white text-black border-white'
+                        : 'bg-white/10 hover:bg-white/20 text-zinc-100 border-white/15'
+                    }`}
+                    title="Edit embedded badge words and colors directly on canvas"
+                  >
+                    Words ({inlineSvgInfo.textSlots.length})
+                  </button>
+
+                  {showInlineSvgPopover && !isInteracting && (
+                    <div
+                      data-testid="flt-svg-inline-words-popover"
+                      className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2.5 w-72 p-3 rounded-2xl bg-[#101013]/95 backdrop-blur-2xl border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.75)] space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+                          Inline Badge Words
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const extracted = extractSvgTextToEditableLayers(primary as ImageLayer);
+                            if (extracted) {
+                              const st = useStore.getState();
+                              st.saveToHistory?.();
+                              updateLayer(primary.id, { src: extracted.cleanedArtworkSrc });
+                              st.addLayers(extracted.textLayers);
+                              if (extracted.textLayers[0]) {
+                                st.setSelectedLayerIds([extracted.textLayers[0].id]);
+                              }
+                              setShowInlineSvgPopover(false);
+                            }
+                          }}
+                          className="text-[9px] font-bold text-cyan-300 hover:text-cyan-200 cursor-pointer"
+                        >
+                          Split to Layers
+                        </button>
+                      </div>
+                      <div className="space-y-1.5 max-h-44 overflow-y-auto custom-scrollbar pr-0.5">
+                        {inlineSvgInfo.textSlots.map((slot) => (
+                          <div key={slot.index} className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={slot.text}
+                              aria-label={`Edit badge word ${slot.index + 1}`}
+                              onChange={(e) => {
+                                const nextSrc = updateEditableSvg((primary as ImageLayer).src, {
+                                  textUpdates: { [slot.index]: e.target.value },
+                                });
+                                updateLayer(primary.id, { src: nextSrc });
+                              }}
+                              className="flex-1 min-w-0 bg-black/50 border border-white/15 focus:border-white/40 rounded-lg px-2 py-1 text-[11px] text-white outline-none"
+                            />
+                            <input
+                              type="color"
+                              aria-label={`Color for badge word ${slot.index + 1}`}
+                              value={slot.fill && slot.fill.startsWith('#') ? slot.fill.slice(0, 7) : '#ffffff'}
+                              onChange={(e) => {
+                                const nextSrc = updateEditableSvg((primary as ImageLayer).src, {
+                                  textColorUpdates: { [slot.index]: e.target.value },
+                                });
+                                updateLayer(primary.id, { src: nextSrc });
+                              }}
+                              className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer shrink-0"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="w-px h-4 bg-white/10 mx-0.5" />
+          </>
+        )}
+
+        {selectedLayers.length === 1 &&
+          primary?.type === 'text' &&
+          (() => {
+            const tl = primary as TextLayer & { gradient?: any; textStroke?: any; neonGlow?: any };
+            const hasGrad = Boolean(tl.gradient?.enabled);
+            const hasStroke = Boolean(tl.textStroke?.width && tl.textStroke.width > 0);
+            const hasGlow = Boolean(tl.neonGlow?.enabled);
+            if (!hasGrad && !hasStroke && !hasGlow) {
+              return null;
+            }
+            return (
+              <>
+                <div className="flex items-center gap-1 px-1" data-testid="flt-text-effect-stops">
+                  {hasGrad && (
+                    <>
+                      <label
+                        className="w-4 h-4 rounded-full border border-white/40 cursor-pointer relative overflow-hidden"
+                        style={{ backgroundColor: tl.gradient.startColor || '#facc15' }}
+                        title="Recolor gradient start stop"
+                      >
+                        <input
+                          type="color"
+                          aria-label="Gradient start stop"
+                          value={tl.gradient.startColor || '#facc15'}
+                          onChange={(e) =>
+                            updateLayer(tl.id, { gradient: { ...tl.gradient, startColor: e.target.value } } as any)
+                          }
+                          className="opacity-0 absolute inset-0 cursor-pointer"
+                        />
+                      </label>
+                      <label
+                        className="w-4 h-4 rounded-full border border-white/40 cursor-pointer relative overflow-hidden"
+                        style={{ backgroundColor: tl.gradient.endColor || '#ec4899' }}
+                        title="Recolor gradient end stop"
+                      >
+                        <input
+                          type="color"
+                          aria-label="Gradient end stop"
+                          value={tl.gradient.endColor || '#ec4899'}
+                          onChange={(e) =>
+                            updateLayer(tl.id, { gradient: { ...tl.gradient, endColor: e.target.value } } as any)
+                          }
+                          className="opacity-0 absolute inset-0 cursor-pointer"
+                        />
+                      </label>
+                    </>
+                  )}
+                  {hasStroke && (
+                    <label
+                      className="w-4 h-4 rounded-full border-2 border-white/60 cursor-pointer relative overflow-hidden"
+                      style={{ backgroundColor: tl.textStroke.color || '#000000' }}
+                      title="Recolor text stroke"
+                    >
+                      <input
+                        type="color"
+                        aria-label="Text stroke color"
+                        value={tl.textStroke.color || '#000000'}
+                        onChange={(e) =>
+                          updateLayer(tl.id, { textStroke: { ...tl.textStroke, color: e.target.value } } as any)
+                        }
+                        className="opacity-0 absolute inset-0 cursor-pointer"
+                      />
+                    </label>
+                  )}
+                  {hasGlow && (
+                    <label
+                      className="w-4 h-4 rounded-full border border-cyan-300 cursor-pointer relative overflow-hidden"
+                      style={{ backgroundColor: tl.neonGlow.color || '#00ffff' }}
+                      title="Recolor neon glow"
+                    >
+                      <input
+                        type="color"
+                        aria-label="Neon glow color"
+                        value={tl.neonGlow.color || '#00ffff'}
+                        onChange={(e) =>
+                          updateLayer(tl.id, { neonGlow: { ...tl.neonGlow, color: e.target.value } } as any)
+                        }
+                        className="opacity-0 absolute inset-0 cursor-pointer"
+                      />
+                    </label>
+                  )}
+                </div>
+                <div className="w-px h-4 bg-white/10 mx-0.5" />
+              </>
+            );
+          })()}
+
         <ToolbarBtn
           testId="flt-bring-forward"
           label="Bring forward"

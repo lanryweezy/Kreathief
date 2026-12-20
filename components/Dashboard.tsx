@@ -6,6 +6,8 @@ import { Icons } from '../constants';
 import { STARTER_TEMPLATES, createProjectFromTemplate } from '../data/templates';
 import { ConfirmModal } from './modals/ConfirmModal';
 import { CreateProjectModal } from './modals/CreateProjectModal';
+import { DashboardQuickCreateBar } from './dashboard/DashboardQuickCreateBar';
+import { DashboardProjectCard } from './dashboard/DashboardProjectCard';
 import { PricingModal } from './PricingModal';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -1625,6 +1627,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
               </div>
               {activeLibraryTab === 'recent' && (
                 <>
+                  <DashboardQuickCreateBar
+                    onOpenCustomSize={() => setShowCreateModal(true)}
+                    onQuickCreate={handleCreateCustomBlankProject}
+                  />
                   {!isLoading && projects.length > 0 && filteredProjects.length === 0 ? (
                     <EmptyState
                       icon={Icons.Search}
@@ -1673,158 +1679,35 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                         </div>
                       </motion.button>
                       {filteredProjects.map((project) => (
-                        <motion.div
-                          layout
+                        <DashboardProjectCard
                           key={project.id}
-                          data-testid={`project-card-${project.id}`}
-                          whileHover={{ scale: 1.02 }}
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() => {
-                            loadProject(project.id);
-                            onOpenProject(project);
+                          project={project}
+                          isSelected={selectedProjectIds.includes(project.id)}
+                          isEditing={editingProjectId === project.id}
+                          newName={newName}
+                          isMenuOpen={openMenuProjectId === project.id}
+                          onOpen={(proj) => {
+                            loadProject(proj.id);
+                            onOpenProject(proj);
                           }}
-                          className={`group bg-surface-dark-2 border rounded-xl overflow-hidden cursor-pointer transition-all shadow-lg hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${selectedProjectIds.includes(project.id) ? 'border-white ring-2 ring-white/40' : 'border-white/5 hover:border-white/25'}`}
-                        >
-                          <div className="aspect-[16/10] bg-surface-dark-3 relative overflow-hidden">
-                            <div className="absolute top-3 left-3 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <button
-                                onClick={(e) => toggleProjectSelection(e, project.id)}
-                                className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${selectedProjectIds.includes(project.id) ? 'bg-brand-500 border-brand-500 opacity-100' : 'bg-black/50 border-white/30 hover:border-white'}`}
-                              >
-                                {selectedProjectIds.includes(project.id) && (
-                                  <Icons.Check className="w-3 h-3 text-white" />
-                                )}
-                              </button>
-                            </div>
-                            <div className="absolute top-3 right-3 z-10">
-                              <span className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-micro font-bold uppercase tracking-wider text-white">
-                                {project.state?.artboards?.[0]?.width || project.state.canvasSize?.width}×
-                                {project.state?.artboards?.[0]?.height || project.state.canvasSize?.height}
-                              </span>
-                            </div>
-                            <div className="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
-                              {project.state?.artboards?.length ? (
-                                <TemplatePreview template={project} containerWidth={280} containerHeight={180} />
-                              ) : project.thumbnail ? (
-                                <div
-                                  style={{
-                                    width: `${project.state.canvasSize?.width || 1080}px`,
-                                    height: `${project.state.canvasSize?.height || 1080}px`,
-                                    transform: `scale(${Math.min(280 / (project.state.canvasSize?.width || 1080), 180 / (project.state.canvasSize?.height || 1080))})`,
-                                    transformOrigin: 'center',
-                                    backgroundColor: project.state.canvasBackgroundColor || '#ffffff',
-                                  }}
-                                  className="shadow-xl rounded border border-white/5 overflow-hidden relative shrink-0"
-                                >
-                                  <img
-                                    src={project.thumbnail}
-                                    alt={project.name}
-                                    className="w-full h-full object-cover object-center"
-                                  />
-                                </div>
-                              ) : (
-                                <div className="w-full h-full flex flex-col items-center justify-center bg-black/20 text-white/20 border border-white/5 rounded">
-                                  <span className="text-micro font-bold uppercase tracking-widest text-center px-4 leading-tight">
-                                    Empty Canvas
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                          <div className="p-4 flex items-start justify-between">
-                            <div className="min-w-0 flex-1">
-                              <div className="font-bold text-sm text-white truncate mb-1 group-hover:text-zinc-200 transition-colors">
-                                {editingProjectId === project.id ? (
-                                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                                    <input
-                                      autoFocus
-                                      data-testid="rename-project-input"
-                                      aria-label="Project name"
-                                      value={newName}
-                                      onChange={(e) => setNewName(e.target.value)}
-                                      onBlur={() => void handleRename(project.id)}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                          e.preventDefault();
-                                          void handleRename(project.id);
-                                        }
-                                        if (e.key === 'Escape') {
-                                          e.preventDefault();
-                                          setEditingProjectId(null);
-                                        }
-                                      }}
-                                      className="bg-black/70 border border-brand-500 rounded px-2 py-0.5 text-white flex-1 min-w-0 h-7 text-xs focus:outline-none"
-                                    />
-                                    <button
-                                      type="button"
-                                      data-testid="save-rename-btn"
-                                      onMouseDown={(e) => e.preventDefault()}
-                                      onClick={() => void handleRename(project.id)}
-                                      className="px-2 h-7 rounded bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-semibold shrink-0"
-                                    >
-                                      Save
-                                    </button>
-                                  </div>
-                                ) : (
-                                  project.name
-                                )}
-                              </div>
-                              <div className="text-xs text-muted">
-                                {new Date(project.updatedAt).toLocaleDateString()}
-                              </div>
-                            </div>
-                            <div className="relative group/menu ml-2">
-                              <button
-                                type="button"
-                                aria-label="Project options"
-                                aria-expanded={openMenuProjectId === project.id}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOpenMenuProjectId((prev) => (prev === project.id ? null : project.id));
-                                }}
-                                className="p-1 rounded bg-transparent hover:bg-white/10 text-gray-400 hover:text-white"
-                              >
-                                <Icons.MoreHorizontal className="w-4 h-4" />
-                              </button>
-                              <div
-                                className={`absolute bottom-full right-0 mb-1 w-32 bg-surface-dark-2 border border-white/10 rounded-lg shadow-xl transition-all z-20 overflow-hidden ${
-                                  openMenuProjectId === project.id
-                                    ? 'opacity-100 visible'
-                                    : 'opacity-0 invisible group-hover/menu:opacity-100 group-hover/menu:visible'
-                                }`}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={(e) => startRenaming(e, project)}
-                                  className="w-full text-left px-3 py-2 text-xs text-gray-300 hover:bg-white/5 hover:text-white"
-                                >
-                                  Rename
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    setOpenMenuProjectId(null);
-                                    handleDuplicate(e, project);
-                                  }}
-                                  className="w-full text-left px-3 py-2 text-xs text-gray-300 hover:bg-white/5 hover:text-white"
-                                >
-                                  Duplicate
-                                </button>
-                                <div className="h-px bg-white/10 w-full" />
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    setOpenMenuProjectId(null);
-                                    handleDelete(e, project.id);
-                                  }}
-                                  className="w-full text-left px-3 py-2 text-xs text-red-400 hover:bg-red-400/10 hover:text-red-300"
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </motion.div>
+                          onToggleSelect={toggleProjectSelection}
+                          onNewNameChange={setNewName}
+                          onRenameCommit={handleRename}
+                          onRenameCancel={() => setEditingProjectId(null)}
+                          onToggleMenu={(e, id) => {
+                            e.stopPropagation();
+                            setOpenMenuProjectId((prev) => (prev === id ? null : id));
+                          }}
+                          onStartRename={startRenaming}
+                          onDuplicate={(e, proj) => {
+                            setOpenMenuProjectId(null);
+                            handleDuplicate(e, proj);
+                          }}
+                          onDelete={(e, id) => {
+                            setOpenMenuProjectId(null);
+                            handleDelete(e, id);
+                          }}
+                        />
                       ))}
                     </div>
                   ) : null}

@@ -82,6 +82,14 @@ const PRESET_SIZES: ProjectPreset[] = [
     meta: '297 x 210 mm',
   },
   { width: 3508, height: 4961, name: 'A3 Poster (300 DPI)', icon: 'FileText', category: 'print', meta: '297 x 420 mm' },
+  {
+    width: 1700,
+    height: 4000,
+    name: 'Roll-up Banner',
+    icon: 'Layout',
+    category: 'print',
+    meta: '850 x 2000 mm',
+  },
   { width: 1748, height: 2480, name: 'A5 Flyer (300 DPI)', icon: 'FileText', category: 'print', meta: '148 x 210 mm' },
   { width: 2550, height: 3300, name: 'US Letter (300 DPI)', icon: 'FileText', category: 'print', meta: '8.5 x 11 in' },
   { width: 1050, height: 600, name: 'Business Card', icon: 'Layout', category: 'print', meta: '3.5 x 2 in' },
@@ -347,9 +355,10 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                   {[
                     { label: 'A4', w: 2480, h: 3508 },
                     { label: 'A3', w: 3508, h: 4961 },
+                    { label: 'Roll-up Banner', w: 1700, h: 4000 },
+                    { label: 'Business Card', w: 1050, h: 600 },
                     { label: 'US Letter', w: 2550, h: 3300 },
-                    { label: '1650x1080', w: 1650, h: 1080 },
-                    { label: '1080x1920', w: 1080, h: 1920 },
+                    { label: '9:16 Reel', w: 1080, h: 1920 },
                   ].map((chip) => (
                     <button
                       key={chip.label}

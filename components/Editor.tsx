@@ -41,6 +41,7 @@ const CommandPalette = React.lazy(() =>
   import('./modals/CommandPalette').then((module) => ({ default: module.CommandPalette }))
 );
 import { Toolbar } from './Toolbar';
+import { ContextSmartPropertiesRail } from './toolbar/ContextSmartPropertiesRail';
 const ShortcutOverlay = React.lazy(() => import('./ShortcutOverlay').then((m) => ({ default: m.ShortcutOverlay })));
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { haptics } from '../utils/haptics';
@@ -611,6 +612,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                 previewAnimation={previewAnimation}
               />
             </ErrorBoundary>
+            <ContextSmartPropertiesRail onOpenNewCustomSize={() => setShowCreateProjectModal(true)} />
 
             <div className="hidden md:flex absolute bottom-4 right-4 z-[90] items-center bg-surface-dark-3/90 backdrop-blur-md rounded-xl p-1 border border-white/10 shadow-2xl">
               <div className="flex items-center px-1 gap-0.5">

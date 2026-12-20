@@ -14,6 +14,12 @@ interface CanvasToolsProps {
   documentColors?: string[];
 }
 
+export const MULTI_FORMAT_CAMPAIGN_PACK: Array<{ name: string; width: number; height: number }> = [
+  { name: 'WhatsApp Status / Reel (9:16)', width: 1080, height: 1920 },
+  { name: 'YouTube Thumbnail (16:9)', width: 1280, height: 720 },
+  { name: 'A4 Print Flyer (300 DPI)', width: 2480, height: 3508 },
+];
+
 export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => {
   // ⚡ Bolt Optimization: Consolidate multiple useStore hooks into a single useShallow call
   // to reduce subscription overhead and prevent unnecessary re-renders.
@@ -58,10 +64,11 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
 
   const RESIZE_FORMATS = [
     { name: 'Instagram Post', width: 1080, height: 1080 },
-    { name: 'Story / Reel', width: 1080, height: 1920 },
+    { name: 'WhatsApp Status / Reel', width: 1080, height: 1920 },
     { name: 'YouTube Thumbnail', width: 1280, height: 720 },
+    { name: 'A4 Print Flyer', width: 2480, height: 3508 },
+    { name: 'Roll-up Banner', width: 1700, height: 4000 },
     { name: 'Facebook Post', width: 1200, height: 630 },
-    { name: 'X / Twitter Post', width: 1600, height: 900 },
     { name: 'Presentation', width: 1920, height: 1080 },
   ];
 
@@ -176,15 +183,32 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
             ))}
             <div className="h-px bg-white/5 my-1" />
             <button
+              data-testid="magic-resize-campaign-pack-btn"
+              onClick={() => {
+                const st = useStore.getState();
+                st.magicResizeAll(MULTI_FORMAT_CAMPAIGN_PACK);
+                st.addToast?.(
+                  'Generated Multi-Format Campaign Pack (9:16 Reel + 16:9 YouTube + A4 Print Flyer)',
+                  'success'
+                );
+                setShowResizeMenu(false);
+              }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/15 rounded-lg transition-colors text-left"
+              title="Convert current poster into 9:16 WhatsApp Status/Reel, 16:9 YouTube Thumbnail, and A4 Print Flyer simultaneously"
+            >
+              <Icons.Sparkles className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <span>Multi-Format Pack (9:16 + 16:9 + A4)</span>
+            </button>
+            <button
               onClick={() => {
                 useStore.getState().recomposeCampaignPack?.();
                 setShowResizeMenu(false);
               }}
               className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-indigo-300 hover:bg-indigo-600/15 rounded-lg transition-colors text-left"
-              title="Recompose current artboard into 1:1 Feed, 9:16 Story, and 16:9 Banner"
+              title="AI-recompose current artboard into 1:1 Feed, 9:16 Story, and 16:9 Banner"
             >
               <Icons.Sparkles className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
-              <span>Campaign Pack (1:1 + 9:16 + 16:9)</span>
+              <span>AI Campaign Recompose</span>
             </button>
             <button
               onClick={() => {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Icons } from '../constants';
+import { MULTI_FORMAT_CAMPAIGN_PACK } from './toolbar/CanvasTools';
 import { User, Project, AnimationSettings } from '../types';
 import { DropdownMenu } from './DropdownMenu';
 import { useStore } from '../store/useStore';
@@ -65,19 +66,24 @@ export const Header: React.FC<HeaderProps> = ({
   const setShowPricingModal = useStore((state) => (state as any).setShowPricingModal);
   const [showHeaderOverflow, setShowHeaderOverflow] = React.useState(false);
   const overflowRef = React.useRef<HTMLDivElement>(null);
+  const [showFileMenu, setShowFileMenu] = React.useState(false);
+  const fileMenuRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    if (!showHeaderOverflow) {
+    if (!showHeaderOverflow && !showFileMenu) {
       return;
     }
     const handleOutside = (e: MouseEvent) => {
       if (overflowRef.current && !overflowRef.current.contains(e.target as Node)) {
         setShowHeaderOverflow(false);
       }
+      if (fileMenuRef.current && !fileMenuRef.current.contains(e.target as Node)) {
+        setShowFileMenu(false);
+      }
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [showHeaderOverflow]);
+  }, [showHeaderOverflow, showFileMenu]);
   const showReviewPanel = useStore((state) => state.showReviewPanel);
   const setShowReviewPanel = useStore((state) => state.setShowReviewPanel);
   const cmykSoftProof = useStore((state) => state.cmykSoftProof);
@@ -172,18 +178,92 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         {onNew && (
-          <Button
-            variant="secondary"
-            size="sm"
-            data-testid="header-new-project-btn"
-            onClick={onNew}
-            title="Save current design and start a brand-new blank canvas/project"
-            aria-label="New project"
-            className="flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold"
-          >
-            <Icons.Plus className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">New</span>
-          </Button>
+          <div className="relative flex items-center gap-1" ref={fileMenuRef}>
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="header-file-menu-btn"
+              onClick={() => setShowFileMenu((v) => !v)}
+              title="File menu — New Blank Workspace, Custom Size, Campaign Pack, Export"
+              aria-label="File menu"
+              className="hidden sm:flex items-center gap-1 px-2.5 rounded-lg text-xs font-semibold text-zinc-200 hover:text-white"
+            >
+              <span>File</span>
+              <Icons.ChevronDown className="w-3 h-3 opacity-70" />
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid="header-new-project-btn"
+              onClick={onNew}
+              title="Save current design and start a brand-new blank canvas/project"
+              aria-label="New project"
+              className="flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold"
+            >
+              <Icons.Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">New</span>
+            </Button>
+
+            {showFileMenu && (
+              <div
+                data-testid="header-file-menu-dropdown"
+                className="absolute top-full left-0 mt-2 w-64 bg-surface-dark-3 border border-white/10 rounded-xl shadow-2xl p-1.5 z-[250]"
+              >
+                <div className="px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-zinc-500">
+                  Workspace &amp; Canvas
+                </div>
+                <button
+                  type="button"
+                  data-testid="file-menu-new-blank-btn"
+                  onClick={() => {
+                    setShowFileMenu(false);
+                    onNew();
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-bold text-white hover:bg-white/10 transition-colors text-left"
+                >
+                  <span>New Blank Workspace...</span>
+                  <span className="text-[10px] font-mono text-zinc-400">px/mm/in</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowFileMenu(false);
+                    const st = useStore.getState();
+                    st.magicResizeAll(MULTI_FORMAT_CAMPAIGN_PACK);
+                    st.addToast?.('Created 9:16 Reel, 16:9 YouTube, and A4 Print Flyer pack', 'success');
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-bold text-emerald-300 hover:bg-emerald-500/15 transition-colors text-left"
+                >
+                  <span>Multi-Format Campaign Pack</span>
+                  <span className="text-[9px] font-mono text-emerald-200">9:16+16:9+A4</span>
+                </button>
+                <div className="h-px bg-white/10 my-1" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowFileMenu(false);
+                    saveProject();
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold text-zinc-200 hover:bg-white/10 transition-colors text-left"
+                >
+                  <span>Save Workspace</span>
+                  <span className="text-[10px] font-mono text-zinc-500">Ctrl+S</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowFileMenu(false);
+                    onDownload();
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold text-zinc-200 hover:bg-white/10 transition-colors text-left"
+                >
+                  <span>Export Design...</span>
+                  <span className="text-[10px] font-mono text-zinc-500">PNG/PDF/MP4</span>
+                </button>
+              </div>
+            )}
+          </div>
         )}
 
         <div className="flex items-center gap-0.5">
