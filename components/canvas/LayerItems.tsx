@@ -16,6 +16,7 @@ import {
 } from '../../types';
 import { getLayerClipPath, getAnimationStyle } from '../../utils/layerRendering';
 import {
+  evaluateKineticTextAtTime,
   evaluateLayerMotionAtTime,
   hasAnyMotion,
   mergeLayerMotionStyle,
@@ -98,6 +99,99 @@ function useLiveLayerMotionStyle(layer: Layer, fallbackAnim?: AnimationSettings)
   }
   return getAnimationStyle(fallbackAnim);
 }
+
+const KineticTextSpanRenderer: React.FC<{ text: string; anim: AnimationSettings }> = React.memo(({ text, anim }) => {
+  const motionTime = useStore((s) =>
+    s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0 ? s.motionCurrentTime : 0
+  );
+  const isTimelineActive = useStore((s) =>
+    Boolean(s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0)
+  );
+
+  if (!isTimelineActive || !anim.textKinetic || anim.textKinetic === 'none') {
+    return <>{text}</>;
+  }
+
+  const kt = evaluateKineticTextAtTime(text, anim, motionTime);
+
+  if (kt.mode === 'typewriter') {
+    return (
+      <>
+        {kt.plainText}
+        {kt.showCaret && (
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-block',
+              width: '0.09em',
+              height: '0.95em',
+              marginLeft: '0.06em',
+              verticalAlign: '-0.12em',
+              backgroundColor: 'currentColor',
+            }}
+          />
+        )}
+      </>
+    );
+  }
+
+  if (kt.mode === 'glitch-decode') {
+    return <>{kt.plainText}</>;
+  }
+
+  if (kt.mode === 'mask-rise') {
+    return (
+      <>
+        {kt.tokens.map((tok, i) => (
+          <span
+            key={i}
+            style={{
+              display: 'block',
+              overflow: 'hidden',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-block',
+                opacity: tok.opacity,
+                transform: `translate3d(0, ${tok.dy.toFixed(2)}px, 0)`,
+                willChange: 'transform, opacity',
+              }}
+            >
+              {tok.text || '\u00A0'}
+            </span>
+          </span>
+        ))}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {kt.tokens.map((tok, i) =>
+        tok.isLineBreak ? (
+          <br key={i} />
+        ) : tok.text === ' ' ? (
+          <React.Fragment key={i}> </React.Fragment>
+        ) : (
+          <span
+            key={i}
+            style={{
+              display: 'inline-block',
+              whiteSpace: 'pre',
+              opacity: tok.opacity,
+              transform: `translate3d(0, ${tok.dy.toFixed(2)}px, 0) scale(${tok.scale.toFixed(3)})`,
+              willChange: 'transform, opacity',
+            }}
+          >
+            {tok.text}
+          </span>
+        )
+      )}
+    </>
+  );
+});
+KineticTextSpanRenderer.displayName = 'KineticTextSpanRenderer';
 
 export const StickerFilter = React.memo(({ layerId, effect }: { layerId: string; effect: any }) => {
   if (!effect || !effect.enabled) {
@@ -1625,6 +1719,8 @@ export const TextLayerItem = React.memo(
                   </textPath>
                 </text>
               </svg>
+            ) : !isEditing && textLayer.animation?.textKinetic && textLayer.animation.textKinetic !== 'none' ? (
+              <KineticTextSpanRenderer text={safeStr(textLayer.text, '')} anim={textLayer.animation} />
             ) : (
               safeStr(textLayer.text, '')
             )}

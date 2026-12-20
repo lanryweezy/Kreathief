@@ -162,6 +162,20 @@ export interface LayerExitAnimation {
   intensity?: number;
 }
 
+export type KineticTextAnimation = 'none' | 'mask-rise' | 'word-pop' | 'char-wave' | 'typewriter' | 'glitch-decode';
+
+export type ArtboardCameraPreset = 'static' | 'ken-burns' | 'dolly-push' | 'beat-punch' | 'handheld';
+
+export type ArtboardMotionOverlayPreset = 'none' | 'gold-dust' | 'confetti' | 'laser-sweep' | 'light-leak';
+
+export interface ArtboardMotionSettings {
+  camera?: ArtboardCameraPreset;
+  cameraIntensity?: number; // 0.3 to 2.0
+  bpm?: number; // used for beat-punch & laser-sweep
+  overlay?: ArtboardMotionOverlayPreset;
+  overlayIntensity?: number; // 0.3 to 2.0
+}
+
 export interface AnimationSettings {
   type: 'none' | 'fade' | 'slide' | 'zoom' | 'rotate' | 'bounce' | 'pulse' | 'shake' | 'flip' | 'float' | 'path';
   direction?: 'up' | 'down' | 'left' | 'right' | 'in' | 'out';
@@ -174,6 +188,7 @@ export interface AnimationSettings {
   pathData?: string;
   motionPathId?: string;
   autoRotate?: boolean;
+  textKinetic?: KineticTextAnimation;
   loop?: LayerLoopAnimation;
   exit?: LayerExitAnimation;
   smartAnimate?: boolean;
@@ -729,6 +744,7 @@ export interface Artboard {
   layers: Layer[];
   backgroundColor?: string;
   textureOverlay?: TextureOverlayConfig;
+  motionSettings?: ArtboardMotionSettings;
 
   storyNode?: {
     id: string;

@@ -14,6 +14,42 @@ import { Icons } from '../../constants';
 import { MaskPanCropOverlay } from './MaskPanCropOverlay';
 import { auditArtboardCmykGamut } from '../../utils/cmykSoftProof';
 import { colorManagement } from '../../services/colorManagement';
+import { ArtboardMotionOverlayCanvas } from '../motion/ArtboardMotionOverlayCanvas';
+import { evaluateCameraAtTime } from '../../utils/motion/motionEngine';
+import type { ArtboardMotionSettings } from '../../types';
+
+const ArtboardCameraStage: React.FC<{
+  motionSettings?: ArtboardMotionSettings;
+  children: React.ReactNode;
+}> = React.memo(({ motionSettings, children }) => {
+  const hasCamera = Boolean(motionSettings?.camera && motionSettings.camera !== 'static');
+  const isTimelineActive = useStore((s) =>
+    hasCamera ? Boolean(s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0) : false
+  );
+  const motionTime = useStore((s) =>
+    hasCamera && (s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0) ? s.motionCurrentTime : 0
+  );
+  const motionDuration = useStore((s) => (hasCamera ? s.motionDuration || 5 : 5));
+
+  if (!hasCamera || !isTimelineActive) {
+    return <>{children}</>;
+  }
+
+  const cam = evaluateCameraAtTime(motionSettings, motionTime, motionDuration);
+  return (
+    <div
+      className="absolute inset-0 w-full h-full"
+      style={{
+        transform: `translate3d(${cam.tx.toFixed(2)}px, ${cam.ty.toFixed(2)}px, 0) scale(${cam.scale.toFixed(4)}) rotate(${cam.rotateDeg.toFixed(3)}deg)`,
+        transformOrigin: 'center center',
+        willChange: 'transform',
+      }}
+    >
+      {children}
+    </div>
+  );
+});
+ArtboardCameraStage.displayName = 'ArtboardCameraStage';
 
 const noop = () => {};
 const EMPTY_SUGGESTIONS: SmartSuggestion[] = [];
@@ -374,101 +410,110 @@ const ArtboardItem = React.memo(
             opacity: activeArtboardId === artboard.id ? canvasFilters.opacity : 1,
           }}
         >
-          {/* Render Cached Bitmap Segments at their exact padded bounds and z-order */}
-          {cachedSegments.map((seg) => (
-            <img
-              key={seg.id}
-              src={seg.url}
-              alt="Cached static brush strokes"
-              data-testid="bitmap-cache-segment"
-              className="absolute pointer-events-none select-none"
-              style={{
-                left: seg.x,
-                top: seg.y,
-                width: seg.width,
-                height: seg.height,
-                zIndex: seg.zIndex,
-              }}
-            />
-          ))}
+          <ArtboardCameraStage motionSettings={artboard.motionSettings}>
+            {/* Render Cached Bitmap Segments at their exact padded bounds and z-order */}
+            {cachedSegments.map((seg) => (
+              <img
+                key={seg.id}
+                src={seg.url}
+                alt="Cached static brush strokes"
+                data-testid="bitmap-cache-segment"
+                className="absolute pointer-events-none select-none"
+                style={{
+                  left: seg.x,
+                  top: seg.y,
+                  width: seg.width,
+                  height: seg.height,
+                  zIndex: seg.zIndex,
+                }}
+              />
+            ))}
 
-          {/* Artboard Texture Overlay Layer */}
-          {artboard.textureOverlay &&
-            (() => {
-              const cat = artboard.textureOverlay.category;
-              const isFullBleed =
-                cat === 'light-leak' ||
-                cat === 'gradient' ||
-                cat === 'liquid' ||
-                cat === 'holographic' ||
-                cat === 'foil';
-              return (
-                <div
-                  data-testid={`artboard-texture-overlay-${artboard.textureOverlay.id}`}
-                  className="absolute inset-0 w-full h-full pointer-events-none z-[999]"
-                  style={{
-                    backgroundImage: `url("${artboard.textureOverlay.svgDataUri}")`,
-                    backgroundRepeat: isFullBleed ? 'no-repeat' : 'repeat',
-                    backgroundSize: isFullBleed
-                      ? '100% 100%'
-                      : artboard.textureOverlay.scale && artboard.textureOverlay.scale !== 1
-                        ? `${artboard.textureOverlay.scale * 100}%`
-                        : 'auto',
-                    opacity: artboard.textureOverlay.opacity,
-                    mixBlendMode: artboard.textureOverlay.blendMode as any,
-                    filter: artboard.textureOverlay.invert ? 'invert(1)' : undefined,
-                  }}
-                />
-              );
-            })()}
+            {/* Artboard Texture Overlay Layer */}
+            {artboard.textureOverlay &&
+              (() => {
+                const cat = artboard.textureOverlay.category;
+                const isFullBleed =
+                  cat === 'light-leak' ||
+                  cat === 'gradient' ||
+                  cat === 'liquid' ||
+                  cat === 'holographic' ||
+                  cat === 'foil';
+                return (
+                  <div
+                    data-testid={`artboard-texture-overlay-${artboard.textureOverlay.id}`}
+                    className="absolute inset-0 w-full h-full pointer-events-none z-[999]"
+                    style={{
+                      backgroundImage: `url("${artboard.textureOverlay.svgDataUri}")`,
+                      backgroundRepeat: isFullBleed ? 'no-repeat' : 'repeat',
+                      backgroundSize: isFullBleed
+                        ? '100% 100%'
+                        : artboard.textureOverlay.scale && artboard.textureOverlay.scale !== 1
+                          ? `${artboard.textureOverlay.scale * 100}%`
+                          : 'auto',
+                      opacity: artboard.textureOverlay.opacity,
+                      mixBlendMode: artboard.textureOverlay.blendMode as any,
+                      filter: artboard.textureOverlay.invert ? 'invert(1)' : undefined,
+                    }}
+                  />
+                );
+              })()}
 
-          {isOffscreen ? (
-            <div
-              data-testid={`virtualized-artboard-${artboard.id}`}
-              className="absolute inset-0 flex flex-col items-center justify-center bg-black/5 pointer-events-none select-none"
-            >
-              {cachedSegments.length === 0 && (
-                <span className="text-xs font-bold text-gray-500/70 uppercase tracking-widest">
-                  {artboard.layers.length} layers (offscreen)
-                </span>
-              )}
-            </div>
-          ) : (
-            <CanvasLayerRenderer
-              layers={artboard.layers}
-              effectiveLayers={effectiveLayers}
-              selectedLayerId={selectedLayerId}
-              selectedLayerIds={selectedLayerIds}
-              hoveredLayerId={hoveredLayerId}
-              setHoveredLayerId={setHoveredLayerId}
-              setLayerRef={onLayerRef}
-              handleMouseDownLayer={handleMouseDownLayer}
-              handleResizeStart={handleResizeStart}
-              handleRotateStart={handleRotateStart}
-              handleContextMenu={handleContextMenu}
-              handleTextDoubleClick={handleTextDoubleClick}
-              handleDropShape={handleDropShape}
-              onDoubleClickLayer={onDoubleClickLayer}
-              editingTextId={editingTextId}
-              textEditRef={textEditRef}
-              finishEditingText={finishEditingText}
-              editingPathId={editingPathId}
-              onUpdatePath={onUpdatePath || noop}
-              zoom={zoom}
-              previewAnimation={previewAnimation}
-              interactionPreviewUpdates={interactionPreviewUpdates}
-              isAltCloneDragging={isAltCloneDragging && activeArtboardId === artboard.id}
-              viewportBounds={
-                viewportBounds
-                  ? {
-                      ...viewportBounds,
-                      x: viewportBounds.x - artboard.x,
-                      y: viewportBounds.y - artboard.y,
-                    }
-                  : null
-              }
-            />
-          )}
+            {isOffscreen ? (
+              <div
+                data-testid={`virtualized-artboard-${artboard.id}`}
+                className="absolute inset-0 flex flex-col items-center justify-center bg-black/5 pointer-events-none select-none"
+              >
+                {cachedSegments.length === 0 && (
+                  <span className="text-xs font-bold text-gray-500/70 uppercase tracking-widest">
+                    {artboard.layers.length} layers (offscreen)
+                  </span>
+                )}
+              </div>
+            ) : (
+              <CanvasLayerRenderer
+                layers={artboard.layers}
+                effectiveLayers={effectiveLayers}
+                selectedLayerId={selectedLayerId}
+                selectedLayerIds={selectedLayerIds}
+                hoveredLayerId={hoveredLayerId}
+                setHoveredLayerId={setHoveredLayerId}
+                setLayerRef={onLayerRef}
+                handleMouseDownLayer={handleMouseDownLayer}
+                handleResizeStart={handleResizeStart}
+                handleRotateStart={handleRotateStart}
+                handleContextMenu={handleContextMenu}
+                handleTextDoubleClick={handleTextDoubleClick}
+                handleDropShape={handleDropShape}
+                onDoubleClickLayer={onDoubleClickLayer}
+                editingTextId={editingTextId}
+                textEditRef={textEditRef}
+                finishEditingText={finishEditingText}
+                editingPathId={editingPathId}
+                onUpdatePath={onUpdatePath || noop}
+                zoom={zoom}
+                previewAnimation={previewAnimation}
+                interactionPreviewUpdates={interactionPreviewUpdates}
+                isAltCloneDragging={isAltCloneDragging && activeArtboardId === artboard.id}
+                viewportBounds={
+                  viewportBounds
+                    ? {
+                        ...viewportBounds,
+                        x: viewportBounds.x - artboard.x,
+                        y: viewportBounds.y - artboard.y,
+                      }
+                    : null
+                }
+              />
+            )}
+          </ArtboardCameraStage>
+
+          {/* Animated Procedural FX Overlay (Gold Dust, Confetti, Club Lasers, Light Leak) */}
+          <ArtboardMotionOverlayCanvas
+            width={artboard.width}
+            height={artboard.height}
+            motionSettings={artboard.motionSettings}
+          />
 
           {/* Global Texture/Grain Overlay */}
           {(canvasFilters.overlayTexture || (canvasFilters as any).overlayTexture) && (

@@ -1,5 +1,10 @@
 import React from 'react';
-import { AnimationSettings } from '../../types';
+import {
+  AnimationSettings,
+  ArtboardCameraPreset,
+  ArtboardMotionOverlayPreset,
+  KineticTextAnimation,
+} from '../../types';
 import { Icons } from '../../constants';
 import { PanelHeader } from './PanelHeader';
 import { log } from '../../utils/log';
@@ -47,6 +52,31 @@ const EXIT_TYPES = [
   { type: 'zoom', label: 'Zoom Out' },
   { type: 'flip', label: 'Flip Out' },
 ] as const;
+
+const KINETIC_TEXT_PRESETS: Array<{ id: KineticTextAnimation; label: string }> = [
+  { id: 'none', label: 'Off' },
+  { id: 'mask-rise', label: 'Mask Rise' },
+  { id: 'word-pop', label: 'Word Pop' },
+  { id: 'char-wave', label: 'Char Wave' },
+  { id: 'typewriter', label: 'Typewriter' },
+  { id: 'glitch-decode', label: 'Glitch Decode' },
+];
+
+const CAMERA_PRESETS: Array<{ id: ArtboardCameraPreset; label: string }> = [
+  { id: 'static', label: 'Static' },
+  { id: 'ken-burns', label: 'Ken Burns' },
+  { id: 'dolly-push', label: 'Dolly Push' },
+  { id: 'beat-punch', label: 'Beat Punch' },
+  { id: 'handheld', label: 'Handheld' },
+];
+
+const OVERLAY_PRESETS: Array<{ id: ArtboardMotionOverlayPreset; label: string }> = [
+  { id: 'none', label: 'None' },
+  { id: 'gold-dust', label: 'Gold Dust' },
+  { id: 'confetti', label: 'Confetti' },
+  { id: 'laser-sweep', label: 'Laser Sweep' },
+  { id: 'light-leak', label: 'Light Leak' },
+];
 
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -532,6 +562,156 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
 
           <div className="h-px bg-white/10 w-full my-4" />
 
+          {/* Virtual Camera & Animated FX Overlays */}
+          <div className="space-y-3 p-4 bg-surface-dark-3/60 rounded-xl border border-white/5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                <Icons.Sparkles className="w-3.5 h-3.5 text-amber-300" /> Camera &amp; FX Overlays
+              </span>
+            </div>
+            <p className="text-[10px] text-gray-400">
+              Apply live virtual camera motion and deterministic animated particle overlays (preview + MP4 export).
+            </p>
+
+            <div className="space-y-1.5">
+              <label className="text-[10px] text-gray-400 block">Virtual Camera</label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {CAMERA_PRESETS.map((cam) => {
+                  const activeCam = activeArtboard?.motionSettings?.camera || 'static';
+                  return (
+                    <button
+                      key={cam.id}
+                      type="button"
+                      onClick={() => {
+                        if (!activeArtboard) {
+                          return;
+                        }
+                        const st = useStore.getState();
+                        st.saveToHistory?.();
+                        st.updateArtboard?.(activeArtboard.id, {
+                          motionSettings: {
+                            ...(activeArtboard.motionSettings || {}),
+                            camera: cam.id,
+                            bpm,
+                            cameraIntensity: activeArtboard.motionSettings?.cameraIntensity ?? 1,
+                          },
+                        });
+                        if (cam.id !== 'static') {
+                          st.playMotionFromStart?.(getArtboardMotionDuration(timelineLayers, 5));
+                        }
+                      }}
+                      className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                        activeCam === cam.id
+                          ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                          : 'bg-surface-dark-4 border-white/10 text-gray-300 hover:border-white/30'
+                      }`}
+                    >
+                      {cam.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {activeArtboard?.motionSettings?.camera && activeArtboard.motionSettings.camera !== 'static' && (
+              <div className="space-y-1">
+                <div className="flex justify-between text-[10px]">
+                  <span className="text-gray-400">Camera Intensity</span>
+                  <span className="text-white font-mono">
+                    {(activeArtboard.motionSettings.cameraIntensity ?? 1).toFixed(1)}x
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  aria-label="Camera Intensity"
+                  min="0.3"
+                  max="2"
+                  step="0.1"
+                  value={activeArtboard.motionSettings.cameraIntensity ?? 1}
+                  onChange={(e) => {
+                    useStore.getState().updateArtboard?.(activeArtboard.id, {
+                      motionSettings: {
+                        ...(activeArtboard.motionSettings || {}),
+                        cameraIntensity: parseFloat(e.target.value),
+                      },
+                    });
+                  }}
+                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1.5 pt-1">
+              <label className="text-[10px] text-gray-400 block">Animated FX Overlay</label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {OVERLAY_PRESETS.map((ov) => {
+                  const activeOv = activeArtboard?.motionSettings?.overlay || 'none';
+                  return (
+                    <button
+                      key={ov.id}
+                      type="button"
+                      onClick={() => {
+                        if (!activeArtboard) {
+                          return;
+                        }
+                        const st = useStore.getState();
+                        st.saveToHistory?.();
+                        st.updateArtboard?.(activeArtboard.id, {
+                          motionSettings: {
+                            ...(activeArtboard.motionSettings || {}),
+                            overlay: ov.id,
+                            bpm,
+                            overlayIntensity: activeArtboard.motionSettings?.overlayIntensity ?? 1,
+                          },
+                        });
+                        if (ov.id !== 'none') {
+                          st.playMotionFromStart?.(getArtboardMotionDuration(timelineLayers, 5));
+                        }
+                      }}
+                      className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                        activeOv === ov.id
+                          ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                          : 'bg-surface-dark-4 border-white/10 text-gray-300 hover:border-white/30'
+                      }`}
+                    >
+                      {ov.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {activeArtboard?.motionSettings?.overlay && activeArtboard.motionSettings.overlay !== 'none' && (
+              <div className="space-y-1">
+                <div className="flex justify-between text-[10px]">
+                  <span className="text-gray-400">Overlay Intensity</span>
+                  <span className="text-white font-mono">
+                    {(activeArtboard.motionSettings.overlayIntensity ?? 1).toFixed(1)}x
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  aria-label="Overlay Intensity"
+                  min="0.3"
+                  max="2"
+                  step="0.1"
+                  value={activeArtboard.motionSettings.overlayIntensity ?? 1}
+                  onChange={(e) => {
+                    useStore.getState().updateArtboard?.(activeArtboard.id, {
+                      motionSettings: {
+                        ...(activeArtboard.motionSettings || {}),
+                        overlayIntensity: parseFloat(e.target.value),
+                      },
+                    });
+                  }}
+                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="h-px bg-white/10 w-full my-4" />
+
           {/* Beat Sync Section */}
           <div className="space-y-3 p-4 bg-surface-dark-3/60 rounded-xl border border-white/5">
             <div className="flex items-center justify-between">
@@ -649,6 +829,45 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
     <div className="flex flex-col h-full bg-surface-dark-2 overflow-hidden">
       <PanelHeader title="Motion" icon={<Icons.Play className="w-5 h-5" />} />
       <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-5 flex flex-col">
+        {selectedLayer.type === 'text' && (
+          <div className="space-y-2 p-3 rounded-xl bg-black/30 border border-white/10">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">Kinetic Typography</span>
+              <span className="text-[9px] font-mono text-gray-400">
+                {anim.textKinetic && anim.textKinetic !== 'none' ? anim.textKinetic : 'off'}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {KINETIC_TEXT_PRESETS.map((kt) => {
+                const isActive = (anim.textKinetic || 'none') === kt.id;
+                return (
+                  <button
+                    key={kt.id}
+                    type="button"
+                    onClick={() => {
+                      updateAnim({
+                        textKinetic: kt.id,
+                        duration: anim.duration || 1.1,
+                      });
+                      if (kt.id !== 'none') {
+                        const st = useStore.getState();
+                        st.playMotionFromStart?.(getArtboardMotionDuration(activeArtboard?.layers || [], 5));
+                      }
+                    }}
+                    className={`py-1.5 px-1.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                        : 'bg-surface-dark-3 border-white/10 text-gray-300 hover:border-white/30'
+                    }`}
+                  >
+                    {kt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* 3-Stage Motion Tabs: Enter / Idle Loop / Exit */}
         <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/40 border border-white/10">
           {(

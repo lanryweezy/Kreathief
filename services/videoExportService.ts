@@ -5,7 +5,14 @@
 
 import { Layer, Artboard, AnimationSettings } from '../types';
 import { exportDesignToImage, exportToCanvas, layerToDesignNode } from './exportService';
-import { applyMotionToLayerForCanvas, evaluateEasing, hasAnyMotion } from '../utils/motion/motionEngine';
+import {
+  applyMotionToLayerForCanvas,
+  evaluateCameraAtTime,
+  evaluateEasing,
+  hasAnyMotion,
+  hasArtboardMotion,
+} from '../utils/motion/motionEngine';
+import { renderMotionOverlayToCanvas } from '../utils/motion/motionOverlays';
 
 function applyEasing(t: number, easing: AnimationSettings['easing'] = 'ease-out'): number {
   return evaluateEasing(t, easing);
@@ -97,8 +104,15 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
   const frameIntervalMs = 1000 / fps;
   const baseLayers = artboard.layers || [];
   const resolvedBg = (artboard as any).backgroundColor || options.backgroundColor || '#ffffff';
-  const hasAnimatedLayers = baseLayers.some((l) => hasAnyMotion(l.animation));
+  const hasAnimatedLayers =
+    baseLayers.some((l) => hasAnyMotion(l.animation)) || hasArtboardMotion(artboard.motionSettings);
   const sharedFrameImageCache = new Map<string, HTMLImageElement>();
+  const hasCameraMotion = Boolean(artboard.motionSettings?.camera && artboard.motionSettings.camera !== 'static');
+  const frameBufferCanvas = hasCameraMotion ? document.createElement('canvas') : null;
+  if (frameBufferCanvas) {
+    frameBufferCanvas.width = width;
+    frameBufferCanvas.height = height;
+  }
 
   // If no layers have keyframe animations, capture a single true-WYSIWYG canvas frame via
   // exportDesignToImage so fonts, effects, masks, and WebP images are 100% pixel-identical.
@@ -215,7 +229,8 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
         ctx.drawImage(staticFrameImg, 0, 0, width, height);
       } else {
         const animatedNodes = baseLayers.map((l) => layerToDesignNode(animateLayerAtTime(l, currentTimeSec, duration)));
-        await exportToCanvas(canvas, animatedNodes, {
+        const renderTarget = frameBufferCanvas || canvas;
+        await exportToCanvas(renderTarget, animatedNodes, {
           format: 'png',
           scale,
           selectionOnly: false,
@@ -225,6 +240,28 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
           quality: 1,
           preloadedImageCache: sharedFrameImageCache,
         });
+        if (frameBufferCanvas) {
+          const cam = evaluateCameraAtTime(artboard.motionSettings, currentTimeSec, duration);
+          ctx.save();
+          ctx.translate(width / 2 + cam.tx * scale, height / 2 + cam.ty * scale);
+          if (Math.abs(cam.rotateDeg) > 0.001) {
+            ctx.rotate((cam.rotateDeg * Math.PI) / 180);
+          }
+          ctx.scale(cam.scale, cam.scale);
+          ctx.drawImage(frameBufferCanvas, -width / 2, -height / 2, width, height);
+          ctx.restore();
+        }
+        if (artboard.motionSettings?.overlay && artboard.motionSettings.overlay !== 'none') {
+          renderMotionOverlayToCanvas(
+            ctx,
+            width,
+            height,
+            artboard.motionSettings.overlay,
+            currentTimeSec,
+            artboard.motionSettings.overlayIntensity ?? 1,
+            artboard.motionSettings.bpm ?? 124
+          );
+        }
       }
 
       frameIndex++;

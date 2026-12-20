@@ -1,5 +1,11 @@
 import type React from 'react';
-import type { AnimationEasing, AnimationSettings, Layer } from '../../types';
+import type {
+  AnimationEasing,
+  AnimationSettings,
+  ArtboardMotionSettings,
+  KineticTextAnimation,
+  Layer,
+} from '../../types';
 
 /**
  * Unified Deterministic Motion Evaluator
@@ -247,7 +253,236 @@ export function hasAnyMotion(anim?: AnimationSettings): boolean {
   const hasEnter = Boolean(anim.type && anim.type !== 'none');
   const hasLoop = Boolean(anim.loop && anim.loop.type && anim.loop.type !== 'none');
   const hasExit = Boolean(anim.exit && anim.exit.type && anim.exit.type !== 'none');
-  return hasEnter || hasLoop || hasExit;
+  const hasKinetic = Boolean(anim.textKinetic && anim.textKinetic !== 'none');
+  return hasEnter || hasLoop || hasExit || hasKinetic;
+}
+
+export function hasArtboardMotion(settings?: ArtboardMotionSettings): boolean {
+  if (!settings) {
+    return false;
+  }
+  const hasCam = Boolean(settings.camera && settings.camera !== 'static');
+  const hasOverlay = Boolean(settings.overlay && settings.overlay !== 'none');
+  return hasCam || hasOverlay;
+}
+
+export interface EvaluatedCameraTransform {
+  scale: number;
+  tx: number;
+  ty: number;
+  rotateDeg: number;
+}
+
+const IDENTITY_CAMERA: EvaluatedCameraTransform = {
+  scale: 1,
+  tx: 0,
+  ty: 0,
+  rotateDeg: 0,
+};
+
+/**
+ * Evaluates artboard-wide virtual camera motion deterministically at `timeSec`.
+ * Identical math drives both live DOM wrapper transforms and MP4 video frames.
+ */
+export function evaluateCameraAtTime(
+  settings: ArtboardMotionSettings | undefined,
+  timeSec: number,
+  totalDuration = 5
+): EvaluatedCameraTransform {
+  if (!settings || !settings.camera || settings.camera === 'static') {
+    return IDENTITY_CAMERA;
+  }
+
+  const intensity = Math.max(0.2, Math.min(2.5, settings.cameraIntensity ?? 1));
+  const dur = Math.max(1, totalDuration);
+  const progress = Math.max(0, Math.min(1, timeSec / dur));
+
+  switch (settings.camera) {
+    case 'ken-burns': {
+      const ease = evaluateEasing(progress, 'ease-in-out');
+      return {
+        scale: 1 + 0.09 * intensity * ease,
+        tx: (ease - 0.5) * 28 * intensity,
+        ty: (ease - 0.5) * -12 * intensity,
+        rotateDeg: (ease - 0.5) * 0.6 * intensity,
+      };
+    }
+    case 'dolly-push': {
+      const ease = evaluateEasing(progress, 'expo-out');
+      return {
+        scale: 1 + 0.14 * intensity * ease,
+        tx: 0,
+        ty: -10 * intensity * ease,
+        rotateDeg: 0,
+      };
+    }
+    case 'beat-punch': {
+      const bpm = Math.max(60, Math.min(200, settings.bpm || 124));
+      const beatPeriod = 60 / bpm;
+      const beatPhase = (timeSec % beatPeriod) / beatPeriod;
+      const punch = Math.exp(-7.5 * beatPhase);
+      return {
+        scale: 1 + 0.055 * intensity * punch,
+        tx: Math.sin(timeSec * 2.1) * 4 * intensity * punch,
+        ty: Math.cos(timeSec * 1.7) * 3 * intensity * punch,
+        rotateDeg: Math.sin(Math.floor(timeSec / beatPeriod) * 2.3) * 0.85 * intensity * punch,
+      };
+    }
+    case 'handheld': {
+      return {
+        scale: 1 + 0.035 * intensity,
+        tx: (Math.sin(timeSec * 1.9) * 8 + Math.sin(timeSec * 4.3) * 3) * intensity,
+        ty: (Math.cos(timeSec * 1.5) * 7 + Math.cos(timeSec * 3.7) * 2.5) * intensity,
+        rotateDeg: (Math.sin(timeSec * 1.3) * 0.9 + Math.cos(timeSec * 3.1) * 0.35) * intensity,
+      };
+    }
+    default:
+      return IDENTITY_CAMERA;
+  }
+}
+
+export interface KineticTextToken {
+  text: string;
+  opacity: number;
+  dy: number;
+  scale: number;
+  isLineBreak?: boolean;
+}
+
+export interface EvaluatedKineticText {
+  mode: KineticTextAnimation;
+  tokens: KineticTextToken[];
+  plainText: string;
+  showCaret: boolean;
+}
+
+const GLITCH_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+';
+
+/**
+ * Evaluates 5 pro kinetic typography modes deterministically at `timeSec`.
+ */
+export function evaluateKineticTextAtTime(
+  rawText: string,
+  anim: AnimationSettings | undefined,
+  timeSec: number
+): EvaluatedKineticText {
+  const mode: KineticTextAnimation = anim?.textKinetic || 'none';
+  if (mode === 'none' || !rawText) {
+    return { mode: 'none', tokens: [], plainText: rawText, showCaret: false };
+  }
+
+  const delay = Math.max(0, anim?.delay || 0);
+  const duration = Math.max(0.25, anim?.duration || 1.1);
+  const elapsed = timeSec - delay;
+  const progress = Math.max(0, Math.min(1, elapsed / duration));
+  const intensity = anim?.intensity ?? 1;
+
+  if (mode === 'typewriter') {
+    const totalChars = rawText.length;
+    const visibleCount = elapsed <= 0 ? 0 : Math.min(totalChars, Math.ceil(progress * totalChars));
+    const slice = rawText.slice(0, visibleCount);
+    const caretBlink = Math.floor(Math.max(0, timeSec) * 3.2) % 2 === 0;
+    return {
+      mode,
+      tokens: [{ text: slice, opacity: 1, dy: 0, scale: 1 }],
+      plainText: slice,
+      showCaret: elapsed >= 0 && (progress < 1 || caretBlink),
+    };
+  }
+
+  if (mode === 'glitch-decode') {
+    const chars = Array.from(rawText);
+    const decoded = chars.map((ch, idx) => {
+      if (ch === ' ' || ch === '\n' || ch === '\t') {
+        return ch;
+      }
+      if (elapsed <= 0) {
+        return ' ';
+      }
+      const lockAt = (idx + 1) / Math.max(1, chars.length);
+      if (progress >= lockAt) {
+        return ch;
+      }
+      const step = Math.floor(timeSec * 22);
+      const hash = Math.abs((idx * 31 + step * 17 + ch.charCodeAt(0) * 13) % GLITCH_ALPHABET.length);
+      return GLITCH_ALPHABET[hash];
+    });
+    const outStr = decoded.join('');
+    return {
+      mode,
+      tokens: [{ text: outStr, opacity: elapsed <= 0 ? 0 : 1, dy: 0, scale: 1 }],
+      plainText: outStr,
+      showCaret: false,
+    };
+  }
+
+  if (mode === 'mask-rise') {
+    const lines = rawText.split('\n');
+    const tokens: KineticTextToken[] = [];
+    const staggerSpan = Math.min(0.45, lines.length > 1 ? 0.35 : 0);
+    lines.forEach((line, idx) => {
+      const start = lines.length > 1 ? (idx / (lines.length - 1)) * staggerSpan : 0;
+      const localT = Math.max(0, Math.min(1, (progress - start) / Math.max(0.15, 1 - staggerSpan)));
+      const eased = evaluateEasing(localT, 'expo-out');
+      tokens.push({
+        text: line,
+        opacity: elapsed <= 0 ? 0 : Math.min(1, localT * 1.6),
+        dy: (1 - eased) * 44 * intensity,
+        scale: 1,
+        isLineBreak: idx < lines.length - 1,
+      });
+    });
+    return { mode, tokens, plainText: rawText, showCaret: false };
+  }
+
+  if (mode === 'word-pop') {
+    const parts = rawText.split(/(\s+)/);
+    const wordIndices: number[] = [];
+    parts.forEach((p, idx) => {
+      if (p.trim().length > 0) {
+        wordIndices.push(idx);
+      }
+    });
+    const totalWords = Math.max(1, wordIndices.length);
+    const tokens: KineticTextToken[] = parts.map((part, idx) => {
+      if (part === '\n') {
+        return { text: '', opacity: 1, dy: 0, scale: 1, isLineBreak: true };
+      }
+      if (part.trim().length === 0) {
+        return { text: part, opacity: 1, dy: 0, scale: 1 };
+      }
+      const wPos = wordIndices.indexOf(idx);
+      const start = (wPos / totalWords) * 0.65;
+      const localT = Math.max(0, Math.min(1, (progress - start) / 0.35));
+      const pop = evaluateEasing(localT, 'back-out');
+      return {
+        text: part,
+        opacity: elapsed <= 0 ? 0 : Math.min(1, localT * 2.2),
+        dy: (1 - Math.min(1.1, pop)) * 22 * intensity,
+        scale: Math.max(0.2, 0.55 + 0.45 * pop),
+      };
+    });
+    return { mode, tokens, plainText: rawText, showCaret: false };
+  }
+
+  const chars = Array.from(rawText);
+  const totalChars = Math.max(1, chars.length);
+  const tokens: KineticTextToken[] = chars.map((ch, idx) => {
+    if (ch === '\n') {
+      return { text: '', opacity: 1, dy: 0, scale: 1, isLineBreak: true };
+    }
+    const start = (idx / totalChars) * 0.55;
+    const localT = Math.max(0, Math.min(1, (progress - start) / 0.45));
+    const eased = evaluateEasing(localT, 'spring');
+    const wave = elapsed > 0 ? Math.sin(timeSec * 4.5 - idx * 0.42) * 4 * intensity * Math.min(1, localT) : 0;
+    return {
+      text: ch,
+      opacity: elapsed <= 0 ? 0 : Math.min(1, localT * 2.4),
+      dy: (1 - eased) * 26 * intensity + wave,
+      scale: Math.max(0.4, 0.75 + 0.25 * eased),
+    };
+  });
+  return { mode, tokens, plainText: rawText, showCaret: false };
 }
 
 export function getArtboardMotionDuration(layers: Layer[], fallbackSec = 5): number {
@@ -504,6 +739,35 @@ export function evaluateLayerMotionAtTime(layer: Layer, timeSec: number, totalDu
  */
 export function applyMotionToLayerForCanvas(layer: Layer, timeSec: number, totalDuration = 5): Layer {
   const m = evaluateLayerMotionAtTime(layer, timeSec, totalDuration);
+  let nextLayer: Layer = layer;
+
+  if (layer.type === 'text' && layer.animation?.textKinetic && layer.animation.textKinetic !== 'none') {
+    const rawText = String((layer as any).text || '');
+    const kt = evaluateKineticTextAtTime(rawText, layer.animation, timeSec);
+    if (kt.mode === 'typewriter' || kt.mode === 'glitch-decode') {
+      nextLayer = {
+        ...nextLayer,
+        text: kt.plainText,
+      } as Layer;
+    } else if (kt.tokens.length > 0) {
+      const avgOpacity = kt.tokens.reduce((s, t) => s + t.opacity, 0) / kt.tokens.length;
+      const avgDy = kt.tokens.reduce((s, t) => s + t.dy, 0) / kt.tokens.length;
+      const avgScale = kt.tokens.reduce((s, t) => s + t.scale, 0) / kt.tokens.length;
+      const baseW = nextLayer.width || 100;
+      const baseH = nextLayer.height || 100;
+      const nw = Math.max(1, baseW * avgScale);
+      const nh = Math.max(1, baseH * avgScale);
+      nextLayer = {
+        ...nextLayer,
+        x: nextLayer.x + (baseW - nw) / 2,
+        y: nextLayer.y + avgDy + (baseH - nh) / 2,
+        width: nw,
+        height: nh,
+        opacity: (nextLayer.opacity ?? 1) * avgOpacity,
+      };
+    }
+  }
+
   if (
     m === IDENTITY_TRANSFORM ||
     (m.dx === 0 &&
@@ -514,22 +778,22 @@ export function applyMotionToLayerForCanvas(layer: Layer, timeSec: number, total
       m.opacity === 1 &&
       !m.isHidden)
   ) {
-    return layer;
+    return nextLayer;
   }
 
-  const baseW = layer.width || 100;
-  const baseH = layer.height || 100;
+  const baseW = nextLayer.width || 100;
+  const baseH = nextLayer.height || 100;
   const nw = Math.max(1, baseW * m.scaleX);
   const nh = Math.max(1, baseH * m.scaleY);
 
   return {
-    ...layer,
-    x: layer.x + m.dx + (baseW - nw) / 2,
-    y: layer.y + m.dy + (baseH - nh) / 2,
+    ...nextLayer,
+    x: nextLayer.x + m.dx + (baseW - nw) / 2,
+    y: nextLayer.y + m.dy + (baseH - nh) / 2,
     width: nw,
     height: nh,
-    rotation: (layer.rotation || 0) + m.rotationDeg,
-    opacity: (layer.opacity ?? 1) * m.opacity,
+    rotation: (nextLayer.rotation || 0) + m.rotationDeg,
+    opacity: (nextLayer.opacity ?? 1) * m.opacity,
   };
 }
 
