@@ -6,6 +6,7 @@ import { getLogoUrl } from '../../services/logoDevService';
 import { buildCompanyBrandAssets } from '../../config/defaultBrandKits';
 import { extractBrandKitFromPdf, extractBrandKitFromUrl } from '../../services/brandExtractorService';
 import { auditArtboardAgainstBrandKit, enforceBrandKitGuardrails } from '../../services/brandGuardrailsEngine';
+import { autoSkinProjectWithBrandKit } from '../../services/brandAutoSkinEngine';
 
 import { useStore } from '../../store/useStore';
 import { getErrorDetails } from '../../utils/errorMessages';
@@ -120,6 +121,24 @@ export const BrandPanel = () => {
   >('all');
   const [kitSearch, setKitSearch] = useState('');
   const importInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAutoSkinAllArtboards = (kit: BrandKit) => {
+    const st = useStore.getState();
+    if (!st.artboards || st.artboards.length === 0) {
+      return;
+    }
+    st.saveToHistory?.();
+    const result = autoSkinProjectWithBrandKit(st.artboards, kit, { includeLogo: true });
+    useStore.setState({
+      artboards: result.artboards,
+      canvasBackgroundColor: result.primaryBg,
+    });
+    setActiveBrandKit(kit.id);
+    addToast?.(
+      `Auto-skinned ${result.skinnedArtboardCount} artboard(s) with "${kit.name}" (logo, fonts & palette).`,
+      'success'
+    );
+  };
 
   const handleDuplicateKit = (kit: BrandKit) => {
     const copy: BrandKit = {
@@ -944,13 +963,12 @@ export const BrandPanel = () => {
                   <div className="grid grid-cols-2 gap-1.5 mt-1.5">
                     <button
                       type="button"
-                      onClick={() => {
-                        (useStore.getState() as any).applyFullBrandKit?.(kit.id);
-                        addToast(`Full rebrand applied: ${kit.name} palette + typography`, 'success');
-                      }}
-                      className="py-1.5 px-2 rounded-lg bg-brand-600/25 hover:bg-brand-600/40 border border-brand-400/35 text-[10px] font-black text-brand-200 transition-colors cursor-pointer"
+                      data-testid="auto-skin-all-artboards-btn"
+                      onClick={() => handleAutoSkinAllArtboards(kit)}
+                      className="py-1.5 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-[10px] font-black text-emerald-200 transition-colors cursor-pointer"
+                      title="Apply this Brand Kit's logo, fonts, and brand colors cleanly across every artboard in your project"
                     >
-                      Full Rebrand
+                      Auto-Skin All ({artboards.length})
                     </button>
                     <button
                       type="button"

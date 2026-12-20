@@ -44,6 +44,8 @@ import { AgentVariant } from './aiService';
 import { evaluateVariantOnKDAB } from './kdabBenchmarkService';
 import { rankStylesForPrompt, getSignatureStyleForPrompt } from './designStyleDatabase';
 import { searchLocalNb3CutoutsScored } from './cloudAssetsService';
+import { groundBlueprintWithLiveSupabase3DCutouts } from './aiDirector/live3DCutoutIngredientResolver';
+import { runPostGenerationDesignCritic } from './aiDirector/postGenerationCritic';
 import { applySignatureStyleFinishing } from './collageFinishingEngine';
 import { inspectVisualAsset, VisualAssetInspection } from './visualAssetInspector';
 import { fitAndMeasureTypographyLayers, recomposeLayersAroundAsset } from './typographyFittingEngine';
@@ -1099,8 +1101,8 @@ export async function draftAgentVariants(
         throw new Error(`Blueprint direction ${dirIdx + 1} failed sanitization`);
       }
 
-      // Ground high-confidence 3D cutout/prop slots with distinct pre-rendered NB3 cutouts (<5ms, $0 FAL)
-      const preHydratedAssets = groundBlueprintLayersWithNb3Cutouts(sanitized, intent, usedNb3AssetIds);
+      // Ground 3D cutout/prop slots directly from all 1,307+ live Supabase + NB3 3D cutouts
+      const preHydratedAssets = await groundBlueprintWithLiveSupabase3DCutouts(sanitized, intent, usedNb3AssetIds);
 
       // Stream initial skeleton (background, shapes, and live typography) immediately
       const streamAssets = new Map<string, string>(preHydratedAssets);
@@ -1178,7 +1180,11 @@ export async function draftAgentVariants(
       );
       const retrySanitized = sanitizeBlueprint(retryRaw, canvasSize);
       if (retrySanitized) {
-        const retryPreHydrated = groundBlueprintLayersWithNb3Cutouts(retrySanitized, intent, usedNb3AssetIds);
+        const retryPreHydrated = await groundBlueprintWithLiveSupabase3DCutouts(
+          retrySanitized,
+          intent,
+          usedNb3AssetIds
+        );
         const retryProcessed = await processDesignBlueprint(retrySanitized, {
           preHydratedAssets: retryPreHydrated,
           onProgress: (current, total, layerName) =>
@@ -1210,6 +1216,21 @@ export async function draftAgentVariants(
   }
 
   await polishAll(variants, intent, canvasSize, options);
+
+  // Automatic Post-Generation Overlap, Safe-Zone & WCAG Contrast Critic (Item 22)
+  for (const variant of variants) {
+    const critiqued = runPostGenerationDesignCritic({
+      id: variant.id,
+      name: variant.themeIdea,
+      x: 0,
+      y: 0,
+      width: variant.width || canvasSize.width,
+      height: variant.height || canvasSize.height,
+      backgroundColor: variant.backgroundColor || '#0B0D14',
+      layers: variant.layers,
+    });
+    variant.layers = critiqued.artboard.layers;
+  }
 
   // Rank variants so the highest-quality, best-critic-scored direction appears first
   variants.sort((a, b) => {

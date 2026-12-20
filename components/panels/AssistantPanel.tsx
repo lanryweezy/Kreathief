@@ -33,6 +33,7 @@ import {
   Studio3DCutoutStrip,
   ToolStepsFeed,
 } from './assistant/AssistantSubComponents';
+import { remakeReferenceFlyerToEditableCanvas } from '../../services/aiDirector/remakeFlyerEngine';
 
 interface AssistantPanelProps {
   getCanvasSnapshot?: () => Promise<string>;
@@ -314,6 +315,73 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     const prefix = input.slice(0, activeMentionMatch.startOffset);
     setInput(`${prefix}${formatted}`);
     textareaRef.current?.focus();
+  };
+
+  const [isRemakingFlyer, setIsRemakingFlyer] = useState(false);
+  const remakeFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleRemakeReferenceFlyer = async (targetRef: typeof styleReference, customBrief?: string) => {
+    if (!targetRef?.image || isRemakingFlyer) {
+      return;
+    }
+    setIsRemakingFlyer(true);
+    try {
+      const st = useStore.getState();
+      const board = st.artboards.find((a) => a.id === st.activeArtboardId) || st.artboards[0];
+      const width = board?.width || st.canvasSize?.width || 1080;
+      const height = board?.height || st.canvasSize?.height || 1350;
+      const result = await remakeReferenceFlyerToEditableCanvas(targetRef, {
+        width,
+        height,
+        customBrief: customBrief?.trim() || input.trim() || undefined,
+      });
+      st.saveToHistory?.();
+      if (board) {
+        useStore.setState((s) => ({
+          artboards: s.artboards.map((ab) =>
+            ab.id === board.id
+              ? {
+                  ...ab,
+                  backgroundColor: result.artboard.backgroundColor,
+                  layers: result.artboard.layers,
+                }
+              : ab
+          ),
+          canvasBackgroundColor: result.artboard.backgroundColor || s.canvasBackgroundColor,
+        }));
+      }
+      st.addToast?.(
+        `Remade flyer into ${result.artboard.layers.length} editable layers with ${result.matchedCutouts.length} swappable 3D cutouts.`,
+        'success'
+      );
+    } catch {
+      useStore.getState().addToast?.('Could not remake reference flyer. Please try another screenshot.', 'error');
+    } finally {
+      setIsRemakingFlyer(false);
+    }
+  };
+
+  const handleOneClickRemakeUpload = async (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const dataUrl = e.target?.result as string;
+      if (!dataUrl) {
+        return;
+      }
+      await setStyleReference(dataUrl, file.name);
+      const latestRef = useStore.getState().styleReference || {
+        id: `ref_${Date.now()}`,
+        image: dataUrl,
+        name: file.name,
+        aspects: ['palette', 'composition', 'typography'] as any,
+        analysisStatus: 'ready' as const,
+      };
+      await handleRemakeReferenceFlyer(latestRef, input);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleReferenceUpload = async (file: File) => {
@@ -1280,6 +1348,20 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             }}
           />
 
+          <input
+            ref={remakeFileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                void handleOneClickRemakeUpload(file);
+              }
+              e.target.value = '';
+            }}
+          />
+
           {styleReference && (
             <div className="flex items-center gap-2 mb-1.5 p-2 bg-black/40 rounded-xl mx-1.5 mt-1.5 border border-white/10">
               <img
@@ -1292,28 +1374,22 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                   {styleReference.name || 'Visual Reference'}
                 </div>
                 <div className="text-micro text-zinc-400">
-                  {styleReference.analysisStatus === 'analyzing' ? 'Reverse-engineering layout...' : 'Reference Active'}
+                  {isRemakingFlyer
+                    ? 'Building editable flyer layers...'
+                    : styleReference.analysisStatus === 'analyzing'
+                      ? 'Reverse-engineering layout...'
+                      : 'Reference Active'}
                 </div>
               </div>
               <button
                 type="button"
-                disabled={styleReference.analysisStatus === 'analyzing'}
-                onClick={() => {
-                  const hasExtracted =
-                    Boolean(styleReference.extracted?.textBlocks?.length) ||
-                    Boolean(styleReference.extracted?.subjectBox);
-                  if (hasExtracted) {
-                    void submitUnifiedPrompt('clone reference to canvas', { forceRoute: 'copilot_mutation' });
-                  } else {
-                    void submitUnifiedPrompt(
-                      'Reconstruct this uploaded reference design into an editable multi-layer Kreathief canvas matching its layout zones, z-index occlusion, typography hierarchy, palette, and hero cutout.',
-                      { forceRoute: 'orchestrator_generate' }
-                    );
-                  }
-                }}
-                className="px-2.5 py-1 rounded-lg bg-[#FAFAFA] hover:bg-white text-micro font-semibold text-[#0A0A0C] transition-colors disabled:opacity-40 shrink-0"
+                data-testid="remake-this-flyer-btn"
+                disabled={styleReference.analysisStatus === 'analyzing' || isRemakingFlyer}
+                onClick={() => void handleRemakeReferenceFlyer(styleReference)}
+                className="px-2.5 py-1 rounded-lg bg-[#FAFAFA] hover:bg-white text-micro font-semibold text-[#0A0A0C] transition-colors disabled:opacity-40 shrink-0 cursor-pointer"
+                title="Convert this reference flyer into an editable Kreathief layout with swappable 3D cutouts"
               >
-                Clone
+                {isRemakingFlyer ? 'Remaking...' : 'Remake Flyer'}
               </button>
               <button
                 type="button"
@@ -1462,6 +1538,17 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                 >
                   <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
                 </svg>
+              </button>
+              <button
+                type="button"
+                data-testid="upload-remake-flyer-btn"
+                onClick={() => remakeFileInputRef.current?.click()}
+                disabled={isRemakingFlyer}
+                className="p-1.5 bg-amber-500/15 hover:bg-amber-500/25 rounded-lg text-amber-300 hover:text-amber-200 border border-amber-400/30 transition-colors cursor-pointer disabled:opacity-40"
+                title="1-Click Remake This Flyer: upload any flyer screenshot to convert into an editable canvas"
+                aria-label="Remake This Flyer from screenshot"
+              >
+                <AgentIcons.Magic className="w-3.5 h-3.5" />
               </button>
               {typeof setSpatialPinMode === 'function' && (
                 <button
