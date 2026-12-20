@@ -12,6 +12,7 @@ import { TYPOGRAPHY_3D_LETTERING_PACKS } from './typography3dLetteringPack';
 import { EXPANDED_PACK_ITEMS_WAVE_2A } from './expandedPackWave2A';
 import { EXPANDED_PACK_ITEMS_WAVE_2B } from './expandedPackWave2B';
 import { FOOD_HOSPITALITY_EXPANSION_ITEMS } from './foodHospitalityExpansion';
+import { EDITORIAL_VECTOR_PEOPLE_PACKS } from './editorialVectorPeoplePacks';
 
 export interface PremiumGraphicAsset {
   id: string;
@@ -1794,6 +1795,7 @@ const withExpandedItems = (pack: PremiumGraphicPack): PremiumGraphicPack => {
 };
 
 export const PREMIUM_GRAPHIC_PACKS: PremiumGraphicPack[] = [
+  ...EDITORIAL_VECTOR_PEOPLE_PACKS,
   ...NB3_2026_TREND_PACKS,
   ...TYPOGRAPHY_3D_LETTERING_PACKS,
   ...STREETWEAR_CULTURE_EXPANSION_PACKS,

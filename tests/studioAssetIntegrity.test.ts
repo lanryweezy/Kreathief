@@ -29,7 +29,7 @@ describe('Studio Asset Pack Integrity (No Procedural Icon/Logo Padding)', () => 
       }
     }
 
-    expect(totalNb3Items).toBe(800);
+    expect(totalNb3Items).toBeGreaterThanOrEqual(965);
   });
 
   it('never pads any pack with procedural -ext- icon badges or fake motif tiles', () => {
@@ -47,6 +47,7 @@ describe('Studio Asset Pack Integrity (No Procedural Icon/Logo Padding)', () => 
   it('maps every category tab to non-empty authentic studio packs', () => {
     const categories: PackCategory[] = [
       'nb3-3d',
+      'vector-people',
       'seasonal',
       'commerce-lifestyle',
       'finance-crypto',

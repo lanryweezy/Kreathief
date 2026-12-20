@@ -8,6 +8,7 @@
 
 export type PackCategory =
   | 'nb3-3d'
+  | 'vector-people'
   | 'seasonal'
   | 'finance-crypto'
   | 'tech-creator'
@@ -111,7 +112,13 @@ const PACK_PRIMARY_CATEGORY: Record<string, PackCategory> = {
 };
 
 export function getPackCategory(packId: string): PackCategory {
-  return PACK_PRIMARY_CATEGORY[packId] || (packId.startsWith('nb3-') ? 'nb3-3d' : 'trends-2027');
+  if (PACK_PRIMARY_CATEGORY[packId]) {
+    return PACK_PRIMARY_CATEGORY[packId];
+  }
+  if (packId.startsWith('vec27-')) {
+    return 'vector-people';
+  }
+  return packId.startsWith('nb3-') ? 'nb3-3d' : 'trends-2027';
 }
 
 export function packMatchesCategory(packId: string, category: 'all' | PackCategory): boolean {

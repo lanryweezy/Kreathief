@@ -124,6 +124,7 @@ const ALL_CHRISTMAS_COLLECTION = [...NB3_CHRISTMAS_3D_ASSETS, ...CHRISTMAS_ASSET
 
 const PACK_CATEGORY_TABS: Array<{ id: 'all' | PackCategory; label: string }> = [
   { id: 'all', label: 'All Packs' },
+  { id: 'vector-people', label: 'Vector & People' },
   { id: 'nb3-3d', label: 'Studio 3D' },
   { id: 'seasonal', label: 'Christmas & NYE 2027' },
   { id: 'commerce-lifestyle', label: 'Streetwear, Music & Shop' },
