@@ -97,6 +97,7 @@ import { aiModelsService } from '../../services/aiModelsService';
 import {
   buildRoleChoreography,
   classifyLayerRole,
+  getPresetArtboardMotion,
   type MotionChoreographyPreset,
 } from '../../services/aiMotionDirector';
 
@@ -266,10 +267,30 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
 
     try {
       setIsAnalyzingAudio(true);
-      const buffer = await file.arrayBuffer();
-      const result = await analyzeAudioBeatSync(buffer);
-      setBpm(result.bpm);
-      useStore.getState().addToast?.(`Detected ${result.bpm} BPM from "${file.name}"`, 'success');
+      const { track } = await motionAudioEngine.decodeAndAnalyzeFile(file, 96);
+      let resolvedBpm = track.detectedBpm || 124;
+      try {
+        const buffer = await file.arrayBuffer();
+        const result = await analyzeAudioBeatSync(buffer);
+        if (result?.bpm && result.bpm >= 60 && result.bpm <= 190) {
+          resolvedBpm = result.bpm;
+        }
+      } catch {
+        // Keep detectedBpm from waveform onset analyzer
+      }
+      setBpm(resolvedBpm);
+      const st = useStore.getState();
+      if (activeArtboard) {
+        st.updateArtboard?.(activeArtboard.id, {
+          motionSettings: {
+            ...(activeArtboard.motionSettings || {}),
+            bpm: resolvedBpm,
+            audioTrack: { ...track, detectedBpm: resolvedBpm },
+          },
+        });
+        st.setShowMotionTimeline?.(true);
+      }
+      st.addToast?.(`Retained "${file.name}" (${resolvedBpm} BPM) for synced preview & MP4 audio export`, 'success');
     } catch (err) {
       log.warn('[MotionPanel] Audio beat analysis failed', err);
       useStore.getState().addToast?.('Could not analyze audio file. Please upload a valid MP3 or WAV track.', 'error');
@@ -300,6 +321,15 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
           iterationCount: 1,
         };
         onUpdateLayer(layer.id, { animation: animSettings });
+      });
+
+      // Wire AI Motion Director VirtualCamera + Animated FX overlay onto artboard.motionSettings
+      const presetMotion = getPresetArtboardMotion(type, bpm);
+      st.updateArtboard?.(activeArtboard.id, {
+        motionSettings: {
+          ...(activeArtboard.motionSettings || {}),
+          ...presetMotion,
+        },
       });
 
       if (type !== 'none') {

@@ -105,6 +105,37 @@ export const MotionTimelineBar: React.FC = React.memo(() => {
     }
   }, [audioTrack?.volume, audioTrack?.muted]);
 
+  // Space key shortcut toggles Play/Pause while Motion Timeline is open (ignored inside inputs/text editing)
+  useEffect(() => {
+    if (!showMotionTimeline) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      const st = useStore.getState();
+      const dur = Math.max(1, st.motionDuration || currentTotalSec);
+      if (!st.motionIsPlaying && (st.motionCurrentTime || 0) >= dur - 0.05) {
+        st.setMotionCurrentTime(0);
+      }
+      st.setMotionIsPlaying(!st.motionIsPlaying);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showMotionTimeline, currentTotalSec]);
+
   // 60fps playback clock driving full-artboard deterministic motion evaluation
   useEffect(() => {
     if (!showMotionTimeline || !motionIsPlaying) {

@@ -1,4 +1,10 @@
-import { Layer, AnimationSettings } from '../types';
+import {
+  Layer,
+  AnimationSettings,
+  ArtboardCameraPreset,
+  ArtboardMotionOverlayPreset,
+  ArtboardMotionSettings,
+} from '../types';
 import { v4 as uuidv4 } from 'uuid';
 
 export type MotionStyle = 'cyberpunk' | 'luxury' | 'brutalism' | 'fluid';
@@ -49,8 +55,60 @@ export interface LayerMotionState {
 }
 
 export interface VirtualCamera {
-  type: 'static' | 'dolly-zoom' | 'pan-right' | 'shaky-cam';
+  type: 'static' | 'dolly-zoom' | 'pan-right' | 'shaky-cam' | 'beat-punch';
   intensity: number;
+}
+
+/**
+ * Maps an AI Director VirtualCamera directive onto Kreathief's deterministic ArtboardCameraPreset.
+ */
+export function virtualCameraToArtboardCamera(camera: VirtualCamera): {
+  camera: ArtboardCameraPreset;
+  cameraIntensity: number;
+} {
+  switch (camera.type) {
+    case 'dolly-zoom':
+      return { camera: 'dolly-push', cameraIntensity: camera.intensity };
+    case 'pan-right':
+      return { camera: 'ken-burns', cameraIntensity: camera.intensity };
+    case 'shaky-cam':
+      return { camera: 'handheld', cameraIntensity: camera.intensity };
+    case 'beat-punch':
+      return { camera: 'beat-punch', cameraIntensity: camera.intensity };
+    default:
+      return { camera: 'static', cameraIntensity: 1 };
+  }
+}
+
+/**
+ * Returns the matched VirtualCamera + Animated FX Overlay for every 1-click choreography preset.
+ */
+export function getPresetArtboardMotion(preset: MotionChoreographyPreset, bpm = 124): Partial<ArtboardMotionSettings> {
+  const map: Record<
+    MotionChoreographyPreset,
+    { cam: VirtualCamera; overlay: ArtboardMotionOverlayPreset; overlayIntensity: number }
+  > = {
+    ad_hook: { cam: { type: 'dolly-zoom', intensity: 1.1 }, overlay: 'none', overlayIntensity: 1 },
+    luxury: { cam: { type: 'pan-right', intensity: 0.9 }, overlay: 'gold-dust', overlayIntensity: 1 },
+    concert_hype: { cam: { type: 'beat-punch', intensity: 1.25 }, overlay: 'laser-sweep', overlayIntensity: 1.1 },
+    fintech_clean: { cam: { type: 'pan-right', intensity: 0.6 }, overlay: 'none', overlayIntensity: 1 },
+    streetwear: { cam: { type: 'shaky-cam', intensity: 1.0 }, overlay: 'light-leak', overlayIntensity: 0.9 },
+    qsr_promo: { cam: { type: 'dolly-zoom', intensity: 1.2 }, overlay: 'none', overlayIntensity: 1 },
+    sleek: { cam: { type: 'pan-right', intensity: 0.75 }, overlay: 'light-leak', overlayIntensity: 0.7 },
+    party: { cam: { type: 'beat-punch', intensity: 1.15 }, overlay: 'confetti', overlayIntensity: 1.1 },
+    corporate: { cam: { type: 'static', intensity: 1 }, overlay: 'none', overlayIntensity: 1 },
+    playful: { cam: { type: 'shaky-cam', intensity: 0.8 }, overlay: 'confetti', overlayIntensity: 0.85 },
+    none: { cam: { type: 'static', intensity: 1 }, overlay: 'none', overlayIntensity: 1 },
+  };
+  const spec = map[preset] || map.none;
+  const mappedCam = virtualCameraToArtboardCamera(spec.cam);
+  return {
+    camera: mappedCam.camera,
+    cameraIntensity: mappedCam.cameraIntensity,
+    overlay: spec.overlay,
+    overlayIntensity: spec.overlayIntensity,
+    bpm,
+  };
 }
 
 export const Easing = {

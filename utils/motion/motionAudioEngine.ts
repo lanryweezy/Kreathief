@@ -486,6 +486,68 @@ class MotionAudioEngine {
       return null;
     }
   }
+
+  /**
+   * Renders the trimmed, volume-scaled, fade-in/fade-out stereo AudioBuffer offline
+   * via OfflineAudioContext for deterministic WebCodecs AAC-LC MP4 audio muxing.
+   */
+  async renderExportAudioBuffer(
+    track: ArtboardAudioTrack,
+    durationSec: number,
+    targetSampleRate = 48000
+  ): Promise<AudioBuffer | null> {
+    if (!track?.url || track.muted || durationSec <= 0) {
+      return null;
+    }
+    const OfflineCtx =
+      typeof window !== 'undefined'
+        ? window.OfflineAudioContext ||
+          (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext
+        : undefined;
+    if (!OfflineCtx) {
+      return null;
+    }
+
+    try {
+      const sourceBuffer = await this.loadBuffer(track.url);
+      if (!sourceBuffer) {
+        return null;
+      }
+
+      const sampleRate = Math.max(16000, targetSampleRate || 48000);
+      const totalSamples = Math.max(1024, Math.ceil(durationSec * sampleRate));
+      const offline = new OfflineCtx(2, totalSamples, sampleRate);
+
+      const src = offline.createBufferSource();
+      src.buffer = sourceBuffer;
+
+      const gain = offline.createGain();
+      const targetVol = Math.max(0, Math.min(1, track.volume ?? 0.85));
+      const fadeIn = Math.max(0, Math.min(track.fadeIn ?? 0.3, durationSec * 0.5));
+      const fadeOut = Math.max(0, Math.min(track.fadeOut ?? 0.6, durationSec * 0.5));
+      const offset = Math.max(0, Math.min(sourceBuffer.duration - 0.05, track.startOffset || 0));
+      const clipPlayable = Math.min(durationSec, Math.max(0.05, sourceBuffer.duration - offset));
+
+      if (fadeIn > 0.01) {
+        gain.gain.setValueAtTime(0.0001, 0);
+        gain.gain.linearRampToValueAtTime(targetVol, fadeIn);
+      } else {
+        gain.gain.setValueAtTime(targetVol, 0);
+      }
+      if (fadeOut > 0.01 && clipPlayable > fadeOut) {
+        gain.gain.setValueAtTime(targetVol, clipPlayable - fadeOut);
+        gain.gain.linearRampToValueAtTime(0.0001, clipPlayable);
+      }
+
+      src.connect(gain);
+      gain.connect(offline.destination);
+      src.start(0, offset, clipPlayable);
+
+      return await offline.startRendering();
+    } catch {
+      return null;
+    }
+  }
 }
 
 export const motionAudioEngine = new MotionAudioEngine();

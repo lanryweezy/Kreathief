@@ -15,6 +15,7 @@ import {
 } from '../utils/motion/motionEngine';
 import { renderMotionOverlayToCanvas } from '../utils/motion/motionOverlays';
 import { motionAudioEngine } from '../utils/motion/motionAudioEngine';
+import { muxMp4FromWebCodecs, type Mp4EncodedSample, type Mp4MuxAudioConfig } from '../utils/motion/mp4IsoMuxer';
 
 function applyEasing(t: number, easing: AnimationSettings['easing'] = 'ease-out'): number {
   return evaluateEasing(t, easing);
@@ -70,11 +71,27 @@ export function getSupportedVideoMimeType(preferredFormat?: 'webm' | 'mp4', hasA
 
 export interface PreCachedLayerBitmap {
   layer: Layer;
-  canvas: HTMLCanvasElement;
+  source: ImageBitmap | HTMLCanvasElement;
+  isImageBitmap: boolean;
   originX: number; // artboard px where bitmap (0,0) sits
   originY: number;
   bitmapWidth: number; // scaled px
   bitmapHeight: number;
+}
+
+function disposePreCachedBitmaps(bitmaps: PreCachedLayerBitmap[] | null | undefined): void {
+  if (!bitmaps) {
+    return;
+  }
+  for (const item of bitmaps) {
+    if (item.isImageBitmap && typeof (item.source as ImageBitmap).close === 'function') {
+      try {
+        (item.source as ImageBitmap).close();
+      } catch {
+        // Ignore already-closed ImageBitmap
+      }
+    }
+  }
 }
 
 function canUseFastBitmapCacheForLayers(layers: Layer[]): boolean {
@@ -141,9 +158,21 @@ async function preRasterizeLayerBitmaps(
       preloadedImageCache: sharedImageCache,
     });
 
+    let source: ImageBitmap | HTMLCanvasElement = offscreen;
+    let isImageBitmap = false;
+    if (typeof createImageBitmap === 'function') {
+      try {
+        source = await createImageBitmap(offscreen);
+        isImageBitmap = true;
+      } catch {
+        source = offscreen;
+      }
+    }
+
     results.push({
       layer,
-      canvas: offscreen,
+      source,
+      isImageBitmap,
       originX,
       originY,
       bitmapWidth: bmpW,
@@ -184,7 +213,7 @@ function drawPreCachedBitmapsFrame(
   scale: number
 ): void {
   for (const item of bitmaps) {
-    const { layer, canvas: bmp, originX, originY, bitmapWidth, bitmapHeight } = item;
+    const { layer, source: bmp, originX, originY, bitmapWidth, bitmapHeight } = item;
     const m = evaluateLayerMotionAtTime(layer, timeSec, totalDuration);
     if (m.isHidden || m.opacity <= 0.001) {
       continue;
@@ -209,6 +238,259 @@ function drawPreCachedBitmapsFrame(
     }
     targetCtx.drawImage(bmp, drawX, drawY, bitmapWidth, bitmapHeight);
     targetCtx.restore();
+  }
+}
+
+/**
+ * Deterministic WebCodecs H.264 + AAC-LC MP4 Encoder (faster than realtime, zero dropped frames,
+ * native WhatsApp Status / iPhone / Reels playback). Returns null if WebCodecs is unsupported.
+ */
+async function tryExportWithWebCodecsMp4(params: {
+  canvas: HTMLCanvasElement;
+  width: number;
+  height: number;
+  fps: number;
+  totalFrames: number;
+  duration: number;
+  bitrate: number;
+  artboard: Artboard;
+  includeAudio: boolean;
+  onProgress?: (progress: number, stage: string) => void;
+  renderFrame: (frameIndex: number, currentTimeSec: number) => Promise<void>;
+}): Promise<Blob | null> {
+  const g = globalThis as any;
+  const VideoEncoderCtor = g.VideoEncoder;
+  const VideoFrameCtor = g.VideoFrame;
+  if (typeof VideoEncoderCtor !== 'function' || typeof VideoFrameCtor !== 'function') {
+    return null;
+  }
+
+  // H.264 requires even pixel dimensions
+  const encW = Math.max(2, params.width & ~1);
+  const encH = Math.max(2, params.height & ~1);
+  const candidateCodecs = ['avc1.640028', 'avc1.4d0028', 'avc1.42001f'];
+  let chosenConfig: any = null;
+
+  for (const codec of candidateCodecs) {
+    const cfg = {
+      codec,
+      width: encW,
+      height: encH,
+      bitrate: params.bitrate,
+      framerate: params.fps,
+      avc: { format: 'avc' },
+    };
+    try {
+      const support = await VideoEncoderCtor.isConfigSupported(cfg);
+      if (support?.supported) {
+        chosenConfig = cfg;
+        break;
+      }
+    } catch {
+      // Try next H.264 profile
+    }
+  }
+
+  if (!chosenConfig) {
+    return null;
+  }
+
+  const videoSamples: Mp4EncodedSample[] = [];
+  let avcC: Uint8Array | null = null;
+  let encoderError: Error | null = null;
+
+  const videoEncoder = new VideoEncoderCtor({
+    output: (chunk: any, meta: any) => {
+      if (!avcC && meta?.decoderConfig?.description) {
+        const desc = meta.decoderConfig.description;
+        avcC =
+          desc instanceof Uint8Array
+            ? new Uint8Array(desc)
+            : ArrayBuffer.isView(desc)
+              ? new Uint8Array(desc.buffer, desc.byteOffset, desc.byteLength)
+              : new Uint8Array(desc);
+      }
+      const bytes = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(bytes);
+      videoSamples.push({
+        data: bytes,
+        durationUs: chunk.duration || Math.round(1_000_000 / params.fps),
+        isKeyFrame: chunk.type === 'key',
+      });
+    },
+    error: (err: any) => {
+      encoderError = err instanceof Error ? err : new Error(String(err));
+    },
+  });
+
+  try {
+    videoEncoder.configure(chosenConfig);
+
+    const encCanvas =
+      encW === params.canvas.width && encH === params.canvas.height ? params.canvas : document.createElement('canvas');
+    if (encCanvas !== params.canvas) {
+      encCanvas.width = encW;
+      encCanvas.height = encH;
+    }
+    const encCtx = encCanvas !== params.canvas ? encCanvas.getContext('2d', { alpha: false }) : null;
+    const frameDurUs = Math.round(1_000_000 / params.fps);
+    const keyInterval = Math.max(15, Math.round(params.fps * 2));
+
+    for (let i = 0; i < params.totalFrames; i++) {
+      if (encoderError) {
+        throw encoderError;
+      }
+      const progress = (i / params.totalFrames) * 0.85;
+      params.onProgress?.(
+        progress,
+        `Encoding H.264 frame ${i + 1} of ${params.totalFrames} (${Math.round(progress * 100)}%)`
+      );
+      await params.renderFrame(i, i / params.fps);
+      if (encCtx) {
+        encCtx.drawImage(params.canvas, 0, 0, encW, encH);
+      }
+
+      const vFrame = new VideoFrameCtor(encCanvas, {
+        timestamp: Math.round((i * 1_000_000) / params.fps),
+        duration: frameDurUs,
+      });
+      videoEncoder.encode(vFrame, { keyFrame: i === 0 || i % keyInterval === 0 });
+      vFrame.close();
+
+      // Throttle encode queue to prevent memory spikes on long 60fps reels
+      while (videoEncoder.encodeQueueSize > 8 && !encoderError) {
+        await new Promise((r) => setTimeout(r, 4));
+      }
+    }
+
+    await videoEncoder.flush();
+    videoEncoder.close();
+
+    if (encoderError || videoSamples.length === 0 || !avcC || (avcC as Uint8Array).byteLength < 7) {
+      return null;
+    }
+
+    // Optional deterministic AAC-LC audio encoding from offline faded stereo AudioBuffer
+    let audioMuxConfig: Mp4MuxAudioConfig | null = null;
+    const audioTrack = params.artboard.motionSettings?.audioTrack;
+    const AudioEncoderCtor = g.AudioEncoder;
+    const AudioDataCtor = g.AudioData;
+
+    if (
+      params.includeAudio &&
+      audioTrack &&
+      !audioTrack.muted &&
+      typeof AudioEncoderCtor === 'function' &&
+      typeof AudioDataCtor === 'function'
+    ) {
+      try {
+        const audioSupport = await AudioEncoderCtor.isConfigSupported({
+          codec: 'mp4a.40.2',
+          sampleRate: 48000,
+          numberOfChannels: 2,
+          bitrate: 128_000,
+        });
+        if (audioSupport?.supported) {
+          params.onProgress?.(0.88, 'Encoding stereo AAC soundtrack...');
+          const renderedAudio = await motionAudioEngine.renderExportAudioBuffer(audioTrack, params.duration, 48000);
+          if (renderedAudio && renderedAudio.length > 0) {
+            const audioSamples: Mp4EncodedSample[] = [];
+            let audioAsc: Uint8Array | undefined;
+            const audioEnc = new AudioEncoderCtor({
+              output: (chunk: any, meta: any) => {
+                if (!audioAsc && meta?.decoderConfig?.description) {
+                  const d = meta.decoderConfig.description;
+                  audioAsc =
+                    d instanceof Uint8Array
+                      ? new Uint8Array(d)
+                      : ArrayBuffer.isView(d)
+                        ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength)
+                        : new Uint8Array(d);
+                }
+                const bytes = new Uint8Array(chunk.byteLength);
+                chunk.copyTo(bytes);
+                audioSamples.push({
+                  data: bytes,
+                  durationUs: chunk.duration || Math.round((1024 * 1_000_000) / 48000),
+                  isKeyFrame: true,
+                });
+              },
+              error: () => {
+                // Non-fatal: continue with video-only MP4 if AAC encoding errors
+              },
+            });
+
+            audioEnc.configure({
+              codec: 'mp4a.40.2',
+              sampleRate: renderedAudio.sampleRate,
+              numberOfChannels: Math.min(2, renderedAudio.numberOfChannels),
+              bitrate: 128_000,
+            });
+
+            const numCh = Math.min(2, renderedAudio.numberOfChannels);
+            const ch0 = renderedAudio.getChannelData(0);
+            const ch1 = numCh > 1 ? renderedAudio.getChannelData(1) : ch0;
+            const chunkSize = 1024;
+
+            for (let offset = 0; offset < renderedAudio.length; offset += chunkSize) {
+              const frames = Math.min(chunkSize, renderedAudio.length - offset);
+              const planar = new Float32Array(frames * numCh);
+              planar.set(ch0.subarray(offset, offset + frames), 0);
+              if (numCh > 1) {
+                planar.set(ch1.subarray(offset, offset + frames), frames);
+              }
+              const audioData = new AudioDataCtor({
+                format: 'f32-planar',
+                sampleRate: renderedAudio.sampleRate,
+                numberOfFrames: frames,
+                numberOfChannels: numCh,
+                timestamp: Math.round((offset * 1_000_000) / renderedAudio.sampleRate),
+                data: planar,
+              });
+              audioEnc.encode(audioData);
+              audioData.close();
+            }
+
+            await audioEnc.flush();
+            audioEnc.close();
+
+            if (audioSamples.length > 0) {
+              audioMuxConfig = {
+                sampleRate: renderedAudio.sampleRate,
+                channelCount: numCh,
+                audioSpecificConfig: audioAsc,
+                samples: audioSamples,
+              };
+            }
+          }
+        }
+      } catch {
+        audioMuxConfig = null;
+      }
+    }
+
+    params.onProgress?.(0.96, 'Muxing fast-start H.264 MP4 container...');
+    const mp4Bytes = muxMp4FromWebCodecs(
+      {
+        width: encW,
+        height: encH,
+        fps: params.fps,
+        avcC,
+        samples: videoSamples,
+      },
+      audioMuxConfig
+    );
+    params.onProgress?.(1, 'MP4 export complete');
+    return new Blob([mp4Bytes.buffer as ArrayBuffer], { type: 'video/mp4' });
+  } catch {
+    try {
+      if (videoEncoder.state !== 'closed') {
+        videoEncoder.close();
+      }
+    } catch {
+      // Ignore cleanup error
+    }
+    return null;
   }
 }
 
@@ -329,12 +611,95 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
         preloadedImageCache: sharedFrameImageCache,
       });
     } catch {
+      disposePreCachedBitmaps(preCachedBitmaps);
       preCachedBitmaps = null;
       preBakedBgCanvas = null;
     }
   }
 
-  // Optional synced Web Audio soundtrack muxing (Phase 3)
+  const renderFrameToCanvas = async (currentTimeSec: number): Promise<void> => {
+    ctx.fillStyle = resolvedBg;
+    ctx.fillRect(0, 0, width, height);
+
+    if (staticFrameImg) {
+      ctx.drawImage(staticFrameImg, 0, 0, width, height);
+      return;
+    }
+
+    const renderTarget = frameBufferCanvas || canvas;
+    const targetCtx = renderTarget.getContext('2d');
+
+    if (preCachedBitmaps && targetCtx) {
+      if (preBakedBgCanvas) {
+        targetCtx.drawImage(preBakedBgCanvas, 0, 0, width, height);
+      } else {
+        targetCtx.fillStyle = resolvedBg;
+        targetCtx.fillRect(0, 0, width, height);
+      }
+      drawPreCachedBitmapsFrame(targetCtx, preCachedBitmaps, currentTimeSec, duration, scale);
+    } else {
+      const animatedNodes = baseLayers.map((l) => layerToDesignNode(animateLayerAtTime(l, currentTimeSec, duration)));
+      await exportToCanvas(renderTarget, animatedNodes, {
+        format: 'png',
+        scale,
+        selectionOnly: false,
+        background: true,
+        backgroundColor: resolvedBg,
+        textureOverlay: (artboard as any).textureOverlay || null,
+        quality: 1,
+        preloadedImageCache: sharedFrameImageCache,
+      });
+    }
+
+    if (frameBufferCanvas) {
+      const cam = evaluateCameraAtTime(artboard.motionSettings, currentTimeSec, duration);
+      ctx.save();
+      ctx.translate(width / 2 + cam.tx * scale, height / 2 + cam.ty * scale);
+      if (Math.abs(cam.rotateDeg) > 0.001) {
+        ctx.rotate((cam.rotateDeg * Math.PI) / 180);
+      }
+      ctx.scale(cam.scale, cam.scale);
+      ctx.drawImage(frameBufferCanvas, -width / 2, -height / 2, width, height);
+      ctx.restore();
+    }
+
+    if (artboard.motionSettings?.overlay && artboard.motionSettings.overlay !== 'none') {
+      renderMotionOverlayToCanvas(
+        ctx,
+        width,
+        height,
+        artboard.motionSettings.overlay,
+        currentTimeSec,
+        artboard.motionSettings.overlayIntensity ?? 1,
+        artboard.motionSettings.bpm ?? 124
+      );
+    }
+  };
+
+  // PRIMARY MP4 PATH: Deterministic WebCodecs H.264 + AAC-LC .mp4 (zero dropped frames, faster than realtime, native WhatsApp/iPhone)
+  if ((options.format || 'mp4') === 'mp4') {
+    const webCodecsBlob = await tryExportWithWebCodecsMp4({
+      canvas,
+      width,
+      height,
+      fps,
+      totalFrames,
+      duration,
+      bitrate: options.bitrate || 6_000_000,
+      artboard,
+      includeAudio: options.includeAudio !== false,
+      onProgress: options.onProgress,
+      renderFrame: async (_frameIdx, currentTimeSec) => {
+        await renderFrameToCanvas(currentTimeSec);
+      },
+    });
+    if (webCodecsBlob && webCodecsBlob.size > 0) {
+      disposePreCachedBitmaps(preCachedBitmaps);
+      return webCodecsBlob;
+    }
+  }
+
+  // FALLBACK PATH (WebM or browsers without WebCodecs): Pre-cached ImageBitmap + Web Audio MediaRecorder
   const audioTrack = artboard.motionSettings?.audioTrack;
   const exportAudio =
     options.includeAudio !== false && audioTrack && !audioTrack.muted
@@ -368,6 +733,7 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
         stopMediaStreamTracks(recordingStream);
       }
       exportAudio?.cleanup();
+      disposePreCachedBitmaps(preCachedBitmaps);
     };
 
     const finishError = (err: unknown) => {
@@ -429,63 +795,7 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
         `Rendering frame ${frameIndex + 1} of ${totalFrames} (${Math.round(progress * 100)}%)`
       );
 
-      // Clear & render frame onto the MediaRecorder canvas
-      ctx.fillStyle = resolvedBg;
-      ctx.fillRect(0, 0, width, height);
-
-      if (staticFrameImg) {
-        ctx.drawImage(staticFrameImg, 0, 0, width, height);
-      } else {
-        const renderTarget = frameBufferCanvas || canvas;
-        const targetCtx = renderTarget.getContext('2d');
-
-        if (preCachedBitmaps && targetCtx) {
-          if (preBakedBgCanvas) {
-            targetCtx.drawImage(preBakedBgCanvas, 0, 0, width, height);
-          } else {
-            targetCtx.fillStyle = resolvedBg;
-            targetCtx.fillRect(0, 0, width, height);
-          }
-          drawPreCachedBitmapsFrame(targetCtx, preCachedBitmaps, currentTimeSec, duration, scale);
-        } else {
-          const animatedNodes = baseLayers.map((l) =>
-            layerToDesignNode(animateLayerAtTime(l, currentTimeSec, duration))
-          );
-          await exportToCanvas(renderTarget, animatedNodes, {
-            format: 'png',
-            scale,
-            selectionOnly: false,
-            background: true,
-            backgroundColor: resolvedBg,
-            textureOverlay: (artboard as any).textureOverlay || null,
-            quality: 1,
-            preloadedImageCache: sharedFrameImageCache,
-          });
-        }
-
-        if (frameBufferCanvas) {
-          const cam = evaluateCameraAtTime(artboard.motionSettings, currentTimeSec, duration);
-          ctx.save();
-          ctx.translate(width / 2 + cam.tx * scale, height / 2 + cam.ty * scale);
-          if (Math.abs(cam.rotateDeg) > 0.001) {
-            ctx.rotate((cam.rotateDeg * Math.PI) / 180);
-          }
-          ctx.scale(cam.scale, cam.scale);
-          ctx.drawImage(frameBufferCanvas, -width / 2, -height / 2, width, height);
-          ctx.restore();
-        }
-        if (artboard.motionSettings?.overlay && artboard.motionSettings.overlay !== 'none') {
-          renderMotionOverlayToCanvas(
-            ctx,
-            width,
-            height,
-            artboard.motionSettings.overlay,
-            currentTimeSec,
-            artboard.motionSettings.overlayIntensity ?? 1,
-            artboard.motionSettings.bpm ?? 124
-          );
-        }
-      }
+      await renderFrameToCanvas(currentTimeSec);
 
       frameIndex++;
       const nextDeadlineMs = recordingStartMs + frameIndex * frameIntervalMs;
