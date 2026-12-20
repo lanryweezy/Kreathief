@@ -399,7 +399,11 @@ export default defineConfig(({ mode }) => {
             ) {
               return 'chunk-studio-core';
             }
-            if (normalizedId.includes('/data/templates') || normalizedId.includes('/data/flagshipTemplates')) {
+            if (
+              normalizedId.includes('/data/templates') ||
+              normalizedId.includes('/data/flagshipTemplates') ||
+              normalizedId.includes('/data/churchTemplates')
+            ) {
               return 'chunk-templates-data';
             }
             if (normalizedId.includes('/constants/massiveAssetCatalog')) {
@@ -416,6 +420,9 @@ export default defineConfig(({ mode }) => {
             }
             if (normalizedId.includes('/constants/editorialVectorPeoplePacks')) {
               return 'chunk-vector-people';
+            }
+            if (normalizedId.includes('/constants/churchAtmospherePack')) {
+              return 'chunk-church-fx';
             }
             if (normalizedId.includes('/constants/stickers2dVectorPacks')) {
               return 'chunk-2d-stickers';

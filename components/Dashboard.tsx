@@ -1592,7 +1592,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                 </div>
                 {activeLibraryTab === 'templates' && (
                   <div className="flex flex-wrap items-center gap-2">
-                    {['All', 'Christmas', 'Social', 'Business', 'Video', 'Personal', 'African Market'].map((cat) => (
+                    {[
+                      'All',
+                      'Church & Gospel',
+                      'African Market',
+                      'Christmas',
+                      'Social',
+                      'Business',
+                      'Video',
+                      'Personal',
+                    ].map((cat) => (
                       <button
                         key={cat}
                         onClick={() => setTemplateCategory(cat)}

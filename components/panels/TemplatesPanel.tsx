@@ -42,6 +42,7 @@ const DESIGN_CATEGORIES = [
     color: 'from-purple-600 to-fuchsia-600',
   },
   { id: 'African Market', label: 'African Market', icon: Icons.Globe, color: 'from-amber-500 to-orange-600' },
+  { id: 'Church & Gospel', label: 'Church & Gospel', icon: Icons.Sparkles, color: 'from-amber-500 to-purple-700' },
   { id: 'Christmas', label: 'Christmas & Holiday', icon: Icons.Sparkles, color: 'from-red-600 to-emerald-700' },
   { id: 'Social', label: 'Social Media', icon: Icons.Image, color: 'from-pink-500 to-rose-600' },
   { id: 'Business', label: 'Business', icon: Icons.Briefcase, color: 'from-blue-600 to-indigo-700' },

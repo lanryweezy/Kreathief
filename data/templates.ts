@@ -4,6 +4,7 @@ import { FLAGSHIP_STUDIO_TEMPLATES } from './flagshipTemplates';
 import { CURATED_PROMPT_TEMPLATES } from './curatedPromptTemplates';
 import { CURATED_PROMPT_TEMPLATES_BATCH_2 } from './curatedPromptTemplatesBatch2';
 import { CHRISTMAS_TEMPLATES } from './christmasTemplates';
+import { CHURCH_TEMPLATES } from './churchTemplates';
 
 export interface TemplateState {
   artboards?: (Artboard | any)[];
@@ -27,7 +28,15 @@ export interface TemplateState {
 export interface StarterTemplate {
   id: string;
   name: string;
-  category: 'Studio Masterpieces' | 'Social' | 'Video' | 'Business' | 'Personal' | 'African Market' | 'Christmas';
+  category:
+    | 'Studio Masterpieces'
+    | 'Social'
+    | 'Video'
+    | 'Business'
+    | 'Personal'
+    | 'African Market'
+    | 'Church & Gospel'
+    | 'Christmas';
   description: string;
   size: CanvasSize;
   state: TemplateState;
@@ -42,6 +51,7 @@ export interface StarterTemplate {
  */
 export const STARTER_TEMPLATES: StarterTemplate[] = [
   ...MASTERPIECE_TEMPLATES,
+  ...CHURCH_TEMPLATES,
   ...CHRISTMAS_TEMPLATES,
   ...FLAGSHIP_STUDIO_TEMPLATES,
   ...CURATED_PROMPT_TEMPLATES,
