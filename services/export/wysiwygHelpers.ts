@@ -1,100 +1,9 @@
 import type { DesignNode } from '../../types/design';
-import { clampCropRect } from '../../utils/imageEdgeResize';
+import { computeImageDrawRect, type ImageDrawRect } from '../../utils/imageEdgeResize';
 import { getShapeDefinition, parseShapePolygonPoints } from '../../utils/layers/shapeRegistry';
 import { buildFilterString } from '../../utils/layers/styleUtils';
 
-export interface ImageDrawRect {
-  sx: number;
-  sy: number;
-  sw: number;
-  sh: number;
-  dx: number;
-  dy: number;
-  dw: number;
-  dh: number;
-}
-
-/**
- * Shared exact crop & object-fit math used by both image layers and shape imageFill
- * so exported bitmaps never stretch, distort, or mis-crop relative to the live canvas.
- */
-export function computeImageDrawRect(
-  naturalW: number,
-  naturalH: number,
-  boxX: number,
-  boxY: number,
-  boxW: number,
-  boxH: number,
-  fit: 'cover' | 'contain' | 'fill' = 'cover',
-  crop?: { x: number; y: number; width: number; height: number } | null,
-  offsetX = 0,
-  offsetY = 0,
-  zoomScale = 1
-): ImageDrawRect {
-  const safeNatW = Math.max(1, naturalW);
-  const safeNatH = Math.max(1, naturalH);
-  const safeBoxW = Math.max(1, boxW);
-  const safeBoxH = Math.max(1, boxH);
-
-  if (crop && crop.width > 0 && crop.height > 0) {
-    const safeCrop = clampCropRect(crop, safeNatW, safeNatH);
-    return {
-      sx: safeCrop.x,
-      sy: safeCrop.y,
-      sw: safeCrop.width,
-      sh: safeCrop.height,
-      dx: boxX,
-      dy: boxY,
-      dw: safeBoxW,
-      dh: safeBoxH,
-    };
-  }
-
-  let sx = 0;
-  let sy = 0;
-  let sw = safeNatW;
-  let sh = safeNatH;
-  let dx = boxX;
-  let dy = boxY;
-  let dw = safeBoxW;
-  let dh = safeBoxH;
-
-  const imgRatio = safeNatW / safeNatH;
-  const boxRatio = safeBoxW / safeBoxH;
-
-  if (fit === 'cover') {
-    if (imgRatio > boxRatio) {
-      sw = safeNatH * boxRatio;
-      sx = (safeNatW - sw) / 2;
-    } else {
-      sh = safeNatW / boxRatio;
-      sy = (safeNatH - sh) / 2;
-    }
-    const safeZoom = Math.max(0.1, zoomScale || 1);
-    if (safeZoom !== 1) {
-      const zoomedW = sw / safeZoom;
-      const zoomedH = sh / safeZoom;
-      sx += (sw - zoomedW) / 2;
-      sy += (sh - zoomedH) / 2;
-      sw = zoomedW;
-      sh = zoomedH;
-    }
-    if (offsetX || offsetY) {
-      sx = Math.max(0, Math.min(safeNatW - sw, sx - (offsetX / safeBoxW) * sw));
-      sy = Math.max(0, Math.min(safeNatH - sh, sy - (offsetY / safeBoxH) * sh));
-    }
-  } else if (fit === 'contain') {
-    if (imgRatio > boxRatio) {
-      dh = safeBoxW / imgRatio;
-      dy = boxY + (safeBoxH - dh) / 2;
-    } else {
-      dw = safeBoxH * imgRatio;
-      dx = boxX + (safeBoxW - dw) / 2;
-    }
-  }
-
-  return { sx, sy, sw, sh, dx, dy, dw, dh };
-}
+export { computeImageDrawRect, type ImageDrawRect };
 
 /**
  * Deterministic z-index sort that preserves array stacking order whenever
@@ -184,6 +93,21 @@ export async function loadCorsSafeImage(url: string): Promise<HTMLImageElement |
       const parsed = new URL(url);
       if (parsed.origin !== window.location.origin) {
         const proxied = `${window.location.origin}/api/image-proxy?url=${encodeURIComponent(url)}`;
+        if (typeof fetch === 'function' && typeof URL.createObjectURL === 'function') {
+          const proxyRes = await fetch(proxied, { mode: 'cors' });
+          if (proxyRes.ok) {
+            const proxyBlob = await proxyRes.blob();
+            const objUrl = URL.createObjectURL(proxyBlob);
+            try {
+              const decoded = await decodeFromSrc(objUrl, false);
+              if (decoded && decoded.naturalWidth > 0) {
+                return decoded;
+              }
+            } finally {
+              URL.revokeObjectURL(objUrl);
+            }
+          }
+        }
         const proxyImg = await decodeFromSrc(proxied, true);
         if (proxyImg && proxyImg.naturalWidth > 0) {
           return proxyImg;
@@ -195,6 +119,47 @@ export async function loadCorsSafeImage(url: string): Promise<HTMLImageElement |
   }
 
   return null;
+}
+
+/**
+ * Fetches a remote or data image URL CORS-safely (with automatic /api/image-proxy fallback)
+ * and decodes directly into a GPU-backed ImageBitmap when supported by the browser.
+ */
+export async function loadCorsSafeImageBitmap(url: string): Promise<ImageBitmap | null> {
+  if (!url || typeof createImageBitmap !== 'function' || typeof fetch !== 'function') {
+    return null;
+  }
+
+  const fetchBlob = async (target: string): Promise<Blob | null> => {
+    try {
+      const res = await fetch(target, { mode: 'cors', credentials: 'omit' });
+      return res.ok ? await res.blob() : null;
+    } catch {
+      return null;
+    }
+  };
+
+  let blob = await fetchBlob(url);
+  if (!blob && /^https?:\/\//i.test(url) && typeof window !== 'undefined' && window.location?.origin) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.origin !== window.location.origin) {
+        blob = await fetchBlob(`${window.location.origin}/api/image-proxy?url=${encodeURIComponent(url)}`);
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  if (!blob) {
+    return null;
+  }
+
+  try {
+    return await createImageBitmap(blob);
+  } catch {
+    return null;
+  }
 }
 
 const GENERIC_FONT_FAMILIES = new Set([
@@ -297,6 +262,7 @@ export async function collectEmbeddedFontCss(fontFamilies: Iterable<string>): Pr
   }
 
   const matchedRules: Array<{ family: string; cssText: string; baseHref: string }> = [];
+  const matchedFamilies = new Set<string>();
 
   for (let i = 0; i < document.styleSheets.length; i++) {
     const sheet = document.styleSheets[i];
@@ -313,9 +279,42 @@ export async function collectEmbeddedFontCss(fontFamilies: Iterable<string>): Pr
         const fam = rule.style.getPropertyValue('font-family').replace(/['"]/g, '').trim().toLowerCase();
         if (wanted.has(fam)) {
           matchedRules.push({ family: fam, cssText: rule.cssText, baseHref });
+          matchedFamilies.add(fam);
         }
       }
     }
+  }
+
+  // For Google Fonts whose <link> stylesheet was cross-origin blocked from cssRules,
+  // fetch the Google Fonts CSS directly (CORS-allowed) so WOFF2 font faces still get base64-embedded.
+  const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+  if (!isJsdom && typeof fetch === 'function') {
+    const missingGoogleFamilies = Array.from(fontFamilies).filter((raw) => {
+      const clean = raw.replace(/['"]/g, '').trim();
+      const lower = clean.toLowerCase();
+      return (
+        clean && !GENERIC_FONT_FAMILIES.has(lower) && !clean.startsWith('Kreathief') && !matchedFamilies.has(lower)
+      );
+    });
+
+    await Promise.all(
+      missingGoogleFamilies.map(async (family) => {
+        const cssUrl = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}:wght@400;600;700;800&display=swap`;
+        try {
+          const res = await fetch(cssUrl, { mode: 'cors' });
+          if (!res.ok) {
+            return;
+          }
+          const cssText = await res.text();
+          const blocks = cssText.match(/@font-face\s*\{[^}]+\}/g) || [];
+          for (const block of blocks) {
+            matchedRules.push({ family: family.toLowerCase(), cssText: block, baseHref: cssUrl });
+          }
+        } catch {
+          // Ignore offline Google Fonts fetch failure
+        }
+      })
+    );
   }
 
   if (matchedRules.length === 0) {

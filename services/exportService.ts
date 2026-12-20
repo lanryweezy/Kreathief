@@ -3,10 +3,6 @@ import { removeSelfIntersections } from '../utils/geometry/intersections';
 // Mirrors canvas engine rendering logic exactly — same gradient computation,
 // same path construction, same effect parameters. Both surfaces derive from
 // the same formulas so visual output is identical.
-import React from 'react';
-import { createRoot } from 'react-dom/client';
-import { flushSync } from 'react-dom';
-import { StaticLayerRenderer } from '../components/StaticLayerRenderer';
 import { log } from '../utils/log';
 import { DesignNode, GradientFill, Effect, VectorPoint } from '../types/design';
 import { canvas as canvasTokens, content, surface } from '../lib/tokens';
@@ -2214,7 +2210,7 @@ export async function exportToCanvas(
               y,
               node.width,
               node.height,
-              (node.imageFit as 'cover' | 'contain' | 'fill') || 'cover',
+              (node.imageFit as 'cover' | 'contain' | 'fill') || 'fill',
               node.crop || null
             );
             ctx.drawImage(drawSource, rect.sx, rect.sy, rect.sw, rect.sh, rect.dx, rect.dy, rect.dw, rect.dh);
@@ -2726,386 +2722,6 @@ export async function exportDesignToImage(
     }
   }
 
-  // 3. Final Emergency Fallback: DOM capture (supports gradient backgrounds & texture overlays)
-  if (typeof window !== 'undefined' && typeof document !== 'undefined' && document.body) {
-    try {
-      const targetSelector = options.artboardId
-        ? `[data-artboard-content="${options.artboardId}"]`
-        : '[data-artboard-content]';
-      let sourceArtboardEl = document.querySelector(targetSelector) as HTMLElement | null;
-
-      if (!sourceArtboardEl) {
-        const outer = document.querySelector(
-          options.artboardId ? `[data-artboard-id="${options.artboardId}"]` : '.design-artboard'
-        );
-        if (outer) {
-          sourceArtboardEl = (outer.querySelector('[data-artboard-content]') ||
-            outer.querySelector(':scope > div:last-child') ||
-            outer) as HTMLElement;
-        }
-      }
-
-      if (sourceArtboardEl && !hasOverrideLayers(nodes, sourceArtboardEl)) {
-        const baseWidth = parseFloat(sourceArtboardEl.style.width) || sourceArtboardEl.offsetWidth || options.width;
-        const baseHeight = parseFloat(sourceArtboardEl.style.height) || sourceArtboardEl.offsetHeight || options.height;
-        const scaleX = options.width / Math.max(1, baseWidth);
-        const scaleY = options.height / Math.max(1, baseHeight);
-        const captureScale = Math.max(scaleX, scaleY, 1);
-
-        const clone = sourceArtboardEl.cloneNode(true) as HTMLElement;
-        clone.classList.remove('ring-2', 'ring-1', 'ring-brand-600/50', 'ring-white/10');
-        const unwanted = clone.querySelectorAll(
-          '[data-export-ignore="true"], #multi-selection-box, .selection-handle, .selection-box, .crop-overlay, [data-testid="selection-box"], [data-testid^="hover-outline-"], [data-testid^="group-context-outline-"], [data-testid="social-safe-zones-overlay"]'
-        );
-        unwanted.forEach((el) => el.remove());
-
-        if (options.background === false) {
-          clone.style.background = 'transparent';
-        } else if (options.backgroundColor) {
-          clone.style.background = options.backgroundColor;
-        }
-
-        // Canvas-level filters are applied cleanly on the final 2D canvas so html2canvas does not drop them
-        clone.style.filter = 'none';
-        clone.style.width = `${baseWidth}px`;
-        clone.style.height = `${baseHeight}px`;
-        clone.style.transform = 'none';
-        clone.style.position = 'relative';
-        clone.style.left = '0';
-        clone.style.top = '0';
-        clone.style.boxShadow = 'none';
-        clone.scrollTop = 0;
-        clone.scrollLeft = 0;
-
-        // Fix html2canvas incompatibilities so export matches the live canvas:
-        // 1) Ensure image elements are never clipped by Tailwind max-width: 100%
-        // 2) Only replace object-cover/object-contain <img> without inline crop transforms
-        clone.querySelectorAll('img').forEach((img) => {
-          img.style.maxWidth = 'none';
-          img.style.maxHeight = 'none';
-          const hasInlineCropTransform = Boolean(img.style.transform && img.style.transform.includes('translate'));
-          if (hasInlineCropTransform) {
-            return;
-          }
-          const fit =
-            img.style.objectFit ||
-            (img.className.includes('object-cover')
-              ? 'cover'
-              : img.className.includes('object-contain')
-                ? 'contain'
-                : '');
-          if ((fit === 'cover' || fit === 'contain') && img.src) {
-            const replacement = document.createElement('div');
-            replacement.className = img.className;
-            replacement.style.cssText = img.style.cssText;
-            replacement.style.width = img.style.width || '100%';
-            replacement.style.height = img.style.height || '100%';
-            replacement.style.backgroundImage = `url("${img.src}")`;
-            replacement.style.backgroundSize = fit;
-            replacement.style.backgroundPosition = img.style.objectPosition || 'center';
-            replacement.style.backgroundRepeat = 'no-repeat';
-            img.replaceWith(replacement);
-          }
-        });
-
-        // 2) Prevent background-clip: text from rendering as an opaque rectangle in html2canvas
-        clone.querySelectorAll<HTMLElement>('*').forEach((el) => {
-          const s = el.style;
-          if (
-            s.webkitBackgroundClip === 'text' ||
-            s.backgroundClip === 'text' ||
-            s.webkitTextFillColor === 'transparent'
-          ) {
-            const bg = s.backgroundImage || '';
-            const colorMatch = bg.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)/);
-            s.backgroundImage = 'none';
-            s.webkitBackgroundClip = 'border-box';
-            s.backgroundClip = 'border-box';
-            s.webkitTextFillColor = colorMatch ? colorMatch[0] : '#ffffff';
-            s.color = colorMatch ? colorMatch[0] : '#ffffff';
-          }
-        });
-
-        // Mount at origin (0, 0) behind the app shell rather than -99999px so html2canvas
-        // never suffers viewport/scroll clipping on tall or wide artboards.
-        const wrapper = document.createElement('div');
-        wrapper.style.position = 'fixed';
-        wrapper.style.left = '0';
-        wrapper.style.top = '0';
-        wrapper.style.width = `${baseWidth}px`;
-        wrapper.style.height = `${baseHeight}px`;
-        wrapper.style.overflow = 'hidden';
-        wrapper.style.pointerEvents = 'none';
-        wrapper.style.zIndex = '-99999';
-        wrapper.appendChild(clone);
-        document.body.appendChild(wrapper);
-
-        try {
-          if (document.fonts?.ready) {
-            await document.fonts.ready;
-          }
-
-          // Ensure every cloned image has finished decoding before rasterizing
-          const clonedImgs = Array.from(clone.querySelectorAll('img'));
-          await Promise.all(
-            clonedImgs.map(async (img) => {
-              if (!img.complete) {
-                await new Promise<void>((resolve) => {
-                  img.onload = () => resolve();
-                  img.onerror = () => resolve();
-                });
-              }
-              if (typeof img.decode === 'function') {
-                await img.decode().catch(() => {});
-              }
-              // Bake any un-baked CSS filter (e.g. blur/brightness/contrast) directly onto an offscreen canvas
-              // because html2canvas silently ignores CSS filter on <img>.
-              const rawFilter = img.style.filter;
-              if (rawFilter && rawFilter !== 'none' && img.naturalWidth > 0 && img.naturalHeight > 0) {
-                try {
-                  const tempC = document.createElement('canvas');
-                  tempC.width = img.naturalWidth;
-                  tempC.height = img.naturalHeight;
-                  const tCtx = tempC.getContext('2d');
-                  if (tCtx) {
-                    tCtx.filter = rawFilter;
-                    tCtx.drawImage(img, 0, 0);
-                    img.src = tempC.toDataURL('image/png');
-                    img.style.filter = 'none';
-                  }
-                } catch {
-                  // Ignore CORS-tainted canvas fallback
-                }
-              }
-            })
-          );
-
-          const { default: html2canvas } = await import('html2canvas');
-          const resolvedBgColor =
-            options.background === false
-              ? mimeType === 'image/jpeg'
-                ? '#ffffff'
-                : null
-              : options.backgroundColor || '#ffffff';
-          const capturedCanvas = await html2canvas(clone, {
-            x: 0,
-            y: 0,
-            width: baseWidth,
-            height: baseHeight,
-            scale: captureScale,
-            scrollX: 0,
-            scrollY: 0,
-            windowWidth: Math.max(window.innerWidth || 0, Math.ceil(baseWidth)),
-            windowHeight: Math.max(window.innerHeight || 0, Math.ceil(baseHeight)),
-            useCORS: true,
-            allowTaint: false,
-            backgroundColor: resolvedBgColor,
-            logging: false,
-          });
-
-          const targetW = Math.max(1, Math.round(options.width));
-          const targetH = Math.max(1, Math.round(options.height));
-          const needsCanvasFilters = options.filters && !isDefaultImageFilters(options.filters);
-          const needsResize = capturedCanvas.width !== targetW || capturedCanvas.height !== targetH;
-
-          let finalCanvas = capturedCanvas;
-          if (needsResize || needsCanvasFilters) {
-            finalCanvas = document.createElement('canvas');
-            finalCanvas.width = targetW;
-            finalCanvas.height = targetH;
-            const finalCtx = finalCanvas.getContext('2d');
-            if (finalCtx) {
-              if (resolvedBgColor) {
-                finalCtx.fillStyle = resolvedBgColor;
-                finalCtx.fillRect(0, 0, targetW, targetH);
-              }
-              if (needsCanvasFilters) {
-                applyImageFiltersToCanvas(capturedCanvas, finalCtx, targetW, targetH, options.filters, {
-                  blurScale: Math.max(1, targetW / Math.max(1, baseWidth)),
-                });
-              } else {
-                finalCtx.drawImage(capturedCanvas, 0, 0, targetW, targetH);
-              }
-            }
-          }
-
-          const blob = await new Promise<Blob | null>((resolve) => {
-            finalCanvas.toBlob((b) => resolve(b), mimeType, quality);
-          });
-          if (blob && blob.size > 0) {
-            return blob;
-          }
-        } finally {
-          wrapper.remove();
-        }
-      }
-
-      // Approach B: Offscreen rendering with React + StaticLayerRenderer
-      // Handles custom layer selections, single layer exports, or hidden artboards
-      if (Array.isArray(nodes) && nodes.length > 0 && typeof createRoot === 'function') {
-        const baseWidth = options.baseWidth || options.width;
-        const baseHeight = options.baseHeight || options.height;
-        const scaleX = options.width / Math.max(1, baseWidth);
-        const scaleY = options.height / Math.max(1, baseHeight);
-        const captureScale = Math.max(scaleX, scaleY, 1);
-
-        const wrapper = document.createElement('div');
-        wrapper.style.position = 'fixed';
-        wrapper.style.left = '0';
-        wrapper.style.top = '0';
-        wrapper.style.width = `${baseWidth}px`;
-        wrapper.style.height = `${baseHeight}px`;
-        wrapper.style.overflow = 'hidden';
-        wrapper.style.pointerEvents = 'none';
-        wrapper.style.zIndex = '-99999';
-        document.body.appendChild(wrapper);
-
-        const root = createRoot(wrapper);
-        try {
-          flushSync(() => {
-            root.render(
-              React.createElement(
-                'div',
-                {
-                  style: {
-                    width: `${baseWidth}px`,
-                    height: `${baseHeight}px`,
-                    background: options.background === false ? 'transparent' : options.backgroundColor || '#ffffff',
-                    position: 'relative',
-                    overflow: 'hidden',
-                  },
-                },
-                React.createElement(StaticLayerRenderer, {
-                  layers: nodes as any,
-                  scale: 1,
-                  width: baseWidth,
-                  height: baseHeight,
-                }),
-                options.textureOverlay?.svgDataUri
-                  ? React.createElement('div', {
-                      style: {
-                        position: 'absolute',
-                        inset: 0,
-                        pointerEvents: 'none',
-                        backgroundImage: `url("${options.textureOverlay.svgDataUri}")`,
-                        backgroundRepeat: 'repeat',
-                        backgroundSize: options.textureOverlay.scale
-                          ? `${Math.round(300 * options.textureOverlay.scale)}px`
-                          : 'auto',
-                        opacity: options.textureOverlay.opacity ?? 0.35,
-                        mixBlendMode: (options.textureOverlay.blendMode || 'normal') as any,
-                        filter: options.textureOverlay.invert ? 'invert(1)' : undefined,
-                      },
-                    })
-                  : null
-              )
-            );
-          });
-
-          if (document.fonts?.ready) {
-            await document.fonts.ready;
-          }
-
-          const imgElements = Array.from(wrapper.querySelectorAll('img'));
-          await Promise.all(
-            imgElements.map(async (img) => {
-              img.style.maxWidth = 'none';
-              img.style.maxHeight = 'none';
-              if (!img.complete) {
-                await new Promise<void>((resolve) => {
-                  img.onload = () => resolve();
-                  img.onerror = () => resolve();
-                });
-              }
-              if (typeof img.decode === 'function') {
-                await img.decode().catch(() => {});
-              }
-              const rawFilter = img.style.filter;
-              if (rawFilter && rawFilter !== 'none' && img.naturalWidth > 0 && img.naturalHeight > 0) {
-                try {
-                  const tempC = document.createElement('canvas');
-                  tempC.width = img.naturalWidth;
-                  tempC.height = img.naturalHeight;
-                  const tCtx = tempC.getContext('2d');
-                  if (tCtx) {
-                    tCtx.filter = rawFilter;
-                    tCtx.drawImage(img, 0, 0);
-                    img.src = tempC.toDataURL('image/png');
-                    img.style.filter = 'none';
-                  }
-                } catch {
-                  // Ignore CORS-tainted canvas fallback
-                }
-              }
-            })
-          );
-
-          const targetEl = (wrapper.firstElementChild as HTMLElement) || wrapper;
-          const { default: html2canvas } = await import('html2canvas');
-          const resolvedBgColor =
-            options.background === false
-              ? mimeType === 'image/jpeg'
-                ? '#ffffff'
-                : null
-              : options.backgroundColor || '#ffffff';
-          const capturedCanvas = await html2canvas(targetEl, {
-            x: 0,
-            y: 0,
-            width: baseWidth,
-            height: baseHeight,
-            scale: captureScale,
-            scrollX: 0,
-            scrollY: 0,
-            windowWidth: Math.max(window.innerWidth || 0, Math.ceil(baseWidth)),
-            windowHeight: Math.max(window.innerHeight || 0, Math.ceil(baseHeight)),
-            useCORS: true,
-            allowTaint: false,
-            backgroundColor: resolvedBgColor,
-            logging: false,
-          });
-
-          const targetW = Math.max(1, Math.round(options.width));
-          const targetH = Math.max(1, Math.round(options.height));
-          const needsCanvasFilters = options.filters && !isDefaultImageFilters(options.filters);
-          const needsResize = capturedCanvas.width !== targetW || capturedCanvas.height !== targetH;
-
-          let finalCanvas = capturedCanvas;
-          if (needsResize || needsCanvasFilters) {
-            finalCanvas = document.createElement('canvas');
-            finalCanvas.width = targetW;
-            finalCanvas.height = targetH;
-            const finalCtx = finalCanvas.getContext('2d');
-            if (finalCtx) {
-              if (resolvedBgColor) {
-                finalCtx.fillStyle = resolvedBgColor;
-                finalCtx.fillRect(0, 0, targetW, targetH);
-              }
-              if (needsCanvasFilters) {
-                applyImageFiltersToCanvas(capturedCanvas, finalCtx, targetW, targetH, options.filters, {
-                  blurScale: Math.max(1, targetW / Math.max(1, baseWidth)),
-                });
-              } else {
-                finalCtx.drawImage(capturedCanvas, 0, 0, targetW, targetH);
-              }
-            }
-          }
-
-          const blob = await new Promise<Blob | null>((resolve) => {
-            finalCanvas.toBlob((b) => resolve(b), mimeType, quality);
-          });
-          if (blob && blob.size > 0) {
-            return blob;
-          }
-        } finally {
-          root.unmount();
-          wrapper.remove();
-        }
-      }
-    } catch (domErr) {
-      log.warn('[exportService] DOM-based export failed, falling back to canvas export', domErr);
-    }
-  }
-
   // Fallback: manual 2D canvas export (used in Node/Vitest test environment or on error)
   const adaptedNodes = (nodes || []).map(layerToDesignNode);
   if (!Array.isArray(adaptedNodes) || adaptedNodes.length === 0) {
@@ -3127,17 +2743,6 @@ export async function exportDesignToImage(
   return result || new Blob();
 }
 
-function hasOverrideLayers(nodes: any[], artboardEl: HTMLElement): boolean {
-  if (!Array.isArray(nodes) || nodes.length === 0) {
-    return false;
-  }
-  // If count of nodes is different from child layers in the artboard element, it's an override selection
-  const layerElements = artboardEl.querySelectorAll(
-    '[data-layer-id], .image-layer-item, .text-layer, .shape-layer, .adjustment-layer-item'
-  );
-  return layerElements.length > 0 && nodes.length !== layerElements.length;
-}
-
 export async function exportDesignToBlob(
   nodes: (DesignNode | any)[],
   options: { width: number; height: number; format?: string; quality?: number } = { width: 1080, height: 1080 }
@@ -3149,21 +2754,46 @@ async function inlineUrlAsDataUri(url: string): Promise<string> {
   if (!url || url.startsWith('data:') || typeof fetch !== 'function') {
     return url;
   }
-  try {
-    const res = await fetch(url);
-    if (!res.ok) {
-      return url;
+  const fetchToDataUri = async (target: string): Promise<string | null> => {
+    try {
+      const res = await fetch(target, { mode: 'cors' });
+      if (!res.ok) {
+        return null;
+      }
+      const blob = await res.blob();
+      return await new Promise<string | null>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(blob);
+      });
+    } catch {
+      return null;
     }
-    const blob = await res.blob();
-    return await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : url);
-      reader.onerror = () => resolve(url);
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    return url;
+  };
+
+  const direct = await fetchToDataUri(url);
+  if (direct) {
+    return direct;
   }
+
+  if (/^https?:\/\//i.test(url) && typeof window !== 'undefined' && window.location?.origin) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.origin !== window.location.origin) {
+        const proxied = await fetchToDataUri(
+          `${window.location.origin}/api/image-proxy?url=${encodeURIComponent(url)}`
+        );
+        if (proxied) {
+          return proxied;
+        }
+      }
+    } catch {
+      // Ignore proxy fallback errors
+    }
+  }
+
+  return url;
 }
 
 export async function exportToSVG(

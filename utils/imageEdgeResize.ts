@@ -7,6 +7,99 @@ export interface ImageCropRect {
   height: number;
 }
 
+export interface ImageDrawRect {
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  dx: number;
+  dy: number;
+  dw: number;
+  dh: number;
+}
+
+/**
+ * Single source of truth for crop & object-fit image draw geometry shared between
+ * live LayerItems.tsx (`computeImageRenderGeometry`) and exportService.ts (`exportToCanvas`).
+ */
+export function computeImageDrawRect(
+  naturalW: number,
+  naturalH: number,
+  boxX: number,
+  boxY: number,
+  boxW: number,
+  boxH: number,
+  fit: 'cover' | 'contain' | 'fill' = 'fill',
+  crop?: ImageCropRect | null,
+  offsetX = 0,
+  offsetY = 0,
+  zoomScale = 1
+): ImageDrawRect {
+  const safeNatW = Math.max(1, Number.isFinite(naturalW) ? naturalW : 1);
+  const safeNatH = Math.max(1, Number.isFinite(naturalH) ? naturalH : 1);
+  const safeBoxW = Math.max(1, Number.isFinite(boxW) ? boxW : 1);
+  const safeBoxH = Math.max(1, Number.isFinite(boxH) ? boxH : 1);
+
+  if (crop && crop.width > 0 && crop.height > 0) {
+    const safeCrop = clampCropRect(crop, safeNatW, safeNatH);
+    return {
+      sx: safeCrop.x,
+      sy: safeCrop.y,
+      sw: safeCrop.width,
+      sh: safeCrop.height,
+      dx: boxX,
+      dy: boxY,
+      dw: safeBoxW,
+      dh: safeBoxH,
+    };
+  }
+
+  let sx = 0;
+  let sy = 0;
+  let sw = safeNatW;
+  let sh = safeNatH;
+  let dx = boxX;
+  let dy = boxY;
+  let dw = safeBoxW;
+  let dh = safeBoxH;
+
+  const imgRatio = safeNatW / safeNatH;
+  const boxRatio = safeBoxW / safeBoxH;
+
+  if (fit === 'cover') {
+    if (imgRatio > boxRatio) {
+      sw = safeNatH * boxRatio;
+      sx = (safeNatW - sw) / 2;
+    } else {
+      sh = safeNatW / boxRatio;
+      sy = (safeNatH - sh) / 2;
+    }
+    const safeZoom = Math.max(0.1, zoomScale || 1);
+    if (safeZoom !== 1) {
+      const zoomedW = sw / safeZoom;
+      const zoomedH = sh / safeZoom;
+      sx += (sw - zoomedW) / 2;
+      sy += (sh - zoomedH) / 2;
+      sw = zoomedW;
+      sh = zoomedH;
+    }
+    if (offsetX || offsetY) {
+      sx = Math.max(0, Math.min(safeNatW - sw, sx - (offsetX / safeBoxW) * sw));
+      sy = Math.max(0, Math.min(safeNatH - sh, sy - (offsetY / safeBoxH) * sh));
+    }
+  } else if (fit === 'contain') {
+    if (imgRatio > boxRatio) {
+      dh = safeBoxW / imgRatio;
+      dy = boxY + (safeBoxH - dh) / 2;
+    } else {
+      dw = safeBoxH * imgRatio;
+      dx = boxX + (safeBoxW - dw) / 2;
+    }
+  }
+
+  return { sx, sy, sw, sh, dx, dy, dw, dh };
+}
+
 /**
  * Clamps any crop rectangle strictly inside [0, naturalWidth] x [0, naturalHeight]
  * so an image layer never opens empty gaps or throws out-of-bounds drawImage errors.
@@ -181,6 +274,7 @@ export function computeImageRenderGeometry(layer: {
   naturalWidth?: number;
   naturalHeight?: number;
   crop?: ImageCropRect | null;
+  imageFit?: 'cover' | 'contain' | 'fill';
 }): {
   renderWidth: number;
   renderHeight: number;
@@ -195,30 +289,19 @@ export function computeImageRenderGeometry(layer: {
   const natW = Math.max(1, layer.naturalWidth || frameW);
   const natH = Math.max(1, layer.naturalHeight || frameH);
 
-  if (!layer.crop) {
-    // No explicit crop: fill exact layer box cleanly
-    return {
-      renderWidth: frameW,
-      renderHeight: frameH,
-      offsetX: 0,
-      offsetY: 0,
-      scaleX: frameW / natW,
-      scaleY: frameH / natH,
-      crop: { x: 0, y: 0, width: natW, height: natH },
-    };
-  }
+  // Derive directly from shared computeImageDrawRect so live DOM & 2D Canvas export never drift
+  const rect = computeImageDrawRect(natW, natH, 0, 0, frameW, frameH, layer.imageFit || 'fill', layer.crop || null);
 
-  const crop = clampCropRect(layer.crop, natW, natH);
-  const sx = frameW / Math.max(1e-6, crop.width);
-  const sy = frameH / Math.max(1e-6, crop.height);
+  const sx = rect.dw / Math.max(1e-6, rect.sw);
+  const sy = rect.dh / Math.max(1e-6, rect.sh);
 
   return {
     renderWidth: natW * sx,
     renderHeight: natH * sy,
-    offsetX: crop.x === 0 ? 0 : -crop.x * sx,
-    offsetY: crop.y === 0 ? 0 : -crop.y * sy,
+    offsetX: rect.sx === 0 ? rect.dx : rect.dx - rect.sx * sx,
+    offsetY: rect.sy === 0 ? rect.dy : rect.dy - rect.sy * sy,
     scaleX: sx,
     scaleY: sy,
-    crop,
+    crop: { x: rect.sx, y: rect.sy, width: rect.sw, height: rect.sh },
   };
 }

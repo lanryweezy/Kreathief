@@ -7,6 +7,7 @@ import feedbackHandler from './_routes/feedback';
 import freepikHandler from './_routes/freepik';
 import healthHandler from './_routes/health';
 import iconscoutHandler from './_routes/iconscout';
+import imageProxyHandler from './_routes/image-proxy';
 import logoSearchHandler from './_routes/logo-search';
 import lucideIconsHandler from './_routes/lucideIcons';
 import materialIconsHandler from './_routes/materialIcons';
@@ -34,6 +35,7 @@ const ROUTE_HANDLERS: Record<string, (req: Request) => Promise<Response>> = {
   freepik: freepikHandler,
   health: healthHandler,
   iconscout: iconscoutHandler,
+  'image-proxy': imageProxyHandler,
   'logo-search': logoSearchHandler,
   lucideIcons: lucideIconsHandler,
   materialIcons: materialIconsHandler,

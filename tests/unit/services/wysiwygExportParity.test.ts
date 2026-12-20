@@ -4,6 +4,7 @@ import {
   preloadDesignFonts,
   stableSortNodesByZIndex,
 } from '../../../services/export/wysiwygHelpers';
+import { computeImageRenderGeometry } from '../../../utils/imageEdgeResize';
 import { exportToCanvas, exportToSVG, hasHtml2CanvasUnsupportedFx } from '../../../services/exportService';
 
 afterEach(() => {
@@ -236,5 +237,38 @@ describe('WYSIWYG Export Parity (Core Overhaul)', () => {
     expect(svg).toContain('<linearGradient id="grad-artboard-bg"');
     expect(svg).toContain('artboard-texture-overlay');
     expect(svg).toContain('family=Montserrat');
+  });
+
+  it('keeps live LayerItems computeImageRenderGeometry 1:1 with exportService computeImageDrawRect', () => {
+    const layer = {
+      width: 300,
+      height: 200,
+      naturalWidth: 1200,
+      naturalHeight: 800,
+      crop: { x: 150, y: 100, width: 600, height: 400 },
+    };
+
+    const liveGeom = computeImageRenderGeometry(layer);
+    const exportRect = computeImageDrawRect(
+      layer.naturalWidth,
+      layer.naturalHeight,
+      0,
+      0,
+      layer.width,
+      layer.height,
+      'fill',
+      layer.crop
+    );
+
+    expect(liveGeom.crop).toEqual({
+      x: exportRect.sx,
+      y: exportRect.sy,
+      width: exportRect.sw,
+      height: exportRect.sh,
+    });
+    expect(liveGeom.scaleX).toBeCloseTo(exportRect.dw / exportRect.sw, 5);
+    expect(liveGeom.scaleY).toBeCloseTo(exportRect.dh / exportRect.sh, 5);
+    expect(liveGeom.offsetX).toBeCloseTo(-exportRect.sx * liveGeom.scaleX, 5);
+    expect(liveGeom.offsetY).toBeCloseTo(-exportRect.sy * liveGeom.scaleY, 5);
   });
 });
