@@ -24,7 +24,7 @@ test.describe('Canvas-to-Export WYSIWYG Parity', () => {
       }
 
       state.updateArtboard?.(abId, {
-        backgroundColor: '#121226',
+        backgroundColor: 'linear-gradient(135deg, #0f172a 0%, #3b0764 100%)',
         textureOverlay: {
           id: 'paperGrain',
           name: 'Vintage Paper Grain',
@@ -49,6 +49,7 @@ test.describe('Canvas-to-Export WYSIWYG Parity', () => {
         color: '#7c3aed',
         cornerRadius: 24,
         rotation: 12,
+        blendMode: 'screen',
       });
 
       state.addTextLayer?.({
@@ -59,8 +60,15 @@ test.describe('Canvas-to-Export WYSIWYG Parity', () => {
         width: 400,
         fontSize: 64,
         fontWeight: '800',
+        fontFamily: 'Montserrat',
         color: '#f8fafc',
         letterSpacing: 2,
+        gradient: {
+          enabled: true,
+          startColor: '#facc15',
+          endColor: '#ec4899',
+          angle: 90,
+        },
       });
     });
 
@@ -72,9 +80,13 @@ test.describe('Canvas-to-Export WYSIWYG Parity', () => {
     const canvasScreenshot = await artboard.screenshot();
     expect(canvasScreenshot.byteLength).toBeGreaterThan(1000);
 
-    // Open Export Modal and download PNG
+    // Open Export Modal and verify true-buffer WYSIWYG preview renders from the real export engine
     const exportBtn = page.getByRole('button', { name: /export/i }).first();
     await exportBtn.click();
+
+    const bufferPreview = page.getByTestId('export-true-buffer-preview');
+    await expect(bufferPreview).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('export-preview-badge')).toContainText(/WYSIWYG Buffer/i);
 
     const downloadPromise = page.waitForEvent('download', { timeout: 20000 });
     const confirmExportBtn = page.getByRole('button', { name: /export png|download/i }).last();

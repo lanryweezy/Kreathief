@@ -32,6 +32,16 @@ import {
 } from '../utils/surfaceTint';
 import { clampCropRect } from '../utils/imageEdgeResize';
 import { applyImageFiltersToCanvas, isDefaultImageFilters } from '../utils/blurEngine';
+import {
+  applyAdjustmentLayerToCanvas,
+  collectEmbeddedFontCss,
+  computeImageDrawRect,
+  loadCorsSafeImage,
+  preloadDesignFonts,
+  renderBackdropBlurBehindNode,
+  stableSortNodesByZIndex,
+  traceNodeClipPath,
+} from './export/wysiwygHelpers';
 
 export type { ExportOptions };
 const resolveNodeType = resolveExportNodeType;
@@ -1304,7 +1314,7 @@ export function exportToSvg(
   width?: number,
   height?: number,
   backgroundColor?: string,
-  options: { outlineText?: boolean } = {}
+  options: { outlineText?: boolean; extraStyleCss?: string; textureOverlay?: any } = {}
 ): string {
   const nodes = (nodesInput || []).map(layerToDesignNode);
   if (nodes.length === 0 && width === undefined && height === undefined && !background) {
@@ -1407,9 +1417,29 @@ export function exportToSvg(
         );
       }
     });
+    if (options.extraStyleCss) {
+      styleLines.push(options.extraStyleCss);
+    }
     if (styleLines.length > 0) {
       defs.unshift(`<style>\n      ${styleLines.join('\n      ')}\n    </style>`);
     }
+  } else if (options.extraStyleCss) {
+    defs.unshift(`<style>\n      ${options.extraStyleCss}\n    </style>`);
+  }
+
+  let textureOverlayMarkup = '';
+  if (options.textureOverlay?.svgDataUri) {
+    const texOp = options.textureOverlay.opacity ?? 0.35;
+    const texBlend =
+      options.textureOverlay.blendMode && options.textureOverlay.blendMode !== 'normal'
+        ? ` style="mix-blend-mode:${options.textureOverlay.blendMode}"`
+        : '';
+    const texScale = options.textureOverlay.scale || 1;
+    const patSize = Math.max(32, Math.round(300 * texScale));
+    defs.push(
+      `<pattern id="artboard-texture-overlay" width="${patSize}" height="${patSize}" patternUnits="userSpaceOnUse"><image href="${escapeXml(options.textureOverlay.svgDataUri)}" width="${patSize}" height="${patSize}" preserveAspectRatio="xMidYMid slice" /></pattern>`
+    );
+    textureOverlayMarkup = `\n  <rect x="0" y="0" width="${w}" height="${h}" fill="url(#artboard-texture-overlay)" opacity="${texOp}"${texBlend} />`;
   }
 
   const bgStr = typeof background === 'string' ? background : backgroundColor || (background ? '#ffffff' : '');
@@ -1434,8 +1464,7 @@ export function exportToSvg(
   }
 
   const topLevelNodes = visibleNodes.filter((n) => !hierarchy.groupedChildIds.has(n.id));
-  const inner = topLevelNodes
-    .sort((a, b) => (a as any).zIndex - (b as any).zIndex)
+  const inner = stableSortNodesByZIndex(topLevelNodes)
     .map((n) => renderNodeToSvg(n, nodesMap, minX, minY, { ...options, hierarchy }))
     .filter(Boolean)
     .map((svg) => `  ${svg}`)
@@ -1445,7 +1474,7 @@ export function exportToSvg(
 
   const rawSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
   ${defsBlock}${bg}
-  ${inner}
+  ${inner}${textureOverlayMarkup}
 </svg>`;
   return cleanSvgMarkup(rawSvg);
 }
@@ -1495,6 +1524,51 @@ export async function exportToSvgWithTextOutlines(
 
 // ── Canvas (raster) export ──────────────────────────────────────────
 
+function hasPerLayerSvgFx(node: any): boolean {
+  if (!node) {
+    return false;
+  }
+  if (node.surfaceEffect?.enabled && node.surfaceEffect.preset && node.surfaceEffect.preset !== 'none') {
+    return true;
+  }
+  if (node.stickerEffect?.enabled) {
+    return true;
+  }
+  return false;
+}
+
+async function bakeLayerSvgFxToImage(
+  node: DesignNode,
+  logicalW: number,
+  logicalH: number
+): Promise<HTMLImageElement | null> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined' || typeof URL === 'undefined') {
+    return null;
+  }
+  try {
+    const svgMarkup = await exportToSVG(
+      Math.max(1, Math.round(logicalW)),
+      Math.max(1, Math.round(logicalH)),
+      'transparent',
+      [node]
+    );
+    const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    try {
+      return await new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    return null;
+  }
+}
+
 export async function exportToCanvas(
   canvas: HTMLCanvasElement,
   nodesInput: (DesignNode | any)[],
@@ -1502,8 +1576,7 @@ export async function exportToCanvas(
 ): Promise<Blob | null> {
   const allNodes = (nodesInput || []).map(layerToDesignNode);
 
-  // Preload every image up-front so drawImage never races the network —
-  // reuse caller-provided cache across animated video frames to avoid redundant decodes.
+  // 1. CORS-safe image preloader — reuse caller-provided cache across animated video frames.
   const imageCache = options.preloadedImageCache || new Map<string, HTMLImageElement>();
   const imageUrls = Array.from(
     new Set(
@@ -1521,65 +1594,57 @@ export async function exportToCanvas(
     )
   );
   await Promise.all(
-    imageUrls.map(
-      (url) =>
-        new Promise<void>((done) => {
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => {
-            imageCache.set(url, img);
-            done();
-          };
-          img.onerror = () => done();
-          img.src = url;
-        })
-    )
+    imageUrls.map(async (url) => {
+      const loaded = await loadCorsSafeImage(url);
+      if (loaded) {
+        imageCache.set(url, loaded);
+      }
+    })
   );
 
-  // Pre-load Kreathief brand fonts used in text nodes so ctx.font renders
-  // them correctly rather than silently falling back to system-ui.
-  if (typeof document !== 'undefined' && document.fonts?.load) {
-    const kreathiefFonts = Array.from(
-      new Set(
-        allNodes
-          .filter(
-            (n: any) => n.type === 'text' && typeof n.fontFamily === 'string' && n.fontFamily.startsWith('Kreathief')
-          )
-          .map((n: any) => n.fontFamily as string)
-      )
+  // 2. Preload EVERY font family + weight + style used in text nodes (Google Fonts + Kreathief fonts)
+  await preloadDesignFonts(allNodes);
+
+  const scale = options.scale || 1;
+  const logicalW = Math.max(1, canvas.width || 1080);
+  const logicalH = Math.max(1, canvas.height || 1080);
+  const outW = Math.max(1, Math.round((options as any).outputWidth || logicalW * scale));
+  const outH = Math.max(1, Math.round((options as any).outputHeight || logicalH * scale));
+  const scaleX = outW / logicalW;
+  const scaleY = outH / logicalH;
+
+  // 3. Pre-bake per-layer SVG surface/sticker FX (rhinestone, chrome, thermal, sticker outline)
+  // onto isolated images before synchronous 2D compositing so fonts & sibling layers are unaffected.
+  const bakedFxImages = new Map<string, HTMLImageElement>();
+  const fxNodes = allNodes.filter((n) => n.visible !== false && hasPerLayerSvgFx(n));
+  if (fxNodes.length > 0) {
+    await Promise.all(
+      fxNodes.map(async (n) => {
+        const baked = await bakeLayerSvgFxToImage(n, logicalW, logicalH);
+        if (baked && baked.naturalWidth > 0) {
+          bakedFxImages.set(n.id, baked);
+        }
+      })
     );
-    if (kreathiefFonts.length > 0) {
-      await Promise.all(
-        kreathiefFonts.map((family) =>
-          document.fonts.load(`400 16px '${family}'`).catch(() => {
-            /* ignore — falls back gracefully */
-          })
-        )
-      );
-    }
   }
+
   return new Promise((resolve) => {
     const nodes = allNodes;
-    if (nodes.length === 0) {
+    if (nodes.length === 0 && !options.background) {
       resolve(null);
       return;
     }
 
-    // Always export the full canvas size to maintain exact WYSIWYG placement
-    const scale = options.scale || 1;
-    const w = canvas.width * scale;
-    const h = canvas.height * scale;
-
     const offscreen = document.createElement('canvas');
-    offscreen.width = Math.max(1, Math.round(w));
-    offscreen.height = Math.max(1, Math.round(h));
+    offscreen.width = outW;
+    offscreen.height = outH;
     const ctx = offscreen.getContext('2d');
     if (!ctx) {
       resolve(null);
       return;
     }
 
-    ctx.scale(scale, scale);
+    ctx.scale(scaleX, scaleY);
 
     if (options.background) {
       const bgVal =
@@ -1595,34 +1660,94 @@ export async function exportToCanvas(
             type: 'rect',
             x: 0,
             y: 0,
-            width: w / scale,
-            height: h / scale,
+            width: logicalW,
+            height: logicalH,
             fill: bgGrad,
           };
           ctx.fillStyle = createCanvasGradient(ctx, bgGrad, dummyBgNode);
         } else {
           ctx.fillStyle = bgVal;
         }
-        ctx.fillRect(0, 0, w / scale, h / scale);
+        ctx.fillRect(0, 0, logicalW, logicalH);
       }
     }
 
     const hierarchy = buildExportHierarchyContext(nodes);
+    const referencedMaskIds = new Set<string>();
+    for (const n of nodes) {
+      if (n.maskLayerId) {
+        referencedMaskIds.add(n.maskLayerId);
+      }
+    }
     const drawableNodes = nodes.filter(
       (n) =>
-        n.type !== 'group' && !(n as any).isGroup && n.type !== 'adjustment' && !isNodeHiddenInHierarchy(n, hierarchy)
+        n.type !== 'group' &&
+        !(n as any).isGroup &&
+        !(n.isMasking && referencedMaskIds.has(n.id)) &&
+        !isNodeHiddenInHierarchy(n, hierarchy)
     );
-    const sorted = [...drawableNodes].sort((a, b) => (a as any).zIndex - (b as any).zIndex);
+    const sorted = stableSortNodesByZIndex(drawableNodes);
 
     for (const node of sorted) {
+      const effectiveOpacity = getEffectiveNodeOpacity(node, hierarchy);
+
+      // Adjustment layers grade underlying pixels directly in stacking order
+      if (node.type === 'adjustment') {
+        applyAdjustmentLayerToCanvas(ctx, offscreen, node, (scaleX + scaleY) / 2, effectiveOpacity);
+        continue;
+      }
+
       const x = node.x;
       const y = node.y;
 
       ctx.save();
-      ctx.globalAlpha = getEffectiveNodeOpacity(node, hierarchy);
+      ctx.globalAlpha = effectiveOpacity;
 
-      if (node.blendMode !== 'normal') {
+      if (node.blendMode && node.blendMode !== 'normal') {
         ctx.globalCompositeOperation = node.blendMode as GlobalCompositeOperation;
+      }
+
+      // Sibling clipping mask support (maskLayerId)
+      if (node.maskLayerId) {
+        const maskNode = hierarchy.nodesMap.get(node.maskLayerId);
+        if (maskNode) {
+          if (maskNode.rotation || maskNode.flipX || maskNode.flipY) {
+            ctx.translate(maskNode.x + maskNode.width / 2, maskNode.y + maskNode.height / 2);
+            if (maskNode.rotation) {
+              ctx.rotate((maskNode.rotation * Math.PI) / 180);
+            }
+            if (maskNode.flipX || maskNode.flipY) {
+              ctx.scale(maskNode.flipX ? -1 : 1, maskNode.flipY ? -1 : 1);
+            }
+            ctx.translate(-(maskNode.x + maskNode.width / 2), -(maskNode.y + maskNode.height / 2));
+            const needsClip = traceNodeClipPath(ctx, maskNode);
+            if (needsClip) {
+              ctx.clip();
+            }
+            // Undo mask transform so the masked layer draws in its own coordinates
+            ctx.translate(maskNode.x + maskNode.width / 2, maskNode.y + maskNode.height / 2);
+            if (maskNode.flipX || maskNode.flipY) {
+              ctx.scale(maskNode.flipX ? -1 : 1, maskNode.flipY ? -1 : 1);
+            }
+            if (maskNode.rotation) {
+              ctx.rotate((-maskNode.rotation * Math.PI) / 180);
+            }
+            ctx.translate(-(maskNode.x + maskNode.width / 2), -(maskNode.y + maskNode.height / 2));
+          } else {
+            const needsClip = traceNodeClipPath(ctx, maskNode);
+            if (needsClip) {
+              ctx.clip();
+            }
+          }
+        }
+      }
+
+      // If this layer has pre-baked surfaceEffect/stickerEffect, draw the exact SVG-filtered bitmap directly
+      const bakedFx = bakedFxImages.get(node.id);
+      if (bakedFx && bakedFx.naturalWidth > 0) {
+        ctx.drawImage(bakedFx, 0, 0, logicalW, logicalH);
+        ctx.restore();
+        continue;
       }
 
       if (node.rotation || node.flipX || node.flipY || (node as any).skewX || (node as any).skewY) {
@@ -1708,6 +1833,10 @@ export async function exportToCanvas(
           const shapeImgSrc = (node as any).imageFill?.src || (node as any).backgroundImage;
           const shapeImg = shapeImgSrc ? imageCache.get(shapeImgSrc) : null;
 
+          if ((node as any).filters?.backdropBlur > 0) {
+            renderBackdropBlurBehindNode(ctx, offscreen, node, (scaleX + scaleY) / 2);
+          }
+
           if (hasRadius) {
             canvasRoundRect(ctx, x, y, node.width, node.height, radius);
             ctx.fill();
@@ -1725,7 +1854,21 @@ export async function exportToCanvas(
               ctx.rect(x, y, node.width, node.height);
               ctx.clip();
             }
-            ctx.drawImage(shapeImg, x, y, node.width, node.height);
+            const imgFill = (node as any).imageFill;
+            const rect = computeImageDrawRect(
+              shapeImg.naturalWidth,
+              shapeImg.naturalHeight,
+              x,
+              y,
+              node.width,
+              node.height,
+              imgFill?.fit || 'cover',
+              null,
+              imgFill?.offsetX || 0,
+              imgFill?.offsetY || 0,
+              imgFill?.scale || 1
+            );
+            ctx.drawImage(shapeImg, rect.sx, rect.sy, rect.sw, rect.sh, rect.dx, rect.dy, rect.dw, rect.dh);
             ctx.restore();
           }
 
@@ -1746,6 +1889,10 @@ export async function exportToCanvas(
           const shapeImgSrc = (node as any).imageFill?.src || (node as any).backgroundImage;
           const shapeImg = shapeImgSrc ? imageCache.get(shapeImgSrc) : null;
 
+          if ((node as any).filters?.backdropBlur > 0) {
+            renderBackdropBlurBehindNode(ctx, offscreen, node, (scaleX + scaleY) / 2);
+          }
+
           ctx.beginPath();
           ctx.ellipse(x + node.width / 2, y + node.height / 2, node.width / 2, node.height / 2, 0, 0, Math.PI * 2);
           ctx.fill();
@@ -1755,7 +1902,21 @@ export async function exportToCanvas(
             ctx.beginPath();
             ctx.ellipse(x + node.width / 2, y + node.height / 2, node.width / 2, node.height / 2, 0, 0, Math.PI * 2);
             ctx.clip();
-            ctx.drawImage(shapeImg, x, y, node.width, node.height);
+            const imgFill = (node as any).imageFill;
+            const rect = computeImageDrawRect(
+              shapeImg.naturalWidth,
+              shapeImg.naturalHeight,
+              x,
+              y,
+              node.width,
+              node.height,
+              imgFill?.fit || 'cover',
+              null,
+              imgFill?.offsetX || 0,
+              imgFill?.offsetY || 0,
+              imgFill?.scale || 1
+            );
+            ctx.drawImage(shapeImg, rect.sx, rect.sy, rect.sw, rect.sh, rect.dx, rect.dy, rect.dw, rect.dh);
             ctx.restore();
           }
 
@@ -1880,10 +2041,24 @@ export async function exportToCanvas(
               const imgEl = imgSrc ? imageCache.get(imgSrc) : null;
 
               tracePoly();
-              if (imgEl) {
+              if (imgEl && imgEl.naturalWidth > 0) {
                 ctx.save();
                 ctx.clip();
-                ctx.drawImage(imgEl, x, y, node.width, node.height);
+                const imgFill = (node as any).imageFill;
+                const rect = computeImageDrawRect(
+                  imgEl.naturalWidth,
+                  imgEl.naturalHeight,
+                  x,
+                  y,
+                  node.width,
+                  node.height,
+                  imgFill?.fit || 'cover',
+                  null,
+                  imgFill?.offsetX || 0,
+                  imgFill?.offsetY || 0,
+                  imgFill?.scale || 1
+                );
+                ctx.drawImage(imgEl, rect.sx, rect.sy, rect.sw, rect.sh, rect.dx, rect.dy, rect.dw, rect.dh);
                 ctx.restore();
               } else {
                 ctx.fill();
@@ -1926,10 +2101,24 @@ export async function exportToCanvas(
             const imgSrc = node.imageFill?.src || node.backgroundImage;
             const imgEl = imgSrc ? imageCache.get(imgSrc) : null;
 
-            if (imgEl) {
+            if (imgEl && imgEl.naturalWidth > 0) {
               ctx.save();
               ctx.clip(pathObj);
-              ctx.drawImage(imgEl, 0, 0, vbW, vbH);
+              const imgFill = (node as any).imageFill;
+              const rect = computeImageDrawRect(
+                imgEl.naturalWidth,
+                imgEl.naturalHeight,
+                0,
+                0,
+                vbW,
+                vbH,
+                imgFill?.fit || 'cover',
+                null,
+                imgFill?.offsetX || 0,
+                imgFill?.offsetY || 0,
+                imgFill?.scale || 1
+              );
+              ctx.drawImage(imgEl, rect.sx, rect.sy, rect.sw, rect.sh, rect.dx, rect.dy, rect.dw, rect.dh);
               ctx.restore();
             } else {
               ctx.fill(pathObj);
@@ -2018,52 +2207,17 @@ export async function exportToCanvas(
               }
             }
 
-            if (node.crop) {
-              const safeCrop = clampCropRect(node.crop, img.naturalWidth, img.naturalHeight);
-              ctx.drawImage(
-                drawSource,
-                safeCrop.x,
-                safeCrop.y,
-                safeCrop.width,
-                safeCrop.height,
-                x,
-                y,
-                node.width,
-                node.height
-              );
-            } else {
-              const fit = node.imageFit || 'fill';
-              let sx = 0,
-                sy = 0,
-                sw = img.naturalWidth,
-                sh = img.naturalHeight;
-              let dx = x,
-                dy = y,
-                dw = node.width,
-                dh = node.height;
-              if (fit === 'cover') {
-                const imgRatio = sw / sh;
-                const nodeRatio = dw / dh;
-                if (imgRatio > nodeRatio) {
-                  sw = sh * nodeRatio;
-                  sx = (img.naturalWidth - sw) / 2;
-                } else {
-                  sh = sw / nodeRatio;
-                  sy = (img.naturalHeight - sh) / 2;
-                }
-              } else if (fit === 'contain') {
-                const imgRatio = sw / sh;
-                const nodeRatio = dw / dh;
-                if (imgRatio > nodeRatio) {
-                  dh = dw / imgRatio;
-                  dy = y + (node.height - dh) / 2;
-                } else {
-                  dw = dh * imgRatio;
-                  dx = x + (node.width - dw) / 2;
-                }
-              }
-              ctx.drawImage(drawSource, sx, sy, sw, sh, dx, dy, dw, dh);
-            }
+            const rect = computeImageDrawRect(
+              img.naturalWidth,
+              img.naturalHeight,
+              x,
+              y,
+              node.width,
+              node.height,
+              (node.imageFit as 'cover' | 'contain' | 'fill') || 'cover',
+              node.crop || null
+            );
+            ctx.drawImage(drawSource, rect.sx, rect.sy, rect.sw, rect.sh, rect.dx, rect.dy, rect.dw, rect.dh);
 
             if (node.inpaintNodes && node.inpaintNodes.length > 0) {
               for (const patch of node.inpaintNodes) {
@@ -2169,13 +2323,29 @@ export async function exportToCanvas(
         const pattern = ctx.createPattern(texImg, 'repeat');
         if (pattern) {
           if (options.textureOverlay.scale && options.textureOverlay.scale !== 1 && typeof DOMMatrix !== 'undefined') {
-            const texScale = ((w / scale) * options.textureOverlay.scale) / Math.max(1, texImg.width || 300);
+            const texScale = (logicalW * options.textureOverlay.scale) / Math.max(1, texImg.width || 300);
             pattern.setTransform(new DOMMatrix().scale(texScale, texScale));
           }
           ctx.fillStyle = pattern;
-          ctx.fillRect(0, 0, w / scale, h / scale);
+          ctx.fillRect(0, 0, logicalW, logicalH);
         }
         ctx.restore();
+      }
+    }
+
+    // Apply artboard-level color grading / multi-mode blur filters if configured
+    let finalSurface: HTMLCanvasElement = offscreen;
+    const artboardFilters = (options as any).filters;
+    if (artboardFilters && !isDefaultImageFilters(artboardFilters)) {
+      const graded = document.createElement('canvas');
+      graded.width = outW;
+      graded.height = outH;
+      const gCtx = graded.getContext('2d');
+      if (gCtx) {
+        applyImageFiltersToCanvas(offscreen, gCtx, outW, outH, artboardFilters, {
+          blurScale: Math.max(1, (scaleX + scaleY) / 2),
+        });
+        finalSurface = graded;
       }
     }
 
@@ -2186,7 +2356,7 @@ export async function exportToCanvas(
       targetCtx.save();
       targetCtx.setTransform(1, 0, 0, 1, 0, 0);
       targetCtx.clearRect(0, 0, canvas.width, canvas.height);
-      targetCtx.drawImage(offscreen, 0, 0, canvas.width, canvas.height);
+      targetCtx.drawImage(finalSurface, 0, 0, canvas.width, canvas.height);
       targetCtx.restore();
     }
 
@@ -2197,7 +2367,7 @@ export async function exportToCanvas(
     const qualityValue =
       typeof options.quality === 'number' ? (options.quality > 1 ? options.quality / 100 : options.quality) : 0.95;
 
-    offscreen.toBlob((blob) => resolve(blob), mimeType, qualityValue);
+    finalSurface.toBlob((blob) => resolve(blob), mimeType, qualityValue);
   });
 }
 
@@ -2318,6 +2488,29 @@ export function hasHtml2CanvasUnsupportedFx(nodes: any[], sourceEl?: HTMLElement
       if (node.stickerEffect?.enabled) {
         return true;
       }
+      if (node.blendMode && node.blendMode !== 'normal') {
+        return true;
+      }
+      if (node.maskLayerId || node.maskPath) {
+        return true;
+      }
+      if (node.type === 'adjustment') {
+        return true;
+      }
+      if (node.filters?.backdropBlur && node.filters.backdropBlur > 0) {
+        return true;
+      }
+      if (
+        node.filters?.blur &&
+        node.filters.blur > 0 &&
+        node.filters.blurType &&
+        node.filters.blurType !== 'gaussian'
+      ) {
+        return true;
+      }
+      if (node.neonGlow?.enabled) {
+        return true;
+      }
       const isText = node.type === 'text';
       if (isText) {
         const grad = node.textGradient || node.gradient;
@@ -2328,6 +2521,9 @@ export function hasHtml2CanvasUnsupportedFx(nodes: any[], sourceEl?: HTMLElement
           return true;
         }
         if (node.fill && typeof node.fill === 'object') {
+          return true;
+        }
+        if (node.textStroke?.width && node.textStroke.width > 0) {
           return true;
         }
       }
@@ -2341,6 +2537,8 @@ export function hasHtml2CanvasUnsupportedFx(nodes: any[], sourceEl?: HTMLElement
         s.webkitBackgroundClip === 'text' ||
         s.backgroundClip === 'text' ||
         s.webkitTextFillColor === 'transparent' ||
+        (s.mixBlendMode && s.mixBlendMode !== 'normal') ||
+        (s.backdropFilter && s.backdropFilter !== 'none') ||
         (typeof s.filter === 'string' && s.filter.includes('url(#'))
       ) {
         return true;
@@ -2351,8 +2549,8 @@ export function hasHtml2CanvasUnsupportedFx(nodes: any[], sourceEl?: HTMLElement
 }
 
 /**
- * Renders layers through the browser's native W3C SVG engine (with all images base64-inlined)
- * onto an HTML5 Canvas so Rhinestone, Chrome, Thermal, and Text-Gradient FX export pixel-faithfully.
+ * Renders layers through the browser's native W3C SVG engine (with all images & fonts base64-inlined)
+ * onto an HTML5 Canvas so Rhinestone, Chrome, Thermal, Texture Overlay, and Text-Gradient FX export pixel-faithfully.
  */
 async function renderDesignViaNativeSvgToBlob(
   nodes: any[],
@@ -2363,6 +2561,8 @@ async function renderDesignViaNativeSvgToBlob(
     baseHeight?: number;
     background?: boolean;
     backgroundColor?: string;
+    textureOverlay?: any;
+    filters?: any;
     mimeType: string;
     quality: number;
   }
@@ -2371,9 +2571,7 @@ async function renderDesignViaNativeSvgToBlob(
     return null;
   }
   try {
-    if (document.fonts?.ready) {
-      await document.fonts.ready;
-    }
+    await preloadDesignFonts(nodes);
     const baseW = Math.max(1, Math.round(options.baseWidth || options.width));
     const baseH = Math.max(1, Math.round(options.baseHeight || options.height));
     const bgStr =
@@ -2383,7 +2581,7 @@ async function renderDesignViaNativeSvgToBlob(
           : 'transparent'
         : options.backgroundColor || '#ffffff';
 
-    const svgMarkup = await exportToSVG(baseW, baseH, bgStr, nodes);
+    const svgMarkup = await exportToSVG(baseW, baseH, bgStr, nodes, { textureOverlay: options.textureOverlay });
     const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
     const svgUrl = URL.createObjectURL(svgBlob);
 
@@ -2406,7 +2604,13 @@ async function renderDesignViaNativeSvgToBlob(
         ctx.fillStyle = options.backgroundColor || '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      if (options.filters && !isDefaultImageFilters(options.filters)) {
+        applyImageFiltersToCanvas(img, ctx, canvas.width, canvas.height, options.filters, {
+          blurScale: Math.max(1, canvas.width / Math.max(1, baseW)),
+        });
+      } else {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      }
 
       const outBlob = await new Promise<Blob | null>((resolve) => {
         canvas.toBlob((b) => resolve(b), options.mimeType, options.quality);
@@ -2416,7 +2620,7 @@ async function renderDesignViaNativeSvgToBlob(
       URL.revokeObjectURL(svgUrl);
     }
   } catch (err) {
-    log.warn('[exportService] Native SVG FX rasterization failed; falling back to DOM capture', err);
+    log.warn('[exportService] Native SVG FX rasterization failed; falling back to 2D canvas', err);
     return null;
   }
 }
@@ -2445,10 +2649,86 @@ export async function exportDesignToImage(
   const mimeType =
     format === 'jpeg' || format === 'jpg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
 
-  // 1. In browser DOM environments, perform true WYSIWYG export via DOM capture
+  const targetW = Math.max(1, Math.round(options.width || 1080));
+  const targetH = Math.max(1, Math.round(options.height || 1080));
+
+  // Resolve logical artboard coordinate dimensions so 2x/3x/custom-DPI exports scale every layer cleanly
+  let resolvedBaseW = options.baseWidth || 0;
+  let resolvedBaseH = options.baseHeight || 0;
+  if ((!resolvedBaseW || !resolvedBaseH) && typeof document !== 'undefined') {
+    const targetSelector = options.artboardId
+      ? `[data-artboard-content="${options.artboardId}"]`
+      : '[data-artboard-content]';
+    const artboardEl = document.querySelector(targetSelector) as HTMLElement | null;
+    if (artboardEl) {
+      resolvedBaseW = resolvedBaseW || parseFloat(artboardEl.style.width) || artboardEl.offsetWidth || targetW;
+      resolvedBaseH = resolvedBaseH || parseFloat(artboardEl.style.height) || artboardEl.offsetHeight || targetH;
+    }
+  }
+  const baseW = Math.max(1, Math.round(resolvedBaseW || targetW));
+  const baseH = Math.max(1, Math.round(resolvedBaseH || targetH));
+
+  // 1. PRIMARY WYSIWYG ENGINE: Deterministic 2D Canvas Compositor (exportToCanvas)
+  // Eliminates html2canvas bugs (blend-mode drops, clip-path/mask drops, backdrop-filter drops,
+  // object-cover filter race, and image crop shifting) while honoring full Google/custom font preloading,
+  // CORS-safe image loading, sibling clipping masks, adjustment layers, gradient backgrounds, and SVG-FX baking.
+  if (typeof document !== 'undefined' && Array.isArray(nodes)) {
+    const adaptedNodes = nodes.map(layerToDesignNode);
+    const shouldRenderBackgroundOnly = adaptedNodes.length === 0 && options.background !== false;
+    if (adaptedNodes.length > 0 || shouldRenderBackgroundOnly) {
+      try {
+        const logicalCanvas = document.createElement('canvas');
+        logicalCanvas.width = baseW;
+        logicalCanvas.height = baseH;
+        const primaryBlob = await exportToCanvas(logicalCanvas, adaptedNodes, {
+          format: format as any,
+          scale: targetW / Math.max(1, baseW),
+          outputWidth: targetW,
+          outputHeight: targetH,
+          selectionOnly: false,
+          quality,
+          background: options.background === false ? (mimeType === 'image/jpeg' ? '#ffffff' : false) : true,
+          backgroundColor:
+            options.background === false
+              ? mimeType === 'image/jpeg'
+                ? '#ffffff'
+                : 'transparent'
+              : options.backgroundColor || '#ffffff',
+          textureOverlay: options.textureOverlay,
+          filters: options.filters,
+        } as any);
+
+        if (primaryBlob && primaryBlob.size > 0) {
+          return primaryBlob;
+        }
+      } catch (canvasErr) {
+        log.warn('[exportService] Primary deterministic 2D canvas export failed, trying fallbacks', canvasErr);
+      }
+    }
+  }
+
+  // 2. Fallback: Native W3C SVG Rasterizer (with WOFF2 font embedding, texture overlay & filters)
+  if (typeof window !== 'undefined' && typeof document !== 'undefined' && Array.isArray(nodes) && nodes.length > 0) {
+    const svgRasterBlob = await renderDesignViaNativeSvgToBlob(nodes, {
+      width: targetW,
+      height: targetH,
+      baseWidth: baseW,
+      baseHeight: baseH,
+      background: options.background,
+      backgroundColor: options.backgroundColor,
+      textureOverlay: options.textureOverlay,
+      filters: options.filters,
+      mimeType,
+      quality,
+    });
+    if (svgRasterBlob && svgRasterBlob.size > 0) {
+      return svgRasterBlob;
+    }
+  }
+
+  // 3. Final Emergency Fallback: DOM capture (supports gradient backgrounds & texture overlays)
   if (typeof window !== 'undefined' && typeof document !== 'undefined' && document.body) {
     try {
-      // Approach A: If an artboard element is present on the canvas, clone it
       const targetSelector = options.artboardId
         ? `[data-artboard-content="${options.artboardId}"]`
         : '[data-artboard-content]';
@@ -2465,36 +2745,6 @@ export async function exportDesignToImage(
         }
       }
 
-      // Check if nodes is empty or passed un-overridden
-      const hasSpecificOverride = Array.isArray(nodes) && nodes.length > 0 && !!nodes[0]?.type;
-
-      // High-fidelity FX path: html2canvas drops SVG filters (Rhinestone, Chrome, Thermal, Xerox)
-      // and flattens CSS background-clip: text gradients. Rasterize via native W3C SVG first so
-      // every surface effect and text gradient exports identically to the live canvas.
-      if (Array.isArray(nodes) && nodes.length > 0 && hasHtml2CanvasUnsupportedFx(nodes, sourceArtboardEl)) {
-        const fxBaseWidth =
-          options.baseWidth ||
-          (sourceArtboardEl ? parseFloat(sourceArtboardEl.style.width) || sourceArtboardEl.offsetWidth : 0) ||
-          options.width;
-        const fxBaseHeight =
-          options.baseHeight ||
-          (sourceArtboardEl ? parseFloat(sourceArtboardEl.style.height) || sourceArtboardEl.offsetHeight : 0) ||
-          options.height;
-        const svgRasterBlob = await renderDesignViaNativeSvgToBlob(nodes, {
-          width: options.width,
-          height: options.height,
-          baseWidth: fxBaseWidth,
-          baseHeight: fxBaseHeight,
-          background: options.background,
-          backgroundColor: options.backgroundColor,
-          mimeType,
-          quality,
-        });
-        if (svgRasterBlob && svgRasterBlob.size > 0) {
-          return svgRasterBlob;
-        }
-      }
-
       if (sourceArtboardEl && !hasOverrideLayers(nodes, sourceArtboardEl)) {
         const baseWidth = parseFloat(sourceArtboardEl.style.width) || sourceArtboardEl.offsetWidth || options.width;
         const baseHeight = parseFloat(sourceArtboardEl.style.height) || sourceArtboardEl.offsetHeight || options.height;
@@ -2503,18 +2753,16 @@ export async function exportDesignToImage(
         const captureScale = Math.max(scaleX, scaleY, 1);
 
         const clone = sourceArtboardEl.cloneNode(true) as HTMLElement;
-        // Remove artboard selection ring classes without stripping user layers
         clone.classList.remove('ring-2', 'ring-1', 'ring-brand-600/50', 'ring-white/10');
-        // Strip out interactive chrome, selection handles, and hover outlines
         const unwanted = clone.querySelectorAll(
-          '[data-export-ignore="true"], #multi-selection-box, .selection-handle, .selection-box, .crop-overlay, [data-testid="selection-box"], [data-testid^="hover-outline-"], [data-testid^="group-context-outline-"]'
+          '[data-export-ignore="true"], #multi-selection-box, .selection-handle, .selection-box, .crop-overlay, [data-testid="selection-box"], [data-testid^="hover-outline-"], [data-testid^="group-context-outline-"], [data-testid="social-safe-zones-overlay"]'
         );
         unwanted.forEach((el) => el.remove());
 
         if (options.background === false) {
-          clone.style.backgroundColor = 'transparent';
+          clone.style.background = 'transparent';
         } else if (options.backgroundColor) {
-          clone.style.backgroundColor = options.backgroundColor;
+          clone.style.background = options.backgroundColor;
         }
 
         // Canvas-level filters are applied cleanly on the final 2D canvas so html2canvas does not drop them
@@ -2722,8 +2970,7 @@ export async function exportDesignToImage(
                   style: {
                     width: `${baseWidth}px`,
                     height: `${baseHeight}px`,
-                    backgroundColor:
-                      options.background === false ? 'transparent' : options.backgroundColor || '#ffffff',
+                    background: options.background === false ? 'transparent' : options.backgroundColor || '#ffffff',
                     position: 'relative',
                     overflow: 'hidden',
                   },
@@ -2733,7 +2980,24 @@ export async function exportDesignToImage(
                   scale: 1,
                   width: baseWidth,
                   height: baseHeight,
-                })
+                }),
+                options.textureOverlay?.svgDataUri
+                  ? React.createElement('div', {
+                      style: {
+                        position: 'absolute',
+                        inset: 0,
+                        pointerEvents: 'none',
+                        backgroundImage: `url("${options.textureOverlay.svgDataUri}")`,
+                        backgroundRepeat: 'repeat',
+                        backgroundSize: options.textureOverlay.scale
+                          ? `${Math.round(300 * options.textureOverlay.scale)}px`
+                          : 'auto',
+                        opacity: options.textureOverlay.opacity ?? 0.35,
+                        mixBlendMode: (options.textureOverlay.blendMode || 'normal') as any,
+                        filter: options.textureOverlay.invert ? 'invert(1)' : undefined,
+                      },
+                    })
+                  : null
               )
             );
           });
@@ -2902,20 +3166,69 @@ async function inlineUrlAsDataUri(url: string): Promise<string> {
   }
 }
 
-export async function exportToSVG(width: number, height: number, background: string, layers: any[]): Promise<string> {
+export async function exportToSVG(
+  width: number,
+  height: number,
+  background: string,
+  layers: any[],
+  options: { outlineText?: boolean; textureOverlay?: any } = {}
+): Promise<string> {
   const rawNodes: DesignNode[] = (layers || []).map(layerToDesignNode);
-  // Inline external/relative/blob image URLs as base64 data URIs so downloaded SVGs
-  // always render every design image standalone in browsers, Illustrator, and Figma.
+
+  // Inline EVERY external/relative/blob image asset (imageUrl, imageFill, backgroundImage, textTextureUrl, inpaintNodes, textureOverlay)
+  // as base64 data URIs so standalone SVGs render identically in browsers, Illustrator, CorelDRAW, and Figma.
   const nodes: DesignNode[] = await Promise.all(
     rawNodes.map(async (node) => {
-      if (node.type === 'image' && node.imageUrl && !node.imageUrl.startsWith('data:')) {
-        const dataUri = await inlineUrlAsDataUri(node.imageUrl);
-        return { ...node, imageUrl: dataUri };
+      const next: any = { ...node };
+      if (next.imageUrl && !next.imageUrl.startsWith('data:')) {
+        next.imageUrl = await inlineUrlAsDataUri(next.imageUrl);
       }
-      return node;
+      if (next.imageFill?.src && !next.imageFill.src.startsWith('data:')) {
+        next.imageFill = { ...next.imageFill, src: await inlineUrlAsDataUri(next.imageFill.src) };
+      }
+      if (next.backgroundImage && !next.backgroundImage.startsWith('data:')) {
+        next.backgroundImage = await inlineUrlAsDataUri(next.backgroundImage);
+      }
+      if (next.textTextureUrl && !next.textTextureUrl.startsWith('data:')) {
+        next.textTextureUrl = await inlineUrlAsDataUri(next.textTextureUrl);
+      }
+      if (Array.isArray(next.inpaintNodes) && next.inpaintNodes.length > 0) {
+        next.inpaintNodes = await Promise.all(
+          next.inpaintNodes.map(async (p: any) =>
+            p?.patchSrc && !p.patchSrc.startsWith('data:')
+              ? { ...p, patchSrc: await inlineUrlAsDataUri(p.patchSrc) }
+              : p
+          )
+        );
+      }
+      return next as DesignNode;
     })
   );
-  return cleanSvgMarkup(exportToSvg(nodes, background, width, height));
+
+  let resolvedTextureOverlay = options.textureOverlay;
+  if (resolvedTextureOverlay?.svgDataUri && !resolvedTextureOverlay.svgDataUri.startsWith('data:')) {
+    resolvedTextureOverlay = {
+      ...resolvedTextureOverlay,
+      svgDataUri: await inlineUrlAsDataUri(resolvedTextureOverlay.svgDataUri),
+    };
+  }
+
+  // Embed base64 WOFF2/TTF @font-face rules from active stylesheets so SVG typography works offline & inside <img> tags
+  const usedFamilies = new Set<string>();
+  for (const n of nodes) {
+    if (n.type === 'text' && n.fontFamily) {
+      usedFamilies.add(n.fontFamily.split(',')[0].replace(/['"]/g, '').trim());
+    }
+  }
+  const extraStyleCss = usedFamilies.size > 0 ? await collectEmbeddedFontCss(usedFamilies) : '';
+
+  return cleanSvgMarkup(
+    exportToSvg(nodes, background, width, height, undefined, {
+      outlineText: options.outlineText,
+      extraStyleCss: extraStyleCss || undefined,
+      textureOverlay: resolvedTextureOverlay,
+    })
+  );
 }
 
 export async function exportToLayeredPSD(

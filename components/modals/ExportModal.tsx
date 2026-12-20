@@ -40,6 +40,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     user,
     reviewApproval,
     canvasBackgroundColor,
+    canvasFilters,
   } = useStore(
     useShallow((state) => ({
       addToast: state.addToast,
@@ -50,6 +51,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       user: state.user,
       reviewApproval: state.reviewApproval,
       canvasBackgroundColor: state.canvasBackgroundColor,
+      canvasFilters: state.canvasFilters,
     }))
   );
   const [liveVersionHash, setLiveVersionHash] = useState<string>('');
@@ -154,9 +156,99 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const modalRef = useRef<HTMLDivElement>(null);
   const [transparentBg, setTransparentBg] = useState(false);
 
-  // Live thumbnail of the active artboard so users can see what they're exporting
-  // We use StaticLayerRenderer directly for perfect WYSIWYG instead of exportService
+  // True-Buffer WYSIWYG Preview: renders directly from the deterministic export engine
+  // so users inspect the exact export pixels (crops, gradients, masks, blends, textures, transparency) before downloading.
   const activeArtboard = artboards?.find((a) => a.id === activeArtboardId);
+  const [bufferPreviewUrl, setBufferPreviewUrl] = useState<string | null>(null);
+  const [isRenderingPreview, setIsRenderingPreview] = useState(false);
+
+  useEffect(() => {
+    if (!activeArtboard || !activeArtboard.layers || activeArtboard.layers.length === 0) {
+      setBufferPreviewUrl((prev) => {
+        if (prev) {
+          URL.revokeObjectURL(prev);
+        }
+        return null;
+      });
+      return;
+    }
+    if (typeof exportDesignToImage !== 'function' || typeof URL?.createObjectURL !== 'function') {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setIsRenderingPreview(true);
+      try {
+        const baseW = Math.max(1, activeArtboard.width || currentSize.width || 1080);
+        const baseH = Math.max(1, activeArtboard.height || currentSize.height || 1080);
+        const maxPreviewEdge = 420;
+        const previewScale = Math.min(1, maxPreviewEdge / Math.max(baseW, baseH));
+        const previewW = Math.max(1, Math.round(baseW * previewScale));
+        const previewH = Math.max(1, Math.round(baseH * previewScale));
+        const previewFmt = format === 'jpeg' ? 'jpeg' : format === 'webp' ? 'webp' : 'png';
+        const showBg = !(transparentBg && format === 'png');
+
+        const blob = await exportDesignToImage(activeArtboard.layers, {
+          width: previewW,
+          height: previewH,
+          baseWidth: baseW,
+          baseHeight: baseH,
+          format: previewFmt,
+          quality: format === 'jpeg' || format === 'webp' ? quality : 0.92,
+          background: showBg,
+          backgroundColor: activeArtboard.backgroundColor || canvasBackgroundColor || '#ffffff',
+          textureOverlay: (activeArtboard as any).textureOverlay || null,
+          filters: canvasFilters,
+          artboardId: activeArtboard.id,
+        });
+
+        if (cancelled) {
+          return;
+        }
+        if (blob && blob.size > 0) {
+          const nextUrl = URL.createObjectURL(blob);
+          setBufferPreviewUrl((prev) => {
+            if (prev) {
+              URL.revokeObjectURL(prev);
+            }
+            return nextUrl;
+          });
+        }
+      } catch {
+        // Keep StaticLayerRenderer fallback visible if buffer preview fails
+      } finally {
+        if (!cancelled) {
+          setIsRenderingPreview(false);
+        }
+      }
+    }, 90);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    activeArtboard,
+    currentSize.width,
+    currentSize.height,
+    format,
+    quality,
+    transparentBg,
+    canvasBackgroundColor,
+    canvasFilters,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      setBufferPreviewUrl((prev) => {
+        if (prev) {
+          URL.revokeObjectURL(prev);
+        }
+        return null;
+      });
+    };
+  }, []);
   // Cooperative cancellation for multi-artboard exports
   const cancelExportRef = useRef(false);
   const [canCancel, setCanCancel] = useState(false);
@@ -1044,29 +1136,63 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
 
           {activeArtboard && activeArtboard.layers?.length > 0 && (
             <div className="relative z-10 mb-6">
-              <h4 className="text-micro font-bold text-zinc-400 uppercase tracking-wider mb-2">Preview</h4>
-              <div className="rounded-xl border border-white/10 bg-black/30 p-2 checkerboard-bg relative h-[176px] w-full overflow-hidden">
-                <div
-                  style={{
-                    width: `${activeArtboard.width || currentSize.width || 1080}px`,
-                    height: `${activeArtboard.height || currentSize.height || 1080}px`,
-                    transform: `translate(-50%, -50%) scale(${Math.min(200 / (activeArtboard.width || currentSize.width || 1080), 156 / (activeArtboard.height || currentSize.height || 1080))})`,
-                    position: 'absolute',
-                    top: '50%',
-                    left: '50%',
-                    transformOrigin: 'center',
-                    backgroundColor: activeArtboard.backgroundColor || '#ffffff',
-                  }}
-                  className="shadow-xl rounded border border-white/5 overflow-hidden relative shrink-0"
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="text-micro font-bold text-zinc-400 uppercase tracking-wider">Preview</h4>
+                <span
+                  data-testid="export-preview-badge"
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-mono uppercase tracking-wider border ${
+                    bufferPreviewUrl
+                      ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+                      : 'bg-white/5 border-white/10 text-zinc-400'
+                  }`}
                 >
-                  <StaticLayerRenderer
-                    layers={activeArtboard.layers}
-                    scale={1}
-                    width={activeArtboard.width || currentSize.width || 1080}
-                    height={activeArtboard.height || currentSize.height || 1080}
-                  />
-                </div>
+                  {isRenderingPreview ? 'Rendering...' : bufferPreviewUrl ? 'WYSIWYG Buffer' : 'Live Preview'}
+                </span>
               </div>
+              <div className="rounded-xl border border-white/10 bg-black/30 p-2 checkerboard-bg relative h-[176px] w-full overflow-hidden flex items-center justify-center">
+                {bufferPreviewUrl ? (
+                  <img
+                    src={bufferPreviewUrl}
+                    alt="True export buffer preview"
+                    data-testid="export-true-buffer-preview"
+                    className="max-w-full max-h-full object-contain shadow-xl rounded border border-white/10"
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: `${activeArtboard.width || currentSize.width || 1080}px`,
+                      height: `${activeArtboard.height || currentSize.height || 1080}px`,
+                      transform: `translate(-50%, -50%) scale(${Math.min(200 / (activeArtboard.width || currentSize.width || 1080), 156 / (activeArtboard.height || currentSize.height || 1080))})`,
+                      position: 'absolute',
+                      top: '50%',
+                      left: '50%',
+                      transformOrigin: 'center',
+                      background:
+                        transparentBg && format === 'png'
+                          ? 'transparent'
+                          : activeArtboard.backgroundColor || canvasBackgroundColor || '#ffffff',
+                    }}
+                    className="shadow-xl rounded border border-white/5 overflow-hidden relative shrink-0"
+                  >
+                    <StaticLayerRenderer
+                      layers={activeArtboard.layers}
+                      scale={1}
+                      width={activeArtboard.width || currentSize.width || 1080}
+                      height={activeArtboard.height || currentSize.height || 1080}
+                    />
+                  </div>
+                )}
+              </div>
+              {(format === 'mp4' || format === 'webm') &&
+                activeArtboard.motionSettings?.audioTrack &&
+                !activeArtboard.motionSettings.audioTrack.muted && (
+                  <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-400/25 text-[10px] text-cyan-200 flex items-center justify-between gap-2">
+                    <span className="truncate font-semibold">
+                      Audio: {activeArtboard.motionSettings.audioTrack.name}
+                    </span>
+                    <span className="font-mono text-[9px] text-cyan-300 shrink-0">Muxed</span>
+                  </div>
+                )}
             </div>
           )}
 
