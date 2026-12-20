@@ -599,7 +599,10 @@ export const ImageLayerItem = React.memo(
         ]
       );
 
-      const filtersJson = imgLayer.filters ? JSON.stringify(imgLayer.filters) : '';
+      const f = imgLayer.filters;
+      const filtersKey = f
+        ? `${f.brightness ?? ''}|${f.contrast ?? ''}|${f.saturation ?? ''}|${f.grayscale ?? ''}|${f.blur ?? ''}|${f.blurType ?? ''}|${f.blurAngle ?? ''}|${f.blurCenterX ?? ''}|${f.blurCenterY ?? ''}|${f.sepia ?? ''}|${f.hueRotate ?? ''}|${f.vignette ?? ''}|${f.opacity ?? ''}|${f.backdropBlur ?? ''}|${f.artisticFilter ?? ''}`
+        : '';
       const imgStyle = React.useMemo(() => {
         const flipTransform =
           scaleX !== 1 || scaleY !== 1
@@ -628,7 +631,7 @@ export const ImageLayerItem = React.memo(
         renderGeom.offsetY,
         scaleX,
         scaleY,
-        filtersJson,
+        filtersKey,
         optimizedSrc,
       ]);
 

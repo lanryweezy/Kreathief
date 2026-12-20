@@ -45,49 +45,110 @@ interface CloudAssetsApiResponse {
 }
 
 let cachedCloudPacks: { data: PremiumGraphicPack[]; expiresAt: number } | null = null;
+let inFlightCloudPacksPromise: Promise<PremiumGraphicPack[]> | null = null;
 const CLOUD_CACHE_TTL_MS = 5 * 60 * 1000;
+const CLOUD_SESSION_CACHE_KEY = 'kreathief_cloud_studio_packs_v2';
+const CLOUD_SESSION_TTL_MS = 15 * 60 * 1000;
+
+function readSessionCloudPacks(): { data: PremiumGraphicPack[]; isFresh: boolean } | null {
+  if (typeof window === 'undefined' || !window.sessionStorage) {
+    return null;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(CLOUD_SESSION_CACHE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as { data?: PremiumGraphicPack[]; savedAt?: number };
+    if (!Array.isArray(parsed?.data) || parsed.data.length === 0) {
+      return null;
+    }
+    const age = Date.now() - (parsed.savedAt || 0);
+    return { data: parsed.data, isFresh: age < CLOUD_SESSION_TTL_MS };
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionCloudPacks(packs: PremiumGraphicPack[]): void {
+  if (typeof window === 'undefined' || !window.sessionStorage || packs.length === 0) {
+    return;
+  }
+  try {
+    window.sessionStorage.setItem(CLOUD_SESSION_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data: packs }));
+  } catch {
+    // Ignore storage quota errors on private/constrained browsers
+  }
+}
+
+async function fetchCloudStudioPacksNetwork(): Promise<PremiumGraphicPack[]> {
+  if (inFlightCloudPacksPromise) {
+    return inFlightCloudPacksPromise;
+  }
+  inFlightCloudPacksPromise = (async () => {
+    try {
+      const res = await fetch('/api/assets?limit=2000');
+      if (!res.ok) {
+        return [];
+      }
+      const json = (await res.json()) as CloudAssetsApiResponse;
+      const packs: PremiumGraphicPack[] = (json.packs || [])
+        .filter((p) => Array.isArray(p.items) && p.items.length > 0)
+        .map((p) => ({
+          id: p.id,
+          title: p.title,
+          subtitle: `${p.items.length} cloud-hosted Studio AI 3D transparent cutouts`,
+          accentColor: p.accentColor || '#7c3aed',
+          badge: p.badge || 'STUDIO 3D',
+          items: p.items.map((item) => ({
+            id: item.id,
+            name: item.name,
+            src: item.src,
+            thumbSrc: item.thumbSrc || item.src,
+            svgData: '',
+            keywords: item.keywords || [],
+          })),
+        }));
+
+      cachedCloudPacks = {
+        data: packs,
+        expiresAt: Date.now() + CLOUD_CACHE_TTL_MS,
+      };
+      writeSessionCloudPacks(packs);
+      return packs;
+    } catch (err) {
+      log.warn('[cloudAssetsService] Failed to fetch /api/assets', err);
+      return [];
+    } finally {
+      inFlightCloudPacksPromise = null;
+    }
+  })();
+  return inFlightCloudPacksPromise;
+}
 
 /**
  * Fetches public cloud-hosted NB3 studio packs from /api/assets (Cloudflare R2 / Supabase Storage).
+ * Uses in-flight request deduplication + stale-while-revalidate sessionStorage caching for instant repeat loads.
  * Fails silently with [] when the cloud catalog has not been populated yet.
  */
 export async function fetchCloudStudioPacks(forceRefresh = false): Promise<PremiumGraphicPack[]> {
   if (!forceRefresh && cachedCloudPacks && Date.now() < cachedCloudPacks.expiresAt) {
     return cachedCloudPacks.data;
   }
-  try {
-    const res = await fetch('/api/assets?limit=2000');
-    if (!res.ok) {
-      return [];
+  if (!forceRefresh) {
+    const sessionHit = readSessionCloudPacks();
+    if (sessionHit) {
+      cachedCloudPacks = {
+        data: sessionHit.data,
+        expiresAt: Date.now() + CLOUD_CACHE_TTL_MS,
+      };
+      if (!sessionHit.isFresh) {
+        void fetchCloudStudioPacksNetwork();
+      }
+      return sessionHit.data;
     }
-    const json = (await res.json()) as CloudAssetsApiResponse;
-    const packs: PremiumGraphicPack[] = (json.packs || [])
-      .filter((p) => Array.isArray(p.items) && p.items.length > 0)
-      .map((p) => ({
-        id: p.id,
-        title: p.title,
-        subtitle: `${p.items.length} cloud-hosted Studio AI 3D transparent cutouts`,
-        accentColor: p.accentColor || '#7c3aed',
-        badge: p.badge || 'STUDIO 3D',
-        items: p.items.map((item) => ({
-          id: item.id,
-          name: item.name,
-          src: item.src,
-          thumbSrc: item.thumbSrc || item.src,
-          svgData: '',
-          keywords: item.keywords || [],
-        })),
-      }));
-
-    cachedCloudPacks = {
-      data: packs,
-      expiresAt: Date.now() + CLOUD_CACHE_TTL_MS,
-    };
-    return packs;
-  } catch (err) {
-    log.warn('[cloudAssetsService] Failed to fetch /api/assets', err);
-    return [];
   }
+  return fetchCloudStudioPacksNetwork();
 }
 
 export interface ScoredStudio3DAssetHit {

@@ -191,6 +191,7 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
   const baseLayers = artboard.layers || [];
   const resolvedBg = (artboard as any).backgroundColor || options.backgroundColor || '#ffffff';
   const hasAnimatedLayers = baseLayers.some((l) => l.animation && l.animation.type && l.animation.type !== 'none');
+  const sharedFrameImageCache = new Map<string, HTMLImageElement>();
 
   // If no layers have keyframe animations, capture a single true-WYSIWYG canvas frame via
   // exportDesignToImage so fonts, effects, masks, and WebP images are 100% pixel-identical.
@@ -315,6 +316,7 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
           backgroundColor: resolvedBg,
           textureOverlay: (artboard as any).textureOverlay || null,
           quality: 1,
+          preloadedImageCache: sharedFrameImageCache,
         });
       }
 
@@ -402,6 +404,10 @@ export async function exportSlideshowToVideo(
 
     const recordingStartMs = performance.now();
     let frame = 0;
+    const sharedSlideImageCache = new Map<string, HTMLImageElement>();
+    const overlayCanvas = document.createElement('canvas');
+    overlayCanvas.width = width;
+    overlayCanvas.height = height;
 
     const render = async () => {
       if (settled) {
@@ -441,6 +447,7 @@ export async function exportSlideshowToVideo(
         backgroundColor: currentBg,
         textureOverlay: (currentAb as any).textureOverlay || null,
         quality: 1,
+        preloadedImageCache: sharedSlideImageCache,
       });
 
       // Crossfade into the next slide during the transitionSeconds window
@@ -449,9 +456,8 @@ export async function exportSlideshowToVideo(
           (slideLocalSec - (slideDurationSeconds - transitionSeconds)) / transitionSeconds,
           'ease-in-out'
         );
-        const overlayCanvas = document.createElement('canvas');
-        overlayCanvas.width = width;
-        overlayCanvas.height = height;
+        const overlayCtx = overlayCanvas.getContext('2d');
+        overlayCtx?.clearRect(0, 0, width, height);
         const nextNodes = (nextAb.layers || []).map((l) => layerToDesignNode(animateLayerAtTime(l, 0)));
         const nextBg = (nextAb as any).backgroundColor || options.backgroundColor || '#0f172a';
         await exportToCanvas(overlayCanvas, nextNodes, {
@@ -462,6 +468,7 @@ export async function exportSlideshowToVideo(
           backgroundColor: nextBg,
           textureOverlay: (nextAb as any).textureOverlay || null,
           quality: 1,
+          preloadedImageCache: sharedSlideImageCache,
         });
         ctx.save();
         ctx.globalAlpha = transT;
@@ -567,6 +574,10 @@ export async function export3DMockupTurntableVideo(
     const totalFrames = Math.max(1, Math.round(durationSeconds * fps));
     const recordingStartMs = performance.now();
     let frame = 0;
+    const sharedSlideImageCache = new Map<string, HTMLImageElement>();
+    const overlayCanvas = document.createElement('canvas');
+    overlayCanvas.width = width;
+    overlayCanvas.height = height;
 
     const aspect = img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
     const baseMax = Math.min(width, height) * 0.72;

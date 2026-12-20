@@ -411,6 +411,12 @@ export default defineConfig(({ mode }) => {
             if (normalizedId.includes('/constants/nb3Wave3CutoutPacks')) {
               return 'chunk-3d-wave3';
             }
+            if (normalizedId.includes('/constants/nb3Wave4CutoutPacks')) {
+              return 'chunk-3d-wave4';
+            }
+            if (normalizedId.includes('/constants/editorialVectorPeoplePacks')) {
+              return 'chunk-vector-people';
+            }
             if (normalizedId.includes('/constants/stickers2dVectorPacks')) {
               return 'chunk-2d-stickers';
             }

@@ -94,6 +94,7 @@ type AIAssetStyle = '3d-object' | 'vector-sticker' | '3d-letter' | 'sketch';
 
 const SVG_DATA_URL_CACHE = new Map<string, string>();
 const MAX_SVG_CACHE_SIZE = 1500;
+const UNSAFE_SVG_PATTERN = /<(?:script|iframe|object|embed|foreignObject)\b|javascript:|\bon[a-z]+\s*=/i;
 
 const svgToDataUrl = (svg: string): string => {
   if (!svg) {
@@ -103,7 +104,9 @@ const svgToDataUrl = (svg: string): string => {
   if (cached) {
     return cached;
   }
-  const clean = DOMPurify.sanitize(svg);
+  // Avoid synchronous DOMPurify HTML parsing on clean bundled static SVGs during scroll/tab switches,
+  // while still running full DOMPurify sanitization whenever any potentially active markup is detected.
+  const clean = UNSAFE_SVG_PATTERN.test(svg) ? DOMPurify.sanitize(svg) : svg;
   let url: string;
   try {
     url = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(clean)))}`;
@@ -1228,6 +1231,7 @@ export const ElementsPanel = () => {
                             alt={item.name}
                             className="w-full h-full object-contain"
                             loading="lazy"
+                            decoding="async"
                           />
                         </button>
                       );
@@ -1295,6 +1299,7 @@ export const ElementsPanel = () => {
                               setVisiblePackItems(24);
                             }}
                             className="group flex flex-col gap-1.5 text-left cursor-pointer"
+                            style={{ contentVisibility: 'auto', containIntrinsicSize: '180px' }}
                             title={`Open ${pack.title} pack`}
                           >
                             <div className="w-full rounded-2xl bg-[#1a1b24] border border-white/10 group-hover:border-accent/70 p-2.5 grid grid-cols-3 gap-1.5 transition-all group-hover:scale-[1.02] relative overflow-hidden">
@@ -1305,6 +1310,7 @@ export const ElementsPanel = () => {
                                     alt={item.name}
                                     className="w-full h-full object-contain"
                                     loading="lazy"
+                                    decoding="async"
                                   />
                                 </div>
                               ))}

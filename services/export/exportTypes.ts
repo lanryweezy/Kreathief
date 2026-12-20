@@ -17,6 +17,7 @@ export interface ExportOptions {
     scale?: number;
     invert?: boolean;
   } | null;
+  preloadedImageCache?: Map<string, HTMLImageElement>;
 }
 
 export interface ExportLayerShape {

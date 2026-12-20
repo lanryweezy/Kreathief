@@ -1503,8 +1503,8 @@ export async function exportToCanvas(
   const allNodes = (nodesInput || []).map(layerToDesignNode);
 
   // Preload every image up-front so drawImage never races the network —
-  // previously uncached images were silently replaced by placeholder fills.
-  const imageCache = new Map<string, HTMLImageElement>();
+  // reuse caller-provided cache across animated video frames to avoid redundant decodes.
+  const imageCache = options.preloadedImageCache || new Map<string, HTMLImageElement>();
   const imageUrls = Array.from(
     new Set(
       [
@@ -1517,7 +1517,7 @@ export async function exportToCanvas(
           ...(n.inpaintNodes || []).map((p: any) => p.patchSrc),
         ]),
         options.textureOverlay?.svgDataUri,
-      ].filter((url): url is string => typeof url === 'string' && url.length > 0)
+      ].filter((url): url is string => typeof url === 'string' && url.length > 0 && !imageCache.has(url))
     )
   );
   await Promise.all(
