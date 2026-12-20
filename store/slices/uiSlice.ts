@@ -66,6 +66,22 @@ export interface UISlice {
   hoveredLayerId?: string | null;
   selectedAiModel: string;
 
+  // Motion Timeline & Full-Artboard 60fps Playback State
+  motionIsPlaying: boolean;
+  motionCurrentTime: number;
+  motionDuration: number;
+  motionLoop: boolean;
+  motionPlaybackRate: number;
+  showMotionTimeline: boolean;
+
+  setMotionIsPlaying: (playing: boolean) => void;
+  setMotionCurrentTime: (timeSec: number) => void;
+  setMotionDuration: (durationSec: number) => void;
+  setMotionLoop: (loop: boolean) => void;
+  setMotionPlaybackRate: (rate: number) => void;
+  setShowMotionTimeline: (show: boolean) => void;
+  playMotionFromStart: (durationSec?: number) => void;
+
   setHoveredLayerId?: (id: string | null) => void;
 
   setIsSmartMaskMode?: (isSmartMaskMode: boolean) => void;
@@ -203,6 +219,38 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
   aspectLocked: false,
   favoriteTemplates: [],
   favoriteProjects: [],
+
+  motionIsPlaying: false,
+  motionCurrentTime: 0,
+  motionDuration: 5,
+  motionLoop: true,
+  motionPlaybackRate: 1,
+  showMotionTimeline: false,
+
+  setMotionIsPlaying: (motionIsPlaying) => set({ motionIsPlaying }),
+  setMotionCurrentTime: (motionCurrentTime) => set({ motionCurrentTime: Math.max(0, motionCurrentTime) }),
+  setMotionDuration: (motionDuration) =>
+    set((state) => {
+      const clamped = Math.max(1, Math.min(30, motionDuration));
+      return {
+        motionDuration: clamped,
+        motionCurrentTime: Math.min(state.motionCurrentTime, clamped),
+      };
+    }),
+  setMotionLoop: (motionLoop) => set({ motionLoop }),
+  setMotionPlaybackRate: (motionPlaybackRate) => set({ motionPlaybackRate }),
+  setShowMotionTimeline: (showMotionTimeline) =>
+    set((state) => ({
+      showMotionTimeline,
+      ...(showMotionTimeline ? {} : { motionIsPlaying: false, motionCurrentTime: 0 }),
+    })),
+  playMotionFromStart: (durationSec) =>
+    set((state) => ({
+      showMotionTimeline: true,
+      motionDuration: durationSec ? Math.max(2, Math.min(30, durationSec)) : state.motionDuration,
+      motionCurrentTime: 0,
+      motionIsPlaying: true,
+    })),
 
   setIsSmartMaskMode: (isSmartMaskMode) => set({ isSmartMaskMode }),
   setHoveredMaskBoundary: (hoveredMaskBoundary) => set({ hoveredMaskBoundary }),

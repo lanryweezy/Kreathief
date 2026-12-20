@@ -135,18 +135,47 @@ export interface Stroke {
   alignment?: 'inside' | 'center' | 'outside';
 }
 
+export type AnimationEasing =
+  | 'linear'
+  | 'ease-in'
+  | 'ease-out'
+  | 'ease-in-out'
+  | 'bounce'
+  | 'spring'
+  | 'elastic'
+  | 'back-out'
+  | 'expo-out'
+  | 'glitch';
+
+export interface LayerLoopAnimation {
+  type: 'none' | 'float' | 'pulse' | 'bounce' | 'shake' | 'rotate';
+  duration: number; // seconds per cycle
+  intensity?: number;
+}
+
+export interface LayerExitAnimation {
+  type: 'none' | 'fade' | 'slide' | 'zoom' | 'flip';
+  direction?: 'up' | 'down' | 'left' | 'right';
+  duration: number; // seconds
+  startTime?: number; // optional explicit start time in seconds (defaults to totalDuration - duration)
+  easing?: AnimationEasing;
+  intensity?: number;
+}
+
 export interface AnimationSettings {
   type: 'none' | 'fade' | 'slide' | 'zoom' | 'rotate' | 'bounce' | 'pulse' | 'shake' | 'flip' | 'float' | 'path';
   direction?: 'up' | 'down' | 'left' | 'right' | 'in' | 'out';
   duration: number; // seconds
   delay: number; // seconds
-  easing: 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'bounce';
+  easing: AnimationEasing;
   iterationCount: number | 'infinite';
   intensity?: number;
   angle?: number;
   pathData?: string;
   motionPathId?: string;
   autoRotate?: boolean;
+  loop?: LayerLoopAnimation;
+  exit?: LayerExitAnimation;
   smartAnimate?: boolean;
   smartAnimateDuration?: number;
   smartAnimateEasing?: 'ease' | 'ease-in-out' | 'ease-out' | 'spring' | 'bounce' | 'linear';

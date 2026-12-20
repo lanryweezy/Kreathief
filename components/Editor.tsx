@@ -68,6 +68,9 @@ import { BrandLoader } from './BrandLoader';
 const VersionDiffModal = React.lazy(() =>
   import('./modals/VersionDiffModal').then((m) => ({ default: m.VersionDiffModal }))
 );
+const MotionTimelineBar = React.lazy(() =>
+  import('./motion/MotionTimelineBar').then((m) => ({ default: m.MotionTimelineBar }))
+);
 
 interface EditorProps {
   initialProject?: Project;
@@ -830,6 +833,17 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                 >
                   <Icons.Layout className="w-4 h-4" />
                 </button>
+                <button
+                  onClick={() => {
+                    const state = useStore.getState();
+                    state.setShowMotionTimeline(!state.showMotionTimeline);
+                  }}
+                  className="p-2 rounded-lg transition-all flex items-center justify-center text-zinc-400 hover:bg-white/10 hover:text-white"
+                  title="Toggle Motion Timeline"
+                  aria-label="Toggle Motion Timeline"
+                >
+                  <Icons.Play className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
 
@@ -853,6 +867,9 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               </div>
             )}
           </div>
+          <React.Suspense fallback={null}>
+            <MotionTimelineBar />
+          </React.Suspense>
         </div>
 
         {/* Floating Panels */}

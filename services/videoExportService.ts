@@ -5,107 +5,14 @@
 
 import { Layer, Artboard, AnimationSettings } from '../types';
 import { exportDesignToImage, exportToCanvas, layerToDesignNode } from './exportService';
+import { applyMotionToLayerForCanvas, evaluateEasing, hasAnyMotion } from '../utils/motion/motionEngine';
 
 function applyEasing(t: number, easing: AnimationSettings['easing'] = 'ease-out'): number {
-  let x = Math.max(0, Math.min(1, t));
-  switch (easing) {
-    case 'linear':
-      return x;
-    case 'ease-in':
-      return x * x;
-    case 'ease-in-out':
-      return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
-    case 'bounce': {
-      const n1 = 7.5625;
-      const d1 = 2.75;
-      if (x < 1 / d1) {
-        return n1 * x * x;
-      }
-      if (x < 2 / d1) {
-        return n1 * (x -= 1.5 / d1) * x + 0.75;
-      }
-      if (x < 2.5 / d1) {
-        return n1 * (x -= 2.25 / d1) * x + 0.9375;
-      }
-      return n1 * (x -= 2.625 / d1) * x + 0.984375;
-    }
-    case 'ease-out':
-    default:
-      return 1 - Math.pow(1 - x, 3);
-  }
+  return evaluateEasing(t, easing);
 }
 
-function animateLayerAtTime(layer: Layer, timeSec: number): Layer {
-  const anim = layer.animation;
-  if (!anim || anim.type === 'none') {
-    return layer;
-  }
-
-  const duration = Math.max(0.1, anim.duration || 0.8);
-  const delay = Math.max(0, anim.delay || 0);
-  const elapsed = timeSec - delay;
-
-  if (elapsed < 0) {
-    // Before entrance animation starts, keep entrance types hidden
-    if (anim.type === 'fade' || anim.type === 'slide' || anim.type === 'zoom') {
-      return { ...layer, opacity: 0 };
-    }
-    return layer;
-  }
-
-  const rawProgress =
-    anim.iterationCount === 'infinite' ? (elapsed % duration) / duration : Math.min(1, elapsed / duration);
-  const p = applyEasing(rawProgress, anim.easing);
-  const baseOpacity = layer.opacity ?? 1;
-  const intensity = anim.intensity ?? 1;
-
-  switch (anim.type) {
-    case 'fade':
-      return { ...layer, opacity: baseOpacity * p };
-    case 'slide': {
-      const dist = 120 * intensity * (1 - p);
-      const dx = anim.direction === 'left' ? dist : anim.direction === 'right' ? -dist : 0;
-      const dy = anim.direction === 'down' ? -dist : anim.direction === 'left' || anim.direction === 'right' ? 0 : dist;
-      return { ...layer, x: layer.x + dx, y: layer.y + dy, opacity: baseOpacity * Math.min(1, p * 1.4) };
-    }
-    case 'zoom': {
-      const scale = 0.65 + 0.35 * p;
-      const nw = layer.width * scale;
-      const nh = layer.height * scale;
-      return {
-        ...layer,
-        x: layer.x + (layer.width - nw) / 2,
-        y: layer.y + (layer.height - nh) / 2,
-        width: nw,
-        height: nh,
-        opacity: baseOpacity * p,
-      };
-    }
-    case 'rotate':
-      return { ...layer, rotation: (layer.rotation || 0) + (anim.angle ?? 360) * p };
-    case 'bounce': {
-      const jump = Math.abs(Math.sin(rawProgress * Math.PI * 2)) * 28 * intensity * (1 - rawProgress * 0.4);
-      return { ...layer, y: layer.y - jump };
-    }
-    case 'pulse': {
-      const pulseScale = 1 + Math.sin(rawProgress * Math.PI * 2) * 0.08 * intensity;
-      const nw = layer.width * pulseScale;
-      const nh = layer.height * pulseScale;
-      return {
-        ...layer,
-        x: layer.x + (layer.width - nw) / 2,
-        y: layer.y + (layer.height - nh) / 2,
-        width: nw,
-        height: nh,
-      };
-    }
-    case 'shake':
-      return { ...layer, x: layer.x + Math.sin(rawProgress * Math.PI * 6) * 14 * intensity * (1 - rawProgress) };
-    case 'float':
-      return { ...layer, y: layer.y + Math.sin(elapsed * 2.2) * 16 * intensity };
-    default:
-      return layer;
-  }
+function animateLayerAtTime(layer: Layer, timeSec: number, totalDuration = 5): Layer {
+  return applyMotionToLayerForCanvas(layer, timeSec, totalDuration);
 }
 
 export interface VideoExportOptions {
@@ -190,7 +97,7 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
   const frameIntervalMs = 1000 / fps;
   const baseLayers = artboard.layers || [];
   const resolvedBg = (artboard as any).backgroundColor || options.backgroundColor || '#ffffff';
-  const hasAnimatedLayers = baseLayers.some((l) => l.animation && l.animation.type && l.animation.type !== 'none');
+  const hasAnimatedLayers = baseLayers.some((l) => hasAnyMotion(l.animation));
   const sharedFrameImageCache = new Map<string, HTMLImageElement>();
 
   // If no layers have keyframe animations, capture a single true-WYSIWYG canvas frame via
@@ -307,7 +214,7 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
       if (staticFrameImg) {
         ctx.drawImage(staticFrameImg, 0, 0, width, height);
       } else {
-        const animatedNodes = baseLayers.map((l) => layerToDesignNode(animateLayerAtTime(l, currentTimeSec)));
+        const animatedNodes = baseLayers.map((l) => layerToDesignNode(animateLayerAtTime(l, currentTimeSec, duration)));
         await exportToCanvas(canvas, animatedNodes, {
           format: 'png',
           scale,
@@ -430,7 +337,9 @@ export async function exportSlideshowToVideo(
       const slideLocalSec = currentSec - slideIndex * slideDurationSeconds;
       const currentAb = artboards[slideIndex];
       const nextAb = slideIndex < totalSlides - 1 ? artboards[slideIndex + 1] : null;
-      const nodes = (currentAb.layers || []).map((l) => layerToDesignNode(animateLayerAtTime(l, slideLocalSec)));
+      const nodes = (currentAb.layers || []).map((l) =>
+        layerToDesignNode(animateLayerAtTime(l, slideLocalSec, slideDurationSeconds))
+      );
       const currentBg = (currentAb as any).backgroundColor || options.backgroundColor || '#0f172a';
 
       const progress = frame / totalFrames;

@@ -10,6 +10,16 @@ import {
   getShapeDefaultColor as registryGetShapeDefaultColor,
   parseShapePolygonPoints,
 } from './layers/shapeRegistry';
+import { easingToCssTimingFunction } from './motion/motionEngine';
+
+const STANDARD_CSS_EASINGS = new Set(['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out']);
+
+function resolveCssTiming(easing?: AnimationSettings['easing']): string {
+  if (!easing) {
+    return 'ease-out';
+  }
+  return STANDARD_CSS_EASINGS.has(easing) ? easing : easingToCssTimingFunction(easing);
+}
 
 /**
  * Gets animation styles for a layer
@@ -19,6 +29,8 @@ export const getAnimationStyle = (anim?: AnimationSettings): React.CSSProperties
     return {};
   }
 
+  const timingFn = resolveCssTiming(anim.easing);
+
   if (anim.type === 'path' && anim.pathData) {
     return {
       offsetPath: `path('${anim.pathData}')`,
@@ -26,17 +38,23 @@ export const getAnimationStyle = (anim?: AnimationSettings): React.CSSProperties
       animationName: 'motion-path-follow',
       animationDuration: `${anim.duration || 3}s`,
       animationDelay: `${anim.delay || 0}s`,
-      animationTimingFunction: anim.easing || 'ease-in-out',
+      animationTimingFunction: timingFn,
       animationIterationCount: anim.iterationCount === 'infinite' ? 'infinite' : anim.iterationCount,
       animationFillMode: 'both',
     };
   }
 
+  const resolvedName =
+    anim.type === 'slide' &&
+    (anim.direction === 'up' || anim.direction === 'down' || anim.direction === 'left' || anim.direction === 'right')
+      ? `slide-${anim.direction}`
+      : anim.type;
+
   return {
-    animationName: anim.type,
+    animationName: resolvedName,
     animationDuration: `${anim.duration}s`,
     animationDelay: `${anim.delay}s`,
-    animationTimingFunction: anim.easing,
+    animationTimingFunction: timingFn,
     animationIterationCount: anim.iterationCount === 'infinite' ? 'infinite' : anim.iterationCount,
     animationFillMode: 'both',
   };

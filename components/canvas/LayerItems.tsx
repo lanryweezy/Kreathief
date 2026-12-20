@@ -15,6 +15,12 @@ import {
   CanvasFilters,
 } from '../../types';
 import { getLayerClipPath, getAnimationStyle } from '../../utils/layerRendering';
+import {
+  evaluateLayerMotionAtTime,
+  hasAnyMotion,
+  mergeLayerMotionStyle,
+  motionStateToCssStyle,
+} from '../../utils/motion/motionEngine';
 import { buildVariableStrokeOutline, profileWidthFn } from '../../utils/variableStroke';
 import { buildFilterString, getLayerStyle } from '../../utils/layers';
 import { computeImageRenderGeometry } from '../../utils/imageEdgeResize';
@@ -76,6 +82,22 @@ const GRADIENT_MAP_TABLES: Record<string, { r: string; g: string; b: string }> =
     b: '0.04 0.04 0.92 0.95',
   },
 };
+
+function useLiveLayerMotionStyle(layer: Layer, fallbackAnim?: AnimationSettings): React.CSSProperties {
+  const isTimelineActive = useStore((s) =>
+    Boolean(s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0)
+  );
+  const motionTime = useStore((s) =>
+    s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0 ? s.motionCurrentTime : 0
+  );
+  const motionDuration = useStore((s) => s.motionDuration || 5);
+
+  if (isTimelineActive && hasAnyMotion(layer.animation)) {
+    const evalState = evaluateLayerMotionAtTime(layer, motionTime, motionDuration);
+    return motionStateToCssStyle(evalState);
+  }
+  return getAnimationStyle(fallbackAnim);
+}
 
 export const StickerFilter = React.memo(({ layerId, effect }: { layerId: string; effect: any }) => {
   if (!effect || !effect.enabled) {
@@ -480,15 +502,17 @@ export const GroupLayerItem = React.memo(
       },
       ref
     ) => {
-      const animStyle = getAnimationStyle(isSelected && previewAnimation ? previewAnimation : layer.animation);
+      const animStyle = useLiveLayerMotionStyle(
+        layer,
+        isSelected && previewAnimation ? previewAnimation : layer.animation
+      );
 
       return (
         <div
           ref={ref}
           className={`absolute ${isHovered && !isSelected && !isInteracting ? 'ring-1 ring-brand-400' : ''}`}
           style={{
-            ...getLayerStyle(layer),
-            ...animStyle,
+            ...mergeLayerMotionStyle(getLayerStyle(layer), animStyle),
             clipPath: maskPath,
             WebkitClipPath: maskPath,
             pointerEvents: 'none', // Groups pass hits to their visible children
@@ -561,7 +585,10 @@ export const ImageLayerItem = React.memo(
       const fxScope = React.useId().replace(/:/g, '');
       const scaleX = imgLayer.flipX ? -1 : 1;
       const scaleY = imgLayer.flipY ? -1 : 1;
-      const animStyle = getAnimationStyle(isSelected && previewAnimation ? previewAnimation : imgLayer.animation);
+      const animStyle = useLiveLayerMotionStyle(
+        imgLayer,
+        isSelected && previewAnimation ? previewAnimation : imgLayer.animation
+      );
 
       const renderGeom = computeImageRenderGeometry(imgLayer);
       const crop = renderGeom.crop;
@@ -872,7 +899,10 @@ export const ShapeLayerItem = React.memo(
       const activeGrad =
         shapeLayer.gradient && shapeLayer.gradient.enabled ? shapeLayer.gradient : parseCssGradient(shapeLayer.color);
       const clipPath = getLayerClipPath(shapeLayer);
-      const animStyle = getAnimationStyle(isSelected && previewAnimation ? previewAnimation : shapeLayer.animation);
+      const animStyle = useLiveLayerMotionStyle(
+        shapeLayer,
+        isSelected && previewAnimation ? previewAnimation : shapeLayer.animation
+      );
 
       const containerStyle = React.useMemo(() => {
         const base = getLayerStyle(shapeLayer);
@@ -1368,7 +1398,10 @@ export const TextLayerItem = React.memo(
           loadFont(textLayer.fontFamily);
         }
       }, [textLayer.fontFamily]);
-      const animStyle = getAnimationStyle(isSelected && previewAnimation ? previewAnimation : textLayer.animation);
+      const animStyle = useLiveLayerMotionStyle(
+        textLayer,
+        isSelected && previewAnimation ? previewAnimation : textLayer.animation
+      );
       const grad: any = textLayer.gradient;
       const isGradientColor =
         textLayer.color?.startsWith('linear-gradient') ||
@@ -1439,10 +1472,9 @@ export const TextLayerItem = React.memo(
           }}
           className={`absolute group text-layer-item text-layer ${isEditing ? 'cursor-text select-text z-50' : 'cursor-move'}`}
           style={{
-            ...getLayerStyle(textLayer),
+            ...mergeLayerMotionStyle(getLayerStyle(textLayer), animStyle),
             minHeight: textLayer.height ? `${textLayer.height}px` : undefined,
             height: 'auto', // Override getLayerStyle height for TextLayers which auto-flow
-            ...animStyle,
           }}
         >
           {isHovered && !isSelected && !textLayer.locked && !isDragOver && !isInteracting && (

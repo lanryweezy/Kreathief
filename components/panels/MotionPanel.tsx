@@ -19,17 +19,40 @@ const ANIMATION_TYPES = [
 ];
 
 const EASING_OPTIONS = [
-  { value: 'linear', label: 'Linear' },
-  { value: 'ease-in', label: 'Ease In' },
+  { value: 'spring', label: 'Spring (Physics)' },
+  { value: 'expo-out', label: 'Expo Out (Snappy)' },
+  { value: 'back-out', label: 'Back Out (Overshoot)' },
+  { value: 'elastic', label: 'Elastic Pop' },
+  { value: 'bounce', label: 'Bounce' },
+  { value: 'glitch', label: 'Glitch Step' },
   { value: 'ease-out', label: 'Ease Out' },
   { value: 'ease-in-out', label: 'Ease In Out' },
-  { value: 'bounce', label: 'Bounce' },
+  { value: 'ease-in', label: 'Ease In' },
+  { value: 'linear', label: 'Linear' },
 ];
+
+const LOOP_TYPES = [
+  { type: 'none', label: 'None' },
+  { type: 'float', label: 'Float' },
+  { type: 'pulse', label: 'Pulse' },
+  { type: 'bounce', label: 'Bounce' },
+  { type: 'shake', label: 'Shake' },
+  { type: 'rotate', label: 'Spin' },
+] as const;
+
+const EXIT_TYPES = [
+  { type: 'none', label: 'None' },
+  { type: 'fade', label: 'Fade Out' },
+  { type: 'slide', label: 'Slide Out' },
+  { type: 'zoom', label: 'Zoom Out' },
+  { type: 'flip', label: 'Flip Out' },
+] as const;
 
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { generateBeatSyncedDelays, analyzeAudioBeatSync } from '../../utils/motion/beatSync';
 import { extractPathFromLayer } from '../../utils/motion/motionPath';
+import { getArtboardMotionDuration } from '../../utils/motion/motionEngine';
 import { AI_CREDIT_COSTS, formatCreditCost } from '../../config/creditCosts';
 import { aiModelsService } from '../../services/aiModelsService';
 import {
@@ -140,6 +163,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
   const [isGeneratingReel, setIsGeneratingReel] = React.useState(false);
   const [reelStatus, setReelStatus] = React.useState<string>('');
   const [selectedMotionPreset, setSelectedMotionPreset] = React.useState<string>('orbit');
+  const [motionStageTab, setMotionStageTab] = React.useState<'enter' | 'loop' | 'exit'>('enter');
   const audioInputRef = React.useRef<HTMLInputElement>(null);
   const selectedLayerId = selectedLayerIds[selectedLayerIds.length - 1] || null;
   // Imperative loop avoids flatMap intermediate allocations and terminates early on match
@@ -240,6 +264,12 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
       });
 
       if (type !== 'none') {
+        const updatedLayers = activeArtboard.layers.map((l) => ({
+          ...l,
+          animation: choreography.get(l.id) || l.animation,
+        }));
+        const naturalDur = getArtboardMotionDuration(updatedLayers, 5);
+        st.playMotionFromStart?.(naturalDur);
         const firstAnimated = Array.from(choreography.values()).find((a) => a.type !== 'none');
         if (firstAnimated) {
           onPreviewMotion?.(firstAnimated);
@@ -296,22 +326,37 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
             {/* Interactive Multi-Track Choreography Timeline */}
             {timelineLayers.length > 0 && (
               <div className="mt-3 p-3 rounded-xl bg-black/30 border border-white/10 space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-1.5">
                   <span className="text-[10px] font-black uppercase tracking-wider text-gray-300">
                     Layer Timeline (0s - {maxTimelineSec.toFixed(1)}s)
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const first = timelineLayers.find((l) => l.animation && l.animation.type !== 'none')?.animation;
-                      if (first) {
-                        onPreviewMotion?.(first);
-                      }
-                    }}
-                    className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[9px] font-bold text-white border border-white/15 cursor-pointer"
-                  >
-                    Play Preview
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const st = useStore.getState();
+                        st.setShowMotionTimeline?.(!st.showMotionTimeline);
+                      }}
+                      className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[9px] font-bold text-gray-300 hover:text-white border border-white/10 cursor-pointer"
+                    >
+                      Timeline
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const st = useStore.getState();
+                        const naturalDur = getArtboardMotionDuration(timelineLayers, 5);
+                        st.playMotionFromStart?.(naturalDur);
+                        const first = timelineLayers.find((l) => l.animation && l.animation.type !== 'none')?.animation;
+                        if (first) {
+                          onPreviewMotion?.(first);
+                        }
+                      }}
+                      className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[9px] font-bold text-white border border-white/20 cursor-pointer"
+                    >
+                      Play All
+                    </button>
+                  </div>
                 </div>
                 <div className="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar pr-1">
                   {timelineLayers.slice(0, 10).map((layer) => {
@@ -603,173 +648,397 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
   return (
     <div className="flex flex-col h-full bg-surface-dark-2 overflow-hidden">
       <PanelHeader title="Motion" icon={<Icons.Play className="w-5 h-5" />} />
-      <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-6 flex flex-col">
-        {/* Animation Types Grid */}
-        <div className="grid grid-cols-3 gap-2">
-          {ANIMATION_TYPES.map((t) => (
+      <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-5 flex flex-col">
+        {/* 3-Stage Motion Tabs: Enter / Idle Loop / Exit */}
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/40 border border-white/10">
+          {(
+            [
+              { id: 'enter', label: '1. Enter', active: anim.type !== 'none' },
+              { id: 'loop', label: '2. Loop', active: Boolean(anim.loop && anim.loop.type !== 'none') },
+              { id: 'exit', label: '3. Exit', active: Boolean(anim.exit && anim.exit.type !== 'none') },
+            ] as const
+          ).map((tab) => (
             <button
-              key={t.type}
-              onClick={() => updateAnim({ type: t.type as any })}
-              className={`flex flex-col items-center justify-center p-3 rounded-lg border transition-all aspect-square ${
-                anim.type === t.type
-                  ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
-                  : 'bg-surface-dark-3 border-transparent text-gray-400 hover:bg-surface-dark-5 hover:text-white'
+              key={tab.id}
+              type="button"
+              onClick={() => setMotionStageTab(tab.id)}
+              className={`py-1.5 px-2 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                motionStageTab === tab.id
+                  ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
               }`}
             >
-              <t.icon className="w-5 h-5 mb-1.5" />
-              <span className="text-[10px] font-bold">{t.label}</span>
+              <span>{tab.label}</span>
+              {tab.active && (
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    motionStageTab === tab.id ? 'bg-emerald-600' : 'bg-emerald-400'
+                  }`}
+                />
+              )}
             </button>
           ))}
         </div>
 
-        {anim.type === 'path' && (
-          <div className="space-y-4 animate-fadeIn p-3.5 bg-surface-dark-3 rounded-xl border border-white/10">
-            <span className="text-xs font-bold text-white uppercase tracking-wider block">Motion Path Trajectory</span>
+        {motionStageTab === 'loop' ? (
+          <div className="space-y-4">
             <p className="text-[10px] text-gray-400">
-              Attach this layer to glide along any vector pen stroke or drawn path.
+              Continuous idle motion that blends smoothly after the entrance completes.
             </p>
-
-            <div className="space-y-2">
-              <label className="text-[10px] text-gray-400 block">Select Vector Path</label>
-              {availablePathLayers.length > 0 ? (
-                <select
-                  value={anim.motionPathId || ''}
-                  onChange={(e) => {
-                    const chosenId = e.target.value;
-                    const chosenLayer = availablePathLayers.find((pl) => pl.id === chosenId);
-                    if (chosenLayer) {
-                      const extracted = extractPathFromLayer(chosenLayer);
+            <div className="grid grid-cols-3 gap-1.5">
+              {LOOP_TYPES.map((lt) => {
+                const currentLoopType = anim.loop?.type || 'none';
+                return (
+                  <button
+                    key={lt.type}
+                    type="button"
+                    onClick={() =>
                       updateAnim({
-                        motionPathId: chosenId,
-                        pathData: extracted || undefined,
-                      });
+                        loop:
+                          lt.type === 'none'
+                            ? { type: 'none', duration: 2.4, intensity: 1 }
+                            : {
+                                type: lt.type,
+                                duration: anim.loop?.duration || 2.4,
+                                intensity: anim.loop?.intensity ?? 1,
+                              },
+                      })
                     }
-                  }}
-                  className="w-full bg-surface-dark-4 border border-white/10 text-white text-xs rounded p-2 outline-none focus:border-white/40"
-                >
-                  <option value="">-- Choose a path layer --</option>
-                  {availablePathLayers.map((pl) => (
-                    <option key={pl.id} value={pl.id}>
-                      {pl.name || `Path (${pl.type})`}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div className="text-[10px] text-amber-400/90 bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20">
-                  Draw a path on the canvas using the Draw/Pen tool first to bind as a motion trajectory.
-                </div>
-              )}
+                    className={`py-2 px-2 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                      currentLoopType === lt.type
+                        ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                        : 'bg-surface-dark-3 border-white/10 text-gray-300 hover:border-white/30'
+                    }`}
+                  >
+                    {lt.label}
+                  </button>
+                );
+              })}
             </div>
-
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-[11px] text-gray-300">Orient Along Tangent (Auto-Rotate)</span>
-              <input
-                type="checkbox"
-                checked={anim.autoRotate !== false}
-                onChange={(e) => updateAnim({ autoRotate: e.target.checked })}
-                className="rounded accent-white focus:ring-0 w-4 h-4 cursor-pointer"
-              />
-            </div>
-          </div>
-        )}
-
-        {anim.type !== 'none' && (
-          <div className="space-y-4 animate-fadeIn">
-            <div className="h-px bg-white/10 w-full" />
-
-            {/* Settings */}
-            <div className="space-y-3">
-              <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block">Timing</span>
-
-              <div className="space-y-1">
-                <div className="flex justify-between text-[10px]">
-                  <span className="text-gray-400">Duration</span>
-                  <span className="text-white font-mono">{anim.duration}s</span>
-                </div>
-                <input
-                  type="range"
-                  aria-label="Animation Duration"
-                  min="0.1"
-                  max="10"
-                  step="0.1"
-                  value={anim.duration}
-                  onPointerDown={beginAnimSliderBatch}
-                  onPointerUp={endAnimSliderBatch}
-                  onBlur={endAnimSliderBatch}
-                  onChange={(e) => updateAnim({ duration: parseFloat(e.target.value) })}
-                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex justify-between text-[10px]">
-                  <span className="text-gray-400">Delay</span>
-                  <span className="text-white font-mono">{anim.delay}s</span>
-                </div>
-                <input
-                  type="range"
-                  aria-label="Animation Delay"
-                  min="0"
-                  max="5"
-                  step="0.1"
-                  value={anim.delay}
-                  onPointerDown={beginAnimSliderBatch}
-                  onPointerUp={endAnimSliderBatch}
-                  onBlur={endAnimSliderBatch}
-                  onChange={(e) => updateAnim({ delay: parseFloat(e.target.value) })}
-                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block">Style</span>
-
-              <div className="space-y-1">
-                <label className="text-[10px] text-gray-400 block mb-1">Easing</label>
-                <select
-                  value={anim.easing}
-                  onChange={(e) => updateAnim({ easing: e.target.value as any })}
-                  className="w-full bg-surface-dark-3 border border-white/10 text-white text-xs rounded p-2 outline-none focus:border-white/40"
-                >
-                  {EASING_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {anim.type !== 'path' && (
+            {anim.loop && anim.loop.type !== 'none' && (
+              <div className="space-y-3 pt-2 border-t border-white/10">
                 <div className="space-y-1">
-                  <label className="text-[10px] text-gray-400 block mb-1">Direction</label>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {['in', 'out', 'left', 'right', 'up', 'down'].map((dir) => (
-                      <button
-                        key={dir}
-                        onClick={() => updateAnim({ direction: dir as any })}
-                        className={`text-[10px] py-1.5 rounded capitalize transition-all ${
-                          anim.direction === dir
-                            ? 'bg-[#FAFAFA] text-[#0A0A0C]'
-                            : 'bg-surface-dark-3 text-gray-400 hover:bg-surface-dark-5'
-                        }`}
-                      >
-                        {dir}
-                      </button>
-                    ))}
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-gray-400">Cycle Duration</span>
+                    <span className="text-white font-mono">{anim.loop.duration}s</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.4"
+                    max="6"
+                    step="0.2"
+                    value={anim.loop.duration}
+                    onPointerDown={beginAnimSliderBatch}
+                    onPointerUp={endAnimSliderBatch}
+                    onChange={(e) => updateAnim({ loop: { ...anim.loop!, duration: parseFloat(e.target.value) } })}
+                    className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-gray-400">Intensity</span>
+                    <span className="text-white font-mono">{(anim.loop.intensity ?? 1).toFixed(1)}x</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.3"
+                    max="2.5"
+                    step="0.1"
+                    value={anim.loop.intensity ?? 1}
+                    onPointerDown={beginAnimSliderBatch}
+                    onPointerUp={endAnimSliderBatch}
+                    onChange={(e) => updateAnim({ loop: { ...anim.loop!, intensity: parseFloat(e.target.value) } })}
+                    className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        ) : motionStageTab === 'exit' ? (
+          <div className="space-y-4">
+            <p className="text-[10px] text-gray-400">
+              Clean exit animation at the end of the timeline for seamless looping Reels.
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {EXIT_TYPES.map((et) => {
+                const currentExitType = anim.exit?.type || 'none';
+                return (
+                  <button
+                    key={et.type}
+                    type="button"
+                    onClick={() =>
+                      updateAnim({
+                        exit:
+                          et.type === 'none'
+                            ? { type: 'none', duration: 0.5 }
+                            : {
+                                type: et.type,
+                                direction: anim.exit?.direction || 'down',
+                                duration: anim.exit?.duration || 0.5,
+                                easing: anim.exit?.easing || 'ease-in',
+                                intensity: anim.exit?.intensity ?? 1,
+                              },
+                      })
+                    }
+                    className={`py-2 px-2 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                      currentExitType === et.type
+                        ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                        : 'bg-surface-dark-3 border-white/10 text-gray-300 hover:border-white/30'
+                    }`}
+                  >
+                    {et.label}
+                  </button>
+                );
+              })}
+            </div>
+            {anim.exit && anim.exit.type !== 'none' && (
+              <div className="space-y-3 pt-2 border-t border-white/10">
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[10px]">
+                    <span className="text-gray-400">Exit Duration</span>
+                    <span className="text-white font-mono">{anim.exit.duration}s</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.1"
+                    max="3"
+                    step="0.1"
+                    value={anim.exit.duration}
+                    onPointerDown={beginAnimSliderBatch}
+                    onPointerUp={endAnimSliderBatch}
+                    onChange={(e) => updateAnim({ exit: { ...anim.exit!, duration: parseFloat(e.target.value) } })}
+                    className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                  />
+                </div>
+                {anim.exit.type === 'slide' && (
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-gray-400 block">Exit Direction</label>
+                    <div className="grid grid-cols-4 gap-1">
+                      {(['up', 'down', 'left', 'right'] as const).map((dir) => (
+                        <button
+                          key={dir}
+                          type="button"
+                          onClick={() => updateAnim({ exit: { ...anim.exit!, direction: dir } })}
+                          className={`text-[10px] py-1 rounded capitalize cursor-pointer ${
+                            (anim.exit?.direction || 'down') === dir
+                              ? 'bg-[#FAFAFA] text-[#0A0A0C] font-bold'
+                              : 'bg-surface-dark-3 text-gray-400 hover:text-white'
+                          }`}
+                        >
+                          {dir}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Animation Types Grid */}
+            <div className="grid grid-cols-3 gap-2">
+              {ANIMATION_TYPES.map((t) => (
+                <button
+                  key={t.type}
+                  onClick={() => updateAnim({ type: t.type as any })}
+                  className={`flex flex-col items-center justify-center p-3 rounded-lg border transition-all aspect-square ${
+                    anim.type === t.type
+                      ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                      : 'bg-surface-dark-3 border-transparent text-gray-400 hover:bg-surface-dark-5 hover:text-white'
+                  }`}
+                >
+                  <t.icon className="w-5 h-5 mb-1.5" />
+                  <span className="text-[10px] font-bold">{t.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {anim.type === 'path' && (
+              <div className="space-y-4 animate-fadeIn p-3.5 bg-surface-dark-3 rounded-xl border border-white/10">
+                <span className="text-xs font-bold text-white uppercase tracking-wider block">
+                  Motion Path Trajectory
+                </span>
+                <p className="text-[10px] text-gray-400">
+                  Attach this layer to glide along any vector pen stroke or drawn path.
+                </p>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] text-gray-400 block">Select Vector Path</label>
+                  {availablePathLayers.length > 0 ? (
+                    <select
+                      value={anim.motionPathId || ''}
+                      onChange={(e) => {
+                        const chosenId = e.target.value;
+                        const chosenLayer = availablePathLayers.find((pl) => pl.id === chosenId);
+                        if (chosenLayer) {
+                          const extracted = extractPathFromLayer(chosenLayer);
+                          updateAnim({
+                            motionPathId: chosenId,
+                            pathData: extracted || undefined,
+                          });
+                        }
+                      }}
+                      className="w-full bg-surface-dark-4 border border-white/10 text-white text-xs rounded p-2 outline-none focus:border-white/40"
+                    >
+                      <option value="">-- Choose a path layer --</option>
+                      {availablePathLayers.map((pl) => (
+                        <option key={pl.id} value={pl.id}>
+                          {pl.name || `Path (${pl.type})`}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="text-[10px] text-amber-400/90 bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20">
+                      Draw a path on the canvas using the Draw/Pen tool first to bind as a motion trajectory.
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] text-gray-300">Orient Along Tangent (Auto-Rotate)</span>
+                  <input
+                    type="checkbox"
+                    checked={anim.autoRotate !== false}
+                    onChange={(e) => updateAnim({ autoRotate: e.target.checked })}
+                    className="rounded accent-white focus:ring-0 w-4 h-4 cursor-pointer"
+                  />
+                </div>
+              </div>
+            )}
+
+            {anim.type !== 'none' && (
+              <div className="space-y-4 animate-fadeIn">
+                <div className="h-px bg-white/10 w-full" />
+
+                {/* Settings */}
+                <div className="space-y-3">
+                  <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block">Timing</span>
+
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[10px]">
+                      <span className="text-gray-400">Duration</span>
+                      <span className="text-white font-mono">{anim.duration}s</span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Animation Duration"
+                      min="0.1"
+                      max="10"
+                      step="0.1"
+                      value={anim.duration}
+                      onPointerDown={beginAnimSliderBatch}
+                      onPointerUp={endAnimSliderBatch}
+                      onBlur={endAnimSliderBatch}
+                      onChange={(e) => updateAnim({ duration: parseFloat(e.target.value) })}
+                      className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[10px]">
+                      <span className="text-gray-400">Delay</span>
+                      <span className="text-white font-mono">{anim.delay}s</span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Animation Delay"
+                      min="0"
+                      max="5"
+                      step="0.1"
+                      value={anim.delay}
+                      onPointerDown={beginAnimSliderBatch}
+                      onPointerUp={endAnimSliderBatch}
+                      onBlur={endAnimSliderBatch}
+                      onChange={(e) => updateAnim({ delay: parseFloat(e.target.value) })}
+                      className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                    />
                   </div>
                 </div>
-              )}
-            </div>
 
-            <div className="pt-2">
-              <button
-                onClick={() => onPreviewMotion?.(anim)}
-                className="w-full py-2.5 bg-[#FAFAFA] hover:bg-white rounded-lg text-xs font-bold text-[#0A0A0C] transition-all flex items-center justify-center gap-2 shadow-sm"
-              >
-                <Icons.Play className="w-3.5 h-3.5 fill-current" /> Preview Motion
-              </button>
-            </div>
+                <div className="space-y-3">
+                  <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block">Style</span>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-gray-400 block mb-1">Easing</label>
+                    <select
+                      value={anim.easing}
+                      onChange={(e) => updateAnim({ easing: e.target.value as any })}
+                      className="w-full bg-surface-dark-3 border border-white/10 text-white text-xs rounded p-2 outline-none focus:border-white/40"
+                    >
+                      {EASING_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {anim.type !== 'path' && (
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-gray-400 block mb-1">Direction</label>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {['in', 'out', 'left', 'right', 'up', 'down'].map((dir) => (
+                          <button
+                            key={dir}
+                            onClick={() => updateAnim({ direction: dir as any })}
+                            className={`text-[10px] py-1.5 rounded capitalize transition-all ${
+                              anim.direction === dir
+                                ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                                : 'bg-surface-dark-3 text-gray-400 hover:bg-surface-dark-5'
+                            }`}
+                          >
+                            {dir}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-2 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const st = useStore.getState();
+                      const naturalDur = getArtboardMotionDuration(activeArtboard?.layers || [], 5);
+                      st.playMotionFromStart?.(naturalDur);
+                      onPreviewMotion?.(anim);
+                    }}
+                    className="flex-1 py-2.5 bg-[#FAFAFA] hover:bg-white rounded-lg text-xs font-bold text-[#0A0A0C] transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                  >
+                    <Icons.Play className="w-3.5 h-3.5 fill-current" /> Play Full Timeline
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const st = useStore.getState();
+                      st.setShowMotionTimeline?.(!st.showMotionTimeline);
+                    }}
+                    className="px-3 py-2.5 bg-white/10 hover:bg-white/20 border border-white/15 rounded-lg text-xs font-bold text-white transition-all cursor-pointer"
+                    title="Toggle bottom timeline scrubber"
+                  >
+                    Timeline
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {motionStageTab !== 'enter' && (
+          <div className="pt-2 flex gap-2 mt-auto">
+            <button
+              type="button"
+              onClick={() => {
+                const st = useStore.getState();
+                const naturalDur = getArtboardMotionDuration(activeArtboard?.layers || [], 5);
+                st.playMotionFromStart?.(naturalDur);
+              }}
+              className="flex-1 py-2.5 bg-[#FAFAFA] hover:bg-white rounded-lg text-xs font-bold text-[#0A0A0C] transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+            >
+              <Icons.Play className="w-3.5 h-3.5 fill-current" /> Play Full Timeline
+            </button>
           </div>
         )}
       </div>
