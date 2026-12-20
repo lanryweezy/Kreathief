@@ -457,6 +457,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
           fps: videoFps,
           scale: exportScale,
           format,
+          includeAudio: true,
+          useFastBitmapCache: true,
           backgroundColor: activeArtboard.backgroundColor || canvasBackgroundColor || '#ffffff',
           onProgress: (progress, stage) => {
             setExportProgress(Math.round(progress * 100));

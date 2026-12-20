@@ -15,6 +15,7 @@ import { MaskPanCropOverlay } from './MaskPanCropOverlay';
 import { auditArtboardCmykGamut } from '../../utils/cmykSoftProof';
 import { colorManagement } from '../../services/colorManagement';
 import { ArtboardMotionOverlayCanvas } from '../motion/ArtboardMotionOverlayCanvas';
+import { SocialSafeZonesOverlay } from '../motion/SocialSafeZonesOverlay';
 import { evaluateCameraAtTime } from '../../utils/motion/motionEngine';
 import type { ArtboardMotionSettings } from '../../types';
 
@@ -531,6 +532,8 @@ const ArtboardItem = React.memo(
 
           {activeArtboardId === artboard.id && !isExporting && (
             <>
+              <SocialSafeZonesOverlay preset={artboard.motionSettings?.socialSafeZone} />
+
               {showGrid && (
                 <div
                   className="absolute inset-0 pointer-events-none z-[60]"

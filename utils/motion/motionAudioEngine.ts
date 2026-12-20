@@ -1,0 +1,491 @@
+import type { ArtboardAudioTrack } from '../../types';
+
+/**
+ * Kreathief Motion Audio & Waveform Engine (Phase 3)
+ * Adapted from TIMEFRAME's AudioEngine & Waveform analyzer for zero-dependency Web Audio sync:
+ * - Decodes uploaded MP3/WAV/M4A/OGG tracks into cached AudioBuffers
+ * - Extracts normalized amplitude peaks, energy-flux beat transients, and auto-detected BPM
+ * - Drives live timeline-synced playback with fade-in/fade-out ramps & real-time VU metering
+ * - Provides Web Audio MediaStream audio muxing nodes for deterministic MP4/WebM export
+ */
+
+export interface AudioAnalysisResult {
+  duration: number;
+  peaks: number[];
+  transients: number[];
+  detectedBpm: number;
+}
+
+/**
+ * Pure deterministic envelope gain calculator for live preview and video export parity.
+ */
+export function computeAudioEnvelopeGain(
+  localTimeSec: number,
+  clipDurationSec: number,
+  volume = 0.85,
+  fadeIn = 0.3,
+  fadeOut = 0.6,
+  muted = false
+): number {
+  if (muted || volume <= 0 || clipDurationSec <= 0) {
+    return 0;
+  }
+  const baseVol = Math.max(0, Math.min(1, volume));
+  const t = Math.max(0, Math.min(clipDurationSec, localTimeSec));
+
+  let env = 1;
+  const safeFadeIn = Math.max(0, Math.min(fadeIn, clipDurationSec * 0.5));
+  const safeFadeOut = Math.max(0, Math.min(fadeOut, clipDurationSec * 0.5));
+
+  if (safeFadeIn > 0.001 && t < safeFadeIn) {
+    env *= t / safeFadeIn;
+  }
+  if (safeFadeOut > 0.001 && t > clipDurationSec - safeFadeOut) {
+    env *= Math.max(0, (clipDurationSec - t) / safeFadeOut);
+  }
+
+  return Math.max(0, Math.min(1, baseVol * env));
+}
+
+/**
+ * Pure PCM analyzer: computes normalized waveform bars, beat/transient timestamps,
+ * and estimated BPM from raw mono audio samples.
+ */
+export function extractPeaksAndTransientsFromSamples(
+  samples: Float32Array,
+  sampleRate: number,
+  barCount = 96
+): AudioAnalysisResult {
+  const safeRate = Math.max(8000, sampleRate || 44100);
+  const duration = samples.length > 0 ? samples.length / safeRate : 0;
+  const safeBars = Math.max(16, Math.min(256, Math.round(barCount)));
+
+  if (samples.length === 0) {
+    return {
+      duration: 0,
+      peaks: new Array(safeBars).fill(0.1),
+      transients: [],
+      detectedBpm: 120,
+    };
+  }
+
+  // 1. Waveform peaks
+  const blockSize = Math.max(1, Math.floor(samples.length / safeBars));
+  const rawPeaks: number[] = [];
+  let globalMax = 0.0001;
+
+  for (let i = 0; i < safeBars; i++) {
+    const start = i * blockSize;
+    const end = Math.min(samples.length, start + blockSize);
+    let maxAmp = 0;
+    // Stride for very long tracks to stay under 10ms on main thread
+    const stride = Math.max(1, Math.floor((end - start) / 1024));
+    for (let j = start; j < end; j += stride) {
+      const v = Math.abs(samples[j]);
+      if (v > maxAmp) {
+        maxAmp = v;
+      }
+    }
+    rawPeaks.push(maxAmp);
+    if (maxAmp > globalMax) {
+      globalMax = maxAmp;
+    }
+  }
+
+  const peaks = rawPeaks.map((p) => Number(Math.max(0.04, Math.min(1, p / globalMax)).toFixed(3)));
+
+  // 2. Beat / transient onset detection via short-window RMS energy flux
+  const hopSec = 0.025; // 25ms windows (40 Hz envelope)
+  const hopSamples = Math.max(64, Math.floor(safeRate * hopSec));
+  const numFrames = Math.floor(samples.length / hopSamples);
+  const energies = new Float32Array(numFrames);
+
+  for (let f = 0; f < numFrames; f++) {
+    const base = f * hopSamples;
+    let sumSq = 0;
+    const stride = Math.max(1, Math.floor(hopSamples / 128));
+    let count = 0;
+    for (let k = 0; k < hopSamples; k += stride) {
+      const s = samples[base + k];
+      sumSq += s * s;
+      count++;
+    }
+    energies[f] = count > 0 ? Math.sqrt(sumSq / count) : 0;
+  }
+
+  // Positive first-order energy flux + adaptive local threshold
+  const transients: number[] = [];
+  const minGapSec = 0.28; // up to ~214 BPM max beat density
+  let lastTransientSec = -minGapSec;
+  const winRadius = 12; // +/- 300ms local average
+
+  for (let f = 2; f < numFrames - 1; f++) {
+    const flux = Math.max(0, energies[f] - energies[f - 1]);
+    if (flux <= 0.015) {
+      continue;
+    }
+    const wStart = Math.max(0, f - winRadius);
+    const wEnd = Math.min(numFrames - 1, f + winRadius);
+    let localSum = 0;
+    for (let w = wStart; w <= wEnd; w++) {
+      localSum += energies[w];
+    }
+    const localMean = localSum / Math.max(1, wEnd - wStart + 1);
+    const isPeak = energies[f] >= energies[f - 1] && energies[f] >= energies[f + 1];
+    const timeSec = f * hopSec;
+
+    if (
+      isPeak &&
+      energies[f] > localMean * 1.42 &&
+      flux > localMean * 0.25 &&
+      timeSec - lastTransientSec >= minGapSec
+    ) {
+      transients.push(Number(timeSec.toFixed(2)));
+      lastTransientSec = timeSec;
+    }
+  }
+
+  // 3. Tempo estimation from median inter-onset interval (IOI)
+  let detectedBpm = 120;
+  if (transients.length >= 3) {
+    const intervals: number[] = [];
+    for (let i = 1; i < transients.length; i++) {
+      const dt = transients[i] - transients[i - 1];
+      if (dt >= 0.28 && dt <= 1.2) {
+        intervals.push(dt);
+      }
+    }
+    if (intervals.length >= 2) {
+      intervals.sort((a, b) => a - b);
+      const medianDt = intervals[Math.floor(intervals.length / 2)];
+      let bpm = 60 / medianDt;
+      while (bpm < 78) {
+        bpm *= 2;
+      }
+      while (bpm > 170) {
+        bpm /= 2;
+      }
+      detectedBpm = Math.round(bpm);
+    }
+  }
+
+  return {
+    duration: Number(duration.toFixed(2)),
+    peaks,
+    transients,
+    detectedBpm,
+  };
+}
+
+class MotionAudioEngine {
+  private ctx: AudioContext | null = null;
+  private bufferCache = new Map<string, AudioBuffer>();
+  private activeSource: AudioBufferSourceNode | null = null;
+  private activeGain: GainNode | null = null;
+  private analyser: AnalyserNode | null = null;
+  private meterBuffer: Uint8Array<ArrayBuffer> | null = null;
+  private isPlaying = false;
+
+  private ensureContext(): AudioContext | null {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) {
+        return null;
+      }
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {
+        // Browser may require user gesture before resuming
+      });
+    }
+    return this.ctx;
+  }
+
+  async loadBuffer(url: string): Promise<AudioBuffer | null> {
+    if (!url) {
+      return null;
+    }
+    const cached = this.bufferCache.get(url);
+    if (cached) {
+      return cached;
+    }
+    const ctx = this.ensureContext();
+    if (!ctx) {
+      return null;
+    }
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`Failed to fetch audio track (${res.status})`);
+    }
+    const arrayBuffer = await res.arrayBuffer();
+    const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+    this.bufferCache.set(url, decoded);
+    return decoded;
+  }
+
+  async decodeAndAnalyzeFile(file: File, barCount = 96): Promise<{ track: ArtboardAudioTrack; buffer: AudioBuffer }> {
+    const url = URL.createObjectURL(file);
+    const buffer = await this.loadBuffer(url);
+    if (!buffer) {
+      throw new Error('Web Audio API is unavailable in this environment');
+    }
+    const mono = buffer.getChannelData(0);
+    const analysis = extractPeaksAndTransientsFromSamples(mono, buffer.sampleRate, barCount);
+
+    const track: ArtboardAudioTrack = {
+      id: `audio-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      name: file.name.replace(/\.[^/.]+$/, ''),
+      url,
+      duration: analysis.duration || buffer.duration,
+      startOffset: 0,
+      volume: 0.85,
+      muted: false,
+      fadeIn: 0.3,
+      fadeOut: 0.6,
+      peaks: analysis.peaks,
+      transients: analysis.transients,
+      detectedBpm: analysis.detectedBpm,
+    };
+
+    return { track, buffer };
+  }
+
+  async startPlayback(
+    track: ArtboardAudioTrack,
+    timelineTimeSec: number,
+    totalDurationSec: number,
+    playbackRate = 1
+  ): Promise<void> {
+    this.stopPlayback();
+    if (!track?.url || track.muted) {
+      return;
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx) {
+      return;
+    }
+
+    let buffer: AudioBuffer | null = null;
+    try {
+      buffer = await this.loadBuffer(track.url);
+    } catch {
+      return;
+    }
+    if (!buffer) {
+      return;
+    }
+
+    const remainingTimeline = Math.max(0, totalDurationSec - timelineTimeSec);
+    if (remainingTimeline <= 0.02) {
+      return;
+    }
+
+    const sourceOffset = Math.max(0, (track.startOffset || 0) + timelineTimeSec);
+    if (sourceOffset >= buffer.duration - 0.02) {
+      return;
+    }
+
+    const playableDur = Math.min(remainingTimeline, buffer.duration - sourceOffset);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = Math.max(0.25, Math.min(4, playbackRate || 1));
+
+    const gain = ctx.createGain();
+    const targetVol = track.muted ? 0 : Math.max(0, Math.min(1, track.volume ?? 0.85));
+    const now = ctx.currentTime;
+    const rate = source.playbackRate.value;
+    const fadeIn = Math.max(0, track.fadeIn ?? 0.3);
+    const fadeOut = Math.max(0, track.fadeOut ?? 0.6);
+
+    const initialGain = computeAudioEnvelopeGain(timelineTimeSec, totalDurationSec, targetVol, fadeIn, fadeOut, false);
+    gain.gain.setValueAtTime(Math.max(0.0001, initialGain), now);
+
+    // Finish fade-in if playback started within fade-in window
+    if (fadeIn > 0.01 && timelineTimeSec < fadeIn) {
+      const fadeInRem = (fadeIn - timelineTimeSec) / rate;
+      gain.gain.linearRampToValueAtTime(targetVol, now + Math.max(0.01, fadeInRem));
+    }
+
+    // Schedule fade-out envelope toward timeline end
+    const fadeOutStartTimeline = Math.max(timelineTimeSec, totalDurationSec - fadeOut);
+    if (fadeOut > 0.01 && fadeOutStartTimeline < totalDurationSec) {
+      const delayToFadeOut = Math.max(0, (fadeOutStartTimeline - timelineTimeSec) / rate);
+      const fadeOutDurWall = Math.max(0.02, (totalDurationSec - fadeOutStartTimeline) / rate);
+      gain.gain.setValueAtTime(targetVol, now + delayToFadeOut);
+      gain.gain.linearRampToValueAtTime(0.0001, now + delayToFadeOut + fadeOutDurWall);
+    }
+
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.72;
+
+    source.connect(gain);
+    gain.connect(analyser);
+    analyser.connect(ctx.destination);
+
+    source.onended = () => {
+      if (this.activeSource === source) {
+        this.isPlaying = false;
+        this.activeSource = null;
+      }
+    };
+
+    source.start(now, sourceOffset, playableDur);
+    this.activeSource = source;
+    this.activeGain = gain;
+    this.analyser = analyser;
+    this.meterBuffer = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+    this.isPlaying = true;
+  }
+
+  stopPlayback(): void {
+    this.isPlaying = false;
+    if (this.activeSource) {
+      try {
+        this.activeSource.onended = null;
+        this.activeSource.stop();
+        this.activeSource.disconnect();
+      } catch {
+        // Ignore already-stopped AudioBufferSourceNode
+      }
+      this.activeSource = null;
+    }
+    if (this.activeGain) {
+      try {
+        this.activeGain.disconnect();
+      } catch {
+        // Ignore
+      }
+      this.activeGain = null;
+    }
+  }
+
+  setVolume(volume: number, muted = false): void {
+    if (!this.activeGain || !this.ctx) {
+      return;
+    }
+    const target = muted ? 0 : Math.max(0, Math.min(1, volume));
+    this.activeGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.04);
+  }
+
+  /**
+   * Returns normalized 0..1 live audio energy level for the timeline VU meter.
+   */
+  getMeterLevel(): number {
+    if (!this.isPlaying || !this.analyser || !this.meterBuffer) {
+      return 0;
+    }
+    this.analyser.getByteFrequencyData(this.meterBuffer);
+    let sum = 0;
+    for (let i = 0; i < this.meterBuffer.length; i++) {
+      sum += this.meterBuffer[i];
+    }
+    return Math.min(1, sum / (this.meterBuffer.length * 180));
+  }
+
+  /**
+   * Creates an isolated Web Audio MediaStreamAudioDestinationNode + scheduled AudioBufferSourceNode
+   * with exact fade-in/fade-out gain envelopes for muxing into MediaRecorder MP4/WebM exports.
+   */
+  async createExportAudioTrack(
+    track: ArtboardAudioTrack,
+    durationSec: number
+  ): Promise<{
+    stream: MediaStream;
+    start: () => void;
+    cleanup: () => void;
+  } | null> {
+    if (!track?.url || track.muted || durationSec <= 0) {
+      return null;
+    }
+    const AudioCtx =
+      typeof window !== 'undefined'
+        ? window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+        : undefined;
+    if (!AudioCtx) {
+      return null;
+    }
+
+    let exportCtx: AudioContext | null = null;
+    try {
+      const sourceBuffer = await this.loadBuffer(track.url);
+      if (!sourceBuffer) {
+        return null;
+      }
+
+      exportCtx = new AudioCtx();
+      if (exportCtx.state === 'suspended') {
+        await exportCtx.resume();
+      }
+      const dest = exportCtx.createMediaStreamDestination();
+      const source = exportCtx.createBufferSource();
+      source.buffer = sourceBuffer;
+
+      const gain = exportCtx.createGain();
+      const targetVol = Math.max(0, Math.min(1, track.volume ?? 0.85));
+      const fadeIn = Math.max(0, Math.min(track.fadeIn ?? 0.3, durationSec * 0.5));
+      const fadeOut = Math.max(0, Math.min(track.fadeOut ?? 0.6, durationSec * 0.5));
+      const offset = Math.max(0, Math.min(sourceBuffer.duration - 0.05, track.startOffset || 0));
+      const clipPlayable = Math.min(durationSec, Math.max(0.05, sourceBuffer.duration - offset));
+
+      source.connect(gain);
+      gain.connect(dest);
+
+      let started = false;
+      const start = () => {
+        if (!exportCtx || started) {
+          return;
+        }
+        started = true;
+        const t0 = exportCtx.currentTime;
+        if (fadeIn > 0.01) {
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(targetVol, t0 + fadeIn);
+        } else {
+          gain.gain.setValueAtTime(targetVol, t0);
+        }
+        if (fadeOut > 0.01 && clipPlayable > fadeOut) {
+          gain.gain.setValueAtTime(targetVol, t0 + clipPlayable - fadeOut);
+          gain.gain.linearRampToValueAtTime(0.0001, t0 + clipPlayable);
+        }
+        source.start(t0, offset, clipPlayable);
+      };
+
+      const cleanup = () => {
+        try {
+          if (started) {
+            source.stop();
+          }
+        } catch {
+          // Ignore
+        }
+        try {
+          source.disconnect();
+          gain.disconnect();
+        } catch {
+          // Ignore
+        }
+        if (exportCtx && exportCtx.state !== 'closed') {
+          exportCtx.close().catch(() => {
+            // Ignore close errors
+          });
+        }
+      };
+
+      return { stream: dest.stream, start, cleanup };
+    } catch {
+      if (exportCtx && exportCtx.state !== 'closed') {
+        exportCtx.close().catch(() => {});
+      }
+      return null;
+    }
+  }
+}
+
+export const motionAudioEngine = new MotionAudioEngine();

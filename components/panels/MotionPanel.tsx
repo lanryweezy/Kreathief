@@ -4,10 +4,12 @@ import {
   ArtboardCameraPreset,
   ArtboardMotionOverlayPreset,
   KineticTextAnimation,
+  SocialSafeZonePreset,
 } from '../../types';
 import { Icons } from '../../constants';
 import { PanelHeader } from './PanelHeader';
 import { log } from '../../utils/log';
+import { motionAudioEngine } from '../../utils/motion/motionAudioEngine';
 
 const ANIMATION_TYPES = [
   { type: 'none', label: 'None', icon: Icons.Slash || Icons.X },
@@ -60,6 +62,13 @@ const KINETIC_TEXT_PRESETS: Array<{ id: KineticTextAnimation; label: string }> =
   { id: 'char-wave', label: 'Char Wave' },
   { id: 'typewriter', label: 'Typewriter' },
   { id: 'glitch-decode', label: 'Glitch Decode' },
+];
+
+const SAFE_ZONE_PRESETS: Array<{ id: SocialSafeZonePreset; label: string }> = [
+  { id: 'none', label: 'Off' },
+  { id: 'tiktok', label: 'TikTok' },
+  { id: 'reels', label: 'IG Reels' },
+  { id: 'shorts', label: 'YT Shorts' },
 ];
 
 const CAMERA_PRESETS: Array<{ id: ArtboardCameraPreset; label: string }> = [
@@ -708,6 +717,189 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                 />
               </div>
             )}
+          </div>
+
+          <div className="h-px bg-white/10 w-full my-4" />
+
+          {/* Soundtrack & Social Safe Zones (Phase 3) */}
+          <div className="space-y-3 p-4 bg-surface-dark-3/60 rounded-xl border border-white/5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                <Icons.Activity className="w-3.5 h-3.5 text-cyan-300" /> Soundtrack &amp; Safe Zones
+              </span>
+            </div>
+            <p className="text-[10px] text-gray-400">
+              Attach an MP3/WAV soundtrack for live waveform sync, beat-snapping, and MP4 audio muxing.
+            </p>
+
+            {(() => {
+              const track = activeArtboard?.motionSettings?.audioTrack || null;
+              return (
+                <div className="space-y-2.5">
+                  <label className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-100 text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors">
+                    <span>{track ? `Replace: ${track.name}` : 'Upload Audio Soundtrack (MP3/WAV)'}</span>
+                    <input
+                      type="file"
+                      accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file || !activeArtboard) {
+                          return;
+                        }
+                        const st = useStore.getState();
+                        try {
+                          const { track: decoded } = await motionAudioEngine.decodeAndAnalyzeFile(file, 96);
+                          setBpm(decoded.detectedBpm || 124);
+                          st.updateArtboard?.(activeArtboard.id, {
+                            motionSettings: {
+                              ...(activeArtboard.motionSettings || {}),
+                              bpm: decoded.detectedBpm || bpm,
+                              audioTrack: decoded,
+                            },
+                          });
+                          st.setShowMotionTimeline?.(true);
+                          st.addToast?.(
+                            `Audio ready: ${decoded.detectedBpm} BPM (${decoded.transients?.length || 0} beats)`,
+                            'success'
+                          );
+                        } catch {
+                          st.addToast?.('Failed to decode audio file.', 'error');
+                        }
+                      }}
+                    />
+                  </label>
+
+                  {track && (
+                    <div className="space-y-2 p-2.5 rounded-lg bg-black/30 border border-white/10">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="text-cyan-200 font-semibold truncate max-w-[150px]">{track.name}</span>
+                        <span className="text-gray-400 font-mono">{track.detectedBpm || 120} BPM</span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <div className="flex justify-between text-[9px] text-gray-400 mb-0.5">
+                            <span>Fade In</span>
+                            <span className="font-mono text-white">{(track.fadeIn ?? 0.3).toFixed(1)}s</span>
+                          </div>
+                          <input
+                            type="range"
+                            aria-label="Audio Fade In"
+                            min={0}
+                            max={2}
+                            step={0.1}
+                            value={track.fadeIn ?? 0.3}
+                            onChange={(e) => {
+                              if (!activeArtboard) {
+                                return;
+                              }
+                              useStore.getState().updateArtboard?.(activeArtboard.id, {
+                                motionSettings: {
+                                  ...(activeArtboard.motionSettings || {}),
+                                  audioTrack: { ...track, fadeIn: parseFloat(e.target.value) },
+                                },
+                              });
+                            }}
+                            className="w-full h-1 accent-cyan-400 cursor-pointer"
+                          />
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between text-[9px] text-gray-400 mb-0.5">
+                            <span>Fade Out</span>
+                            <span className="font-mono text-white">{(track.fadeOut ?? 0.6).toFixed(1)}s</span>
+                          </div>
+                          <input
+                            type="range"
+                            aria-label="Audio Fade Out"
+                            min={0}
+                            max={2.5}
+                            step={0.1}
+                            value={track.fadeOut ?? 0.6}
+                            onChange={(e) => {
+                              if (!activeArtboard) {
+                                return;
+                              }
+                              useStore.getState().updateArtboard?.(activeArtboard.id, {
+                                motionSettings: {
+                                  ...(activeArtboard.motionSettings || {}),
+                                  audioTrack: { ...track, fadeOut: parseFloat(e.target.value) },
+                                },
+                              });
+                            }}
+                            className="w-full h-1 accent-cyan-400 cursor-pointer"
+                          />
+                        </div>
+                      </div>
+
+                      {track.duration > 3 && (
+                        <div>
+                          <div className="flex justify-between text-[9px] text-gray-400 mb-0.5">
+                            <span>Audio Trim Start</span>
+                            <span className="font-mono text-white">{(track.startOffset ?? 0).toFixed(1)}s</span>
+                          </div>
+                          <input
+                            type="range"
+                            aria-label="Audio Trim Start"
+                            min={0}
+                            max={Math.max(0, Number((track.duration - 1).toFixed(1)))}
+                            step={0.5}
+                            value={track.startOffset ?? 0}
+                            onChange={(e) => {
+                              if (!activeArtboard) {
+                                return;
+                              }
+                              useStore.getState().updateArtboard?.(activeArtboard.id, {
+                                motionSettings: {
+                                  ...(activeArtboard.motionSettings || {}),
+                                  audioTrack: { ...track, startOffset: parseFloat(e.target.value) },
+                                },
+                              });
+                            }}
+                            className="w-full h-1 accent-cyan-400 cursor-pointer"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            <div className="space-y-1.5 pt-1">
+              <label className="text-[10px] text-gray-400 block">Social Reel Safe-Zone Guide (Preview Only)</label>
+              <div className="grid grid-cols-4 gap-1.5">
+                {SAFE_ZONE_PRESETS.map((sz) => {
+                  const activeZone = activeArtboard?.motionSettings?.socialSafeZone || 'none';
+                  return (
+                    <button
+                      key={sz.id}
+                      type="button"
+                      onClick={() => {
+                        if (!activeArtboard) {
+                          return;
+                        }
+                        useStore.getState().updateArtboard?.(activeArtboard.id, {
+                          motionSettings: {
+                            ...(activeArtboard.motionSettings || {}),
+                            socialSafeZone: sz.id,
+                          },
+                        });
+                      }}
+                      className={`py-1.5 px-1.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                        activeZone === sz.id
+                          ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                          : 'bg-surface-dark-4 border-white/10 text-gray-300 hover:border-white/30'
+                      }`}
+                    >
+                      {sz.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <div className="h-px bg-white/10 w-full my-4" />

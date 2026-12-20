@@ -9,10 +9,12 @@ import {
   applyMotionToLayerForCanvas,
   evaluateCameraAtTime,
   evaluateEasing,
+  evaluateLayerMotionAtTime,
   hasAnyMotion,
   hasArtboardMotion,
 } from '../utils/motion/motionEngine';
 import { renderMotionOverlayToCanvas } from '../utils/motion/motionOverlays';
+import { motionAudioEngine } from '../utils/motion/motionAudioEngine';
 
 function applyEasing(t: number, easing: AnimationSettings['easing'] = 'ease-out'): number {
   return evaluateEasing(t, easing);
@@ -30,14 +32,27 @@ export interface VideoExportOptions {
   onProgress?: (progress: number, stage: string) => void;
   scale?: number;
   backgroundColor?: string;
+  includeAudio?: boolean;
+  useFastBitmapCache?: boolean;
 }
 
 /**
- * Checks supported video mime types in the current browser, preferring the requested container format.
+ * Checks supported video mime types in the current browser, preferring the requested container format
+ * and audio+video codec combinations when an audio soundtrack is attached.
  */
-export function getSupportedVideoMimeType(preferredFormat?: 'webm' | 'mp4'): string {
-  const mp4Types = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'];
-  const webmTypes = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8,opus', 'video/webm'];
+export function getSupportedVideoMimeType(preferredFormat?: 'webm' | 'mp4', hasAudio = false): string {
+  const mp4Types = hasAudio
+    ? [
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4;codecs=avc1.42E01E',
+        'video/mp4;codecs=avc1',
+        'video/mp4',
+      ]
+    : ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'];
+  const webmTypes = hasAudio
+    ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9', 'video/webm']
+    : ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8,opus', 'video/webm'];
   const types = preferredFormat === 'mp4' ? [...mp4Types, ...webmTypes] : [...webmTypes, ...mp4Types];
 
   for (const t of types) {
@@ -51,6 +66,150 @@ export function getSupportedVideoMimeType(preferredFormat?: 'webm' | 'mp4'): str
   }
 
   return preferredFormat === 'mp4' ? 'video/mp4' : 'video/webm';
+}
+
+export interface PreCachedLayerBitmap {
+  layer: Layer;
+  canvas: HTMLCanvasElement;
+  originX: number; // artboard px where bitmap (0,0) sits
+  originY: number;
+  bitmapWidth: number; // scaled px
+  bitmapHeight: number;
+}
+
+function canUseFastBitmapCacheForLayers(layers: Layer[]): boolean {
+  if (layers.length === 0 || layers.length > 48) {
+    return false;
+  }
+  for (const l of layers) {
+    if (l.maskLayerId || l.isMasking || l.isGroup) {
+      return false;
+    }
+    if (l.type === 'text' && l.animation?.textKinetic && l.animation.textKinetic !== 'none') {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Pre-rasterizes each visible layer ONCE into a tight, padded offscreen bitmap canvas
+ * so every animated frame composites via hardware-accelerated drawImage (~10x faster than redrawing vectors/shadows per frame).
+ */
+async function preRasterizeLayerBitmaps(
+  layers: Layer[],
+  scale: number,
+  sharedImageCache: Map<string, HTMLImageElement>
+): Promise<PreCachedLayerBitmap[]> {
+  const results: PreCachedLayerBitmap[] = [];
+
+  for (const layer of layers) {
+    if (layer.visible === false) {
+      continue;
+    }
+    const w = Math.max(1, layer.width || 100);
+    const h = Math.max(1, layer.height || 100);
+    const diag = Math.hypot(w, h);
+    const shadowBlur = layer.shadow?.blur || 0;
+    const shadowOff = Math.max(Math.abs(layer.shadow?.offsetX || 0), Math.abs(layer.shadow?.offsetY || 0));
+    const strokePad = (layer.stroke?.width || 0) * 2;
+    const pad = Math.ceil(Math.max(48, (diag - Math.min(w, h)) * 0.5 + shadowBlur * 2 + shadowOff + strokePad + 24));
+
+    const originX = layer.x - pad;
+    const originY = layer.y - pad;
+    const localW = Math.ceil(w + pad * 2);
+    const localH = Math.ceil(h + pad * 2);
+    const bmpW = Math.max(1, Math.round(localW * scale));
+    const bmpH = Math.max(1, Math.round(localH * scale));
+
+    const offscreen = document.createElement('canvas');
+    offscreen.width = bmpW;
+    offscreen.height = bmpH;
+
+    const shiftedLayer: Layer = {
+      ...layer,
+      x: pad,
+      y: pad,
+    };
+
+    await exportToCanvas(offscreen, [layerToDesignNode(shiftedLayer)], {
+      format: 'png',
+      scale,
+      selectionOnly: false,
+      background: false,
+      quality: 1,
+      preloadedImageCache: sharedImageCache,
+    });
+
+    results.push({
+      layer,
+      canvas: offscreen,
+      originX,
+      originY,
+      bitmapWidth: bmpW,
+      bitmapHeight: bmpH,
+    });
+  }
+
+  return results;
+}
+
+function mapBlendModeToCompositeOp(blendMode?: string): GlobalCompositeOperation {
+  const allowed: Record<string, GlobalCompositeOperation> = {
+    normal: 'source-over',
+    multiply: 'multiply',
+    screen: 'screen',
+    overlay: 'overlay',
+    darken: 'darken',
+    lighten: 'lighten',
+    'color-dodge': 'color-dodge',
+    'color-burn': 'color-burn',
+    'hard-light': 'hard-light',
+    'soft-light': 'soft-light',
+    difference: 'difference',
+    exclusion: 'exclusion',
+    hue: 'hue',
+    saturation: 'saturation',
+    color: 'color',
+    luminosity: 'luminosity',
+  };
+  return (blendMode && allowed[blendMode]) || 'source-over';
+}
+
+function drawPreCachedBitmapsFrame(
+  targetCtx: CanvasRenderingContext2D,
+  bitmaps: PreCachedLayerBitmap[],
+  timeSec: number,
+  totalDuration: number,
+  scale: number
+): void {
+  for (const item of bitmaps) {
+    const { layer, canvas: bmp, originX, originY, bitmapWidth, bitmapHeight } = item;
+    const m = evaluateLayerMotionAtTime(layer, timeSec, totalDuration);
+    if (m.isHidden || m.opacity <= 0.001) {
+      continue;
+    }
+
+    const cx = (layer.x + (layer.width || 100) / 2) * scale;
+    const cy = (layer.y + (layer.height || 100) / 2) * scale;
+    const drawX = originX * scale - cx;
+    const drawY = originY * scale - cy;
+
+    targetCtx.save();
+    targetCtx.globalAlpha = Math.max(0, Math.min(1, m.opacity));
+    if (layer.blendMode && layer.blendMode !== 'normal') {
+      targetCtx.globalCompositeOperation = mapBlendModeToCompositeOp(layer.blendMode);
+    }
+    targetCtx.translate(cx + m.dx * scale, cy + m.dy * scale);
+    if (Math.abs(m.rotationDeg) > 0.01) {
+      targetCtx.rotate((m.rotationDeg * Math.PI) / 180);
+    }
+    if (Math.abs(m.scaleX - 1) > 0.002 || Math.abs(m.scaleY - 1) > 0.002) {
+      targetCtx.scale(m.scaleX, m.scaleY);
+    }
+    targetCtx.drawImage(bmp, drawX, drawY, bitmapWidth, bitmapHeight);
+    targetCtx.restore();
+  }
 }
 
 function createSafeMediaRecorder(stream: MediaStream, mimeType: string, bitrate: number): MediaRecorder {
@@ -117,6 +276,9 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
   // If no layers have keyframe animations, capture a single true-WYSIWYG canvas frame via
   // exportDesignToImage so fonts, effects, masks, and WebP images are 100% pixel-identical.
   let staticFrameImg: HTMLImageElement | null = null;
+  let preCachedBitmaps: PreCachedLayerBitmap[] | null = null;
+  let preBakedBgCanvas: HTMLCanvasElement | null = null;
+
   if (!hasAnimatedLayers) {
     try {
       options.onProgress?.(0.05, 'Capturing high-fidelity design canvas...');
@@ -148,11 +310,48 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
     } catch {
       staticFrameImg = null;
     }
+  } else if (options.useFastBitmapCache !== false && canUseFastBitmapCacheForLayers(baseLayers)) {
+    try {
+      options.onProgress?.(0.03, 'Pre-caching high-resolution layer bitmaps...');
+      preCachedBitmaps = await preRasterizeLayerBitmaps(baseLayers, scale, sharedFrameImageCache);
+      // Pre-bake background + optional texture overlay once
+      preBakedBgCanvas = document.createElement('canvas');
+      preBakedBgCanvas.width = width;
+      preBakedBgCanvas.height = height;
+      await exportToCanvas(preBakedBgCanvas, [], {
+        format: 'png',
+        scale,
+        selectionOnly: false,
+        background: true,
+        backgroundColor: resolvedBg,
+        textureOverlay: (artboard as any).textureOverlay || null,
+        quality: 1,
+        preloadedImageCache: sharedFrameImageCache,
+      });
+    } catch {
+      preCachedBitmaps = null;
+      preBakedBgCanvas = null;
+    }
   }
 
-  const mimeType = getSupportedVideoMimeType(options.format);
-  const stream = canvas.captureStream(fps);
-  const recorder = createSafeMediaRecorder(stream, mimeType, options.bitrate || 6_000_000);
+  // Optional synced Web Audio soundtrack muxing (Phase 3)
+  const audioTrack = artboard.motionSettings?.audioTrack;
+  const exportAudio =
+    options.includeAudio !== false && audioTrack && !audioTrack.muted
+      ? await motionAudioEngine.createExportAudioTrack(audioTrack, duration)
+      : null;
+
+  const mimeType = getSupportedVideoMimeType(options.format, Boolean(exportAudio));
+  const canvasStream = canvas.captureStream(fps);
+  let recordingStream: MediaStream = canvasStream;
+  if (exportAudio && typeof MediaStream !== 'undefined') {
+    const audioTracks = exportAudio.stream.getAudioTracks();
+    if (audioTracks.length > 0) {
+      recordingStream = new MediaStream([...canvasStream.getVideoTracks(), ...audioTracks]);
+    }
+  }
+
+  const recorder = createSafeMediaRecorder(recordingStream, mimeType, options.bitrate || 6_000_000);
 
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => {
@@ -163,12 +362,20 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
 
   return new Promise<Blob>((resolve, reject) => {
     let settled = false;
+    const teardownStreams = () => {
+      stopMediaStreamTracks(canvasStream);
+      if (recordingStream !== canvasStream) {
+        stopMediaStreamTracks(recordingStream);
+      }
+      exportAudio?.cleanup();
+    };
+
     const finishError = (err: unknown) => {
       if (settled) {
         return;
       }
       settled = true;
-      stopMediaStreamTracks(stream);
+      teardownStreams();
       try {
         if (recorder.state !== 'inactive') {
           recorder.stop();
@@ -180,7 +387,7 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
     };
 
     recorder.onstop = () => {
-      stopMediaStreamTracks(stream);
+      teardownStreams();
       if (settled) {
         return;
       }
@@ -194,6 +401,7 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
     };
 
     recorder.start();
+    exportAudio?.start();
 
     const recordingStartMs = performance.now();
     let frameIndex = 0;
@@ -208,7 +416,7 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
           if (recorder.state !== 'inactive') {
             recorder.stop();
           } else {
-            stopMediaStreamTracks(stream);
+            teardownStreams();
           }
         }, 200);
         return;
@@ -228,18 +436,33 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
       if (staticFrameImg) {
         ctx.drawImage(staticFrameImg, 0, 0, width, height);
       } else {
-        const animatedNodes = baseLayers.map((l) => layerToDesignNode(animateLayerAtTime(l, currentTimeSec, duration)));
         const renderTarget = frameBufferCanvas || canvas;
-        await exportToCanvas(renderTarget, animatedNodes, {
-          format: 'png',
-          scale,
-          selectionOnly: false,
-          background: true,
-          backgroundColor: resolvedBg,
-          textureOverlay: (artboard as any).textureOverlay || null,
-          quality: 1,
-          preloadedImageCache: sharedFrameImageCache,
-        });
+        const targetCtx = renderTarget.getContext('2d');
+
+        if (preCachedBitmaps && targetCtx) {
+          if (preBakedBgCanvas) {
+            targetCtx.drawImage(preBakedBgCanvas, 0, 0, width, height);
+          } else {
+            targetCtx.fillStyle = resolvedBg;
+            targetCtx.fillRect(0, 0, width, height);
+          }
+          drawPreCachedBitmapsFrame(targetCtx, preCachedBitmaps, currentTimeSec, duration, scale);
+        } else {
+          const animatedNodes = baseLayers.map((l) =>
+            layerToDesignNode(animateLayerAtTime(l, currentTimeSec, duration))
+          );
+          await exportToCanvas(renderTarget, animatedNodes, {
+            format: 'png',
+            scale,
+            selectionOnly: false,
+            background: true,
+            backgroundColor: resolvedBg,
+            textureOverlay: (artboard as any).textureOverlay || null,
+            quality: 1,
+            preloadedImageCache: sharedFrameImageCache,
+          });
+        }
+
         if (frameBufferCanvas) {
           const cam = evaluateCameraAtTime(artboard.motionSettings, currentTimeSec, duration);
           ctx.save();

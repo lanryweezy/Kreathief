@@ -168,12 +168,31 @@ export type ArtboardCameraPreset = 'static' | 'ken-burns' | 'dolly-push' | 'beat
 
 export type ArtboardMotionOverlayPreset = 'none' | 'gold-dust' | 'confetti' | 'laser-sweep' | 'light-leak';
 
+export type SocialSafeZonePreset = 'none' | 'tiktok' | 'reels' | 'shorts';
+
+export interface ArtboardAudioTrack {
+  id: string;
+  name: string;
+  url: string;
+  duration: number; // decoded audio duration in seconds
+  startOffset?: number; // trim start offset into the source audio in seconds
+  volume?: number; // 0 to 1
+  muted?: boolean;
+  fadeIn?: number; // seconds
+  fadeOut?: number; // seconds
+  peaks?: number[]; // normalized 0..1 waveform bars
+  transients?: number[]; // detected beat onset timestamps in seconds
+  detectedBpm?: number; // auto-detected tempo in BPM
+}
+
 export interface ArtboardMotionSettings {
   camera?: ArtboardCameraPreset;
   cameraIntensity?: number; // 0.3 to 2.0
   bpm?: number; // used for beat-punch & laser-sweep
   overlay?: ArtboardMotionOverlayPreset;
   overlayIntensity?: number; // 0.3 to 2.0
+  socialSafeZone?: SocialSafeZonePreset;
+  audioTrack?: ArtboardAudioTrack | null;
 }
 
 export interface AnimationSettings {
