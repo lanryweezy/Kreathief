@@ -5,6 +5,7 @@ import { CURATED_PROMPT_TEMPLATES } from './curatedPromptTemplates';
 import { CURATED_PROMPT_TEMPLATES_BATCH_2 } from './curatedPromptTemplatesBatch2';
 import { CHRISTMAS_TEMPLATES } from './christmasTemplates';
 import { CHURCH_TEMPLATES } from './churchTemplates';
+import { HIGH_DEMAND_TEMPLATES } from './highDemandTemplates';
 
 export interface TemplateState {
   artboards?: (Artboard | any)[];
@@ -36,6 +37,11 @@ export interface StarterTemplate {
     | 'Personal'
     | 'African Market'
     | 'Church & Gospel'
+    | 'Club & Nightlife'
+    | 'Food & QSR'
+    | 'Streetwear'
+    | 'Real Estate'
+    | 'Fintech & Crypto'
     | 'Christmas';
   description: string;
   size: CanvasSize;
@@ -52,6 +58,7 @@ export interface StarterTemplate {
 export const STARTER_TEMPLATES: StarterTemplate[] = [
   ...MASTERPIECE_TEMPLATES,
   ...CHURCH_TEMPLATES,
+  ...HIGH_DEMAND_TEMPLATES,
   ...CHRISTMAS_TEMPLATES,
   ...FLAGSHIP_STUDIO_TEMPLATES,
   ...CURATED_PROMPT_TEMPLATES,

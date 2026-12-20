@@ -1,5 +1,5 @@
 import type { PremiumGraphicPack } from '../constants/premiumGraphicPacks';
-import { NB3_2026_TREND_PACKS } from '../constants/nb3Studio2026Packs';
+import { getCachedNb3Catalog, loadNb3Catalog, loadNb3StudioPacks } from './nb3PackCatalogLoader';
 import { db as supabase } from '../lib/supabase/client';
 import { log } from '../utils/log';
 
@@ -211,8 +211,12 @@ export function searchLocalNb3CutoutsScored(query: string, limit = 12): ScoredSt
   }
 
   const scored: ScoredStudio3DAssetHit[] = [];
+  const cachedNb3Packs = getCachedNb3Catalog()?.packs || [];
+  if (cachedNb3Packs.length === 0) {
+    void loadNb3Catalog();
+  }
 
-  for (const pack of NB3_2026_TREND_PACKS) {
+  for (const pack of cachedNb3Packs) {
     const lowerPack = pack.title.toLowerCase();
     for (const item of pack.items) {
       if (!item.src) {
@@ -357,7 +361,8 @@ export async function searchStudio3DAssets(query: string, limit = 12): Promise<S
     return score;
   };
 
-  for (const pack of NB3_2026_TREND_PACKS) {
+  const localNb3Packs = await loadNb3StudioPacks();
+  for (const pack of localNb3Packs) {
     for (const item of pack.items) {
       if (!item.src) {
         continue;
@@ -427,7 +432,11 @@ export async function searchStudio3DAssets(query: string, limit = 12): Promise<S
  * Looks up a single NB3 3D cutout by exact ID across the built-in 440 NB3 library or cached cloud packs.
  */
 export function findStudio3DAssetById(assetId: string): Studio3DAssetHit | null {
-  for (const pack of NB3_2026_TREND_PACKS) {
+  const cachedNb3Packs = getCachedNb3Catalog()?.packs || [];
+  if (cachedNb3Packs.length === 0) {
+    void loadNb3Catalog();
+  }
+  for (const pack of cachedNb3Packs) {
     const found = pack.items.find((i) => i.id === assetId);
     if (found && found.src) {
       return {

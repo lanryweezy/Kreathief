@@ -941,4 +941,237 @@ export const CHURCH_TEMPLATES: StarterTemplate[] = [
       ),
     ]),
   },
+
+  // =========================================================================
+  // 7. YOUTH ABLAZE GENERATION CONFERENCE (4:5 Portrait)
+  // =========================================================================
+  {
+    id: 'church-youth-ablaze-conference',
+    name: 'Youth Ablaze Generation Conference Flyer',
+    category: 'Church & Gospel',
+    description:
+      'High-energy Nigerian youth revival & campus conference poster with fire glow, gold gospel mic, smart circular speaker portrait frame, and modern bold typography.',
+    size: FLYER_PORTRAIT,
+    state: singleArtboardState(FLYER_PORTRAIT, '#14051F', [
+      imgLayer('ya-bg', 'Revival Royal Purple Backdrop', churchFx('chu-fx-midnight-gold-backdrop'), 0, 0, 1080, 1350),
+      imgLayer('ya-rays', 'Golden Heavenly Light Rays', churchFx('chu-fx-heavenly-rays-gold'), 0, 0, 1080, 960, {
+        opacity: 0.78,
+        blendMode: 'screen',
+      }),
+      imgLayer('ya-dust', 'Gold Dust Bokeh', churchFx('chu-fx-gold-dust-bokeh'), 0, 0, 1080, 1350, {
+        opacity: 0.72,
+      }),
+      txtLayer(
+        'ya-org',
+        'Youth Ministry Header',
+        'KINGDOM YOUTH FELLOWSHIP LAGOS PRESENTS',
+        100,
+        74,
+        880,
+        21,
+        '#FDE047',
+        {
+          fontFamily: 'Inter',
+          fontWeight: '800',
+          textAlign: 'center',
+          letterSpacing: 4,
+        }
+      ),
+      txtLayer('ya-title-1', 'Conference Headline 1', 'YOUTH', 60, 128, 960, 118, '#FFFFFF', {
+        fontFamily: 'Outfit',
+        fontWeight: '900',
+        textAlign: 'center',
+        letterSpacing: 4,
+      }),
+      txtLayer('ya-title-2', 'Conference Headline 2', 'ABLAZE 2027', 60, 248, 960, 104, '#FACC15', {
+        fontFamily: 'Outfit',
+        fontWeight: '900',
+        textAlign: 'center',
+        letterSpacing: 4,
+        textShadow: { offsetX: 0, offsetY: 8, blur: 24, color: 'rgba(234, 88, 12, 0.7)' },
+      }),
+      txtLayer(
+        'ya-theme',
+        'Theme Verse',
+        'THEME: ARISING IN FIRE & PURPOSE  |  ACTS 2:17',
+        100,
+        374,
+        880,
+        22,
+        '#E0F2FE',
+        {
+          fontFamily: 'Inter',
+          fontWeight: '700',
+          textAlign: 'center',
+          letterSpacing: 2.5,
+        }
+      ),
+      imgLayer(
+        'ya-frame',
+        'Gold Circular Minister Portrait Frame 3D',
+        church3d('chu-pastor-frame-circle'),
+        330,
+        445,
+        420,
+        420
+      ),
+      imgLayer('ya-mic', 'Gold Worship Microphone 3D', church3d('chu-gospel-mic-gold'), 64, 520, 250, 250, {
+        rotation: -12,
+      }),
+      imgLayer('ya-trumpet', 'Gold Praise Trumpet 3D', church3d('chu-brass-trumpet-gold'), 765, 520, 250, 250, {
+        rotation: 12,
+      }),
+      txtLayer(
+        'ya-speaker',
+        'Guest Speaker Label',
+        'GUEST MINISTER: PASTOR JOSHUA ADEYEMI\nDROP SPEAKER PHOTO INSIDE RING FRAME',
+        120,
+        888,
+        840,
+        22,
+        '#FEF08A',
+        {
+          fontFamily: 'Inter',
+          fontWeight: '800',
+          textAlign: 'center',
+          lineHeight: 1.4,
+        }
+      ),
+      imgLayer('ya-bar', 'Schedule Footer Bar', churchFx('chu-fx-info-pill-gold-bar'), 65, 1018, 950, 165),
+      txtLayer('ya-date', 'Event Date', 'SAT. OCT 17, 2027\n9:00 AM - 4:00 PM', 95, 1052, 290, 21, '#FDE047', {
+        fontFamily: 'Inter',
+        fontWeight: '800',
+        textAlign: 'center',
+        lineHeight: 1.4,
+      }),
+      txtLayer('ya-venue', 'Event Venue', 'UNILAG MAIN AUDITORIUM\nAKOKA, YABA, LAGOS', 395, 1052, 290, 21, '#FFFFFF', {
+        fontFamily: 'Inter',
+        fontWeight: '700',
+        textAlign: 'center',
+        lineHeight: 1.4,
+      }),
+      txtLayer(
+        'ya-reg',
+        'Registration Info',
+        'FREE REGISTRATION\nBUSES FROM IKEJA & LEKKI',
+        695,
+        1052,
+        290,
+        21,
+        '#BAE6FD',
+        {
+          fontFamily: 'Inter',
+          fontWeight: '800',
+          textAlign: 'center',
+          lineHeight: 1.4,
+        }
+      ),
+      txtLayer(
+        'ya-footer',
+        'Social Handle',
+        'WORSHIP  •  PANEL SESSIONS  •  PROPHETIC IMPARTATION  •  @KINGDOMYOUTHLAGOS',
+        65,
+        1236,
+        950,
+        18,
+        '#FACC15',
+        {
+          fontFamily: 'Inter',
+          fontWeight: '700',
+          textAlign: 'center',
+          letterSpacing: 1.8,
+        }
+      ),
+    ]),
+  },
+
+  // =========================================================================
+  // 8. MIDWEEK BREAKTHROUGH & MIRACLE HOUR (1:1 Square)
+  // =========================================================================
+  {
+    id: 'church-midweek-breakthrough-hour',
+    name: 'Midweek Breakthrough & Miracle Hour Square',
+    category: 'Church & Gospel',
+    description:
+      'Clean WhatsApp & Instagram square Nigerian church flyer for Wednesday Miracle Service with arched gold portrait frame, open Bible, white dove, and heavenly rays.',
+    size: FLYER_SQUARE,
+    state: singleArtboardState(FLYER_SQUARE, '#071126', [
+      imgLayer('mb-bg', 'Royal Navy Gold Backdrop', churchFx('chu-fx-midnight-gold-backdrop'), 0, 0, 1080, 1080),
+      imgLayer('mb-rays', 'Shekinah Diagonal Beams', churchFx('chu-fx-shekinah-beams-white'), 0, 0, 1080, 1080, {
+        opacity: 0.45,
+        blendMode: 'screen',
+      }),
+      imgLayer('mb-dust', 'Gold Dust Bokeh', churchFx('chu-fx-gold-dust-bokeh'), 0, 0, 1080, 1080, {
+        opacity: 0.65,
+      }),
+      txtLayer('mb-top', 'Service Tag', 'EVERY WEDNESDAY  •  MIDWEEK MIRACLE SERVICE', 80, 56, 920, 21, '#FDE047', {
+        fontFamily: 'Inter',
+        fontWeight: '800',
+        textAlign: 'center',
+        letterSpacing: 3.5,
+      }),
+      txtLayer('mb-h1', 'Service Headline 1', 'HOUR OF', 80, 114, 920, 84, '#FFFFFF', {
+        fontFamily: 'Outfit',
+        fontWeight: '900',
+        textAlign: 'center',
+        letterSpacing: 4,
+      }),
+      txtLayer('mb-h2', 'Service Headline 2', 'BREAKTHROUGH', 60, 198, 960, 96, '#FACC15', {
+        fontFamily: 'Outfit',
+        fontWeight: '900',
+        textAlign: 'center',
+        letterSpacing: 3,
+      }),
+      imgLayer(
+        'mb-arch',
+        'Gold Arched Minister Portrait Frame 3D',
+        church3d('chu-pastor-frame-arch'),
+        355,
+        326,
+        370,
+        390
+      ),
+      imgLayer('mb-dove', 'White Holy Dove 3D', church3d('chu-holy-dove-white'), 75, 360, 240, 240, {
+        rotation: -8,
+      }),
+      imgLayer('mb-bible', 'Open Holy Bible 3D', church3d('chu-open-bible-gold'), 755, 420, 250, 250, {
+        rotation: 8,
+      }),
+      imgLayer('mb-bar', 'Bottom Details Strip', churchFx('chu-fx-info-pill-gold-bar'), 70, 770, 940, 148),
+      txtLayer('mb-time', 'Service Time', 'WEDNESDAYS\n5:30 PM PROMPT', 100, 804, 280, 22, '#FDE047', {
+        fontFamily: 'Inter',
+        fontWeight: '800',
+        textAlign: 'center',
+        lineHeight: 1.4,
+      }),
+      txtLayer('mb-loc', 'Church Location', 'COVENANT SANCTUARY\nALLEN AVENUE, IKEJA', 395, 804, 290, 22, '#FFFFFF', {
+        fontFamily: 'Inter',
+        fontWeight: '700',
+        textAlign: 'center',
+        lineHeight: 1.4,
+      }),
+      txtLayer('mb-host', 'Ministering', 'MINISTERING:\nPASTOR SAMUEL OKAFOR', 700, 804, 280, 22, '#BAE6FD', {
+        fontFamily: 'Inter',
+        fontWeight: '800',
+        textAlign: 'center',
+        lineHeight: 1.4,
+      }),
+      txtLayer(
+        'mb-cta',
+        'Footer Callout',
+        'COME EXPECTING YOUR TESTIMONY  •  INVITE A FRIEND  •  STREAMING LIVE',
+        70,
+        968,
+        940,
+        19,
+        '#FDE047',
+        {
+          fontFamily: 'Inter',
+          fontWeight: '700',
+          textAlign: 'center',
+          letterSpacing: 2,
+        }
+      ),
+    ]),
+  },
 ];

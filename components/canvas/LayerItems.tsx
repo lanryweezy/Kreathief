@@ -25,6 +25,7 @@ import {
 import { buildVariableStrokeOutline, profileWidthFn } from '../../utils/variableStroke';
 import { buildFilterString, getLayerStyle } from '../../utils/layers';
 import { computeImageRenderGeometry } from '../../utils/imageEdgeResize';
+import { isHollowSmartPhotoFrame } from '../../utils/smartPhotoFrameSlots';
 import { hexToRgba } from '../../lib/utils';
 import { SelectionHandles } from './SelectionHandles';
 
@@ -666,6 +667,7 @@ export const ImageLayerItem = React.memo(
         onResize,
         onRotate,
         onContextMenu,
+        onDrop,
         previewAnimation,
         maskPath,
         optimizedSrc,
@@ -677,6 +679,11 @@ export const ImageLayerItem = React.memo(
     ) => {
       const imgLayer = layer as ImageLayer;
       const fxScope = React.useId().replace(/:/g, '');
+      const isSmartFrame = React.useMemo(
+        () => isHollowSmartPhotoFrame(imgLayer),
+        [imgLayer.id, imgLayer.name, imgLayer.src]
+      );
+      const [isFrameDragOver, setIsFrameDragOver] = React.useState(false);
       const scaleX = imgLayer.flipX ? -1 : 1;
       const scaleY = imgLayer.flipY ? -1 : 1;
       const animStyle = useLiveLayerMotionStyle(
@@ -791,9 +798,42 @@ export const ImageLayerItem = React.memo(
             }
           }}
           onContextMenu={(e) => onContextMenu(e, imgLayer.id)}
+          onDragOver={
+            isSmartFrame
+              ? (e) => {
+                  const types = Array.from(e.dataTransfer.types || []);
+                  if (types.includes('Files') || types.includes('text/plain') || types.includes('text/uri-list')) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.dataTransfer.dropEffect = 'copy';
+                    setIsFrameDragOver(true);
+                  }
+                }
+              : undefined
+          }
+          onDragLeave={
+            isSmartFrame
+              ? (e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setIsFrameDragOver(false);
+                  }
+                }
+              : undefined
+          }
+          onDrop={
+            isSmartFrame
+              ? (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsFrameDragOver(false);
+                  onDrop?.(e, imgLayer.id);
+                }
+              : undefined
+          }
           className="absolute cursor-move group image-layer-item"
           data-layer-type="image"
           data-layer-id={imgLayer.id}
+          data-smart-photo-frame={isSmartFrame ? 'true' : undefined}
           style={(() => {
             const base = getLayerStyle(imgLayer);
             const transformParts: string[] = [];
@@ -828,6 +868,16 @@ export const ImageLayerItem = React.memo(
             };
           })()}
         >
+          {isFrameDragOver && isSmartFrame && (
+            <div
+              data-testid={`smart-frame-dropzone-${imgLayer.id}`}
+              className="absolute inset-2 rounded-full border-2 border-dashed border-amber-400 bg-amber-400/15 flex items-center justify-center pointer-events-none z-50"
+            >
+              <span className="px-2.5 py-1 rounded-full bg-black/80 text-amber-300 text-[10px] font-black uppercase tracking-wider shadow-lg">
+                Drop Photo Inside Frame
+              </span>
+            </div>
+          )}
           {isHovered && !isSelected && !imgLayer.locked && !isInteracting && (
             <div
               data-testid={`hover-outline-${imgLayer.id}`}

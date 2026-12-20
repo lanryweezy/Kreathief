@@ -217,6 +217,7 @@ export const CanvasLayerItemWrapper: React.FC<CanvasLayerItemWrapperProps> = Rea
             ref={(el) => setLayerRef(l.id, el)}
             layer={effectiveLayer as ImageLayer}
             {...commonProps}
+            onDrop={handleDropShape}
             onDoubleClick={handleUnifiedDoubleClick}
             optimizedSrc={processedUrl}
           />

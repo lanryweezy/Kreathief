@@ -22,6 +22,11 @@ import { SpatialPinOverlay } from './canvas/SpatialPinOverlay';
 import { ReviewCommentPinsOverlay } from './canvas/ReviewCommentPinsOverlay';
 import { CursorOverlay } from './collaboration/CursorOverlay';
 import { CanvasInteractionHuds } from './canvas/CanvasInteractionHuds';
+import {
+  findHollowFrameAtPoint,
+  isHollowSmartPhotoFrame,
+  slotPhotoIntoHollowFrameLayers,
+} from '../utils/smartPhotoFrameSlots';
 import { resolveSpatialContext } from '../services/spatialContextEngine';
 import { collaborationService } from '../services/collaborationService';
 import { isLayerSoftLockedByOther } from '../store/slices/collaborationSlice';
@@ -1283,50 +1288,24 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     }
   }, []);
 
-  const handleCanvasDrop = useCallback(
-    (e: React.DragEvent) => {
-      // Internal panel drags (layer reorder, components) are handled elsewhere
-      if (e.dataTransfer.getData('layerId') || e.dataTransfer.getData('componentId')) {
-        return;
-      }
-      e.preventDefault();
-
-      const files = Array.from(e.dataTransfer.files || []).filter((f) => f.type.startsWith('image/'));
-      if (files.length > 0) {
-        props.onFileUpload?.(files);
-        return;
-      }
-
-      const url = e.dataTransfer.getData('text/plain');
-      if (url && (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('http'))) {
-        const rect = viewportRef.current?.getBoundingClientRect();
-        if (!rect) {
-          return;
-        }
-        // Mouse → world → artboard-local coords, image centered on the drop point
-        const worldX = (e.clientX - rect.left - panOffset.x) / zoom;
-        const worldY = (e.clientY - rect.top - panOffset.y) / zoom;
-        // Target the artboard under the cursor — parenting to a different
-        // artboard puts the image outside its bounds where it gets clipped away
-        const target =
-          artboards.find(
-            (a) => worldX >= a.x && worldX <= a.x + a.width && worldY >= a.y && worldY <= a.y + a.height
-          ) || activeArtboard;
-        if (target && target.id !== activeArtboardId) {
-          setActiveArtboardId(target.id);
-        }
-        const localX = worldX - (target?.x || 0);
-        const localY = worldY - (target?.y || 0);
-        useStore.getState().addImageLayer(url, 'Image', localX - 150, localY - 150, 300, 300);
-      }
-    },
-    [props.onFileUpload, panOffset, zoom, activeArtboard, artboards, activeArtboardId, setActiveArtboardId]
-  );
-
   const applyClippedPhotoToLayer = useCallback((layerId: string, src: string) => {
     const st = useStore.getState();
-    const targetLayer = st.artboards.flatMap((ab) => ab.layers || []).find((l) => l.id === layerId);
+    const ownerArtboard = st.artboards.find((ab) => (ab.layers || []).some((l) => l.id === layerId));
+    const targetLayer = ownerArtboard?.layers.find((l) => l.id === layerId);
     st.saveToHistory?.();
+    if (targetLayer && isHollowSmartPhotoFrame(targetLayer) && ownerArtboard) {
+      const slotted = slotPhotoIntoHollowFrameLayers(ownerArtboard.layers, layerId, src);
+      if (slotted) {
+        useStore.setState((state) => ({
+          artboards: state.artboards.map((ab) =>
+            ab.id === ownerArtboard.id ? { ...ab, layers: slotted.nextLayers } : ab
+          ),
+          selectedLayerIds: [slotted.photoLayer.id],
+        }));
+        st.addToast?.('Photo clipped inside 3D frame! Double-click the photo to pan or zoom.', 'success');
+        return;
+      }
+    }
     if (targetLayer?.type === 'text') {
       st.updateLayer(layerId, {
         textTextureUrl: src,
@@ -1349,6 +1328,73 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       st.addToast?.('Photo clipped into shape! Double-click to pan or zoom.', 'success');
     }
   }, []);
+
+  const handleCanvasDrop = useCallback(
+    (e: React.DragEvent) => {
+      // Internal panel drags (layer reorder, components) are handled elsewhere
+      if (e.dataTransfer.getData('layerId') || e.dataTransfer.getData('componentId')) {
+        return;
+      }
+      e.preventDefault();
+
+      const rect = viewportRef.current?.getBoundingClientRect();
+      const worldX = rect ? (e.clientX - rect.left - panOffset.x) / zoom : 0;
+      const worldY = rect ? (e.clientY - rect.top - panOffset.y) / zoom : 0;
+      const targetArtboard =
+        (rect &&
+          artboards.find(
+            (a) => worldX >= a.x && worldX <= a.x + a.width && worldY >= a.y && worldY <= a.y + a.height
+          )) ||
+        activeArtboard;
+      const localX = worldX - (targetArtboard?.x || 0);
+      const localY = worldY - (targetArtboard?.y || 0);
+      const hitSmartFrame =
+        rect && targetArtboard ? findHollowFrameAtPoint(targetArtboard.layers || [], localX, localY) : null;
+
+      const files = Array.from(e.dataTransfer.files || []).filter((f) => f.type.startsWith('image/'));
+      if (files.length > 0) {
+        if (hitSmartFrame) {
+          const file = files[0];
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const src = ev.target?.result as string;
+            if (src) {
+              applyClippedPhotoToLayer(hitSmartFrame.id, src);
+            }
+          };
+          reader.readAsDataURL(file);
+          return;
+        }
+        props.onFileUpload?.(files);
+        return;
+      }
+
+      const url = e.dataTransfer.getData('text/plain');
+      if (url && (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('http'))) {
+        if (!rect) {
+          return;
+        }
+        if (targetArtboard && targetArtboard.id !== activeArtboardId) {
+          setActiveArtboardId(targetArtboard.id);
+        }
+        if (hitSmartFrame) {
+          applyClippedPhotoToLayer(hitSmartFrame.id, url);
+          return;
+        }
+        useStore.getState().addImageLayer(url, 'Image', localX - 150, localY - 150, 300, 300);
+      }
+    },
+    [
+      props.onFileUpload,
+      panOffset,
+      zoom,
+      activeArtboard,
+      artboards,
+      activeArtboardId,
+      setActiveArtboardId,
+      applyClippedPhotoToLayer,
+    ]
+  );
 
   const handleDropShape = useCallback(
     (e: React.DragEvent, layerId: string) => {

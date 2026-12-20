@@ -1,5 +1,4 @@
 import { Gradient } from '../types';
-import { NB3_STUDIO_3D_PROPS } from './nb3Studio2026Packs';
 
 export {
   STUDIO_3D_TYPOGRAPHY_MATERIALS,
@@ -42,8 +41,7 @@ export interface AtmosphericGradientPreset {
 }
 
 export const STUDIO_3D_PROPS: Studio3DProp[] = [
-  ...NB3_STUDIO_3D_PROPS,
-  // Real downloaded 3D studio assets
+  // Real downloaded 3D studio assets (NB3 3D props are lazy-loaded via nb3PackCatalogLoader)
   {
     id: 'prop-club-chrome',
     name: '3D Chrome Club',

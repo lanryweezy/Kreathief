@@ -2,7 +2,6 @@ import React from 'react';
 import DOMPurify from 'dompurify';
 import type { FramePreset } from '../../../constants/frameLibrary';
 import { CHRISTMAS_ASSETS } from '../../../constants/christmasAssetsPack';
-import { NB3_CHRISTMAS_3D_ASSETS } from '../../../constants/nb3Studio2026Packs';
 import type { PackCategory } from '../../../constants/massiveAssetCatalog';
 
 const SVG_DATA_URL_CACHE = new Map<string, string>();
@@ -34,7 +33,7 @@ export const svgToDataUrl = (svg: string): string => {
   return url;
 };
 
-export const ALL_CHRISTMAS_COLLECTION = [...NB3_CHRISTMAS_3D_ASSETS, ...CHRISTMAS_ASSETS];
+export const ALL_CHRISTMAS_COLLECTION = [...CHRISTMAS_ASSETS];
 
 export const PACK_CATEGORY_TABS: Array<{ id: 'all' | PackCategory; label: string }> = [
   { id: 'all', label: 'All Packs' },

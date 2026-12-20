@@ -4,6 +4,7 @@ import { useStore } from '../../store/useStore';
 import { Layer, ImageLayer, TextLayer } from '../../types';
 import { GeometryOracle } from '../../utils/geometryOracle';
 import { extractSvgTextToEditableLayers, parseEditableSvg, updateEditableSvg } from '../../utils/editableSvgElement';
+import { isHollowSmartPhotoFrame, slotPhotoIntoHollowFrameLayers } from '../../utils/smartPhotoFrameSlots';
 
 interface FloatingLayerToolbarProps {
   selectedLayerIds: string[];
@@ -284,6 +285,61 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
             </div>
           )}
         </div>
+        {/* Smart Photo Mask Slot Upload Trigger for Hollow 3D Frames (Item 20) */}
+        {selectedLayers.length === 1 && primary?.type === 'image' && isHollowSmartPhotoFrame(primary) && (
+          <>
+            <label
+              data-testid="flt-smart-frame-upload-btn"
+              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-[10px] font-bold transition-colors cursor-pointer"
+              title="Drop or pick a portrait photo to auto-clip inside this hollow 3D frame"
+            >
+              <Icons.Image className="w-3 h-3" />
+              <span>Photo in Frame</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) {
+                    return;
+                  }
+                  const reader = new FileReader();
+                  reader.onload = (ev) => {
+                    const src = ev.target?.result as string;
+                    if (!src) {
+                      return;
+                    }
+                    const st = useStore.getState();
+                    const ownerArtboard = st.artboards.find((ab) => (ab.layers || []).some((l) => l.id === primary.id));
+                    if (!ownerArtboard) {
+                      return;
+                    }
+                    const slotted = slotPhotoIntoHollowFrameLayers(
+                      ownerArtboard.layers,
+                      primary.id,
+                      src,
+                      file.name.replace(/\.[^.]+$/, '')
+                    );
+                    if (slotted) {
+                      st.saveToHistory?.();
+                      useStore.setState((state) => ({
+                        artboards: state.artboards.map((ab) =>
+                          ab.id === ownerArtboard.id ? { ...ab, layers: slotted.nextLayers } : ab
+                        ),
+                        selectedLayerIds: [slotted.photoLayer.id],
+                      }));
+                      st.addToast?.('Portrait auto-clipped inside 3D frame! Double-click to pan or zoom.', 'success');
+                    }
+                  };
+                  reader.readAsDataURL(file);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            <div className="w-px h-4 bg-white/10" />
+          </>
+        )}
         {/* Direct Inline SVG Word & Color-Stop Editing + Text Effect Color Stops (Item 14) */}
         {selectedLayers.length === 1 && primary?.type === 'image' && inlineSvgInfo?.isSvg && (
           <>

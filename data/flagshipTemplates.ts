@@ -1,6 +1,6 @@
 import { CanvasSize } from '../types';
 import type { StarterTemplate, TemplateState } from './templates';
-import { PREMIUM_GRAPHIC_PACKS } from '../constants/premiumGraphicPacks';
+import { CORE_VECTOR_GRAPHIC_PACKS } from '../constants/coreVectorGraphicPacks';
 import { FRAME_LIBRARY } from '../constants/frameLibrary';
 import {
   FLUENT_3D_CATALOG,
@@ -15,7 +15,7 @@ export function svgDataUrl(svg: string): string {
 }
 
 function packAssetUrl(packId: string, assetId: string): string {
-  const pack = PREMIUM_GRAPHIC_PACKS.find((p) => p.id === packId);
+  const pack = CORE_VECTOR_GRAPHIC_PACKS.find((p) => p.id === packId);
   const item = pack?.items.find((i) => i.id === assetId);
   return item ? svgDataUrl(item.svgData) : '';
 }

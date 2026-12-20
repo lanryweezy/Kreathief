@@ -1597,6 +1597,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                     {[
                       'All',
                       'Church & Gospel',
+                      'Club & Nightlife',
+                      'Food & QSR',
+                      'Streetwear',
+                      'Real Estate',
+                      'Fintech & Crypto',
                       'African Market',
                       'Christmas',
                       'Social',

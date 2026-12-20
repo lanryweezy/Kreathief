@@ -72,6 +72,7 @@ const PACK_PRIMARY_CATEGORY: Record<string, PackCategory> = {
 
   // Curated Bespoke Vector, Collage & Editorial Packs
   'chu-atmosphere-overlays-2027': 'trends-2027',
+  'stage-atmosphere-overlays-2027': 'trends-2027',
   'typography-3d-chrome-gold-2027': 'trends-2027',
   'typography-3d-graffiti-numbers-2027': 'trends-2027',
   'streetwear-graffiti-drop-2027': 'commerce-lifestyle',

@@ -29,10 +29,25 @@ import {
   AtmosphericGradientPreset,
   MaterialPatternPreset,
 } from '../../constants/studioAssetsLibrary';
-import { PREMIUM_GRAPHIC_PACKS, PremiumGraphicPack } from '../../constants/premiumGraphicPacks';
-import { CHRISTMAS_ASSETS } from '../../constants/christmasAssetsPack';
-import { NB3_CHRISTMAS_3D_ASSETS } from '../../constants/nb3Studio2026Packs';
+import {
+  CORE_VECTOR_GRAPHIC_PACKS,
+  PremiumGraphicAsset,
+  PremiumGraphicPack,
+} from '../../constants/coreVectorGraphicPacks';
+import { loadNb3Catalog, getCachedNb3Catalog } from '../../services/nb3PackCatalogLoader';
+import type { Studio3DProp } from '../../constants/studioAssetsLibrary';
 import { packMatchesCategory, PackCategory } from '../../constants/massiveAssetCatalog';
+import {
+  isAssetStarred,
+  loadRecentAssets,
+  loadStarredAssets,
+  matchesAssetDiscoveryFilter,
+  recordRecentAsset,
+  toggleStarredAsset,
+  type AssetDiscoveryFilter,
+  type DiscoverableAsset,
+} from '../../utils/assetDiscoveryPrefs';
+import { AssetHoverZoomPreview, DiscoveryFilterChipsBar, RecentAssetsStrip } from './elements/AssetDiscoveryControls';
 import { fetchCloudStudioPacks, searchCloudStudioAssets } from '../../services/cloudAssetsService';
 import { DANFO_ASSETS } from '../../constants/danfoAssetsPack';
 import {
@@ -148,6 +163,16 @@ export const ElementsPanel = () => {
   const [visiblePackItems, setVisiblePackItems] = useState(24);
   const [visiblePacksLimit, setVisiblePacksLimit] = useState(16);
   const [cloudPacks, setCloudPacks] = useState<PremiumGraphicPack[]>([]);
+  const [nb3Packs, setNb3Packs] = useState<PremiumGraphicPack[]>(() => getCachedNb3Catalog()?.packs || []);
+  const [nb3ChristmasAssets, setNb3ChristmasAssets] = useState<PremiumGraphicAsset[]>(
+    () => getCachedNb3Catalog()?.christmasAssets || []
+  );
+  const [nb3StudioProps, setNb3StudioProps] = useState<Studio3DProp[]>(() => getCachedNb3Catalog()?.studioProps || []);
+  const [starredAssets, setStarredAssets] = useState<DiscoverableAsset[]>(loadStarredAssets);
+  const [recentAssets, setRecentAssets] = useState<DiscoverableAsset[]>(loadRecentAssets);
+  const [discoveryFilter, setDiscoveryFilter] = useState<AssetDiscoveryFilter>('all');
+  const [showStarredOnly, setShowStarredOnly] = useState(false);
+  const [hoveredAsset, setHoveredAsset] = useState<DiscoverableAsset | null>(null);
 
   // 3D Typography customizer state
   const [custom3DChar, setCustom3DChar] = useState('2027');
@@ -175,9 +200,25 @@ export const ElementsPanel = () => {
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const searchRequestIdRef = useRef<number>(0);
 
-  // Load initial trending items for carousels without firing unconfigured third-party proxy calls on mount
+  // Load initial trending items and lazy-load NB3 3D catalog JSON out of initial bundle
   useEffect(() => {
     let isMounted = true;
+    loadNb3Catalog()
+      .then((catalog) => {
+        if (!isMounted) {
+          return;
+        }
+        if (catalog.packs.length > 0) {
+          setNb3Packs(catalog.packs);
+        }
+        if (catalog.christmasAssets.length > 0) {
+          setNb3ChristmasAssets(catalog.christmasAssets);
+        }
+        if (catalog.studioProps.length > 0) {
+          setNb3StudioProps(catalog.studioProps);
+        }
+      })
+      .catch(() => {});
     fetchCloudStudioPacks()
       .then((packs) => {
         if (isMounted && packs.length > 0) {
@@ -213,7 +254,7 @@ export const ElementsPanel = () => {
     );
 
     const curatedIllustrations: RemoteAsset[] = [];
-    for (const pack of PREMIUM_GRAPHIC_PACKS) {
+    for (const pack of CORE_VECTOR_GRAPHIC_PACKS) {
       for (const item of pack.items) {
         if (curatedIllustrations.length >= 12) {
           break;
@@ -359,6 +400,22 @@ export const ElementsPanel = () => {
       skewY: 0,
     };
     addLayer(newLayer);
+    setRecentAssets((prev) =>
+      recordRecentAsset(
+        {
+          id: `${name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .slice(0, 32)}-${src.slice(-16)}`,
+          name,
+          src,
+          thumbSrc: src,
+          keywords: [name.toLowerCase()],
+          assetKind: src.startsWith('data:image/svg') ? 'vector' : '3d',
+        },
+        prev
+      )
+    );
   };
 
   const executeSearch = useCallback(async (query: string, filterCategory: FilterCategory) => {
@@ -406,7 +463,8 @@ export const ElementsPanel = () => {
     ) {
       let packMatches = 0;
       const MAX_PACK_SEARCH_RESULTS = 60;
-      for (const pack of PREMIUM_GRAPHIC_PACKS) {
+      const loadedNb3 = getCachedNb3Catalog()?.packs || (await loadNb3Catalog()).packs;
+      for (const pack of [...CORE_VECTOR_GRAPHIC_PACKS, ...loadedNb3]) {
         if (packMatches >= MAX_PACK_SEARCH_RESULTS) {
           break;
         }
@@ -873,15 +931,23 @@ export const ElementsPanel = () => {
     });
   }, [shapePresets, selectedCategory, searchQuery]);
 
+  const mergedChristmasCollection = useMemo(
+    () => [...nb3ChristmasAssets, ...ALL_CHRISTMAS_COLLECTION],
+    [nb3ChristmasAssets]
+  );
+
+  const mergedStudio3DProps = useMemo(() => [...nb3StudioProps, ...STUDIO_3D_PROPS], [nb3StudioProps]);
+
   const allGraphicPacks = useMemo(() => {
+    const basePacks = [...CORE_VECTOR_GRAPHIC_PACKS, ...nb3Packs];
     if (cloudPacks.length === 0) {
-      return PREMIUM_GRAPHIC_PACKS;
+      return basePacks;
     }
     const cloudById = new Map(cloudPacks.map((p) => [p.id, p]));
-    const existingIds = new Set(PREMIUM_GRAPHIC_PACKS.map((p) => p.id));
+    const existingIds = new Set(basePacks.map((p) => p.id));
     const uniqueCloud = cloudPacks.filter((p) => !existingIds.has(p.id));
     // Merge new cloud items into matching local packs (e.g. nb3-corporate-legal-2027 15 local + 10 cloud = 25)
-    const mergedLocal = PREMIUM_GRAPHIC_PACKS.map((localPack) => {
+    const mergedLocal = basePacks.map((localPack) => {
       const cloudMatch = cloudById.get(localPack.id);
       if (!cloudMatch) {
         return localPack;
@@ -897,7 +963,12 @@ export const ElementsPanel = () => {
       };
     });
     return [...uniqueCloud, ...mergedLocal];
-  }, [cloudPacks]);
+  }, [cloudPacks, nb3Packs]);
+
+  const handleToggleStar = useCallback((e: React.MouseEvent, asset: DiscoverableAsset) => {
+    e.stopPropagation();
+    setStarredAssets((prev) => toggleStarredAsset(asset, prev));
+  }, []);
 
   const activePack: PremiumGraphicPack | null = useMemo(
     () => (activePackId ? allGraphicPacks.find((p) => p.id === activePackId) || null : null),
@@ -990,8 +1061,79 @@ export const ElementsPanel = () => {
           ))}
         </div>
 
-        {/* SEARCH / EXPANDED CATEGORY GRID VIEW */}
-        {hasSearched || searchQuery.trim() || expandedCategory ? (
+        {/* Style / Color / Angle Discovery Chips & Starred Filter */}
+        <DiscoveryFilterChipsBar
+          activeFilter={discoveryFilter}
+          onChangeFilter={(nextFilter) => {
+            setDiscoveryFilter(nextFilter);
+            if (nextFilter !== 'all' && activeFilter !== 'packs') {
+              setActiveFilter('packs');
+              setExpandedCategory('packs');
+            }
+          }}
+          starredCount={starredAssets.length}
+          showStarredOnly={showStarredOnly}
+          onToggleStarredOnly={() => setShowStarredOnly((prev) => !prev)}
+        />
+
+        {/* Recently Used Strip */}
+        <RecentAssetsStrip
+          recentAssets={recentAssets}
+          onSelect={(asset) => internalAddImageLayer(asset.src, asset.name, 260, 260)}
+          onHover={setHoveredAsset}
+        />
+
+        {/* Starred Favorites View */}
+        {showStarredOnly ? (
+          <div className="flex flex-col gap-3" data-testid="elements-starred-view">
+            <div className="flex items-center justify-between pb-1 border-b border-white/10">
+              <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                <Icons.Star className="w-3.5 h-3.5" />
+                Starred Favorites
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowStarredOnly(false)}
+                className="text-[10px] font-bold text-gray-400 hover:text-white cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            {starredAssets.length === 0 ? (
+              <p className="text-[11px] text-gray-400 py-6 text-center">
+                No starred assets yet. Hover any 3D cutout or vector and click the star icon to pin favorites here.
+              </p>
+            ) : (
+              <div className="grid grid-cols-4 gap-2">
+                {starredAssets.map((asset) => (
+                  <div
+                    key={asset.id}
+                    onClick={() => internalAddImageLayer(asset.src, asset.name, 260, 260)}
+                    onMouseEnter={() => setHoveredAsset(asset)}
+                    onMouseLeave={() => setHoveredAsset(null)}
+                    className="relative group aspect-square rounded-xl bg-surface-dark-3 border border-amber-400/40 hover:border-amber-300 flex items-center justify-center p-2 transition-all hover:scale-[1.06] cursor-pointer"
+                    title={asset.name}
+                  >
+                    <button
+                      type="button"
+                      onClick={(e) => handleToggleStar(e, asset)}
+                      aria-label={`Remove ${asset.name} from starred`}
+                      className="absolute top-1 right-1 p-0.5 rounded bg-black/60 text-amber-400 hover:text-white cursor-pointer z-10"
+                    >
+                      <Icons.Star className="w-3 h-3 fill-current" />
+                    </button>
+                    <img
+                      src={asset.thumbSrc || asset.src}
+                      alt={asset.name}
+                      className="w-full h-full object-contain"
+                      loading="lazy"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : hasSearched || searchQuery.trim() || expandedCategory ? (
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-gray-400">
@@ -1052,14 +1194,14 @@ export const ElementsPanel = () => {
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between pb-1 border-b border-white/10">
                   <span className="text-xs font-bold text-red-400">Christmas &amp; Holiday Collection</span>
-                  <span className="text-[10px] text-gray-500 font-mono">{ALL_CHRISTMAS_COLLECTION.length} assets</span>
+                  <span className="text-[10px] text-gray-500 font-mono">{mergedChristmasCollection.length} assets</span>
                 </div>
                 <p className="text-[10px] text-gray-400">
                   Studio AI 3D cutouts plus festive trees, ornaments, gifts, snowflakes, bells &amp; promo badges —
                   click any asset to add to canvas.
                 </p>
                 <div className="grid grid-cols-4 gap-2">
-                  {ALL_CHRISTMAS_COLLECTION.map((item) => {
+                  {mergedChristmasCollection.map((item) => {
                     const dataUrl = item.src || svgToDataUrl(item.svgData);
                     return (
                       <button
@@ -1127,34 +1269,73 @@ export const ElementsPanel = () => {
                   </div>
                   <p className="text-[10px] text-gray-400">{activePack.subtitle}</p>
                   <div className="grid grid-cols-4 gap-2">
-                    {activePack.items.slice(0, visiblePackItems).map((item) => {
-                      const dataUrl = item.src || (item.svgData ? svgToDataUrl(item.svgData) : '');
-                      const previewUrl = item.thumbSrc || dataUrl;
-                      const hasEditableText = Boolean(item.svgData && /<text\b/i.test(item.svgData));
-                      return (
-                        <button
-                          key={item.id}
-                          onClick={() => internalAddImageLayer(dataUrl, item.name, 260, 260)}
-                          className="relative group aspect-square rounded-xl bg-surface-dark-3 border border-white/10 hover:border-accent flex items-center justify-center p-2 transition-all hover:scale-[1.06] cursor-pointer"
-                          title={
-                            hasEditableText ? `${item.name} (Double-click on canvas to edit words & colors)` : item.name
-                          }
-                        >
-                          {hasEditableText && (
-                            <span className="absolute top-1 right-1 px-1 py-0.5 rounded bg-white/15 border border-white/20 text-[7px] font-black uppercase tracking-wider text-white pointer-events-none">
-                              TXT
-                            </span>
-                          )}
-                          <img
-                            src={previewUrl}
-                            alt={item.name}
-                            className="w-full h-full object-contain"
-                            loading="lazy"
-                            decoding="async"
-                          />
-                        </button>
-                      );
-                    })}
+                    {activePack.items
+                      .filter((item) =>
+                        matchesAssetDiscoveryFilter({ ...item, packTitle: activePack.title }, discoveryFilter)
+                      )
+                      .slice(0, visiblePackItems)
+                      .map((item) => {
+                        const dataUrl = item.src || (item.svgData ? svgToDataUrl(item.svgData) : '');
+                        const previewUrl = item.thumbSrc || dataUrl;
+                        const hasEditableText = Boolean(item.svgData && /<text\b/i.test(item.svgData));
+                        const discoverable: DiscoverableAsset = {
+                          id: item.id,
+                          name: item.name,
+                          src: dataUrl,
+                          thumbSrc: previewUrl,
+                          packTitle: activePack.title,
+                          keywords: item.keywords || [],
+                          assetKind: item.src ? '3d' : 'vector',
+                        };
+                        const starred = isAssetStarred(starredAssets, item.id);
+                        return (
+                          <div
+                            key={item.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => internalAddImageLayer(dataUrl, item.name, 260, 260)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                internalAddImageLayer(dataUrl, item.name, 260, 260);
+                              }
+                            }}
+                            onMouseEnter={() => setHoveredAsset(discoverable)}
+                            onMouseLeave={() => setHoveredAsset(null)}
+                            className="relative group aspect-square rounded-xl bg-surface-dark-3 border border-white/10 hover:border-accent flex items-center justify-center p-2 transition-all hover:scale-[1.06] cursor-pointer"
+                            title={
+                              hasEditableText
+                                ? `${item.name} (Double-click on canvas to edit words & colors)`
+                                : item.name
+                            }
+                          >
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleStar(e, discoverable)}
+                              aria-label={starred ? `Unstar ${item.name}` : `Star ${item.name}`}
+                              className={`absolute top-1 left-1 p-0.5 rounded bg-black/60 transition-opacity cursor-pointer z-10 ${
+                                starred
+                                  ? 'opacity-100 text-amber-400'
+                                  : 'opacity-0 group-hover:opacity-100 text-gray-300 hover:text-amber-300'
+                              }`}
+                            >
+                              <Icons.Star className={`w-2.5 h-2.5 ${starred ? 'fill-current' : ''}`} />
+                            </button>
+                            {hasEditableText && (
+                              <span className="absolute top-1 right-1 px-1 py-0.5 rounded bg-white/15 border border-white/20 text-[7px] font-black uppercase tracking-wider text-white pointer-events-none">
+                                TXT
+                              </span>
+                            )}
+                            <img
+                              src={previewUrl}
+                              alt={item.name}
+                              className="w-full h-full object-contain"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          </div>
+                        );
+                      })}
                   </div>
                   {visiblePackItems < activePack.items.length && (
                     <div className="flex items-center gap-2 pt-1">
@@ -1177,10 +1358,21 @@ export const ElementsPanel = () => {
                 </div>
               ) : (
                 (() => {
-                  const filteredPacks =
+                  const categoryFilteredPacks =
                     packCategory === 'all'
                       ? allGraphicPacks
                       : allGraphicPacks.filter((p) => packMatchesCategory(p.id, packCategory));
+                  const filteredPacks =
+                    discoveryFilter === 'all'
+                      ? categoryFilteredPacks
+                      : categoryFilteredPacks
+                          .map((pack) => ({
+                            ...pack,
+                            items: pack.items.filter((item) =>
+                              matchesAssetDiscoveryFilter({ ...item, packTitle: pack.title }, discoveryFilter)
+                            ),
+                          }))
+                          .filter((pack) => pack.items.length > 0);
                   const totalAssetsInView = filteredPacks.reduce((sum, p) => sum + p.items.length, 0);
                   const shownPacks = filteredPacks.slice(0, visiblePacksLimit);
                   return (
@@ -2361,12 +2553,23 @@ export const ElementsPanel = () => {
               </div>
 
               <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
-                {STUDIO_3D_PROPS.map((prop) => {
+                {mergedStudio3DProps.slice(0, 48).map((prop) => {
                   const src = prop.src || (prop.svgData ? svgToDataUrl(prop.svgData) : '');
+                  const discoverable: DiscoverableAsset = {
+                    id: prop.id,
+                    name: prop.name,
+                    src,
+                    thumbSrc: src,
+                    packTitle: '3D Studio Props',
+                    keywords: prop.keywords || [],
+                    assetKind: prop.src ? '3d' : 'vector',
+                  };
                   return (
                     <button
                       key={prop.id}
                       onClick={() => internalAddImageLayer(src, prop.name, 280, 280)}
+                      onMouseEnter={() => setHoveredAsset(discoverable)}
+                      onMouseLeave={() => setHoveredAsset(null)}
                       className="group relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-amber-400 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
                       title={prop.name}
                     >
@@ -2656,6 +2859,7 @@ export const ElementsPanel = () => {
           </div>
         )}
       </div>
+      <AssetHoverZoomPreview asset={hoveredAsset} />
     </div>
   );
 };
