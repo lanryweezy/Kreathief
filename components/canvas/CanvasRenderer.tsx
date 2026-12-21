@@ -338,15 +338,16 @@ const ArtboardItem = React.memo(
         onClick={handleArtboardClick}
       >
         {/* Artboard Header */}
-        <div className="absolute -top-10 left-0 flex items-center gap-3 pointer-events-auto">
-          <div className="flex flex-col">
-            <span className="text-[10px] font-black text-white uppercase tracking-widest whitespace-nowrap bg-surface-dark-3 px-2 py-1 rounded-t-lg border-x border-t border-white/10 flex items-center gap-1.5">
+        <div className="absolute bottom-full mb-2.5 left-0 flex items-center gap-3 pointer-events-auto">
+          <div className="flex flex-col shadow-lg">
+            <span className="text-[16px] font-black text-white uppercase tracking-wider whitespace-nowrap bg-surface-dark-3 px-3.5 py-2 rounded-t-xl border-x border-t border-white/15 flex items-center gap-2.5">
               <span className="text-gray-400 font-mono">{String(artboardIndex + 1).padStart(2, '0')}</span>
               <span>{String(artboard.name || 'Untitled')}</span>
               <button
                 onClick={handleAddArtboardClick}
-                className="w-3.5 h-3.5 flex items-center justify-center bg-green-500/20 text-green-400 border border-green-500/30 rounded hover:bg-green-500 hover:text-white transition-all cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center bg-green-500/20 text-green-400 border border-green-500/40 rounded-md hover:bg-green-500 hover:text-white transition-all cursor-pointer text-xl font-black leading-none"
                 title="Add Page"
+                aria-label="Add Page"
                 type="button"
               >
                 +
@@ -357,11 +358,12 @@ const ArtboardItem = React.memo(
                   duplicateArtboard(artboard.id);
                 }}
                 data-testid={`duplicate-artboard-${artboard.id}`}
-                className="w-3.5 h-3.5 flex items-center justify-center bg-white/5 text-gray-300 border border-white/15 rounded hover:bg-brand-500 hover:text-white hover:border-brand-400 transition-all cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center bg-white/10 text-gray-200 border border-white/20 rounded-md hover:bg-brand-500 hover:text-white hover:border-brand-400 transition-all cursor-pointer"
                 title="Duplicate Page"
+                aria-label="Duplicate Page"
                 type="button"
               >
-                <Icons.Copy className="w-2.5 h-2.5" />
+                <Icons.Copy className="w-5 h-5" />
               </button>
               {totalArtboards > 1 && (
                 <button
@@ -370,15 +372,16 @@ const ArtboardItem = React.memo(
                     deleteArtboard(artboard.id);
                   }}
                   data-testid={`delete-artboard-${artboard.id}`}
-                  className="w-3.5 h-3.5 flex items-center justify-center bg-white/5 text-gray-400 border border-white/15 rounded hover:bg-rose-500 hover:text-white hover:border-rose-400 transition-all cursor-pointer"
+                  className="w-8 h-8 flex items-center justify-center bg-white/10 text-gray-300 border border-white/20 rounded-md hover:bg-rose-500 hover:text-white hover:border-rose-400 transition-all cursor-pointer"
                   title="Delete Page"
+                  aria-label="Delete Page"
                   type="button"
                 >
-                  <Icons.Trash className="w-2.5 h-2.5" />
+                  <Icons.Trash className="w-5 h-5" />
                 </button>
               )}
             </span>
-            <span className="text-[9px] font-bold text-gray-500 bg-black/40 px-2 py-0.5 rounded-b-lg border-x border-b border-white/5">
+            <span className="text-[13px] font-bold text-gray-400 bg-black/50 px-3.5 py-1 rounded-b-xl border-x border-b border-white/10">
               {artboard.width} × {artboard.height}
             </span>
           </div>
