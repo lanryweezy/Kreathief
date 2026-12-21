@@ -3,6 +3,7 @@ import { GraphNode, GraphWire, NodeGraph, NodeGraphState } from '../types/nodes'
 import { getNodeDefinition } from '../data/nodeDefinitions';
 import { WORKFLOW_PRESETS } from '../data/workflowPresets';
 import { getAIErrorMessage } from '../utils/errorMessages';
+import { buildNodeGraphFromPrompt } from '../utils/nodeWorkflowBuilder';
 import { log } from '../utils/log';
 
 let nodeIdCounter = 0;
@@ -143,8 +144,9 @@ interface NodeGraphActions {
   selectNode: (nodeId: string | null) => void;
   selectWire: (wireId: string | null) => void;
   updateNodeSettings: (nodeId: string, settings: Record<string, any>) => void;
-  executeGraph: () => Promise<void>;
+  executeGraph: (options?: { force?: boolean }) => Promise<void>;
   executeNodeSubgraph: (targetNodeId: string) => Promise<void>;
+  buildFromPrompt: (prompt: string) => void;
   loadPreset: (presetId: string) => void;
   clearGraph: () => void;
   autoArrange: () => void;
@@ -164,6 +166,7 @@ interface NodeGraphHistoryState {
   future: NodeGraph[];
   canUndo: boolean;
   canRedo: boolean;
+  nodeCacheKeys: Record<string, string>;
 }
 
 type NodeGraphStore = NodeGraphState & NodeGraphHistoryState & NodeGraphActions;
@@ -197,6 +200,7 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
     future: [],
     canUndo: false,
     canRedo: false,
+    nodeCacheKeys: {},
     selectedNodeId: null,
     selectedWireId: null,
     isExecuting: false,
@@ -390,8 +394,9 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
       }));
     },
 
-    executeGraph: async () => {
-      const { graph } = get();
+    executeGraph: async (options) => {
+      const force = Boolean(options?.force);
+      const { graph, nodeOutputs: prevOutputs, nodeCacheKeys: prevCacheKeys } = get();
       if (graph.nodes.length === 0) {
         return;
       }
@@ -401,6 +406,7 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
       try {
         const order = topologicalSort(graph.nodes, graph.wires);
         const outputs: Record<string, Record<string, any>> = {};
+        const nextCacheKeys: Record<string, string> = {};
         const nodePromises: Record<string, Promise<void>> = {};
 
         const executeNode = async (nodeId: string) => {
@@ -420,6 +426,31 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
           await Promise.all(dependencyPromises);
 
           const inputs = collectInputs(nodeId, graph.wires, outputs);
+          const cacheKey = JSON.stringify({
+            type: node.type,
+            bypassed: Boolean(node.bypassed),
+            settings: node.settings,
+            inputs,
+          });
+          nextCacheKeys[nodeId] = cacheKey;
+
+          // Smart Output Cache: skip re-running unchanged nodes unless force=true
+          if (
+            !force &&
+            !node.bypassed &&
+            prevCacheKeys[nodeId] === cacheKey &&
+            prevOutputs[nodeId] &&
+            !prevOutputs[nodeId].error
+          ) {
+            outputs[nodeId] = prevOutputs[nodeId];
+            set((state) => ({
+              nodeOutputs: { ...state.nodeOutputs, [nodeId]: prevOutputs[nodeId] },
+              nodeProgress: { ...state.nodeProgress, [nodeId]: 100 },
+              nodeProgressStep: { ...state.nodeProgressStep, [nodeId]: 'Cached' },
+              nodeDurations: { ...(state.nodeDurations || {}), [nodeId]: 0 },
+            }));
+            return;
+          }
 
           set((state) => ({
             executingNodeId: nodeId,
@@ -476,10 +507,23 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
 
         await Promise.all(Object.values(nodePromises));
 
-        set({ nodeOutputs: outputs, executionOrder: order });
+        set({ nodeOutputs: outputs, executionOrder: order, nodeCacheKeys: nextCacheKeys });
       } finally {
         set({ isExecuting: false, executingNodeId: null });
       }
+    },
+
+    buildFromPrompt: (prompt) => {
+      const prev = get().graph;
+      const generated = buildNodeGraphFromPrompt(prompt);
+      set({
+        ...pushHistory(prev, generated),
+        nodeOutputs: {},
+        nodeCacheKeys: {},
+        executionOrder: [],
+        selectedNodeId: null,
+        selectedWireId: null,
+      });
     },
 
     loadPreset: (presetId) => {

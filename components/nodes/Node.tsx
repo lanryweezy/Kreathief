@@ -141,11 +141,19 @@ export function Node({
               Muted
             </span>
           )}
-          {!node.bypassed && !isExecutingNode && nodeDurations?.[node.id] !== undefined && (
-            <span className="px-1.5 py-0.5 rounded bg-black/30 text-white/80 text-[8px] font-mono font-bold">
-              {nodeDurations[node.id]}ms
+          {!node.bypassed && !isExecutingNode && nodeProgressStep?.[node.id] === 'Cached' && (
+            <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[8px] font-black uppercase tracking-wider">
+              Cached
             </span>
           )}
+          {!node.bypassed &&
+            !isExecutingNode &&
+            nodeProgressStep?.[node.id] !== 'Cached' &&
+            nodeDurations?.[node.id] !== undefined && (
+              <span className="px-1.5 py-0.5 rounded bg-black/30 text-white/80 text-[8px] font-mono font-bold">
+                {nodeDurations[node.id]}ms
+              </span>
+            )}
           {isExecutingNode && (
             <div className="flex items-center gap-1 bg-white/20 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider">
               <Icons.Loader className="w-2.5 h-2.5 animate-spin" />

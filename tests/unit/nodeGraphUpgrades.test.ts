@@ -123,4 +123,30 @@ describe('Node Graph Pro Upgrades (Undo/Redo, Cycle Guard, Auto-Arrange, Partial
     expect(cmpOut?.after?.src).toBeTruthy();
     expect(cmpOut?.image?.src).toBeTruthy();
   });
+
+  it('builds a wired pipeline from plain English via buildFromPrompt and caches unchanged nodes on re-run', async () => {
+    useNodeGraph
+      .getState()
+      .buildFromPrompt('Church flyer with gold crown 3D cutout, warm filter, headline, 4:5, A/B compare');
+    const g = useNodeGraph.getState().graph;
+    expect(g.nodes.some((n) => n.type === 'nb3-cutout')).toBe(true);
+    expect(g.nodes.some((n) => n.type === 'filter')).toBe(true);
+    expect(g.nodes.some((n) => n.type === 'text-overlay')).toBe(true);
+    expect(g.nodes.some((n) => n.type === 'social-resize')).toBe(true);
+    expect(g.nodes.some((n) => n.type === 'compare-ab')).toBe(true);
+    expect(g.nodes.some((n) => n.type === 'export-canvas')).toBe(true);
+    expect(g.wires.length).toBeGreaterThanOrEqual(6);
+
+    await useNodeGraph.getState().executeGraph();
+    const firstNodeId = g.nodes[0].id;
+    expect(useNodeGraph.getState().nodeProgressStep?.[firstNodeId]).toBe('Completed');
+
+    // Second run with unchanged inputs/settings must hit the smart output cache
+    await useNodeGraph.getState().executeGraph();
+    expect(useNodeGraph.getState().nodeProgressStep?.[firstNodeId]).toBe('Cached');
+
+    // Force re-run bypasses cache cleanly
+    await useNodeGraph.getState().executeGraph({ force: true });
+    expect(useNodeGraph.getState().nodeProgressStep?.[firstNodeId]).toBe('Completed');
+  });
 });

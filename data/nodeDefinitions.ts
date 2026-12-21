@@ -125,14 +125,46 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     type: 'canvas-layer',
     category: 'input',
     label: 'Canvas Layer',
-    description: 'Reference a live canvas layer',
+    description: 'Pull the active Studio canvas image layer into the Node Graph',
     icon: 'Layers',
     inputs: [],
-    outputs: [{ id: 'layer', label: 'Layer', dataType: 'layer' }],
-    defaults: { layerId: 'layer_1', layerName: 'Vector Path 1' },
-    execute: async (inputs, settings) => ({
-      layer: { id: settings.layerId, name: settings.layerName, type: 'vector' },
-    }),
+    outputs: [
+      { id: 'image', label: 'Image', dataType: 'image' },
+      { id: 'layer', label: 'Layer', dataType: 'layer' },
+    ],
+    defaults: { layerId: '', layerName: 'Active Canvas Layer' },
+    execute: async (_inputs, settings) => {
+      try {
+        const { useStore } = await import('../store/useStore');
+        const st = useStore.getState();
+        const board = st.artboards.find((a) => a.id === st.activeArtboardId) || st.artboards[0];
+        const selectedId = st.selectedLayerIds?.[0];
+        const picked =
+          (board?.layers || []).find((l: any) => l.id === (settings.layerId || selectedId) && l.type === 'image') ||
+          (board?.layers || []).find((l: any) => l.type === 'image');
+        if (picked && (picked as any).src) {
+          return {
+            image: {
+              src: (picked as any).src,
+              width: (picked as any).width || 512,
+              height: (picked as any).height || 512,
+              name: picked.name || 'Canvas Image',
+            },
+            layer: picked,
+          };
+        }
+      } catch {
+        // Fallback when store is unavailable
+      }
+      return {
+        image: {
+          src: buildNodePreviewSvg(settings.layerName || 'Canvas Layer', 512, 512, '#3b82f6', 'Live Studio Layer'),
+          width: 512,
+          height: 512,
+        },
+        layer: { id: settings.layerId || 'layer_1', name: settings.layerName || 'Canvas Layer', type: 'image' },
+      };
+    },
   },
   {
     id: 'nb3-cutout',

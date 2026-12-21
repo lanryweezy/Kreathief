@@ -41,6 +41,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
     importGraphJson,
     executeGraph,
     executeNodeSubgraph,
+    buildFromPrompt,
     isExecuting,
     snapToGrid,
     toggleSnapToGrid,
@@ -89,6 +90,8 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
   const [showSidebar, setShowSidebar] = useState(true);
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [quickAddQuery, setQuickAddQuery] = useState('');
+  const [showAiFlowBuilder, setShowAiFlowBuilder] = useState(false);
+  const [aiFlowPrompt, setAiFlowPrompt] = useState('');
   const [lastResult, setLastResult] = useState<any>(null);
   const [showSuccess, setShowSuccess] = useState(false);
   const [inspectingNodeId, setInspectingNodeId] = useState<string | null>(null);
@@ -185,44 +188,49 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
     return null;
   }, [graph.nodes, nodeOutputs]);
 
-  const handleRunGraph = useCallback(async () => {
-    try {
-      await executeGraph();
-      // Need to fetch fresh state since React state hasn't updated in this closure yet
-      const state = useNodeGraph.getState();
+  const handleRunGraph = useCallback(
+    async (force = false) => {
+      try {
+        await executeGraph({ force });
+        // Need to fetch fresh state since React state hasn't updated in this closure yet
+        const state = useNodeGraph.getState();
 
-      // Check for errors in ANY node
-      const hasErrors = Object.values(state.nodeOutputs).some((output) => output?.error);
-      if (hasErrors) {
-        // We will need to import useStore at the top of the file to use addToast, handled in another replacement chunk
-        import('../../store/useStore').then(({ useStore }) => {
-          useStore.getState().addToast('Graph execution failed. Check nodes for errors.', 'error');
-        });
-        return;
-      }
-
-      const exportNodes = state.graph.nodes.filter((n: any) => n.type === 'export-canvas' || n.type.includes('export'));
-      let result = null;
-      if (exportNodes.length > 0) {
-        result = state.nodeOutputs[exportNodes[exportNodes.length - 1].id];
-      } else {
-        const allOutputs = Object.values(state.nodeOutputs);
-        if (allOutputs.length > 0) {
-          result = allOutputs[allOutputs.length - 1];
+        // Check for errors in ANY node
+        const hasErrors = Object.values(state.nodeOutputs).some((output) => output?.error);
+        if (hasErrors) {
+          // We will need to import useStore at the top of the file to use addToast, handled in another replacement chunk
+          import('../../store/useStore').then(({ useStore }) => {
+            useStore.getState().addToast('Graph execution failed. Check nodes for errors.', 'error');
+          });
+          return;
         }
-      }
 
-      if (result && !result.error) {
-        setLastResult(result);
-        setShowSuccess(true);
-        setTimeout(() => setShowSuccess(false), 3000);
+        const exportNodes = state.graph.nodes.filter(
+          (n: any) => n.type === 'export-canvas' || n.type.includes('export')
+        );
+        let result = null;
+        if (exportNodes.length > 0) {
+          result = state.nodeOutputs[exportNodes[exportNodes.length - 1].id];
+        } else {
+          const allOutputs = Object.values(state.nodeOutputs);
+          if (allOutputs.length > 0) {
+            result = allOutputs[allOutputs.length - 1];
+          }
+        }
+
+        if (result && !result.error) {
+          setLastResult(result);
+          setShowSuccess(true);
+          setTimeout(() => setShowSuccess(false), 3000);
+        }
+      } catch (err: any) {
+        import('../../store/useStore').then(({ useStore }) => {
+          useStore.getState().addToast(err.message || 'Failed to execute graph', 'error');
+        });
       }
-    } catch (err: any) {
-      import('../../store/useStore').then(({ useStore }) => {
-        useStore.getState().addToast(err.message || 'Failed to execute graph', 'error');
-      });
-    }
-  }, [executeGraph]);
+    },
+    [executeGraph]
+  );
 
   const handleSendToCanvas = useCallback(() => {
     if (lastResult) {
@@ -363,6 +371,17 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <button
+            onClick={() => setShowAiFlowBuilder((prev) => !prev)}
+            title="Describe a workflow in plain English to auto-build connected nodes"
+            className={`px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg border transition-colors ${
+              showAiFlowBuilder
+                ? 'bg-amber-500 text-zinc-950 border-amber-400'
+                : 'bg-amber-500/15 text-amber-300 border-amber-500/30 hover:bg-amber-500/25'
+            }`}
+          >
+            AI Flow
+          </button>
+          <button
             onClick={() => setShowQuickAdd((prev) => !prev)}
             title="Quick Add Node (Shift+A)"
             className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg bg-purple-600/20 text-purple-300 border border-purple-500/30 hover:bg-purple-600/30 transition-colors"
@@ -477,7 +496,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
             <span>Snap to Grid</span>
           </button>
           <button
-            onClick={handleRunGraph}
+            onClick={() => handleRunGraph(false)}
             disabled={isExecuting || graph.nodes.length === 0}
             className={`px-4 py-1.5 text-[10px] font-black uppercase tracking-wider flex items-center gap-2 transition-all ${
               isExecuting
@@ -491,6 +510,14 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
               <Icons.Play className="w-3.5 h-3.5 fill-current" />
             )}
             {isExecuting ? 'Running...' : 'Run Graph'}
+          </button>
+          <button
+            onClick={() => handleRunGraph(true)}
+            disabled={isExecuting || graph.nodes.length === 0}
+            title="Force fresh execution of all nodes (ignore output cache)"
+            className="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-white/5 text-gray-400 hover:text-white disabled:opacity-30 transition-colors"
+          >
+            Re-Run All
           </button>
           {lastResult && (
             <button
@@ -621,6 +648,9 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
               {graph.nodes.length} nodes · {graph.wires.length} connections ·{' '}
               <span className="text-emerald-400">Est. {estimateNodeGraphCredits(graph.nodes)} cr</span>
             </div>
+            <div className="hidden xl:block text-[9px] text-zinc-500 font-mono">
+              Shift+A Add · M Mute · Ctrl+D Dup · Ctrl+Z Undo
+            </div>
             <div className="w-[1px] h-3.5 bg-white/10" />
             <div className="flex items-center gap-1.5">
               <button
@@ -655,6 +685,61 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
           {showSuccess && (
             <div className="absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 bg-green-600/90 text-white text-[11px] font-bold rounded-lg shadow-lg z-50 backdrop-blur-sm">
               Graph executed successfully — Click "Send to Canvas" to add result
+            </div>
+          )}
+
+          {showAiFlowBuilder && (
+            <div
+              data-testid="ai-flow-builder-bar"
+              className="absolute top-4 left-1/2 -translate-x-1/2 z-50 w-[520px] max-w-[92vw] rounded-2xl bg-[#111216]/95 border border-amber-500/35 shadow-2xl backdrop-blur-xl p-3.5 space-y-2.5"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                  AI Prompt-to-Pipeline Builder (0 Credits)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAiFlowBuilder(false)}
+                  className="text-zinc-400 hover:text-white text-xs"
+                >
+                  Close
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  autoFocus
+                  value={aiFlowPrompt}
+                  onChange={(e) => setAiFlowPrompt(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && aiFlowPrompt.trim()) {
+                      buildFromPrompt(aiFlowPrompt.trim());
+                      setShowAiFlowBuilder(false);
+                      setShowPresets(false);
+                      setTimeout(() => handleFitToView(), 40);
+                    }
+                  }}
+                  placeholder="e.g. Church flyer with gold crown 3D cutout, warm filter, headline, 4:5, A/B compare"
+                  className="flex-1 px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
+                />
+                <button
+                  type="button"
+                  disabled={!aiFlowPrompt.trim()}
+                  onClick={() => {
+                    if (!aiFlowPrompt.trim()) {
+                      return;
+                    }
+                    buildFromPrompt(aiFlowPrompt.trim());
+                    setShowAiFlowBuilder(false);
+                    setShowPresets(false);
+                    setTimeout(() => handleFitToView(), 40);
+                  }}
+                  className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black uppercase tracking-wider disabled:opacity-40 transition-colors shrink-0"
+                >
+                  Build Flow
+                </button>
+              </div>
             </div>
           )}
 
