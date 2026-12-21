@@ -37,11 +37,26 @@ const PanelLoading = ({ tab }: { tab: NavTab }) => {
   switch (tab) {
     case NavTab.LAYERS:
     case NavTab.BRAND:
+    case NavTab.TEXT:
+    case NavTab.MOTION:
       return <ListSkeleton items={8} />;
     case NavTab.TEMPLATES:
+    case NavTab.ELEMENTS:
     case NavTab.MEDIA:
+    case NavTab.PHOTOS:
+    case NavTab.UPLOADS:
     case NavTab.TEXTURES:
-      return <GridSkeleton items={6} />;
+      return (
+        <div className="p-3 space-y-3">
+          <div className="h-9 w-full rounded-lg bg-white/[0.06] animate-pulse" />
+          <div className="flex gap-1.5">
+            <div className="h-6 w-14 rounded-full bg-white/[0.05] animate-pulse" />
+            <div className="h-6 w-16 rounded-full bg-white/[0.05] animate-pulse" />
+            <div className="h-6 w-14 rounded-full bg-white/[0.05] animate-pulse" />
+          </div>
+          <GridSkeleton items={8} />
+        </div>
+      );
     case NavTab.MOCKUP:
     case NavTab.ASSISTANT:
       return (
@@ -51,11 +66,7 @@ const PanelLoading = ({ tab }: { tab: NavTab }) => {
         </div>
       );
     default:
-      return (
-        <div className="flex h-full w-full items-center justify-center bg-surface-dark-2">
-          <div className="w-6 h-6 rounded-full border-2 border-white/70 border-t-transparent animate-spin"></div>
-        </div>
-      );
+      return <GridSkeleton items={6} />;
   }
 };
 

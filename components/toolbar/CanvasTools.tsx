@@ -321,7 +321,7 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
               }`}
             />
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-[7px] font-black uppercase text-white tracking-widest drop-shadow-md">
+              <span className="text-[9px] font-black uppercase text-white tracking-widest drop-shadow-md">
                 {preset.name}
               </span>
             </div>

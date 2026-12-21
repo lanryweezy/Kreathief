@@ -768,7 +768,7 @@ export function Node({
                           className="w-8 h-8 rounded-lg cursor-pointer border border-white/10 bg-transparent overflow-hidden"
                           style={{ padding: 0 }}
                         />
-                        <span className="text-[7px] font-mono text-zinc-400 font-bold">{color.toUpperCase()}</span>
+                        <span className="text-[9px] font-mono text-zinc-400 font-bold">{color.toUpperCase()}</span>
                       </div>
                     );
                   })}

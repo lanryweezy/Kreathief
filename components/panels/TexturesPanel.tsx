@@ -373,7 +373,7 @@ export const TexturesPanel: React.FC = () => {
 
                   <div className="flex items-center justify-between w-full">
                     <span className="text-[10px] font-black text-white flex items-center gap-1.5 truncate">
-                      <span className="px-1 py-0.5 rounded bg-white/10 text-[7px] font-mono text-purple-300 shrink-0">
+                      <span className="px-1 py-0.5 rounded bg-white/10 text-[9px] font-mono text-purple-300 shrink-0">
                         {texture.icon}
                       </span>
                       <span className="truncate">{texture.name}</span>

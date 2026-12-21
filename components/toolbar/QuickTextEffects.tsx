@@ -495,7 +495,7 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
                       title={t.label}
                     >
                       <t.icon className="w-4 h-4 mb-0.5" />
-                      <span className="text-[7px] font-bold">{t.label}</span>
+                      <span className="text-[9px] font-bold">{t.label}</span>
                     </button>
                   ))}
                 </div>

@@ -143,7 +143,7 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
       <div className="max-w-[1400px] mx-auto px-6 mt-4 md:mt-6 relative z-10 w-full flex flex-col items-center">
         {/* Main Headline */}
         <div className="text-center w-full max-w-5xl mb-7 relative flex flex-col items-center">
-          <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-[80px] font-black tracking-tighter leading-[0.95] text-white select-none text-balance">
+          <h1 className="text-5xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-[80px] font-black tracking-tighter leading-[0.95] text-white select-none text-balance">
             Design at the <br className="hidden md:block" />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-white to-neutral-200 drop-shadow-[0_4px_24px_rgba(0,0,0,0.75)]">
               speed of thought.

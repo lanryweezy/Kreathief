@@ -139,7 +139,10 @@ describe('AuthService', () => {
       expect(supabase.auth.signUp).toHaveBeenCalledWith({
         email: 'newuser@example.com',
         password: 'SecurePass123',
-        options: { data: { name: 'New User' } },
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          data: { name: 'New User' },
+        },
       });
     });
 

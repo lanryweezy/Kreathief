@@ -30,6 +30,10 @@ export const iconScoutService = {
       });
 
       if (!response.ok) {
+        if (response.status >= 500 || response.status === 401 || response.status === 403) {
+          log.debug?.('[IconScoutService] Provider unavailable, skipping', { status: response.status, query, type });
+          return [];
+        }
         throw new Error(`IconScout API error: ${response.statusText}`);
       }
 

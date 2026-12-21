@@ -169,6 +169,7 @@ const App: React.FC = () => {
           <Route path="/api" element={<APIPage />} />
           <Route path="/pricing" element={<Navigate to="/#pricing" replace />} />
           <Route path="/canvas" element={<Navigate to="/node" replace />} />
+          <Route path="/nodes" element={<Navigate to="/node" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

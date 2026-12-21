@@ -96,8 +96,13 @@ export function savePersistedUserSettings(userId: string, settings: PersistedUse
   }
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const profileService = {
   async getProfile(userId: string): Promise<Profile | null> {
+    if (!userId || !UUID_RE.test(userId) || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      return null;
+    }
     try {
       const { data, error } = await (supabase as any).from('profiles').select('*').eq('id', userId).single();
 
@@ -187,7 +192,9 @@ export const profileService = {
         .or(`name.ilike.%${safeQuery}%`)
         .limit(limit);
 
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
       return data || [];
     } catch (error) {
       log.error('[ProfileService] Search failed', error);
@@ -204,7 +211,9 @@ export const profileService = {
         .eq('is_public', true)
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
       return data || [];
     } catch (error) {
       log.error('[ProfileService] Public projects fetch failed', error);

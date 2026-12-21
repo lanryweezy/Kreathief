@@ -4,7 +4,7 @@
  *   2. BestOfNCandidateStrip  — Swipeable Winner + Runner-up candidate selector (G7)
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { ChatMessage } from '../../../types';
 import {
   DEFAULT_STUDIO_RULES,
@@ -57,6 +57,21 @@ export const StudioRulesModal: React.FC<StudioRulesModalProps> = ({
         : { ...DEFAULT_STUDIO_RULES, ...(projectRules || {}) }
     );
   };
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isOpen, onClose]);
 
   if (!isOpen) {
     return null;

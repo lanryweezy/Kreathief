@@ -83,6 +83,18 @@ export default async function handler(req: Request) {
       );
 
       if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          return new Response(
+            JSON.stringify({ photos: [], total_results: 0, page: Number(page) || 1, fallback: true }),
+            {
+              status: 200,
+              headers: {
+                'Content-Type': 'application/json',
+                'Access-Control-Allow-Origin': origin,
+              },
+            }
+          );
+        }
         throw new Error(`Pexels Search failed with status: ${response.status}`);
       }
 

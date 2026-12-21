@@ -175,7 +175,7 @@ export const CornerHandles: React.FC<CornerHandlesProps> = ({
             </div>
 
             {/* Position indicator */}
-            <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[7px] font-mono text-white whitespace-nowrap bg-black/60 px-1 py-0.5 rounded">
+            <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[9px] font-mono text-white whitespace-nowrap bg-black/60 px-1 py-0.5 rounded">
               {Math.round(handle.x)},{Math.round(handle.y)}
             </div>
           </div>

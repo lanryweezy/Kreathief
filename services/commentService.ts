@@ -129,7 +129,13 @@ export const commentService = {
   // ========== Canvas Comments (pin-style, positioned on canvas) ==========
 
   async getCanvasComments(projectId: string): Promise<CanvasComment[]> {
-    if (!isSupabaseConfigured) {
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (
+      !isSupabaseConfigured ||
+      !projectId ||
+      !uuidRe.test(projectId) ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false)
+    ) {
       return [];
     }
     try {

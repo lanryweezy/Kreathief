@@ -206,10 +206,21 @@ export const StickerFilter = React.memo(({ layerId, effect }: { layerId: string;
       style={{ position: 'absolute', width: 0, height: 0 }}
     >
       <filter id={`sticker-${layerId}`} x="-20%" y="-20%" width="140%" height="140%">
-        <feMorphology in="SourceAlpha" operator="dilate" radius={effect.width} result="dilated" />
-        <feFlood floodColor={effect.color} result="flood" />
+        <feMorphology
+          in="SourceAlpha"
+          operator="dilate"
+          radius={Number.isFinite(Number(effect.width)) ? Math.max(0, Number(effect.width)) : 6}
+          result="dilated"
+        />
+        <feFlood floodColor={effect.color || '#ffffff'} result="flood" />
         <feComposite in="flood" in2="dilated" operator="in" result="outline" />
-        <feDropShadow dx="0" dy="0" stdDeviation={effect.shadowBlur} floodColor={effect.shadowColor} result="shadow" />
+        <feDropShadow
+          dx="0"
+          dy="0"
+          stdDeviation={Number.isFinite(Number(effect.shadowBlur)) ? Math.max(0, Number(effect.shadowBlur)) : 4}
+          floodColor={effect.shadowColor || 'rgba(0,0,0,0.35)'}
+          result="shadow"
+        />
         <feMerge>
           <feMergeNode in="shadow" />
           <feMergeNode in="outline" />

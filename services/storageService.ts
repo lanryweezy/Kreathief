@@ -389,10 +389,17 @@ class StorageService {
   private async getUserId(): Promise<string | null> {
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const isTest = import.meta.env.MODE === 'test' || Boolean((import.meta as any).vitest);
+    if (!isTest && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return null;
+    }
     try {
       const user = await authService.getSession();
       if (user?.id) {
-        if (user.id.startsWith('guest_') || user.id === 'local_guest_user') {
+        if (
+          user.id.startsWith('guest_') ||
+          user.id === 'local_guest_user' ||
+          (!isTest && (user.id.startsWith('qa') || import.meta.env.VITE_QA_BYPASS === 'true'))
+        ) {
           return null;
         }
         if (!isTest && !UUID_RE.test(user.id)) {

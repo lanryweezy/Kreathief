@@ -1262,7 +1262,7 @@ export const ElementsPanel = () => {
                         }
                       >
                         {hasEditableText && (
-                          <span className="absolute top-1 right-1 px-1 py-0.5 rounded bg-white/15 border border-white/20 text-[7px] font-black uppercase tracking-wider text-white pointer-events-none">
+                          <span className="absolute top-1 right-1 px-1 py-0.5 rounded bg-white/15 border border-white/20 text-[9px] font-black uppercase tracking-wider text-white pointer-events-none">
                             TXT
                           </span>
                         )}
@@ -1344,7 +1344,7 @@ export const ElementsPanel = () => {
                               <Icons.Star className={`w-2.5 h-2.5 ${starred ? 'fill-current' : ''}`} />
                             </button>
                             {hasEditableText && (
-                              <span className="absolute top-1 right-1 px-1 py-0.5 rounded bg-white/15 border border-white/20 text-[7px] font-black uppercase tracking-wider text-white pointer-events-none">
+                              <span className="absolute top-1 right-1 px-1 py-0.5 rounded bg-white/15 border border-white/20 text-[9px] font-black uppercase tracking-wider text-white pointer-events-none">
                                 TXT
                               </span>
                             )}
@@ -1449,7 +1449,7 @@ export const ElementsPanel = () => {
                               ))}
                               {pack.badge && (
                                 <span
-                                  className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[7px] font-black tracking-wider bg-black/70 text-white"
+                                  className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[9px] font-black tracking-wider bg-black/70 text-white"
                                   style={{ borderColor: pack.accentColor }}
                                 >
                                   {pack.badge}

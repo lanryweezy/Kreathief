@@ -151,7 +151,19 @@ const resizeLayersForSize = (currentArtboard: Artboard, newWidth: number, newHei
 };
 
 export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlice>> = (set, get) => ({
-  addArtboard: (name = 'Artboard', width = 1080, height = 1080) => {
+  addArtboard: (nameOrOptions: any = 'Artboard', width = 1080, height = 1080) => {
+    const resolvedName =
+      typeof nameOrOptions === 'object' && nameOrOptions !== null
+        ? String(nameOrOptions.name || 'Artboard')
+        : String(nameOrOptions || 'Artboard');
+    const resolvedWidth =
+      typeof nameOrOptions === 'object' && nameOrOptions !== null && typeof nameOrOptions.width === 'number'
+        ? nameOrOptions.width
+        : width;
+    const resolvedHeight =
+      typeof nameOrOptions === 'object' && nameOrOptions !== null && typeof nameOrOptions.height === 'number'
+        ? nameOrOptions.height
+        : height;
     get().saveToHistory?.();
     const id = uuidv4();
     const lastArtboard = get().artboards[get().artboards.length - 1];
@@ -165,7 +177,16 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
       return {
         artboards: [
           ...normalizedExisting,
-          { id, name, x, y: 0, width, height, backgroundColor: '#ffffff', layers: [] },
+          {
+            id,
+            name: resolvedName,
+            x,
+            y: 0,
+            width: resolvedWidth,
+            height: resolvedHeight,
+            backgroundColor: '#ffffff',
+            layers: [],
+          },
         ],
         activeArtboardId: id,
         canvasBackgroundColor: '#ffffff',
@@ -599,7 +620,13 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
     }));
   },
 
-  addImageLayer: (src, name = 'Image', x, y, width = 300, height = 300) => {
+  addImageLayer: (src, name = 'Image', xOrOptions?: any, y?: number, width = 300, height = 300) => {
+    const isOpts = typeof xOrOptions === 'object' && xOrOptions !== null;
+    const resolvedX = isOpts ? xOrOptions.x : xOrOptions;
+    const resolvedY = isOpts ? xOrOptions.y : y;
+    const resolvedW = isOpts && typeof xOrOptions.width === 'number' ? xOrOptions.width : width;
+    const resolvedH = isOpts && typeof xOrOptions.height === 'number' ? xOrOptions.height : height;
+    const extra = isOpts ? xOrOptions : {};
     get().saveToHistory?.();
     const state = get();
     const artboard = state.artboards.find((a: Artboard) => a.id === state.activeArtboardId);
@@ -611,18 +638,18 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
       type: 'image',
       name,
       src,
-      x: x ?? artboard.width / 2 - width / 2,
-      y: y ?? artboard.height / 2 - height / 2,
-      width,
-      height,
-      rotation: 0,
-      opacity: 1,
+      x: typeof resolvedX === 'number' ? resolvedX : artboard.width / 2 - resolvedW / 2,
+      y: typeof resolvedY === 'number' ? resolvedY : artboard.height / 2 - resolvedH / 2,
+      width: resolvedW,
+      height: resolvedH,
+      rotation: typeof extra.rotation === 'number' ? extra.rotation : 0,
+      opacity: typeof extra.opacity === 'number' ? extra.opacity : 1,
       locked: false,
       visible: true,
-      flipX: false,
-      flipY: false,
-      filters: { ...DEFAULT_LAYER_FILTERS },
-      blendMode: 'normal',
+      flipX: Boolean(extra.flipX),
+      flipY: Boolean(extra.flipY),
+      filters: { ...DEFAULT_LAYER_FILTERS, ...(extra.filters || {}) },
+      blendMode: extra.blendMode || 'normal',
       skewX: 0,
       skewY: 0,
       perspective: 0,

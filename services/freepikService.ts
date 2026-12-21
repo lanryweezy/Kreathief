@@ -73,6 +73,13 @@ async function freepikFetch(endpoint: string, options: RequestInit = {}) {
 
     if (!response.ok) {
       const errorText = await response.text();
+      if (response.status >= 500 || response.status === 401 || /not configured/i.test(errorText)) {
+        log.debug?.('[FreepikService] Provider unavailable, using local fallback', {
+          status: response.status,
+          endpoint,
+        });
+        return null;
+      }
       throw new Error(`Freepik API Error (${response.status}): ${errorText}`);
     }
 

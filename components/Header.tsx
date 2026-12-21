@@ -343,6 +343,22 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="flex items-center justify-end gap-2 md:gap-4 shrink-0 z-30">
+        {/* Node Graph Switcher — 1-click jump to Visual AI Pipeline Studio */}
+        <Button
+          onClick={() => {
+            window.location.assign('/node');
+          }}
+          aria-label="Open Node Graph Studio"
+          title="Open Node Graph Studio (/node)"
+          data-testid="header-node-graph-btn"
+          variant="secondary"
+          size="sm"
+          className="hidden sm:flex items-center gap-1.5 font-semibold px-2.5 rounded-lg transition-all"
+        >
+          <Icons.Layers className="w-3.5 h-3.5 text-zinc-300" />
+          <span>Nodes</span>
+        </Button>
+
         {/* AI Button — clean monochrome toggle for whole-canvas direction */}
         <Button
           onClick={() => setShowAIOverlay(!showAIOverlay)}
