@@ -275,6 +275,35 @@ export default async function handler(req: Request): Promise<Response> {
     },
     searchCutouts: searchSupabaseCutouts,
     listPacks: listSupabasePacks,
+    ...(supa
+      ? {
+          broadcastToLiveCanvas: async (roomCode, proj) => {
+            const channel = `kreathief:mcp:${roomCode}`;
+            const res = await fetchWithTimeout(
+              `${supa.url}/realtime/v1/api/broadcast`,
+              {
+                method: 'POST',
+                headers: {
+                  apikey: supa.key,
+                  Authorization: `Bearer ${supa.key}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  messages: [
+                    {
+                      topic: `realtime:${channel}`,
+                      event: 'canvas_sync',
+                      payload: { project: proj, sentAt: Date.now() },
+                    },
+                  ],
+                }),
+              },
+              6_000
+            );
+            return { delivered: res.ok, channel };
+          },
+        }
+      : {}),
     ...(authUser && supa
       ? {
           saveProjectToCloud: async (proj) => {

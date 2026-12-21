@@ -1,0 +1,35 @@
+{
+  "name": "kreathief-mcp",
+  "version": "4.0.0",
+  "description": "Official Kreathief Design Studio MCP server for Claude Code, Cursor, ChatGPT, and Antigravity — 25 design tools, 1,300+ 3D cutouts, Studio Rules, auto-fix, campaign packs, live canvas sync, and SVG/PNG/CSS token export.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "kreathief-mcp": "./bin/kreathief-mcp.mjs"
+  },
+  "files": [
+    "bin/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "kreathief",
+    "design",
+    "graphic-design",
+    "claude-code",
+    "cursor",
+    "chatgpt",
+    "svg",
+    "3d-cutouts"
+  ],
+  "homepage": "https://www.kreathief.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lanryweezy/Kreathief.git",
+    "directory": "packages/kreathief-mcp"
+  }
+}

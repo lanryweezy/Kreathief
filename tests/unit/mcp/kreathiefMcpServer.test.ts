@@ -345,6 +345,29 @@ describe('Kreathief MCP Core (G9)', () => {
     expect(tokens.fonts.length).toBeGreaterThanOrEqual(1);
     expect(tokens.cssVariables).toContain(':root {');
     expect(tokens.cssVariables).toContain('--kt-bg:');
+
+    // 9. v4.0: sync_to_live_canvas broadcast bridge
+    let broadcastedRoom = '';
+    const liveAdapter: McpRuntimeAdapter = {
+      ...adapter,
+      broadcastToLiveCanvas: async (roomCode) => {
+        broadcastedRoom = roomCode;
+        return { delivered: true, channel: `kreathief:mcp:${roomCode}` };
+      },
+    };
+    const synced = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        {
+          jsonrpc: '2.0',
+          id: 37,
+          method: 'tools/call',
+          params: { name: 'sync_to_live_canvas', arguments: { roomCode: 'kt-99ab22' } },
+        },
+        liveAdapter
+      )
+    );
+    expect(synced.delivered).toBe(true);
+    expect(broadcastedRoom).toBe('KT-99AB22');
   });
 
   it('runs a full end-to-end design flow: create_project -> search_3d_cutouts -> add_layer -> lint -> update_layers -> export', async () => {

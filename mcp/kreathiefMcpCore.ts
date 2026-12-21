@@ -104,7 +104,7 @@ export interface McpDesignLintViolation {
 export const KREATHIEF_MCP_PROTOCOL_VERSION = '2025-03-26';
 export const KREATHIEF_MCP_SERVER_INFO = {
   name: 'kreathief-mcp',
-  version: '3.5.0',
+  version: '4.0.0',
   title: 'Kreathief Design Studio MCP Server',
 };
 
@@ -153,6 +153,10 @@ export interface McpRuntimeAdapter {
   writeExportFile?: (outputPath: string, data: string | Uint8Array) => Promise<string>;
   saveProjectToCloud?: (project: McpProjectState) => Promise<{ cloudProjectId: string; url: string }>;
   loadProjectFromCloud?: (cloudProjectId: string) => Promise<McpProjectState | null>;
+  broadcastToLiveCanvas?: (
+    roomCode: string,
+    project: McpProjectState
+  ) => Promise<{ delivered: boolean; channel: string }>;
 }
 
 export interface JsonRpcRequest {
@@ -1525,6 +1529,22 @@ export const KREATHIEF_MCP_TOOLS = [
     },
   },
   {
+    name: 'sync_to_live_canvas',
+    description:
+      'Push the current MCP project live into an open Kreathief Studio browser tab subscribed to roomCode (get the room code from the MCP button inside Kreathief Studio).',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: 'object',
+      required: ['roomCode'],
+      properties: {
+        roomCode: {
+          type: 'string',
+          description: '6-12 character live room code shown in Kreathief Studio -> MCP -> Live Canvas Sync.',
+        },
+      },
+    },
+  },
+  {
     name: 'export',
     description:
       'Export the active or target Kreathief artboard to standalone SVG, PNG (local stdio with sharp), or Kreathief project JSON.',
@@ -2734,6 +2754,40 @@ export async function handleKreathiefMcpRequest(
             name: loaded.name,
             artboardCount: loaded.artboards.length,
             activeArtboardId: loaded.activeArtboardId,
+          }),
+        };
+      }
+
+      if (toolName === 'sync_to_live_canvas') {
+        const roomCode = String(args.roomCode || '')
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9_-]/g, '')
+          .slice(0, 24);
+        if (roomCode.length < 4) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: toolError('sync_to_live_canvas requires a valid "roomCode" (at least 4 characters).'),
+          };
+        }
+        const project = await adapter.getProject(args.projectId);
+        if (!adapter.broadcastToLiveCanvas) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: toolError('Live canvas broadcast is not configured on this MCP transport.'),
+          };
+        }
+        const broadcast = await adapter.broadcastToLiveCanvas(roomCode, project);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            roomCode,
+            ...broadcast,
+            artboardCount: project.artboards.length,
+            activeArtboardId: project.activeArtboardId,
           }),
         };
       }

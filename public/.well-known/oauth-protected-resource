@@ -1,0 +1,14 @@
+{
+  "resource": "https://www.kreathief.com/api/mcp",
+  "authorization_servers": [
+    "https://www.kreathief.com"
+  ],
+  "bearer_methods_supported": ["header"],
+  "scopes_supported": [
+    "canvas:read",
+    "canvas:write",
+    "assets:read",
+    "projects:sync"
+  ],
+  "resource_documentation": "https://github.com/lanryweezy/Kreathief/blob/main/docs/MCP_SERVER.md"
+}

@@ -3,6 +3,12 @@
  */
 
 import React, { useState } from 'react';
+import {
+  connectMcpLiveBridge,
+  disconnectMcpLiveBridge,
+  generateMcpRoomCode,
+  getActiveMcpRoomCode,
+} from '../../../services/mcpLiveBridge';
 
 interface McpConnectModalProps {
   isOpen: boolean;
@@ -31,6 +37,22 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({ isOpen, onClos
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [pingStatus, setPingStatus] = useState<'idle' | 'checking' | 'ok' | 'error'>('idle');
   const [pingDetail, setPingDetail] = useState<string>('');
+  const [liveRoomCode, setLiveRoomCode] = useState<string | null>(() => getActiveMcpRoomCode());
+  const [lastSyncedLabel, setLastSyncedLabel] = useState<string>('');
+
+  const handleToggleLiveBridge = () => {
+    if (liveRoomCode) {
+      disconnectMcpLiveBridge();
+      setLiveRoomCode(null);
+      setLastSyncedLabel('');
+      return;
+    }
+    const code = generateMcpRoomCode();
+    connectMcpLiveBridge(code, (meta) => {
+      setLastSyncedLabel(`Synced "${meta.projectName}" (${meta.artboardCount} artboard(s))`);
+    });
+    setLiveRoomCode(code);
+  };
 
   if (!isOpen) {
     return null;
@@ -79,9 +101,9 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({ isOpen, onClos
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
           <div>
-            <h3 className="text-sm font-bold text-white">Connect Kreathief MCP Server (v3.5)</h3>
+            <h3 className="text-sm font-bold text-white">Connect Kreathief MCP Server (v4.0)</h3>
             <p className="text-[11px] text-zinc-400">
-              24 design tools, 1,300+ 3D cutouts, Studio Rules, auto-fix, campaign packs &amp; CSS token handoff.
+              25 design tools, 1,300+ 3D cutouts, Live Canvas Sync, Studio Rules, campaign packs &amp; CSS tokens.
             </p>
           </div>
           <button
@@ -94,6 +116,45 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({ isOpen, onClos
         </div>
 
         <div className="p-4 space-y-3.5 max-h-[75vh] overflow-y-auto text-xs">
+          {/* Live Canvas Sync Bridge */}
+          <div className="rounded-xl border border-white/10 bg-black/30 p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[11px] font-bold text-white">Live Canvas Sync (Real-Time Bridge)</div>
+                <div className="text-[10px] text-zinc-400">
+                  Watch Claude Code, Cursor, or ChatGPT design live in this tab via sync_to_live_canvas.
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="mcp-live-bridge-toggle"
+                onClick={handleToggleLiveBridge}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                  liveRoomCode
+                    ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
+                    : 'bg-white text-black hover:bg-zinc-200'
+                }`}
+              >
+                {liveRoomCode ? 'Live ON' : 'Enable Live Sync'}
+              </button>
+            </div>
+            {liveRoomCode && (
+              <div className="flex items-center gap-2">
+                <code className="flex-1 rounded-lg bg-black/50 border border-emerald-500/30 px-2.5 py-1.5 font-mono text-xs font-bold text-emerald-300">
+                  Room Code: {liveRoomCode}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => void handleCopy('room', liveRoomCode)}
+                  className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white"
+                >
+                  {copiedKey === 'room' ? 'Copied' : 'Copy Code'}
+                </button>
+              </div>
+            )}
+            {lastSyncedLabel && <div className="text-[10px] text-emerald-300">{lastSyncedLabel}</div>}
+          </div>
+
           {/* Remote Endpoint + Live Ping */}
           <div className="rounded-xl border border-white/10 bg-black/30 p-3 space-y-2">
             <div className="flex items-center justify-between">
