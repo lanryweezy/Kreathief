@@ -11171,6 +11171,309 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nb3-vegetables-2027",
+      "title": "NB3 Fresh Vegetables 3D Pack",
+      "subtitle": "42 studio 3D transparent vegetable cutouts (tomatoes, peppers, ata rodo, ugu, yam, okra, asparagus, greens & roots)",
+      "accentColor": "#22c55e",
+      "badge": "3D VEGGIES",
+      "items": [
+        {
+          "id": "nb3-veg-01-red-tomato",
+          "name": "Vine-Ripened Red Tomato",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-01-red-tomato.webp",
+          "keywords": ["tomato", "red", "vegetable", "salad", "stew", "jollof", "food", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-02-roma-tomato",
+          "name": "Plum Roma Tomatoes",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-02-roma-tomato.webp",
+          "keywords": ["roma", "tomato", "plum", "vegetable", "stew", "sauce", "food", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-03-cherry-tomatoes",
+          "name": "Cherry Tomatoes on Vine",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-03-cherry-tomatoes.webp",
+          "keywords": ["cherry", "tomato", "vine", "vegetable", "salad", "fresh", "food", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-04-red-bell-pepper",
+          "name": "Red Bell Pepper (Tatashe)",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-04-red-bell-pepper.webp",
+          "keywords": ["bell pepper", "tatashe", "pepper", "red", "nigerian", "stew", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-05-yellow-bell-pepper",
+          "name": "Sunny Yellow Bell Pepper",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-05-yellow-bell-pepper.webp",
+          "keywords": ["bell pepper", "yellow", "pepper", "sweet", "vegetable", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-06-green-bell-pepper",
+          "name": "Crisp Green Bell Pepper",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-06-green-bell-pepper.webp",
+          "keywords": ["bell pepper", "green", "pepper", "capsicum", "vegetable", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-07-scotch-bonnet",
+          "name": "Scotch Bonnet (Ata Rodo)",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-07-scotch-bonnet.webp",
+          "keywords": ["scotch bonnet", "ata rodo", "habanero", "spicy", "chili", "pepper", "nigerian", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-08-green-chili",
+          "name": "Fresh Green Chili Peppers",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-08-green-chili.webp",
+          "keywords": ["chili", "jalapeno", "serrano", "green", "spicy", "pepper", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-09-red-onion",
+          "name": "Purple Red Onion Bulb",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-09-red-onion.webp",
+          "keywords": ["onion", "red onion", "purple", "bulb", "vegetable", "cooking", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-10-yellow-onion",
+          "name": "Golden Yellow Onion",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-10-yellow-onion.webp",
+          "keywords": ["onion", "yellow onion", "brown", "bulb", "vegetable", "cooking", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-11-spring-onions",
+          "name": "Fresh Spring Onions",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-11-spring-onions.webp",
+          "keywords": ["spring onion", "scallion", "green onion", "vegetable", "garnish", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-12-garlic-bulb",
+          "name": "White Garlic Bulb & Cloves",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-12-garlic-bulb.webp",
+          "keywords": ["garlic", "clove", "bulb", "spice", "seasoning", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-13-ginger-root",
+          "name": "Fresh Golden Ginger Root",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-13-ginger-root.webp",
+          "keywords": ["ginger", "root", "spice", "rhizome", "healthy", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-14-turmeric-root",
+          "name": "Vibrant Orange Turmeric Root",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-14-turmeric-root.webp",
+          "keywords": ["turmeric", "root", "spice", "orange", "healthy", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-15-carrot",
+          "name": "Crisp Orange Carrots",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-15-carrot.webp",
+          "keywords": ["carrot", "orange", "root", "vegetable", "healthy", "salad", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-16-broccoli",
+          "name": "Lush Green Broccoli Crown",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-16-broccoli.webp",
+          "keywords": ["broccoli", "green", "floret", "healthy", "vegetable", "organic", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-17-cauliflower",
+          "name": "Creamy White Cauliflower",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-17-cauliflower.webp",
+          "keywords": ["cauliflower", "white", "cruciferous", "vegetable", "healthy", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-18-green-cabbage",
+          "name": "Fresh Green Cabbage",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-18-green-cabbage.webp",
+          "keywords": ["cabbage", "green", "coleslaw", "leafy", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-19-red-cabbage",
+          "name": "Deep Purple Red Cabbage",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-19-red-cabbage.webp",
+          "keywords": ["red cabbage", "purple", "cabbage", "salad", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-20-spinach-bunch",
+          "name": "Baby Spinach Leaves",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-20-spinach-bunch.webp",
+          "keywords": ["spinach", "efo", "green", "leafy", "healthy", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-21-ugu-pumpkin-leaves",
+          "name": "Ugu Fluted Pumpkin Leaves",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-21-ugu-pumpkin-leaves.webp",
+          "keywords": ["ugu", "pumpkin leaves", "nigerian", "soup", "egusi", "vegetable", "leafy", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-22-kale-leaves",
+          "name": "Curly Dark Green Kale",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-22-kale-leaves.webp",
+          "keywords": ["kale", "leafy", "superfood", "green", "healthy", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-23-romaine-lettuce",
+          "name": "Crisp Romaine Lettuce",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-23-romaine-lettuce.webp",
+          "keywords": ["lettuce", "romaine", "salad", "green", "fresh", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-24-cucumber",
+          "name": "Dewy Green Cucumber",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-24-cucumber.webp",
+          "keywords": ["cucumber", "slices", "salad", "green", "fresh", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-25-zucchini",
+          "name": "Glossy Green Zucchini",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-25-zucchini.webp",
+          "keywords": ["zucchini", "courgette", "squash", "green", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-26-eggplant",
+          "name": "Deep Purple Eggplant",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-26-eggplant.webp",
+          "keywords": ["eggplant", "aubergine", "purple", "vegetable", "cooking", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-27-garden-egg",
+          "name": "African Garden Egg",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-27-garden-egg.webp",
+          "keywords": ["garden egg", "african", "nigerian", "ivory", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-28-okra-pods",
+          "name": "Fresh Green Okra Pods",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-28-okra-pods.webp",
+          "keywords": ["okra", "okro", "soup", "nigerian", "green", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-29-green-beans",
+          "name": "French Green Beans",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-29-green-beans.webp",
+          "keywords": ["green beans", "haricots", "beans", "pod", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-30-sweet-peas",
+          "name": "Open Green Sweet Pea Pod",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-30-sweet-peas.webp",
+          "keywords": ["peas", "sweet peas", "pod", "green", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-31-sweet-corn",
+          "name": "Golden Sweet Corn Cob",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-31-sweet-corn.webp",
+          "keywords": ["corn", "maize", "sweet corn", "yellow", "cob", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-32-russet-potato",
+          "name": "Earthy Russet Potatoes",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-32-russet-potato.webp",
+          "keywords": ["potato", "russet", "irish potato", "tuber", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-33-sweet-potato",
+          "name": "Orange Sweet Potato",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-33-sweet-potato.webp",
+          "keywords": ["sweet potato", "orange", "tuber", "root", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-34-yam-tuber",
+          "name": "West African Puna Yam",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-34-yam-tuber.webp",
+          "keywords": ["yam", "puna yam", "pounded yam", "nigerian", "tuber", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-35-cassava-root",
+          "name": "Fresh Cassava Root",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-35-cassava-root.webp",
+          "keywords": ["cassava", "yuca", "garri", "fufu", "nigerian", "tuber", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-36-beetroot",
+          "name": "Ruby Red Beetroot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-36-beetroot.webp",
+          "keywords": ["beetroot", "beet", "red", "root", "healthy", "juice", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-37-radish",
+          "name": "Crisp Red & White Radishes",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-37-radish.webp",
+          "keywords": ["radish", "red", "salad", "root", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-38-pumpkin",
+          "name": "Orange Harvest Pumpkin",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-38-pumpkin.webp",
+          "keywords": ["pumpkin", "squash", "orange", "harvest", "autumn", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-39-butternut-squash",
+          "name": "Smooth Butternut Squash",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-39-butternut-squash.webp",
+          "keywords": ["butternut", "squash", "orange", "soup", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-42-asparagus",
+          "name": "Fresh Green Asparagus Spears",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-42-asparagus.webp",
+          "keywords": ["asparagus", "spears", "green", "bundle", "vegetable", "healthy", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-49-bitter-leaf",
+          "name": "West African Bitter Leaf (Ewuro)",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-49-bitter-leaf.webp",
+          "keywords": ["bitter leaf", "ewuro", "onugbu", "nigerian", "soup", "leafy", "vegetable", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-50-scallion-chives",
+          "name": "Fresh Culinary Herbs & Chives",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-veg-50-scallion-chives.webp",
+          "keywords": ["chives", "herbs", "parsley", "scent leaf", "garnish", "vegetable", "3d", "nb3"]
+        }
+      ]
     }
   ],
   "christmasAssets": [
