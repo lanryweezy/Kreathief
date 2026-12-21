@@ -7,6 +7,7 @@ import { Wire } from './Wire';
 import { NodeSidebar } from './NodeSidebar';
 import { WorkflowPresets } from './WorkflowPresets';
 import { NodeMinimap } from './NodeMinimap';
+import { estimateNodeGraphCredits } from '../../utils/nodePixelOps';
 import { Icons } from '../../constants';
 
 export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (result: any) => void }> = ({
@@ -617,7 +618,8 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
 
           <div className="absolute bottom-4 left-4 z-40 flex items-center gap-4 bg-surface-dark-3/80 border border-white/10 p-2 rounded-xl backdrop-blur-md shadow-lg select-none ring-1 ring-white/5">
             <div className="text-[10px] text-zinc-400 font-mono font-bold">
-              {graph.nodes.length} nodes · {graph.wires.length} connections
+              {graph.nodes.length} nodes · {graph.wires.length} connections ·{' '}
+              <span className="text-emerald-400">Est. {estimateNodeGraphCredits(graph.nodes)} cr</span>
             </div>
             <div className="w-[1px] h-3.5 bg-white/10" />
             <div className="flex items-center gap-1.5">
@@ -918,6 +920,20 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                     <pre>{JSON.stringify(inspectedNode.settings, null, 2)}</pre>
                   </div>
                 </div>
+
+                {inspectedOutputs && (inspectedImage?.src || typeof inspectedImage === 'string') && (
+                  <button
+                    type="button"
+                    data-testid="inspector-send-to-canvas-btn"
+                    onClick={() => {
+                      onExportToCanvas(inspectedOutputs);
+                      setInspectingNodeId(null);
+                    }}
+                    className="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-black uppercase tracking-wider transition-colors"
+                  >
+                    Send This Node to Canvas
+                  </button>
+                )}
               </div>
             </div>
           </div>

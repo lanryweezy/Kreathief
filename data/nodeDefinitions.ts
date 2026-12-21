@@ -1,7 +1,12 @@
 import { NodeDefinition, NodeCategory } from '../types/nodes';
 import { log } from '../utils/log';
 import { authFetch } from '../utils/authFetch';
-import { bakeImageFilterToDataUrl, bakeResizeToDataUrl, bakeTextOverlayToDataUrl } from '../utils/nodePixelOps';
+import {
+  bakeCompositeLayersToDataUrl,
+  bakeImageFilterToDataUrl,
+  bakeResizeToDataUrl,
+  bakeTextOverlayToDataUrl,
+} from '../utils/nodePixelOps';
 
 function buildNodePreviewSvg(
   label: string,
@@ -837,13 +842,52 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     type: 'merge-layers',
     category: 'composite',
     label: 'Merge Layers',
-    description: 'Combine multiple images into layers',
+    description: 'Composite base + overlay images with real blend modes and opacity',
     icon: 'Layers',
-    inputs: [{ id: 'layers', label: 'Layers', dataType: 'image', multiple: true }],
+    inputs: [
+      { id: 'base', label: 'Base', dataType: 'image' },
+      { id: 'overlay', label: 'Overlay', dataType: 'image' },
+      { id: 'layers', label: 'Layers', dataType: 'image', multiple: true },
+    ],
     outputs: [{ id: 'image', label: 'Merged', dataType: 'image' }],
     defaults: { blendMode: 'normal', opacity: 1 },
-    execute: async (inputs, settings) => ({
-      image: { layers: inputs.layers || [], blendMode: settings.blendMode, opacity: settings.opacity },
+    execute: async (inputs, settings) => {
+      const baseSrc =
+        inputs.base?.src || (Array.isArray(inputs.layers) ? inputs.layers[0]?.src : inputs.layers?.src) || '';
+      const overSrc = inputs.overlay?.src || (Array.isArray(inputs.layers) ? inputs.layers[1]?.src : '') || '';
+      const bakedSrc = await bakeCompositeLayersToDataUrl(
+        baseSrc,
+        overSrc,
+        (settings.blendMode || 'normal') as GlobalCompositeOperation,
+        settings.opacity ?? 1
+      );
+      return {
+        image: {
+          src: bakedSrc || baseSrc || overSrc,
+          layers: inputs.layers || [],
+          blendMode: settings.blendMode,
+          opacity: settings.opacity,
+        },
+      };
+    },
+  },
+  {
+    id: 'compare-ab',
+    type: 'compare-ab',
+    category: 'composite',
+    label: 'A/B Split Compare',
+    description: 'Interactive before/after split slider inside the node graph',
+    icon: 'Columns',
+    inputs: [
+      { id: 'before', label: 'Before (A)', dataType: 'image' },
+      { id: 'after', label: 'After (B)', dataType: 'image' },
+    ],
+    outputs: [{ id: 'image', label: 'After', dataType: 'image' }],
+    defaults: { split: 50 },
+    execute: async (inputs) => ({
+      before: inputs.before,
+      after: inputs.after,
+      image: inputs.after || inputs.before,
     }),
   },
   {

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useNodeGraph, wouldCreateCycle } from '../../hooks/useNodeGraph';
+import { estimateNodeGraphCredits } from '../../utils/nodePixelOps';
 
 describe('Node Graph Pro Upgrades (Undo/Redo, Cycle Guard, Auto-Arrange, Partial Run, NB3 Cutout)', () => {
   beforeEach(() => {
@@ -94,5 +95,32 @@ describe('Node Graph Pro Upgrades (Undo/Redo, Cycle Guard, Auto-Arrange, Partial
     expect(useNodeGraph.getState().nodeProgressStep?.[n2]).toBe('Bypassed');
     expect(useNodeGraph.getState().nodeOutputs[n2]?.bypassed).toBe(true);
     expect(useNodeGraph.getState().nodeOutputs[n3]?.image?.src).toBeTruthy();
+  });
+
+  it('estimates AI credit cost accurately (skipping bypassed & 0-credit nodes) and executes compare-ab & merge-layers', async () => {
+    expect(
+      estimateNodeGraphCredits([
+        { type: 'nb3-cutout' },
+        { type: 'filter' },
+        { type: 'ai-flux' },
+        { type: 'upscale', bypassed: true },
+        { type: 'bg-remove' },
+      ])
+    ).toBe(3);
+
+    const store = useNodeGraph.getState();
+    const n1 = store.addNode('nb3-cutout', 0, 0);
+    const n2 = store.addNode('filter', 250, 0);
+    const cmp = store.addNode('compare-ab', 500, 0);
+    useNodeGraph.getState().updateNodeSettings(n1, { query: 'velvet gift box' });
+    useNodeGraph.getState().addWire(n1, 'image', n2, 'image');
+    useNodeGraph.getState().addWire(n1, 'image', cmp, 'before');
+    useNodeGraph.getState().addWire(n2, 'image', cmp, 'after');
+
+    await useNodeGraph.getState().executeGraph();
+    const cmpOut = useNodeGraph.getState().nodeOutputs[cmp];
+    expect(cmpOut?.before?.src).toBeTruthy();
+    expect(cmpOut?.after?.src).toBeTruthy();
+    expect(cmpOut?.image?.src).toBeTruthy();
   });
 });

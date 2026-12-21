@@ -1,5 +1,5 @@
 /**
- * Real Client-Side 2D Canvas Pixel Operations for Kreathief Node Graph Edit Nodes.
+ * Real Client-Side 2D Canvas Pixel Operations & Credit Estimator for Kreathief Node Graph.
  * Safely degrades to pass-through in non-browser/jsdom test environments.
  */
 
@@ -177,4 +177,82 @@ export async function bakeTextOverlayToDataUrl(
   } catch {
     return src;
   }
+}
+
+export async function bakeCompositeLayersToDataUrl(
+  baseSrc: string,
+  overlaySrc: string,
+  blendMode: GlobalCompositeOperation = 'source-over',
+  opacity = 1
+): Promise<string> {
+  if (!baseSrc && !overlaySrc) {
+    return '';
+  }
+  if (!overlaySrc) {
+    return baseSrc;
+  }
+  if (!baseSrc) {
+    return overlaySrc;
+  }
+  if (!canUseBrowserCanvas()) {
+    return overlaySrc;
+  }
+  const [baseImg, overImg] = await Promise.all([loadCanvasImage(baseSrc), loadCanvasImage(overlaySrc)]);
+  if (!baseImg) {
+    return overlaySrc;
+  }
+  if (!overImg) {
+    return baseSrc;
+  }
+  const w = Math.max(baseImg.naturalWidth, overImg.naturalWidth, 512);
+  const h = Math.max(baseImg.naturalHeight, overImg.naturalHeight, 512);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return baseSrc;
+  }
+
+  ctx.drawImage(baseImg, 0, 0, w, h);
+  ctx.save();
+  ctx.globalCompositeOperation = (blendMode as string) === 'normal' ? 'source-over' : blendMode;
+  ctx.globalAlpha = Math.max(0, Math.min(1, opacity));
+  const ratio = Math.min(w / overImg.naturalWidth, h / overImg.naturalHeight);
+  const drawW = overImg.naturalWidth * ratio;
+  const drawH = overImg.naturalHeight * ratio;
+  ctx.drawImage(overImg, (w - drawW) / 2, (h - drawH) / 2, drawW, drawH);
+  ctx.restore();
+
+  try {
+    return canvas.toDataURL('image/png');
+  } catch {
+    return baseSrc;
+  }
+}
+
+const NODE_CREDIT_COSTS: Record<string, number> = {
+  'ai-flux': 2,
+  'ai-gemini': 2,
+  'ai-recraft': 2,
+  'ai-inpaint': 2,
+  'bg-remove': 1,
+  upscale: 1,
+  vectorize: 1,
+  'mockup-product': 1,
+  'mockup-scene': 2,
+};
+
+/**
+ * Estimates total AI credit cost for the active graph, excluding bypassed and 0-credit local nodes.
+ */
+export function estimateNodeGraphCredits(nodes: Array<{ type: string; bypassed?: boolean }>): number {
+  let total = 0;
+  for (const node of nodes) {
+    if (node.bypassed) {
+      continue;
+    }
+    total += NODE_CREDIT_COSTS[node.type] ?? 0;
+  }
+  return total;
 }

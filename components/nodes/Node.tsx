@@ -556,6 +556,85 @@ export function Node({
               </div>
             )}
 
+            {/* COMPOSITE MERGE LAYERS NODE */}
+            {node.type === 'merge-layers' && (
+              <div className="space-y-1.5 pt-1 border-t border-white/5" onMouseDown={(e) => e.stopPropagation()}>
+                <label className="text-[9px] text-cyan-300/80 uppercase font-black tracking-wider block">
+                  Blend Mode & Opacity
+                </label>
+                <select
+                  aria-label="Merge blend mode"
+                  value={node.settings.blendMode || 'normal'}
+                  onChange={(e) => onSettingsChange?.('blendMode', e.target.value)}
+                  className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-2 py-1 text-[10px] text-white focus:outline-none focus:border-cyan-400"
+                >
+                  <option value="normal">Normal</option>
+                  <option value="multiply">Multiply</option>
+                  <option value="screen">Screen</option>
+                  <option value="overlay">Overlay</option>
+                  <option value="soft-light">Soft Light</option>
+                  <option value="color-dodge">Color Dodge</option>
+                </select>
+                <div className="flex justify-between text-[8px] text-white/40">
+                  <span>Opacity</span>
+                  <span className="font-mono">{Math.round((node.settings.opacity ?? 1) * 100)}%</span>
+                </div>
+                <input
+                  aria-label="Merge opacity"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={node.settings.opacity ?? 1}
+                  onChange={(e) => onSettingsChange?.('opacity', parseFloat(e.target.value))}
+                  className="w-full h-1 bg-surface-dark-1 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                />
+              </div>
+            )}
+
+            {/* COMPOSITE A/B SPLIT COMPARE NODE */}
+            {node.type === 'compare-ab' && (
+              <div className="space-y-1.5 pt-1 border-t border-white/5" onMouseDown={(e) => e.stopPropagation()}>
+                <div className="flex justify-between text-[8px] text-cyan-300 uppercase font-black tracking-wider">
+                  <span>Before (A)</span>
+                  <span>{node.settings.split ?? 50}%</span>
+                  <span>After (B)</span>
+                </div>
+                {outputs?.before?.src && outputs?.after?.src ? (
+                  <div className="relative w-full h-28 rounded-lg overflow-hidden border border-white/15 bg-black/50">
+                    <img
+                      src={outputs.after.src}
+                      alt="After"
+                      className="absolute inset-0 w-full h-full object-contain"
+                    />
+                    <div
+                      className="absolute inset-0 overflow-hidden"
+                      style={{ clipPath: `inset(0 ${100 - (node.settings.split ?? 50)}% 0 0)` }}
+                    >
+                      <img src={outputs.before.src} alt="Before" className="w-full h-full object-contain" />
+                    </div>
+                    <div
+                      className="absolute top-0 bottom-0 w-0.5 bg-cyan-400 shadow-[0_0_6px_#22d3ee]"
+                      style={{ left: `${node.settings.split ?? 50}%` }}
+                    />
+                  </div>
+                ) : (
+                  <div className="text-[9px] text-white/40 bg-black/30 rounded-lg px-2 py-2 text-center">
+                    Connect Before &amp; After then Run
+                  </div>
+                )}
+                <input
+                  aria-label="Before and after split slider"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={node.settings.split ?? 50}
+                  onChange={(e) => onSettingsChange?.('split', parseInt(e.target.value, 10))}
+                  className="w-full h-1 bg-surface-dark-1 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                />
+              </div>
+            )}
+
             {/* EDIT UPSCALE NODE */}
             {node.type === 'upscale' && (
               <div className="space-y-1.5 pt-1 border-t border-white/5" onMouseDown={(e) => e.stopPropagation()}>
