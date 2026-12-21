@@ -11,6 +11,7 @@ import * as stickerService from '../../services/stickerService';
 import { searchBrandLogos } from '../../services/logoDevService';
 import { generateImageWithModel } from '../../services/imageGenService';
 import { getAIErrorMessage, getErrorDetails, ErrorCode } from '../../utils/errorMessages';
+import { AIGenerateAssetView } from './elements/AIGenerateAssetView';
 import { aiModelsService } from '../../services/aiModelsService';
 import { removeBackground } from '../../utils/imageProcessor';
 import DOMPurify from 'dompurify';
@@ -2157,74 +2158,17 @@ export const ElementsPanel = () => {
                 </div>
               </div>
             ) : activeFilter === 'ai-generate' ? (
-              <div className="flex flex-col gap-3">
-                <div className="p-3.5 rounded-xl bg-surface-dark-3 border border-white/10 flex flex-col gap-2.5">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
-                    <Icons.Magic className="w-3.5 h-3.5" />
-                    AI Isolated Asset Generator
-                  </span>
-                  <p className="text-[10px] text-gray-400 leading-relaxed">
-                    Generate a transparent 3D object, sticker, or sketch cutout and drop it directly onto your canvas.
-                  </p>
-                  <textarea
-                    rows={2}
-                    value={aiAssetPrompt}
-                    onChange={(e) => setAiAssetPrompt(e.target.value)}
-                    placeholder="e.g. 3D holographic boombox, stippled palm tree..."
-                    className="w-full px-2.5 py-2 rounded-lg bg-black/40 border border-white/15 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-white/40 resize-none"
-                  />
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {(
-                      [
-                        { id: '3d-object', label: '3D Object' },
-                        { id: 'vector-sticker', label: 'Vector Sticker' },
-                        { id: '3d-letter', label: '3D Letter' },
-                        { id: 'sketch', label: 'Sketch Art' },
-                      ] as Array<{ id: AIAssetStyle; label: string }>
-                    ).map((st) => (
-                      <button
-                        key={st.id}
-                        onClick={() => setAiAssetStyle(st.id)}
-                        className={`py-1.5 px-2 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
-                          aiAssetStyle === st.id
-                            ? 'bg-[#FAFAFA] text-[#0A0A0C]'
-                            : 'bg-white/5 text-gray-400 hover:text-white'
-                        }`}
-                      >
-                        {st.label}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    onClick={handleGenerateAIAsset}
-                    disabled={isGeneratingAsset || !aiAssetPrompt.trim()}
-                    className="w-full py-2 px-3 rounded-lg bg-[#FAFAFA] hover:bg-white disabled:opacity-50 text-[#0A0A0C] text-xs font-bold transition-all cursor-pointer"
-                  >
-                    {isGeneratingAsset ? 'Generating & Cutting Out...' : 'Generate Transparent Asset'}
-                  </button>
-                  {aiAssetError && <span className="text-[10px] text-rose-400">{aiAssetError}</span>}
-                </div>
-
-                {generatedAssets.length > 0 && (
-                  <div className="flex flex-col gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                      Generated This Session
-                    </span>
-                    <div className="grid grid-cols-3 gap-2">
-                      {generatedAssets.map((item) => (
-                        <button
-                          key={item.id}
-                          onClick={() => internalAddImageLayer(item.src, item.name, 300, 300)}
-                          className="aspect-square rounded-xl bg-surface-dark-3 border border-gray-800 hover:border-white/40 p-1.5 flex items-center justify-center overflow-hidden cursor-pointer"
-                          title={item.name}
-                        >
-                          <img src={item.src} alt={item.name} className="w-full h-full object-contain" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <AIGenerateAssetView
+                prompt={aiAssetPrompt}
+                onPromptChange={setAiAssetPrompt}
+                style={aiAssetStyle}
+                onStyleChange={setAiAssetStyle}
+                isGenerating={isGeneratingAsset}
+                error={aiAssetError}
+                onGenerate={handleGenerateAIAsset}
+                generatedAssets={generatedAssets}
+                onAddAsset={(src, name) => internalAddImageLayer(src, name, 300, 300)}
+              />
             ) : activeFilter === 'shapes' ? (
               <div className="grid grid-cols-4 gap-2">
                 {filteredShapePresets.map((item, idx) => (

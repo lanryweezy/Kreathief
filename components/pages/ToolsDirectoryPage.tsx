@@ -4,6 +4,7 @@ import { FEATURES_DATA } from '../../data/featuresData';
 import { SEO } from '../SEO';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
+import { ViralFreeToolsStrip } from './ViralFreeToolsStrip';
 
 export const ToolsDirectoryPage: React.FC = () => {
   const navigate = useNavigate();
@@ -67,6 +68,9 @@ export const ToolsDirectoryPage: React.FC = () => {
             inpainting, and vector intelligence.
           </p>
         </div>
+
+        {/* Interactive Viral Free Tools & No-Login Safe-Zone Checker */}
+        <ViralFreeToolsStrip />
 
         {/* Tailored Studio & Industry Solutions */}
         {segmentSolutions.length > 0 && (

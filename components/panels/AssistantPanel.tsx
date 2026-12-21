@@ -36,6 +36,7 @@ import {
 import { remakeReferenceFlyerToEditableCanvas } from '../../services/aiDirector/remakeFlyerEngine';
 import { AgentChangeSetCard, AgentPlanCard } from './assistant/AgentPlanAndChangesCards';
 import { BestOfNCandidateStrip, StudioRulesModal } from './assistant/Phase2AgentWidgets';
+import { OnlineEvalsModal } from '../modals/OnlineEvalsModal';
 import { McpConnectModal } from './assistant/McpConnectModal';
 import {
   DEFAULT_STUDIO_RULES,
@@ -337,6 +338,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   const setProjectStudioRules = useStore((s) => (s as any).setProjectStudioRules);
   const applyBestOfNCandidate = useStore((s) => (s as any).applyBestOfNCandidate);
   const [showStudioRulesModal, setShowStudioRulesModal] = useState(false);
+  const [showOnlineEvalsModal, setShowOnlineEvalsModal] = useState(false);
   const [showMcpModal, setShowMcpModal] = useState(false);
   const studioRulesActive = useMemo(
     () => hasActiveStudioRules(mergeStudioRules(workspaceStudioRules, projectStudioRules)),
@@ -635,6 +637,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             title="Connect Kreathief MCP Server to Claude Code, Cursor, ChatGPT, or Antigravity"
           >
             MCP
+          </button>
+          <button
+            type="button"
+            data-testid="online-evals-open"
+            onClick={() => setShowOnlineEvalsModal(true)}
+            className="inline-flex items-center px-2 py-1 rounded-lg border bg-white/[0.04] border-white/10 text-zinc-400 hover:text-emerald-300 text-[10px] font-semibold transition-colors"
+            title="Online Agent Evals Dashboard (Admin / Dev): rejection rate, undo rate, lint failures & Golden Eval export"
+          >
+            Evals
           </button>
           <button
             type="button"
@@ -2041,6 +2052,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
         onSaveProject={(rules) => setProjectStudioRules?.(rules)}
       />
       <McpConnectModal isOpen={showMcpModal} onClose={() => setShowMcpModal(false)} />
+      <OnlineEvalsModal isOpen={showOnlineEvalsModal} onClose={() => setShowOnlineEvalsModal(false)} />
     </div>
   );
 };

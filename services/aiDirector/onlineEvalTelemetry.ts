@@ -57,6 +57,10 @@ export function clearOnlineEvalTraces(): void {
   writeTraces([]);
 }
 
+export function getOnlineEvalTraces(): OnlineEvalTrace[] {
+  return readTraces().slice().reverse();
+}
+
 export function recordAgentTurnTrace(
   entry: Omit<OnlineEvalTrace, 'id' | 'timestamp' | 'rejectedChangeCount' | 'revertedWholeTurn'>
 ): void {

@@ -1750,6 +1750,9 @@ export function ensureStudioToolsRegistered(): void {
         artboards: state.artboards.map((a) => (a.id === board.id ? { ...a, layers: nextLayers } : a)),
         hasUnsavedChanges: true,
       } as any);
+      state.setShowMotionTimeline?.(true);
+      state.setMotionCurrentTime?.(0);
+      state.setMotionIsPlaying?.(true);
       return {
         success: true,
         summary: `Applied 3-stage motion & kinetic text settings to ${touched.length} layer(s).`,
@@ -1814,6 +1817,9 @@ export function ensureStudioToolsRegistered(): void {
         ),
         hasUnsavedChanges: true,
       } as any);
+      state.setShowMotionTimeline?.(true);
+      state.setMotionCurrentTime?.(0);
+      state.setMotionIsPlaying?.(true);
       return {
         success: true,
         summary: `Updated scene motion: camera=${nextMotion.camera || 'static'}, overlay=${nextMotion.overlay || 'none'}, bpm=${nextMotion.bpm || 120}, duration=${nextStoryNode?.duration || 4}s.`,
@@ -1868,6 +1874,9 @@ export function ensureStudioToolsRegistered(): void {
         artboards: state.artboards.map((a) => (a.id === board.id ? { ...a, layers, motionSettings: nextMotion } : a)),
         hasUnsavedChanges: true,
       } as any);
+      state.setShowMotionTimeline?.(true);
+      state.setMotionCurrentTime?.(0);
+      state.setMotionIsPlaying?.(true);
       return {
         success: true,
         summary: `Quantized ${quantizedCount} layer(s) to ${Math.round(input.bpm)} BPM (${beatSec}s/beat).`,
@@ -1964,6 +1973,9 @@ export function ensureStudioToolsRegistered(): void {
         activeArtboardId: newScenes[0]?.id || state.activeArtboardId,
         hasUnsavedChanges: true,
       } as any);
+      state.setShowMotionTimeline?.(true);
+      state.setMotionCurrentTime?.(0);
+      state.setMotionIsPlaying?.(true);
       return {
         success: true,
         summary: `Created ${newScenes.length}-scene "${style}" motion graphics storyboard (${totalDurationSec.toFixed(1)}s @ ${bpm} BPM).`,

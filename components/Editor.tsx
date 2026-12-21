@@ -61,6 +61,7 @@ const MobileTransformController = React.lazy(() =>
   import('./MobileTransformController').then((m) => ({ default: m.MobileTransformController }))
 );
 import { useCollaboration } from '../hooks/useCollaboration';
+import { useMcpDeepLinkImport } from '../hooks/useMcpDeepLinkImport';
 import { MlModelProgressToast } from './ui/MlModelProgressToast';
 import { computeStepZoom, computeZoomAroundPoint, computeFitRectViewport } from '../utils/viewportZoom';
 import { getUnionBoundingBox } from '../utils/distanceGuides';
@@ -142,6 +143,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   const selectedLayer = useStore(selectedLayerSelector);
 
   useCollaboration(projectId, user);
+  useMcpDeepLinkImport();
 
   React.useEffect(() => {
     if (!import.meta.env.DEV) {

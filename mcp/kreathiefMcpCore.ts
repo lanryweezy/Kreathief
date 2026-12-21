@@ -2639,17 +2639,37 @@ export async function handleKreathiefMcpRequest(
       if (toolName === 'open_in_studio') {
         const project = await adapter.getProject(args.projectId);
         const board = getTargetArtboard(project, args.artboardId);
+        let deepLinkUrl = 'https://www.kreathief.com/editor';
+        let deepLinkIncluded = false;
+        try {
+          const serialized = JSON.stringify(project);
+          const encoded =
+            typeof Buffer !== 'undefined'
+              ? Buffer.from(serialized, 'utf8').toString('base64url')
+              : btoa(unescape(encodeURIComponent(serialized)))
+                  .replace(/\+/g, '-')
+                  .replace(/\//g, '_')
+                  .replace(/=+$/g, '');
+          if (encoded.length <= 14000) {
+            deepLinkUrl = `https://www.kreathief.com/editor?mcpProject=${encoded}`;
+            deepLinkIncluded = true;
+          }
+        } catch {
+          // Fallback to base Studio URL if encoding fails
+        }
         return {
           jsonrpc: '2.0',
           id,
           result: toolOk({
-            studioUrl: 'https://www.kreathief.com/editor',
+            studioUrl: deepLinkUrl,
+            deepLinkIncluded,
             projectId: project.id,
             projectName: project.name,
             activeArtboardId: board.id,
             artboardCount: project.artboards.length,
-            handoffInstructions:
-              'Save the exported JSON (via export(format="json")) as a .kreathief.json file and open it in Kreathief Studio at https://www.kreathief.com/editor via File -> Import Project.',
+            handoffInstructions: deepLinkIncluded
+              ? 'Open studioUrl in your browser to load this exact MCP project straight onto the Kreathief Studio canvas in 1 click.'
+              : 'Project is large for a URL deep-link. Save the exported JSON (via export(format="json")) as a .kreathief.json file and open it in Kreathief Studio at https://www.kreathief.com/editor via File -> Import Project.',
             projectJson: project,
           }),
         };
