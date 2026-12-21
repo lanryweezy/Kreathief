@@ -96,7 +96,7 @@ function rectsOverlapWithGap(
   return a.x < b.x + b.w + gap && a.x + a.w + gap > b.x && a.y < b.y + b.h + gap && a.y + a.h + gap > b.y;
 }
 
-function estimateTextHeight(layer: TextLayer): number {
+export function estimateTextHeight(layer: TextLayer): number {
   const fontSize = Math.max(12, layer.fontSize || 24);
   const lineHeight = layer.lineHeight || 1.15;
   const text = String(layer.text || '');
@@ -111,7 +111,7 @@ function estimateTextHeight(layer: TextLayer): number {
   return Math.max(layer.height || 0, estimated);
 }
 
-function resolveBackdropForText(
+export function resolveBackdropForText(
   textLayer: TextLayer,
   textIdx: number,
   allLayers: Layer[],

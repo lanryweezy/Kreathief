@@ -16,7 +16,12 @@ import { getAIErrorMessage } from '../utils/errorMessages';
 import { runStudioAgentTurn } from './studioAgentRuntime';
 import { SchemaType } from '@google/generative-ai';
 import type { ChatQuickReply } from '../types';
-import type { CopilotStreamCallbacks, CopilotTurnResult, AgenticAction } from './copilot/copilotTypes';
+import type {
+  CopilotAgentRunOptions,
+  CopilotStreamCallbacks,
+  CopilotTurnResult,
+  AgenticAction,
+} from './copilot/copilotTypes';
 import { tryExecuteDirectCommand } from './copilot/directCommandExecutor';
 
 export type { CopilotStreamCallbacks, CopilotTurnResult, AgenticAction };
@@ -124,8 +129,24 @@ export class AgenticCopilot {
   public async processCommandDetailed(
     userPrompt: string,
     spatialPin?: SpatialPin | null,
-    streamCallbacks?: CopilotStreamCallbacks
+    streamCallbacks?: CopilotStreamCallbacks,
+    agentRunOptions?: CopilotAgentRunOptions
   ): Promise<CopilotTurnResult> {
+    // Approved Plan Mode runs go straight to the autonomous ReAct agent
+    if (agentRunOptions?.approvedPlan) {
+      try {
+        return await runStudioAgentTurn(userPrompt, {
+          spatialPin,
+          callbacks: streamCallbacks,
+          ...agentRunOptions,
+        });
+      } catch (planErr: any) {
+        if (planErr?.name === 'UserAbortError') {
+          return { response: 'Cancelled.', didMutate: false, needsClarification: false };
+        }
+        throw planErr;
+      }
+    }
     streamCallbacks?.onStatus?.('Reading active canvas layers...');
     const context = this.buildContextSnapshot(spatialPin);
 
@@ -243,8 +264,15 @@ Format (ALWAYS put "response" first for instant streaming):
       const reactResult = await runStudioAgentTurn(userPrompt, {
         spatialPin,
         callbacks: streamCallbacks,
+        ...(agentRunOptions || {}),
       });
-      if (reactResult && (reactResult.didMutate || reactResult.needsClarification || reactResult.response)) {
+      if (
+        reactResult &&
+        (reactResult.didMutate ||
+          reactResult.needsClarification ||
+          reactResult.awaitingPlanApproval ||
+          reactResult.response)
+      ) {
         return reactResult;
       }
     } catch (reactErr: any) {

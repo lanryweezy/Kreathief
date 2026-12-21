@@ -1130,6 +1130,14 @@ export interface ChatMessage {
   touchedLayerIds?: string[];
   turnCheckpoint?: TurnCheckpoint;
   a2uiSurface?: import('./services/a2uiProtocol').A2UISurface;
+  /** Plan Mode: proposed plan awaiting user approval (Run all / Run step / Cancel). */
+  agentPlan?: import('./services/aiDirector/agentPlanMode').AgentPlan;
+  awaitingPlanApproval?: boolean;
+  planResolved?: 'approved' | 'cancelled';
+  /** Per-change Accept / Reject diff for this AI turn. */
+  changeSet?: import('./utils/agentChangeSet').AgentChangeItem[];
+  rejectedChangeIds?: string[];
+  changesAccepted?: boolean;
 }
 
 // SaaS Types

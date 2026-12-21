@@ -1,4 +1,6 @@
 import type { AgentToolStep, ChatQuickReply } from '../../types';
+import type { AgentPlan } from '../aiDirector/agentPlanMode';
+import type { AgentChangeItem } from '../../utils/agentChangeSet';
 
 export type { AgentToolStep };
 
@@ -6,6 +8,15 @@ export interface CopilotStreamCallbacks {
   onStatus?: (step: string) => void;
   onPartialResponse?: (text: string) => void;
   onToolStep?: (step: AgentToolStep) => void;
+}
+
+export interface CopilotAgentRunOptions {
+  /** Execute an already-approved plan (bypasses Plan Mode proposal). */
+  approvedPlan?: AgentPlan;
+  /** When set, execute only this plan step index. */
+  planStepIndex?: number | null;
+  /** Force-skip Plan Mode for this turn. */
+  skipPlanMode?: boolean;
 }
 
 export interface CopilotTurnResult {
@@ -17,6 +28,9 @@ export interface CopilotTurnResult {
   toolSteps?: AgentToolStep[];
   touchedLayerIds?: string[];
   error?: string;
+  agentPlan?: AgentPlan;
+  awaitingPlanApproval?: boolean;
+  changeSet?: AgentChangeItem[];
 }
 
 export type AgenticActionType =

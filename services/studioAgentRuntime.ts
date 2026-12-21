@@ -43,9 +43,26 @@ import { getSelectedAiModel } from './aiModelRegistry';
 import { getStyleById } from './designStyleDatabase';
 import { renderLayersToDataUrl } from '../utils/designSnapshot';
 import type { AgentToolStep, Artboard, BrandKit, Layer, SpatialPin } from '../types';
-import type { CopilotStreamCallbacks, CopilotTurnResult } from './copilot/copilotTypes';
+import type { CopilotAgentRunOptions, CopilotStreamCallbacks, CopilotTurnResult } from './copilot/copilotTypes';
+import {
+  collectAgentDesignViolations,
+  countHardViolations,
+  formatDesignLintFeedback,
+  type DesignLintViolation,
+} from './aiDirector/agentDesignLint';
+import {
+  PROPOSE_PLAN_TOOL,
+  buildDeterministicAgentPlan,
+  formatApprovedPlanDirective,
+  normalizeAgentPlanArgs,
+  shouldProposeAgentPlan,
+  type AgentPlan,
+} from './aiDirector/agentPlanMode';
+import { computeAgentChangeSet } from '../utils/agentChangeSet';
 
 const MAX_REACT_STEPS = 10;
+const MAX_PLAN_REACT_STEPS = 16;
+const MAX_LINT_GATE_RETRIES = 2;
 const PARALLEL_READ_TOOLS = new Set([
   'inspect_canvas',
   'search_stock_photos',
@@ -328,11 +345,56 @@ OPERATING STANDARDS:
 8. CONCISE CLOSING SUMMARY: Once tools succeed, reply in 1-3 crisp, confident sentences summarizing exactly what you changed (no emojis, no fluff, no raw JSON).`;
 }
 
-export interface StudioAgentRuntimeOptions {
+export interface StudioAgentRuntimeOptions extends CopilotAgentRunOptions {
   spatialPin?: SpatialPin | null;
   callbacks?: CopilotStreamCallbacks;
   signal?: AbortSignal;
   model?: string;
+  /** Force a plan proposal even for small requests (used by tests and explicit "plan first" UI). */
+  forcePlanMode?: boolean;
+}
+
+/**
+ * Plan Mode: asks the planning model for a structured, read-only plan via a forced
+ * `propose_plan` function call, falling back to a deterministic clause-based plan.
+ */
+async function proposeAgentPlan(
+  userPrompt: string,
+  board: Artboard | null,
+  model: string,
+  signal?: AbortSignal
+): Promise<AgentPlan> {
+  const spatial = buildSpatialLayerTreeSnapshot(board || null);
+  const plannerSystem = `You are the Kreathief Art Director in PLAN MODE. Do NOT edit anything yet.
+Read the user's request and the current canvas layer tree, then call propose_plan with 2-7 short, ordered, concrete design steps (reference real layer names). Keep it practical for African church, club, food, fashion, real estate, and fintech flyers. Never invent phone numbers, prices, or dates.
+${spatial ? spatial.digest : 'Canvas is empty.'}`;
+  try {
+    const res = await callOpenRouterWithTools({
+      messages: [
+        { role: 'system', content: plannerSystem },
+        { role: 'user', content: userPrompt },
+      ],
+      tools: [PROPOSE_PLAN_TOOL],
+      toolChoice: { type: 'function', function: { name: 'propose_plan' } },
+      model,
+      temperature: 0.3,
+      maxTokens: 900,
+      signal,
+    });
+    const call = (res.tool_calls || []).find((tc) => tc.function?.name === 'propose_plan');
+    if (call) {
+      const parsed = normalizeAgentPlanArgs(safeParseJSON(call.function.arguments || '{}', {}), userPrompt);
+      if (parsed) {
+        return parsed;
+      }
+    }
+  } catch (err: any) {
+    if (err?.name === 'UserAbortError') {
+      throw err;
+    }
+    log.debug('[StudioAgentRuntime] Plan model unavailable, using deterministic plan', err);
+  }
+  return buildDeterministicAgentPlan(userPrompt);
 }
 
 /**
@@ -407,6 +469,37 @@ export async function runStudioAgentTurn(
   }
 
   const systemPrompt = buildRuntimeSystemPrompt(userPrompt, spatialPin, parsedMentions);
+  const targetModel = options.model || getSelectedAiModel() || 'anthropic/claude-sonnet-5.5';
+
+  // Plan Mode (#1): big / multi-part requests get a reviewable plan before ANY canvas edit
+  const isTestEnvRuntime = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
+  const planModeEnabled = (state as any).agentPlanModeEnabled !== false;
+  if (
+    !options.approvedPlan &&
+    !options.skipPlanMode &&
+    planModeEnabled &&
+    (options.forcePlanMode || (!isTestEnvRuntime && shouldProposeAgentPlan(userPrompt, activeArtboard)))
+  ) {
+    callbacks?.onStatus?.('Drafting a plan for your approval...');
+    const plan = await proposeAgentPlan(userPrompt, activeArtboard, targetModel, signal);
+    return {
+      response: `${plan.summary}\n\nReview the ${plan.steps.length} steps below. Nothing has changed on your canvas yet — tap Run all, run one step at a time, or cancel.`,
+      didMutate: false,
+      needsClarification: false,
+      agentPlan: plan,
+      awaitingPlanApproval: true,
+    };
+  }
+
+  const lintContract = `\n\nAUTOMATIC DESIGN LINT: After every canvas edit, the tool result may include a "designLint" report listing text overlaps, clipping, safe-zone, or contrast failures on the layers you touched. Treat it like a failing build: fix every HARD issue with your tools before you finish.`;
+  const approvedPlanBlock = options.approvedPlan
+    ? `\n\n${formatApprovedPlanDirective(options.approvedPlan, options.planStepIndex ?? null)}`
+    : '';
+  const effectiveSystemPrompt = `${systemPrompt}${lintContract}${approvedPlanBlock}`;
+  const maxSteps =
+    options.approvedPlan && (options.planStepIndex === null || options.planStepIndex === undefined)
+      ? MAX_PLAN_REACT_STEPS
+      : MAX_REACT_STEPS;
   const selectedIds = new Set(state.selectedLayerIds || []);
   const selectedLayers = (activeArtboard?.layers || []).filter((l) => selectedIds.has(l.id));
   const tools = selectOpenRouterToolsForIntent(userPrompt, {
@@ -443,13 +536,15 @@ export async function runStudioAgentTurn(
     : userPrompt;
 
   const messages: Array<Record<string, any>> = [
-    { role: 'system', content: systemPrompt },
+    { role: 'system', content: effectiveSystemPrompt },
     ...history,
     { role: 'user', content: userMessageContent },
   ];
 
   const initialBoard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
   const initialLayersSnapshot: Layer[] = initialBoard ? structuredClone(initialBoard.layers || []) : [];
+  // Immutable store references captured before the turn for per-change Accept/Reject diffs
+  const initialArtboardsRef: Artboard[] = state.artboards || [];
 
   const toolSteps: AgentToolStep[] = [];
   const touchedLayerIds = new Set<string>();
@@ -459,14 +554,20 @@ export async function runStudioAgentTurn(
   let touchedMajorVisual = false;
   let mutatingStepsCount = 0;
   let visionRepairExecuted = false;
+  let lintGateRetries = 0;
+  let lastLintViolations: DesignLintViolation[] = [];
   let finalResponse = '';
 
-  const targetModel = options.model || getSelectedAiModel() || 'anthropic/claude-sonnet-5.5';
   const streamTokenHandler = callbacks?.onPartialResponse
     ? (_delta: string, accumulated: string) => callbacks.onPartialResponse?.(accumulated)
     : undefined;
 
-  for (let stepIndex = 0; stepIndex < MAX_REACT_STEPS; stepIndex++) {
+  const getLiveBoard = (): Artboard | null => {
+    const s = useStore.getState();
+    return s.artboards.find((a) => a.id === s.activeArtboardId) || s.artboards[0] || null;
+  };
+
+  for (let stepIndex = 0; stepIndex < maxSteps; stepIndex++) {
     if (signal?.aborted) {
       const err = new Error('Request cancelled');
       err.name = 'UserAbortError';
@@ -516,6 +617,45 @@ export async function runStudioAgentTurn(
     const toolCalls: OpenRouterToolCall[] = turnRes.tool_calls || [];
 
     if (toolCalls.length === 0) {
+      // Design-Lint Finish Gate (#3): the agent cannot finish while HARD violations remain on its edits
+      if (
+        didMutate &&
+        touchedLayerIds.size > 0 &&
+        lintGateRetries < MAX_LINT_GATE_RETRIES &&
+        stepIndex < maxSteps - 1 &&
+        !signal?.aborted
+      ) {
+        const gateViolations = collectAgentDesignViolations(getLiveBoard(), { focusLayerIds: touchedLayerIds });
+        lastLintViolations = gateViolations;
+        const hardOnly = gateViolations.filter((v) => v.severity === 'hard');
+        if (hardOnly.length > 0) {
+          lintGateRetries++;
+          const gateStep: AgentToolStep = {
+            id: uuidv4().slice(0, 8),
+            toolName: 'design_lint_gate',
+            label: 'Design check before finishing',
+            status: 'error',
+            summary: `Found ${hardOnly.length} issue(s) on edited layers — repairing (${hardOnly
+              .slice(0, 2)
+              .map((v) => v.code.replace(/_/g, ' '))
+              .join(', ')}).`,
+            durationMs: 1,
+            timestamp: Date.now(),
+            touchedLayerIds: Array.from(new Set(hardOnly.flatMap((v) => v.layerIds))),
+          };
+          toolSteps.push(gateStep);
+          callbacks?.onToolStep?.(gateStep);
+          callbacks?.onStatus?.('Fixing design-lint issues before finishing...');
+          callbacks?.onPartialResponse?.('');
+          messages.push({ role: 'assistant', content: turnRes.content || 'Edits applied.' });
+          messages.push({
+            role: 'user',
+            content: `${formatDesignLintFeedback(hardOnly)}\nYou are not done yet. Use your tools now to fix these issues (move, resize, recolor, or add a scrim), then summarize.`,
+          });
+          continue;
+        }
+      }
+
       const isTestEnv = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
       if (
         !isTestEnv &&
@@ -523,7 +663,7 @@ export async function runStudioAgentTurn(
         didMutate &&
         touchedVisualOrText &&
         (mutatingStepsCount >= 2 || touchedMajorVisual) &&
-        stepIndex < MAX_REACT_STEPS - 1 &&
+        stepIndex < maxSteps - 1 &&
         typeof document !== 'undefined' &&
         !signal?.aborted
       ) {
@@ -777,7 +917,46 @@ export async function runStudioAgentTurn(
           return ordered;
         })();
 
-    for (const { tc, outcome } of batchResults) {
+    // Design-Lint PostToolUse Hook (#3): lint the edited layers once per mutating batch and feed
+    // the raw structured violations back as part of the tool observation.
+    const batchMutated = batchResults.some((r) => r.outcome.didMutate);
+    let batchLintFeedback: string | null = null;
+    let lastMutatingBatchIdx = -1;
+    batchResults.forEach((r, i) => {
+      if (r.outcome.didMutate) {
+        lastMutatingBatchIdx = i;
+      }
+    });
+    if (batchMutated) {
+      const focusIds = new Set<string>([
+        ...touchedLayerIds,
+        ...batchResults.flatMap((r) => r.outcome.touchedLayerIds || []),
+      ]);
+      if (focusIds.size > 0) {
+        const violations = collectAgentDesignViolations(getLiveBoard(), { focusLayerIds: focusIds });
+        lastLintViolations = violations;
+        if (violations.length > 0) {
+          batchLintFeedback = formatDesignLintFeedback(violations);
+          const lintStep: AgentToolStep = {
+            id: uuidv4().slice(0, 8),
+            toolName: 'design_lint',
+            label: 'Automatic design check',
+            status: countHardViolations(violations) > 0 ? 'error' : 'success',
+            summary: `${violations.length} issue(s): ${violations
+              .slice(0, 2)
+              .map((v) => v.code.replace(/_/g, ' '))
+              .join(', ')}`,
+            durationMs: 1,
+            timestamp: Date.now(),
+            touchedLayerIds: Array.from(new Set(violations.flatMap((v) => v.layerIds))),
+          };
+          toolSteps.push(lintStep);
+          callbacks?.onToolStep?.(lintStep);
+        }
+      }
+    }
+
+    for (const [batchIdx, { tc, outcome }] of batchResults.entries()) {
       const toolName = tc.function.name;
       if (outcome.didMutate) {
         didMutate = true;
@@ -865,6 +1044,7 @@ export async function runStudioAgentTurn(
           ...(outcome.data ? { data: outcome.data } : {}),
           ...(outcome.error ? { error: outcome.error } : {}),
           ...(recoveryHint ? { recoveryHint } : {}),
+          ...(batchIdx === lastMutatingBatchIdx && batchLintFeedback ? { designLint: batchLintFeedback } : {}),
         }),
       });
     }
@@ -1015,6 +1195,33 @@ export async function runStudioAgentTurn(
     }
   }
 
+  // Transparently report any remaining HARD lint issues the agent could not repair
+  if (didMutate && !signal?.aborted && touchedLayerIds.size > 0) {
+    const remaining = collectAgentDesignViolations(getLiveBoard(), { focusLayerIds: touchedLayerIds }).filter(
+      (v) => v.severity === 'hard'
+    );
+    if (remaining.length > 0 && lastLintViolations.length > 0) {
+      const remainStep: AgentToolStep = {
+        id: uuidv4().slice(0, 8),
+        toolName: 'design_lint_report',
+        label: 'Design check: needs your review',
+        status: 'error',
+        summary: remaining
+          .slice(0, 2)
+          .map((v) => v.message)
+          .join(' '),
+        durationMs: 1,
+        timestamp: Date.now(),
+        touchedLayerIds: Array.from(new Set(remaining.flatMap((v) => v.layerIds))),
+      };
+      toolSteps.push(remainStep);
+      callbacks?.onToolStep?.(remainStep);
+    }
+  }
+
+  // Per-change Accept / Reject diff (#2)
+  const changeSet = didMutate ? computeAgentChangeSet(initialArtboardsRef, useStore.getState().artboards || []) : [];
+
   return {
     response: finalResponse,
     didMutate,
@@ -1022,5 +1229,6 @@ export async function runStudioAgentTurn(
     ...(nextQuickReplies?.length ? { quickReplies: nextQuickReplies } : {}),
     toolSteps,
     touchedLayerIds: Array.from(touchedLayerIds),
+    ...(changeSet.length > 0 ? { changeSet } : {}),
   };
 }

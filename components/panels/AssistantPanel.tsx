@@ -34,6 +34,7 @@ import {
   ToolStepsFeed,
 } from './assistant/AssistantSubComponents';
 import { remakeReferenceFlyerToEditableCanvas } from '../../services/aiDirector/remakeFlyerEngine';
+import { AgentChangeSetCard, AgentPlanCard } from './assistant/AgentPlanAndChangesCards';
 
 interface AssistantPanelProps {
   getCanvasSnapshot?: () => Promise<string>;
@@ -316,6 +317,13 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     setInput(`${prefix}${formatted}`);
     textareaRef.current?.focus();
   };
+
+  const agentPlanModeEnabled = useStore((s) => (s as any).agentPlanModeEnabled !== false);
+  const setAgentPlanModeEnabled = useStore((s) => (s as any).setAgentPlanModeEnabled);
+  const runApprovedAgentPlan = useStore((s) => (s as any).runApprovedAgentPlan);
+  const cancelAgentPlan = useStore((s) => (s as any).cancelAgentPlan);
+  const rejectAgentChange = useStore((s) => (s as any).rejectAgentChange);
+  const acceptAllAgentChanges = useStore((s) => (s as any).acceptAllAgentChanges);
 
   const [isRemakingFlyer, setIsRemakingFlyer] = useState(false);
   const remakeFileInputRef = useRef<HTMLInputElement>(null);
@@ -601,6 +609,20 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
         </div>
         <div className="flex items-center gap-1.5 relative">
+          <button
+            type="button"
+            data-testid="agent-plan-mode-toggle"
+            onClick={() => setAgentPlanModeEnabled?.(!agentPlanModeEnabled)}
+            aria-pressed={agentPlanModeEnabled}
+            className={`inline-flex items-center px-2 py-1 rounded-lg border text-[10px] font-semibold transition-colors ${
+              agentPlanModeEnabled
+                ? 'bg-white/12 border-white/25 text-white'
+                : 'bg-white/[0.04] border-white/10 text-zinc-500 hover:text-zinc-200'
+            }`}
+            title="Plan first: big requests show a step-by-step plan for approval before the agent edits your canvas"
+          >
+            {agentPlanModeEnabled ? 'Plan first' : 'Plan off'}
+          </button>
           <button
             type="button"
             data-testid="agent-model-switcher"
@@ -1029,6 +1051,24 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                       <RichAgentMessage content={msg.content} />
                     ) : (
                       <div className="text-[12px] text-zinc-200 leading-relaxed whitespace-pre-wrap">{msg.content}</div>
+                    )}
+
+                    {msg.role === 'assistant' && msg.agentPlan && (
+                      <AgentPlanCard
+                        message={msg}
+                        isBusy={isAnalyzing}
+                        onRunAll={() => void runApprovedAgentPlan?.(msg.id, null)}
+                        onRunStep={(i) => void runApprovedAgentPlan?.(msg.id, i)}
+                        onCancel={() => cancelAgentPlan?.(msg.id)}
+                      />
+                    )}
+
+                    {msg.role === 'assistant' && Array.isArray(msg.changeSet) && msg.changeSet.length > 0 && (
+                      <AgentChangeSetCard
+                        message={msg}
+                        onReject={(changeId) => rejectAgentChange?.(msg.id, changeId)}
+                        onAcceptAll={() => acceptAllAgentChanges?.(msg.id)}
+                      />
                     )}
 
                     {msg.role === 'assistant' && msg.a2uiSurface && !msg.a2uiSurface.dismissed && (

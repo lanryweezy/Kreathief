@@ -15,6 +15,7 @@ import { getAIErrorMessage } from '../../../utils/errorMessages';
 import { log } from '../../../utils/log';
 import { v4 as uuidv4 } from 'uuid';
 import type { StoreState } from '../../useStore';
+import { revertAgentChangeInArtboards } from '../../../utils/agentChangeSet';
 
 function fastCloneArtboards<T>(value: T): T {
   try {
@@ -41,10 +42,22 @@ export interface AIAssistantSlice extends AIAssistantState {
 
   // Analysis
   analyzeCurrentDesign: () => Promise<void>;
-  sendMessage: (message: string, overridePin?: SpatialPin | null) => Promise<void>;
+  sendMessage: (
+    message: string,
+    overridePin?: SpatialPin | null,
+    agentRunOptions?: import('../../../services/copilot/copilotTypes').CopilotAgentRunOptions & { displayText?: string }
+  ) => Promise<void>;
   clearConversation: () => void;
   restoreTurnCheckpoint: (messageId: string) => boolean;
   previewTurnCheckpoint: (messageId: string | null) => void;
+
+  // Plan Mode & per-change Accept / Reject (Agentic Roadmap Phase 1)
+  agentPlanModeEnabled: boolean;
+  setAgentPlanModeEnabled: (enabled: boolean) => void;
+  runApprovedAgentPlan: (messageId: string, stepIndex?: number | null) => Promise<void>;
+  cancelAgentPlan: (messageId: string) => void;
+  rejectAgentChange: (messageId: string, changeId: string) => boolean;
+  acceptAllAgentChanges: (messageId: string) => void;
 
   // Enhanced critique
   enhancedCritique: DesignCritiqueResult | null;
@@ -86,6 +99,128 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
 
   return {
     ...initialState,
+
+    // ===== Plan Mode & per-change Accept / Reject (Agentic Roadmap Phase 1) =====
+    agentPlanModeEnabled: (() => {
+      try {
+        return typeof window === 'undefined' || window.localStorage?.getItem('kreathief_agent_plan_mode') !== 'off';
+      } catch {
+        return true;
+      }
+    })(),
+
+    setAgentPlanModeEnabled: (enabled: boolean) => {
+      try {
+        window.localStorage?.setItem('kreathief_agent_plan_mode', enabled ? 'on' : 'off');
+      } catch {
+        // Ignore storage errors
+      }
+      set({ agentPlanModeEnabled: enabled } as any);
+    },
+
+    runApprovedAgentPlan: async (messageId: string, stepIndex?: number | null) => {
+      const msg: ChatMessage | undefined = (get().conversationHistory || []).find(
+        (m: ChatMessage) => m.id === messageId
+      );
+      const plan = msg?.agentPlan;
+      if (!plan || get().isAnalyzing) {
+        return;
+      }
+      const isSingle = typeof stepIndex === 'number' && Boolean(plan.steps[stepIndex]);
+      const updatedPlan = {
+        ...plan,
+        steps: plan.steps.map((s, i) => (!isSingle || i === stepIndex ? { ...s, status: 'done' as const } : s)),
+      };
+      const allDone = updatedPlan.steps.every((s) => s.status === 'done');
+      set((s: any) => {
+        const mapMsg = (m: ChatMessage) =>
+          m.id === messageId
+            ? {
+                ...m,
+                agentPlan: updatedPlan,
+                awaitingPlanApproval: !allDone,
+                planResolved: allDone ? ('approved' as const) : undefined,
+              }
+            : m;
+        return {
+          conversation: (s.conversation || []).map(mapMsg),
+          conversationHistory: (s.conversationHistory || []).map(mapMsg),
+        };
+      });
+      const displayText = isSingle
+        ? `Run plan step ${(stepIndex as number) + 1}: ${plan.steps[stepIndex as number].title}`
+        : `Run approved plan (${plan.steps.length} steps)`;
+      await get().sendMessage(plan.originalPrompt, undefined, {
+        approvedPlan: plan,
+        planStepIndex: isSingle ? (stepIndex as number) : null,
+        displayText,
+      });
+    },
+
+    cancelAgentPlan: (messageId: string) => {
+      set((s: any) => {
+        const mapMsg = (m: ChatMessage) =>
+          m.id === messageId ? { ...m, awaitingPlanApproval: false, planResolved: 'cancelled' as const } : m;
+        return {
+          conversation: (s.conversation || []).map(mapMsg),
+          conversationHistory: (s.conversationHistory || []).map(mapMsg),
+        };
+      });
+    },
+
+    rejectAgentChange: (messageId: string, changeId: string) => {
+      const state = get() as any;
+      const msg: ChatMessage | undefined = (state.conversationHistory || []).find(
+        (m: ChatMessage) => m.id === messageId
+      );
+      const change = msg?.changeSet?.find((c) => c.id === changeId);
+      if (!msg || !change || (msg.rejectedChangeIds || []).includes(changeId)) {
+        return false;
+      }
+      const currentSnapshot: TurnCheckpoint = {
+        artboards: fastCloneArtboards(state.artboards || []),
+        activeArtboardId: state.activeArtboardId,
+        canvasBackgroundColor: state.canvasBackgroundColor,
+        canvasFilters: state.canvasFilters ? { ...state.canvasFilters } : undefined,
+        canvasSize: state.canvasSize ? { ...state.canvasSize } : undefined,
+        selectedLayerIds: [...(state.selectedLayerIds || [])],
+      };
+      const nextArtboards = revertAgentChangeInArtboards(state.artboards || [], change);
+      set((s: any) => {
+        const mapMsg = (m: ChatMessage) =>
+          m.id === messageId ? { ...m, rejectedChangeIds: [...(m.rejectedChangeIds || []), changeId] } : m;
+        return {
+          artboards: nextArtboards,
+          selectedLayerIds: (s.selectedLayerIds || []).filter(
+            (id: string) => id !== change.layerId || change.kind !== 'added'
+          ),
+          past: [
+            ...(s.past || []).slice(-49),
+            { timestamp: Date.now(), type: 'snapshot' as const, state: currentSnapshot },
+          ],
+          future: [],
+          hasUnsavedChanges: true,
+          conversation: (s.conversation || []).map(mapMsg),
+          conversationHistory: (s.conversationHistory || []).map(mapMsg),
+        };
+      });
+      if (typeof state.updateCreativeBriefMemory === 'function') {
+        state.updateCreativeBriefMemory({
+          rejected_decisions: [`User rejected AI change: ${change.label} (${change.details.join('; ')})`.slice(0, 160)],
+        });
+      }
+      return true;
+    },
+
+    acceptAllAgentChanges: (messageId: string) => {
+      set((s: any) => {
+        const mapMsg = (m: ChatMessage) => (m.id === messageId ? { ...m, changesAccepted: true } : m);
+        return {
+          conversation: (s.conversation || []).map(mapMsg),
+          conversationHistory: (s.conversationHistory || []).map(mapMsg),
+        };
+      });
+    },
 
     // Basic UI actions
     toggleAssistant: () => {
@@ -249,7 +384,7 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
       }
     },
 
-    sendMessage: async (message: string, overridePin?: SpatialPin | null) => {
+    sendMessage: async (message: string, overridePin?: SpatialPin | null, agentRunOptions?) => {
       const state = get();
 
       analyticsService.track('agent_chat', { message_length: message.length });
@@ -258,7 +393,7 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
       const userMessage: ChatMessage = {
         id: uuidv4(),
         role: 'user',
-        content: message,
+        content: agentRunOptions?.displayText || message,
         timestamp: Date.now(),
       };
 
@@ -290,17 +425,23 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
           state.beginBatch();
         }
 
-        const aiResult = await agenticCopilot.processCommandDetailed(message, targetPin, {
-          onStatus: (step) => set({ streamingStepStatus: step }),
-          onPartialResponse: (partialText) => set({ streamingResponseText: partialText }),
-          onToolStep: (step: AgentToolStep) =>
-            set((s: any) => {
-              const current: AgentToolStep[] = s.streamingToolSteps || [];
-              const idx = current.findIndex((item) => item.id === step.id);
-              const next = idx >= 0 ? current.map((item, i) => (i === idx ? step : item)) : [...current, step];
-              return { streamingToolSteps: next };
-            }),
-        });
+        const { displayText: _displayText, ...runOptions } = agentRunOptions || {};
+        const aiResult = await agenticCopilot.processCommandDetailed(
+          message,
+          targetPin,
+          {
+            onStatus: (step) => set({ streamingStepStatus: step }),
+            onPartialResponse: (partialText) => set({ streamingResponseText: partialText }),
+            onToolStep: (step: AgentToolStep) =>
+              set((s: any) => {
+                const current: AgentToolStep[] = s.streamingToolSteps || [];
+                const idx = current.findIndex((item) => item.id === step.id);
+                const next = idx >= 0 ? current.map((item, i) => (i === idx ? step : item)) : [...current, step];
+                return { streamingToolSteps: next };
+              }),
+          },
+          runOptions
+        );
 
         // Discard batch depth without polluting Undo stack when zero mutations occurred
         set({ __batchDepth: Math.max(0, (get().__batchDepth || 1) - 1), __hasPendingBatchChange: false });
@@ -333,6 +474,8 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
           toolSteps: aiResult.toolSteps,
           touchedLayerIds: aiResult.touchedLayerIds,
           turnCheckpoint: aiResult.didMutate ? preSnapshot : undefined,
+          ...(aiResult.agentPlan ? { agentPlan: aiResult.agentPlan, awaitingPlanApproval: true } : {}),
+          ...(aiResult.changeSet && aiResult.changeSet.length > 0 ? { changeSet: aiResult.changeSet } : {}),
         };
 
         set((state: any) => ({
