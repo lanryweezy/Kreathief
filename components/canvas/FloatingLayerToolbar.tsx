@@ -285,6 +285,29 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
             </div>
           )}
         </div>
+        {/* Vector Anchor & Bezier Node Editing Button for Pen Tool paths & geometric shapes */}
+        {selectedLayers.length === 1 &&
+          primary &&
+          primary.type !== 'text' &&
+          primary.type !== 'image' &&
+          primary.type !== 'adjustment' &&
+          !primary.isGroup && (
+            <>
+              <button
+                type="button"
+                data-testid="flt-edit-vector-nodes-btn"
+                onClick={() =>
+                  window.dispatchEvent(new CustomEvent('open-vector-node-editor', { detail: { layerId: primary.id } }))
+                }
+                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[10px] font-bold transition-colors cursor-pointer"
+                title="Edit vector anchor points and Bezier curve handles on canvas"
+              >
+                <Icons.Pen className="w-3 h-3" />
+                <span>Edit Nodes</span>
+              </button>
+              <div className="w-px h-4 bg-white/10" />
+            </>
+          )}
         {/* Smart Photo Mask Slot Upload Trigger for Hollow 3D Frames (Item 20) */}
         {selectedLayers.length === 1 && primary?.type === 'image' && isHollowSmartPhotoFrame(primary) && (
           <>

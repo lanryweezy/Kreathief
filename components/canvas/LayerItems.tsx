@@ -1164,6 +1164,10 @@ export const ShapeLayerItem = React.memo(
               useStore.getState().setMaskCropLayerId(shapeLayer.id);
               return;
             }
+            if (!shapeLayer.locked && shapeLayer.type === 'path') {
+              e.stopPropagation();
+              window.dispatchEvent(new CustomEvent('open-vector-node-editor', { detail: { layerId: shapeLayer.id } }));
+            }
           }}
           onDragOver={(e) => {
             e.preventDefault();

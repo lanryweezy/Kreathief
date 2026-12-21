@@ -236,6 +236,7 @@ export default defineConfig(({ mode }) => {
             'pwa-512x512.png',
             'styles/fonts.css',
             'fonts/*.woff2',
+            'data/nb3-studio-packs.json',
           ],
           globIgnores: [
             '**/index.html',
@@ -274,11 +275,57 @@ export default defineConfig(({ mode }) => {
               },
             },
             {
-              urlPattern: /\.(?:png|jpg|jpeg|webp|avif|svg)$/i,
+              urlPattern: /\/assets\/.*\.(?:js|css)$/i,
               handler: 'StaleWhileRevalidate',
               options: {
+                cacheName: 'app-runtime-chunks-cache',
+                cacheableResponse: { statuses: [200] },
+                expiration: { maxEntries: 140, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              },
+            },
+            {
+              urlPattern: /\/data\/.*\.json$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'studio-catalog-json-cache',
+                cacheableResponse: { statuses: [200] },
+                expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              },
+            },
+            {
+              urlPattern: /\/api\/assets(?:\?.*)?$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'studio-cloud-assets-api-cache',
+                cacheableResponse: { statuses: [200] },
+                expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 14 },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/v1\/object\/public\/studio-assets\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'supabase-studio-cutouts-cache',
+                cacheableResponse: { statuses: [0, 200] },
+                expiration: { maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 60 },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'google-fonts-offline-cache',
+                cacheableResponse: { statuses: [0, 200] },
+                expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              },
+            },
+            {
+              urlPattern: /\.(?:png|jpg|jpeg|webp|avif|svg)$/i,
+              handler: 'CacheFirst',
+              options: {
                 cacheName: 'app-images-cache',
-                expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                cacheableResponse: { statuses: [0, 200] },
+                expiration: { maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 60 },
               },
             },
             {

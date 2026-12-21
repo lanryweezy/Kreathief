@@ -10,6 +10,7 @@ import { PresenceBar } from './collaboration/PresenceBar';
 import { Button } from './Button';
 import { ConnectionStatus } from './ConnectionStatus';
 import { PricingModal } from './PricingModal';
+import { SaveStatusAndHistoryMenu } from './header/SaveStatusAndHistoryMenu';
 import { useI18n, type SupportedLocale } from '../utils/i18n';
 
 interface HeaderProps {
@@ -332,15 +333,12 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
-          <div className="flex items-center justify-center w-5 h-5 ml-1 select-none shrink-0" title={getSaveStatus()}>
-            {isSaving ? (
-              <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></div>
-            ) : hasUnsavedChanges ? (
-              <div className="w-1.5 h-1.5 rounded-full bg-zinc-400"></div>
-            ) : (
-              <Icons.Cloud className="w-3.5 h-3.5 text-zinc-500" />
-            )}
-          </div>
+          <SaveStatusAndHistoryMenu
+            isSaving={Boolean(isSaving)}
+            hasUnsavedChanges={Boolean(hasUnsavedChanges)}
+            lastSaved={lastSaved}
+            tooltip={getSaveStatus()}
+          />
         </div>
       </div>
 

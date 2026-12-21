@@ -2,7 +2,6 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Layer, ResizeHandle, Artboard } from '../../types';
 import { useStore } from '../../store/useStore';
 import { isLayerSoftLockedByOther } from '../../store/slices/collaborationSlice';
-import { computeImageEdgeResizeCrop } from '../../utils/imageEdgeResize';
 import { collaborationService } from '../../services/collaborationService';
 import { haptics } from '../../utils/haptics';
 import {
@@ -401,24 +400,11 @@ export const useLayerTransformation = ({
           partial.fontSize = Math.max(4, state.initialFontSize * scaleFactor);
         }
 
-        // Image edge resize/crop: shrink crops cleanly from the dragged edge;
-        // expanding outward reveals cropped pixels first and then cover-scales smoothly
-        // without opening blank gaps or shifting content unexpectedly.
+        // Side/top/bottom edge handles (n, s, e, w) freely stretch/scale image layers
+        // (matching PixelLab, Photoshop, and PowerPoint). Cropping is handled cleanly
+        // inside dedicated Crop Mode (double-click image or click Crop).
         if (targetLayer?.type === 'image' && handle.length === 1) {
-          const imgLayer = targetLayer as any;
-          const naturalW = imgLayer.naturalWidth || imgLayer.width;
-          const naturalH = imgLayer.naturalHeight || imgLayer.height;
-          partial.crop = computeImageEdgeResizeCrop({
-            handle: handle as 'n' | 's' | 'e' | 'w',
-            initialWidth,
-            initialHeight,
-            newWidth,
-            newHeight,
-            naturalWidth: naturalW,
-            naturalHeight: naturalH,
-            oldCrop: imgLayer.crop,
-            isAlt,
-          });
+          (partial as any).imageFit = 'fill';
         }
 
         if (isAlt) {

@@ -87,6 +87,22 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     }
   };
 
+  const handleNairaPassCheckout = async (
+    tier: 'creator_weekly' | 'creator_monthly' | 'credit_topup_mini',
+    label: string
+  ) => {
+    analyticsService.trackFunnelStep('upgrade_clicked', { provider: 'paystack', billingCycle: tier });
+    setIsTopUpLoading(true);
+    try {
+      addToast?.(`Redirecting to Paystack for ${label}...`, 'info');
+      const checkoutUrl = await billingService.createPaystackCheckout(undefined, tier);
+      billingService.redirectToCheckout(checkoutUrl);
+    } catch (err: any) {
+      addToast?.(err.message || `Failed to initialize ${label} checkout.`, 'error');
+      setIsTopUpLoading(false);
+    }
+  };
+
   const handleCreditPackCheckout = async () => {
     analyticsService.trackFunnelStep('upgrade_clicked', { provider: selectedProvider, billingCycle: 'credit_pack' });
     setIsTopUpLoading(true);
@@ -332,6 +348,53 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                     </>
                   )}
                 </button>
+              )}
+
+              {isNgn && (
+                <div
+                  data-testid="naira-creator-passes"
+                  className="mt-2.5 p-2.5 rounded-xl bg-emerald-500/[0.07] border border-emerald-400/25 space-y-2"
+                >
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    <span>Naira Creator Passes (Paystack)</span>
+                    <span>Transfer · Card · USSD</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="paystack-weekly-pass-btn"
+                      disabled={isTopUpLoading}
+                      onClick={() => handleNairaPassCheckout('creator_weekly', 'Creator Weekly Pass')}
+                      className="px-2 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-left transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <div className="text-[10px] font-bold text-white">Weekly Pass</div>
+                      <div className="text-[11px] font-black text-emerald-300">NGN 2,500</div>
+                      <div className="text-[9px] text-zinc-400">150 credits · 7d</div>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="paystack-monthly-pass-btn"
+                      disabled={isTopUpLoading}
+                      onClick={() => handleNairaPassCheckout('creator_monthly', 'Creator Monthly Pass')}
+                      className="px-2 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-left transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <div className="text-[10px] font-bold text-white">Monthly Pass</div>
+                      <div className="text-[11px] font-black text-emerald-200">NGN 7,500</div>
+                      <div className="text-[9px] text-emerald-100/80">600 credits · 30d</div>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="paystack-mini-topup-btn"
+                      disabled={isTopUpLoading}
+                      onClick={() => handleNairaPassCheckout('credit_topup_mini', '200 Credit Top-Up')}
+                      className="px-2 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-left transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <div className="text-[10px] font-bold text-white">+200 Credits</div>
+                      <div className="text-[11px] font-black text-amber-300">NGN 3,500</div>
+                      <div className="text-[9px] text-zinc-400">No expiry</div>
+                    </button>
+                  </div>
+                </div>
               )}
 
               <button

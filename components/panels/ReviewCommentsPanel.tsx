@@ -243,6 +243,23 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({ projec
     }
   };
 
+  const handleShareOnWhatsApp = async () => {
+    const shareSlug = activeShareSession?.slug || activeProjectId;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.kreathief.com';
+    const reviewUrl = `${origin}/editor?review=${encodeURIComponent(shareSlug)}`;
+    const message = `Hi! Please review "${projectTitle || 'this design'}" on Kreathief (no login needed — tap anywhere to pin feedback or click Approve): ${reviewUrl}`;
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+    try {
+      await navigator.clipboard?.writeText(reviewUrl);
+    } catch {
+      // Clipboard optional
+    }
+    if (typeof window !== 'undefined') {
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    }
+    addToast?.('Zero-login WhatsApp review link copied and opened.', 'success');
+  };
+
   const unresolved = comments.filter((c) => !c.resolved);
   const resolved = comments.filter((c) => c.resolved);
   const hasApprovalDrift =
@@ -265,6 +282,16 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({ projec
           </p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            data-testid="share-review-whatsapp-btn"
+            onClick={() => void handleShareOnWhatsApp()}
+            className="px-2 py-1.5 min-h-[32px] rounded-lg text-[10px] font-bold flex items-center gap-1 border bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-400/35 transition-colors cursor-pointer"
+            title="Drop a zero-login client review link on WhatsApp so clients can pin feedback or tap Approve"
+          >
+            <Icons.Share className="w-3 h-3" />
+            <span>WhatsApp</span>
+          </button>
           <button
             type="button"
             data-testid="toggle-comment-pin-mode"

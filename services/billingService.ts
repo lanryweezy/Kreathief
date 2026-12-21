@@ -6,7 +6,16 @@
 import { db as supabase } from '../lib/supabase/client';
 import { logger } from './logger';
 
-export type PaystackPlanTier = 'credit_pack' | 'pro_monthly' | 'pro_annual' | 'team_monthly' | 'team_annual';
+export type PaystackPlanTier =
+  | 'creator_weekly'
+  | 'creator_monthly'
+  | 'credit_topup_mini'
+  | 'credit_pack'
+  | 'credit_topup_bulk'
+  | 'pro_monthly'
+  | 'pro_annual'
+  | 'team_monthly'
+  | 'team_annual';
 
 export interface CheckoutOptions {
   provider: 'stripe' | 'paystack';
@@ -20,7 +29,11 @@ function resolveTierFromArg(tierOrAmount: PaystackPlanTier | number): {
   amountKobo: number;
 } {
   const koboMap: Record<PaystackPlanTier, number> = {
+    creator_weekly: 250000,
+    creator_monthly: 750000,
+    credit_topup_mini: 350000,
     credit_pack: 1500000,
+    credit_topup_bulk: 2500000,
     pro_monthly: 2850000,
     pro_annual: 28500000,
     team_monthly: 7350000,

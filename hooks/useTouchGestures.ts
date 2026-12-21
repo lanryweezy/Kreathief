@@ -2,7 +2,9 @@ import { useEffect, useRef } from 'react';
 import { haptics } from '../utils/haptics';
 
 interface TouchGestureOptions {
-  onPinchZoom?: (scale: number, center: { x: number; y: number }) => void;
+  onPinchStart?: () => void;
+  onPinchEnd?: () => void;
+  onPinchZoom?: (scale: number, center: { x: number; y: number }, panDelta?: { x: number; y: number }) => void;
   onRotate?: (angle: number, center: { x: number; y: number }) => void;
   onPan?: (deltaX: number, deltaY: number) => void;
   onTwoFingerTap?: () => void;
@@ -22,7 +24,17 @@ interface TouchPoint {
  * single-finger pan with inertia, and two-finger tap undo.
  */
 export const useTouchGestures = (elementRef: React.RefObject<HTMLElement>, options: TouchGestureOptions = {}) => {
-  const { onPinchZoom, onRotate, onPan, onTwoFingerTap, minZoom = 0.1, maxZoom = 10, enabled = true } = options;
+  const {
+    onPinchStart,
+    onPinchEnd,
+    onPinchZoom,
+    onRotate,
+    onPan,
+    onTwoFingerTap,
+    minZoom = 0.1,
+    maxZoom = 10,
+    enabled = true,
+  } = options;
 
   const initialDistance = useRef<number>(0);
   const initialAngle = useRef<number>(0);
@@ -96,6 +108,7 @@ export const useTouchGestures = (elementRef: React.RefObject<HTMLElement>, optio
           { x: touch2.clientX, y: touch2.clientY },
         ];
 
+        onPinchStart?.();
         haptics.light();
       } else if (e.touches.length === 1) {
         twoFingerStartRef.current = null;
@@ -129,6 +142,10 @@ export const useTouchGestures = (elementRef: React.RefObject<HTMLElement>, optio
           const currentDistance = getDistance(touch1, touch2);
           const scale = currentDistance / Math.max(1, initialDistance.current);
           const center = getCenter(touch1, touch2);
+          const panDelta = {
+            x: center.x - lastPinchCenterRef.current.x,
+            y: center.y - lastPinchCenterRef.current.y,
+          };
           const clampedScale = Math.max(minZoom, Math.min(maxZoom, scale));
 
           const now = performance.now();
@@ -138,7 +155,7 @@ export const useTouchGestures = (elementRef: React.RefObject<HTMLElement>, optio
           lastPinchCenterRef.current = center;
           lastPinchTimeRef.current = now;
 
-          onPinchZoom(clampedScale, center);
+          onPinchZoom(clampedScale, center, panDelta);
         }
 
         if (onRotate && twoFingerStartRef.current?.moved) {
@@ -192,9 +209,12 @@ export const useTouchGestures = (elementRef: React.RefObject<HTMLElement>, optio
               inertiaRafRef.current = requestAnimationFrame(step);
             } else {
               inertiaRafRef.current = null;
+              onPinchEnd?.();
             }
           };
           inertiaRafRef.current = requestAnimationFrame(step);
+        } else {
+          onPinchEnd?.();
         }
         initialDistance.current = 0;
         initialAngle.current = 0;
@@ -234,7 +254,7 @@ export const useTouchGestures = (elementRef: React.RefObject<HTMLElement>, optio
       element.removeEventListener('touchend', handleTouchEnd);
       element.removeEventListener('touchcancel', handleTouchEnd);
     };
-  }, [enabled, onPinchZoom, onRotate, onPan, onTwoFingerTap, minZoom, maxZoom, elementRef]);
+  }, [enabled, onPinchStart, onPinchEnd, onPinchZoom, onRotate, onPan, onTwoFingerTap, minZoom, maxZoom, elementRef]);
 
   return { isGesturing: isGesturing.current };
 };

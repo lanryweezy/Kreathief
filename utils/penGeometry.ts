@@ -536,3 +536,108 @@ export function cloneVectorPath(path: VectorPath): VectorPath {
     })),
   };
 }
+
+/**
+ * Reconstructs a world-space editable VectorPath from any committed ShapeLayer
+ * (finished Pen Tool path, AI-converted circle/rectangle/triangle, or SVG pathData)
+ * so designers can always re-enter live anchor & Bezier handle editing after drawing.
+ */
+export function extractWorldVectorPathFromShape(
+  layer: {
+    type?: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    viewBox?: string;
+    vectorPath?: VectorPath;
+    pathData?: string;
+  },
+  artboardOrigin: { x: number; y: number } = { x: 0, y: 0 }
+): VectorPath {
+  const originX = artboardOrigin.x + (layer.x || 0);
+  const originY = artboardOrigin.y + (layer.y || 0);
+  const w = Math.max(1, layer.width || 100);
+  const h = Math.max(1, layer.height || 100);
+
+  // 1. Existing committed vectorPath (scale from viewBox to current width/height + offset to world)
+  if (layer.vectorPath && Array.isArray(layer.vectorPath.points) && layer.vectorPath.points.length >= 2) {
+    let vbX = 0;
+    let vbY = 0;
+    let vbW = w;
+    let vbH = h;
+    if (layer.viewBox) {
+      const nums = layer.viewBox
+        .trim()
+        .split(/[\s,]+/)
+        .map(Number)
+        .filter((n) => Number.isFinite(n));
+      if (nums.length === 4 && nums[2] > 0 && nums[3] > 0) {
+        [vbX, vbY, vbW, vbH] = nums;
+      }
+    }
+    const sx = w / Math.max(1e-6, vbW);
+    const sy = h / Math.max(1e-6, vbH);
+
+    return {
+      isClosed: Boolean(layer.vectorPath.isClosed),
+      points: layer.vectorPath.points.map((p, idx) => ({
+        id: p.id || `pt_${idx}`,
+        x: originX + (p.x - vbX) * sx,
+        y: originY + (p.y - vbY) * sy,
+        type: p.type || 'corner',
+        handleIn: p.handleIn ? { x: p.handleIn.x * sx, y: p.handleIn.y * sy } : undefined,
+        handleOut: p.handleOut ? { x: p.handleOut.x * sx, y: p.handleOut.y * sy } : undefined,
+      })),
+    };
+  }
+
+  // 2. Circle / Ellipse -> 4-point smooth cubic Bezier circle (kappa = 0.55228475)
+  if (layer.type === 'circle') {
+    const rx = w / 2;
+    const ry = h / 2;
+    const cx = originX + rx;
+    const cy = originY + ry;
+    const kx = rx * 0.55228475;
+    const ky = ry * 0.55228475;
+    return {
+      isClosed: true,
+      points: [
+        { id: 'c_top', x: cx, y: cy - ry, type: 'symmetric', handleIn: { x: -kx, y: 0 }, handleOut: { x: kx, y: 0 } },
+        { id: 'c_right', x: cx + rx, y: cy, type: 'symmetric', handleIn: { x: 0, y: -ky }, handleOut: { x: 0, y: ky } },
+        {
+          id: 'c_bottom',
+          x: cx,
+          y: cy + ry,
+          type: 'symmetric',
+          handleIn: { x: kx, y: 0 },
+          handleOut: { x: -kx, y: 0 },
+        },
+        { id: 'c_left', x: cx - rx, y: cy, type: 'symmetric', handleIn: { x: 0, y: ky }, handleOut: { x: 0, y: -ky } },
+      ],
+    };
+  }
+
+  // 3. Triangle -> 3 corner anchor points
+  if (layer.type === 'triangle') {
+    return {
+      isClosed: true,
+      points: [
+        { id: 't_0', x: originX + w / 2, y: originY, type: 'corner' },
+        { id: 't_1', x: originX + w, y: originY + h, type: 'corner' },
+        { id: 't_2', x: originX, y: originY + h, type: 'corner' },
+      ],
+    };
+  }
+
+  // 4. Default rectangle / polygon fallback -> 4 corner anchor points
+  return {
+    isClosed: true,
+    points: [
+      { id: 'r_0', x: originX, y: originY, type: 'corner' },
+      { id: 'r_1', x: originX + w, y: originY, type: 'corner' },
+      { id: 'r_2', x: originX + w, y: originY + h, type: 'corner' },
+      { id: 'r_3', x: originX, y: originY + h, type: 'corner' },
+    ],
+  };
+}

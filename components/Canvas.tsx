@@ -47,7 +47,11 @@ import { computeFitRectViewport, computeStepZoom, computeZoomAroundPoint } from 
 import { getRotatedResizeCursor } from '../utils/transformGeometry';
 import { isGroupLayer, resolveDoubleClickTarget, getCommonParentGroup } from '../utils/groupSelection';
 import { stepBrushSize } from '../utils/drawingGeometry';
-import { buildCommittedVectorLayerPayload, PenStyleOptions } from '../utils/penGeometry';
+import {
+  buildCommittedVectorLayerPayload,
+  extractWorldVectorPathFromShape,
+  PenStyleOptions,
+} from '../utils/penGeometry';
 
 interface CanvasProps {
   zoom: number;
@@ -162,23 +166,94 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   const sceneGraph = useSceneGraph(activeArtboardLayers);
 
   const [activeVectorPath, setActiveVectorPath] = useState<VectorPath | null>(null);
+  const [editingVectorLayerId, setEditingVectorLayerId] = useState<string | null>(null);
   const [selectedVectorPointIndices, setSelectedVectorPointIndices] = useState<number[]>([]);
   const penStyleRef = useRef<PenStyleOptions | null>(null);
   const handlePenStyleChange = useCallback((style: PenStyleOptions) => {
     penStyleRef.current = style;
   }, []);
 
+  // Re-open live vector anchor & Bezier editing on any finished Pen Tool path or geometric shape
+  useEffect(() => {
+    const handleOpenVectorNodeEditor = (ev: Event) => {
+      const layerId = (ev as CustomEvent<{ layerId?: string }>).detail?.layerId;
+      if (!layerId) {
+        return;
+      }
+      const st = useStore.getState();
+      const targetBoard = st.artboards.find((a) => a.id === st.activeArtboardId) || st.artboards[0];
+      const target = targetBoard?.layers.find((l) => l.id === layerId);
+      if (
+        !target ||
+        target.type === 'text' ||
+        target.type === 'image' ||
+        target.type === 'adjustment' ||
+        target.isGroup
+      ) {
+        return;
+      }
+      const shape = target as ShapeLayer;
+      const worldPath = extractWorldVectorPathFromShape(shape, {
+        x: targetBoard?.x ?? 0,
+        y: targetBoard?.y ?? 0,
+      });
+      penStyleRef.current = {
+        hasFill: Boolean(shape.color && shape.color !== 'transparent'),
+        fillColor: shape.color && shape.color !== 'transparent' ? shape.color : brushColor || '#7d2ae8',
+        hasStroke: Boolean(shape.stroke && (shape.stroke.width || 0) > 0),
+        strokeColor: shape.stroke?.color || brushColor || '#7d2ae8',
+        strokeWidth: shape.stroke?.width || 2,
+      };
+      setEditingVectorLayerId(shape.id);
+      setActiveVectorPath(worldPath);
+      setSelectedVectorPointIndices([]);
+      st.setBrushType?.('vector_pencil' as any);
+      st.setPenMode?.(true);
+    };
+    window.addEventListener('open-vector-node-editor', handleOpenVectorNodeEditor);
+    return () => window.removeEventListener('open-vector-node-editor', handleOpenVectorNodeEditor);
+  }, [brushColor]);
+
   useEffect(() => {
     if (isDrawing && brushType === ('vector_pencil' as any)) {
       if (!activeVectorPath) {
-        setActiveVectorPath({
-          points: [],
-          isClosed: false,
-        });
+        const st = useStore.getState();
+        const targetBoard = st.artboards.find((a) => a.id === st.activeArtboardId) || st.artboards[0];
+        const singleSelected =
+          st.selectedLayerIds.length === 1 ? targetBoard?.layers.find((l) => l.id === st.selectedLayerIds[0]) : null;
+        if (singleSelected && singleSelected.type === 'path') {
+          const shape = singleSelected as ShapeLayer;
+          penStyleRef.current = {
+            hasFill: Boolean(shape.color && shape.color !== 'transparent'),
+            fillColor: shape.color && shape.color !== 'transparent' ? shape.color : brushColor || '#7d2ae8',
+            hasStroke: Boolean(shape.stroke && (shape.stroke.width || 0) > 0),
+            strokeColor: shape.stroke?.color || brushColor || '#7d2ae8',
+            strokeWidth: shape.stroke?.width || 2,
+          };
+          setEditingVectorLayerId(shape.id);
+          setActiveVectorPath(
+            extractWorldVectorPathFromShape(shape, {
+              x: targetBoard?.x ?? 0,
+              y: targetBoard?.y ?? 0,
+            })
+          );
+        } else {
+          setEditingVectorLayerId(null);
+          setActiveVectorPath({
+            points: [],
+            isClosed: false,
+          });
+        }
       }
     } else if (!isDrawing) {
       if (activeVectorPath && activeVectorPath.points.length > 1) {
-        const { artboards: currentBoards, activeArtboardId: currentAbId, addLayer } = useStore.getState();
+        const {
+          artboards: currentBoards,
+          activeArtboardId: currentAbId,
+          addLayer,
+          updateLayer,
+          saveToHistory,
+        } = useStore.getState();
         const targetBoard = currentBoards.find((a) => a.id === currentAbId) || currentBoards[0];
         const payload = buildCommittedVectorLayerPayload(
           activeVectorPath,
@@ -187,44 +262,61 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
           brushColor
         );
 
-        const newLayer: ShapeLayer = {
-          id: generateLayerId('path'),
-          type: 'path',
-          name: 'Vector Path',
-          x: payload.x,
-          y: payload.y,
-          width: payload.width,
-          height: payload.height,
-          rotation: 0,
-          opacity: 1,
-          locked: false,
-          visible: true,
-          color: payload.color,
-          stroke: payload.stroke,
-          cornerRadius: 0,
-          viewBox: payload.viewBox,
-          vectorPath: payload.vectorPath,
-          pathData: VectorUtils.serializePath(payload.vectorPath),
-          filters: {
-            brightness: 100,
-            contrast: 100,
-            saturation: 100,
-            grayscale: 0,
-            sepia: 0,
-            blur: 0,
-            hueRotate: 0,
-            vignette: 0,
+        if (editingVectorLayerId) {
+          saveToHistory?.();
+          updateLayer(editingVectorLayerId, {
+            type: 'path',
+            x: payload.x,
+            y: payload.y,
+            width: payload.width,
+            height: payload.height,
+            color: payload.color,
+            stroke: payload.stroke,
+            viewBox: payload.viewBox,
+            vectorPath: payload.vectorPath,
+            pathData: VectorUtils.serializePath(payload.vectorPath),
+          } as Partial<ShapeLayer>);
+        } else {
+          const newLayer: ShapeLayer = {
+            id: generateLayerId('path'),
+            type: 'path',
+            name: 'Vector Path',
+            x: payload.x,
+            y: payload.y,
+            width: payload.width,
+            height: payload.height,
+            rotation: 0,
             opacity: 1,
-          },
-          blendMode: 'normal',
-          skewX: 0,
-          skewY: 0,
-          perspective: 0,
-          rotateX: 0,
-          rotateY: 0,
-        };
-        addLayer(newLayer);
+            locked: false,
+            visible: true,
+            color: payload.color,
+            stroke: payload.stroke,
+            cornerRadius: 0,
+            viewBox: payload.viewBox,
+            vectorPath: payload.vectorPath,
+            pathData: VectorUtils.serializePath(payload.vectorPath),
+            filters: {
+              brightness: 100,
+              contrast: 100,
+              saturation: 100,
+              grayscale: 0,
+              sepia: 0,
+              blur: 0,
+              hueRotate: 0,
+              vignette: 0,
+              opacity: 1,
+            },
+            blendMode: 'normal',
+            skewX: 0,
+            skewY: 0,
+            perspective: 0,
+            rotateX: 0,
+            rotateY: 0,
+          };
+          addLayer(newLayer);
+        }
       }
+      setEditingVectorLayerId(null);
       setActiveVectorPath((prev) => (prev === null ? prev : null));
       setSelectedVectorPointIndices((prev) => (prev.length === 0 ? prev : []));
     }
@@ -395,30 +487,46 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   }, []); // Only once on mount
 
   const initialZoom = useRef(zoom);
+  const isPinchingRef = useRef(false);
 
-  // Update initialZoom when zoom changes but not currently pinching
-  // (We'll assume pinching if touch count > 1)
+  // Only update pinch baseline when NOT actively pinching (fixes runaway exponential Android pinch-zoom)
   useEffect(() => {
+    if (!isPinchingRef.current) {
+      initialZoom.current = zoom;
+    }
+  }, [zoom]);
+
+  const handlePinchStart = useCallback(() => {
+    isPinchingRef.current = true;
+    initialZoom.current = zoom;
+  }, [zoom]);
+
+  const handlePinchEnd = useCallback(() => {
+    isPinchingRef.current = false;
     initialZoom.current = zoom;
   }, [zoom]);
 
   const handlePinchZoom = useCallback(
-    (scale: number, center: { x: number; y: number }) => {
+    (scale: number, center: { x: number; y: number }, panDelta?: { x: number; y: number }) => {
       const newZoom = initialZoom.current * scale;
       const clampedZoom = Math.max(0.1, Math.min(10, newZoom));
+      const dx = panDelta?.x ?? 0;
+      const dy = panDelta?.y ?? 0;
 
-      if (clampedZoom !== zoom && viewportRef.current) {
+      if (viewportRef.current) {
         const rect = viewportRef.current.getBoundingClientRect();
         const mouseX = center.x - rect.left;
         const mouseY = center.y - rect.top;
 
-        const worldX = (mouseX - panOffset.x) / zoom;
-        const worldY = (mouseY - panOffset.y) / zoom;
+        const worldX = (mouseX - panOffset.x) / Math.max(0.05, zoom);
+        const worldY = (mouseY - panOffset.y) / Math.max(0.05, zoom);
 
-        const newPanX = mouseX - worldX * clampedZoom;
-        const newPanY = mouseY - worldY * clampedZoom;
+        const newPanX = mouseX - worldX * clampedZoom + dx;
+        const newPanY = mouseY - worldY * clampedZoom + dy;
 
-        onZoomChange(clampedZoom);
+        if (clampedZoom !== zoom) {
+          onZoomChange(clampedZoom);
+        }
         useStore.getState().setPanOffset({ x: newPanX, y: newPanY });
       }
     },
@@ -454,7 +562,9 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   }, []);
 
   useTouchGestures(viewportRef, {
-    enabled: true, // Support touch on all platforms (tablets, laptops)
+    enabled: true, // Support touch on all platforms (tablets, laptops, Android phones)
+    onPinchStart: handlePinchStart,
+    onPinchEnd: handlePinchEnd,
     onPinchZoom: handlePinchZoom,
     onRotate: handleRotate,
     onPan: handleTouchPan,

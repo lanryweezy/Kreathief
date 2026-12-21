@@ -1715,6 +1715,80 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     ],
     relatedSlugs: ['safe-zone-checker', 'mockup-generator', 'ai-brand-poster-maker'],
   },
+  'church-club-flyer-maker': {
+    slug: 'church-club-flyer-maker',
+    badge: 'FREE VIRAL TOOL',
+    title: 'Church & Club Flyer Maker',
+    metaTitle: 'Free Nigerian Church & Club DJ Flyer Maker Online — 3D Cutouts | Kreathief',
+    metaDescription:
+      'Design Sunday Service, Night of Fire Vigil, Detty December Club, and DJ posters in minutes with 30+ editable templates, smart photo portrait frames, and 1,300+ free 3D cutouts.',
+    headline: 'Design Studio-Grade Church & Club Flyers in 60 Seconds',
+    subheadline:
+      'Start from ready-to-edit Nigerian Church, Revival, Detty December Club, and DJ poster templates with drag-and-drop 3D portrait rings, heavenly light rays, stage smoke, and zero watermarks.',
+    heroCta: 'Start Designing Free',
+    category: 'tool',
+    editorToolParam: 'templates',
+    demoType: 'styles',
+    benefits: [
+      {
+        title: 'Smart 3D Portrait Frames',
+        description:
+          'Drop a Pastor or DJ portrait directly onto gold minister rings or neon rave frames to auto-clip and center it behind the 3D rim.',
+        iconName: 'Image',
+      },
+      {
+        title: '1,300+ Transparent 3D Cutouts',
+        description:
+          'Access gold microphones, Bibles, doves, disco balls, DJ mixers, champagne sparklers, and Lagos landmarks without hunting for PNGs.',
+        iconName: 'Box',
+      },
+      {
+        title: 'Stage Smoke & Heavenly Light Rays',
+        description:
+          'Layer scalable SVG sunbeams, gold dust bokeh, RGB club lasers, and dry-ice fog with crisp 4K WYSIWYG export.',
+        iconName: 'Sparkles',
+      },
+      {
+        title: '1-Tap WhatsApp Client Review',
+        description:
+          'Send a zero-login approval link straight on WhatsApp so pastors, promoters, or clients can approve in one tap.',
+        iconName: 'Share',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Pick a Church or Club 3D Template',
+        description:
+          'Choose from Sunday Service, Shiloh Convention, Vigil, Detty December Rave, or VIP Friday layouts.',
+      },
+      {
+        step: '02',
+        title: 'Drop Your Portrait & Edit Text',
+        description:
+          'Drop your guest minister or headliner DJ photo into the smart 3D ring and update date, venue, and time.',
+      },
+      {
+        step: '03',
+        title: 'Export 4K PNG, Print PDF, or MP4 Reel',
+        description:
+          'Download watermark-free high-DPI graphics or animate them into WhatsApp Status and Instagram Reels.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Is the Church & Club Flyer Maker free to export without watermarks?',
+        answer:
+          'Yes. You can edit templates, swap 3D cutouts, and export 4K PNG, JPG, and print-ready PDF flyers completely watermark-free on Kreathief.',
+      },
+      {
+        question: 'Can I edit flyers on my Android phone like PixelLab?',
+        answer:
+          'Yes. Kreathief includes smooth mobile pinch-to-zoom, two-finger pan, thumb-first bottom controls, and Low-Memory Canvas Mode for smooth Android editing.',
+      },
+    ],
+    relatedSlugs: ['background-remover', 'app-icon-generator', 'ai-brand-poster-maker'],
+  },
 };
 
 export const SEGMENT_ALIASES: Record<string, string> = {
