@@ -380,6 +380,56 @@ async function migrateLocalWebps() {
   console.log(`Migration finished: ${uploadedCount} NB3 WebPs indexed in studio_assets.`);
 }
 
+async function syncPackFromCatalogJson(targetPackId) {
+  const catalogPath = path.join(ROOT, 'public/data/nb3-studio-packs.json');
+  if (!fs.existsSync(catalogPath)) {
+    throw new Error(`Catalog JSON not found at ${catalogPath}`);
+  }
+  const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+  const pack = (catalog.packs || []).find((p) => p.id === targetPackId);
+  if (!pack) {
+    const available = (catalog.packs || []).map((p) => p.id).slice(-12).join(', ');
+    throw new Error(`Pack "${targetPackId}" not found in nb3-studio-packs.json. Recent packs: ${available}`);
+  }
+  console.log(`\nSyncing pack "${pack.title}" (${pack.id}) — ${pack.items.length} cutouts -> cloud storage...`);
+  let synced = 0;
+  for (const item of pack.items) {
+    const relSrc = String(item.src || '').replace(/^\/+/, '');
+    const filePath = path.join(ROOT, 'public', relSrc);
+    if (!fs.existsSync(filePath)) {
+      console.warn(`  [SKIP] Missing file on disk: ${filePath}`);
+      continue;
+    }
+    const rawBuf = fs.readFileSync(filePath);
+    const { fullBuf, thumbBuf } = await makeThumbAndFullWebp(rawBuf);
+    const fullUpload = await uploadBuffer(`nb3/${pack.id}/full/${item.id}.webp`, fullBuf, 'image/webp');
+    const thumbUpload = await uploadBuffer(`nb3/${pack.id}/thumb/${item.id}.webp`, thumbBuf, 'image/webp');
+    await upsertAssetRow({
+      id: item.id,
+      pack_id: pack.id,
+      pack_title: pack.title,
+      pack_badge: pack.badge || 'NB3 3D',
+      pack_accent: pack.accentColor || '#7c3aed',
+      category: 'nb3-3d',
+      name: item.name,
+      thumb_url: thumbUpload.url,
+      full_url: fullUpload.url,
+      storage_provider: fullUpload.provider,
+      storage_key: fullUpload.key,
+      width: 512,
+      height: 512,
+      keywords: Array.isArray(item.keywords) ? item.keywords : ['3d', 'nb3'],
+      source_model: 'nano-banana-3',
+      is_public: true,
+    });
+    synced += 1;
+    if (synced % 10 === 0 || synced === pack.items.length) {
+      console.log(`  Synced ${synced}/${pack.items.length} cutouts (${item.id}) -> ${fullUpload.provider}`);
+    }
+  }
+  console.log(`Completed pack sync for "${pack.id}": ${synced}/${pack.items.length} uploaded and indexed.`);
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (args.includes('--list-packs') || args.length === 0) {
@@ -388,6 +438,13 @@ async function main() {
       console.log(`  - ${key}: ${pack.packTitle} (${pack.items.length} cutouts)`);
     }
     console.log('\nActive storage provider:', getR2Config() ? 'Cloudflare R2' : getSupabaseConfig() ? 'Supabase Storage' : 'NOT CONFIGURED');
+    return;
+  }
+
+  const syncPackArg = args.find((a) => a.startsWith('--sync-pack='));
+  if (syncPackArg) {
+    const packId = syncPackArg.slice('--sync-pack='.length).trim();
+    await syncPackFromCatalogJson(packId);
     return;
   }
 

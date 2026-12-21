@@ -5,6 +5,7 @@ import { fuzzyMatch } from '../../utils/search';
 import { Icons } from '../../constants';
 import { STARTER_TEMPLATES } from '../../data/templates';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
+import { WeeklyChurchPackModal } from '../modals/WeeklyChurchPackModal';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { Input } from '../Input';
 import { PanelHeader } from './PanelHeader';
@@ -64,6 +65,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
   onApplyTheme,
 }) => {
   const [category, setCategory] = useState('All');
+  const [showWeeklyChurchPack, setShowWeeklyChurchPack] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showReplaceWarning, setShowReplaceWarning] = useState(true);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
@@ -303,6 +305,19 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
               Favorites Only
             </button>
           </div>
+
+          <button
+            type="button"
+            data-testid="weekly-church-pack-launcher-btn"
+            onClick={() => setShowWeeklyChurchPack(true)}
+            className="mt-2.5 w-full px-3 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500/20 to-purple-600/20 hover:from-amber-500/30 hover:to-purple-600/30 border border-amber-500/40 text-amber-200 transition-all flex items-center justify-between"
+          >
+            <span className="flex items-center gap-1.5">
+              <Icons.Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              Weekly Church Pack (9 Flyers)
+            </span>
+            <span className="text-[10px] uppercase tracking-wider text-amber-300/90">Batch</span>
+          </button>
 
           {/* Template Tabs */}
           <div className="flex gap-1 mt-4 p-0.5 bg-black/20 rounded-lg border border-white/5">
@@ -815,6 +830,8 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
             setShowAiGenerator(false);
           }}
         />
+
+        <WeeklyChurchPackModal isOpen={showWeeklyChurchPack} onClose={() => setShowWeeklyChurchPack(false)} />
       </div>
     </div>
   );

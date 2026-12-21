@@ -140,8 +140,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const stripe = getStripe();
-    const supabase = getSupabase();
     // SECURITY: require a valid session and only ever create checkouts for the
     // authenticated user — a client-supplied userId alone can contaminate other
     // accounts' stripe_customer_id rows.
@@ -164,6 +162,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       console.error('STRIPE_SECRET_KEY is not configured');
       return res.status(503).json({ error: 'Payment provider not configured' });
     }
+
+    const stripe = getStripe();
+    const supabase = getSupabase();
 
     const { priceId, userId: requestedUserId, action } = req.body || {};
     const userId = authUser.id;

@@ -1,5 +1,5 @@
-import { formatShortVersionHash, isSafeNotificationWebhookUrl } from '../utils/reviewUtils';
-import { assertPublicUrlWithDns, type DnsLookupFn } from './_ssrf';
+import { formatShortVersionHash, isSafeNotificationWebhookUrl } from '../utils/reviewUtils.js';
+import { assertPublicUrlWithDns, type DnsLookupFn } from './_ssrf.js';
 
 export type FeedbackNotificationEventType = 'comment_added' | 'approved' | 'changes_requested';
 
