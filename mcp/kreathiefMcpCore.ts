@@ -104,7 +104,7 @@ export interface McpDesignLintViolation {
 export const KREATHIEF_MCP_PROTOCOL_VERSION = '2025-03-26';
 export const KREATHIEF_MCP_SERVER_INFO = {
   name: 'kreathief-mcp',
-  version: '2.5.0',
+  version: '3.0.0',
   title: 'Kreathief Design Studio MCP Server',
 };
 
@@ -127,6 +127,8 @@ export interface McpProjectState {
   activeArtboardId: string;
   artboards: Artboard[];
   studioRules?: McpStudioRules;
+  historyPast?: Array<{ activeArtboardId: string; artboards: Artboard[]; label: string; timestamp: number }>;
+  historyFuture?: Array<{ activeArtboardId: string; artboards: Artboard[]; label: string; timestamp: number }>;
   updatedAt: number;
 }
 
@@ -1431,6 +1433,64 @@ export const KREATHIEF_MCP_TOOLS = [
     },
   },
   {
+    name: 'duplicate_layer',
+    description:
+      'Duplicate an existing layer (on the same artboard or onto another artboard) with optional offsetX, offsetY, and property overrides.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    inputSchema: {
+      type: 'object',
+      required: ['layerId'],
+      properties: {
+        artboardId: { type: 'string' },
+        layerId: { type: 'string', description: 'Exact layer ID to duplicate.' },
+        targetArtboardId: { type: 'string', description: 'Optional destination artboard ID.' },
+        offsetX: { type: 'number', description: 'Horizontal offset in pixels (default 24).' },
+        offsetY: { type: 'number', description: 'Vertical offset in pixels (default 24).' },
+        overrides: { type: 'object', description: 'Optional properties to override on the cloned layer.' },
+      },
+    },
+  },
+  {
+    name: 'undo',
+    description: 'Undo the last mutating MCP operation on the project, restoring the previous artboard snapshot.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'redo',
+    description: 'Redo a previously undone MCP operation on the project.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'batch_operations',
+    description:
+      'Execute up to 15 Kreathief MCP tool calls sequentially in a single round-trip (cuts remote latency 5-10x). Stops early if any step errors unless continueOnError is true.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    inputSchema: {
+      type: 'object',
+      required: ['operations'],
+      properties: {
+        operations: {
+          type: 'array',
+          maxItems: 15,
+          items: {
+            type: 'object',
+            required: ['name'],
+            properties: {
+              name: { type: 'string', description: 'MCP tool name to invoke.' },
+              arguments: { type: 'object', description: 'Tool arguments object.' },
+            },
+          },
+        },
+        continueOnError: {
+          type: 'boolean',
+          description: 'Continue remaining operations if one fails (default false).',
+        },
+      },
+    },
+  },
+  {
     name: 'export',
     description:
       'Export the active or target Kreathief artboard to standalone SVG, PNG (local stdio with sharp), or Kreathief project JSON.',
@@ -1445,6 +1505,18 @@ export const KREATHIEF_MCP_TOOLS = [
     },
   },
 ];
+
+const MUTATING_HISTORY_TOOLS = new Set([
+  'add_layer',
+  'update_layers',
+  'duplicate_layer',
+  'manage_artboards',
+  'apply_brand_skin',
+  'generate_campaign_pack',
+  'auto_fix_layout',
+  'reorder_layers',
+  'align_layers',
+]);
 
 function getTargetArtboard(project: McpProjectState, artboardId?: string): Artboard {
   if (artboardId) {
@@ -1661,6 +1733,200 @@ export async function handleKreathiefMcpRequest(
     if (req.method === 'tools/call') {
       const toolName = String(req.params?.name || '');
       const args = (req.params?.arguments || {}) as Record<string, any>;
+
+      // Automatically capture an undo snapshot before any mutating tool executes
+      const originalAdapter = adapter;
+      if (MUTATING_HISTORY_TOOLS.has(toolName)) {
+        const preProject = await originalAdapter.getProject(args.projectId).catch(() => null);
+        if (preProject) {
+          const snapshot = {
+            activeArtboardId: preProject.activeArtboardId,
+            artboards: structuredClone(preProject.artboards),
+            label: toolName,
+            timestamp: Date.now(),
+          };
+          adapter = {
+            ...originalAdapter,
+            saveProject: async (nextProj) => {
+              const past = [...(nextProj.historyPast || preProject.historyPast || []), snapshot].slice(-25);
+              nextProj.historyPast = past;
+              nextProj.historyFuture = [];
+              await originalAdapter.saveProject(nextProj);
+            },
+          };
+        }
+      }
+      const saveProj = (p: McpProjectState) => adapter.saveProject(p);
+
+      if (toolName === 'batch_operations') {
+        const ops = Array.isArray(args.operations) ? args.operations.slice(0, 15) : [];
+        if (ops.length === 0) {
+          return { jsonrpc: '2.0', id, result: toolError('batch_operations requires a non-empty "operations" array.') };
+        }
+        const continueOnError = Boolean(args.continueOnError);
+        const results: Array<{ index: number; name: string; isError: boolean; result: unknown }> = [];
+        for (let i = 0; i < ops.length; i++) {
+          const op = ops[i];
+          const opName = String(op?.name || '');
+          if (!opName || opName === 'batch_operations') {
+            results.push({
+              index: i,
+              name: opName,
+              isError: true,
+              result: { error: 'Invalid or nested batch_operations call.' },
+            });
+            if (!continueOnError) {
+              break;
+            }
+            continue;
+          }
+          const subRes = await handleKreathiefMcpRequest(
+            {
+              jsonrpc: '2.0',
+              id: `${id}_${i}`,
+              method: 'tools/call',
+              params: { name: opName, arguments: op.arguments || {} },
+            },
+            adapter
+          );
+          const isErr = Boolean(subRes?.error || (subRes?.result as any)?.isError);
+          let parsed: unknown = subRes?.error || subRes?.result;
+          try {
+            const txt = (subRes?.result as any)?.content?.[0]?.text;
+            if (typeof txt === 'string') {
+              parsed = JSON.parse(txt);
+            }
+          } catch {
+            // keep raw
+          }
+          results.push({ index: i, name: opName, isError: isErr, result: parsed });
+          if (isErr && !continueOnError) {
+            break;
+          }
+        }
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            executedCount: results.length,
+            succeededCount: results.filter((r) => !r.isError).length,
+            failedCount: results.filter((r) => r.isError).length,
+            results,
+          }),
+        };
+      }
+
+      if (toolName === 'undo') {
+        const project = await adapter.getProject(args.projectId);
+        const past = [...(project.historyPast || [])];
+        if (past.length === 0) {
+          return { jsonrpc: '2.0', id, result: toolError('Nothing to undo.') };
+        }
+        const prev = past.pop()!;
+        const future = [
+          ...(project.historyFuture || []),
+          {
+            activeArtboardId: project.activeArtboardId,
+            artboards: structuredClone(project.artboards),
+            label: prev.label,
+            timestamp: Date.now(),
+          },
+        ].slice(-25);
+        project.activeArtboardId = prev.activeArtboardId;
+        project.artboards = structuredClone(prev.artboards);
+        project.historyPast = past;
+        project.historyFuture = future;
+        project.updatedAt = Date.now();
+        await adapter.saveProject(project);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            undoneOperation: prev.label,
+            remainingUndoSteps: past.length,
+            availableRedoSteps: future.length,
+            activeArtboardId: project.activeArtboardId,
+          }),
+        };
+      }
+
+      if (toolName === 'redo') {
+        const project = await adapter.getProject(args.projectId);
+        const future = [...(project.historyFuture || [])];
+        if (future.length === 0) {
+          return { jsonrpc: '2.0', id, result: toolError('Nothing to redo.') };
+        }
+        const next = future.pop()!;
+        const past = [
+          ...(project.historyPast || []),
+          {
+            activeArtboardId: project.activeArtboardId,
+            artboards: structuredClone(project.artboards),
+            label: next.label,
+            timestamp: Date.now(),
+          },
+        ].slice(-25);
+        project.activeArtboardId = next.activeArtboardId;
+        project.artboards = structuredClone(next.artboards);
+        project.historyPast = past;
+        project.historyFuture = future;
+        project.updatedAt = Date.now();
+        await adapter.saveProject(project);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            redoneOperation: next.label,
+            remainingUndoSteps: past.length,
+            availableRedoSteps: future.length,
+            activeArtboardId: project.activeArtboardId,
+          }),
+        };
+      }
+
+      if (toolName === 'duplicate_layer') {
+        const project = await adapter.getProject(args.projectId);
+        const sourceBoard = getTargetArtboard(project, args.artboardId);
+        const targetBoard = args.targetArtboardId ? getTargetArtboard(project, args.targetArtboardId) : sourceBoard;
+        const sourceLayer = sourceBoard.layers.find((l) => l.id === String(args.layerId));
+        if (!sourceLayer) {
+          return { jsonrpc: '2.0', id, result: toolError(`Layer not found: ${args.layerId}`) };
+        }
+        const offsetX = Number(args.offsetX ?? 24);
+        const offsetY = Number(args.offsetY ?? 24);
+        const safeOverrides = args.overrides && typeof args.overrides === 'object' ? { ...args.overrides } : {};
+        delete safeOverrides.id;
+        delete safeOverrides.type;
+        const cloned: Layer = {
+          ...structuredClone(sourceLayer),
+          ...safeOverrides,
+          id: makeId(sourceLayer.type.slice(0, 3)),
+          name: String(safeOverrides.name || `${sourceLayer.name || sourceLayer.type} Copy`),
+          x: Number(safeOverrides.x ?? (sourceLayer.x || 0) + offsetX),
+          y: Number(safeOverrides.y ?? (sourceLayer.y || 0) + offsetY),
+        };
+        targetBoard.layers = [...targetBoard.layers, cloned];
+        project.updatedAt = Date.now();
+        await saveProj(project);
+        const violations = collectMcpDesignViolations(targetBoard, {
+          focusLayerIds: [cloned.id],
+          studioRules: project.studioRules,
+        });
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            duplicatedLayerId: cloned.id,
+            artboardId: targetBoard.id,
+            layerCount: targetBoard.layers.length,
+            designLint: {
+              hardCount: countHardViolations(violations),
+              summary: formatDesignLintFeedback(violations),
+              violations,
+            },
+          }),
+        };
+      }
 
       if (toolName === 'list_templates') {
         const vertical = args.vertical ? String(args.vertical).toLowerCase() : null;

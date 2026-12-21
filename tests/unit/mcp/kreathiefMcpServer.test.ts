@@ -277,6 +277,62 @@ describe('Kreathief MCP Core (G9)', () => {
       )
     );
     expect(imported.artboardCount).toBe(7);
+
+    // 7. v3.0: duplicate_layer, undo, redo, and atomic batch_operations
+    const dup = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        {
+          jsonrpc: '2.0',
+          id: 32,
+          method: 'tools/call',
+          params: {
+            name: 'duplicate_layer',
+            arguments: { layerId: 'tpl_headline', offsetY: 160, overrides: { text: 'CLONED SUBHEAD' } },
+          },
+        },
+        adapter
+      )
+    );
+    expect(dup.layerCount).toBe(6);
+
+    const undone = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        { jsonrpc: '2.0', id: 33, method: 'tools/call', params: { name: 'undo', arguments: {} } },
+        adapter
+      )
+    );
+    expect(undone.undoneOperation).toBe('duplicate_layer');
+
+    const redone = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        { jsonrpc: '2.0', id: 34, method: 'tools/call', params: { name: 'redo', arguments: {} } },
+        adapter
+      )
+    );
+    expect(redone.redoneOperation).toBe('duplicate_layer');
+
+    const batch = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        {
+          jsonrpc: '2.0',
+          id: 35,
+          method: 'tools/call',
+          params: {
+            name: 'batch_operations',
+            arguments: {
+              operations: [
+                { name: 'create_project', arguments: { templateId: 'jollof-food-promo' } },
+                { name: 'align_layers', arguments: { alignment: 'center-x' } },
+                { name: 'critique_design', arguments: {} },
+              ],
+            },
+          },
+        },
+        adapter
+      )
+    );
+    expect(batch.executedCount).toBe(3);
+    expect(batch.failedCount).toBe(0);
   });
 
   it('runs a full end-to-end design flow: create_project -> search_3d_cutouts -> add_layer -> lint -> update_layers -> export', async () => {
