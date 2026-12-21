@@ -229,6 +229,54 @@ describe('Kreathief MCP Core (G9)', () => {
       )
     );
     expect(skinned.skinnedCount).toBe(7);
+
+    // 6. Reorder layers, align layers, open_in_studio, and import_project roundtrip
+    const reordered = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        {
+          jsonrpc: '2.0',
+          id: 28,
+          method: 'tools/call',
+          params: { name: 'reorder_layers', arguments: { layerId: 'tpl_headline', direction: 'front' } },
+        },
+        adapter
+      )
+    );
+    expect(reordered.layerOrder[reordered.layerOrder.length - 1]).toBe('tpl_headline');
+
+    const aligned = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        {
+          jsonrpc: '2.0',
+          id: 29,
+          method: 'tools/call',
+          params: { name: 'align_layers', arguments: { alignment: 'center-x' } },
+        },
+        adapter
+      )
+    );
+    expect(aligned.alignedCount).toBe(5);
+
+    const handoff = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        { jsonrpc: '2.0', id: 30, method: 'tools/call', params: { name: 'open_in_studio', arguments: {} } },
+        adapter
+      )
+    );
+    expect(handoff.studioUrl).toBe('https://www.kreathief.com/editor');
+
+    const imported = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        {
+          jsonrpc: '2.0',
+          id: 31,
+          method: 'tools/call',
+          params: { name: 'import_project', arguments: { project: handoff.projectJson } },
+        },
+        adapter
+      )
+    );
+    expect(imported.artboardCount).toBe(7);
   });
 
   it('runs a full end-to-end design flow: create_project -> search_3d_cutouts -> add_layer -> lint -> update_layers -> export', async () => {

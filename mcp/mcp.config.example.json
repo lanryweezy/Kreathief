@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "kreathief-local": {
+      "command": "node",
+      "args": ["mcp/kreathief-mcp-server.mjs", "--project", "./flyer.kreathief.json"],
+      "env": {
+        "KREATHIEF_API_URL": "https://www.kreathief.com"
+      }
+    },
+    "kreathief-remote": {
+      "url": "https://www.kreathief.com/api/mcp"
+    }
+  }
+}

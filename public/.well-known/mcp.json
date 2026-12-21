@@ -1,0 +1,24 @@
+{
+  "name": "kreathief-mcp",
+  "version": "2.5.0",
+  "title": "Kreathief Design Studio MCP Server",
+  "description": "Design flyers, social campaigns, Nigerian church & club posters, search 1,300+ studio 3D cutouts, run 4-axis design critique & auto-fix, and export SVG/PNG/JSON directly from Claude Code, Cursor, ChatGPT, and Antigravity.",
+  "protocolVersion": "2025-03-26",
+  "homepage": "https://www.kreathief.com",
+  "documentation": "https://github.com/lanryweezy/Kreathief/blob/main/docs/MCP_SERVER.md",
+  "transports": {
+    "streamableHttp": {
+      "url": "https://www.kreathief.com/api/mcp",
+      "sessionHeader": "Mcp-Session-Id"
+    },
+    "stdio": {
+      "command": "node",
+      "args": ["mcp/kreathief-mcp-server.mjs", "--project", "./flyer.kreathief.json"]
+    }
+  },
+  "capabilities": {
+    "tools": 17,
+    "prompts": 4,
+    "resources": 4
+  }
+}

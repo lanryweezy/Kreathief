@@ -23,7 +23,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const PROTOCOL_VERSION = '2025-03-26';
 const SERVER_INFO = {
   name: 'kreathief-mcp',
-  version: '2.0.0',
+  version: '2.5.0',
   title: 'Kreathief Design Studio MCP Server (Local Stdio)',
 };
 
@@ -457,6 +457,10 @@ const TOOLS = [
   { name: 'set_studio_rules', description: 'Set Studio Rules (AGENTS.md) enforced by design lint.', annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true }, inputSchema: { type: 'object', properties: { enabled: { type: 'boolean' }, brandVoice: { type: 'string' }, allowPidgin: { type: 'boolean' }, forbiddenWords: { type: 'array', items: { type: 'string' } }, forbiddenColors: { type: 'array', items: { type: 'string' } }, preferredFonts: { type: 'array', items: { type: 'string' } }, customMarkdown: { type: 'string' } } } },
   { name: 'critique_design', description: 'Run 4-axis Critic Panel (Hierarchy, Contrast, Whitespace, Brand) -> 0-100 score.', annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true }, inputSchema: { type: 'object', properties: { artboardId: { type: 'string' } } } },
   { name: 'auto_fix_layout', description: 'Deterministically fix HARD contrast, overlap, and safe-zone issues in one call.', annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true }, inputSchema: { type: 'object', properties: { artboardId: { type: 'string' } } } },
+  { name: 'import_project', description: 'Load an existing Kreathief project JSON into the local MCP session.', annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true }, inputSchema: { type: 'object', required: ['project'], properties: { project: { type: 'object' } } } },
+  { name: 'reorder_layers', description: 'Change layer z-order (front, back, forward, backward) or pass explicit layerOrder.', annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true }, inputSchema: { type: 'object', properties: { artboardId: { type: 'string' }, layerId: { type: 'string' }, direction: { type: 'string', enum: ['front', 'back', 'forward', 'backward'] }, layerOrder: { type: 'array', items: { type: 'string' } } } } },
+  { name: 'align_layers', description: 'Align or vertically stack layers (center-x, center-y, left, right, top, bottom, stack-vertical).', annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true }, inputSchema: { type: 'object', required: ['alignment'], properties: { artboardId: { type: 'string' }, layerIds: { type: 'array', items: { type: 'string' } }, alignment: { type: 'string' }, gap: { type: 'number' } } } },
+  { name: 'open_in_studio', description: 'Return Kreathief Studio handoff URL and importable project JSON.', annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true }, inputSchema: { type: 'object', properties: { artboardId: { type: 'string' } } } },
   { name: 'export', description: 'Export active artboard to SVG, PNG (via sharp), or JSON, optionally to outputPath.', annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true }, inputSchema: { type: 'object', properties: { artboardId: { type: 'string' }, format: { type: 'string', enum: ['svg', 'png', 'json'] }, outputPath: { type: 'string' } } } },
 ];
 
@@ -685,6 +689,64 @@ async function handleRequest(req) {
         if (!args.query) return { jsonrpc: '2.0', id, result: toolErr('search_3d_cutouts requires "query".') };
         const items = await searchCutouts(args.query, args.category, Math.max(1, Math.min(24, Number(args.limit || 8))));
         return { jsonrpc: '2.0', id, result: toolOk({ query: args.query, count: items.length, items }) };
+      }
+
+      if (name === 'import_project') {
+        const incoming = args.project;
+        if (!incoming || !Array.isArray(incoming.artboards) || incoming.artboards.length === 0) {
+          return { jsonrpc: '2.0', id, result: toolErr('import_project requires project.artboards.') };
+        }
+        const normalized = { id: incoming.id || makeId('proj'), name: incoming.name || 'Imported Project', activeArtboardId: incoming.activeArtboardId || incoming.artboards[0].id, artboards: structuredClone(incoming.artboards), studioRules: incoming.studioRules, updatedAt: Date.now() };
+        await saveProject(normalized);
+        return { jsonrpc: '2.0', id, result: toolOk({ projectFile: CLI.projectFile, artboardCount: normalized.artboards.length }) };
+      }
+
+      if (name === 'reorder_layers') {
+        if (Array.isArray(args.layerOrder) && args.layerOrder.length > 0) {
+          const byId = new Map(board.layers.map((l) => [l.id, l]));
+          const ordered = [];
+          const seen = new Set();
+          for (const lid of args.layerOrder.map(String)) { const f = byId.get(lid); if (f && !seen.has(lid)) { ordered.push(f); seen.add(lid); } }
+          for (const l of board.layers) { if (!seen.has(l.id)) ordered.push(l); }
+          board.layers = ordered;
+        } else if (args.layerId && args.direction) {
+          const idx = board.layers.findIndex((l) => l.id === String(args.layerId));
+          if (idx < 0) return { jsonrpc: '2.0', id, result: toolErr(`Layer not found: ${args.layerId}`) };
+          const [item] = board.layers.splice(idx, 1);
+          if (args.direction === 'front') board.layers.push(item);
+          else if (args.direction === 'back') board.layers.unshift(item);
+          else if (args.direction === 'forward') board.layers.splice(Math.min(board.layers.length, idx + 1), 0, item);
+          else if (args.direction === 'backward') board.layers.splice(Math.max(0, idx - 1), 0, item);
+        }
+        await saveProject(proj);
+        return { jsonrpc: '2.0', id, result: toolOk({ layerOrder: board.layers.map((l) => l.id) }) };
+      }
+
+      if (name === 'align_layers') {
+        const safe = computeSafeZone(board.width || 1080, board.height || 1080);
+        const ids = Array.isArray(args.layerIds) && args.layerIds.length > 0 ? new Set(args.layerIds.map(String)) : null;
+        const targets = board.layers.filter((l) => l.visible !== false && (!ids || ids.has(l.id)));
+        const gap = Math.max(0, Number(args.gap ?? 24));
+        if (args.alignment === 'stack-vertical') {
+          const sorted = [...targets].sort((a, b) => a.y - b.y);
+          let cy = Math.max(safe.top, sorted[0]?.y ?? safe.top);
+          for (const l of sorted) { l.y = Math.min(safe.bottom - l.height, cy); cy = l.y + l.height + gap; }
+        } else {
+          for (const l of targets) {
+            if (args.alignment === 'center-x') l.x = Math.round(((board.width || 1080) - l.width) / 2);
+            else if (args.alignment === 'center-y') l.y = Math.round(((board.height || 1080) - l.height) / 2);
+            else if (args.alignment === 'left') l.x = safe.left;
+            else if (args.alignment === 'right') l.x = Math.max(safe.left, safe.right - l.width);
+            else if (args.alignment === 'top') l.y = safe.top;
+            else if (args.alignment === 'bottom') l.y = Math.max(safe.top, safe.bottom - l.height);
+          }
+        }
+        await saveProject(proj);
+        return { jsonrpc: '2.0', id, result: toolOk({ alignment: args.alignment, alignedCount: targets.length, critique: scoreBoard(board, proj.studioRules) }) };
+      }
+
+      if (name === 'open_in_studio') {
+        return { jsonrpc: '2.0', id, result: toolOk({ studioUrl: 'https://www.kreathief.com/editor', projectFile: CLI.projectFile, artboardCount: proj.artboards.length, projectJson: proj }) };
       }
 
       if (name === 'export') {
