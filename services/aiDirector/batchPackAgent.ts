@@ -9,6 +9,7 @@
  */
 
 import type { Artboard, BrandKit, Layer, TextLayer } from '../../types';
+import { computeSafeZoneBounds } from '../agentSuperpowers';
 import { runCriticPanelSubagent } from './specialistSubagents';
 import { collectAgentDesignViolations, countHardViolations } from './agentDesignLint';
 import type { StudioRules } from './studioRulesEngine';
@@ -76,6 +77,8 @@ function cloneAndScaleArtboard(baseBoard: Artboard, target: BatchSizeSpec, offse
   const sx = target.width / srcW;
   const sy = target.height / srcH;
   const fontScale = Math.min(sx, sy);
+  const safe = computeSafeZoneBounds(target.width, target.height);
+  const safeW = Math.max(180, safe.right - safe.left);
 
   const clonedLayers: Layer[] = (baseBoard.layers || []).map((layer, idx) => {
     const copy: any = structuredClone(layer);
@@ -84,8 +87,13 @@ function cloneAndScaleArtboard(baseBoard: Artboard, target: BatchSizeSpec, offse
     copy.y = Math.round((layer.y || 0) * sy);
     copy.width = Math.max(12, Math.round((layer.width || 100) * sx));
     copy.height = Math.max(12, Math.round((layer.height || 40) * sy));
-    if (copy.type === 'text' && typeof copy.fontSize === 'number') {
-      copy.fontSize = Math.max(14, Math.round(copy.fontSize * fontScale));
+    if (copy.type === 'text') {
+      if (typeof copy.fontSize === 'number') {
+        copy.fontSize = Math.max(14, Math.round(copy.fontSize * fontScale));
+      }
+      copy.width = Math.min(copy.width, safeW);
+      copy.x = Math.max(safe.left, Math.min(safe.right - copy.width, copy.x));
+      copy.y = Math.max(safe.top, Math.min(safe.bottom - copy.height, copy.y));
     }
     return copy as Layer;
   });

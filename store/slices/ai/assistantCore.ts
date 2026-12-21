@@ -22,6 +22,7 @@ import {
   saveWorkspaceStudioRules,
   type StudioRules,
 } from '../../../services/aiDirector/studioRulesEngine';
+import { recordAgentTurnTrace, recordUserChangeRejection } from '../../../services/aiDirector/onlineEvalTelemetry';
 
 function fastCloneArtboards<T>(value: T): T {
   try {
@@ -275,6 +276,7 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
           rejected_decisions: [`User rejected AI change: ${change.label} (${change.details.join('; ')})`.slice(0, 160)],
         });
       }
+      recordUserChangeRejection(messageId, false);
       return true;
     },
 
@@ -550,6 +552,19 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
             : {}),
         };
 
+        recordAgentTurnTrace({
+          messageId: aiMessage.id,
+          promptSnippet: message,
+          didMutate: Boolean(aiResult.didMutate),
+          toolCount: Array.isArray(aiResult.toolSteps) ? aiResult.toolSteps.length : 0,
+          hadLintFailure: Boolean(
+            aiResult.toolSteps?.some(
+              (s) => (s.toolName === 'design_lint' || s.toolName === 'design_lint_gate') && s.status === 'error'
+            )
+          ),
+          changeCount: Array.isArray(aiResult.changeSet) ? aiResult.changeSet.length : 0,
+        });
+
         set((state: any) => ({
           conversation: [...(state.conversation || []), aiMessage],
           conversationHistory: [...(state.conversationHistory || []), aiMessage],
@@ -633,6 +648,7 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
           }
         }
       }
+      recordUserChangeRejection(messageId, true);
       state.addToast?.('Reverted canvas to before this turn.', 'info');
       return true;
     },

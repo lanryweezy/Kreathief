@@ -20,6 +20,7 @@ import {
   scoreDesignAestheticRubric,
   type FiveDimensionRubric,
 } from './visionUxCoachingEngine';
+import { selectIndependentJudgeModel } from './aiDirector/specialistSubagents';
 
 export interface CritiqueIssue {
   /** Stable issue code, e.g. weak_hierarchy, cramped_spacing, low_contrast. */
@@ -53,6 +54,8 @@ export interface CritiquePassResult {
   rubric?: FiveDimensionRubric;
   /** True when any dimension scored < 7/10 and triggered a targeted refinement pass. */
   triggeredRubricRefinement?: boolean;
+  /** Independent cross-family model used to judge this render (never same family as generator). */
+  judgeModel?: string;
 }
 
 export interface CritiqueOptions {
@@ -65,6 +68,8 @@ export interface CritiqueOptions {
   targetScore?: number;
   /** Design Intent Graph digest — lets the critic judge causality, not just pixels. */
   intentContext?: string;
+  /** Model that generated the draft; used to enforce cross-family independent judging. */
+  generatorModel?: string;
   signal?: AbortSignal;
   onPass?: (pass: number, score: number, defects: string[]) => void;
 }
@@ -422,8 +427,9 @@ export async function runVisualCritiqueLoop(
         ? `\n\nDESIGN INTENT GRAPH (judge against this — protected nodes must stay untouched):\n${options.intentContext.slice(0, 3500)}`
         : '';
 
+      const independentJudgeModel = selectIndependentJudgeModel(options.generatorModel);
       const response = await callBackendGeminiAPI({
-        modelName: 'google/gemini-3.5-flash-lite',
+        modelName: independentJudgeModel,
         systemInstruction: CRITIC_SYSTEM_INSTRUCTION,
         signal: passController?.signal,
         generationConfig: {
@@ -586,6 +592,7 @@ export async function runVisualCritiqueLoop(
     history,
     rubric: lastRubric || postRubric.dimensions,
     triggeredRubricRefinement,
+    judgeModel: selectIndependentJudgeModel(options.generatorModel),
   };
 }
 
