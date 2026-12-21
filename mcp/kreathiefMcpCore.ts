@@ -104,7 +104,7 @@ export interface McpDesignLintViolation {
 export const KREATHIEF_MCP_PROTOCOL_VERSION = '2025-03-26';
 export const KREATHIEF_MCP_SERVER_INFO = {
   name: 'kreathief-mcp',
-  version: '3.0.0',
+  version: '3.5.0',
   title: 'Kreathief Design Studio MCP Server',
 };
 
@@ -151,6 +151,8 @@ export interface McpRuntimeAdapter {
   listPacks?: () => Promise<Array<{ id: string; title: string; category: string; count: number }>>;
   renderPngFromSvg?: (svg: string, width: number, height: number) => Promise<Uint8Array>;
   writeExportFile?: (outputPath: string, data: string | Uint8Array) => Promise<string>;
+  saveProjectToCloud?: (project: McpProjectState) => Promise<{ cloudProjectId: string; url: string }>;
+  loadProjectFromCloud?: (cloudProjectId: string) => Promise<McpProjectState | null>;
 }
 
 export interface JsonRpcRequest {
@@ -1491,6 +1493,38 @@ export const KREATHIEF_MCP_TOOLS = [
     },
   },
   {
+    name: 'extract_design_tokens',
+    description:
+      'Extract a structured design token system (colors, font families, typography scale, CSS custom properties, and Tailwind theme snippet) from the active Kreathief project for direct use in React/Next.js/CSS codebases.',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        artboardId: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'save_to_cloud',
+    description:
+      'Persist the current MCP project to Kreathief Cloud (requires Authorization: Bearer <supabase-jwt> on /api/mcp, or saves a timestamped snapshot in local stdio mode).',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'load_from_cloud',
+    description:
+      'Load a saved Kreathief Cloud project by cloudProjectId into the active MCP session (requires Authorization: Bearer <supabase-jwt> on /api/mcp).',
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    inputSchema: {
+      type: 'object',
+      required: ['cloudProjectId'],
+      properties: {
+        cloudProjectId: { type: 'string', description: 'Kreathief Cloud project ID.' },
+      },
+    },
+  },
+  {
     name: 'export',
     description:
       'Export the active or target Kreathief artboard to standalone SVG, PNG (local stdio with sharp), or Kreathief project JSON.',
@@ -2597,6 +2631,109 @@ export async function handleKreathiefMcpRequest(
             handoffInstructions:
               'Save the exported JSON (via export(format="json")) as a .kreathief.json file and open it in Kreathief Studio at https://www.kreathief.com/editor via File -> Import Project.',
             projectJson: project,
+          }),
+        };
+      }
+
+      if (toolName === 'extract_design_tokens') {
+        const project = await adapter.getProject(args.projectId);
+        const board = getTargetArtboard(project, args.artboardId);
+        const bgHex = extractPrimaryBgHex(board.backgroundColor);
+        const colorSet = new Set<string>([bgHex.toUpperCase()]);
+        const fontSet = new Set<string>();
+        const fontSizes = new Set<number>();
+
+        for (const l of board.layers || []) {
+          if (l.visible === false) {
+            continue;
+          }
+          if ((l as any).color && /^#[0-9a-f]{3,6}$/i.test(String((l as any).color))) {
+            colorSet.add(String((l as any).color).toUpperCase());
+          }
+          if (l.type === 'text') {
+            const tl = l as TextLayer;
+            if (tl.fontFamily) {
+              fontSet.add(tl.fontFamily.split(',')[0].replace(/['"]/g, '').trim());
+            }
+            if (tl.fontSize) {
+              fontSizes.add(Math.round(tl.fontSize));
+            }
+          }
+        }
+
+        const colors = Array.from(colorSet);
+        const fonts = Array.from(fontSet);
+        const typographyScale = Array.from(fontSizes).sort((a, b) => b - a);
+        const cssVariables = [
+          ':root {',
+          `  --kt-bg: ${bgHex};`,
+          ...colors.slice(1).map((c, i) => `  --kt-color-${i + 1}: ${c};`),
+          ...(fonts[0] ? [`  --kt-font-heading: "${fonts[0]}", sans-serif;`] : []),
+          ...(fonts[1] ? [`  --kt-font-body: "${fonts[1]}", sans-serif;`] : []),
+          '}',
+        ].join('\n');
+
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            projectName: project.name,
+            artboardId: board.id,
+            dimensions: { width: board.width, height: board.height },
+            colors,
+            fonts,
+            typographyScalePx: typographyScale,
+            cssVariables,
+          }),
+        };
+      }
+
+      if (toolName === 'save_to_cloud') {
+        const project = await adapter.getProject(args.projectId);
+        if (!adapter.saveProjectToCloud) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: toolError(
+              'Cloud save is not authenticated on this session. Pass "Authorization: Bearer <supabase-jwt>" header to /api/mcp, or use export(format="json") in local stdio mode.'
+            ),
+          };
+        }
+        const saved = await adapter.saveProjectToCloud(project);
+        return { jsonrpc: '2.0', id, result: toolOk({ ...saved, projectName: project.name }) };
+      }
+
+      if (toolName === 'load_from_cloud') {
+        const cloudProjectId = String(args.cloudProjectId || '').trim();
+        if (!cloudProjectId) {
+          return { jsonrpc: '2.0', id, result: toolError('load_from_cloud requires "cloudProjectId".') };
+        }
+        if (!adapter.loadProjectFromCloud) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: toolError(
+              'Cloud load requires authentication. Pass "Authorization: Bearer <supabase-jwt>" header to /api/mcp.'
+            ),
+          };
+        }
+        const loaded = await adapter.loadProjectFromCloud(cloudProjectId);
+        if (!loaded) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: toolError(`Cloud project not found or not accessible: ${cloudProjectId}`),
+          };
+        }
+        await adapter.saveProject(loaded);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            projectId: loaded.id,
+            name: loaded.name,
+            artboardCount: loaded.artboards.length,
+            activeArtboardId: loaded.activeArtboardId,
           }),
         };
       }

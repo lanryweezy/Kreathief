@@ -333,6 +333,18 @@ describe('Kreathief MCP Core (G9)', () => {
     );
     expect(batch.executedCount).toBe(3);
     expect(batch.failedCount).toBe(0);
+
+    // 8. v3.5: extract_design_tokens for IDE / React / Tailwind handoff
+    const tokens = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        { jsonrpc: '2.0', id: 36, method: 'tools/call', params: { name: 'extract_design_tokens', arguments: {} } },
+        adapter
+      )
+    );
+    expect(tokens.colors.length).toBeGreaterThanOrEqual(2);
+    expect(tokens.fonts.length).toBeGreaterThanOrEqual(1);
+    expect(tokens.cssVariables).toContain(':root {');
+    expect(tokens.cssVariables).toContain('--kt-bg:');
   });
 
   it('runs a full end-to-end design flow: create_project -> search_3d_cutouts -> add_layer -> lint -> update_layers -> export', async () => {

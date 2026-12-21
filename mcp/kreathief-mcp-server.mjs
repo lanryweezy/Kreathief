@@ -23,7 +23,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const PROTOCOL_VERSION = '2025-03-26';
 const SERVER_INFO = {
   name: 'kreathief-mcp',
-  version: '3.0.0',
+  version: '3.5.0',
   title: 'Kreathief Design Studio MCP Server (Local Stdio)',
 };
 
@@ -465,6 +465,8 @@ const TOOLS = [
   { name: 'undo', description: 'Undo the last mutating MCP operation.', annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false }, inputSchema: { type: 'object', properties: {} } },
   { name: 'redo', description: 'Redo the last undone MCP operation.', annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false }, inputSchema: { type: 'object', properties: {} } },
   { name: 'batch_operations', description: 'Execute up to 15 MCP tool calls sequentially in one round-trip.', annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false }, inputSchema: { type: 'object', required: ['operations'], properties: { operations: { type: 'array' }, continueOnError: { type: 'boolean' } } } },
+  { name: 'extract_design_tokens', description: 'Extract colors, fonts, typography scale, and CSS custom properties for React/Tailwind codebases.', annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true }, inputSchema: { type: 'object', properties: { artboardId: { type: 'string' } } } },
+  { name: 'save_to_cloud', description: 'Save a timestamped project snapshot backup locally in stdio mode.', annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false }, inputSchema: { type: 'object', properties: {} } },
   { name: 'export', description: 'Export active artboard to SVG, PNG (via sharp), or JSON, optionally to outputPath.', annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true }, inputSchema: { type: 'object', properties: { artboardId: { type: 'string' }, format: { type: 'string', enum: ['svg', 'png', 'json'] }, outputPath: { type: 'string' } } } },
 ];
 
@@ -806,6 +808,33 @@ async function handleRequest(req) {
         target.layers.push(cloned);
         await saveProject(proj);
         return { jsonrpc: '2.0', id, result: toolOk({ duplicatedLayerId: cloned.id, layerCount: target.layers.length }) };
+      }
+
+      if (name === 'extract_design_tokens') {
+        const bgHex = extractBgHex(board.backgroundColor);
+        const colorSet = new Set([bgHex.toUpperCase()]);
+        const fontSet = new Set();
+        const sizes = new Set();
+        for (const l of board.layers || []) {
+          if (l.visible === false) continue;
+          if (l.color && /^#[0-9a-f]{3,6}$/i.test(String(l.color))) colorSet.add(String(l.color).toUpperCase());
+          if (l.type === 'text') {
+            if (l.fontFamily) fontSet.add(String(l.fontFamily).split(',')[0].replace(/['"]/g, '').trim());
+            if (l.fontSize) sizes.add(Math.round(l.fontSize));
+          }
+        }
+        const colors = Array.from(colorSet);
+        const fonts = Array.from(fontSet);
+        const cssVariables = [':root {', `  --kt-bg: ${bgHex};`, ...colors.slice(1).map((c, i) => `  --kt-color-${i + 1}: ${c};`), ...(fonts[0] ? [`  --kt-font-heading: "${fonts[0]}", sans-serif;`] : []), '}'].join('\n');
+        return { jsonrpc: '2.0', id, result: toolOk({ projectName: proj.name, colors, fonts, typographyScalePx: Array.from(sizes).sort((a, b) => b - a), cssVariables }) };
+      }
+
+      if (name === 'save_to_cloud') {
+        const snapDir = path.join(path.dirname(CLI.projectFile), '.kreathief-snapshots');
+        await fs.mkdir(snapDir, { recursive: true });
+        const snapPath = path.join(snapDir, `${proj.id}_${Date.now()}.kreathief.json`);
+        await fs.writeFile(snapPath, JSON.stringify(proj, null, 2), 'utf8');
+        return { jsonrpc: '2.0', id, result: toolOk({ snapshotPath: snapPath, projectId: proj.id }) };
       }
 
       if (name === 'export') {

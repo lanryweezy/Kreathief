@@ -5,6 +5,7 @@
  * directly to Kreathief over HTTPS using standard MCP JSON-RPC 2.0.
  */
 
+import { requireAuth } from '../_auth';
 import { fetchWithTimeout } from '../_fetch';
 import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
 import {
@@ -185,6 +186,13 @@ export default async function handler(req: Request): Promise<Response> {
           protocolVersion: KREATHIEF_MCP_PROTOCOL_VERSION,
           transport: 'streamable-http',
           endpoint: '/api/mcp',
+          capabilities: {
+            toolCount: KREATHIEF_MCP_TOOLS.length,
+            promptCount: KREATHIEF_MCP_PROMPTS.length,
+            resourceCount: 4,
+            cloudAuthSupported: true,
+          },
+          activeSessions: sessionProjects.size,
           tools: KREATHIEF_MCP_TOOLS.map((t) => ({
             name: t.name,
             description: t.description,
@@ -255,6 +263,11 @@ export default async function handler(req: Request): Promise<Response> {
     );
   }
 
+  // Optional authenticated Supabase Cloud persistence when Authorization Bearer JWT is provided
+  const authHeader = req.headers.get('authorization');
+  const authUser = authHeader ? await requireAuth(req).catch(() => null) : null;
+  const supa = getSupabaseReadCredentials();
+
   const adapter: McpRuntimeAdapter = {
     getProject: async () => getOrCreateSessionProject(sessionId),
     saveProject: async (proj) => {
@@ -262,6 +275,63 @@ export default async function handler(req: Request): Promise<Response> {
     },
     searchCutouts: searchSupabaseCutouts,
     listPacks: listSupabasePacks,
+    ...(authUser && supa
+      ? {
+          saveProjectToCloud: async (proj) => {
+            const cloudId = proj.id || `proj_${Date.now().toString(36)}`;
+            const res = await fetchWithTimeout(
+              `${supa.url}/rest/v1/projects`,
+              {
+                method: 'POST',
+                headers: {
+                  apikey: supa.key,
+                  Authorization: authHeader!,
+                  'Content-Type': 'application/json',
+                  Prefer: 'resolution=merge-duplicates,return=minimal',
+                },
+                body: JSON.stringify({
+                  id: cloudId,
+                  user_id: authUser.id,
+                  name: proj.name,
+                  data: proj,
+                  updated_at: new Date().toISOString(),
+                }),
+              },
+              8_000
+            );
+            if (!res.ok) {
+              throw new Error(`Cloud save failed (${res.status})`);
+            }
+            return {
+              cloudProjectId: cloudId,
+              url: `https://www.kreathief.com/editor?project=${encodeURIComponent(cloudId)}`,
+            };
+          },
+          loadProjectFromCloud: async (cloudProjectId) => {
+            const res = await fetchWithTimeout(
+              `${supa.url}/rest/v1/projects?id=eq.${encodeURIComponent(cloudProjectId)}&user_id=eq.${encodeURIComponent(authUser.id)}&select=id,name,data&limit=1`,
+              {
+                method: 'GET',
+                headers: {
+                  apikey: supa.key,
+                  Authorization: authHeader!,
+                  Accept: 'application/json',
+                },
+              },
+              8_000
+            );
+            if (!res.ok) {
+              return null;
+            }
+            const rows = (await res.json()) as any[];
+            const row = Array.isArray(rows) ? rows[0] : null;
+            if (!row?.data || !Array.isArray(row.data.artboards)) {
+              return null;
+            }
+            return { ...row.data, id: row.id, name: row.name || row.data.name };
+          },
+        }
+      : {}),
   };
 
   if (Array.isArray(body)) {
