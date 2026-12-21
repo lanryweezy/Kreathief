@@ -96,6 +96,139 @@ describe('Kreathief MCP Core (G9)', () => {
     );
     const packsPayload = JSON.parse((resRead?.result as any).contents[0].text);
     expect(packsPayload.packs).toHaveLength(2);
+
+    const promptsList = await handleKreathiefMcpRequest({ jsonrpc: '2.0', id: 4, method: 'prompts/list' }, adapter);
+    expect(((promptsList?.result as any)?.prompts || []).length).toBe(4);
+
+    const promptGet = await handleKreathiefMcpRequest(
+      {
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'prompts/get',
+        params: { name: 'design_nigerian_church_flyer', arguments: { theme: 'NIGHT OF DOMINION', date: 'Sun 8AM' } },
+      },
+      adapter
+    );
+    expect((promptGet?.result as any)?.messages[0].content.text).toContain('NIGHT OF DOMINION');
+  });
+
+  it('supports v2.0 power tools: list_templates, set_studio_rules, auto_fix_layout, manage_artboards, apply_brand_skin, and generate_campaign_pack', async () => {
+    const { adapter } = createMemoryAdapter();
+
+    // 1. List and instantiate starter template
+    const templates = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        {
+          jsonrpc: '2.0',
+          id: 20,
+          method: 'tools/call',
+          params: { name: 'list_templates', arguments: { vertical: 'church' } },
+        },
+        adapter
+      )
+    );
+    expect(templates.count).toBeGreaterThanOrEqual(2);
+
+    const created = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        {
+          jsonrpc: '2.0',
+          id: 21,
+          method: 'tools/call',
+          params: { name: 'create_project', arguments: { templateId: 'nigerian-church-sunday' } },
+        },
+        adapter
+      )
+    );
+    expect(created.layerCount).toBe(5);
+
+    // 2. Configure Studio Rules & verify critique
+    await handleKreathiefMcpRequest(
+      {
+        jsonrpc: '2.0',
+        id: 22,
+        method: 'tools/call',
+        params: {
+          name: 'set_studio_rules',
+          arguments: { brandVoice: 'nigerian-church', forbiddenWords: ['alcohol'], preferredFonts: ['Montserrat'] },
+        },
+      },
+      adapter
+    );
+
+    // 3. Introduce bad contrast + overlap, then run auto_fix_layout -> score recovers
+    await handleKreathiefMcpRequest(
+      {
+        jsonrpc: '2.0',
+        id: 23,
+        method: 'tools/call',
+        params: {
+          name: 'update_layers',
+          arguments: {
+            patches: [{ id: 'tpl_headline', updates: { color: '#0E1228', y: 95 } }],
+          },
+        },
+      },
+      adapter
+    );
+    const beforeFix = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        { jsonrpc: '2.0', id: 24, method: 'tools/call', params: { name: 'critique_design', arguments: {} } },
+        adapter
+      )
+    );
+    expect(beforeFix.hardViolations).toBeGreaterThanOrEqual(2);
+
+    const fixed = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        { jsonrpc: '2.0', id: 25, method: 'tools/call', params: { name: 'auto_fix_layout', arguments: {} } },
+        adapter
+      )
+    );
+    expect(fixed.fixedCount).toBeGreaterThan(0);
+    expect(fixed.postFixCritique.hardViolations).toBe(0);
+    expect(fixed.postFixCritique.verdict).toBe('approve');
+
+    // 4. Generate a 3-format Weekly Church Pack (2 events x 3 presets = 6 artboards)
+    const pack = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        {
+          jsonrpc: '2.0',
+          id: 26,
+          method: 'tools/call',
+          params: {
+            name: 'generate_campaign_pack',
+            arguments: {
+              presets: ['church-flyer', 'instagram-post', 'whatsapp-status'],
+              events: [
+                { title: 'SUNDAY GLORY', date: 'Sun 8AM', venue: 'Lekki Hall' },
+                { title: 'NIGHT OF FIRE', date: 'Fri 10PM', venue: 'Lekki Hall' },
+              ],
+            },
+          },
+        },
+        adapter
+      )
+    );
+    expect(pack.generatedCount).toBe(6);
+    expect(pack.averageScore).toBeGreaterThanOrEqual(80);
+
+    // 5. Apply brand skin across all artboards
+    const skinned = parseToolPayload(
+      await handleKreathiefMcpRequest(
+        {
+          jsonrpc: '2.0',
+          id: 27,
+          method: 'tools/call',
+          params: {
+            name: 'apply_brand_skin',
+            arguments: { applyToAllArtboards: true, backgroundColor: '#0A1026', headlineColor: '#F5C542' },
+          },
+        },
+        adapter
+      )
+    );
+    expect(skinned.skinnedCount).toBe(7);
   });
 
   it('runs a full end-to-end design flow: create_project -> search_3d_cutouts -> add_layer -> lint -> update_layers -> export', async () => {

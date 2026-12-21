@@ -8,6 +8,7 @@
 import { fetchWithTimeout } from '../_fetch';
 import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
 import {
+  KREATHIEF_MCP_PROMPTS,
   KREATHIEF_MCP_PROTOCOL_VERSION,
   KREATHIEF_MCP_SERVER_INFO,
   KREATHIEF_MCP_TOOLS,
@@ -184,7 +185,12 @@ export default async function handler(req: Request): Promise<Response> {
           protocolVersion: KREATHIEF_MCP_PROTOCOL_VERSION,
           transport: 'streamable-http',
           endpoint: '/api/mcp',
-          tools: KREATHIEF_MCP_TOOLS.map((t) => ({ name: t.name, description: t.description })),
+          tools: KREATHIEF_MCP_TOOLS.map((t) => ({
+            name: t.name,
+            description: t.description,
+            annotations: t.annotations,
+          })),
+          prompts: KREATHIEF_MCP_PROMPTS.map((p) => ({ name: p.name, description: p.description })),
         },
         null,
         2

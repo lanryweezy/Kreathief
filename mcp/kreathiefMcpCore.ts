@@ -1,20 +1,21 @@
 /**
- * Kreathief MCP Core Engine (Roadmap Item 9 / G9)
+ * Kreathief MCP Core Engine v2.0 (Roadmap Item 9 / G9)
  *
  * Protocol-compliant Model Context Protocol (JSON-RPC 2.0, spec 2025-03-26) server
- * core shared by:
+ * core with zero frontend/DOM dependencies, shared by:
  *   1. Remote Streamable HTTP endpoint (`api/_routes/mcp.ts` -> `/api/mcp`) for ChatGPT,
  *      Claude Desktop/Web, Cursor remote MCP, and Antigravity.
  *   2. Local stdio CLI server (`mcp/kreathief-mcp-server.mjs`) for Claude Code, Cursor,
  *      Windsurf, and local offline design workflows.
  *
- * Exposes:
- *   - create_project
- *   - inspect_canvas
- *   - add_layer
- *   - update_layers
- *   - search_3d_cutouts
- *   - export
+ * Capabilities:
+ *   - 13 Tools with MCP 2025-03-26 readOnly/destructive/idempotent annotations:
+ *       create_project, list_templates, inspect_canvas, add_layer, update_layers,
+ *       manage_artboards, search_3d_cutouts, apply_brand_skin, generate_campaign_pack,
+ *       set_studio_rules, critique_design, auto_fix_layout, export
+ *   - 4 Reusable MCP Prompts (`prompts/list`, `prompts/get`)
+ *   - 4 MCP Resources (`kreathief://canvas/current`, `kreathief://rules/current`,
+ *       `kreathief://templates`, `kreathief://catalog/packs`)
  */
 
 export interface McpLayerBase {
@@ -76,147 +77,34 @@ export interface Artboard {
   layers: Layer[];
 }
 
+export interface McpStudioRules {
+  enabled: boolean;
+  brandVoice: string;
+  allowPidgin: boolean;
+  forbiddenWords: string[];
+  forbiddenColors: string[];
+  preferredFonts: string[];
+  customMarkdown: string;
+}
+
 export interface McpDesignLintViolation {
-  code: 'text_overlap' | 'off_canvas' | 'safe_zone' | 'low_contrast';
+  code:
+    | 'text_overlap'
+    | 'off_canvas'
+    | 'safe_zone'
+    | 'low_contrast'
+    | 'forbidden_word'
+    | 'forbidden_color'
+    | 'non_preferred_font';
   severity: 'hard' | 'soft';
   layerIds: string[];
   message: string;
 }
 
-function parseHexRgb(hex: string): { r: number; g: number; b: number } | null {
-  const clean = String(hex || '')
-    .trim()
-    .replace(/^#/, '');
-  if (!/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(clean)) {
-    return null;
-  }
-  const full =
-    clean.length === 3
-      ? clean
-          .split('')
-          .map((c) => c + c)
-          .join('')
-      : clean;
-  return {
-    r: parseInt(full.slice(0, 2), 16),
-    g: parseInt(full.slice(2, 4), 16),
-    b: parseInt(full.slice(4, 6), 16),
-  };
-}
-
-function relativeLuminance(rgb: { r: number; g: number; b: number }): number {
-  const [r, g, b] = [rgb.r, rgb.g, rgb.b].map((v) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-function wcagContrast(hexA: string, hexB: string): number {
-  const a = parseHexRgb(hexA);
-  const b = parseHexRgb(hexB);
-  if (!a || !b) {
-    return 21;
-  }
-  const l1 = Math.max(relativeLuminance(a), relativeLuminance(b));
-  const l2 = Math.min(relativeLuminance(a), relativeLuminance(b));
-  return (l1 + 0.05) / (l2 + 0.05);
-}
-
-function collectAgentDesignViolations(
-  artboard: Artboard | null | undefined,
-  options: { focusLayerIds?: Iterable<string> } = {}
-): McpDesignLintViolation[] {
-  if (!artboard || !Array.isArray(artboard.layers) || artboard.layers.length === 0) {
-    return [];
-  }
-  const focus = options.focusLayerIds ? new Set(options.focusLayerIds) : null;
-  const isFocused = (id: string) => !focus || focus.has(id);
-  const artW = artboard.width || 1080;
-  const artH = artboard.height || 1080;
-  const bg = artboard.backgroundColor || '#0B0D14';
-  const marginX = Math.round(artW * 0.04);
-  const marginY = Math.round(artH * 0.04);
-  const violations: McpDesignLintViolation[] = [];
-  const textLayers = artboard.layers.filter(
-    (l): l is TextLayer =>
-      l.type === 'text' && l.visible !== false && Boolean(String((l as TextLayer).text || '').trim())
-  );
-
-  for (let i = 0; i < textLayers.length; i++) {
-    for (let j = i + 1; j < textLayers.length; j++) {
-      const a = textLayers[i];
-      const b = textLayers[j];
-      if (!isFocused(a.id) && !isFocused(b.id)) {
-        continue;
-      }
-      const ix = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x));
-      const iy = Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
-      const smaller = Math.min(Math.max(1, a.width * a.height), Math.max(1, b.width * b.height));
-      if ((ix * iy) / smaller >= 0.12) {
-        violations.push({
-          code: 'text_overlap',
-          severity: 'hard',
-          layerIds: [a.id, b.id],
-          message: `Text "${a.name}" (${a.id}) overlaps "${b.name}" (${b.id}).`,
-        });
-      }
-    }
-  }
-
-  for (const tl of textLayers) {
-    if (!isFocused(tl.id)) {
-      continue;
-    }
-    if (tl.x < -2 || tl.y < -2 || tl.x + tl.width > artW + 2 || tl.y + tl.height > artH + 2) {
-      violations.push({
-        code: 'off_canvas',
-        severity: 'hard',
-        layerIds: [tl.id],
-        message: `Text "${tl.name}" (${tl.id}) is clipped outside ${artW}x${artH}.`,
-      });
-    } else if (
-      tl.x < marginX ||
-      tl.y < marginY ||
-      tl.x + tl.width > artW - marginX ||
-      tl.y + tl.height > artH - marginY
-    ) {
-      violations.push({
-        code: 'safe_zone',
-        severity: 'soft',
-        layerIds: [tl.id],
-        message: `Text "${tl.name}" (${tl.id}) sits near the canvas edge.`,
-      });
-    }
-    const threshold = (tl.fontSize || 24) >= 36 ? 3.0 : 4.5;
-    const ratio = wcagContrast(tl.color || '#FFFFFF', bg);
-    if (ratio < threshold) {
-      violations.push({
-        code: 'low_contrast',
-        severity: 'hard',
-        layerIds: [tl.id],
-        message: `Text "${tl.name}" (${tl.id}) contrast ${ratio.toFixed(2)}:1 against ${bg} (needs ${threshold}:1).`,
-      });
-    }
-  }
-  return violations;
-}
-
-function countHardViolations(violations: McpDesignLintViolation[]): number {
-  return violations.filter((v) => v.severity === 'hard').length;
-}
-
-function formatDesignLintFeedback(violations: McpDesignLintViolation[]): string {
-  if (violations.length === 0) {
-    return 'DESIGN LINT: passed (no overlaps, clipping, or contrast failures).';
-  }
-  return `DESIGN LINT FAILED (${violations.length} issue(s)):\n${violations.map((v, i) => `${i + 1}. [${v.severity.toUpperCase()} ${v.code}] ${v.message}`).join('\n')}`;
-}
-
 export const KREATHIEF_MCP_PROTOCOL_VERSION = '2025-03-26';
 export const KREATHIEF_MCP_SERVER_INFO = {
   name: 'kreathief-mcp',
-  version: '1.0.0',
+  version: '2.0.0',
   title: 'Kreathief Design Studio MCP Server',
 };
 
@@ -238,6 +126,7 @@ export interface McpProjectState {
   name: string;
   activeArtboardId: string;
   artboards: Artboard[];
+  studioRules?: McpStudioRules;
   updatedAt: number;
 }
 
@@ -280,15 +169,713 @@ export interface JsonRpcResponse {
   };
 }
 
-const FORMAT_PRESETS: Record<string, { width: number; height: number; name: string }> = {
-  'instagram-post': { width: 1080, height: 1080, name: 'Instagram Square' },
-  'whatsapp-status': { width: 1080, height: 1920, name: 'WhatsApp Status / Reel' },
+export const FORMAT_PRESETS: Record<string, { width: number; height: number; name: string }> = {
+  'instagram-post': { width: 1080, height: 1080, name: 'Instagram Square 1:1' },
+  'whatsapp-status': { width: 1080, height: 1920, name: 'WhatsApp Status / Reel 9:16' },
   reel: { width: 1080, height: 1920, name: 'Vertical Reel 9:16' },
-  'youtube-thumbnail': { width: 1280, height: 720, name: 'YouTube Thumbnail' },
+  'youtube-thumbnail': { width: 1280, height: 720, name: 'YouTube Thumbnail 16:9' },
   'a4-flyer': { width: 1240, height: 1754, name: 'A4 Print Flyer' },
   'church-flyer': { width: 1080, height: 1350, name: 'Portrait Flyer 4:5' },
   'twitter-banner': { width: 1500, height: 500, name: 'X / Twitter Banner' },
 };
+
+export interface McpStarterTemplate {
+  id: string;
+  name: string;
+  vertical: string;
+  preset: keyof typeof FORMAT_PRESETS;
+  description: string;
+  backgroundColor: string;
+  layers: Layer[];
+}
+
+function makeText(
+  id: string,
+  name: string,
+  text: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fontSize: number,
+  color: string,
+  fontFamily = 'Montserrat',
+  fontWeight = '800',
+  textAlign: 'left' | 'center' | 'right' = 'left'
+): TextLayer {
+  return {
+    id,
+    type: 'text',
+    name,
+    x,
+    y,
+    width: w,
+    height: h,
+    text,
+    fontSize,
+    fontFamily,
+    fontWeight,
+    fontStyle: 'normal',
+    textDecoration: 'none',
+    textAlign,
+    letterSpacing: 0,
+    lineHeight: 1.15,
+    textTransform: 'none',
+    color,
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    visible: true,
+  };
+}
+
+export const MCP_STARTER_TEMPLATES: McpStarterTemplate[] = [
+  {
+    id: 'nigerian-church-sunday',
+    name: 'Nigerian Church Sunday Service',
+    vertical: 'church',
+    preset: 'church-flyer',
+    description: 'Royal navy & 24K gold 4:5 church flyer with clear Minister, Date/Time, and Venue hierarchy.',
+    backgroundColor: '#0B1024',
+    layers: [
+      makeText(
+        'tpl_kicker',
+        'Church Name',
+        'DOMINION SANCTUARY LAGOS',
+        90,
+        90,
+        900,
+        44,
+        24,
+        '#F5C542',
+        'Montserrat',
+        '700',
+        'center'
+      ),
+      makeText(
+        'tpl_headline',
+        'Headline',
+        'SUNDAY GLORY SERVICE',
+        90,
+        170,
+        900,
+        170,
+        74,
+        '#FFFFFF',
+        'Montserrat',
+        '900',
+        'center'
+      ),
+      makeText(
+        'tpl_subhead',
+        'Theme',
+        'An Encounter of Grace, Power & Fresh Oil',
+        110,
+        380,
+        860,
+        64,
+        30,
+        '#E2E8F0',
+        'Inter',
+        '600',
+        'center'
+      ),
+      makeText(
+        'tpl_minister',
+        'Minister',
+        'Ministering: Pastor David Adeyemi',
+        110,
+        980,
+        860,
+        56,
+        30,
+        '#F5C542',
+        'Montserrat',
+        '700',
+        'center'
+      ),
+      makeText(
+        'tpl_footer',
+        'Date & Venue',
+        'Sunday 8:00 AM • Lekki Phase 1 Auditorium, Lagos',
+        90,
+        1140,
+        900,
+        54,
+        24,
+        '#CBD5E1',
+        'Inter',
+        '600',
+        'center'
+      ),
+    ],
+  },
+  {
+    id: 'night-of-fire-vigil',
+    name: 'Night of Fire Vigil',
+    vertical: 'church',
+    preset: 'church-flyer',
+    description: 'High-impact midnight violet & gold vigil poster for Friday 10PM services.',
+    backgroundColor: '#140929',
+    layers: [
+      makeText(
+        'tpl_kicker',
+        'Event Badge',
+        'MONTHLY PROPHETIC VIGIL',
+        90,
+        95,
+        900,
+        42,
+        24,
+        '#FBBF24',
+        'Montserrat',
+        '700',
+        'center'
+      ),
+      makeText(
+        'tpl_headline',
+        'Headline',
+        'NIGHT OF FIRE',
+        90,
+        180,
+        900,
+        130,
+        86,
+        '#FFFFFF',
+        'Bebas Neue',
+        '800',
+        'center'
+      ),
+      makeText(
+        'tpl_subhead',
+        'Scripture',
+        'Luke 3:16 • Come Expectant for Fresh Fire',
+        110,
+        340,
+        860,
+        58,
+        28,
+        '#E2E8F0',
+        'Inter',
+        '600',
+        'center'
+      ),
+      makeText(
+        'tpl_footer',
+        'Schedule & Venue',
+        'Friday 10:00 PM Till Dawn • Main Auditorium, Ikeja',
+        90,
+        1130,
+        900,
+        54,
+        24,
+        '#FDE68A',
+        'Inter',
+        '700',
+        'center'
+      ),
+    ],
+  },
+  {
+    id: 'lagos-club-detty-december',
+    name: 'Lagos Club & Detty December',
+    vertical: 'club',
+    preset: 'church-flyer',
+    description: 'Electric dark nightlife poster with DJ lineup and VIP table reservation footer.',
+    backgroundColor: '#0A0618',
+    layers: [
+      makeText(
+        'tpl_kicker',
+        'City Tag',
+        'VICTORIA ISLAND • LAGOS',
+        90,
+        95,
+        900,
+        42,
+        22,
+        '#F472B6',
+        'Space Grotesk',
+        '700',
+        'center'
+      ),
+      makeText(
+        'tpl_headline',
+        'Headline',
+        'DETTY DECEMBER SHUTDOWN',
+        90,
+        175,
+        900,
+        175,
+        76,
+        '#FFFFFF',
+        'Syne',
+        '800',
+        'center'
+      ),
+      makeText(
+        'tpl_subhead',
+        'Lineup',
+        'Live DJ Lineup • Afrobeats, Amapiano & Bottle Service',
+        110,
+        390,
+        860,
+        64,
+        28,
+        '#E2E8F0',
+        'Inter',
+        '600',
+        'center'
+      ),
+      makeText(
+        'tpl_footer',
+        'VIP CTA',
+        'Friday 10PM • VIP Tables & RSVP: DM @LagosNights',
+        90,
+        1140,
+        900,
+        54,
+        24,
+        '#38BDF8',
+        'Space Grotesk',
+        '700',
+        'center'
+      ),
+    ],
+  },
+  {
+    id: 'jollof-food-promo',
+    name: 'Smoky Jollof & Grill Promo',
+    vertical: 'food',
+    preset: 'instagram-post',
+    description: 'Warm espresso & amber restaurant square flyer for Nigerian meals and QSR combos.',
+    backgroundColor: '#1F0F09',
+    layers: [
+      makeText('tpl_kicker', 'Tag', 'HOT OFF THE FLAME', 80, 85, 920, 42, 24, '#F59E0B', 'Montserrat', '700', 'left'),
+      makeText(
+        'tpl_headline',
+        'Headline',
+        'SMOKY PARTY JOLLOF COMBO',
+        80,
+        155,
+        920,
+        170,
+        70,
+        '#FEF3C7',
+        'Montserrat',
+        '900',
+        'left'
+      ),
+      makeText(
+        'tpl_subhead',
+        'Details',
+        'Grilled Chicken, Sweet Plantain & Chilled Zobo',
+        80,
+        360,
+        920,
+        60,
+        30,
+        '#FFFFFF',
+        'Inter',
+        '600',
+        'left'
+      ),
+      makeText(
+        'tpl_footer',
+        'Order CTA',
+        'Order Now • Fast Delivery Across Lagos',
+        80,
+        900,
+        920,
+        54,
+        26,
+        '#FBBF24',
+        'Montserrat',
+        '800',
+        'left'
+      ),
+    ],
+  },
+  {
+    id: 'fintech-launch',
+    name: 'Clean Fintech / SaaS Card',
+    vertical: 'fintech',
+    preset: 'instagram-post',
+    description: 'High-trust light Swiss editorial card for fintech, SaaS, and corporate announcements.',
+    backgroundColor: '#F8FAFC',
+    layers: [
+      makeText(
+        'tpl_kicker',
+        'Category',
+        'INSTANT TRANSFERS',
+        84,
+        96,
+        912,
+        40,
+        22,
+        '#4F46E5',
+        'Space Grotesk',
+        '700',
+        'left'
+      ),
+      makeText(
+        'tpl_headline',
+        'Headline',
+        'SEND NAIRA IN SECONDS',
+        84,
+        165,
+        912,
+        160,
+        68,
+        '#0F172A',
+        'Space Grotesk',
+        '800',
+        'left'
+      ),
+      makeText(
+        'tpl_subhead',
+        'Value Prop',
+        'Zero hidden fees. Bank-grade security built for modern teams.',
+        84,
+        360,
+        860,
+        74,
+        28,
+        '#334155',
+        'Inter',
+        '500',
+        'left'
+      ),
+      makeText(
+        'tpl_footer',
+        'CTA',
+        'Download the App Today',
+        84,
+        900,
+        912,
+        52,
+        26,
+        '#0F172A',
+        'Space Grotesk',
+        '700',
+        'left'
+      ),
+    ],
+  },
+];
+
+// --- Pure Geometry, Safe-Zone, WCAG & Studio Rules Lint ---
+
+function computeSafeZone(
+  w: number,
+  h: number
+): { left: number; top: number; right: number; bottom: number; profile: string } {
+  const aspect = h / Math.max(1, w);
+  if (aspect >= 1.65) {
+    return {
+      left: Math.round(w * 0.07),
+      top: Math.round(h * 0.12),
+      right: Math.round(w * 0.84),
+      bottom: Math.round(h * 0.78),
+      profile: 'vertical-reel-9-16',
+    };
+  }
+  return {
+    left: Math.round(w * 0.05),
+    top: Math.round(h * 0.05),
+    right: Math.round(w * 0.95),
+    bottom: Math.round(h * 0.95),
+    profile: 'standard',
+  };
+}
+
+function parseHexRgb(hex: string): { r: number; g: number; b: number } | null {
+  const clean = String(hex || '')
+    .trim()
+    .replace(/^#/, '');
+  if (!/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(clean)) {
+    return null;
+  }
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  return {
+    r: parseInt(full.slice(0, 2), 16),
+    g: parseInt(full.slice(2, 4), 16),
+    b: parseInt(full.slice(4, 6), 16),
+  };
+}
+
+function relativeLuminance(rgb: { r: number; g: number; b: number }): number {
+  const [r, g, b] = [rgb.r, rgb.g, rgb.b].map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function wcagContrast(hexA: string, hexB: string): number {
+  const a = parseHexRgb(hexA);
+  const b = parseHexRgb(hexB);
+  if (!a || !b) {
+    return 21;
+  }
+  const l1 = Math.max(relativeLuminance(a), relativeLuminance(b));
+  const l2 = Math.min(relativeLuminance(a), relativeLuminance(b));
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+
+function extractPrimaryBgHex(bg?: string): string {
+  const raw = String(bg || '#0B0D14');
+  const match = raw.match(/#[0-9a-f]{3,6}/i);
+  return match ? match[0] : '#0B0D14';
+}
+
+export function collectMcpDesignViolations(
+  artboard: Artboard | null | undefined,
+  options: { focusLayerIds?: Iterable<string>; studioRules?: McpStudioRules | null } = {}
+): McpDesignLintViolation[] {
+  if (!artboard || !Array.isArray(artboard.layers) || artboard.layers.length === 0) {
+    return [];
+  }
+  const focus = options.focusLayerIds ? new Set(options.focusLayerIds) : null;
+  const isFocused = (id: string) => !focus || focus.has(id);
+  const artW = artboard.width || 1080;
+  const artH = artboard.height || 1080;
+  const safe = computeSafeZone(artW, artH);
+  const bgHex = extractPrimaryBgHex(artboard.backgroundColor);
+  const rules = options.studioRules?.enabled ? options.studioRules : null;
+  const forbiddenHexSet = new Set((rules?.forbiddenColors || []).map((c) => c.toUpperCase()));
+  const preferredFontSet = new Set((rules?.preferredFonts || []).map((f) => f.toLowerCase()));
+
+  const violations: McpDesignLintViolation[] = [];
+  const visibleLayers = artboard.layers.filter((l) => l && l.visible !== false);
+  const textLayers = visibleLayers.filter(
+    (l): l is TextLayer => l.type === 'text' && Boolean(String((l as TextLayer).text || '').trim())
+  );
+
+  if (forbiddenHexSet.has(bgHex.toUpperCase())) {
+    violations.push({
+      code: 'forbidden_color',
+      severity: 'hard',
+      layerIds: [],
+      message: `Artboard background ${bgHex} is forbidden by Studio Rules.`,
+    });
+  }
+
+  for (let i = 0; i < textLayers.length; i++) {
+    for (let j = i + 1; j < textLayers.length; j++) {
+      const a = textLayers[i];
+      const b = textLayers[j];
+      if (!isFocused(a.id) && !isFocused(b.id)) {
+        continue;
+      }
+      const ix = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x));
+      const iy = Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+      const smaller = Math.min(Math.max(1, a.width * a.height), Math.max(1, b.width * b.height));
+      if ((ix * iy) / smaller >= 0.12) {
+        violations.push({
+          code: 'text_overlap',
+          severity: 'hard',
+          layerIds: [a.id, b.id],
+          message: `Text "${a.name}" (${a.id}) overlaps "${b.name}" (${b.id}).`,
+        });
+      }
+    }
+  }
+
+  for (const tl of textLayers) {
+    if (!isFocused(tl.id)) {
+      continue;
+    }
+    if (tl.x < -2 || tl.y < -2 || tl.x + tl.width > artW + 2 || tl.y + tl.height > artH + 2) {
+      violations.push({
+        code: 'off_canvas',
+        severity: 'hard',
+        layerIds: [tl.id],
+        message: `Text "${tl.name}" (${tl.id}) is clipped outside ${artW}x${artH}.`,
+      });
+    } else if (tl.x < safe.left || tl.y < safe.top || tl.x + tl.width > safe.right || tl.y + tl.height > safe.bottom) {
+      violations.push({
+        code: 'safe_zone',
+        severity: safe.profile === 'vertical-reel-9-16' ? 'hard' : 'soft',
+        layerIds: [tl.id],
+        message: `Text "${tl.name}" (${tl.id}) sits outside ${safe.profile} safe zone.`,
+      });
+    }
+
+    const threshold = (tl.fontSize || 24) >= 36 ? 3.0 : 4.5;
+    const ratio = wcagContrast(tl.color || '#FFFFFF', bgHex);
+    if (ratio < threshold) {
+      violations.push({
+        code: 'low_contrast',
+        severity: 'hard',
+        layerIds: [tl.id],
+        message: `Text "${tl.name}" (${tl.id}) contrast ${ratio.toFixed(2)}:1 against ${bgHex} (needs ${threshold}:1).`,
+      });
+    }
+
+    if (rules) {
+      if (tl.color && forbiddenHexSet.has(tl.color.toUpperCase())) {
+        violations.push({
+          code: 'forbidden_color',
+          severity: 'hard',
+          layerIds: [tl.id],
+          message: `Text "${tl.name}" (${tl.id}) uses forbidden color ${tl.color}.`,
+        });
+      }
+      const lowerText = String(tl.text || '').toLowerCase();
+      for (const word of rules.forbiddenWords) {
+        if (word && lowerText.includes(word.toLowerCase())) {
+          violations.push({
+            code: 'forbidden_word',
+            severity: 'hard',
+            layerIds: [tl.id],
+            message: `Text "${tl.name}" (${tl.id}) contains forbidden word "${word}".`,
+          });
+        }
+      }
+      if (preferredFontSet.size > 0 && tl.fontFamily) {
+        const primary = tl.fontFamily.split(',')[0].replace(/['"]/g, '').trim().toLowerCase();
+        if (primary && !preferredFontSet.has(primary)) {
+          violations.push({
+            code: 'non_preferred_font',
+            severity: 'soft',
+            layerIds: [tl.id],
+            message: `Text "${tl.name}" (${tl.id}) uses "${tl.fontFamily}" instead of preferred fonts (${rules.preferredFonts.join(', ')}).`,
+          });
+        }
+      }
+    }
+  }
+
+  return violations;
+}
+
+function countHardViolations(violations: McpDesignLintViolation[]): number {
+  return violations.filter((v) => v.severity === 'hard').length;
+}
+
+function formatDesignLintFeedback(violations: McpDesignLintViolation[]): string {
+  if (violations.length === 0) {
+    return 'DESIGN LINT: passed (no overlaps, clipping, contrast, or Studio Rules violations).';
+  }
+  return `DESIGN LINT FAILED (${violations.length} issue(s)):\n${violations.map((v, i) => `${i + 1}. [${v.severity.toUpperCase()} ${v.code}] ${v.message}`).join('\n')}`;
+}
+
+export function scoreMcpArtboard(artboard: Artboard, studioRules?: McpStudioRules | null) {
+  const violations = collectMcpDesignViolations(artboard, { studioRules });
+  const visibleLayers = (artboard.layers || []).filter((l) => l && l.visible !== false);
+  const textLayers = visibleLayers.filter((l): l is TextLayer => l.type === 'text');
+
+  let hierarchy = 90 - violations.filter((v) => v.code === 'text_overlap').length * 28;
+  const sizes = textLayers.map((t) => t.fontSize || 24).sort((a, b) => b - a);
+  if (sizes.length >= 2 && sizes[0] / Math.max(1, sizes[sizes.length - 1]) < 1.35) {
+    hierarchy -= 20;
+  }
+  if (sizes.length === 0) {
+    hierarchy -= 25;
+  }
+  hierarchy = Math.max(0, Math.min(100, hierarchy));
+
+  const contrast = Math.max(0, Math.min(100, 96 - violations.filter((v) => v.code === 'low_contrast').length * 32));
+  const whitespace = Math.max(
+    0,
+    Math.min(
+      100,
+      92 -
+        violations.filter((v) => v.code === 'off_canvas').length * 30 -
+        violations.filter((v) => v.code === 'safe_zone').length * 12
+    )
+  );
+  const brand = Math.max(
+    0,
+    Math.min(
+      100,
+      95 -
+        violations.filter((v) => v.code === 'forbidden_word' || v.code === 'forbidden_color').length * 35 -
+        violations.filter((v) => v.code === 'non_preferred_font').length * 10
+    )
+  );
+
+  const overallScore = Math.round(hierarchy * 0.28 + contrast * 0.32 + whitespace * 0.22 + brand * 0.18);
+  const hardCount = countHardViolations(violations);
+
+  return {
+    overallScore,
+    scores: { hierarchy, contrast, whitespace, brand },
+    verdict: hardCount === 0 && overallScore >= 75 ? ('approve' as const) : ('revise' as const),
+    hardViolations: hardCount,
+    violations,
+  };
+}
+
+function autoFixBoardLayout(
+  artboard: Artboard,
+  studioRules?: McpStudioRules | null
+): { fixedCount: number; actions: string[] } {
+  const actions: string[] = [];
+  const artW = artboard.width || 1080;
+  const artH = artboard.height || 1080;
+  const safe = computeSafeZone(artW, artH);
+  const safeW = Math.max(180, safe.right - safe.left);
+  const bgHex = extractPrimaryBgHex(artboard.backgroundColor);
+  const bgRgb = parseHexRgb(bgHex);
+  const isDarkBg = !bgRgb || relativeLuminance(bgRgb) < 0.45;
+  const safeInk = isDarkBg ? '#FFFFFF' : '#0F172A';
+  const preferredFont = studioRules?.enabled && studioRules.preferredFonts[0] ? studioRules.preferredFonts[0] : null;
+
+  const textLayers = artboard.layers
+    .filter((l): l is TextLayer => l.type === 'text' && l.visible !== false)
+    .sort((a, b) => a.y - b.y);
+
+  let prevBottom = safe.top - 12;
+
+  for (const tl of textLayers) {
+    // 1. Clamp width and x/y into safe zone
+    if (tl.width > safeW) {
+      tl.width = safeW;
+      actions.push(`Clamped "${tl.name}" width to ${safeW}px`);
+    }
+    const clampedX = Math.max(safe.left, Math.min(safe.right - tl.width, tl.x));
+    if (clampedX !== tl.x) {
+      tl.x = clampedX;
+      actions.push(`Moved "${tl.name}" inside horizontal safe zone`);
+    }
+    const minY = Math.max(safe.top, prevBottom + 16);
+    if (tl.y < minY) {
+      tl.y = Math.min(safe.bottom - tl.height, minY);
+      actions.push(`Resolved overlap on "${tl.name}" (y=${tl.y})`);
+    }
+    if (tl.y + tl.height > safe.bottom) {
+      tl.y = Math.max(safe.top, safe.bottom - tl.height);
+      actions.push(`Pulled "${tl.name}" inside bottom safe zone`);
+    }
+    prevBottom = tl.y + tl.height;
+
+    // 2. Fix WCAG contrast failure
+    const threshold = (tl.fontSize || 24) >= 36 ? 3.0 : 4.5;
+    if (wcagContrast(tl.color || '#FFFFFF', bgHex) < threshold) {
+      tl.color = safeInk;
+      actions.push(`Upgraded "${tl.name}" ink to ${safeInk} for WCAG contrast`);
+    }
+
+    // 3. Apply preferred font if rules set
+    if (
+      preferredFont &&
+      tl.fontFamily &&
+      !studioRules!.preferredFonts.some((f) => f.toLowerCase() === tl.fontFamily.toLowerCase())
+    ) {
+      tl.fontFamily = preferredFont;
+      actions.push(`Aligned "${tl.name}" font to ${preferredFont}`);
+    }
+  }
+
+  return { fixedCount: actions.length, actions };
+}
 
 function makeId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 8);
@@ -319,6 +906,43 @@ export function createDefaultMcpProject(
         layers: [],
       },
     ],
+  };
+}
+
+function scaleArtboardToSize(source: Artboard, width: number, height: number, name: string, offsetX: number): Artboard {
+  const sx = width / Math.max(1, source.width || 1080);
+  const sy = height / Math.max(1, source.height || 1080);
+  const fontScale = Math.min(sx, sy);
+  const safe = computeSafeZone(width, height);
+  const safeW = Math.max(180, safe.right - safe.left);
+
+  const layers: Layer[] = (source.layers || []).map((l, i) => {
+    const copy: any = structuredClone(l);
+    copy.id = `${l.id || 'l'}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+    copy.x = Math.round((l.x || 0) * sx);
+    copy.y = Math.round((l.y || 0) * sy);
+    copy.width = Math.max(12, Math.round((l.width || 100) * sx));
+    copy.height = Math.max(12, Math.round((l.height || 40) * sy));
+    if (copy.type === 'text') {
+      if (typeof copy.fontSize === 'number') {
+        copy.fontSize = Math.max(14, Math.round(copy.fontSize * fontScale));
+      }
+      copy.width = Math.min(copy.width, safeW);
+      copy.x = Math.max(safe.left, Math.min(safe.right - copy.width, copy.x));
+      copy.y = Math.max(safe.top, Math.min(safe.bottom - copy.height, copy.y));
+    }
+    return copy as Layer;
+  });
+
+  return {
+    id: makeId('ab'),
+    name,
+    x: offsetX,
+    y: source.y || 0,
+    width,
+    height,
+    backgroundColor: source.backgroundColor,
+    layers,
   };
 }
 
@@ -358,9 +982,6 @@ function wrapTextLines(text: string, maxWidth: number, fontSize: number): string
   return lines;
 }
 
-/**
- * Deterministic standalone SVG renderer for an artboard (zero DOM required, works in Edge & Node).
- */
 export function renderArtboardToSvg(artboard: Artboard): string {
   const width = Math.max(1, Math.round(artboard.width || 1080));
   const height = Math.max(1, Math.round(artboard.height || 1080));
@@ -368,7 +989,6 @@ export function renderArtboardToSvg(artboard: Artboard): string {
   const defs: string[] = [];
   const body: string[] = [];
 
-  // Background fill (solid hex/rgb or simple linear-gradient)
   const gradMatch = bg.match(/linear-gradient\(\s*([-\d.]+)deg\s*,\s*([^,]+)\s*,\s*([^)]+)\)/i);
   if (gradMatch) {
     const angle = Number(gradMatch[1]) || 135;
@@ -385,9 +1005,7 @@ export function renderArtboardToSvg(artboard: Artboard): string {
     body.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${escapeXml(bg)}" />`);
   }
 
-  const layers = (artboard.layers || []).filter((l) => l && l.visible !== false);
-
-  for (const layer of layers) {
+  for (const layer of (artboard.layers || []).filter((l) => l && l.visible !== false)) {
     const x = Number(layer.x || 0);
     const y = Number(layer.y || 0);
     const w = Math.max(1, Number(layer.width || 100));
@@ -417,10 +1035,10 @@ export function renderArtboardToSvg(artboard: Artboard): string {
             : String(tl.text || '');
       const lines = wrapTextLines(rawText, w, fontSize);
       const tspans = lines
-        .map((line, idx) => {
-          const dy = idx === 0 ? fontSize : Math.round(fontSize * lineHeight);
-          return `<tspan x="${tx}" dy="${dy}">${escapeXml(line)}</tspan>`;
-        })
+        .map(
+          (line, idx) =>
+            `<tspan x="${tx}" dy="${idx === 0 ? fontSize : Math.round(fontSize * lineHeight)}">${escapeXml(line)}</tspan>`
+        )
         .join('');
       body.push(
         `<text id="${escapeXml(layer.id)}" x="${tx}" y="${y}" fill="${escapeXml(fill)}" ` +
@@ -429,9 +1047,8 @@ export function renderArtboardToSvg(artboard: Artboard): string {
       );
     } else if (layer.type === 'image') {
       const il = layer as ImageLayer;
-      const src = il.src || '';
-      if (src) {
-        const radius = Number((il as any).cornerRadius || 0);
+      if (il.src) {
+        const radius = Number(il.cornerRadius || 0);
         let clipAttr = '';
         if (radius > 0) {
           const clipId = `clip_${layer.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -441,7 +1058,7 @@ export function renderArtboardToSvg(artboard: Artboard): string {
           clipAttr = ` clip-path="url(#${clipId})"`;
         }
         body.push(
-          `<image id="${escapeXml(layer.id)}" href="${escapeXml(src)}" x="${x}" y="${y}" width="${w}" height="${h}" ` +
+          `<image id="${escapeXml(layer.id)}" href="${escapeXml(il.src)}" x="${x}" y="${y}" width="${w}" height="${h}" ` +
             `preserveAspectRatio="xMidYMid meet"${clipAttr}${opAttr}${transform} />`
         );
       }
@@ -453,172 +1070,292 @@ export function renderArtboardToSvg(artboard: Artboard): string {
         : '';
       if (sl.type === 'circle') {
         body.push(
-          `<ellipse id="${escapeXml(layer.id)}" cx="${cx}" cy="${cy}" rx="${w / 2}" ry="${h / 2}" ` +
-            `fill="${escapeXml(fill)}"${stroke}${opAttr}${transform} />`
+          `<ellipse id="${escapeXml(layer.id)}" cx="${cx}" cy="${cy}" rx="${w / 2}" ry="${h / 2}" fill="${escapeXml(fill)}"${stroke}${opAttr}${transform} />`
         );
       } else {
         const rx = Number(sl.cornerRadius || 0);
         body.push(
-          `<rect id="${escapeXml(layer.id)}" x="${x}" y="${y}" width="${w}" height="${h}" ` +
-            `rx="${rx}" ry="${rx}" fill="${escapeXml(fill)}"${stroke}${opAttr}${transform} />`
+          `<rect id="${escapeXml(layer.id)}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" ry="${rx}" fill="${escapeXml(fill)}"${stroke}${opAttr}${transform} />`
         );
       }
     }
   }
 
   const defsXml = defs.length > 0 ? `<defs>${defs.join('')}</defs>` : '';
-  return (
-    `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
-    `${defsXml}${body.join('')}</svg>`
-  );
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${defsXml}${body.join('')}</svg>`;
 }
 
-/**
- * MCP Tool Definitions exposed via `tools/list`.
- */
+export const KREATHIEF_MCP_PROMPTS = [
+  {
+    name: 'design_nigerian_church_flyer',
+    description:
+      'Guided workflow to build a high-contrast Nigerian church flyer with studio 3D cutouts and verified contrast.',
+    arguments: [
+      { name: 'theme', description: 'Service or event title (e.g., Night of Dominion)', required: true },
+      { name: 'date', description: 'Date & time (e.g., Sunday 8:00 AM)', required: true },
+      { name: 'minister', description: 'Host or guest minister name', required: false },
+      { name: 'venue', description: 'Church address or auditorium', required: false },
+    ],
+  },
+  {
+    name: 'design_lagos_club_poster',
+    description:
+      'Guided workflow to design a Lagos nightlife / Detty December club poster with DJ cutouts and VIP table CTA.',
+    arguments: [
+      { name: 'event_name', description: 'Party or event title', required: true },
+      { name: 'venue', description: 'Club or lounge location', required: true },
+      { name: 'allow_pidgin', description: 'Set to "true" to use Nigerian Pidgin hype', required: false },
+    ],
+  },
+  {
+    name: 'create_weekly_church_pack',
+    description:
+      'Generate a full Weekly Church Pack (Sunday Service, Midweek, Vigil) across 4:5, 1:1, and 9:16 WhatsApp Status.',
+    arguments: [
+      { name: 'church_name', description: 'Church name', required: true },
+      { name: 'sunday_theme', description: 'Sunday Service title', required: true },
+      { name: 'vigil_theme', description: 'Friday Vigil title', required: false },
+    ],
+  },
+  {
+    name: 'audit_and_polish_design',
+    description: 'Inspect the active canvas, run the 4-axis Critic Panel, auto-fix layout/contrast issues, and export.',
+    arguments: [{ name: 'brand_voice', description: 'Optional brand voice to enforce', required: false }],
+  },
+];
+
 export const KREATHIEF_MCP_TOOLS = [
   {
     name: 'create_project',
     description:
-      'Create or reset a Kreathief design project with a preset format (instagram-post, whatsapp-status, reel, youtube-thumbnail, a4-flyer, church-flyer, twitter-banner) or custom pixel dimensions and background color.',
+      'Create or reset a Kreathief design project from a starter templateId, a format preset (instagram-post, whatsapp-status, reel, youtube-thumbnail, a4-flyer, church-flyer, twitter-banner), or custom pixel dimensions.',
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
     inputSchema: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'Project name, e.g. "Sunday Service Flyer".' },
-        preset: {
-          type: 'string',
-          enum: Object.keys(FORMAT_PRESETS),
-          description: 'Optional canvas size preset.',
-        },
-        width: { type: 'number', description: 'Custom width in pixels (100-6000).' },
-        height: { type: 'number', description: 'Custom height in pixels (100-6000).' },
-        backgroundColor: {
-          type: 'string',
-          description: 'Artboard background color hex or CSS linear-gradient, e.g. "#0B0D14".',
-        },
+        name: { type: 'string' },
+        templateId: { type: 'string', description: 'Optional starter template ID from list_templates.' },
+        preset: { type: 'string', enum: Object.keys(FORMAT_PRESETS) },
+        width: { type: 'number' },
+        height: { type: 'number' },
+        backgroundColor: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'list_templates',
+    description:
+      'List built-in Kreathief starter templates (Nigerian Church, Night of Fire Vigil, Lagos Club, Jollof Food, Fintech) that can be instantiated via create_project(templateId).',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        vertical: { type: 'string', description: 'Optional filter: church, club, food, fintech.' },
       },
     },
   },
   {
     name: 'inspect_canvas',
     description:
-      'Inspect the current Kreathief artboard and all layers (IDs, names, types, coordinates, sizes, colors, typography) plus an automatic design-lint audit (overlaps, clipping, safe zones, WCAG contrast). Always call this before editing an existing design.',
+      'Inspect the active Kreathief artboard, all artboard tabs, all layers, active Studio Rules, and automatic design-lint violations. Always call this before editing an existing design.',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: 'object',
       properties: {
-        artboardId: { type: 'string', description: 'Optional artboard ID. Defaults to the active artboard.' },
-        includeLint: { type: 'boolean', description: 'Include deterministic design-lint violations (default true).' },
+        artboardId: { type: 'string' },
+        includeLint: { type: 'boolean' },
       },
     },
   },
   {
     name: 'add_layer',
     description:
-      'Add a new layer (text, image / 3D cutout, rectangle, or circle) to a Kreathief artboard. Returns the created layer ID and immediate design-lint feedback.',
+      'Add a text, image (3D cutout URL), rectangle, or circle layer to a Kreathief artboard with immediate design-lint feedback.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     inputSchema: {
       type: 'object',
       required: ['type'],
       properties: {
-        artboardId: { type: 'string', description: 'Target artboard ID (defaults to active artboard).' },
-        type: {
-          type: 'string',
-          enum: ['text', 'image', 'rectangle', 'circle'],
-          description: 'Layer type to create.',
-        },
-        name: { type: 'string', description: 'Human-readable layer name.' },
-        x: { type: 'number', description: 'Left coordinate in artboard pixels.' },
-        y: { type: 'number', description: 'Top coordinate in artboard pixels.' },
-        width: { type: 'number', description: 'Width in artboard pixels.' },
-        height: { type: 'number', description: 'Height in artboard pixels.' },
-        rotation: { type: 'number', description: 'Rotation in degrees.' },
-        opacity: { type: 'number', description: 'Opacity from 0 to 1.' },
-        color: { type: 'string', description: 'Hex color for text or shape fill.' },
-        cornerRadius: { type: 'number', description: 'Corner radius in pixels for rectangles/images.' },
-        text: { type: 'string', description: 'Text content (required when type is "text").' },
-        fontFamily: {
-          type: 'string',
-          description: 'Font family, e.g. "Montserrat", "Bebas Neue", "Playfair Display".',
-        },
-        fontSize: { type: 'number', description: 'Font size in pixels.' },
-        fontWeight: { type: 'string', description: 'Font weight, e.g. "400", "700", "900".' },
+        artboardId: { type: 'string' },
+        type: { type: 'string', enum: ['text', 'image', 'rectangle', 'circle'] },
+        name: { type: 'string' },
+        x: { type: 'number' },
+        y: { type: 'number' },
+        width: { type: 'number' },
+        height: { type: 'number' },
+        rotation: { type: 'number' },
+        opacity: { type: 'number' },
+        color: { type: 'string' },
+        cornerRadius: { type: 'number' },
+        text: { type: 'string' },
+        fontFamily: { type: 'string' },
+        fontSize: { type: 'number' },
+        fontWeight: { type: 'string' },
         textAlign: { type: 'string', enum: ['left', 'center', 'right'] },
-        src: { type: 'string', description: 'Image or 3D cutout URL (required when type is "image").' },
+        src: { type: 'string' },
       },
     },
   },
   {
     name: 'update_layers',
     description:
-      'Atomically update one or more layers (text, color, fontSize, fontFamily, fontWeight, x, y, width, height, opacity, rotation, visible, src), delete layers, or change the artboard backgroundColor. Runs automatic design-lint on every touched layer.',
+      'Atomically update layers, delete layers, or change the artboard backgroundColor with automatic design-lint & Studio Rules enforcement.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: 'object',
       properties: {
-        artboardId: { type: 'string', description: 'Target artboard ID (defaults to active artboard).' },
+        artboardId: { type: 'string' },
         patches: {
           type: 'array',
-          description: 'Layer property patches.',
           items: {
             type: 'object',
             required: ['id', 'updates'],
-            properties: {
-              id: { type: 'string', description: 'Exact layer ID from inspect_canvas.' },
-              updates: { type: 'object', description: 'Key/value properties to update on the layer.' },
-            },
+            properties: { id: { type: 'string' }, updates: { type: 'object' } },
           },
         },
-        deleteLayerIds: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Optional layer IDs to delete.',
-        },
-        backgroundColor: {
-          type: 'string',
-          description: 'Optional new artboard background color hex or CSS linear-gradient.',
-        },
+        deleteLayerIds: { type: 'array', items: { type: 'string' } },
+        backgroundColor: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'manage_artboards',
+    description:
+      'Add, duplicate, switch, resize (with proportional scaling & safe-zone clamping), or delete artboards in the current project.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    inputSchema: {
+      type: 'object',
+      required: ['action'],
+      properties: {
+        action: { type: 'string', enum: ['add', 'duplicate', 'switch', 'resize', 'delete'] },
+        artboardId: { type: 'string' },
+        name: { type: 'string' },
+        preset: { type: 'string', enum: Object.keys(FORMAT_PRESETS) },
+        width: { type: 'number' },
+        height: { type: 'number' },
+        backgroundColor: { type: 'string' },
       },
     },
   },
   {
     name: 'search_3d_cutouts',
     description:
-      'Search Kreathief studio library of 1,300+ transparent 3D cutouts (Nigerian church flyers, Club/DJ nightlife, Lagos/Abuja landmarks, food & hospitality, streetwear, future tech, sports, education). Returns ready-to-use image URLs for add_layer.',
+      'Search Kreathief library of 1,300+ studio transparent 3D cutouts (Church, Club/DJ, Lagos/Abuja landmarks, Food, Streetwear, Future Tech, Sports).',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: 'object',
       required: ['query'],
       properties: {
-        query: {
-          type: 'string',
-          description: 'Search keywords, e.g. "gold bible", "dj turntable", "jollof rice", "sneaker", "microphone".',
+        query: { type: 'string' },
+        category: { type: 'string' },
+        limit: { type: 'number' },
+      },
+    },
+  },
+  {
+    name: 'apply_brand_skin',
+    description:
+      'Auto-skin the active artboard (or all artboards) with brand palette colors and heading/body fonts, then run contrast verification.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        artboardId: { type: 'string' },
+        applyToAllArtboards: { type: 'boolean' },
+        backgroundColor: { type: 'string' },
+        headlineColor: { type: 'string' },
+        bodyColor: { type: 'string' },
+        accentColor: { type: 'string' },
+        headingFont: { type: 'string' },
+        bodyFont: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'generate_campaign_pack',
+    description:
+      'Generate a multi-format campaign pack or Weekly Church Pack by cloning & scaling the active artboard across multiple presets (e.g. church-flyer, instagram-post, whatsapp-status) with optional per-event copy.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sourceArtboardId: { type: 'string' },
+        presets: {
+          type: 'array',
+          items: { type: 'string', enum: Object.keys(FORMAT_PRESETS) },
+          description: 'Target sizes (default: ["church-flyer", "instagram-post", "whatsapp-status"]).',
         },
-        category: {
-          type: 'string',
-          description: 'Optional category/pack filter, e.g. "church", "club", "food", "streetwear".',
+        events: {
+          type: 'array',
+          description:
+            'Optional list of scheduled events ({ title, subtitle, date, venue }) to generate across every preset.',
+          items: {
+            type: 'object',
+            required: ['title'],
+            properties: {
+              title: { type: 'string' },
+              subtitle: { type: 'string' },
+              date: { type: 'string' },
+              venue: { type: 'string' },
+            },
+          },
         },
-        limit: {
-          type: 'number',
-          description: 'Max results to return (1-24, default 8).',
-        },
+      },
+    },
+  },
+  {
+    name: 'set_studio_rules',
+    description:
+      'Configure per-session Studio Rules (AGENTS.md): brand voice, Pidgin toggle, forbidden words, forbidden colors, preferred fonts, and custom markdown rules enforced by design lint.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        enabled: { type: 'boolean' },
+        brandVoice: { type: 'string' },
+        allowPidgin: { type: 'boolean' },
+        forbiddenWords: { type: 'array', items: { type: 'string' } },
+        forbiddenColors: { type: 'array', items: { type: 'string' } },
+        preferredFonts: { type: 'array', items: { type: 'string' } },
+        customMarkdown: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'critique_design',
+    description:
+      'Run Kreathief 4-axis Critic Panel (Hierarchy, Contrast, Whitespace, Brand/Studio Rules) and return a 0-100 shippability score, verdict, and prioritized fixes.',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        artboardId: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'auto_fix_layout',
+    description:
+      'Deterministically repair HARD contrast failures, resolve text overlaps, align preferred fonts, and clamp clipped layers into safe zones in one call.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        artboardId: { type: 'string' },
       },
     },
   },
   {
     name: 'export',
     description:
-      'Export the current Kreathief artboard to standalone SVG, PNG (in local stdio mode with sharp), or Kreathief project JSON. Optionally writes directly to outputPath in local stdio mode.',
+      'Export the active or target Kreathief artboard to standalone SVG, PNG (local stdio with sharp), or Kreathief project JSON.',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     inputSchema: {
       type: 'object',
       properties: {
-        artboardId: { type: 'string', description: 'Target artboard ID (defaults to active artboard).' },
-        format: {
-          type: 'string',
-          enum: ['svg', 'png', 'json'],
-          description: 'Export format (default "svg").',
-        },
-        outputPath: {
-          type: 'string',
-          description: 'Optional local file path to save the exported file (supported in local stdio MCP server).',
-        },
+        artboardId: { type: 'string' },
+        format: { type: 'string', enum: ['svg', 'png', 'json'] },
+        outputPath: { type: 'string' },
       },
     },
   },
@@ -635,29 +1372,19 @@ function getTargetArtboard(project: McpProjectState, artboardId?: string): Artbo
 }
 
 function toolOk(payload: unknown) {
-  return {
-    content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
-    isError: false,
-  };
+  return { content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }], isError: false };
 }
 
 function toolError(message: string) {
-  return {
-    content: [{ type: 'text', text: JSON.stringify({ error: message }, null, 2) }],
-    isError: true,
-  };
+  return { content: [{ type: 'text', text: JSON.stringify({ error: message }, null, 2) }], isError: true };
 }
 
-/**
- * Handles a single MCP JSON-RPC 2.0 request using the provided runtime adapter.
- */
 export async function handleKreathiefMcpRequest(
   req: JsonRpcRequest,
   adapter: McpRuntimeAdapter
 ): Promise<JsonRpcResponse | null> {
   const id = req.id !== undefined ? req.id : null;
 
-  // JSON-RPC notifications have no id and expect no response
   if (req.method === 'notifications/initialized' || req.method === 'notifications/cancelled') {
     return null;
   }
@@ -672,10 +1399,11 @@ export async function handleKreathiefMcpRequest(
           capabilities: {
             tools: { listChanged: false },
             resources: { subscribe: false, listChanged: false },
+            prompts: { listChanged: false },
           },
           serverInfo: KREATHIEF_MCP_SERVER_INFO,
           instructions:
-            'Use inspect_canvas first on existing designs, search_3d_cutouts to find transparent 3D assets, add_layer / update_layers to compose and fix any design-lint issues, and export to render SVG/PNG/JSON.',
+            'Use list_templates or create_project to start, inspect_canvas before editing, search_3d_cutouts for transparent 3D assets, critique_design + auto_fix_layout to guarantee >= 80/100 shippability, generate_campaign_pack for multi-format output, and export to render SVG/PNG/JSON.',
         },
       };
     }
@@ -683,13 +1411,89 @@ export async function handleKreathiefMcpRequest(
     if (req.method === 'ping') {
       return { jsonrpc: '2.0', id, result: {} };
     }
-
     if (req.method === 'tools/list') {
-      return {
-        jsonrpc: '2.0',
-        id,
-        result: { tools: KREATHIEF_MCP_TOOLS },
-      };
+      return { jsonrpc: '2.0', id, result: { tools: KREATHIEF_MCP_TOOLS } };
+    }
+    if (req.method === 'prompts/list') {
+      return { jsonrpc: '2.0', id, result: { prompts: KREATHIEF_MCP_PROMPTS } };
+    }
+
+    if (req.method === 'prompts/get') {
+      const pName = String(req.params?.name || '');
+      const pArgs = (req.params?.arguments || {}) as Record<string, string>;
+      if (pName === 'design_nigerian_church_flyer') {
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            description: 'Build a verified Nigerian church flyer in Kreathief.',
+            messages: [
+              {
+                role: 'user',
+                content: {
+                  type: 'text',
+                  text: `Create a Nigerian church flyer using create_project(templateId="nigerian-church-sunday"). Update the headline to "${pArgs.theme || 'SUNDAY GLORY SERVICE'}", date/time to "${pArgs.date || 'Sunday 8:00 AM'}", minister to "${pArgs.minister || 'Pastor David'}", venue to "${pArgs.venue || 'Main Auditorium, Lagos'}". Call search_3d_cutouts(query="gold cross bible", category="church") and add one hero 3D cutout, then call critique_design + auto_fix_layout before export(format="svg").`,
+                },
+              },
+            ],
+          },
+        };
+      }
+      if (pName === 'design_lagos_club_poster') {
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            description: 'Build a Lagos club / Detty December poster.',
+            messages: [
+              {
+                role: 'user',
+                content: {
+                  type: 'text',
+                  text: `Create a Lagos nightlife poster using create_project(templateId="lagos-club-detty-december") for "${pArgs.event_name || 'DETTY DECEMBER SHUTDOWN'}" at "${pArgs.venue || 'Victoria Island, Lagos'}". Pidgin allowed: ${pArgs.allow_pidgin || 'false'}. Search 3D cutouts for "dj turntable neon" and place a hero cutout, then run critique_design and export.`,
+                },
+              },
+            ],
+          },
+        };
+      }
+      if (pName === 'create_weekly_church_pack') {
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            description: 'Generate a full Weekly Church Pack across 3 sizes.',
+            messages: [
+              {
+                role: 'user',
+                content: {
+                  type: 'text',
+                  text: `Start from create_project(templateId="nigerian-church-sunday", name="${pArgs.church_name || 'Weekly Church Pack'}"), then call generate_campaign_pack with presets ["church-flyer","instagram-post","whatsapp-status"] and events for "${pArgs.sunday_theme || 'SUNDAY GLORY SERVICE'}" and "${pArgs.vigil_theme || 'NIGHT OF FIRE VIGIL'}". Verify with critique_design.`,
+                },
+              },
+            ],
+          },
+        };
+      }
+      if (pName === 'audit_and_polish_design') {
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            description: 'Audit, fix, and export the active design.',
+            messages: [
+              {
+                role: 'user',
+                content: {
+                  type: 'text',
+                  text: `Call inspect_canvas, then critique_design. If any HARD issues exist or score < 85, call auto_fix_layout and update_layers to polish, then re-verify with critique_design and export.`,
+                },
+              },
+            ],
+          },
+        };
+      }
+      return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown prompt: ${pName}` } };
     }
 
     if (req.method === 'resources/list') {
@@ -698,18 +1502,10 @@ export async function handleKreathiefMcpRequest(
         id,
         result: {
           resources: [
-            {
-              uri: 'kreathief://canvas/current',
-              name: 'Current Kreathief Canvas',
-              description: 'Full JSON state of the active Kreathief project and artboards.',
-              mimeType: 'application/json',
-            },
-            {
-              uri: 'kreathief://catalog/packs',
-              name: 'Kreathief 3D Cutout Packs',
-              description: 'Available studio 3D cutout packs and asset counts.',
-              mimeType: 'application/json',
-            },
+            { uri: 'kreathief://canvas/current', name: 'Current Kreathief Canvas', mimeType: 'application/json' },
+            { uri: 'kreathief://rules/current', name: 'Active Studio Rules (AGENTS.md)', mimeType: 'application/json' },
+            { uri: 'kreathief://templates', name: 'Starter Templates Catalog', mimeType: 'application/json' },
+            { uri: 'kreathief://catalog/packs', name: 'Kreathief 3D Cutout Packs', mimeType: 'application/json' },
           ],
         },
       };
@@ -722,8 +1518,47 @@ export async function handleKreathiefMcpRequest(
         return {
           jsonrpc: '2.0',
           id,
+          result: { contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(project, null, 2) }] },
+        };
+      }
+      if (uri === 'kreathief://rules/current') {
+        const project = await adapter.getProject();
+        return {
+          jsonrpc: '2.0',
+          id,
           result: {
-            contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(project, null, 2) }],
+            contents: [
+              {
+                uri,
+                mimeType: 'application/json',
+                text: JSON.stringify(project.studioRules || { enabled: false }, null, 2),
+              },
+            ],
+          },
+        };
+      }
+      if (uri === 'kreathief://templates') {
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            contents: [
+              {
+                uri,
+                mimeType: 'application/json',
+                text: JSON.stringify(
+                  MCP_STARTER_TEMPLATES.map(({ id: tid, name, vertical, preset, description }) => ({
+                    id: tid,
+                    name,
+                    vertical,
+                    preset,
+                    description,
+                  })),
+                  null,
+                  2
+                ),
+              },
+            ],
           },
         };
       }
@@ -732,32 +1567,48 @@ export async function handleKreathiefMcpRequest(
         return {
           jsonrpc: '2.0',
           id,
-          result: {
-            contents: [{ uri, mimeType: 'application/json', text: JSON.stringify({ packs }, null, 2) }],
-          },
+          result: { contents: [{ uri, mimeType: 'application/json', text: JSON.stringify({ packs }, null, 2) }] },
         };
       }
-      return {
-        jsonrpc: '2.0',
-        id,
-        error: { code: -32602, message: `Unknown resource URI: ${uri}` },
-      };
+      return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource URI: ${uri}` } };
     }
 
     if (req.method === 'tools/call') {
       const toolName = String(req.params?.name || '');
       const args = (req.params?.arguments || {}) as Record<string, any>;
 
+      if (toolName === 'list_templates') {
+        const vertical = args.vertical ? String(args.vertical).toLowerCase() : null;
+        const filtered = MCP_STARTER_TEMPLATES.filter((t) => !vertical || t.vertical === vertical).map((t) => ({
+          id: t.id,
+          name: t.name,
+          vertical: t.vertical,
+          preset: t.preset,
+          dimensions: FORMAT_PRESETS[t.preset],
+          description: t.description,
+        }));
+        return { jsonrpc: '2.0', id, result: toolOk({ count: filtered.length, templates: filtered }) };
+      }
+
       if (toolName === 'create_project') {
-        const preset = args.preset ? FORMAT_PRESETS[String(args.preset)] : undefined;
+        const tpl = args.templateId ? MCP_STARTER_TEMPLATES.find((t) => t.id === String(args.templateId)) : undefined;
+        const presetKey = args.preset || tpl?.preset;
+        const preset = presetKey ? FORMAT_PRESETS[String(presetKey)] : undefined;
         const width = Math.max(100, Math.min(6000, Number(args.width || preset?.width || 1080)));
         const height = Math.max(100, Math.min(6000, Number(args.height || preset?.height || 1080)));
         const bg =
           typeof args.backgroundColor === 'string' && args.backgroundColor.trim()
             ? args.backgroundColor.trim()
-            : '#0B0D14';
-        const name = String(args.name || preset?.name || 'Untitled Kreathief Design').slice(0, 120);
+            : tpl?.backgroundColor || '#0B0D14';
+        const name = String(args.name || tpl?.name || preset?.name || 'Untitled Kreathief Design').slice(0, 120);
+        const existing = await adapter.getProject().catch(() => null);
         const project = createDefaultMcpProject(name, width, height, bg);
+        if (existing?.studioRules) {
+          project.studioRules = existing.studioRules;
+        }
+        if (tpl) {
+          project.artboards[0].layers = structuredClone(tpl.layers);
+        }
         await adapter.saveProject(project);
         return {
           jsonrpc: '2.0',
@@ -765,25 +1616,63 @@ export async function handleKreathiefMcpRequest(
           result: toolOk({
             projectId: project.id,
             name: project.name,
+            templateId: tpl?.id || null,
             activeArtboardId: project.activeArtboardId,
             width,
             height,
             backgroundColor: bg,
+            layerCount: project.artboards[0].layers.length,
           }),
         };
+      }
+
+      if (toolName === 'set_studio_rules') {
+        const project = await adapter.getProject(args.projectId);
+        const prev = project.studioRules || {
+          enabled: true,
+          brandVoice: 'balanced',
+          allowPidgin: false,
+          forbiddenWords: [],
+          forbiddenColors: [],
+          preferredFonts: [],
+          customMarkdown: '',
+        };
+        project.studioRules = {
+          enabled: args.enabled !== undefined ? Boolean(args.enabled) : prev.enabled,
+          brandVoice: typeof args.brandVoice === 'string' ? args.brandVoice : prev.brandVoice,
+          allowPidgin: args.allowPidgin !== undefined ? Boolean(args.allowPidgin) : prev.allowPidgin,
+          forbiddenWords: Array.isArray(args.forbiddenWords) ? args.forbiddenWords.map(String) : prev.forbiddenWords,
+          forbiddenColors: Array.isArray(args.forbiddenColors)
+            ? args.forbiddenColors.map((c: any) => String(c).toUpperCase())
+            : prev.forbiddenColors,
+          preferredFonts: Array.isArray(args.preferredFonts) ? args.preferredFonts.map(String) : prev.preferredFonts,
+          customMarkdown: typeof args.customMarkdown === 'string' ? args.customMarkdown : prev.customMarkdown,
+        };
+        project.updatedAt = Date.now();
+        await adapter.saveProject(project);
+        return { jsonrpc: '2.0', id, result: toolOk({ studioRules: project.studioRules }) };
       }
 
       if (toolName === 'inspect_canvas') {
         const project = await adapter.getProject(args.projectId);
         const board = getTargetArtboard(project, args.artboardId);
         const includeLint = args.includeLint !== false;
-        const violations = includeLint ? collectAgentDesignViolations(board) : [];
+        const violations = includeLint ? collectMcpDesignViolations(board, { studioRules: project.studioRules }) : [];
         return {
           jsonrpc: '2.0',
           id,
           result: toolOk({
             projectId: project.id,
             projectName: project.name,
+            artboards: project.artboards.map((a) => ({
+              id: a.id,
+              name: a.name,
+              width: a.width,
+              height: a.height,
+              layerCount: a.layers.length,
+              active: a.id === project.activeArtboardId,
+            })),
+            studioRules: project.studioRules || null,
             artboard: {
               id: board.id,
               name: board.name,
@@ -791,31 +1680,7 @@ export async function handleKreathiefMcpRequest(
               height: board.height,
               backgroundColor: board.backgroundColor,
               layerCount: board.layers.length,
-              layers: board.layers.map((l, idx) => ({
-                index: idx,
-                id: l.id,
-                type: l.type,
-                name: l.name,
-                x: l.x,
-                y: l.y,
-                width: l.width,
-                height: l.height,
-                rotation: l.rotation || 0,
-                opacity: l.opacity ?? 1,
-                visible: l.visible !== false,
-                ...(l.type === 'text'
-                  ? {
-                      text: (l as TextLayer).text,
-                      fontFamily: (l as TextLayer).fontFamily,
-                      fontSize: (l as TextLayer).fontSize,
-                      fontWeight: (l as TextLayer).fontWeight,
-                      color: (l as TextLayer).color,
-                      textAlign: (l as TextLayer).textAlign,
-                    }
-                  : l.type === 'image'
-                    ? { src: (l as ImageLayer).src }
-                    : { color: (l as ShapeLayer).color, cornerRadius: (l as ShapeLayer).cornerRadius }),
-              })),
+              layers: board.layers,
             },
             designLint: includeLint
               ? {
@@ -861,7 +1726,7 @@ export async function handleKreathiefMcpRequest(
             type: 'text',
             text: String(args.text || 'Headline'),
             fontSize: Math.max(8, Number(args.fontSize || 56)),
-            fontFamily: String(args.fontFamily || 'Montserrat'),
+            fontFamily: String(args.fontFamily || project.studioRules?.preferredFonts?.[0] || 'Montserrat'),
             fontWeight: String(args.fontWeight || '800'),
             fontStyle: 'normal',
             textDecoration: 'none',
@@ -881,7 +1746,7 @@ export async function handleKreathiefMcpRequest(
         } else {
           newLayer = {
             ...base,
-            type: layerType as 'rectangle' | 'circle',
+            type: layerType,
             color: String(args.color || '#FFD700'),
             cornerRadius: Number(args.cornerRadius || 0),
           } as ShapeLayer;
@@ -891,7 +1756,10 @@ export async function handleKreathiefMcpRequest(
         project.updatedAt = Date.now();
         await adapter.saveProject(project);
 
-        const violations = collectAgentDesignViolations(board, { focusLayerIds: [layerId] });
+        const violations = collectMcpDesignViolations(board, {
+          focusLayerIds: [layerId],
+          studioRules: project.studioRules,
+        });
         return {
           jsonrpc: '2.0',
           id,
@@ -923,7 +1791,6 @@ export async function handleKreathiefMcpRequest(
           : [];
         const patchMap = new Map(patches.map((p) => [p.id, p.updates || {}]));
         const deleteSet = new Set<string>(Array.isArray(args.deleteLayerIds) ? args.deleteLayerIds.map(String) : []);
-
         const existingIds = new Set(board.layers.map((l) => l.id));
         for (const p of patches) {
           if (!existingIds.has(p.id)) {
@@ -950,10 +1817,10 @@ export async function handleKreathiefMcpRequest(
 
         const violations =
           touchedIds.size > 0 || args.backgroundColor
-            ? collectAgentDesignViolations(
-                board,
-                touchedIds.size > 0 && !args.backgroundColor ? { focusLayerIds: touchedIds } : {}
-              )
+            ? collectMcpDesignViolations(board, {
+                ...(touchedIds.size > 0 && !args.backgroundColor ? { focusLayerIds: touchedIds } : {}),
+                studioRules: project.studioRules,
+              })
             : [];
 
         return {
@@ -974,6 +1841,244 @@ export async function handleKreathiefMcpRequest(
         };
       }
 
+      if (toolName === 'manage_artboards') {
+        const project = await adapter.getProject(args.projectId);
+        const action = String(args.action || '');
+        const current = getTargetArtboard(project, args.artboardId);
+
+        if (action === 'add') {
+          const preset = args.preset ? FORMAT_PRESETS[String(args.preset)] : undefined;
+          const w = Math.max(100, Math.min(6000, Number(args.width || preset?.width || 1080)));
+          const h = Math.max(100, Math.min(6000, Number(args.height || preset?.height || 1080)));
+          const maxRight = Math.max(0, ...project.artboards.map((a) => (a.x || 0) + (a.width || 1080)));
+          const created: Artboard = {
+            id: makeId('ab'),
+            name: String(args.name || preset?.name || `Page ${project.artboards.length + 1}`),
+            x: maxRight + 100,
+            y: 0,
+            width: w,
+            height: h,
+            backgroundColor: args.backgroundColor || '#0B0D14',
+            layers: [],
+          };
+          project.artboards.push(created);
+          project.activeArtboardId = created.id;
+          project.updatedAt = Date.now();
+          await adapter.saveProject(project);
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: toolOk({ action, artboardId: created.id, totalArtboards: project.artboards.length }),
+          };
+        }
+
+        if (action === 'duplicate') {
+          const maxRight = Math.max(0, ...project.artboards.map((a) => (a.x || 0) + (a.width || 1080)));
+          const dup = scaleArtboardToSize(
+            current,
+            current.width,
+            current.height,
+            String(args.name || `${current.name} Copy`),
+            maxRight + 100
+          );
+          project.artboards.push(dup);
+          project.activeArtboardId = dup.id;
+          project.updatedAt = Date.now();
+          await adapter.saveProject(project);
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: toolOk({ action, artboardId: dup.id, totalArtboards: project.artboards.length }),
+          };
+        }
+
+        if (action === 'switch') {
+          const target = project.artboards.find((a) => a.id === args.artboardId);
+          if (!target) {
+            return { jsonrpc: '2.0', id, result: toolError(`Artboard not found: ${args.artboardId}`) };
+          }
+          project.activeArtboardId = target.id;
+          await adapter.saveProject(project);
+          return { jsonrpc: '2.0', id, result: toolOk({ action, activeArtboardId: target.id }) };
+        }
+
+        if (action === 'resize') {
+          const preset = args.preset ? FORMAT_PRESETS[String(args.preset)] : undefined;
+          const w = Math.max(100, Math.min(6000, Number(args.width || preset?.width || current.width)));
+          const h = Math.max(100, Math.min(6000, Number(args.height || preset?.height || current.height)));
+          const resized = scaleArtboardToSize(current, w, h, args.name || current.name, current.x);
+          resized.id = current.id;
+          project.artboards = project.artboards.map((a) => (a.id === current.id ? resized : a));
+          project.updatedAt = Date.now();
+          await adapter.saveProject(project);
+          return { jsonrpc: '2.0', id, result: toolOk({ action, artboardId: current.id, width: w, height: h }) };
+        }
+
+        if (action === 'delete') {
+          if (project.artboards.length <= 1) {
+            return { jsonrpc: '2.0', id, result: toolError('Cannot delete the only remaining artboard.') };
+          }
+          project.artboards = project.artboards.filter((a) => a.id !== current.id);
+          if (project.activeArtboardId === current.id) {
+            project.activeArtboardId = project.artboards[0].id;
+          }
+          project.updatedAt = Date.now();
+          await adapter.saveProject(project);
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: toolOk({ action, deletedArtboardId: current.id, activeArtboardId: project.activeArtboardId }),
+          };
+        }
+
+        return { jsonrpc: '2.0', id, result: toolError(`Unsupported manage_artboards action: ${action}`) };
+      }
+
+      if (toolName === 'apply_brand_skin') {
+        const project = await adapter.getProject(args.projectId);
+        const targets = args.applyToAllArtboards ? project.artboards : [getTargetArtboard(project, args.artboardId)];
+        for (const board of targets) {
+          if (args.backgroundColor) {
+            board.backgroundColor = String(args.backgroundColor);
+          }
+          const textIds = board.layers
+            .filter((l): l is TextLayer => l.type === 'text')
+            .sort((a, b) => (b.fontSize || 24) - (a.fontSize || 24))
+            .map((l) => l.id);
+          const heroId = textIds[0];
+          board.layers = board.layers.map((l) => {
+            if (l.type === 'text') {
+              const tl = { ...(l as TextLayer) };
+              const isHero = tl.id === heroId;
+              if (isHero && args.headlineColor) {
+                tl.color = String(args.headlineColor);
+              }
+              if (!isHero && args.bodyColor) {
+                tl.color = String(args.bodyColor);
+              }
+              if (isHero && args.headingFont) {
+                tl.fontFamily = String(args.headingFont);
+              }
+              if (!isHero && args.bodyFont) {
+                tl.fontFamily = String(args.bodyFont);
+              }
+              return tl;
+            }
+            if ((l.type === 'rectangle' || l.type === 'circle') && args.accentColor) {
+              return { ...l, color: String(args.accentColor) };
+            }
+            return l;
+          });
+        }
+        project.updatedAt = Date.now();
+        await adapter.saveProject(project);
+        const board = getTargetArtboard(project, args.artboardId);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            skinnedCount: targets.length,
+            critique: scoreMcpArtboard(board, project.studioRules),
+          }),
+        };
+      }
+
+      if (toolName === 'generate_campaign_pack') {
+        const project = await adapter.getProject(args.projectId);
+        const source = getTargetArtboard(project, args.sourceArtboardId);
+        const presetKeys: string[] =
+          Array.isArray(args.presets) && args.presets.length > 0
+            ? args.presets.filter((k: string) => Boolean(FORMAT_PRESETS[k]))
+            : ['church-flyer', 'instagram-post', 'whatsapp-status'];
+        const events: Array<{ title: string; subtitle?: string; date?: string; venue?: string }> =
+          Array.isArray(args.events) && args.events.length > 0 ? args.events : [{ title: source.name || 'Campaign' }];
+
+        let cursorX = Math.max(0, ...project.artboards.map((a) => (a.x || 0) + (a.width || 1080))) + 100;
+        const createdReports: Array<{
+          artboardId: string;
+          name: string;
+          width: number;
+          height: number;
+          score: number;
+        }> = [];
+
+        for (const ev of events) {
+          for (const pk of presetKeys) {
+            const spec = FORMAT_PRESETS[pk];
+            const label = `${ev.title} (${spec.name})`;
+            const scaled = scaleArtboardToSize(source, spec.width, spec.height, label, cursorX);
+            if (Array.isArray(args.events) && args.events.length > 0) {
+              const texts = scaled.layers
+                .filter((l): l is TextLayer => l.type === 'text')
+                .sort((a, b) => (b.fontSize || 24) - (a.fontSize || 24));
+              if (texts[0]) {
+                texts[0].text = ev.title;
+              }
+              if (texts[1] && (ev.subtitle || ev.date)) {
+                texts[1].text = ev.subtitle || ev.date || texts[1].text;
+              }
+              if (texts[texts.length - 1] && (ev.venue || ev.date)) {
+                texts[texts.length - 1].text =
+                  [ev.date, ev.venue].filter(Boolean).join(' • ') || texts[texts.length - 1].text;
+              }
+            }
+            project.artboards.push(scaled);
+            const grade = scoreMcpArtboard(scaled, project.studioRules);
+            createdReports.push({
+              artboardId: scaled.id,
+              name: scaled.name,
+              width: spec.width,
+              height: spec.height,
+              score: grade.overallScore,
+            });
+            cursorX += spec.width + 100;
+          }
+        }
+
+        project.updatedAt = Date.now();
+        await adapter.saveProject(project);
+        const avgScore =
+          createdReports.length > 0
+            ? Math.round(createdReports.reduce((a, b) => a + b.score, 0) / createdReports.length)
+            : 0;
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            generatedCount: createdReports.length,
+            averageScore: avgScore,
+            artboards: createdReports,
+          }),
+        };
+      }
+
+      if (toolName === 'critique_design') {
+        const project = await adapter.getProject(args.projectId);
+        const board = getTargetArtboard(project, args.artboardId);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({ artboardId: board.id, ...scoreMcpArtboard(board, project.studioRules) }),
+        };
+      }
+
+      if (toolName === 'auto_fix_layout') {
+        const project = await adapter.getProject(args.projectId);
+        const board = getTargetArtboard(project, args.artboardId);
+        const fixed = autoFixBoardLayout(board, project.studioRules);
+        project.updatedAt = Date.now();
+        await adapter.saveProject(project);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            artboardId: board.id,
+            ...fixed,
+            postFixCritique: scoreMcpArtboard(board, project.studioRules),
+          }),
+        };
+      }
+
       if (toolName === 'search_3d_cutouts') {
         const query = String(args.query || '').trim();
         if (!query) {
@@ -985,12 +2090,7 @@ export async function handleKreathiefMcpRequest(
         return {
           jsonrpc: '2.0',
           id,
-          result: toolOk({
-            query,
-            category: category || null,
-            count: items.length,
-            items,
-          }),
+          result: toolOk({ query, category: category || null, count: items.length, items }),
         };
       }
 
@@ -1070,11 +2170,7 @@ export async function handleKreathiefMcpRequest(
                     2
                   ),
                 },
-                {
-                  type: 'image',
-                  data: base64,
-                  mimeType: 'image/png',
-                },
+                { type: 'image', data: base64, mimeType: 'image/png' },
               ],
               isError: false,
             },
@@ -1098,23 +2194,11 @@ export async function handleKreathiefMcpRequest(
         return { jsonrpc: '2.0', id, result: toolOk(out) };
       }
 
-      return {
-        jsonrpc: '2.0',
-        id,
-        error: { code: -32601, message: `Unknown tool: ${toolName}` },
-      };
+      return { jsonrpc: '2.0', id, error: { code: -32601, message: `Unknown tool: ${toolName}` } };
     }
 
-    return {
-      jsonrpc: '2.0',
-      id,
-      error: { code: -32601, message: `Unsupported MCP method: ${req.method}` },
-    };
+    return { jsonrpc: '2.0', id, error: { code: -32601, message: `Unsupported MCP method: ${req.method}` } };
   } catch (err: any) {
-    return {
-      jsonrpc: '2.0',
-      id,
-      error: { code: -32603, message: err?.message || 'Internal MCP server error' },
-    };
+    return { jsonrpc: '2.0', id, error: { code: -32603, message: err?.message || 'Internal MCP server error' } };
   }
 }
