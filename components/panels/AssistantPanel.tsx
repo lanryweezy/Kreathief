@@ -36,6 +36,7 @@ import {
 import { remakeReferenceFlyerToEditableCanvas } from '../../services/aiDirector/remakeFlyerEngine';
 import { AgentChangeSetCard, AgentPlanCard } from './assistant/AgentPlanAndChangesCards';
 import { BestOfNCandidateStrip, StudioRulesModal } from './assistant/Phase2AgentWidgets';
+import { McpConnectModal } from './assistant/McpConnectModal';
 import {
   DEFAULT_STUDIO_RULES,
   hasActiveStudioRules,
@@ -336,6 +337,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   const setProjectStudioRules = useStore((s) => (s as any).setProjectStudioRules);
   const applyBestOfNCandidate = useStore((s) => (s as any).applyBestOfNCandidate);
   const [showStudioRulesModal, setShowStudioRulesModal] = useState(false);
+  const [showMcpModal, setShowMcpModal] = useState(false);
   const studioRulesActive = useMemo(
     () => hasActiveStudioRules(mergeStudioRules(workspaceStudioRules, projectStudioRules)),
     [workspaceStudioRules, projectStudioRules]
@@ -625,6 +627,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
         </div>
         <div className="flex items-center gap-1.5 relative">
+          <button
+            type="button"
+            data-testid="mcp-connect-open"
+            onClick={() => setShowMcpModal(true)}
+            className="inline-flex items-center px-2 py-1 rounded-lg border bg-white/[0.04] border-white/10 text-zinc-400 hover:text-white text-[10px] font-semibold transition-colors"
+            title="Connect Kreathief MCP Server to Claude Code, Cursor, ChatGPT, or Antigravity"
+          >
+            MCP
+          </button>
           <button
             type="button"
             data-testid="studio-rules-open"
@@ -2029,6 +2040,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
         onSaveWorkspace={(rules) => setWorkspaceStudioRules?.(rules)}
         onSaveProject={(rules) => setProjectStudioRules?.(rules)}
       />
+      <McpConnectModal isOpen={showMcpModal} onClose={() => setShowMcpModal(false)} />
     </div>
   );
 };
