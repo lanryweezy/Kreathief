@@ -525,11 +525,22 @@ export async function runStudioAgentTurn(
   }
 
   const studioRulesBlock = formatStudioRulesForPrompt(effectiveStudioRules);
+  const isMotionRequest =
+    /\b(animate|animation|motion|storyboard|kinetic|reel|video|bpm|beat\s*sync|camera|ken\s*burns|dolly|gold\s*dust|confetti|laser|typewriter|glitch)\b/i.test(
+      userPrompt
+    );
+  const motionDirectorBlock = isMotionRequest
+    ? `\n\nMOTION GRAPHICS DIRECTOR MODE: You have full motion graphics tools:
+- Use create_motion_storyboard to build complete 2-5 scene animated reels/promos (9:16, 1:1, 16:9, 4:5) with kinetic text, 3-stage Enter/Loop/Exit, camera moves, and overlays.
+- Use animate_layers_motion for precise per-layer Entrance, physics Easing (spring/expo-out/back-out/glitch), Idle Loop (float/pulse/bounce/rotate), Exit, and Kinetic Typography (mask-rise, word-pop, char-wave, typewriter, glitch-decode).
+- Use direct_camera_and_fx to set Virtual Camera (ken-burns, dolly-push, beat-punch, handheld), Animated FX Overlays (gold-dust, confetti, laser-sweep, light-leak), BPM, and duration.
+- Use sync_motion_to_bpm to quantize layer timings to a musical beat grid (e.g., 96 BPM Worship, 112 BPM Afrobeats, 126 BPM Amapiano/Club).`
+    : '';
   const lintContract = `\n\nAUTOMATIC DESIGN LINT: After every canvas edit, the tool result may include a "designLint" report listing text overlaps, clipping, safe-zone, contrast, or Studio Rules violations on the layers you touched. Treat it like a failing build: fix every HARD issue with your tools before you finish.`;
   const approvedPlanBlock = options.approvedPlan
     ? `\n\n${formatApprovedPlanDirective(options.approvedPlan, options.planStepIndex ?? null)}`
     : '';
-  const effectiveSystemPrompt = `${systemPrompt}${studioRulesBlock ? `\n\n${studioRulesBlock}` : ''}${lintContract}${approvedPlanBlock}`;
+  const effectiveSystemPrompt = `${systemPrompt}${studioRulesBlock ? `\n\n${studioRulesBlock}` : ''}${motionDirectorBlock}${lintContract}${approvedPlanBlock}`;
   const maxSteps =
     options.approvedPlan && (options.planStepIndex === null || options.planStepIndex === undefined)
       ? MAX_PLAN_REACT_STEPS

@@ -155,8 +155,15 @@ export const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
     tools: ['generate_seamless_pattern', 'retype_image_to_editable_text', 'set_typography_style'],
   },
   {
-    pattern: /\b(animate|animation|motion|entrance|bounce|fade|pulse|kinetic|video)\b/i,
-    tools: ['choreograph_motion'],
+    pattern:
+      /\b(animate|animation|motion|motion\s*graphic|storyboard|scene|scenes|reel\s*video|promo\s*video|intro\s*video|entrance|exit|loop|bounce|fade|pulse|kinetic|typewriter|glitch|word\s*pop|mask\s*rise|camera|ken\s*burns|dolly|beat\s*punch|handheld|bpm|beat\s*sync|gold\s*dust|confetti|laser\s*sweep|light\s*leak|video)\b/i,
+    tools: [
+      'choreograph_motion',
+      'animate_layers_motion',
+      'direct_camera_and_fx',
+      'sync_motion_to_bpm',
+      'create_motion_storyboard',
+    ],
   },
   {
     pattern:

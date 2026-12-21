@@ -1621,6 +1621,364 @@ export function ensureStudioToolsRegistered(): void {
     },
   });
 
+  // 22b. animate_layers_motion — Fine-grained 3-stage Enter + Idle Loop + Exit + Kinetic Typography
+  registerStudioTool({
+    name: 'animate_layers_motion',
+    label: 'Animating layers (3-stage motion & kinetic text)',
+    description:
+      'Sets precise 3-stage motion graphics on specific layers: Entrance (fade, slide, zoom, rotate, bounce, pulse, shake, flip, float, path), physics easing (spring, expo-out, back-out, elastic, glitch), Idle Loop (float, pulse, bounce, shake, rotate), Exit (fade, slide, zoom, flip), and Kinetic Typography (mask-rise, word-pop, char-wave, typewriter, glitch-decode).',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      animations: z
+        .array(
+          z.object({
+            layerId: z.string().min(1),
+            type: z
+              .enum(['none', 'fade', 'slide', 'zoom', 'rotate', 'bounce', 'pulse', 'shake', 'flip', 'float', 'path'])
+              .optional(),
+            direction: z.enum(['up', 'down', 'left', 'right']).optional(),
+            duration: z.number().min(0.1).max(8).optional(),
+            delay: z.number().min(0).max(30).optional(),
+            easing: z
+              .enum([
+                'linear',
+                'ease-in',
+                'ease-out',
+                'ease-in-out',
+                'bounce',
+                'spring',
+                'expo-out',
+                'back-out',
+                'elastic',
+                'glitch',
+              ])
+              .optional(),
+            loopType: z.enum(['none', 'float', 'pulse', 'bounce', 'shake', 'rotate']).optional(),
+            loopSpeed: z.number().min(0.2).max(5).optional(),
+            loopIntensity: z.number().min(0.1).max(3).optional(),
+            exitType: z.enum(['none', 'fade', 'slide', 'zoom', 'flip']).optional(),
+            exitDuration: z.number().min(0.1).max(5).optional(),
+            exitDelay: z.number().min(0).max(30).optional(),
+            kineticText: z
+              .enum(['none', 'mask-rise', 'word-pop', 'char-wave', 'typewriter', 'glitch-decode'])
+              .optional(),
+          })
+        )
+        .min(1)
+        .max(30),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['animations'],
+      properties: {
+        animations: {
+          type: 'array',
+          description: 'List of per-layer 3-stage animation specs.',
+          items: {
+            type: 'object',
+            required: ['layerId'],
+            properties: {
+              layerId: { type: 'string' },
+              type: {
+                type: 'string',
+                enum: ['none', 'fade', 'slide', 'zoom', 'rotate', 'bounce', 'pulse', 'shake', 'flip', 'float', 'path'],
+              },
+              direction: { type: 'string', enum: ['up', 'down', 'left', 'right'] },
+              duration: { type: 'number' },
+              delay: { type: 'number' },
+              easing: {
+                type: 'string',
+                enum: [
+                  'linear',
+                  'ease-in',
+                  'ease-out',
+                  'ease-in-out',
+                  'bounce',
+                  'spring',
+                  'expo-out',
+                  'back-out',
+                  'elastic',
+                  'glitch',
+                ],
+              },
+              loopType: { type: 'string', enum: ['none', 'float', 'pulse', 'bounce', 'shake', 'rotate'] },
+              loopSpeed: { type: 'number' },
+              loopIntensity: { type: 'number' },
+              exitType: { type: 'string', enum: ['none', 'fade', 'slide', 'zoom', 'flip'] },
+              exitDuration: { type: 'number' },
+              exitDelay: { type: 'number' },
+              kineticText: {
+                type: 'string',
+                enum: ['none', 'mask-rise', 'word-pop', 'char-wave', 'typewriter', 'glitch-decode'],
+              },
+            },
+          },
+        },
+      },
+    },
+    run: async (input) => {
+      const { buildMergedLayerAnimation } = await import('./aiDirector/aiMotionGraphicsEngine');
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard.', didMutate: false, touchedLayerIds: [] };
+      }
+      const specMap = new Map(input.animations.map((a) => [a.layerId, a]));
+      const touched: string[] = [];
+      const nextLayers = board.layers.map((layer) => {
+        const spec = specMap.get(layer.id);
+        if (!spec) {
+          return layer;
+        }
+        touched.push(layer.id);
+        return {
+          ...layer,
+          animation: buildMergedLayerAnimation(layer.animation, spec),
+        };
+      });
+      if (touched.length === 0) {
+        return {
+          success: false,
+          summary: 'No matching layer IDs found to animate.',
+          didMutate: false,
+          touchedLayerIds: [],
+        };
+      }
+      state.saveToHistory?.();
+      useStore.setState({
+        artboards: state.artboards.map((a) => (a.id === board.id ? { ...a, layers: nextLayers } : a)),
+        hasUnsavedChanges: true,
+      } as any);
+      return {
+        success: true,
+        summary: `Applied 3-stage motion & kinetic text settings to ${touched.length} layer(s).`,
+        didMutate: true,
+        touchedLayerIds: touched,
+      };
+    },
+  });
+
+  // 22c. direct_camera_and_fx — Virtual Camera, Animated Overlays, BPM & Duration
+  registerStudioTool({
+    name: 'direct_camera_and_fx',
+    label: 'Directing virtual camera & motion FX',
+    description:
+      'Configures the active artboard Virtual Camera (static, ken-burns, dolly-push, beat-punch, handheld), Animated FX Overlay (none, gold-dust, confetti, laser-sweep, light-leak), BPM, and sequence duration in seconds.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      camera: z.enum(['static', 'ken-burns', 'dolly-push', 'beat-punch', 'handheld']).optional(),
+      cameraIntensity: z.number().min(0.1).max(3).optional(),
+      overlay: z.enum(['none', 'gold-dust', 'confetti', 'laser-sweep', 'light-leak']).optional(),
+      overlayIntensity: z.number().min(0.1).max(3).optional(),
+      bpm: z.number().min(60).max(200).optional(),
+      duration: z.number().min(1).max(30).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        camera: { type: 'string', enum: ['static', 'ken-burns', 'dolly-push', 'beat-punch', 'handheld'] },
+        cameraIntensity: { type: 'number', description: '0.1 to 3.0 (default 1.0).' },
+        overlay: { type: 'string', enum: ['none', 'gold-dust', 'confetti', 'laser-sweep', 'light-leak'] },
+        overlayIntensity: { type: 'number', description: '0.1 to 3.0 (default 1.0).' },
+        bpm: { type: 'number', description: 'Tempo in beats per minute (60-200).' },
+        duration: { type: 'number', description: 'Total scene duration in seconds (1-30).' },
+      },
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard.', didMutate: false, touchedLayerIds: [] };
+      }
+      const nextMotion = {
+        ...(board.motionSettings || {}),
+        ...(input.camera !== undefined ? { camera: input.camera } : {}),
+        ...(input.cameraIntensity !== undefined ? { cameraIntensity: input.cameraIntensity } : {}),
+        ...(input.overlay !== undefined ? { overlay: input.overlay } : {}),
+        ...(input.overlayIntensity !== undefined ? { overlayIntensity: input.overlayIntensity } : {}),
+        ...(input.bpm !== undefined ? { bpm: Math.round(input.bpm) } : {}),
+      };
+      const nextStoryNode =
+        input.duration !== undefined
+          ? {
+              ...(board.storyNode || { id: board.id, connections: [], transition: 'fade' as const }),
+              duration: input.duration,
+            }
+          : board.storyNode;
+      state.saveToHistory?.();
+      useStore.setState({
+        artboards: state.artboards.map((a) =>
+          a.id === board.id ? { ...a, motionSettings: nextMotion, storyNode: nextStoryNode } : a
+        ),
+        hasUnsavedChanges: true,
+      } as any);
+      return {
+        success: true,
+        summary: `Updated scene motion: camera=${nextMotion.camera || 'static'}, overlay=${nextMotion.overlay || 'none'}, bpm=${nextMotion.bpm || 120}, duration=${nextStoryNode?.duration || 4}s.`,
+        didMutate: true,
+        touchedLayerIds: [],
+        data: { motionSettings: nextMotion },
+      };
+    },
+  });
+
+  // 22d. sync_motion_to_bpm — Quantize all layer timings to a musical BPM beat grid
+  registerStudioTool({
+    name: 'sync_motion_to_bpm',
+    label: 'Syncing motion timeline to BPM beat grid',
+    description:
+      'Quantizes all animated layer delays and durations on the active artboard to a musical BPM beat grid (e.g. 96 BPM Worship, 112 BPM Afrobeats, 126 BPM Amapiano/Club) and optionally enables beat-punch camera.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      bpm: z.number().min(60).max(200),
+      subdivision: z.enum(['beat', 'half-beat']).optional(),
+      enableBeatPunchCamera: z.boolean().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['bpm'],
+      properties: {
+        bpm: { type: 'number', description: 'Tempo in BPM (60-200).' },
+        subdivision: { type: 'string', enum: ['beat', 'half-beat'] },
+        enableBeatPunchCamera: { type: 'boolean', description: 'Set camera to beat-punch synced to BPM.' },
+      },
+    },
+    run: async (input) => {
+      const { quantizeLayersToBpm } = await import('./aiDirector/aiMotionGraphicsEngine');
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard.', didMutate: false, touchedLayerIds: [] };
+      }
+      const { layers, beatSec, quantizedCount } = quantizeLayersToBpm(
+        board.layers,
+        input.bpm,
+        input.subdivision || 'half-beat'
+      );
+      const nextMotion = {
+        ...(board.motionSettings || {}),
+        bpm: Math.round(input.bpm),
+        ...(input.enableBeatPunchCamera ? { camera: 'beat-punch' as const, cameraIntensity: 1.15 } : {}),
+      };
+      state.saveToHistory?.();
+      useStore.setState({
+        artboards: state.artboards.map((a) => (a.id === board.id ? { ...a, layers, motionSettings: nextMotion } : a)),
+        hasUnsavedChanges: true,
+      } as any);
+      return {
+        success: true,
+        summary: `Quantized ${quantizedCount} layer(s) to ${Math.round(input.bpm)} BPM (${beatSec}s/beat).`,
+        didMutate: true,
+        touchedLayerIds: layers.map((l) => l.id),
+      };
+    },
+  });
+
+  // 22e. create_motion_storyboard — Generate a complete multi-scene animated reel / promo storyboard
+  registerStudioTool({
+    name: 'create_motion_storyboard',
+    label: 'Generating multi-scene motion graphics storyboard',
+    description:
+      'Creates a complete 2-5 scene animated motion graphics storyboard (Hook -> Reveal -> CTA) with kinetic typography, 3-stage Enter/Loop/Exit choreography, Virtual Camera, and Animated FX Overlays for Reels, TikTok, WhatsApp Status (9:16), Square (1:1), or YouTube (16:9).',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      title: z.string().min(2),
+      style: z
+        .enum(['church-glory', 'lagos-club', 'luxury-editorial', 'kinetic-promo', 'streetwear-hype', 'fintech-clean'])
+        .optional(),
+      format: z.enum(['9:16', '1:1', '16:9', '4:5']).optional(),
+      bpm: z.number().min(60).max(200).optional(),
+      scenes: z
+        .array(
+          z.object({
+            title: z.string().min(1),
+            subtitle: z.string().optional(),
+            cta: z.string().optional(),
+            durationSec: z.number().min(2).max(12).optional(),
+            kineticText: z
+              .enum(['none', 'mask-rise', 'word-pop', 'char-wave', 'typewriter', 'glitch-decode'])
+              .optional(),
+          })
+        )
+        .min(2)
+        .max(5)
+        .optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['title'],
+      properties: {
+        title: { type: 'string', description: 'Main event, campaign, or video title.' },
+        style: {
+          type: 'string',
+          enum: ['church-glory', 'lagos-club', 'luxury-editorial', 'kinetic-promo', 'streetwear-hype', 'fintech-clean'],
+        },
+        format: { type: 'string', enum: ['9:16', '1:1', '16:9', '4:5'] },
+        bpm: { type: 'number' },
+        scenes: {
+          type: 'array',
+          description: 'Optional 2-5 custom scenes ({ title, subtitle, cta, durationSec, kineticText }).',
+          items: {
+            type: 'object',
+            required: ['title'],
+            properties: {
+              title: { type: 'string' },
+              subtitle: { type: 'string' },
+              cta: { type: 'string' },
+              durationSec: { type: 'number' },
+              kineticText: {
+                type: 'string',
+                enum: ['none', 'mask-rise', 'word-pop', 'char-wave', 'typewriter', 'glitch-decode'],
+              },
+            },
+          },
+        },
+      },
+    },
+    run: async (input) => {
+      const { buildMotionGraphicsStoryboard } = await import('./aiDirector/aiMotionGraphicsEngine');
+      const state = useStore.getState();
+      const maxRight = Math.max(0, ...state.artboards.map((a) => (a.x || 0) + (a.width || 1080)));
+      const {
+        artboards: newScenes,
+        style,
+        bpm,
+        totalDurationSec,
+      } = buildMotionGraphicsStoryboard(
+        {
+          title: input.title,
+          style: input.style,
+          format: input.format || '9:16',
+          bpm: input.bpm,
+          scenes: input.scenes,
+        },
+        state.artboards.length > 0 ? maxRight + 140 : 0
+      );
+      state.saveToHistory?.();
+      useStore.setState({
+        artboards: [...state.artboards, ...newScenes],
+        activeArtboardId: newScenes[0]?.id || state.activeArtboardId,
+        hasUnsavedChanges: true,
+      } as any);
+      return {
+        success: true,
+        summary: `Created ${newScenes.length}-scene "${style}" motion graphics storyboard (${totalDurationSec.toFixed(1)}s @ ${bpm} BPM).`,
+        didMutate: true,
+        touchedLayerIds: newScenes.flatMap((s) => s.layers.map((l) => l.id)),
+        data: {
+          sceneIds: newScenes.map((s) => s.id),
+          style,
+          bpm,
+          totalDurationSec,
+        },
+      };
+    },
+  });
+
   // 23. ask_clarifying_questions
   registerStudioTool({
     name: 'ask_clarifying_questions',
