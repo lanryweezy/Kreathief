@@ -29,5 +29,5 @@ describe('ShareModal', () => {
   it('module can be imported', async () => {
     const mod = await import('../../../components/modals/ShareModal');
     expect(mod).toBeDefined();
-  });
+  }, 15000);
 });

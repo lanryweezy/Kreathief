@@ -9,7 +9,7 @@
  */
 
 import { Layer, Gradient } from '../types';
-import { ArtboardDesignResult } from './aiDesignDirector';
+import type { ArtboardDesignResult } from './aiDesignDirector';
 import { resolveHeroPhoto } from './visualAssetDirector';
 import { v4 as uuidv4 } from 'uuid';
 import { createTextureOverlayConfig } from './textureOverlayEngine';
@@ -3068,7 +3068,9 @@ export function buildCompositionByStyleId(
  * Returns the matched style ID or null if none is explicitly specified.
  */
 export function classifyDesignMovement(prompt: string): GraphicDesignStyleId | null {
-  if (!prompt || typeof prompt !== 'string') return null;
+  if (!prompt || typeof prompt !== 'string') {
+    return null;
+  }
   const p = prompt.toLowerCase();
 
   // 2026 Trends & Modern Layouts

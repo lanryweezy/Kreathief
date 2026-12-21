@@ -520,7 +520,13 @@ export default defineConfig(({ mode }) => {
             ) {
               return 'chunk-llm-client';
             }
-            if (normalizedId.includes('/services/graphicDesignStyles')) {
+            if (
+              normalizedId.includes('/services/graphicDesignStyles') ||
+              normalizedId.includes('/services/visualAssetDirector') ||
+              normalizedId.includes('/services/fallbackPhotos') ||
+              normalizedId.includes('/services/textEffectPresets') ||
+              normalizedId.includes('/utils/designPolish')
+            ) {
               return 'chunk-design-styles';
             }
             if (

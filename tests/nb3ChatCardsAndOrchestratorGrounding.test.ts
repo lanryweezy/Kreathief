@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { groundBlueprintLayersWithNb3Cutouts } from '../services/designAgentOrchestrator';
 import { searchLocalNb3CutoutsScored } from '../services/cloudAssetsService';
+import { loadNb3Catalog } from '../services/nb3PackCatalogLoader';
 import type { DesignBlueprint } from '../services/aiDesignDirector';
 
 function makeBlueprint(
@@ -33,6 +34,10 @@ function makeBlueprint(
 }
 
 describe('Design Agent Orchestrator — NB3 3D Cutout Grounding', () => {
+  beforeAll(async () => {
+    await loadNb3Catalog();
+  });
+
   it('grounds high-confidence 3D cutout slots with distinct NB3 WebP assets across 3 directions', () => {
     const usedIds = new Set<string>();
     const bp1 = makeBlueprint('luxury christmas velvet gift box with gold bow');

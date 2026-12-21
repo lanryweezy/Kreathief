@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { GraphNode, GraphWire, NodeGraph, NodeGraphState } from '../types/nodes';
 import { getNodeDefinition } from '../data/nodeDefinitions';
 import { WORKFLOW_PRESETS } from '../data/workflowPresets';
+import { getAIErrorMessage } from '../utils/errorMessages';
 import { log } from '../utils/log';
 
 let nodeIdCounter = 0;
@@ -281,12 +282,20 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => ({
           }));
         } catch (err) {
           log.error(`[NodeGraph] Node ${node.type} (${nodeId}) failed:`, err);
-          const errOutput = { error: String(err) };
+          const friendlyError = getAIErrorMessage(err);
+          const errOutput = { error: friendlyError };
           outputs[nodeId] = errOutput;
           set((state) => ({
             nodeOutputs: { ...state.nodeOutputs, [nodeId]: errOutput },
             nodeProgressStep: { ...state.nodeProgressStep, [nodeId]: 'Failed' },
           }));
+          void import('../store/useStore')
+            .then(({ useStore }) => {
+              useStore.getState().addToast(friendlyError, 'error');
+            })
+            .catch(() => {
+              // Ignore if store is unavailable in isolated unit tests
+            });
         }
       };
 

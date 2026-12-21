@@ -10,6 +10,7 @@ import { AssetCacheService } from '../../services/AssetCacheService';
 import * as stickerService from '../../services/stickerService';
 import { searchBrandLogos } from '../../services/logoDevService';
 import { generateImageWithModel } from '../../services/imageGenService';
+import { getAIErrorMessage, getErrorDetails, ErrorCode } from '../../utils/errorMessages';
 import { aiModelsService } from '../../services/aiModelsService';
 import { removeBackground } from '../../utils/imageProcessor';
 import DOMPurify from 'dompurify';
@@ -766,7 +767,18 @@ export const ElementsPanel = () => {
 
   const handleGenerateAIAsset = async () => {
     const raw = aiAssetPrompt.trim();
-    if (!raw || isGeneratingAsset) {
+    if (isGeneratingAsset) {
+      return;
+    }
+    if (!raw) {
+      setAiAssetError('Describe the asset you want to generate first.');
+      useStore.getState().addToast('Describe the asset you want to generate first.', 'info');
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const offlineMsg = 'You appear to be offline. Connect to the internet to generate AI assets.';
+      setAiAssetError(offlineMsg);
+      useStore.getState().addToast(offlineMsg, 'error');
       return;
     }
     setIsGeneratingAsset(true);
@@ -811,7 +823,16 @@ export const ElementsPanel = () => {
       setAiAssetPrompt('');
     } catch (err: any) {
       log.error('[ElementsPanel] AI Asset generation failed', err);
-      setAiAssetError(err?.message || 'Unable to generate asset. Check your AI API configuration.');
+      const friendlyMsg = getAIErrorMessage(err);
+      setAiAssetError(friendlyMsg);
+      const store = useStore.getState();
+      store.addToast(friendlyMsg, 'error');
+      if (
+        getErrorDetails(err).code === ErrorCode.QUOTA_EXCEEDED &&
+        typeof (store as any).setShowPricingModal === 'function'
+      ) {
+        (store as any).setShowPricingModal(true);
+      }
     } finally {
       setIsGeneratingAsset(false);
     }

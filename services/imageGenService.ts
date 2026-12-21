@@ -25,6 +25,18 @@ import { log } from '../utils/log';
 const FAL_PRIMARY_DEFAULT_ENDPOINT = 'https://fal.run/fal-ai/recraft/v4/pro/text-to-image';
 const FAL_FAST_FAILOVER_ENDPOINT = 'https://fal.run/fal-ai/flux-2-pro';
 
+/**
+ * Auth (401/403), credit exhaustion (402), rate limit (429), safety blocks, and offline
+ * failures will fail identically on any failover model. Rethrow immediately so the UI
+ * receives the real status/reason instead of a generic failover message.
+ */
+const isNonRetryableImageError = (err: unknown): boolean => {
+  const msg = (err instanceof Error ? `${err.name} ${err.message}` : String(err ?? '')).toLowerCase();
+  return /\b401\b|\b402\b|\b403\b|\b429\b|unauthorized|authentication required|insufficient credits|out of credits|too many requests|rate limit|content policy|safety|nsfw|moderation|offline/.test(
+    msg
+  );
+};
+
 const svgToDataUrl = (svg: string): string => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
 
 // Turns a brand kit into a prompt suffix so generations stay on-brand (opt-in).
@@ -194,6 +206,10 @@ export interface GenerateImageOptions {
 }
 
 export async function generateImageWithModel(prompt: string, options: GenerateImageOptions = {}): Promise<string> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('Network error: You appear to be offline. Connect to the internet to generate AI images.');
+  }
+
   const {
     modelId,
     aspectRatio = AspectRatio.SQUARE,
@@ -305,7 +321,7 @@ export async function generateImageWithModel(prompt: string, options: GenerateIm
     }
     throw new Error('No image returned from Fal.ai model');
   } catch (primaryError) {
-    if (!allowFallback || primaryEndpoint === FAL_FAST_FAILOVER_ENDPOINT) {
+    if (!allowFallback || primaryEndpoint === FAL_FAST_FAILOVER_ENDPOINT || isNonRetryableImageError(primaryError)) {
       throw primaryError;
     }
     log.warn('[imageGenService] Primary Fal model failed, retrying with fal-ai/flux/schnell', {
@@ -328,6 +344,9 @@ export async function generateImageWithModel(prompt: string, options: GenerateIm
     throw new Error('No image returned from Fal.ai failover');
   } catch (failoverError) {
     log.error('[imageGenService] Fal.ai image generation failed after failover', failoverError);
+    if (failoverError instanceof Error && isNonRetryableImageError(failoverError)) {
+      throw failoverError;
+    }
     throw new Error('Image generation failed on Fal.ai. Please retry.');
   }
 }

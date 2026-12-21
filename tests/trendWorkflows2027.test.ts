@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
+import { loadNb3Catalog } from '../services/nb3PackCatalogLoader';
 import {
   applyAtkinsonDither,
   applyDitherByAlgorithm,
@@ -188,6 +189,10 @@ describe('1-Bit Bitmap Dithering (Atkinson, Floyd-Steinberg, Bayer)', () => {
 });
 
 describe('2027 Trend Workflows Engine', () => {
+  beforeAll(async () => {
+    await loadNb3Catalog();
+  });
+
   it('matches all 5 slash commands and natural language prompts', () => {
     expect(match2027TrendWorkflow('/bedazzled coat headline in crystals')?.id).toBe('bedazzled');
     expect(match2027TrendWorkflow('/collage-drop make this a phone UI collage')?.id).toBe('collage-drop');

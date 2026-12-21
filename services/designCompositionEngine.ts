@@ -6,7 +6,7 @@
  */
 
 import { Layer, Gradient } from '../types';
-import { ArtboardDesignResult } from './aiDesignDirector';
+import type { ArtboardDesignResult } from './aiDesignDirector';
 import { resolveHeroPhoto } from './visualAssetDirector';
 import { estimateTextDimensions } from '../utils/designPolish';
 import { rankStylesForPrompt } from './designStyleDatabase';

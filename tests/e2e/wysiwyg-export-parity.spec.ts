@@ -2,13 +2,22 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Canvas-to-Export WYSIWYG Parity', () => {
   test('exported PNG preserves custom artboard background, texture overlay, shape, and text', async ({ page }) => {
-    await page.goto('/auth');
-    const guestBtn = page.locator('button:has-text("Guest")').first();
-    await guestBtn.waitFor({ state: 'visible', timeout: 15000 });
-    await guestBtn.evaluate((el: HTMLButtonElement) => el.click());
-    await page.waitForURL('**/dashboard', { timeout: 20000 });
+    await page.addInitScript(() => {
+      const userSession = JSON.stringify({
+        id: 'qa-user',
+        email: 'qa@kreathief.app',
+        name: 'QA Engineer',
+        avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=qa',
+        plan: 'pro',
+      });
+      window.localStorage.setItem('kreathief_guest_session', userSession);
+      window.localStorage.setItem('kreathief_qa_session', userSession);
+      window.localStorage.setItem('kreathief_onboarding_seen', 'true');
+      window.localStorage.setItem('kreathief_onboarding_seen_v2', 'true');
+      window.localStorage.setItem('kreathief_editor_tour_seen', 'true');
+    });
 
-    await page.goto('/studio?tool=textures');
+    await page.goto('/editor', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('[data-artboard-content]', { timeout: 25000 });
 
     // Seed a deterministic fixture artboard via the Zustand store

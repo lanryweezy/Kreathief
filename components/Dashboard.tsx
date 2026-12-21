@@ -17,7 +17,7 @@ import { AspectRatio } from '../types';
 import { EmptyState } from './EmptyState';
 import { Button } from './Button';
 import { log } from '../utils/log';
-import { getErrorDetails, getAIErrorMessage } from '../utils/errorMessages';
+import { getErrorDetails, getAIErrorMessage, ErrorCode } from '../utils/errorMessages';
 import { fuzzyMatch } from '../utils/search';
 import { NodeGraph } from './nodes/NodeGraph';
 import { importPdfAsArtboards } from '../utils/pdfImport';
@@ -237,7 +237,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
       (styleReference
         ? `Reverse-engineer and remix the attached visual reference into a complete multi-layer editable design for ${FORMAT_OPTIONS[selectedFormat].label}`
         : '');
-    if (!effectivePrompt || isGenerating) {
+    if (isGenerating) {
+      return;
+    }
+    if (!effectivePrompt) {
+      addToast('Enter a prompt or attach a reference image to generate.', 'info');
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      addToast('You appear to be offline. Connect to the internet to generate AI images.', 'error');
       return;
     }
     setIsGenerating(true);
@@ -469,7 +477,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
       (styleReference
         ? `A high-aesthetic visual composition remixing the style, lighting, and palette of the visual reference, formatted for ${FORMAT_OPTIONS[selectedFormat].label}`
         : '');
-    if (!effectivePrompt || isGenerating) {
+    if (isGenerating) {
+      return;
+    }
+    if (!effectivePrompt) {
+      addToast('Enter a prompt or attach a reference image to generate.', 'info');
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      addToast('You appear to be offline. Connect to the internet to generate AI images.', 'error');
       return;
     }
     setIsGenerating(true);
@@ -574,7 +590,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
       }
     } catch (error) {
       log.error('[DashboardAI] Generation failed', error);
+      const details = getErrorDetails(error);
       addToast(getAIErrorMessage(error), 'error');
+      if (details.code === ErrorCode.QUOTA_EXCEEDED) {
+        setShowPricingModal(true);
+      }
     } finally {
       setIsGenerating(false);
     }
@@ -588,6 +608,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
     isGenerating,
     openVariationInStudio,
     addToast,
+    setShowPricingModal,
   ]);
 
   useEffect(() => {

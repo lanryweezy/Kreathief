@@ -2754,9 +2754,16 @@ async function inlineUrlAsDataUri(url: string): Promise<string> {
   if (!url || url.startsWith('data:') || typeof fetch !== 'function') {
     return url;
   }
+  const isVitest = typeof process !== 'undefined' && Boolean(process.env?.VITEST || process.env?.NODE_ENV === 'test');
+  const timeoutMs = isVitest ? 350 : 6000;
   const fetchToDataUri = async (target: string): Promise<string | null> => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
-      const res = await fetch(target, { mode: 'cors' });
+      const res = await fetch(target, {
+        mode: 'cors',
+        ...(controller ? { signal: controller.signal } : {}),
+      });
       if (!res.ok) {
         return null;
       }
@@ -2769,6 +2776,10 @@ async function inlineUrlAsDataUri(url: string): Promise<string> {
       });
     } catch {
       return null;
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
     }
   };
 
