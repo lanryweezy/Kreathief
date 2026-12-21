@@ -6,7 +6,6 @@ import { Icons } from '../constants';
 import { STARTER_TEMPLATES, createProjectFromTemplate } from '../data/templates';
 import { ConfirmModal } from './modals/ConfirmModal';
 import { CreateProjectModal } from './modals/CreateProjectModal';
-import { DashboardQuickCreateBar } from './dashboard/DashboardQuickCreateBar';
 import { DashboardProjectCard } from './dashboard/DashboardProjectCard';
 import { PricingModal } from './PricingModal';
 import { useStore } from '../store/useStore';
@@ -1632,10 +1631,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
               </div>
               {activeLibraryTab === 'recent' && (
                 <>
-                  <DashboardQuickCreateBar
-                    onOpenCustomSize={() => setShowCreateModal(true)}
-                    onQuickCreate={handleCreateCustomBlankProject}
-                  />
                   {!isLoading && projects.length > 0 && filteredProjects.length === 0 ? (
                     <EmptyState
                       icon={Icons.Search}
