@@ -2,6 +2,602 @@
   "version": 1,
   "packs": [
     {
+      "id": "nb3-fruits-50-2027",
+      "title": "50 Fresh 3D Fruits",
+      "subtitle": "50 studio-lit transparent 3D cutouts of classic, African, tropical, citrus, berry & exotic fruits",
+      "accentColor": "#16a34a",
+      "badge": "FRUITS 3D",
+      "items": [
+        {
+          "id": "nb3-fruit-01-red-apple",
+          "name": "Glossy Red Apple 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-01-red-apple.webp",
+          "keywords": ["apple", "red apple", "fresh", "orchard", "juice", "fruit", "fruits", "food", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-02-green-apple",
+          "name": "Granny Smith Green Apple 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-02-green-apple.webp",
+          "keywords": ["apple", "green apple", "crisp", "healthy", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-03-banana-bunch",
+          "name": "Ripe Golden Banana Bunch 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-03-banana-bunch.webp",
+          "keywords": ["banana", "yellow", "tropical", "smoothie", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-04-navel-orange",
+          "name": "Fresh Navel Orange & Slice 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-04-navel-orange.webp",
+          "keywords": ["orange", "citrus", "vitamin c", "juice", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-05-strawberry",
+          "name": "Juicy Red Strawberry 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-05-strawberry.webp",
+          "keywords": [
+            "strawberry",
+            "berry",
+            "red",
+            "dessert",
+            "smoothie",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-06-purple-grapes",
+          "name": "Fresh Purple Grapes Bunch 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-06-purple-grapes.webp",
+          "keywords": ["grapes", "purple grapes", "wine", "vineyard", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-07-green-grapes",
+          "name": "Green Seedless Grapes Bunch 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-07-green-grapes.webp",
+          "keywords": ["grapes", "green grapes", "fresh", "snack", "fruit", "fruits", "food", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-08-watermelon-slice",
+          "name": "Juicy Red Watermelon Slice 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-08-watermelon-slice.webp",
+          "keywords": [
+            "watermelon",
+            "melon",
+            "summer",
+            "slice",
+            "refreshing",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-09-pineapple",
+          "name": "Golden Tropical Pineapple 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-09-pineapple.webp",
+          "keywords": ["pineapple", "tropical", "summer", "juice", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-10-ripe-mango",
+          "name": "Ripe Sunset Tropical Mango 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-10-ripe-mango.webp",
+          "keywords": [
+            "mango",
+            "tropical",
+            "sweet",
+            "african",
+            "juice",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-11-pawpaw-papaya",
+          "name": "Halved Ripe Papaya (Pawpaw) 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-11-pawpaw-papaya.webp",
+          "keywords": [
+            "papaya",
+            "pawpaw",
+            "tropical",
+            "african",
+            "breakfast",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-12-coconut-half",
+          "name": "Cracked Tropical Coconut Halves 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-12-coconut-half.webp",
+          "keywords": [
+            "coconut",
+            "tropical",
+            "palm",
+            "coconut water",
+            "african",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-13-golden-plantain",
+          "name": "Ripe Sweet African Plantains 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-13-golden-plantain.webp",
+          "keywords": [
+            "plantain",
+            "dodo",
+            "african",
+            "nigerian",
+            "tropical",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-14-african-star-apple",
+          "name": "African Star Apple (Agbalumo / Udara) 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-14-african-star-apple.webp",
+          "keywords": [
+            "agbalumo",
+            "udara",
+            "star apple",
+            "african",
+            "nigerian",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-15-soursop",
+          "name": "Fresh Tropical Soursop (Graviola) 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-15-soursop.webp",
+          "keywords": [
+            "soursop",
+            "graviola",
+            "tropical",
+            "african",
+            "smoothie",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-16-guava-pink",
+          "name": "Halved Pink Tropical Guava 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-16-guava-pink.webp",
+          "keywords": ["guava", "pink guava", "tropical", "juice", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-17-passion-fruit",
+          "name": "Halved Purple Passion Fruit 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-17-passion-fruit.webp",
+          "keywords": [
+            "passion fruit",
+            "maracuja",
+            "tropical",
+            "cocktail",
+            "juice",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-18-dragon-fruit",
+          "name": "Vibrant Pink Dragon Fruit (Pitaya) 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-18-dragon-fruit.webp",
+          "keywords": [
+            "dragon fruit",
+            "pitaya",
+            "exotic",
+            "smoothie bowl",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-19-starfruit-carambola",
+          "name": "Golden Starfruit (Carambola) 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-19-starfruit-carambola.webp",
+          "keywords": [
+            "starfruit",
+            "carambola",
+            "tropical",
+            "exotic",
+            "garnish",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-20-jackfruit",
+          "name": "Ripe Tropical Jackfruit & Bulbs 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-20-jackfruit.webp",
+          "keywords": ["jackfruit", "tropical", "exotic", "vegan", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-21-yellow-lemon",
+          "name": "Fresh Yellow Lemon & Wedge 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-21-yellow-lemon.webp",
+          "keywords": ["lemon", "citrus", "yellow", "cocktail", "zest", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-22-green-lime",
+          "name": "Fresh Green Lime & Slice 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-22-green-lime.webp",
+          "keywords": ["lime", "citrus", "green", "mojito", "cocktail", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-23-pink-grapefruit",
+          "name": "Halved Ruby Pink Grapefruit 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-23-pink-grapefruit.webp",
+          "keywords": ["grapefruit", "citrus", "breakfast", "pink", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-24-tangerine",
+          "name": "Sweet Tangerine & Segments 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-24-tangerine.webp",
+          "keywords": ["tangerine", "mandarin", "citrus", "orange", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-25-blueberries",
+          "name": "Fresh Dewy Blueberries Cluster 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-25-blueberries.webp",
+          "keywords": [
+            "blueberries",
+            "blueberry",
+            "berry",
+            "antioxidant",
+            "smoothie",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-26-raspberries",
+          "name": "Velvety Red Raspberries Cluster 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-26-raspberries.webp",
+          "keywords": ["raspberries", "raspberry", "berry", "dessert", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-27-blackberries",
+          "name": "Glossy Dark Blackberries Cluster 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-27-blackberries.webp",
+          "keywords": ["blackberries", "blackberry", "berry", "dark", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-28-sweet-cherries",
+          "name": "Twin Glossy Red Cherries 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-28-sweet-cherries.webp",
+          "keywords": ["cherries", "cherry", "red", "dessert", "sweet", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-29-juicy-peach",
+          "name": "Ripe Velvety Peach with Leaf 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-29-juicy-peach.webp",
+          "keywords": ["peach", "stone fruit", "summer", "sweet", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-30-green-pear",
+          "name": "Fresh Bartlett Green Pear 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-30-green-pear.webp",
+          "keywords": ["pear", "green pear", "orchard", "autumn", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-31-plum",
+          "name": "Deep Purple Ripe Plum 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-31-plum.webp",
+          "keywords": ["plum", "purple", "stone fruit", "orchard", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-32-apricot",
+          "name": "Velvety Orange Apricot Halved 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-32-apricot.webp",
+          "keywords": ["apricot", "orange", "stone fruit", "summer", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-33-cantaloupe",
+          "name": "Halved Orange Cantaloupe Melon 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-33-cantaloupe.webp",
+          "keywords": ["cantaloupe", "melon", "orange", "summer", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-34-honeydew-melon",
+          "name": "Fresh Green Honeydew Melon Wedge 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-34-honeydew-melon.webp",
+          "keywords": ["honeydew", "melon", "green", "refreshing", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-35-pomegranate",
+          "name": "Cracked Ruby Pomegranate 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-35-pomegranate.webp",
+          "keywords": ["pomegranate", "ruby", "antioxidant", "exotic", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-36-green-kiwi",
+          "name": "Halved Emerald Green Kiwi 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-36-green-kiwi.webp",
+          "keywords": [
+            "kiwi",
+            "kiwifruit",
+            "green",
+            "smoothie",
+            "tropical",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-37-avocado-half",
+          "name": "Halved Creamy Hass Avocado 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-37-avocado-half.webp",
+          "keywords": [
+            "avocado",
+            "guacamole",
+            "healthy",
+            "brunch",
+            "green",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-38-fresh-fig",
+          "name": "Halved Purple Fresh Fig 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-38-fresh-fig.webp",
+          "keywords": ["fig", "purple fig", "mediterranean", "gourmet", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-39-lychee",
+          "name": "Peeled & Whole Red Lychee 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-39-lychee.webp",
+          "keywords": ["lychee", "exotic", "asian", "cocktail", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-40-rambutan",
+          "name": "Spiky Red Tropical Rambutan 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-40-rambutan.webp",
+          "keywords": ["rambutan", "exotic", "tropical", "spiky", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-41-persimmon",
+          "name": "Glossy Orange Persimmon 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-41-persimmon.webp",
+          "keywords": ["persimmon", "sharon fruit", "autumn", "orange", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-42-blood-orange",
+          "name": "Halved Crimson Blood Orange 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-42-blood-orange.webp",
+          "keywords": ["blood orange", "citrus", "crimson", "cocktail", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-43-cranberries",
+          "name": "Glossy Red Cranberries Cluster 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-43-cranberries.webp",
+          "keywords": [
+            "cranberries",
+            "cranberry",
+            "berry",
+            "holiday",
+            "juice",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-44-mulberries",
+          "name": "Dark Purple Mulberries Cluster 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-44-mulberries.webp",
+          "keywords": ["mulberries", "mulberry", "berry", "superfood", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-45-mangosteen",
+          "name": "Cracked Purple Mangosteen 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-45-mangosteen.webp",
+          "keywords": [
+            "mangosteen",
+            "exotic",
+            "tropical",
+            "queen of fruits",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-46-durian",
+          "name": "Spiky Tropical Durian & Pod 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-46-durian.webp",
+          "keywords": [
+            "durian",
+            "exotic",
+            "tropical",
+            "king of fruits",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-47-pomelo",
+          "name": "Halved Pink Pomelo Citrus 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-47-pomelo.webp",
+          "keywords": ["pomelo", "citrus", "pink", "grapefruit", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-fruit-48-dates-cluster",
+          "name": "Glossy Medjool Dates on Branch 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-48-dates-cluster.webp",
+          "keywords": [
+            "dates",
+            "medjool",
+            "ramadan",
+            "sweet",
+            "middle eastern",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-49-tamarind",
+          "name": "Cracked Brown Tamarind Pods 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-49-tamarind.webp",
+          "keywords": [
+            "tamarind",
+            "tropical",
+            "african",
+            "spice",
+            "tangy",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-fruit-50-cashew-apple",
+          "name": "Tropical Red-Yellow Cashew Apple 3D",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-fruit-50-cashew-apple.webp",
+          "keywords": [
+            "cashew",
+            "cashew apple",
+            "african",
+            "nigerian",
+            "tropical",
+            "fruit",
+            "fruits",
+            "food",
+            "fresh",
+            "3d",
+            "nb3"
+          ]
+        }
+      ]
+    },
+    {
       "id": "nb3-faith-gospel-2027",
       "title": "Church, Faith & Religious 3D",
       "subtitle": "25 golden crosses, Bibles, doves, pulpits, worship gear, Ramadan lanterns, mosques & spiritual emblems",
