@@ -203,6 +203,19 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     },
   },
 
+  {
+    id: 'sticky-note',
+    type: 'sticky-note',
+    category: 'input',
+    label: 'Sticky Note',
+    description: 'Document sections of your workflow (0 credits, skipped during run)',
+    icon: 'Edit',
+    inputs: [],
+    outputs: [],
+    defaults: { title: 'Workflow Note', note: 'Describe this stage of your pipeline...', color: 'amber' },
+    execute: async () => ({}),
+  },
+
   // ═══════════════════════════════════════════════════════════════════
   // AI MODEL NODES
   // ═══════════════════════════════════════════════════════════════════

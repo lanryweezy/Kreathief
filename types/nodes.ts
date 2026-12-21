@@ -31,6 +31,7 @@ export interface GraphNode {
   width?: number;
   height?: number;
   bypassed?: boolean;
+  collapsed?: boolean;
 }
 
 export interface GraphWire {
@@ -63,6 +64,7 @@ export interface WorkflowPreset {
 export interface NodeGraphState {
   graph: NodeGraph;
   selectedNodeId: string | null;
+  selectedNodeIds?: string[];
   selectedWireId: string | null;
   isExecuting: boolean;
   executionOrder: string[];

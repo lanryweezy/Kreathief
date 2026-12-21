@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useNodeGraph, wouldCreateCycle } from '../../hooks/useNodeGraph';
 import { estimateNodeGraphCredits } from '../../utils/nodePixelOps';
+import { validateNodeGraph } from '../../utils/nodeGraphValidator';
 
 describe('Node Graph Pro Upgrades (Undo/Redo, Cycle Guard, Auto-Arrange, Partial Run, NB3 Cutout)', () => {
   beforeEach(() => {
@@ -148,5 +149,37 @@ describe('Node Graph Pro Upgrades (Undo/Redo, Cycle Guard, Auto-Arrange, Partial
     // Force re-run bypasses cache cleanly
     await useNodeGraph.getState().executeGraph({ force: true });
     expect(useNodeGraph.getState().nodeProgressStep?.[firstNodeId]).toBe('Completed');
+  });
+
+  it('supports multi-select, copy/paste preserving internal wires, collapse toggle, and pre-flight validation', () => {
+    const store = useNodeGraph.getState();
+    const n1 = store.addNode('nb3-cutout', 60, 100);
+    const n2 = store.addNode('filter', 360, 100);
+    const note = store.addNode('sticky-note', 60, 320);
+    useNodeGraph.getState().addWire(n1, 'image', n2, 'image');
+
+    // Pre-flight validation ignores sticky-note, flags missing export node
+    const diagnostics = validateNodeGraph(useNodeGraph.getState().graph);
+    expect(diagnostics.some((d) => d.id === 'missing_export')).toBe(true);
+    expect(diagnostics.some((d) => d.nodeId === note)).toBe(false);
+
+    // Multi-select n1 + n2, copy & paste preserves the internal wire
+    useNodeGraph.getState().selectNode(n1, false);
+    useNodeGraph.getState().selectNode(n2, true);
+    expect(useNodeGraph.getState().selectedNodeIds?.length).toBe(2);
+    expect(useNodeGraph.getState().copySelectedNodes()).toBe(2);
+
+    const pasted = useNodeGraph.getState().pasteClipboardNodes();
+    expect(pasted.length).toBe(2);
+    expect(useNodeGraph.getState().graph.nodes.length).toBe(5);
+    expect(useNodeGraph.getState().graph.wires.length).toBe(2);
+
+    // Collapse toggle works cleanly
+    useNodeGraph.getState().toggleCollapseNode(n1);
+    expect(useNodeGraph.getState().graph.nodes.find((n) => n.id === n1)?.collapsed).toBe(true);
+
+    // Batch removeNodes removes pasted group cleanly
+    useNodeGraph.getState().removeNodes(pasted);
+    expect(useNodeGraph.getState().graph.nodes.length).toBe(3);
   });
 });

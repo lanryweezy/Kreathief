@@ -65,6 +65,8 @@ export function Node({
 }: NodeProps) {
   const [activeScenicId, setActiveScenicId] = useState<string>('tshirt');
   const removeNode = useNodeGraph((s) => s.removeNode);
+  const selectNode = useNodeGraph((s) => s.selectNode);
+  const toggleCollapseNode = useNodeGraph((s) => s.toggleCollapseNode);
   const nodeOutputs = useNodeGraph((s) => s.nodeOutputs);
   const executeGraph = useNodeGraph((s) => s.executeGraph);
   const isExecuting = useNodeGraph((s) => s.isExecuting);
@@ -77,9 +79,13 @@ export function Node({
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
+      if (e.shiftKey) {
+        selectNode(node.id, true);
+        return;
+      }
       onMouseDown(e, node.id);
     },
-    [onMouseDown, node.id]
+    [onMouseDown, selectNode, node.id]
   );
 
   const handleDoubleClick = useCallback(
@@ -160,6 +166,18 @@ export function Node({
               <span>Running</span>
             </div>
           )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleCollapseNode(node.id);
+            }}
+            aria-label={node.collapsed ? 'Expand node' : 'Collapse node'}
+            title={node.collapsed ? 'Expand node (H)' : 'Collapse node (H)'}
+            className="w-4 h-4 rounded bg-white/15 hover:bg-white/30 flex items-center justify-center text-white/80 text-[9px] font-bold"
+          >
+            {node.collapsed ? '+' : '-'}
+          </button>
           {isSelected && !isExecutingNode && (
             <button
               onClick={handleDelete}
@@ -222,8 +240,29 @@ export function Node({
         </div>
 
         {/* Custom Interactive Settings Inputs */}
-        {isVisible && (
+        {isVisible && !node.collapsed && (
           <div className="px-3 pb-3 space-y-2.5">
+            {/* STICKY NOTE ANNOTATION NODE */}
+            {node.type === 'sticky-note' && (
+              <div className="space-y-1.5" onMouseDown={(e) => e.stopPropagation()}>
+                <input
+                  aria-label="Sticky note title"
+                  type="text"
+                  value={node.settings.title || ''}
+                  onChange={(e) => onSettingsChange?.('title', e.target.value)}
+                  placeholder="Section title..."
+                  className="w-full bg-amber-500/10 border border-amber-400/30 rounded-lg px-2 py-1 text-[10px] font-bold text-amber-200 focus:outline-none focus:border-amber-400"
+                />
+                <textarea
+                  aria-label="Sticky note body"
+                  rows={3}
+                  value={node.settings.note || ''}
+                  onChange={(e) => onSettingsChange?.('note', e.target.value)}
+                  placeholder="Write pipeline notes..."
+                  className="w-full bg-black/30 border border-white/10 rounded-lg px-2 py-1.5 text-[10px] text-zinc-200 focus:outline-none focus:border-amber-400 resize-none"
+                />
+              </div>
+            )}
             {/* TEXT PROMPT NODE */}
             {node.type === 'text-prompt' && (
               <div className="space-y-2 pt-1 border-t border-white/5" onMouseDown={(e) => e.stopPropagation()}>

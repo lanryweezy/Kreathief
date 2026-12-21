@@ -136,12 +136,17 @@ const collectInputs = (
 interface NodeGraphActions {
   addNode: (type: string, x?: number, y?: number) => string;
   removeNode: (nodeId: string) => void;
+  removeNodes: (nodeIds: string[]) => void;
   duplicateNode: (nodeId: string) => string | null;
   toggleBypassNode: (nodeId: string) => void;
+  toggleCollapseNode: (nodeId: string) => void;
   moveNode: (nodeId: string, x: number, y: number) => void;
   addWire: (fromNode: string, fromPort: string, toNode: string, toPort: string) => boolean;
   removeWire: (wireId: string) => void;
-  selectNode: (nodeId: string | null) => void;
+  selectNode: (nodeId: string | null, additive?: boolean) => void;
+  selectAllNodes: () => void;
+  copySelectedNodes: () => number;
+  pasteClipboardNodes: () => string[];
   selectWire: (wireId: string | null) => void;
   updateNodeSettings: (nodeId: string, settings: Record<string, any>) => void;
   executeGraph: (options?: { force?: boolean }) => Promise<void>;
@@ -167,6 +172,7 @@ interface NodeGraphHistoryState {
   canUndo: boolean;
   canRedo: boolean;
   nodeCacheKeys: Record<string, string>;
+  clipboard: { nodes: GraphNode[]; wires: GraphWire[] } | null;
 }
 
 type NodeGraphStore = NodeGraphState & NodeGraphHistoryState & NodeGraphActions;
@@ -201,7 +207,9 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
     canUndo: false,
     canRedo: false,
     nodeCacheKeys: {},
+    clipboard: null,
     selectedNodeId: null,
+    selectedNodeIds: [],
     selectedWireId: null,
     isExecuting: false,
     executionOrder: [],
@@ -261,9 +269,31 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
           wires: state.graph.wires.filter((w) => w.fromNode !== nodeId && w.toNode !== nodeId),
           updatedAt: Date.now(),
         };
+        const nextSelectedIds = (state.selectedNodeIds || []).filter((id) => id !== nodeId);
         return {
           ...pushHistory(state.graph, nextGraph),
-          selectedNodeId: state.selectedNodeId === nodeId ? null : state.selectedNodeId,
+          selectedNodeId: state.selectedNodeId === nodeId ? nextSelectedIds[0] || null : state.selectedNodeId,
+          selectedNodeIds: nextSelectedIds,
+        };
+      });
+    },
+
+    removeNodes: (nodeIds) => {
+      if (!nodeIds.length) {
+        return;
+      }
+      const removeSet = new Set(nodeIds);
+      set((state) => {
+        const nextGraph: NodeGraph = {
+          ...state.graph,
+          nodes: state.graph.nodes.filter((n) => !removeSet.has(n.id)),
+          wires: state.graph.wires.filter((w) => !removeSet.has(w.fromNode) && !removeSet.has(w.toNode)),
+          updatedAt: Date.now(),
+        };
+        return {
+          ...pushHistory(state.graph, nextGraph),
+          selectedNodeId: null,
+          selectedNodeIds: [],
         };
       });
     },
@@ -363,8 +393,108 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
       });
     },
 
-    selectNode: (nodeId) => {
-      set({ selectedNodeId: nodeId, selectedWireId: null });
+    selectNode: (nodeId, additive = false) => {
+      set((state) => {
+        if (!nodeId) {
+          return { selectedNodeId: null, selectedNodeIds: [], selectedWireId: null };
+        }
+        if (additive) {
+          const prev = state.selectedNodeIds || (state.selectedNodeId ? [state.selectedNodeId] : []);
+          const exists = prev.includes(nodeId);
+          const next = exists ? prev.filter((id) => id !== nodeId) : [...prev, nodeId];
+          return {
+            selectedNodeId: next[next.length - 1] || null,
+            selectedNodeIds: next,
+            selectedWireId: null,
+          };
+        }
+        return { selectedNodeId: nodeId, selectedNodeIds: [nodeId], selectedWireId: null };
+      });
+    },
+
+    selectAllNodes: () => {
+      const ids = get().graph.nodes.map((n) => n.id);
+      set({
+        selectedNodeId: ids[ids.length - 1] || null,
+        selectedNodeIds: ids,
+        selectedWireId: null,
+      });
+    },
+
+    copySelectedNodes: () => {
+      const { graph, selectedNodeId, selectedNodeIds } = get();
+      const ids =
+        selectedNodeIds && selectedNodeIds.length > 0 ? selectedNodeIds : selectedNodeId ? [selectedNodeId] : [];
+      if (ids.length === 0) {
+        return 0;
+      }
+      const idSet = new Set(ids);
+      const nodes = graph.nodes.filter((n) => idSet.has(n.id)).map((n) => structuredClone(n));
+      const wires = graph.wires
+        .filter((w) => idSet.has(w.fromNode) && idSet.has(w.toNode))
+        .map((w) => structuredClone(w));
+      set({ clipboard: { nodes, wires } });
+      return nodes.length;
+    },
+
+    pasteClipboardNodes: () => {
+      const { clipboard, graph } = get();
+      if (!clipboard || clipboard.nodes.length === 0) {
+        return [];
+      }
+      const idMap = new Map<string, string>();
+      const newNodes: GraphNode[] = clipboard.nodes.map((n) => {
+        const nextId = genNodeId();
+        idMap.set(n.id, nextId);
+        return {
+          ...structuredClone(n),
+          id: nextId,
+          x: n.x + 56,
+          y: n.y + 56,
+        };
+      });
+      const newWires: GraphWire[] = clipboard.wires
+        .map((w) => {
+          const fromNode = idMap.get(w.fromNode);
+          const toNode = idMap.get(w.toNode);
+          if (!fromNode || !toNode) {
+            return null;
+          }
+          return {
+            ...structuredClone(w),
+            id: genWireId(),
+            fromNode,
+            toNode,
+          };
+        })
+        .filter((w): w is GraphWire => Boolean(w));
+
+      const pastedIds = newNodes.map((n) => n.id);
+      const nextGraph: NodeGraph = {
+        ...graph,
+        nodes: [...graph.nodes, ...newNodes],
+        wires: [...graph.wires, ...newWires],
+        updatedAt: Date.now(),
+      };
+      set({
+        ...pushHistory(graph, nextGraph),
+        selectedNodeId: pastedIds[pastedIds.length - 1] || null,
+        selectedNodeIds: pastedIds,
+        selectedWireId: null,
+      });
+      return pastedIds;
+    },
+
+    toggleCollapseNode: (nodeId) => {
+      set((state) => {
+        const nextGraph: NodeGraph = {
+          ...state.graph,
+          nodes: state.graph.nodes.map((n) => (n.id === nodeId ? { ...n, collapsed: !n.collapsed } : n)),
+          updatedAt: Date.now(),
+        };
+        persistGraph(nextGraph);
+        return { graph: nextGraph };
+      });
     },
 
     toggleBypassNode: (nodeId) => {

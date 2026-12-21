@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState, useEffect } from 'react';
+import React, { useCallback, useRef, useState, useEffect, useMemo } from 'react';
 import { useNodeGraph } from '../../hooks/useNodeGraph';
 import { useNodeDrag } from '../../hooks/useNodeDrag';
 import { getNodeDefinition, NODE_DEFINITIONS } from '../../data/nodeDefinitions';
@@ -8,6 +8,7 @@ import { NodeSidebar } from './NodeSidebar';
 import { WorkflowPresets } from './WorkflowPresets';
 import { NodeMinimap } from './NodeMinimap';
 import { estimateNodeGraphCredits } from '../../utils/nodePixelOps';
+import { validateNodeGraph } from '../../utils/nodeGraphValidator';
 import { Icons } from '../../constants';
 
 export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (result: any) => void }> = ({
@@ -17,15 +18,21 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
   const {
     graph,
     selectedNodeId,
+    selectedNodeIds,
     selectedWireId,
     nodeOutputs,
     viewport,
     wireState,
     addNode,
     removeNode,
+    removeNodes,
     duplicateNode,
     toggleBypassNode,
+    toggleCollapseNode,
     selectNode,
+    selectAllNodes,
+    copySelectedNodes,
+    pasteClipboardNodes,
     selectWire,
     removeWire,
     updateNodeSettings,
@@ -128,6 +135,35 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
         toggleBypassNode(selectedNodeId);
         return;
       }
+      if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && selectedNodeId) {
+        e.preventDefault();
+        toggleCollapseNode(selectedNodeId);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        selectAllNodes();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+        const count = copySelectedNodes();
+        if (count > 0) {
+          e.preventDefault();
+        }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+        const pasted = pasteClipboardNodes();
+        if (pasted.length > 0) {
+          e.preventDefault();
+        }
+        return;
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedNodeIds && selectedNodeIds.length > 1) {
+        e.preventDefault();
+        removeNodes(selectedNodeIds);
+        return;
+      }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedWireId) {
         e.preventDefault();
         removeWire(selectedWireId);
@@ -144,7 +180,24 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
     };
     window.addEventListener('keydown', onShortcutKeyDown);
     return () => window.removeEventListener('keydown', onShortcutKeyDown);
-  }, [undo, redo, duplicateNode, toggleBypassNode, removeWire, selectedNodeId, selectedWireId, showQuickAdd]);
+  }, [
+    undo,
+    redo,
+    duplicateNode,
+    toggleBypassNode,
+    toggleCollapseNode,
+    selectAllNodes,
+    copySelectedNodes,
+    pasteClipboardNodes,
+    removeNodes,
+    removeWire,
+    selectedNodeId,
+    selectedNodeIds,
+    selectedWireId,
+    showQuickAdd,
+  ]);
+
+  const diagnostics = useMemo(() => validateNodeGraph(graph), [graph]);
 
   useEffect(() => {
     window.addEventListener('keydown', handlers.onKeyDown);
@@ -370,6 +423,22 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          {diagnostics.length > 0 && (
+            <button
+              type="button"
+              data-testid="node-graph-diagnostics-pill"
+              onClick={() => {
+                const firstWithNode = diagnostics.find((d) => d.nodeId);
+                if (firstWithNode?.nodeId) {
+                  selectNode(firstWithNode.nodeId);
+                }
+              }}
+              title={diagnostics.map((d) => d.message).join('\n')}
+              className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/35 hover:bg-rose-500/25 transition-colors"
+            >
+              {diagnostics.length} {diagnostics.length === 1 ? 'Check' : 'Checks'}
+            </button>
+          )}
           <button
             onClick={() => setShowAiFlowBuilder((prev) => !prev)}
             title="Describe a workflow in plain English to auto-build connected nodes"
@@ -629,7 +698,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                 <Node
                   key={node.id}
                   node={node}
-                  isSelected={selectedNodeId === node.id}
+                  isSelected={selectedNodeId === node.id || Boolean(selectedNodeIds?.includes(node.id))}
                   isVisible={isVisible}
                   output={nodeOutputs[node.id]}
                   onMouseDown={handlers.onNodeMouseDown}
