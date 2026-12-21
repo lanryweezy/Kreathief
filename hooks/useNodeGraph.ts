@@ -136,6 +136,7 @@ interface NodeGraphActions {
   addNode: (type: string, x?: number, y?: number) => string;
   removeNode: (nodeId: string) => void;
   duplicateNode: (nodeId: string) => string | null;
+  toggleBypassNode: (nodeId: string) => void;
   moveNode: (nodeId: string, x: number, y: number) => void;
   addWire: (fromNode: string, fromPort: string, toNode: string, toPort: string) => boolean;
   removeWire: (wireId: string) => void;
@@ -221,6 +222,7 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
     snapToGrid: true,
     nodeProgress: {},
     nodeProgressStep: {},
+    nodeDurations: {},
 
     addNode: (type, x = 100, y = 100) => {
       const id = genNodeId();
@@ -361,6 +363,17 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
       set({ selectedNodeId: nodeId, selectedWireId: null });
     },
 
+    toggleBypassNode: (nodeId) => {
+      set((state) => {
+        const nextGraph: NodeGraph = {
+          ...state.graph,
+          nodes: state.graph.nodes.map((n) => (n.id === nodeId ? { ...n, bypassed: !n.bypassed } : n)),
+          updatedAt: Date.now(),
+        };
+        return pushHistory(state.graph, nextGraph);
+      });
+    },
+
     selectWire: (wireId) => {
       set({ selectedWireId: wireId, selectedNodeId: null });
     },
@@ -415,13 +428,27 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
           }));
 
           try {
-            const result = await def.execute(inputs, node.settings);
+            const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            let result: Record<string, any>;
+            if (node.bypassed) {
+              const firstInputVal = Object.values(inputs)[0];
+              const firstOutId = def.outputs[0]?.id || 'image';
+              result =
+                firstInputVal !== undefined ? { [firstOutId]: firstInputVal, bypassed: true } : { bypassed: true };
+            } else {
+              result = await def.execute(inputs, node.settings);
+            }
+            const durationMs = Math.max(
+              0,
+              Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt)
+            );
             outputs[nodeId] = result;
             // Stream live output and progress metrics per completed node
             set((state) => ({
               nodeOutputs: { ...state.nodeOutputs, [nodeId]: result },
               nodeProgress: { ...state.nodeProgress, [nodeId]: 100 },
-              nodeProgressStep: { ...state.nodeProgressStep, [nodeId]: 'Completed' },
+              nodeProgressStep: { ...state.nodeProgressStep, [nodeId]: node.bypassed ? 'Bypassed' : 'Completed' },
+              nodeDurations: { ...(state.nodeDurations || {}), [nodeId]: durationMs },
             }));
           } catch (err) {
             log.error(`[NodeGraph] Node ${node.type} (${nodeId}) failed:`, err);
@@ -544,12 +571,26 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
             nodeProgressStep: { ...state.nodeProgressStep, [nodeId]: 'Running node...' },
           }));
           try {
-            const result = await def.execute(inputs, node.settings);
+            const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            let result: Record<string, any>;
+            if (node.bypassed) {
+              const firstInputVal = Object.values(inputs)[0];
+              const firstOutId = def.outputs[0]?.id || 'image';
+              result =
+                firstInputVal !== undefined ? { [firstOutId]: firstInputVal, bypassed: true } : { bypassed: true };
+            } else {
+              result = await def.execute(inputs, node.settings);
+            }
+            const durationMs = Math.max(
+              0,
+              Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt)
+            );
             outputs[nodeId] = result;
             set((state) => ({
               nodeOutputs: { ...state.nodeOutputs, [nodeId]: result },
               nodeProgress: { ...state.nodeProgress, [nodeId]: 100 },
-              nodeProgressStep: { ...state.nodeProgressStep, [nodeId]: 'Completed' },
+              nodeProgressStep: { ...state.nodeProgressStep, [nodeId]: node.bypassed ? 'Bypassed' : 'Completed' },
+              nodeDurations: { ...(state.nodeDurations || {}), [nodeId]: durationMs },
             }));
           } catch (err) {
             const friendlyError = getAIErrorMessage(err);

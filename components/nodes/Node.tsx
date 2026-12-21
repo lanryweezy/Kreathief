@@ -71,6 +71,7 @@ export function Node({
   const executingNodeId = useNodeGraph((s) => s.executingNodeId);
   const nodeProgress = useNodeGraph((s) => s.nodeProgress);
   const nodeProgressStep = useNodeGraph((s) => s.nodeProgressStep);
+  const nodeDurations = useNodeGraph((s) => s.nodeDurations);
   const def = getNodeDefinition(node.type);
 
   const handleMouseDown = useCallback(
@@ -116,7 +117,9 @@ export function Node({
     <div
       className={`absolute select-none cursor-grab active:cursor-grabbing transition-all duration-200 ${
         isSelected ? `ring-2 ring-brand-500 shadow-2xl ${glowColor}` : 'shadow-xl'
-      } ${isExecutingNode ? 'ring-2 ring-green-500 shadow-2xl shadow-green-500/30 animate-pulse scale-[1.01]' : ''}`}
+      } ${isExecutingNode ? 'ring-2 ring-green-500 shadow-2xl shadow-green-500/30 animate-pulse scale-[1.01]' : ''} ${
+        node.bypassed ? 'opacity-55 saturate-50' : ''
+      }`}
       style={{ left: node.x, top: node.y, width: node.width || defaultNodeWidth }}
       onMouseDown={handleMouseDown}
       onDoubleClick={handleDoubleClick}
@@ -133,6 +136,16 @@ export function Node({
             return <NodeIcon className="w-3.5 h-3.5 text-white/90" />;
           })()}
           <span className="text-xs font-medium text-white truncate flex-1">{def.label}</span>
+          {node.bypassed && (
+            <span className="px-1.5 py-0.5 rounded bg-black/40 text-amber-300 text-[8px] font-black uppercase tracking-wider">
+              Muted
+            </span>
+          )}
+          {!node.bypassed && !isExecutingNode && nodeDurations?.[node.id] !== undefined && (
+            <span className="px-1.5 py-0.5 rounded bg-black/30 text-white/80 text-[8px] font-mono font-bold">
+              {nodeDurations[node.id]}ms
+            </span>
+          )}
           {isExecutingNode && (
             <div className="flex items-center gap-1 bg-white/20 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider">
               <Icons.Loader className="w-2.5 h-2.5 animate-spin" />

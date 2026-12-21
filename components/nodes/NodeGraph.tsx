@@ -6,6 +6,7 @@ import { Node } from './Node';
 import { Wire } from './Wire';
 import { NodeSidebar } from './NodeSidebar';
 import { WorkflowPresets } from './WorkflowPresets';
+import { NodeMinimap } from './NodeMinimap';
 import { Icons } from '../../constants';
 
 export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (result: any) => void }> = ({
@@ -22,6 +23,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
     addNode,
     removeNode,
     duplicateNode,
+    toggleBypassNode,
     selectNode,
     selectWire,
     removeWire,
@@ -117,6 +119,11 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
         duplicateNode(selectedNodeId);
         return;
       }
+      if (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey && selectedNodeId) {
+        e.preventDefault();
+        toggleBypassNode(selectedNodeId);
+        return;
+      }
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedWireId) {
         e.preventDefault();
         removeWire(selectedWireId);
@@ -133,7 +140,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
     };
     window.addEventListener('keydown', onShortcutKeyDown);
     return () => window.removeEventListener('keydown', onShortcutKeyDown);
-  }, [undo, redo, duplicateNode, removeWire, selectedNodeId, selectedWireId, showQuickAdd]);
+  }, [undo, redo, duplicateNode, toggleBypassNode, removeWire, selectedNodeId, selectedWireId, showQuickAdd]);
 
   useEffect(() => {
     window.addEventListener('keydown', handlers.onKeyDown);
@@ -406,6 +413,13 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                 Duplicate
               </button>
               <button
+                onClick={() => toggleBypassNode(selectedNodeId)}
+                title="Bypass / Mute selected node (M)"
+                className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors"
+              >
+                {graph.nodes.find((n) => n.id === selectedNodeId)?.bypassed ? 'Unbypass' : 'Bypass'}
+              </button>
+              <button
                 onClick={handleRunSelectedNode}
                 disabled={isExecuting}
                 title="Run only selected node and its upstream dependencies"
@@ -512,6 +526,10 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
           onMouseDown={handleCanvasClick}
           onMouseMove={handlers.onCanvasMouseMove}
           onMouseUp={handlers.onCanvasMouseUp}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setShowQuickAdd(true);
+          }}
         >
           <div
             className="node-graph-bg absolute inset-0"
@@ -702,6 +720,16 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                 ))}
               </div>
             </div>
+          )}
+
+          {!lastResult && (
+            <NodeMinimap
+              nodes={graph.nodes}
+              wires={graph.wires}
+              selectedNodeId={selectedNodeId}
+              viewport={viewport}
+              onNavigate={(next) => setViewport(next)}
+            />
           )}
 
           {lastResult && (lastResult.image || lastResult.canvas || lastResult.download) && (

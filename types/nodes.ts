@@ -30,6 +30,7 @@ export interface GraphNode {
   settings: Record<string, any>;
   width?: number;
   height?: number;
+  bypassed?: boolean;
 }
 
 export interface GraphWire {
@@ -86,4 +87,5 @@ export interface NodeGraphState {
   snapToGrid?: boolean;
   nodeProgress?: Record<string, number>;
   nodeProgressStep?: Record<string, string>;
+  nodeDurations?: Record<string, number>;
 }

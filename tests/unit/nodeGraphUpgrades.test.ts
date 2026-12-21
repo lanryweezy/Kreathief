@@ -75,5 +75,24 @@ describe('Node Graph Pro Upgrades (Undo/Redo, Cycle Guard, Auto-Arrange, Partial
     expect(out).toBeTruthy();
     expect(out.image?.src).toBeTruthy();
     expect(out.canvas?.src).toBeTruthy();
+    expect(typeof useNodeGraph.getState().nodeDurations?.[n2]).toBe('number');
+  });
+
+  it('bypasses muted nodes transparently without breaking downstream flow', async () => {
+    const store = useNodeGraph.getState();
+    const n1 = store.addNode('nb3-cutout', 60, 120);
+    const n2 = store.addNode('filter', 360, 120);
+    const n3 = store.addNode('export-canvas', 660, 120);
+    useNodeGraph.getState().updateNodeSettings(n1, { query: 'velvet gift box' });
+    useNodeGraph.getState().addWire(n1, 'image', n2, 'image');
+    useNodeGraph.getState().addWire(n2, 'image', n3, 'image');
+    useNodeGraph.getState().toggleBypassNode(n2);
+
+    expect(useNodeGraph.getState().graph.nodes.find((n) => n.id === n2)?.bypassed).toBe(true);
+
+    await useNodeGraph.getState().executeGraph();
+    expect(useNodeGraph.getState().nodeProgressStep?.[n2]).toBe('Bypassed');
+    expect(useNodeGraph.getState().nodeOutputs[n2]?.bypassed).toBe(true);
+    expect(useNodeGraph.getState().nodeOutputs[n3]?.image?.src).toBeTruthy();
   });
 });

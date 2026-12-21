@@ -1,6 +1,7 @@
 import { NodeDefinition, NodeCategory } from '../types/nodes';
 import { log } from '../utils/log';
 import { authFetch } from '../utils/authFetch';
+import { bakeImageFilterToDataUrl, bakeResizeToDataUrl, bakeTextOverlayToDataUrl } from '../utils/nodePixelOps';
 
 function buildNodePreviewSvg(
   label: string,
@@ -565,30 +566,40 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     inputs: [{ id: 'image', label: 'Image', dataType: 'image' }],
     outputs: [{ id: 'image', label: 'Image', dataType: 'image' }],
     defaults: { width: 1080, height: 1080, fit: 'cover' },
-    execute: async (inputs, settings) => ({
-      image: { ...inputs.image, width: settings.width, height: settings.height },
-    }),
+    execute: async (inputs, settings) => {
+      const bakedSrc = inputs.image?.src
+        ? await bakeResizeToDataUrl(inputs.image.src, settings.width, settings.height, settings.fit)
+        : inputs.image?.src;
+      return {
+        image: { ...inputs.image, src: bakedSrc, width: settings.width, height: settings.height },
+      };
+    },
   },
   {
     id: 'filter',
     type: 'filter',
     category: 'edit',
     label: 'Filter / Adjust',
-    description: 'Apply color filters and adjustments',
+    description: 'Apply real-time color filters and adjustments',
     icon: 'Filter',
     inputs: [{ id: 'image', label: 'Image', dataType: 'image' }],
     outputs: [{ id: 'image', label: 'Image', dataType: 'image' }],
     defaults: { brightness: 100, contrast: 100, saturation: 100, hue: 0, blur: 0, sepia: 0, grayscale: 0 },
-    execute: async (inputs, settings) => ({
-      image: { ...inputs.image, filters: settings },
-    }),
+    execute: async (inputs, settings) => {
+      const bakedSrc = inputs.image?.src
+        ? await bakeImageFilterToDataUrl(inputs.image.src, settings)
+        : inputs.image?.src;
+      return {
+        image: { ...inputs.image, src: bakedSrc, filters: settings },
+      };
+    },
   },
   {
     id: 'text-overlay',
     type: 'text-overlay',
     category: 'edit',
     label: 'Text Overlay',
-    description: 'Add styled text on top of image (Kittl text effects)',
+    description: 'Bake bold styled headline text onto the incoming image',
     icon: 'Uppercase',
     inputs: [
       { id: 'image', label: 'Image', dataType: 'image' },
@@ -607,9 +618,15 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
       shadow: true,
       stroke: false,
     },
-    execute: async (inputs, settings) => ({
-      image: { ...inputs.image, textOverlay: { ...settings, text: inputs.text?.text || settings.text } },
-    }),
+    execute: async (inputs, settings) => {
+      const overlay = { ...settings, text: inputs.text?.prompt || inputs.text?.text || settings.text };
+      const bakedSrc = inputs.image?.src
+        ? await bakeTextOverlayToDataUrl(inputs.image.src, overlay)
+        : inputs.image?.src;
+      return {
+        image: { ...inputs.image, src: bakedSrc, textOverlay: overlay },
+      };
+    },
   },
   {
     id: 'color-match',

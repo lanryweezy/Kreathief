@@ -12,7 +12,19 @@ interface NodePortProps {
   onMouseUp: (e: React.MouseEvent, nodeId: string, portId: string, side: 'input' | 'output') => void;
 }
 
+const PORT_TYPE_COLORS: Record<string, string> = {
+  image: 'bg-cyan-400',
+  text: 'bg-amber-400',
+  string: 'bg-amber-400',
+  color: 'bg-pink-400',
+  number: 'bg-emerald-400',
+  layer: 'bg-purple-400',
+  layers: 'bg-purple-400',
+  any: 'bg-zinc-300',
+};
+
 function NodePort({ port, side, nodeId, color, onMouseDown, onMouseUp }: NodePortProps) {
+  const resolvedColor = PORT_TYPE_COLORS[port.dataType] || color;
   const [showTooltip, setShowTooltip] = useState(false);
   const wireState = useNodeGraph((s) => s.wireState);
   const graph = useNodeGraph((s) => s.graph);
@@ -39,12 +51,16 @@ function NodePort({ port, side, nodeId, color, onMouseDown, onMouseUp }: NodePor
   const isInput = side === 'input';
 
   const getHighlightClass = () => {
-    if (!wireState || !graph) return '';
+    if (!wireState || !graph) {
+      return '';
+    }
     const isDrawing = wireState.isDrawing;
     const isTargetNode = nodeId !== wireState.fromNode;
     const showMatchIndicator = isDrawing && side === 'input' && isTargetNode;
 
-    if (!showMatchIndicator) return '';
+    if (!showMatchIndicator) {
+      return '';
+    }
     const fromNode = graph.nodes?.find((n) => n.id === wireState.fromNode);
     const fromPortDef = fromNode
       ? getNodeDefinition(fromNode.type)?.outputs.find((p) => p.id === wireState.fromPort)
@@ -67,7 +83,7 @@ function NodePort({ port, side, nodeId, color, onMouseDown, onMouseUp }: NodePor
     >
       <div className="relative group">
         <div
-          className={`w-3.5 h-3.5 rounded-full border-2 border-surface-dark-1 ${color} cursor-crosshair hover:scale-125 transition-all shadow-lg group-hover:ring-4 group-hover:ring-white/10 ${getHighlightClass()}`}
+          className={`w-3.5 h-3.5 rounded-full border-2 border-surface-dark-1 ${resolvedColor} cursor-crosshair hover:scale-125 transition-all shadow-lg group-hover:ring-4 group-hover:ring-white/10 ${getHighlightClass()}`}
         />
         {showTooltip && (
           <div
