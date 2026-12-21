@@ -2,6 +2,73 @@ import { WorkflowPreset } from '../types/nodes';
 
 export const WORKFLOW_PRESETS: WorkflowPreset[] = [
   // ═══════════════════════════════════════════════════════════════════
+  // SIGNATURE KREATHIEF PIPELINES (0-CREDIT 3D CUTOUTS + FLYER FLOWS)
+  // ═══════════════════════════════════════════════════════════════════
+  {
+    id: 'church-flyer-pipeline',
+    name: 'Church Flyer 3D Cutout Pipeline',
+    description: 'Instant 0-credit NB3 3D cutout -> Color Grade -> Brand Kit -> 4:5 Flyer -> Export to Canvas',
+    category: 'kreathief',
+    icon: 'Sparkles',
+    graph: {
+      name: 'Church Flyer 3D Cutout Pipeline',
+      description: 'NB3 3D Cutout -> Filter -> Brand Kit -> Social Resize -> Export to Canvas',
+      nodes: [
+        { id: 'n1', type: 'nb3-cutout', x: 60, y: 180, settings: { query: 'gold cross dove crown' } },
+        { id: 'n2', type: 'filter', x: 360, y: 180, settings: { brightness: 108, contrast: 115, saturation: 112 } },
+        {
+          id: 'n3',
+          type: 'brand-kit',
+          x: 660,
+          y: 180,
+          settings: { primaryColor: '#F59E0B', secondaryColor: '#1E1B4B', fontFamily: 'Montserrat' },
+        },
+        {
+          id: 'n4',
+          type: 'social-resize',
+          x: 960,
+          y: 180,
+          settings: { platform: 'instagram-portrait', width: 1080, height: 1350 },
+        },
+        { id: 'n5', type: 'export-canvas', x: 1260, y: 180, settings: { layerName: 'Church Flyer 3D Hero' } },
+      ],
+      wires: [
+        { id: 'w1', fromNode: 'n1', fromPort: 'image', toNode: 'n2', toPort: 'image' },
+        { id: 'w2', fromNode: 'n2', fromPort: 'image', toNode: 'n3', toPort: 'image' },
+        { id: 'w3', fromNode: 'n3', fromPort: 'image', toNode: 'n4', toPort: 'image' },
+        { id: 'w4', fromNode: 'n4', fromPort: 'image', toNode: 'n5', toPort: 'image' },
+      ],
+    },
+  },
+  {
+    id: 'club-dj-poster-pipeline',
+    name: 'Lagos Club & DJ Neon Pipeline',
+    description: 'Zero-credit 3D DJ / champagne cutout -> Neon Grade -> WhatsApp 9:16 Status -> Export to Canvas',
+    category: 'kreathief',
+    icon: 'Zap',
+    graph: {
+      name: 'Lagos Club & DJ Neon Pipeline',
+      description: 'NB3 3D Cutout -> Filter -> Social Resize (9:16) -> Export to Canvas',
+      nodes: [
+        { id: 'n1', type: 'nb3-cutout', x: 60, y: 180, settings: { query: 'neon turntable dj champagne' } },
+        { id: 'n2', type: 'filter', x: 360, y: 180, settings: { brightness: 105, contrast: 125, saturation: 130 } },
+        {
+          id: 'n3',
+          type: 'social-resize',
+          x: 660,
+          y: 180,
+          settings: { platform: 'instagram-story', width: 1080, height: 1920 },
+        },
+        { id: 'n4', type: 'export-canvas', x: 960, y: 180, settings: { layerName: 'Club DJ 3D Visual' } },
+      ],
+      wires: [
+        { id: 'w1', fromNode: 'n1', fromPort: 'image', toNode: 'n2', toPort: 'image' },
+        { id: 'w2', fromNode: 'n2', fromPort: 'image', toNode: 'n3', toPort: 'image' },
+        { id: 'w3', fromNode: 'n3', fromPort: 'image', toNode: 'n4', toPort: 'image' },
+      ],
+    },
+  },
+  // ═══════════════════════════════════════════════════════════════════
   // STREETWEAR & MERCH (1-8)
   // ═══════════════════════════════════════════════════════════════════
   {

@@ -1,0 +1,79 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { useNodeGraph, wouldCreateCycle } from '../../hooks/useNodeGraph';
+
+describe('Node Graph Pro Upgrades (Undo/Redo, Cycle Guard, Auto-Arrange, Partial Run, NB3 Cutout)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useNodeGraph.getState().clearGraph();
+    useNodeGraph.setState({ past: [], future: [], canUndo: false, canRedo: false });
+  });
+
+  it('supports Undo/Redo across addNode, duplicateNode, and removeNode', () => {
+    const store = useNodeGraph.getState();
+    const id1 = store.addNode('nb3-cutout', 100, 100);
+    expect(useNodeGraph.getState().graph.nodes.length).toBe(1);
+    expect(useNodeGraph.getState().canUndo).toBe(true);
+
+    const id2 = useNodeGraph.getState().duplicateNode(id1);
+    expect(id2).toBeTruthy();
+    expect(useNodeGraph.getState().graph.nodes.length).toBe(2);
+
+    useNodeGraph.getState().undo();
+    expect(useNodeGraph.getState().graph.nodes.length).toBe(1);
+    expect(useNodeGraph.getState().canRedo).toBe(true);
+
+    useNodeGraph.getState().redo();
+    expect(useNodeGraph.getState().graph.nodes.length).toBe(2);
+  });
+
+  it('prevents cyclic wire connections that would deadlock topological execution', () => {
+    const store = useNodeGraph.getState();
+    const n1 = store.addNode('nb3-cutout', 0, 0);
+    const n2 = store.addNode('filter', 300, 0);
+    const n3 = store.addNode('resize', 600, 0);
+
+    expect(useNodeGraph.getState().addWire(n1, 'image', n2, 'image')).toBe(true);
+    expect(useNodeGraph.getState().addWire(n2, 'image', n3, 'image')).toBe(true);
+    // Attempting n3 -> n1 creates a cycle and must be blocked
+    expect(wouldCreateCycle(useNodeGraph.getState().graph.nodes, useNodeGraph.getState().graph.wires, n3, n1)).toBe(
+      true
+    );
+    expect(useNodeGraph.getState().addWire(n3, 'image', n1, 'image')).toBe(false);
+    expect(useNodeGraph.getState().graph.wires.length).toBe(2);
+  });
+
+  it('autoArrange organizes nodes into clean topological columns and JSON export/import round-trips', () => {
+    const store = useNodeGraph.getState();
+    const n1 = store.addNode('nb3-cutout', 900, 500);
+    const n2 = store.addNode('filter', 50, 50);
+    useNodeGraph.getState().addWire(n1, 'image', n2, 'image');
+
+    useNodeGraph.getState().autoArrange();
+    const arranged = useNodeGraph.getState().graph.nodes;
+    const pos1 = arranged.find((n) => n.id === n1)!;
+    const pos2 = arranged.find((n) => n.id === n2)!;
+    expect(pos2.x).toBeGreaterThan(pos1.x);
+
+    const exported = useNodeGraph.getState().exportGraphJson();
+    useNodeGraph.getState().clearGraph();
+    expect(useNodeGraph.getState().graph.nodes.length).toBe(0);
+
+    expect(useNodeGraph.getState().importGraphJson(exported)).toBe(true);
+    expect(useNodeGraph.getState().graph.nodes.length).toBe(2);
+    expect(useNodeGraph.getState().graph.wires.length).toBe(1);
+  });
+
+  it('executes nb3-cutout -> export-canvas subgraph and produces both image and canvas preview output', async () => {
+    const store = useNodeGraph.getState();
+    const n1 = store.addNode('nb3-cutout', 60, 120);
+    const n2 = store.addNode('export-canvas', 360, 120);
+    useNodeGraph.getState().updateNodeSettings(n1, { query: 'velvet gift box' });
+    useNodeGraph.getState().addWire(n1, 'image', n2, 'image');
+
+    await useNodeGraph.getState().executeNodeSubgraph(n2);
+    const out = useNodeGraph.getState().nodeOutputs[n2];
+    expect(out).toBeTruthy();
+    expect(out.image?.src).toBeTruthy();
+    expect(out.canvas?.src).toBeTruthy();
+  });
+});

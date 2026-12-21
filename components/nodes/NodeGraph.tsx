@@ -1,7 +1,7 @@
 import React, { useCallback, useRef, useState, useEffect } from 'react';
 import { useNodeGraph } from '../../hooks/useNodeGraph';
 import { useNodeDrag } from '../../hooks/useNodeDrag';
-import { getNodeDefinition } from '../../data/nodeDefinitions';
+import { getNodeDefinition, NODE_DEFINITIONS } from '../../data/nodeDefinitions';
 import { Node } from './Node';
 import { Wire } from './Wire';
 import { NodeSidebar } from './NodeSidebar';
@@ -15,16 +15,29 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
   const {
     graph,
     selectedNodeId,
+    selectedWireId,
     nodeOutputs,
     viewport,
     wireState,
     addNode,
+    removeNode,
+    duplicateNode,
     selectNode,
+    selectWire,
+    removeWire,
     updateNodeSettings,
     endWireDrag,
     loadPreset,
     clearGraph,
+    autoArrange,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    exportGraphJson,
+    importGraphJson,
     executeGraph,
+    executeNodeSubgraph,
     isExecuting,
     snapToGrid,
     toggleSnapToGrid,
@@ -47,12 +60,80 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
     setViewport({ x: 0, y: 0, zoom: 1 });
   }, [setViewport]);
 
+  const handleFitToView = useCallback(() => {
+    const nodes = useNodeGraph.getState().graph.nodes;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!nodes.length || !rect) {
+      setViewport({ x: 0, y: 0, zoom: 1 });
+      return;
+    }
+    const minX = Math.min(...nodes.map((n) => n.x));
+    const minY = Math.min(...nodes.map((n) => n.y));
+    const maxX = Math.max(...nodes.map((n) => n.x + (n.width || 240)));
+    const maxY = Math.max(...nodes.map((n) => n.y + 240));
+    const pad = 80;
+    const contentW = Math.max(200, maxX - minX + pad * 2);
+    const contentH = Math.max(200, maxY - minY + pad * 2);
+    const zoom = Math.min(1.2, Math.max(0.25, Math.min(rect.width / contentW, rect.height / contentH)));
+    const x = Math.round((rect.width - (maxX - minX) * zoom) / 2 - minX * zoom);
+    const y = Math.round((rect.height - (maxY - minY) * zoom) / 2 - minY * zoom);
+    setViewport({ x, y, zoom });
+  }, [setViewport]);
+
   const canvasRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [showPresets, setShowPresets] = useState(true);
   const [showSidebar, setShowSidebar] = useState(true);
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [quickAddQuery, setQuickAddQuery] = useState('');
   const [lastResult, setLastResult] = useState<any>(null);
   const [showSuccess, setShowSuccess] = useState(false);
   const [inspectingNodeId, setInspectingNodeId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onShortcutKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditing =
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (isEditing) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          redo();
+        } else {
+          undo();
+        }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && selectedNodeId) {
+        e.preventDefault();
+        duplicateNode(selectedNodeId);
+        return;
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedWireId) {
+        e.preventDefault();
+        removeWire(selectedWireId);
+        return;
+      }
+      if (e.shiftKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setShowQuickAdd((prev) => !prev);
+        return;
+      }
+      if (e.key === 'Escape' && showQuickAdd) {
+        setShowQuickAdd(false);
+      }
+    };
+    window.addEventListener('keydown', onShortcutKeyDown);
+    return () => window.removeEventListener('keydown', onShortcutKeyDown);
+  }, [undo, redo, duplicateNode, removeWire, selectedNodeId, selectedWireId, showQuickAdd]);
 
   useEffect(() => {
     window.addEventListener('keydown', handlers.onKeyDown);
@@ -153,9 +234,60 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
     (presetId: string) => {
       loadPreset(presetId);
       setShowPresets(false);
+      setTimeout(() => handleFitToView(), 50);
     },
-    [loadPreset]
+    [loadPreset, handleFitToView]
   );
+
+  const handleExportWorkflowJson = useCallback(() => {
+    const json = exportGraphJson();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(graph.name || 'kreathief-workflow').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.kreathief-flow.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, [exportGraphJson, graph.name]);
+
+  const handleImportWorkflowJson = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) {
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          const ok = importGraphJson(reader.result);
+          void import('../../store/useStore').then(({ useStore }) => {
+            useStore
+              .getState()
+              .addToast(ok ? 'Workflow JSON imported.' : 'Invalid workflow JSON file.', ok ? 'success' : 'error');
+          });
+          if (ok) {
+            setTimeout(() => handleFitToView(), 50);
+          }
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    },
+    [importGraphJson, handleFitToView]
+  );
+
+  const handleRunSelectedNode = useCallback(async () => {
+    if (!selectedNodeId) {
+      return;
+    }
+    await executeNodeSubgraph(selectedNodeId);
+    const out = useNodeGraph.getState().nodeOutputs[selectedNodeId];
+    if (out && !out.error) {
+      setLastResult(out);
+    }
+  }, [selectedNodeId, executeNodeSubgraph]);
 
   const handlePortMouseUp = useCallback(
     (_e: React.MouseEvent, nodeId: string, portId: string, side: 'input' | 'output') => {
@@ -221,7 +353,90 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => setShowQuickAdd((prev) => !prev)}
+            title="Quick Add Node (Shift+A)"
+            className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg bg-purple-600/20 text-purple-300 border border-purple-500/30 hover:bg-purple-600/30 transition-colors"
+          >
+            + Add
+          </button>
+          <button
+            onClick={undo}
+            disabled={!canUndo}
+            title="Undo (Ctrl+Z)"
+            className="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-white/5 text-gray-300 hover:text-white disabled:opacity-30 transition-colors"
+          >
+            Undo
+          </button>
+          <button
+            onClick={redo}
+            disabled={!canRedo}
+            title="Redo (Ctrl+Shift+Z)"
+            className="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-white/5 text-gray-300 hover:text-white disabled:opacity-30 transition-colors"
+          >
+            Redo
+          </button>
+          <button
+            onClick={() => {
+              autoArrange();
+              setTimeout(() => handleFitToView(), 30);
+            }}
+            disabled={graph.nodes.length === 0}
+            title="Auto-Arrange nodes cleanly left to right"
+            className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-white/5 text-gray-300 hover:text-white disabled:opacity-30 transition-colors"
+          >
+            Arrange
+          </button>
+          <button
+            onClick={handleFitToView}
+            disabled={graph.nodes.length === 0}
+            title="Fit all nodes into view"
+            className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-white/5 text-gray-300 hover:text-white disabled:opacity-30 transition-colors"
+          >
+            Fit
+          </button>
+          {selectedNodeId && (
+            <>
+              <button
+                onClick={() => duplicateNode(selectedNodeId)}
+                title="Duplicate selected node (Ctrl+D)"
+                className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-white/5 text-gray-300 hover:text-white transition-colors"
+              >
+                Duplicate
+              </button>
+              <button
+                onClick={handleRunSelectedNode}
+                disabled={isExecuting}
+                title="Run only selected node and its upstream dependencies"
+                className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-sky-600/20 text-sky-300 border border-sky-500/30 hover:bg-sky-600/30 disabled:opacity-40 transition-colors"
+              >
+                Run Node
+              </button>
+            </>
+          )}
+          <button
+            onClick={handleExportWorkflowJson}
+            disabled={graph.nodes.length === 0}
+            title="Save workflow as JSON"
+            className="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-white/5 text-gray-400 hover:text-white disabled:opacity-30 transition-colors"
+          >
+            Save
+          </button>
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            title="Import workflow JSON"
+            className="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-white/5 text-gray-400 hover:text-white transition-colors"
+          >
+            Load
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportWorkflowJson}
+            className="hidden"
+          />
           <button
             onClick={() => setShowPresets(!showPresets)}
             className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-colors ${showPresets ? 'bg-brand-600 text-white' : 'bg-white/5 text-gray-400 hover:text-white'}`}
@@ -319,9 +534,11 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                     toX={to.x}
                     toY={to.y}
                     isActive={isExecuting}
+                    isSelected={selectedWireId === wire.id}
                     onMouseEnter={() => {}}
                     onMouseLeave={() => {}}
-                    onClick={() => selectNode(null)}
+                    onClick={() => selectWire(wire.id)}
+                    onDoubleClick={() => removeWire(wire.id)}
                   />
                 </g>
               );
@@ -372,6 +589,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                   onMouseDown={handlers.onNodeMouseDown}
                   onPortMouseDown={handlePortMouseDown}
                   onPortMouseUp={handlePortMouseUp}
+                  onDelete={() => removeNode(node.id)}
                   onSettingsChange={(key, value) => updateNodeSettings(node.id, { [key]: value })}
                   onInspect={(nodeId) => setInspectingNodeId(nodeId)}
                 />
@@ -420,7 +638,73 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
             </div>
           )}
 
-          {lastResult && lastResult.image && (
+          {showQuickAdd && (
+            <div
+              data-testid="node-quick-add-palette"
+              className="absolute top-4 left-1/2 -translate-x-1/2 z-50 w-80 rounded-2xl bg-[#111216]/95 border border-white/15 shadow-2xl backdrop-blur-xl p-3 space-y-2"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-wider text-purple-300">
+                  Quick Add Node (Shift+A)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowQuickAdd(false)}
+                  className="text-zinc-400 hover:text-white text-xs"
+                >
+                  Close
+                </button>
+              </div>
+              <input
+                type="text"
+                autoFocus
+                value={quickAddQuery}
+                onChange={(e) => setQuickAddQuery(e.target.value)}
+                placeholder="Search nodes (e.g. NB3, FLUX, Filter, Export)..."
+                className="w-full px-2.5 py-1.5 rounded-lg bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus:border-purple-400"
+              />
+              <div className="max-h-56 overflow-y-auto space-y-1 custom-scrollbar">
+                {NODE_DEFINITIONS.filter((def) => {
+                  const q = quickAddQuery.trim().toLowerCase();
+                  if (!q) {
+                    return true;
+                  }
+                  return (
+                    def.label.toLowerCase().includes(q) ||
+                    def.description.toLowerCase().includes(q) ||
+                    def.category.toLowerCase().includes(q)
+                  );
+                }).map((def) => (
+                  <button
+                    key={def.type}
+                    type="button"
+                    onClick={() => {
+                      const rect = canvasRef.current?.getBoundingClientRect();
+                      handleAddNode(
+                        def.type,
+                        rect ? rect.width / 2 : window.innerWidth / 2,
+                        rect ? rect.height / 2 : window.innerHeight / 2
+                      );
+                      setShowQuickAdd(false);
+                      setQuickAddQuery('');
+                    }}
+                    className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-white/10 transition-colors flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white truncate">{def.label}</div>
+                      <div className="text-[10px] text-zinc-400 truncate">{def.description}</div>
+                    </div>
+                    <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-white/5 text-zinc-400 shrink-0">
+                      {def.category}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {lastResult && (lastResult.image || lastResult.canvas || lastResult.download) && (
             <div className="absolute bottom-4 right-4 z-50 animate-fade-in">
               <div className="bg-surface-dark-3/80 border border-white/10 rounded-2xl p-4 shadow-2xl backdrop-blur-xl ring-1 ring-white/10">
                 <div className="flex items-center justify-between mb-3">
@@ -429,7 +713,12 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                 </div>
                 <div className="relative group overflow-hidden rounded-xl border border-white/10">
                   <img
-                    src={lastResult.image.src || lastResult.image}
+                    src={
+                      lastResult.image?.src ||
+                      lastResult.canvas?.src ||
+                      lastResult.download?.src ||
+                      (typeof lastResult.image === 'string' ? lastResult.image : '')
+                    }
                     alt="Node output"
                     className="w-40 h-40 object-cover group-hover:scale-110 transition-transform duration-500"
                     onError={(e) => {

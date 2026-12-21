@@ -306,6 +306,23 @@ export function Node({
               </div>
             )}
 
+            {/* NB3 3D CUTOUT LIBRARY NODE */}
+            {node.type === 'nb3-cutout' && (
+              <div className="space-y-1.5 pt-1 border-t border-white/5" onMouseDown={(e) => e.stopPropagation()}>
+                <label className="text-[9px] text-amber-300/80 uppercase font-black tracking-wider block">
+                  3D Cutout Search (0 Credits)
+                </label>
+                <input
+                  aria-label="NB3 3D cutout query"
+                  type="text"
+                  className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-2 py-1 text-[10px] text-white focus:outline-none focus:border-amber-400"
+                  placeholder="e.g. gold crown, dj turntable, mango..."
+                  value={node.settings.query || ''}
+                  onChange={(e) => onSettingsChange?.('query', e.target.value)}
+                />
+              </div>
+            )}
+
             {/* COLOR PALETTE NODE */}
             {node.type === 'color-palette' && (
               <div className="space-y-1.5 pt-1 border-t border-white/5" onMouseDown={(e) => e.stopPropagation()}>

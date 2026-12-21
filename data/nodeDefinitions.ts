@@ -128,6 +128,42 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
       layer: { id: settings.layerId, name: settings.layerName, type: 'vector' },
     }),
   },
+  {
+    id: 'nb3-cutout',
+    type: 'nb3-cutout',
+    category: 'input',
+    label: 'NB3 3D Cutout',
+    description: 'Search 1,300+ studio transparent 3D cutouts (0 AI credits)',
+    icon: 'Sparkles',
+    inputs: [{ id: 'prompt', label: 'Query', dataType: 'text' }],
+    outputs: [{ id: 'image', label: 'Cutout', dataType: 'image' }],
+    defaults: { query: 'gold crown' },
+    execute: async (inputs, settings) => {
+      const q = String(inputs.prompt?.prompt || inputs.prompt || settings.query || 'gold crown').trim();
+      const { loadNb3Catalog } = await import('../services/nb3PackCatalogLoader');
+      const { searchLocalNb3CutoutsScored } = await import('../services/cloudAssetsService');
+      await loadNb3Catalog();
+      const hits = searchLocalNb3CutoutsScored(q, 1);
+      if (hits.length > 0) {
+        return {
+          image: {
+            src: hits[0].hit.src,
+            name: hits[0].hit.name,
+            width: 512,
+            height: 512,
+          },
+        };
+      }
+      return {
+        image: {
+          src: buildNodePreviewSvg(q, 512, 512, '#f59e0b', 'NB3 3D Cutout'),
+          name: q,
+          width: 512,
+          height: 512,
+        },
+      };
+    },
+  },
 
   // ═══════════════════════════════════════════════════════════════════
   // AI MODEL NODES
@@ -826,7 +862,10 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     outputs: [],
     defaults: { layerName: 'AI Generated' },
     execute: async (inputs, settings) => {
-      return { canvas: { ...inputs.image, name: settings.layerName } };
+      return {
+        image: inputs.image,
+        canvas: { ...inputs.image, name: settings.layerName },
+      };
     },
   },
   {
@@ -840,7 +879,10 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     outputs: [],
     defaults: { format: 'png', quality: 100, dpi: 300 },
     execute: async (inputs, settings) => {
-      return { download: { ...inputs.image, format: settings.format, quality: settings.quality, dpi: settings.dpi } };
+      return {
+        image: inputs.image,
+        download: { ...inputs.image, format: settings.format, quality: settings.quality, dpi: settings.dpi },
+      };
     },
   },
   {
