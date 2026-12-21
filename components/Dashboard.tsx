@@ -865,19 +865,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
             />
           </div>
 
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            data-testid="dashboard-header-new-design-btn"
-            onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold shrink-0"
-            title="Create a new blank design with custom size or paper preset (A4, A3, Letter, Social)"
-          >
-            <Icons.Plus className="w-3.5 h-3.5" />
-            <span>New Design</span>
-          </Button>
-
           <div className="hidden md:block h-7 w-px bg-white/10 mx-1"></div>
 
           <div className="flex items-center gap-3.5 relative">
