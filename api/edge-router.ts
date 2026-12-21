@@ -11,6 +11,7 @@ import imageProxyHandler from './_routes/image-proxy';
 import logoSearchHandler from './_routes/logo-search';
 import lucideIconsHandler from './_routes/lucideIcons';
 import materialIconsHandler from './_routes/materialIcons';
+import mcpHandler from './_routes/mcp';
 import pexelsHandler from './_routes/pexels';
 import phosphorIconsHandler from './_routes/phosphorIcons';
 import pixabayHandler from './_routes/pixabay';
@@ -39,6 +40,7 @@ const ROUTE_HANDLERS: Record<string, (req: Request) => Promise<Response>> = {
   'logo-search': logoSearchHandler,
   lucideIcons: lucideIconsHandler,
   materialIcons: materialIconsHandler,
+  mcp: mcpHandler,
   pexels: pexelsHandler,
   phosphorIcons: phosphorIconsHandler,
   pixabay: pixabayHandler,
