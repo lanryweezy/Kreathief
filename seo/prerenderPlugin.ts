@@ -634,10 +634,22 @@ export function renderRouteHtml(template: string, route: PrerenderRoute): string
     `<script type="application/ld+json">${jsonLd}</script>`
   );
 
-  if (/<noscript>[\s\S]*?<\/main>\s*<\/noscript>/.test(html)) {
-    html = html.replace(/<noscript>[\s\S]*?<\/main>\s*<\/noscript>/, `<noscript>\n${renderMain(route)}\n</noscript>`);
+  if (/<noscript>\s*<main>[\s\S]*?<\/main>\s*<\/noscript>/.test(html)) {
+    html = html.replace(
+      /<noscript>\s*<main>[\s\S]*?<\/main>\s*<\/noscript>/,
+      `<noscript>\n${renderMain(route)}\n</noscript>`
+    );
   } else {
-    html = html.replace(/<div id="root">[\s\S]*?<\/main>\s*<\/div>/, `<div id="root">\n${renderMain(route)}\n</div>`);
+    html = html.replace(
+      /<div id="root">\s*<main>[\s\S]*?<\/main>\s*<\/div>/,
+      `<div id="root">\n${renderMain(route)}\n</div>`
+    );
+  }
+
+  if (!html.includes('id="root"') || !html.includes('</head>')) {
+    throw new Error(
+      `[seoPrerenderPlugin] Refusing to emit corrupted HTML for route ${route.path}: missing #root or </head>.`
+    );
   }
   return html;
 }
