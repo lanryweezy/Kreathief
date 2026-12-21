@@ -35,6 +35,12 @@ import {
 } from './assistant/AssistantSubComponents';
 import { remakeReferenceFlyerToEditableCanvas } from '../../services/aiDirector/remakeFlyerEngine';
 import { AgentChangeSetCard, AgentPlanCard } from './assistant/AgentPlanAndChangesCards';
+import { BestOfNCandidateStrip, StudioRulesModal } from './assistant/Phase2AgentWidgets';
+import {
+  DEFAULT_STUDIO_RULES,
+  hasActiveStudioRules,
+  mergeStudioRules,
+} from '../../services/aiDirector/studioRulesEngine';
 
 interface AssistantPanelProps {
   getCanvasSnapshot?: () => Promise<string>;
@@ -324,6 +330,16 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   const cancelAgentPlan = useStore((s) => (s as any).cancelAgentPlan);
   const rejectAgentChange = useStore((s) => (s as any).rejectAgentChange);
   const acceptAllAgentChanges = useStore((s) => (s as any).acceptAllAgentChanges);
+  const workspaceStudioRules = useStore((s) => (s as any).workspaceStudioRules || DEFAULT_STUDIO_RULES);
+  const projectStudioRules = useStore((s) => (s as any).projectStudioRules || null);
+  const setWorkspaceStudioRules = useStore((s) => (s as any).setWorkspaceStudioRules);
+  const setProjectStudioRules = useStore((s) => (s as any).setProjectStudioRules);
+  const applyBestOfNCandidate = useStore((s) => (s as any).applyBestOfNCandidate);
+  const [showStudioRulesModal, setShowStudioRulesModal] = useState(false);
+  const studioRulesActive = useMemo(
+    () => hasActiveStudioRules(mergeStudioRules(workspaceStudioRules, projectStudioRules)),
+    [workspaceStudioRules, projectStudioRules]
+  );
 
   const [isRemakingFlyer, setIsRemakingFlyer] = useState(false);
   const remakeFileInputRef = useRef<HTMLInputElement>(null);
@@ -609,6 +625,19 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
         </div>
         <div className="flex items-center gap-1.5 relative">
+          <button
+            type="button"
+            data-testid="studio-rules-open"
+            onClick={() => setShowStudioRulesModal(true)}
+            className={`inline-flex items-center px-2 py-1 rounded-lg border text-[10px] font-semibold transition-colors ${
+              studioRulesActive
+                ? 'bg-amber-500/20 border-amber-400/40 text-amber-200'
+                : 'bg-white/[0.04] border-white/10 text-zinc-400 hover:text-zinc-200'
+            }`}
+            title="Studio Rules (AGENTS.md): configure brand voice, preferred fonts, forbidden words & colors"
+          >
+            Rules{studioRulesActive ? ' *' : ''}
+          </button>
           <button
             type="button"
             data-testid="agent-plan-mode-toggle"
@@ -1070,6 +1099,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                         onAcceptAll={() => acceptAllAgentChanges?.(msg.id)}
                       />
                     )}
+
+                    {msg.role === 'assistant' &&
+                      Array.isArray(msg.bestOfNCandidates) &&
+                      msg.bestOfNCandidates.length > 0 && (
+                        <BestOfNCandidateStrip
+                          message={msg}
+                          onSelectCandidate={(candidateId) => applyBestOfNCandidate?.(msg.id, candidateId)}
+                        />
+                      )}
 
                     {msg.role === 'assistant' && msg.a2uiSurface && !msg.a2uiSurface.dismissed && (
                       <div className="mt-2.5">
@@ -1983,6 +2021,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           </div>
         </div>
       </div>
+      <StudioRulesModal
+        isOpen={showStudioRulesModal}
+        onClose={() => setShowStudioRulesModal(false)}
+        workspaceRules={workspaceStudioRules}
+        projectRules={projectStudioRules}
+        onSaveWorkspace={(rules) => setWorkspaceStudioRules?.(rules)}
+        onSaveProject={(rules) => setProjectStudioRules?.(rules)}
+      />
     </div>
   );
 };

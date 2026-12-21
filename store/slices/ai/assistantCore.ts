@@ -16,6 +16,12 @@ import { log } from '../../../utils/log';
 import { v4 as uuidv4 } from 'uuid';
 import type { StoreState } from '../../useStore';
 import { revertAgentChangeInArtboards } from '../../../utils/agentChangeSet';
+import {
+  loadWorkspaceStudioRules,
+  normalizeStudioRules,
+  saveWorkspaceStudioRules,
+  type StudioRules,
+} from '../../../services/aiDirector/studioRulesEngine';
 
 function fastCloneArtboards<T>(value: T): T {
   try {
@@ -58,6 +64,13 @@ export interface AIAssistantSlice extends AIAssistantState {
   cancelAgentPlan: (messageId: string) => void;
   rejectAgentChange: (messageId: string, changeId: string) => boolean;
   acceptAllAgentChanges: (messageId: string) => void;
+
+  // Studio Rules (AGENTS.md) & Best-of-N candidate switching (Agentic Roadmap Phase 2)
+  workspaceStudioRules: StudioRules;
+  projectStudioRules: Partial<StudioRules> | null;
+  setWorkspaceStudioRules: (rules: Partial<StudioRules>) => void;
+  setProjectStudioRules: (rules: Partial<StudioRules> | null) => void;
+  applyBestOfNCandidate: (messageId: string, candidateId: string) => boolean;
 
   // Enhanced critique
   enhancedCritique: DesignCritiqueResult | null;
@@ -116,6 +129,59 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
         // Ignore storage errors
       }
       set({ agentPlanModeEnabled: enabled } as any);
+    },
+
+    // ===== Studio Rules (AGENTS.md) & Best-of-N candidate switching (Phase 2) =====
+    workspaceStudioRules: loadWorkspaceStudioRules(),
+    projectStudioRules: null,
+
+    setWorkspaceStudioRules: (rules) => {
+      const normalized = normalizeStudioRules(rules);
+      saveWorkspaceStudioRules(normalized);
+      set({ workspaceStudioRules: normalized } as any);
+    },
+
+    setProjectStudioRules: (rules) => {
+      set({ projectStudioRules: rules ? normalizeStudioRules(rules) : null } as any);
+    },
+
+    applyBestOfNCandidate: (messageId: string, candidateId: string) => {
+      const state = get() as any;
+      const msg: ChatMessage | undefined = (state.conversationHistory || []).find(
+        (m: ChatMessage) => m.id === messageId
+      );
+      const candidate = msg?.bestOfNCandidates?.find((c) => c.id === candidateId);
+      if (!candidate) {
+        return false;
+      }
+
+      const currentSnapshot: TurnCheckpoint = {
+        artboards: fastCloneArtboards(state.artboards || []),
+        activeArtboardId: state.activeArtboardId,
+        canvasBackgroundColor: state.canvasBackgroundColor,
+        selectedLayerIds: [...(state.selectedLayerIds || [])],
+      };
+
+      const targetId = candidate.artboard.id || state.activeArtboardId;
+      const nextArtboards = (state.artboards || []).map((ab: any) =>
+        ab.id === targetId ? fastCloneArtboards(candidate.artboard) : ab
+      );
+
+      const markActive = (m: ChatMessage) => (m.id === messageId ? { ...m, activeCandidateId: candidateId } : m);
+
+      set((s: any) => ({
+        artboards: nextArtboards,
+        conversation: (s.conversation || []).map(markActive),
+        conversationHistory: (s.conversationHistory || []).map(markActive),
+        past: [
+          ...(s.past || []).slice(-49),
+          { timestamp: Date.now(), type: 'snapshot' as const, state: currentSnapshot },
+        ],
+        future: [],
+        hasUnsavedChanges: true,
+      }));
+      state.addToast?.(`Switched to "${candidate.label}" (${candidate.score}/100)`, 'info');
+      return true;
     },
 
     runApprovedAgentPlan: async (messageId: string, stepIndex?: number | null) => {
@@ -476,6 +542,12 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
           turnCheckpoint: aiResult.didMutate ? preSnapshot : undefined,
           ...(aiResult.agentPlan ? { agentPlan: aiResult.agentPlan, awaitingPlanApproval: true } : {}),
           ...(aiResult.changeSet && aiResult.changeSet.length > 0 ? { changeSet: aiResult.changeSet } : {}),
+          ...(aiResult.bestOfNCandidates && aiResult.bestOfNCandidates.length > 0
+            ? {
+                bestOfNCandidates: aiResult.bestOfNCandidates,
+                activeCandidateId: aiResult.activeCandidateId || aiResult.bestOfNCandidates[0]?.id,
+              }
+            : {}),
         };
 
         set((state: any) => ({

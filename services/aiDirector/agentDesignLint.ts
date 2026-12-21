@@ -11,8 +11,16 @@
 import type { Artboard, Layer, TextLayer } from '../../types';
 import { computeSafeZoneBounds } from '../agentSuperpowers';
 import { estimateTextHeight, resolveBackdropForText, wcagContrastRatio } from './postGenerationCritic';
+import { lintArtboardAgainstStudioRules, type StudioRules } from './studioRulesEngine';
 
-export type DesignLintCode = 'text_overlap' | 'safe_zone' | 'off_canvas' | 'low_contrast';
+export type DesignLintCode =
+  | 'text_overlap'
+  | 'safe_zone'
+  | 'off_canvas'
+  | 'low_contrast'
+  | 'forbidden_word'
+  | 'forbidden_color'
+  | 'non_preferred_font';
 
 export interface DesignLintViolation {
   code: DesignLintCode;
@@ -26,6 +34,8 @@ export interface DesignLintOptions {
   focusLayerIds?: Iterable<string>;
   minBodyContrast?: number;
   minHeadingContrast?: number;
+  /** Optional Studio Rules (AGENTS.md) enforced deterministically on every edit. */
+  studioRules?: StudioRules | null;
 }
 
 interface Box {
@@ -161,6 +171,11 @@ export function collectAgentDesignViolations(
         message: `Text ${shortName(tl)} color ${tl.color} on backdrop ${backdrop} has contrast ${ratio.toFixed(2)}:1 (needs ${threshold}:1). Pick a lighter/darker ink or add a scrim.`,
       });
     }
+  }
+
+  // 4. Studio Rules (AGENTS.md) enforcement: forbidden words, forbidden colors, preferred fonts
+  if (options.studioRules) {
+    violations.push(...lintArtboardAgainstStudioRules(artboard, options.studioRules, options.focusLayerIds));
   }
 
   return violations;

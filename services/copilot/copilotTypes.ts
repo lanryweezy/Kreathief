@@ -1,5 +1,6 @@
 import type { AgentToolStep, ChatQuickReply } from '../../types';
 import type { AgentPlan } from '../aiDirector/agentPlanMode';
+import type { BestOfNCandidate } from '../aiDirector/bestOfNDirector';
 import type { AgentChangeItem } from '../../utils/agentChangeSet';
 
 export type { AgentToolStep };
@@ -17,6 +18,8 @@ export interface CopilotAgentRunOptions {
   planStepIndex?: number | null;
   /** Force-skip Plan Mode for this turn. */
   skipPlanMode?: boolean;
+  /** Force Best-of-N 3-option parallel exploration for this turn. */
+  forceBestOfN?: boolean;
 }
 
 export interface CopilotTurnResult {
@@ -31,6 +34,8 @@ export interface CopilotTurnResult {
   agentPlan?: AgentPlan;
   awaitingPlanApproval?: boolean;
   changeSet?: AgentChangeItem[];
+  bestOfNCandidates?: BestOfNCandidate[];
+  activeCandidateId?: string;
 }
 
 export type AgenticActionType =

@@ -72,6 +72,10 @@ jobs:
         run: pnpm run test:run
         continue-on-error: false
 
+      - name: Run Agent AI Evals (48 Golden Prompts & Red-Team Gate)
+        run: pnpm exec vitest run tests/unit/aiDirector/agenticPhase2And3Evals.test.ts tests/unit/aiDirector/agenticPhase1.test.ts tests/unit/mcp/kreathiefMcpServer.test.ts
+        continue-on-error: false
+
   e2e:
     name: E2E Tests
     runs-on: ubuntu-latest

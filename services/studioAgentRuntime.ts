@@ -59,6 +59,9 @@ import {
   type AgentPlan,
 } from './aiDirector/agentPlanMode';
 import { computeAgentChangeSet } from '../utils/agentChangeSet';
+import { formatStudioRulesForPrompt, mergeStudioRules } from './aiDirector/studioRulesEngine';
+import { runBestOfNExploration, shouldRunBestOfN } from './aiDirector/bestOfNDirector';
+import { selectModelForAgentTask } from './aiDirector/modelRouter';
 
 const MAX_REACT_STEPS = 10;
 const MAX_PLAN_REACT_STEPS = 16;
@@ -469,10 +472,40 @@ export async function runStudioAgentTurn(
   }
 
   const systemPrompt = buildRuntimeSystemPrompt(userPrompt, spatialPin, parsedMentions);
-  const targetModel = options.model || getSelectedAiModel() || 'anthropic/claude-sonnet-5.5';
+  const targetModel = selectModelForAgentTask('execution', options.model || getSelectedAiModel()).model;
+  const planningModel = selectModelForAgentTask('planning', targetModel).model;
+  const effectiveStudioRules = mergeStudioRules((state as any).workspaceStudioRules, (state as any).projectStudioRules);
+
+  // Best-of-N with Independent Judge (Phase 2, G7): produce 3 parallel candidates, judge cross-model, apply winner + return runner-ups
+  const isTestEnvRuntime = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
+  if (
+    activeArtboard &&
+    (options.forceBestOfN ||
+      (!isTestEnvRuntime && !options.approvedPlan && shouldRunBestOfN(userPrompt, activeArtboard)))
+  ) {
+    callbacks?.onStatus?.('Generating 3 parallel directions and judging with independent critic...');
+    const beforeArtboards = state.artboards || [];
+    const bon = await runBestOfNExploration(userPrompt, activeArtboard, {
+      studioRules: effectiveStudioRules,
+      generatorModel: targetModel,
+    });
+    const nextArtboards = beforeArtboards.map((ab) =>
+      ab.id === activeArtboard.id ? structuredClone(bon.winner.artboard) : ab
+    );
+    useStore.setState({ artboards: nextArtboards, hasUnsavedChanges: true } as any);
+    const changeSet = computeAgentChangeSet(beforeArtboards, nextArtboards);
+    return {
+      response: bon.summary,
+      didMutate: true,
+      needsClarification: false,
+      changeSet,
+      bestOfNCandidates: bon.candidates,
+      activeCandidateId: bon.winner.id,
+      touchedLayerIds: bon.winner.artboard.layers.map((l) => l.id),
+    };
+  }
 
   // Plan Mode (#1): big / multi-part requests get a reviewable plan before ANY canvas edit
-  const isTestEnvRuntime = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
   const planModeEnabled = (state as any).agentPlanModeEnabled !== false;
   if (
     !options.approvedPlan &&
@@ -481,7 +514,7 @@ export async function runStudioAgentTurn(
     (options.forcePlanMode || (!isTestEnvRuntime && shouldProposeAgentPlan(userPrompt, activeArtboard)))
   ) {
     callbacks?.onStatus?.('Drafting a plan for your approval...');
-    const plan = await proposeAgentPlan(userPrompt, activeArtboard, targetModel, signal);
+    const plan = await proposeAgentPlan(userPrompt, activeArtboard, planningModel, signal);
     return {
       response: `${plan.summary}\n\nReview the ${plan.steps.length} steps below. Nothing has changed on your canvas yet — tap Run all, run one step at a time, or cancel.`,
       didMutate: false,
@@ -491,11 +524,12 @@ export async function runStudioAgentTurn(
     };
   }
 
-  const lintContract = `\n\nAUTOMATIC DESIGN LINT: After every canvas edit, the tool result may include a "designLint" report listing text overlaps, clipping, safe-zone, or contrast failures on the layers you touched. Treat it like a failing build: fix every HARD issue with your tools before you finish.`;
+  const studioRulesBlock = formatStudioRulesForPrompt(effectiveStudioRules);
+  const lintContract = `\n\nAUTOMATIC DESIGN LINT: After every canvas edit, the tool result may include a "designLint" report listing text overlaps, clipping, safe-zone, contrast, or Studio Rules violations on the layers you touched. Treat it like a failing build: fix every HARD issue with your tools before you finish.`;
   const approvedPlanBlock = options.approvedPlan
     ? `\n\n${formatApprovedPlanDirective(options.approvedPlan, options.planStepIndex ?? null)}`
     : '';
-  const effectiveSystemPrompt = `${systemPrompt}${lintContract}${approvedPlanBlock}`;
+  const effectiveSystemPrompt = `${systemPrompt}${studioRulesBlock ? `\n\n${studioRulesBlock}` : ''}${lintContract}${approvedPlanBlock}`;
   const maxSteps =
     options.approvedPlan && (options.planStepIndex === null || options.planStepIndex === undefined)
       ? MAX_PLAN_REACT_STEPS
@@ -625,7 +659,10 @@ export async function runStudioAgentTurn(
         stepIndex < maxSteps - 1 &&
         !signal?.aborted
       ) {
-        const gateViolations = collectAgentDesignViolations(getLiveBoard(), { focusLayerIds: touchedLayerIds });
+        const gateViolations = collectAgentDesignViolations(getLiveBoard(), {
+          focusLayerIds: touchedLayerIds,
+          studioRules: effectiveStudioRules,
+        });
         lastLintViolations = gateViolations;
         const hardOnly = gateViolations.filter((v) => v.severity === 'hard');
         if (hardOnly.length > 0) {
@@ -933,7 +970,10 @@ export async function runStudioAgentTurn(
         ...batchResults.flatMap((r) => r.outcome.touchedLayerIds || []),
       ]);
       if (focusIds.size > 0) {
-        const violations = collectAgentDesignViolations(getLiveBoard(), { focusLayerIds: focusIds });
+        const violations = collectAgentDesignViolations(getLiveBoard(), {
+          focusLayerIds: focusIds,
+          studioRules: effectiveStudioRules,
+        });
         lastLintViolations = violations;
         if (violations.length > 0) {
           batchLintFeedback = formatDesignLintFeedback(violations);

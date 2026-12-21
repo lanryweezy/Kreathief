@@ -1138,6 +1138,9 @@ export interface ChatMessage {
   changeSet?: import('./utils/agentChangeSet').AgentChangeItem[];
   rejectedChangeIds?: string[];
   changesAccepted?: boolean;
+  /** Best-of-N swipeable candidate alternatives judged by cross-model Critic Panel. */
+  bestOfNCandidates?: import('./services/aiDirector/bestOfNDirector').BestOfNCandidate[];
+  activeCandidateId?: string;
 }
 
 // SaaS Types
