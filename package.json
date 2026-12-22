@@ -5,8 +5,10 @@
   "packageManager": "pnpm@9.15.4",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "build:check": "tsc && vite build",
+    "start": "node dist-server/server.mjs",
+    "build": "vite build && node scripts/build-mcp-server.mjs",
+    "build:mcp": "node scripts/build-mcp-server.mjs",
+    "build:check": "tsc && vite build && node scripts/build-mcp-server.mjs",
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",
@@ -28,6 +30,7 @@
     "capture:competitors": "node scripts/capture-recraft.mjs",
     "marketing:videos": "node scripts/marketing/render-feature-videos.mjs",
     "seo:indexnow": "node scripts/seo/ping-indexnow.mjs",
+    "outreach": "tsx automation/run-campaign.ts",
     "prepare": "husky || true"
   },
   "dependencies": {
