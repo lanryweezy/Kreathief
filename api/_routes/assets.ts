@@ -121,7 +121,7 @@ async function handleGet(req: Request, corsHeaders: Record<string, string>): Pro
   const q = sanitizePostgrestFilter(url.searchParams.get('q') || '');
   const category = sanitizePostgrestFilter(url.searchParams.get('category') || '');
   const packId = sanitizePostgrestFilter(url.searchParams.get('pack') || '');
-  const limit = Math.min(2000, Math.max(1, Number(url.searchParams.get('limit') || '60') || 60));
+  const limit = Math.min(5000, Math.max(1, Number(url.searchParams.get('limit') || '60') || 60));
   const offset = Math.max(0, Number(url.searchParams.get('offset') || '0') || 0);
 
   const queryTokens = q

@@ -47,7 +47,7 @@ interface CloudAssetsApiResponse {
 let cachedCloudPacks: { data: PremiumGraphicPack[]; expiresAt: number } | null = null;
 let inFlightCloudPacksPromise: Promise<PremiumGraphicPack[]> | null = null;
 const CLOUD_CACHE_TTL_MS = 5 * 60 * 1000;
-const CLOUD_SESSION_CACHE_KEY = 'kreathief_cloud_studio_packs_v2';
+const CLOUD_SESSION_CACHE_KEY = 'kreathief_cloud_studio_packs_v3';
 const CLOUD_SESSION_TTL_MS = 15 * 60 * 1000;
 
 function readSessionCloudPacks(): { data: PremiumGraphicPack[]; isFresh: boolean } | null {
@@ -87,7 +87,7 @@ async function fetchCloudStudioPacksNetwork(): Promise<PremiumGraphicPack[]> {
   }
   inFlightCloudPacksPromise = (async () => {
     try {
-      const res = await fetch('/api/assets?limit=2000');
+      const res = await fetch('/api/assets?limit=5000');
       if (!res.ok) {
         return [];
       }
