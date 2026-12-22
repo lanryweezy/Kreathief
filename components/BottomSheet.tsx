@@ -21,7 +21,16 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title
       setMounted(true);
       document.body.style.overflow = 'hidden';
       haptics.light();
-      return;
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          onClose();
+        }
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => {
+        window.removeEventListener('keydown', onKeyDown);
+      };
     } else {
       const timer = setTimeout(() => setMounted(false), 300);
       document.body.style.overflow = '';
@@ -30,7 +39,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title
         document.body.style.overflow = '';
       };
     }
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     startY.current = e.touches[0]?.clientY;

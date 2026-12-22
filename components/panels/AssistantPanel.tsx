@@ -625,12 +625,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 relative">
+        <div className="flex items-center gap-1 sm:gap-1.5 relative shrink-0">
           <button
             type="button"
             data-testid="mcp-connect-open"
             onClick={() => setShowMcpModal(true)}
-            className="inline-flex items-center px-2 py-1 rounded-lg border bg-white/[0.04] border-white/10 text-zinc-400 hover:text-white text-[10px] font-semibold transition-colors"
+            className="hidden sm:inline-flex items-center px-2 py-1 rounded-lg border bg-white/[0.04] border-white/10 text-zinc-400 hover:text-white text-[10px] font-semibold transition-colors"
             title="Connect Kreathief MCP Server to Claude Code, Cursor, ChatGPT, or Antigravity"
           >
             MCP
@@ -639,7 +639,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             type="button"
             data-testid="online-evals-open"
             onClick={() => setShowOnlineEvalsModal(true)}
-            className="inline-flex items-center px-2 py-1 rounded-lg border bg-white/[0.04] border-white/10 text-zinc-400 hover:text-emerald-300 text-[10px] font-semibold transition-colors"
+            className="hidden sm:inline-flex items-center px-2 py-1 rounded-lg border bg-white/[0.04] border-white/10 text-zinc-400 hover:text-emerald-300 text-[10px] font-semibold transition-colors"
             title="Online Agent Evals Dashboard (Admin / Dev): rejection rate, undo rate, lint failures & Golden Eval export"
           >
             Evals
@@ -662,7 +662,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             data-testid="agent-plan-mode-toggle"
             onClick={() => setAgentPlanModeEnabled?.(!agentPlanModeEnabled)}
             aria-pressed={agentPlanModeEnabled}
-            className={`inline-flex items-center px-2 py-1 rounded-lg border text-[10px] font-semibold transition-colors ${
+            className={`hidden sm:inline-flex items-center px-2 py-1 rounded-lg border text-[10px] font-semibold transition-colors ${
               agentPlanModeEnabled
                 ? 'bg-white/12 border-white/25 text-white'
                 : 'bg-white/[0.04] border-white/10 text-zinc-500 hover:text-zinc-200'
@@ -675,7 +675,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             type="button"
             data-testid="agent-model-switcher"
             onClick={() => setShowModelPicker((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-zinc-200 hover:text-white transition-colors max-w-[120px]"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-zinc-200 hover:text-white transition-colors max-w-[82px] sm:max-w-[120px]"
             title={`Active AI model: ${activeModelObj?.name || 'Claude Sonnet 5.5'} — click to switch`}
             aria-expanded={showModelPicker}
           >

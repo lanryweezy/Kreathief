@@ -152,8 +152,8 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="h-14 bg-surface-dark-1 text-white flex items-center justify-between px-4 md:px-6 z-50 shrink-0 border-b border-white/5 shadow-2xl relative gap-2">
-      <div className="flex items-center gap-3 md:gap-4 shrink-0 z-30">
+    <header className="h-14 bg-surface-dark-1 text-white flex items-center justify-between px-2.5 sm:px-4 md:px-6 z-50 shrink-0 border-b border-white/5 shadow-2xl relative gap-1.5 sm:gap-2">
+      <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0 z-30">
         <div className="flex items-center gap-2 mr-1">
           <div className="w-8 h-8 bg-surface-dark-1 border border-white/10 rounded-lg flex items-center justify-center shadow-lg overflow-hidden">
             <img src="/logo.svg" alt="Kreathief" className="w-6 h-6 object-contain" />
@@ -267,7 +267,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         )}
 
-        <div className="flex items-center gap-0.5">
+        <div className="hidden sm:flex items-center gap-0.5">
           <Button
             variant="ghost"
             size="icon"
@@ -297,7 +297,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="min-w-0 flex-1 flex items-center justify-center px-2 overflow-hidden z-20">
         <div className="flex items-center gap-2 min-w-0 max-w-full">
           {/* Project Title */}
-          <div className="flex items-center min-w-0 max-w-[140px] sm:max-w-[220px] md:max-w-[280px]">
+          <div className="flex items-center min-w-0 max-w-[96px] sm:max-w-[220px] md:max-w-[280px]">
             {isEditingTitle ? (
               <input
                 data-testid="project-title-input"
@@ -333,16 +333,18 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
-          <SaveStatusAndHistoryMenu
-            isSaving={Boolean(isSaving)}
-            hasUnsavedChanges={Boolean(hasUnsavedChanges)}
-            lastSaved={lastSaved}
-            tooltip={getSaveStatus()}
-          />
+          <div className="hidden sm:flex items-center">
+            <SaveStatusAndHistoryMenu
+              isSaving={Boolean(isSaving)}
+              hasUnsavedChanges={Boolean(hasUnsavedChanges)}
+              lastSaved={lastSaved}
+              tooltip={getSaveStatus()}
+            />
+          </div>
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-2 md:gap-4 shrink-0 z-30">
+      <div className="flex items-center justify-end gap-1.5 sm:gap-2 md:gap-4 shrink-0 z-30">
         {/* Node Graph Switcher — 1-click jump to Visual AI Pipeline Studio */}
         <Button
           onClick={() => {
@@ -359,27 +361,27 @@ export const Header: React.FC<HeaderProps> = ({
           <span>Nodes</span>
         </Button>
 
-        {/* AI Button — clean monochrome toggle for whole-canvas direction */}
+        {/* AI Button — clean monochrome toggle for whole-canvas direction (mobile uses MobileNavBar thumb trigger) */}
         <Button
           onClick={() => setShowAIOverlay(!showAIOverlay)}
           aria-label="Open AI tools"
           title="Open Kreathief Agent (AI Design & Image Studio)"
           variant={showAIOverlay ? 'primary' : 'secondary'}
           size="sm"
-          className="flex items-center gap-1.5 font-semibold px-3 rounded-lg transition-all"
+          className="hidden sm:flex items-center gap-1.5 font-semibold px-3 rounded-lg transition-all"
         >
           <Icons.Sparkles className={`w-3.5 h-3.5 ${showAIOverlay ? 'text-zinc-950' : 'text-zinc-300'}`} />
           <span>Agent</span>
         </Button>
 
-        <div className="h-4 w-px bg-white/10"></div>
+        <div className="hidden sm:block h-4 w-px bg-white/10"></div>
 
         <div className="flex items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setShowReviewPanel(!showReviewPanel)}
-            className={showReviewPanel ? 'text-white bg-white/12' : 'text-zinc-400 hover:text-white transition-colors'}
+            className={`hidden sm:inline-flex ${showReviewPanel ? 'text-white bg-white/12' : 'text-zinc-400 hover:text-white transition-colors'}`}
             title="Client Review & AI Comments"
             aria-label="Toggle client review panel"
           >
@@ -390,7 +392,7 @@ export const Header: React.FC<HeaderProps> = ({
             variant="ghost"
             size="icon"
             onClick={onShare}
-            className="text-zinc-400 hover:text-white transition-colors"
+            className="hidden sm:inline-flex text-zinc-400 hover:text-white transition-colors"
             title="Share Design"
             aria-label="Share design"
           >
@@ -486,7 +488,9 @@ export const Header: React.FC<HeaderProps> = ({
           variant="primary"
           size="sm"
           onClick={onDownload}
-          className="flex items-center gap-1.5 active:scale-95"
+          aria-label={t('nav.export') || 'Export'}
+          title={t('nav.export') || 'Export'}
+          className="flex items-center gap-1.5 active:scale-95 min-w-[36px] min-h-[36px]"
         >
           <Icons.Download className="w-3.5 h-3.5" />
           <span className="hidden md:inline">{t('nav.export')}</span>

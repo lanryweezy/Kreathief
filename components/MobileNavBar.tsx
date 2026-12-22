@@ -115,11 +115,18 @@ export const MobileNavBar: React.FC<MobileNavBarProps> = ({ activeTab, onSelectT
             type="button"
             onClick={() => {
               haptics.light();
-              setZoom?.(0.5);
-              useStore.getState().setPanOffset?.({ x: 0, y: 0 });
+              const st = useStore.getState();
+              const ab = st.artboards.find((a) => a.id === st.activeArtboardId) || st.artboards[0];
+              const vw = typeof window !== 'undefined' ? window.innerWidth : 360;
+              const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+              const fitZoom = ab
+                ? Math.max(0.18, Math.min(1, Number(Math.min((vw - 32) / ab.width, (vh - 230) / ab.height).toFixed(2))))
+                : 0.3;
+              setZoom?.(fitZoom);
+              st.setPanOffset?.({ x: 0, y: 0 });
             }}
             className="px-2 h-8 rounded-lg bg-white/5 text-zinc-200 font-mono text-[10px] font-bold active:scale-95"
-            title="Reset zoom & center"
+            title="Fit artboard to screen"
           >
             {Math.round((zoom || 1) * 100)}%
           </button>

@@ -537,47 +537,49 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
       </div>
 
       <div className="flex flex-1 overflow-hidden relative pb-16 md:pb-0">
-        <div
-          id="sidebar-container"
-          className={`hidden md:flex flex-row h-full shrink-0 z-40 border-r border-white/5 shadow-[4px_0_24px_rgba(0,0,0,0.5)] transition-all duration-300 ${isSidebarCollapsed || shouldAutoCollapse ? 'w-[72px]' : 'w-[392px]'}`}
-        >
-          <ErrorBoundary componentName="Sidebar" variant="widget">
-            <Sidebar
-              isCollapsed={isSidebarCollapsed}
-              isAutoCollapsed={activeTab === NavTab.MOCKUP}
-              onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-              onExpand={() => {
-                if (useStore.getState().activeTab === NavTab.MOCKUP) {
-                  useStore.getState().setActiveTab(NavTab.TEMPLATES);
-                }
-                setIsSidebarCollapsed(false);
-              }}
-            />
-            {!(isSidebarCollapsed || shouldAutoCollapse) && (
-              <SidePanel
-                onGenerate={handleGenerate}
-                onApplyTheme={(colors) => useStore.getState().applyBrandColors(colors)}
-                onApplyLayout={handleApplyLayout}
-                getCanvasSnapshot={handleExportDataUrl}
-                uploadedImage={uploadedImage}
-                onStartDesign={handleStartDesign}
-                onPreviewMotion={(settings: AnimationSettings) => {
-                  if (previewTimeoutRef.current) {
-                    clearTimeout(previewTimeoutRef.current);
+        {!isMobile && (
+          <div
+            id="sidebar-container"
+            className={`hidden md:flex flex-row h-full shrink-0 z-40 border-r border-white/5 shadow-[4px_0_24px_rgba(0,0,0,0.5)] transition-all duration-300 ${isSidebarCollapsed || shouldAutoCollapse ? 'w-[72px]' : 'w-[392px]'}`}
+          >
+            <ErrorBoundary componentName="Sidebar" variant="widget">
+              <Sidebar
+                isCollapsed={isSidebarCollapsed}
+                isAutoCollapsed={activeTab === NavTab.MOCKUP}
+                onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                onExpand={() => {
+                  if (useStore.getState().activeTab === NavTab.MOCKUP) {
+                    useStore.getState().setActiveTab(NavTab.TEMPLATES);
                   }
-                  setPreviewAnimation(settings);
-                  previewTimeoutRef.current = setTimeout(
-                    () => {
-                      setPreviewAnimation(undefined);
-                      previewTimeoutRef.current = null;
-                    },
-                    settings.duration * 1000 + settings.delay * 1000 + 100
-                  );
+                  setIsSidebarCollapsed(false);
                 }}
               />
-            )}
-          </ErrorBoundary>
-        </div>
+              {!(isSidebarCollapsed || shouldAutoCollapse) && (
+                <SidePanel
+                  onGenerate={handleGenerate}
+                  onApplyTheme={(colors) => useStore.getState().applyBrandColors(colors)}
+                  onApplyLayout={handleApplyLayout}
+                  getCanvasSnapshot={handleExportDataUrl}
+                  uploadedImage={uploadedImage}
+                  onStartDesign={handleStartDesign}
+                  onPreviewMotion={(settings: AnimationSettings) => {
+                    if (previewTimeoutRef.current) {
+                      clearTimeout(previewTimeoutRef.current);
+                    }
+                    setPreviewAnimation(settings);
+                    previewTimeoutRef.current = setTimeout(
+                      () => {
+                        setPreviewAnimation(undefined);
+                        previewTimeoutRef.current = null;
+                      },
+                      settings.duration * 1000 + settings.delay * 1000 + 100
+                    );
+                  }}
+                />
+              )}
+            </ErrorBoundary>
+          </div>
+        )}
 
         <div ref={canvasContainerRef} className="flex-1 relative overflow-hidden bg-surface-dark-0 flex flex-col">
           {activeTab === NavTab.ASSISTANT && !isMobile && (
