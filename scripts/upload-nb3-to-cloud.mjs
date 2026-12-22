@@ -443,8 +443,14 @@ async function main() {
 
   const syncPackArg = args.find((a) => a.startsWith('--sync-pack='));
   if (syncPackArg) {
-    const packId = syncPackArg.slice('--sync-pack='.length).trim();
-    await syncPackFromCatalogJson(packId);
+    const packIds = syncPackArg
+      .slice('--sync-pack='.length)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const packId of packIds) {
+      await syncPackFromCatalogJson(packId);
+    }
     return;
   }
 

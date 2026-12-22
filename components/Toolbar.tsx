@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useStore } from '../store/useStore';
 import { selectedLayerSelector } from '../store/selectors';
-import { NavTab, TextLayer } from '../types';
+import { NavTab, TextLayer, BrushType } from '../types';
 import { Icons } from '../constants';
 import * as geminiService from '../services/geminiService';
 import { log } from '../utils/log';
@@ -241,6 +241,50 @@ export const Toolbar = React.memo(
           ) : (
             <>
               <div className="flex items-center gap-4">
+                {/* Pinned quick-access Select (V) / Vector Pen (P) / Brush (B) mini-dock */}
+                <div
+                  className="flex items-center gap-0.5 bg-black/35 border border-white/10 rounded-lg p-0.5 shrink-0"
+                  data-testid="pinned-vector-dock"
+                >
+                  <IconButton
+                    onClick={() => {
+                      const st = useStore.getState();
+                      st.setPenMode?.(false);
+                    }}
+                    active={!useStore.getState().isPenMode}
+                    title="Select / Move Tool (V)"
+                    aria-label="Select / Move Tool (V)"
+                  >
+                    <Icons.MousePointer className="w-3.5 h-3.5" />
+                  </IconButton>
+                  <IconButton
+                    onClick={() => {
+                      const st = useStore.getState();
+                      st.setSelectedLayerIds?.([]);
+                      st.setPenMode?.(true);
+                      st.setBrushType?.(BrushType.VECTOR_PENCIL);
+                      st.setActiveTab?.(NavTab.DRAW);
+                    }}
+                    title="Vector Pen (P) — Draw custom scalable vector paths"
+                    aria-label="Vector Pen (P)"
+                  >
+                    <Icons.Pen className="w-3.5 h-3.5" />
+                  </IconButton>
+                  <IconButton
+                    onClick={() => {
+                      const st = useStore.getState();
+                      st.setSelectedLayerIds?.([]);
+                      st.setPenMode?.(true);
+                      st.setBrushType?.(BrushType.BASIC);
+                      st.setActiveTab?.(NavTab.DRAW);
+                    }}
+                    title="Brush Tool (B) — Freehand brush painting"
+                    aria-label="Brush Tool (B)"
+                  >
+                    <Icons.Brush className="w-3.5 h-3.5" />
+                  </IconButton>
+                </div>
+                <Divider />
                 {((selectedLayer as any).type === 'path' || (selectedLayer as any).vectorPath) && (
                   <VectorTools
                     layer={selectedLayer}

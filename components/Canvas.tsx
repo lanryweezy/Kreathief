@@ -24,6 +24,7 @@ import { CursorOverlay } from './collaboration/CursorOverlay';
 import { CanvasInteractionHuds } from './canvas/CanvasInteractionHuds';
 import {
   findHollowFrameAtPoint,
+  getSmartFrameApertureSpec,
   isHollowSmartPhotoFrame,
   slotPhotoIntoHollowFrameLayers,
 } from '../utils/smartPhotoFrameSlots';
@@ -1389,12 +1390,122 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   );
   const handleClosePenMode = useCallback(() => setPenMode(false), [setPenMode]);
 
+  // Magnetic drag-and-drop photo mask highlight state
+  const [hoveredMaskTarget, setHoveredMaskTarget] = useState<{
+    layerId: string;
+    name: string;
+    artboardX: number;
+    artboardY: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    rotation: number;
+    shape: 'circle' | 'arch' | 'shield' | 'rounded-rect' | 'shape';
+  } | null>(null);
+
+  const findMagneticMaskTargetAtClientPoint = useCallback(
+    (clientX: number, clientY: number) => {
+      const rect = viewportRef.current?.getBoundingClientRect();
+      if (!rect) {
+        return null;
+      }
+      const worldX = (clientX - rect.left - panOffset.x) / Math.max(zoom, 0.05);
+      const worldY = (clientY - rect.top - panOffset.y) / Math.max(zoom, 0.05);
+      const targetArtboard =
+        artboards.find((a) => worldX >= a.x && worldX <= a.x + a.width && worldY >= a.y && worldY <= a.y + a.height) ||
+        activeArtboard;
+      if (!targetArtboard) {
+        return null;
+      }
+      const localX = worldX - (targetArtboard.x || 0);
+      const localY = worldY - (targetArtboard.y || 0);
+
+      const hollowHit = findHollowFrameAtPoint(targetArtboard.layers || [], localX, localY);
+      if (hollowHit) {
+        const spec = getSmartFrameApertureSpec(hollowHit);
+        return {
+          layerId: hollowHit.id,
+          name: hollowHit.name || '3D Frame',
+          artboardX: targetArtboard.x || 0,
+          artboardY: targetArtboard.y || 0,
+          x: hollowHit.x,
+          y: hollowHit.y,
+          width: hollowHit.width,
+          height: hollowHit.height,
+          rotation: hollowHit.rotation || 0,
+          shape: spec.shape,
+        };
+      }
+
+      // Also support magnetic highlight on vector photo mask frames (circles, arches, polygons)
+      const layersList = targetArtboard.layers || [];
+      for (let i = layersList.length - 1; i >= 0; i--) {
+        const l = layersList[i];
+        if (!l || l.visible === false || l.locked) {
+          continue;
+        }
+        if (
+          l.type === 'circle' ||
+          l.type === 'path' ||
+          l.type === 'star' ||
+          l.type === 'hexagon' ||
+          l.type === 'shield' ||
+          l.type === 'heart' ||
+          l.type === 'diamond' ||
+          l.type === 'pentagon' ||
+          l.type === 'octagon' ||
+          (l.type === 'rectangle' && /frame|mask|photo|portrait/i.test(l.name || ''))
+        ) {
+          if (localX >= l.x && localX <= l.x + l.width && localY >= l.y && localY <= l.y + l.height) {
+            return {
+              layerId: l.id,
+              name: l.name || 'Mask Frame',
+              artboardX: targetArtboard.x || 0,
+              artboardY: targetArtboard.y || 0,
+              x: l.x,
+              y: l.y,
+              width: l.width,
+              height: l.height,
+              rotation: l.rotation || 0,
+              shape: l.type === 'circle' ? ('circle' as const) : ('shape' as const),
+            };
+          }
+        }
+      }
+      return null;
+    },
+    [viewportRef, panOffset.x, panOffset.y, zoom, artboards, activeArtboard]
+  );
+
   // Drag & drop onto the canvas: OS files and Media Library thumbnails (text/plain URLs)
-  const handleCanvasDragOver = useCallback((e: React.DragEvent) => {
-    const types = Array.from(e.dataTransfer.types || []);
-    if (types.includes('Files') || types.includes('text/plain') || types.includes('text/uri-list')) {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
+  const handleCanvasDragOver = useCallback(
+    (e: React.DragEvent) => {
+      const types = Array.from(e.dataTransfer.types || []);
+      if (types.includes('layerId') || types.includes('componentId')) {
+        return;
+      }
+      if (types.includes('Files') || types.includes('text/plain') || types.includes('text/uri-list')) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        const hit = findMagneticMaskTargetAtClientPoint(e.clientX, e.clientY);
+        setHoveredMaskTarget((prev) => {
+          if (!hit && !prev) {
+            return prev;
+          }
+          if (hit && prev && hit.layerId === prev.layerId) {
+            return prev;
+          }
+          return hit;
+        });
+      }
+    },
+    [findMagneticMaskTargetAtClientPoint]
+  );
+
+  const handleCanvasDragLeave = useCallback((e: React.DragEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setHoveredMaskTarget(null);
     }
   }, []);
 
@@ -1443,9 +1554,11 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     (e: React.DragEvent) => {
       // Internal panel drags (layer reorder, components) are handled elsewhere
       if (e.dataTransfer.getData('layerId') || e.dataTransfer.getData('componentId')) {
+        setHoveredMaskTarget(null);
         return;
       }
       e.preventDefault();
+      setHoveredMaskTarget(null);
 
       const rect = viewportRef.current?.getBoundingClientRect();
       const worldX = rect ? (e.clientX - rect.left - panOffset.x) / zoom : 0;
@@ -1460,16 +1573,18 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       const localY = worldY - (targetArtboard?.y || 0);
       const hitSmartFrame =
         rect && targetArtboard ? findHollowFrameAtPoint(targetArtboard.layers || [], localX, localY) : null;
+      const magneticHit = !hitSmartFrame ? findMagneticMaskTargetAtClientPoint(e.clientX, e.clientY) : null;
+      const dropMaskTargetId = hitSmartFrame?.id || magneticHit?.layerId || null;
 
       const files = Array.from(e.dataTransfer.files || []).filter((f) => f.type.startsWith('image/'));
       if (files.length > 0) {
-        if (hitSmartFrame) {
+        if (dropMaskTargetId) {
           const file = files[0];
           const reader = new FileReader();
           reader.onload = (ev) => {
             const src = ev.target?.result as string;
             if (src) {
-              applyClippedPhotoToLayer(hitSmartFrame.id, src);
+              applyClippedPhotoToLayer(dropMaskTargetId, src);
             }
           };
           reader.readAsDataURL(file);
@@ -1479,7 +1594,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         return;
       }
 
-      const url = e.dataTransfer.getData('text/plain');
+      const url = e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text/uri-list');
       if (url && (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('http'))) {
         if (!rect) {
           return;
@@ -1487,8 +1602,8 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         if (targetArtboard && targetArtboard.id !== activeArtboardId) {
           setActiveArtboardId(targetArtboard.id);
         }
-        if (hitSmartFrame) {
-          applyClippedPhotoToLayer(hitSmartFrame.id, url);
+        if (dropMaskTargetId) {
+          applyClippedPhotoToLayer(dropMaskTargetId, url);
           return;
         }
         useStore.getState().addImageLayer(url, 'Image', localX - 150, localY - 150, 300, 300);
@@ -1503,6 +1618,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       activeArtboardId,
       setActiveArtboardId,
       applyClippedPhotoToLayer,
+      findMagneticMaskTargetAtClientPoint,
     ]
   );
 
@@ -1510,6 +1626,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     (e: React.DragEvent, layerId: string) => {
       e.preventDefault();
       e.stopPropagation();
+      setHoveredMaskTarget(null);
       const files = Array.from(e.dataTransfer.files || []).filter((f) => f.type.startsWith('image/'));
       if (files.length > 0) {
         const file = files[0];
@@ -1818,6 +1935,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
           onPointerDown={handleCanvasPointerDown}
           onContextMenu={handleEmptyCanvasContextMenu}
           onDragOver={handleCanvasDragOver}
+          onDragLeave={handleCanvasDragLeave}
           onDrop={handleCanvasDrop}
         >
           {/* Global Workspace Grid - Responds to Zoom */}
@@ -1931,6 +2049,42 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
               {activeArtboard && <SpatialPinOverlay artboard={activeArtboard} zoom={zoom} />}
 
               <ReviewCommentPinsOverlay artboards={artboards} activeArtboardId={activeArtboardId} zoom={zoom} />
+
+              {hoveredMaskTarget && (
+                <div
+                  data-testid="magnetic-mask-drop-highlight"
+                  data-target-layer-id={hoveredMaskTarget.layerId}
+                  className="absolute pointer-events-none z-[110] flex items-center justify-center"
+                  style={{
+                    left: hoveredMaskTarget.artboardX + hoveredMaskTarget.x,
+                    top: hoveredMaskTarget.artboardY + hoveredMaskTarget.y,
+                    width: hoveredMaskTarget.width,
+                    height: hoveredMaskTarget.height,
+                    transform: hoveredMaskTarget.rotation ? `rotate(${hoveredMaskTarget.rotation}deg)` : undefined,
+                  }}
+                >
+                  <div
+                    className="absolute inset-0 border-amber-400 bg-amber-400/15 shadow-[0_0_28px_rgba(251,191,36,0.55)] animate-pulse"
+                    style={{
+                      borderWidth: `${Math.max(2, 3 / Math.max(zoom, 0.1))}px`,
+                      borderRadius:
+                        hoveredMaskTarget.shape === 'circle'
+                          ? '9999px'
+                          : hoveredMaskTarget.shape === 'arch'
+                            ? '9999px 9999px 14px 14px'
+                            : '16px',
+                    }}
+                  />
+                  <div
+                    className="relative px-3 py-1.5 rounded-full bg-[#0A0A0C]/95 border border-amber-400 text-amber-300 text-xs font-black uppercase tracking-wider shadow-xl whitespace-nowrap"
+                    style={{
+                      transform: `scale(${1 / Math.max(zoom, 0.1)}) rotate(${-(hoveredMaskTarget.rotation || 0)}deg)`,
+                    }}
+                  >
+                    Drop to Mask Photo
+                  </div>
+                </div>
+              )}
             </CanvasProvider>
           </div>
 

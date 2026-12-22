@@ -106,13 +106,25 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       .replace(/\s+/g, '-')
       .toLowerCase() || 'design';
 
+  const currentArtboardForName = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
   const [filename, setFilename] = useState<string>(
     projectTitle && projectTitle !== 'Untitled Design'
       ? sanitizeFilename(projectTitle)
-      : currentSize.name
-        ? sanitizeFilename(currentSize.name)
-        : 'design'
+      : currentArtboardForName?.name && !/^Artboard\s*\d*$/i.test(currentArtboardForName.name)
+        ? sanitizeFilename(currentArtboardForName.name)
+        : currentSize.name
+          ? sanitizeFilename(currentSize.name)
+          : 'design'
   );
+
+  // Keep default export filename synced to active artboard name when opening modal
+  useEffect(() => {
+    if (projectTitle && projectTitle !== 'Untitled Design') {
+      setFilename(sanitizeFilename(projectTitle));
+    } else if (currentArtboardForName?.name && !/^Artboard\s*\d*$/i.test(currentArtboardForName.name)) {
+      setFilename(sanitizeFilename(currentArtboardForName.name));
+    }
+  }, [currentArtboardForName?.id, currentArtboardForName?.name, projectTitle]);
 
   const [filenameFeedback, setFilenameFeedback] = useState<string>('');
 
@@ -1235,6 +1247,89 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                   </span>
                 </div>
               )}
+              {/* 1-Click Delivery Presets */}
+              <div>
+                <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-2 block">
+                  Quick Delivery Presets
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <button
+                    type="button"
+                    data-testid="export-preset-whatsapp-status"
+                    onClick={() => {
+                      setFormat('mp4');
+                      setVideoDuration(5);
+                      setVideoFps(30);
+                      setIsPrintMode(false);
+                      setActivePreset('story');
+                    }}
+                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border text-left transition-all cursor-pointer ${
+                      format === 'mp4' && videoFps === 30
+                        ? 'bg-white/15 border-white/40 text-white'
+                        : 'bg-surface-dark-4 border-gray-700/80 text-gray-300 hover:border-gray-500'
+                    }`}
+                  >
+                    <span className="block text-white">WhatsApp 9:16</span>
+                    <span className="block text-[9px] text-gray-400 font-normal">MP4 30fps</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="export-preset-ig-reel"
+                    onClick={() => {
+                      setFormat('mp4');
+                      setVideoDuration(5);
+                      setVideoFps(60);
+                      setIsPrintMode(false);
+                      setActivePreset('story');
+                    }}
+                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border text-left transition-all cursor-pointer ${
+                      format === 'mp4' && videoFps === 60
+                        ? 'bg-white/15 border-white/40 text-white'
+                        : 'bg-surface-dark-4 border-gray-700/80 text-gray-300 hover:border-gray-500'
+                    }`}
+                  >
+                    <span className="block text-white">IG Reel 60fps</span>
+                    <span className="block text-[9px] text-gray-400 font-normal">Smooth MP4</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="export-preset-print-pdf"
+                    onClick={() => {
+                      setFormat('pdf');
+                      setIsPrintMode(true);
+                      setCropMarks(true);
+                      setDpi(300);
+                    }}
+                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border text-left transition-all cursor-pointer ${
+                      format === 'pdf' && isPrintMode
+                        ? 'bg-white/15 border-white/40 text-white'
+                        : 'bg-surface-dark-4 border-gray-700/80 text-gray-300 hover:border-gray-500'
+                    }`}
+                  >
+                    <span className="block text-white">300 DPI Print</span>
+                    <span className="block text-[9px] text-gray-400 font-normal">CMYK PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="export-preset-hq-png"
+                    onClick={() => {
+                      setFormat('png');
+                      setExportScale(2);
+                      setTransparentBg(true);
+                      setIsPrintMode(false);
+                    }}
+                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border text-left transition-all cursor-pointer ${
+                      format === 'png' && transparentBg && exportScale === 2
+                        ? 'bg-white/15 border-white/40 text-white'
+                        : 'bg-surface-dark-4 border-gray-700/80 text-gray-300 hover:border-gray-500'
+                    }`}
+                  >
+                    <span className="block text-white">2x Cutout PNG</span>
+                    <span className="block text-[9px] text-gray-400 font-normal">Transparent</span>
+                  </button>
+                </div>
+              </div>
+
               {/* Format Selection */}
               <div>
                 <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">Format</label>

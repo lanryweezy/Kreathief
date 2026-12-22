@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import {
@@ -215,6 +215,21 @@ export const WeeklyChurchPackModal: React.FC<WeeklyChurchPackModalProps> = ({ is
 
   const validEventCount = events.filter((e) => e.title.trim().length > 0).length;
   const totalDeliverables = validEventCount * selectedSizes.length;
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isRunning) {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isOpen, isRunning, onClose]);
 
   if (!isOpen) {
     return null;

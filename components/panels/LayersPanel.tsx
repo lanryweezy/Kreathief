@@ -224,7 +224,18 @@ const LayerItem = React.memo(
                   data-testid="layer-name"
                   className={`text-xs truncate ${isSelected ? 'text-white font-bold' : 'text-gray-400'}`}
                 >
-                  {String(layer.name || getLayerNameFallback(layer))}
+                  {(() => {
+                    const genericNames = new Set(['Heading', 'Subheading', 'Body text', 'Body Text', 'Text']);
+                    if (
+                      layer.type === 'text' &&
+                      typeof (layer as any).text === 'string' &&
+                      (layer as any).text.trim().length > 0 &&
+                      (!layer.name || genericNames.has(String(layer.name).trim()))
+                    ) {
+                      return (layer as any).text.trim();
+                    }
+                    return String(layer.name || getLayerNameFallback(layer));
+                  })()}
                 </span>
               )}
             </div>

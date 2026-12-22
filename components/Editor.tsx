@@ -212,15 +212,16 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   }, [artboards]);
 
   React.useEffect(() => {
-    const startFonts = () => {
+    const startIdlePreloads = () => {
       void import('../services/FontLoader').then((m) => m.initFontLoader?.()).catch(() => {});
+      void import('../services/nb3PackCatalogLoader').then((m) => m.loadNb3Catalog?.()).catch(() => {});
     };
     let idleId: number | null = null;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-      idleId = (window as any).requestIdleCallback(startFonts, { timeout: 2500 });
+      idleId = (window as any).requestIdleCallback(startIdlePreloads, { timeout: 2500 });
     } else {
-      fallbackTimer = setTimeout(startFonts, 300);
+      fallbackTimer = setTimeout(startIdlePreloads, 300);
     }
     const handleOpenExport = () => setShowExport(true);
     window.addEventListener('open-export-modal', handleOpenExport);

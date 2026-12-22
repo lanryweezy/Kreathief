@@ -345,8 +345,10 @@ async function handleGet(req: Request, corsHeaders: Record<string, string>): Pro
         },
       }
     );
-  } catch (err) {
-    log.error('[api/assets] GET failed', err);
+  } catch (err: any) {
+    if (err?.name !== 'AbortError') {
+      log.error('[api/assets] GET failed', err);
+    }
     return new Response(JSON.stringify({ items: [], packs: [], total: 0, storageProvider }), {
       status: 200,
       headers: {

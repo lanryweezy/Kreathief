@@ -9,7 +9,8 @@ export const STAGE_ATMOSPHERE_OVERLAY_PACKS: PremiumGraphicPack[] = [
   {
     id: 'stage-atmosphere-overlays-2027',
     title: 'Stage Smoke, Club Lasers, Confetti & Poster Backdrops',
-    subtitle: '20 scalable SVG stage fog plumes, RGB laser beams, gold dust, light leaks & dark poster backdrops',
+    subtitle:
+      '28 scalable SVG stage smoke plumes, RGB & gold laser arrays, Detty December backdrops & fresh market scenes',
     accentColor: '#a855f7',
     badge: 'STAGE FX',
     items: [
@@ -501,6 +502,188 @@ export const STAGE_ATMOSPHERE_OVERLAY_PACKS: PremiumGraphicPack[] = [
             <path d="M310 510 L316 530 L336 536 L316 542 L310 562 L304 542 L284 536 L304 530 Z"/>
             <path d="M540 660 L545 676 L561 681 L545 686 L540 702 L535 686 L519 681 L535 676 Z"/>
           </g>
+        </svg>`,
+      },
+      {
+        id: 'stg-fx-smoke-crimson-bass-plume',
+        name: 'Heavy Crimson & Magenta Bass-Drop Stage Smoke',
+        keywords: ['smoke', 'stage smoke', 'crimson', 'red fog', 'club', 'dj', 'bass', 'rave', 'overlay'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+          <defs>
+            <radialGradient id="smkCr1" cx="28%" cy="80%" r="52%">
+              <stop offset="0%" stop-color="#FB7185" stop-opacity="0.78"/>
+              <stop offset="48%" stop-color="#E11D48" stop-opacity="0.36"/>
+              <stop offset="100%" stop-color="#4C0519" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="smkCr2" cx="72%" cy="76%" r="54%">
+              <stop offset="0%" stop-color="#F472B6" stop-opacity="0.68"/>
+              <stop offset="50%" stop-color="#9D174D" stop-opacity="0.28"/>
+              <stop offset="100%" stop-color="#1E0518" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <ellipse cx="230" cy="410" rx="350" ry="190" fill="url(#smkCr1)"/>
+          <ellipse cx="580" cy="390" rx="360" ry="195" fill="url(#smkCr2)"/>
+        </svg>`,
+      },
+      {
+        id: 'stg-fx-smoke-emerald-afro-haze',
+        name: 'Afrobeats Emerald & Gold Concert Dry-Ice Haze',
+        keywords: ['smoke', 'stage smoke', 'emerald', 'afrobeats', 'lagos', 'concert', 'green fog', 'overlay'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+          <defs>
+            <radialGradient id="smkEm1" cx="30%" cy="82%" r="52%">
+              <stop offset="0%" stop-color="#34D399" stop-opacity="0.72"/>
+              <stop offset="48%" stop-color="#059669" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#022C22" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="smkEm2" cx="72%" cy="80%" r="50%">
+              <stop offset="0%" stop-color="#FDE047" stop-opacity="0.54"/>
+              <stop offset="52%" stop-color="#D97706" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="#022C22" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <ellipse cx="240" cy="405" rx="345" ry="185" fill="url(#smkEm1)"/>
+          <ellipse cx="570" cy="400" rx="335" ry="180" fill="url(#smkEm2)"/>
+        </svg>`,
+      },
+      {
+        id: 'stg-fx-laser-fan-golden-vip',
+        name: 'VIP Champagne Gold Overhead Laser Fan Array',
+        keywords: ['laser', 'gold laser', 'vip', 'club', 'champagne', 'stage lights', 'party', 'overlay'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+          <defs>
+            <linearGradient id="vipLsr" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stop-color="#FFFBEB" stop-opacity="0.95"/>
+              <stop offset="45%" stop-color="#FACC15" stop-opacity="0.42"/>
+              <stop offset="100%" stop-color="#B45309" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <g fill="url(#vipLsr)">
+            <polygon points="400,0 10,800 100,800"/>
+            <polygon points="400,0 185,800 265,800"/>
+            <polygon points="400,0 355,800 445,800"/>
+            <polygon points="400,0 535,800 615,800"/>
+            <polygon points="400,0 700,800 790,800"/>
+          </g>
+          <circle cx="400" cy="12" r="24" fill="#FFFFFF" fill-opacity="0.92"/>
+        </svg>`,
+      },
+      {
+        id: 'stg-fx-club-strobe-prism-burst',
+        name: 'Rave Chromatic Prism Strobe Burst Overlay',
+        keywords: ['strobe', 'prism', 'rave', 'club', 'dj', 'light burst', 'neon', 'overlay'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+          <defs>
+            <radialGradient id="prStrobe1" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+              <stop offset="25%" stop-color="#38BDF8" stop-opacity="0.52"/>
+              <stop offset="60%" stop-color="#C084FC" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="400" cy="400" r="340" fill="url(#prStrobe1)"/>
+          <polygon points="400,20 416,384 780,400 416,416 400,780 384,416 20,400 384,384" fill="#FFFFFF" fill-opacity="0.72"/>
+        </svg>`,
+      },
+      {
+        id: 'stg-bg-detty-december-lagos-sunset',
+        name: 'Detty December Lagos Neon Sunset & Palm Backdrop',
+        keywords: ['background', 'backdrop', 'detty december', 'lagos', 'club', 'dj', 'party', 'sunset', 'neon'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+          <defs>
+            <linearGradient id="ddSunBg" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#140529"/>
+              <stop offset="46%" stop-color="#4C1D95"/>
+              <stop offset="76%" stop-color="#BE185D"/>
+              <stop offset="100%" stop-color="#090414"/>
+            </linearGradient>
+            <radialGradient id="ddSunOrb" cx="50%" cy="54%" r="42%">
+              <stop offset="0%" stop-color="#FDE047" stop-opacity="0.72"/>
+              <stop offset="45%" stop-color="#FB7185" stop-opacity="0.34"/>
+              <stop offset="100%" stop-color="#140529" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="1080" height="1350" fill="url(#ddSunBg)"/>
+          <rect width="1080" height="1350" fill="url(#ddSunOrb)"/>
+          <circle cx="540" cy="700" r="240" fill="none" stroke="#FDE047" stroke-opacity="0.22" stroke-width="2.5"/>
+        </svg>`,
+      },
+      {
+        id: 'stg-bg-amapiano-beach-rave',
+        name: 'Amapiano Beach Rave Turquoise & Coral Backdrop',
+        keywords: ['background', 'backdrop', 'amapiano', 'beach party', 'rave', 'club', 'turquoise', 'coral'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+          <defs>
+            <linearGradient id="amaBg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#041E2B"/>
+              <stop offset="50%" stop-color="#0E4F5C"/>
+              <stop offset="100%" stop-color="#09081A"/>
+            </linearGradient>
+            <radialGradient id="amaGlow1" cx="24%" cy="24%" r="55%">
+              <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.52"/>
+              <stop offset="100%" stop-color="#041E2B" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="amaGlow2" cx="82%" cy="76%" r="52%">
+              <stop offset="0%" stop-color="#FB7185" stop-opacity="0.46"/>
+              <stop offset="100%" stop-color="#09081A" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="1080" height="1350" fill="url(#amaBg)"/>
+          <rect width="1080" height="1350" fill="url(#amaGlow1)"/>
+          <rect width="1080" height="1350" fill="url(#amaGlow2)"/>
+        </svg>`,
+      },
+      {
+        id: 'stg-bg-boat-cruise-midnight-ocean',
+        name: 'Lagos Yacht Party Midnight Sapphire & Gold Backdrop',
+        keywords: ['background', 'backdrop', 'boat cruise', 'yacht party', 'lagos', 'vip', 'club', 'sapphire', 'gold'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+          <defs>
+            <linearGradient id="yctBg" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#030B1E"/>
+              <stop offset="54%" stop-color="#0C244E"/>
+              <stop offset="100%" stop-color="#040914"/>
+            </linearGradient>
+            <radialGradient id="yctGold" cx="50%" cy="32%" r="52%">
+              <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.44"/>
+              <stop offset="55%" stop-color="#FACC15" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#030B1E" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="1080" height="1350" fill="url(#yctBg)"/>
+          <rect width="1080" height="1350" fill="url(#yctGold)"/>
+          <rect x="40" y="40" width="1000" height="1270" rx="18" fill="none" stroke="#38BDF8" stroke-opacity="0.28" stroke-width="2"/>
+        </svg>`,
+      },
+      {
+        id: 'stg-bg-fresh-produce-emerald-market',
+        name: 'Organic Fresh Produce Emerald & Sunlit Cream Backdrop',
+        keywords: [
+          'background',
+          'backdrop',
+          'fresh produce',
+          'grocer',
+          'market',
+          'fruit',
+          'vegetable',
+          'organic',
+          'green',
+        ],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+          <defs>
+            <linearGradient id="orgBg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#052E16"/>
+              <stop offset="55%" stop-color="#14532D"/>
+              <stop offset="100%" stop-color="#052012"/>
+            </linearGradient>
+            <radialGradient id="orgGlow" cx="50%" cy="42%" r="54%">
+              <stop offset="0%" stop-color="#BEF264" stop-opacity="0.34"/>
+              <stop offset="55%" stop-color="#22C55E" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#052012" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="1080" height="1350" fill="url(#orgBg)"/>
+          <rect width="1080" height="1350" fill="url(#orgGlow)"/>
         </svg>`,
       },
     ],

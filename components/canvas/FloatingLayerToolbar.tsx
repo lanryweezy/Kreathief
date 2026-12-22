@@ -208,7 +208,8 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
     const isLocked = selectedLayers.every((l) => Boolean(l.locked));
     const currentOpacity = Math.round(((primary?.opacity ?? 1) as number) * 100);
     const safeZoom = Math.max(0.2, zoom || 1);
-    const offsetAbove = selectedLayerIds.length > 1 ? 86 : 48;
+    const isSingleUnlockedText = selectedLayerIds.length === 1 && primary?.type === 'text' && !isLocked;
+    const offsetAbove = selectedLayerIds.length > 1 ? 86 : isSingleUnlockedText ? 84 : 48;
     const top = artboardOffset.y + bounds.y - offsetAbove / safeZoom;
     const left = artboardOffset.x + bounds.x + bounds.width / 2;
 

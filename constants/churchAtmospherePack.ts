@@ -9,7 +9,8 @@ export const CHURCH_ATMOSPHERE_OVERLAY_PACKS: PremiumGraphicPack[] = [
   {
     id: 'chu-atmosphere-overlays-2027',
     title: 'Church Backgrounds, Heavenly Light Rays & Gold Dust',
-    subtitle: '16 scalable SVG light rays, Shekinah sunbeams, gold bokeh dust, revival backdrops & luxury borders',
+    subtitle:
+      '24 scalable SVG light rays, Shekinah sunbeams, gold bokeh dust, revival backdrops & cathedral glory scenes',
     accentColor: '#eab308',
     badge: 'CHURCH FX',
     items: [
@@ -404,6 +405,250 @@ export const CHURCH_ATMOSPHERE_OVERLAY_PACKS: PremiumGraphicPack[] = [
           <rect x="8" y="8" width="784" height="124" rx="22" fill="url(#chBarBg)" stroke="url(#chBarGold)" stroke-width="3"/>
           <line x1="270" y1="32" x2="270" y2="108" stroke="#FACC15" stroke-opacity="0.35" stroke-width="1.5"/>
           <line x1="530" y1="32" x2="530" y2="108" stroke="#FACC15" stroke-opacity="0.35" stroke-width="1.5"/>
+        </svg>`,
+      },
+      {
+        id: 'chu-fx-heavenly-throne-beams',
+        name: 'Volumetric Cathedral Throne Twin Light Rays',
+        keywords: [
+          'heavenly light rays',
+          'cathedral',
+          'throne',
+          'god rays',
+          'church',
+          'gold beams',
+          'overlay',
+          'screen',
+        ],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000">
+          <defs>
+            <linearGradient id="throneRay1" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stop-color="#FFFBEB" stop-opacity="0.95"/>
+              <stop offset="32%" stop-color="#FDE047" stop-opacity="0.48"/>
+              <stop offset="72%" stop-color="#D97706" stop-opacity="0.14"/>
+              <stop offset="100%" stop-color="#D97706" stop-opacity="0"/>
+            </linearGradient>
+            <radialGradient id="throneCrown" cx="50%" cy="6%" r="50%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+              <stop offset="38%" stop-color="#FEF08A" stop-opacity="0.48"/>
+              <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <ellipse cx="400" cy="60" rx="340" ry="220" fill="url(#throneCrown)"/>
+          <g fill="url(#throneRay1)">
+            <polygon points="350,0 450,0 640,1000 160,1000"/>
+            <polygon points="290,0 340,0 130,1000 0,1000"/>
+            <polygon points="460,0 510,0 800,1000 670,1000"/>
+            <polygon points="382,0 418,0 480,1000 320,1000"/>
+          </g>
+        </svg>`,
+      },
+      {
+        id: 'chu-fx-shiloh-starburst-glory',
+        name: 'Shiloh Convention 16-Ray Golden Glory Halo',
+        keywords: [
+          'shiloh',
+          'starburst',
+          'halo',
+          'heavenly rays',
+          'glory',
+          'sunburst',
+          'church',
+          'convention',
+          'overlay',
+        ],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+          <defs>
+            <radialGradient id="shilohCore" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+              <stop offset="28%" stop-color="#FEF08A" stop-opacity="0.62"/>
+              <stop offset="68%" stop-color="#F59E0B" stop-opacity="0.18"/>
+              <stop offset="100%" stop-color="#B45309" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="400" cy="400" r="360" fill="url(#shilohCore)"/>
+          <g fill="#FEF08A" fill-opacity="0.34">
+            <polygon points="400,400 368,0 432,0"/>
+            <polygon points="400,400 570,22 630,62"/>
+            <polygon points="400,400 738,170 778,230"/>
+            <polygon points="400,400 800,368 800,432"/>
+            <polygon points="400,400 778,570 738,630"/>
+            <polygon points="400,400 630,738 570,778"/>
+            <polygon points="400,400 432,800 368,800"/>
+            <polygon points="400,400 230,778 170,738"/>
+            <polygon points="400,400 62,630 22,570"/>
+            <polygon points="400,400 0,432 0,368"/>
+            <polygon points="400,400 22,230 62,170"/>
+            <polygon points="400,400 170,62 230,22"/>
+          </g>
+        </svg>`,
+      },
+      {
+        id: 'chu-fx-vigil-fire-ring-halo',
+        name: 'Night of Fire Flaming Altar Ring & Embers Overlay',
+        keywords: [
+          'night of fire',
+          'vigil',
+          'fire ring',
+          'altar fire',
+          'embers',
+          'revival',
+          'deliverance',
+          'church',
+          'overlay',
+        ],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+          <defs>
+            <radialGradient id="fireRingGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="56%" stop-color="#F97316" stop-opacity="0"/>
+              <stop offset="72%" stop-color="#FACC15" stop-opacity="0.72"/>
+              <stop offset="82%" stop-color="#EA580C" stop-opacity="0.62"/>
+              <stop offset="94%" stop-color="#DC2626" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="#7F1D1D" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="400" cy="400" r="340" fill="url(#fireRingGlow)"/>
+          <circle cx="400" cy="400" r="248" fill="none" stroke="#FEF08A" stroke-width="3" stroke-opacity="0.75"/>
+          <g fill="#FDE047" opacity="0.9">
+            <circle cx="152" cy="312" r="4"/>
+            <circle cx="645" cy="278" r="5"/>
+            <circle cx="220" cy="186" r="3.5"/>
+            <circle cx="590" cy="592" r="4.5"/>
+            <circle cx="204" cy="605" r="4"/>
+            <circle cx="410" cy="122" r="5"/>
+            <circle cx="672" cy="462" r="3.5"/>
+          </g>
+        </svg>`,
+      },
+      {
+        id: 'chu-fx-praise-night-magenta-rays',
+        name: 'Praise & Worship Concert Violet-Gold Stage Rays',
+        keywords: [
+          'praise night',
+          'worship concert',
+          'stage rays',
+          'violet',
+          'gold',
+          'light rays',
+          'church',
+          'overlay',
+        ],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900">
+          <defs>
+            <linearGradient id="prRayV" x1="20%" y1="0%" x2="75%" y2="100%">
+              <stop offset="0%" stop-color="#F0ABFC" stop-opacity="0.82"/>
+              <stop offset="55%" stop-color="#9333EA" stop-opacity="0.24"/>
+              <stop offset="100%" stop-color="#581C87" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="prRayG" x1="80%" y1="0%" x2="25%" y2="100%">
+              <stop offset="0%" stop-color="#FEF08A" stop-opacity="0.85"/>
+              <stop offset="55%" stop-color="#F59E0B" stop-opacity="0.24"/>
+              <stop offset="100%" stop-color="#78350F" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <polygon points="40,0 130,0 640,900 320,900" fill="url(#prRayV)"/>
+          <polygon points="200,0 260,0 800,720 620,900" fill="url(#prRayV)"/>
+          <polygon points="760,0 670,0 160,900 480,900" fill="url(#prRayG)"/>
+          <polygon points="600,0 540,0 0,720 180,900" fill="url(#prRayG)"/>
+        </svg>`,
+      },
+      {
+        id: 'chu-bg-cathedral-stained-arch-backdrop',
+        name: 'Cathedral Stained-Glass Midnight & Gold Backdrop',
+        keywords: ['background', 'backdrop', 'church', 'cathedral', 'stained glass', 'sunday service', 'gold', 'navy'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+          <defs>
+            <linearGradient id="cathBg1" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#060D24"/>
+              <stop offset="52%" stop-color="#13204A"/>
+              <stop offset="100%" stop-color="#040814"/>
+            </linearGradient>
+            <radialGradient id="cathGlow1" cx="50%" cy="28%" r="55%">
+              <stop offset="0%" stop-color="#FEF08A" stop-opacity="0.48"/>
+              <stop offset="48%" stop-color="#F59E0B" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#060D24" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="1080" height="1350" fill="url(#cathBg1)"/>
+          <rect width="1080" height="1350" fill="url(#cathGlow1)"/>
+          <path d="M160 1350 L160 520 Q160 140 540 120 Q920 140 920 520 L920 1350" fill="none" stroke="#FACC15" stroke-opacity="0.22" stroke-width="3"/>
+          <path d="M210 1350 L210 535 Q210 195 540 175 Q870 195 870 535 L870 1350" fill="none" stroke="#FEF08A" stroke-opacity="0.12" stroke-width="1.5"/>
+          <circle cx="540" cy="340" r="145" fill="none" stroke="#FDE047" stroke-opacity="0.16" stroke-width="2"/>
+        </svg>`,
+      },
+      {
+        id: 'chu-bg-anointing-velvet-gold-backdrop',
+        name: 'Royal Burgundy Velvet & 24K Gold Anointing Backdrop',
+        keywords: ['background', 'backdrop', 'church', 'burgundy', 'velvet', 'anointing', 'gold', 'revival', 'royal'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+          <defs>
+            <linearGradient id="velBg1" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#220512"/>
+              <stop offset="50%" stop-color="#4A0926"/>
+              <stop offset="100%" stop-color="#14030A"/>
+            </linearGradient>
+            <radialGradient id="velGold1" cx="50%" cy="30%" r="58%">
+              <stop offset="0%" stop-color="#FDE047" stop-opacity="0.44"/>
+              <stop offset="50%" stop-color="#BE185D" stop-opacity="0.2"/>
+              <stop offset="100%" stop-color="#14030A" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="1080" height="1350" fill="url(#velBg1)"/>
+          <rect width="1080" height="1350" fill="url(#velGold1)"/>
+          <rect x="36" y="36" width="1008" height="1278" rx="20" fill="none" stroke="#FACC15" stroke-opacity="0.34" stroke-width="2.5"/>
+        </svg>`,
+      },
+      {
+        id: 'chu-bg-women-of-glory-rose-gold',
+        name: 'Women of Glory Rose-Gold & Plum Silk Backdrop',
+        keywords: ['background', 'backdrop', 'women conference', 'rose gold', 'plum', 'church', 'gospel', 'elegant'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+          <defs>
+            <linearGradient id="womBg1" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#260A1F"/>
+              <stop offset="48%" stop-color="#4C1D3D"/>
+              <stop offset="100%" stop-color="#1A0716"/>
+            </linearGradient>
+            <radialGradient id="womRose1" cx="50%" cy="28%" r="56%">
+              <stop offset="0%" stop-color="#FBCFE8" stop-opacity="0.45"/>
+              <stop offset="45%" stop-color="#F472B6" stop-opacity="0.22"/>
+              <stop offset="100%" stop-color="#1A0716" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="womGold1" cx="80%" cy="78%" r="48%">
+              <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#1A0716" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="1080" height="1350" fill="url(#womBg1)"/>
+          <rect width="1080" height="1350" fill="url(#womRose1)"/>
+          <rect width="1080" height="1350" fill="url(#womGold1)"/>
+          <circle cx="540" cy="400" r="320" fill="none" stroke="#F9A8D4" stroke-opacity="0.18" stroke-width="2"/>
+        </svg>`,
+      },
+      {
+        id: 'chu-bg-crossover-aurora-2027',
+        name: 'Crossover Night Open-Heavens Starlight Horizon Backdrop',
+        keywords: ['background', 'backdrop', 'crossover', 'new year', 'open heavens', 'starlight', 'church', '2027'],
+        svgData: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350">
+          <defs>
+            <linearGradient id="xovBg1" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#030712"/>
+              <stop offset="56%" stop-color="#0F172A"/>
+              <stop offset="100%" stop-color="#1E1B4B"/>
+            </linearGradient>
+            <radialGradient id="xovSun" cx="50%" cy="68%" r="60%">
+              <stop offset="0%" stop-color="#FEF08A" stop-opacity="0.65"/>
+              <stop offset="40%" stop-color="#F59E0B" stop-opacity="0.26"/>
+              <stop offset="100%" stop-color="#030712" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="1080" height="1350" fill="url(#xovBg1)"/>
+          <rect width="1080" height="1350" fill="url(#xovSun)"/>
+          <g fill="#FEF9C3" opacity="0.8">
+            <circle cx="150" cy="180" r="3"/><circle cx="310" cy="110" r="2.5"/><circle cx="520" cy="160" r="3.5"/>
+            <circle cx="740" cy="120" r="2.8"/><circle cx="920" cy="210" r="3.2"/><circle cx="240" cy="340" r="2.2"/>
+            <circle cx="830" cy="310" r="2.6"/><circle cx="420" cy="260" r="2"/><circle cx="660" cy="240" r="3"/>
+          </g>
         </svg>`,
       },
     ],

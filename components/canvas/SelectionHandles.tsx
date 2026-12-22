@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layer, ResizeHandle } from '../../types';
+import { Layer, ResizeHandle, TextLayer } from '../../types';
 import { useStore } from '../../store/useStore';
 import { useOptionalCanvasContext } from './CanvasContext';
 import { getRotatedResizeCursor, getHandleInverseScale } from '../../utils/transformGeometry';
@@ -57,6 +57,50 @@ export const SelectionHandles = React.memo(
     const invScale = getHandleInverseScale(effectiveZoom);
     const rotation = layer.rotation || 0;
     const updateLayer = useStore((s) => s.updateLayer);
+    const [isDraggingCurve, setIsDraggingCurve] = React.useState(false);
+
+    const isSingleText = layer.type === 'text' && !multi && !layer.locked;
+    const textLayer = isSingleText ? (layer as TextLayer) : null;
+    const hasWarp = Boolean(textLayer?.warpStyle && textLayer.warpStyle !== 'none');
+    const currentCurve = hasWarp ? (textLayer?.curve ?? 45) : 0;
+
+    const handleCurvePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!textLayer) {
+        return;
+      }
+      e.stopPropagation();
+      e.preventDefault();
+      useStore.getState().saveToHistory?.();
+
+      const startY = e.clientY;
+      const startCurve = currentCurve;
+      const targetWarpStyle = textLayer.warpStyle && textLayer.warpStyle !== 'none' ? textLayer.warpStyle : 'arc';
+      setIsDraggingCurve(true);
+
+      const handleMove = (moveEvent: PointerEvent) => {
+        const dy = (moveEvent.clientY - startY) / Math.max(effectiveZoom, 0.1);
+        let nextCurve = Math.round(Math.max(-100, Math.min(100, startCurve - dy * 0.65)));
+        if (moveEvent.shiftKey) {
+          nextCurve = Math.round(nextCurve / 15) * 15;
+        }
+        if (nextCurve === 0) {
+          updateLayer(layer.id, { curve: 0, warpStyle: 'none' } as Partial<TextLayer>);
+        } else {
+          updateLayer(layer.id, { warpStyle: targetWarpStyle, curve: nextCurve } as Partial<TextLayer>);
+        }
+      };
+
+      const handleUp = () => {
+        window.removeEventListener('pointermove', handleMove);
+        window.removeEventListener('pointerup', handleUp);
+        window.removeEventListener('pointercancel', handleUp);
+        setIsDraggingCurve(false);
+      };
+
+      window.addEventListener('pointermove', handleMove);
+      window.addEventListener('pointerup', handleUp);
+      window.addEventListener('pointercancel', handleUp);
+    };
 
     const handleKeyDown = (e: React.KeyboardEvent, handle: ResizeHandle) => {
       if (!onKeyboardResize) {
@@ -171,6 +215,83 @@ export const SelectionHandles = React.memo(
                 {renderEdgeHandle('w')}
                 {renderEdgeHandle('e')}
               </>
+            )}
+
+            {isSingleText && (
+              <div
+                className="absolute left-1/2 flex flex-col items-center pointer-events-none z-20"
+                style={{
+                  bottom: '100%',
+                  transform: `translateX(-50%) scale(${invScale})`,
+                  transformOrigin: 'bottom center',
+                }}
+              >
+                {(isDraggingCurve || currentCurve !== 0) && (
+                  <div
+                    data-testid="text-curve-hud"
+                    className="mb-1 text-[9px] font-mono font-bold text-amber-300 bg-[#0A0A0C]/95 px-1.5 py-0.5 rounded shadow-sm border border-amber-400/40 whitespace-nowrap"
+                    style={{ transform: `rotate(${-rotation}deg)` }}
+                  >
+                    Arc {currentCurve > 0 ? `+${Math.round(currentCurve)}` : Math.round(currentCurve)}
+                  </div>
+                )}
+                <div
+                  data-handle="text-curve"
+                  data-testid="text-curve-handle"
+                  role="slider"
+                  tabIndex={0}
+                  aria-label="Curve text arc"
+                  aria-valuemin={-100}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(currentCurve)}
+                  onPointerDown={handleCurvePointerDown}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    useStore.getState().saveToHistory?.();
+                    updateLayer(layer.id, { warpStyle: 'none', curve: 0 } as Partial<TextLayer>);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const step = e.shiftKey ? 15 : 5;
+                      const nextCurve = Math.max(
+                        -100,
+                        Math.min(100, currentCurve + (e.key === 'ArrowUp' ? step : -step))
+                      );
+                      useStore.getState().saveToHistory?.();
+                      updateLayer(
+                        layer.id,
+                        nextCurve === 0
+                          ? ({ warpStyle: 'none', curve: 0 } as Partial<TextLayer>)
+                          : ({
+                              warpStyle:
+                                textLayer?.warpStyle && textLayer.warpStyle !== 'none' ? textLayer.warpStyle : 'arc',
+                              curve: nextCurve,
+                            } as Partial<TextLayer>)
+                      );
+                    }
+                  }}
+                  className={`w-6 h-6 rounded-full cursor-ns-resize transition-all flex items-center justify-center pointer-events-auto shadow-md border-[1.5px] ${
+                    isDraggingCurve || currentCurve !== 0
+                      ? 'bg-amber-400 border-amber-200 text-[#0A0A0C] scale-110'
+                      : 'bg-white border-brand-600 text-brand-600 hover:scale-110 hover:bg-amber-400 hover:border-amber-300 hover:text-[#0A0A0C]'
+                  }`}
+                  title="Drag up/down to curve text arc (Shift for 15-step snap, double-click to reset)"
+                >
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                    <path
+                      d="M1.75 8.25Q6 2.5 10.25 8.25"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
+                    <circle cx="6" cy="4.2" r="1.15" fill="currentColor" />
+                  </svg>
+                </div>
+                <div className="w-[1.5px] h-4 bg-brand-600/80 pointer-events-none" />
+              </div>
             )}
 
             <div

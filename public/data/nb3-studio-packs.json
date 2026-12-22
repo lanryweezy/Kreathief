@@ -11174,8 +11174,8 @@
     },
     {
       "id": "nb3-vegetables-2027",
-      "title": "NB3 Fresh Vegetables 3D Pack",
-      "subtitle": "42 studio 3D transparent vegetable cutouts (tomatoes, peppers, ata rodo, ugu, yam, okra, asparagus, greens & roots)",
+      "title": "50 Fresh 3D Vegetables",
+      "subtitle": "50 studio-lit transparent 3D vegetable cutouts including Nigerian staples (ugu, yam, cassava, ata rodo, bitter leaf) and global produce",
       "accentColor": "#22c55e",
       "badge": "3D VEGGIES",
       "items": [
@@ -11453,11 +11453,151 @@
           "keywords": ["butternut", "squash", "orange", "soup", "vegetable", "3d", "nb3"]
         },
         {
+          "id": "nb3-veg-40-brussels-sprouts",
+          "name": "Fresh Brussels Sprouts Cluster",
+          "src": "/images/studio-2026/nb3-veg-40-brussels-sprouts.webp",
+          "keywords": [
+            "brussels sprouts",
+            "sprouts",
+            "green",
+            "vegetable",
+            "organic",
+            "produce",
+            "healthy",
+            "salad",
+            "food",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-veg-41-artichoke",
+          "name": "Whole Green Globe Artichoke",
+          "src": "/images/studio-2026/nb3-veg-41-artichoke.webp",
+          "keywords": [
+            "artichoke",
+            "globe artichoke",
+            "green",
+            "vegetable",
+            "gourmet",
+            "mediterranean",
+            "produce",
+            "food",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
           "id": "nb3-veg-42-asparagus",
           "name": "Fresh Green Asparagus Spears",
           "svgData": "",
           "src": "/images/studio-2026/nb3-veg-42-asparagus.webp",
           "keywords": ["asparagus", "spears", "green", "bundle", "vegetable", "healthy", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-veg-43-celery-stalk",
+          "name": "Crisp Green Celery Bunch",
+          "src": "/images/studio-2026/nb3-veg-43-celery-stalk.webp",
+          "keywords": [
+            "celery",
+            "celery stalk",
+            "green",
+            "detox",
+            "juice",
+            "vegetable",
+            "salad",
+            "fresh",
+            "food",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-veg-44-leek",
+          "name": "Fresh Whole Garden Leeks",
+          "src": "/images/studio-2026/nb3-veg-44-leek.webp",
+          "keywords": [
+            "leek",
+            "leeks",
+            "allium",
+            "soup",
+            "vegetable",
+            "green",
+            "culinary",
+            "fresh",
+            "food",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-veg-45-fennel-bulb",
+          "name": "Crisp Fennel Bulb & Fronds",
+          "src": "/images/studio-2026/nb3-veg-45-fennel-bulb.webp",
+          "keywords": [
+            "fennel",
+            "fennel bulb",
+            "anise",
+            "herb",
+            "vegetable",
+            "gourmet",
+            "salad",
+            "fresh",
+            "food",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-veg-46-bok-choy",
+          "name": "Fresh Baby Bok Choy",
+          "src": "/images/studio-2026/nb3-veg-46-bok-choy.webp",
+          "keywords": [
+            "bok choy",
+            "pak choi",
+            "asian greens",
+            "stir fry",
+            "leafy green",
+            "vegetable",
+            "fresh",
+            "food",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-veg-47-button-mushroom",
+          "name": "Fresh White Button Mushrooms",
+          "src": "/images/studio-2026/nb3-veg-47-button-mushroom.webp",
+          "keywords": [
+            "button mushroom",
+            "mushroom",
+            "white mushroom",
+            "fungi",
+            "pizza",
+            "pasta",
+            "vegetable",
+            "food",
+            "3d",
+            "nb3"
+          ]
+        },
+        {
+          "id": "nb3-veg-48-shiitake-mushroom",
+          "name": "Gourmet Shiitake Mushrooms",
+          "src": "/images/studio-2026/nb3-veg-48-shiitake-mushroom.webp",
+          "keywords": [
+            "shiitake",
+            "shiitake mushroom",
+            "mushroom",
+            "umami",
+            "ramen",
+            "gourmet",
+            "vegetable",
+            "food",
+            "3d",
+            "nb3"
+          ]
         },
         {
           "id": "nb3-veg-49-bitter-leaf",

@@ -103,7 +103,16 @@ export default async function handler(req: Request) {
         'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
       },
     });
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      return new Response(JSON.stringify([]), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': origin,
+        },
+      });
+    }
     log.error('[api/logo-search] Failed to query Logo.dev', err);
     return new Response(JSON.stringify({ error: 'Failed to search brands' }), {
       status: 500,
