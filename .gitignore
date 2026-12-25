@@ -77,4 +77,15 @@ screenshots/
 dev-dist/
 node_modules_stale/
 marketing-videos/
+.firecrawl/
+o11-result-*.json
+
+
+# Large local marketing / export archives (keep out of git status)
+marketing/
+KREATHIEF-MARKETING-ASSETS/
+verification/screenshots/
+dist-server/
+supabase/.temp/
+outreach/
 

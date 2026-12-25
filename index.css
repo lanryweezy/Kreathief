@@ -605,11 +605,17 @@ h4,
 
 /* Mobile touch improvements */
 @media (max-width: 768px) {
-  /* Larger touch targets for buttons (do not inflate inline body links) */
+  /* Larger touch targets for buttons (do not inflate inline body links or precision studio handles/swatches) */
   button,
   [role='button'] {
     min-height: 44px;
     min-width: 44px;
+  }
+
+  .mockup-studio-root button,
+  .mockup-studio-root [role='button'] {
+    min-height: 0;
+    min-width: 0;
   }
 
   /* Mobile-optimized bottom sheet content */
@@ -954,6 +960,14 @@ h4,
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .pulse-glow,
+  .animate-neon-flicker,
+  .animate-marquee,
+  .animate-marquee-row,
+  .animate-marquee-reverse-row {
+    animation: none !important;
+  }
   .kt-loader__stem,
   .kt-loader__chevron {
     animation: none;

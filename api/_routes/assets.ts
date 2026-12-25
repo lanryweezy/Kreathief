@@ -1,8 +1,24 @@
 import { requireAuth } from '../_auth';
+import { checkAndDeductCredits, refundCredits } from '../_credits';
 import { fetchWithTimeout } from '../_fetch';
 import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
 import { getActiveAssetStorageProvider, uploadStudioAssetBuffer } from '../_assetStorage';
+import { noStoreHeaders } from '../../utils/cacheHeaders';
 import { log } from '../../utils/log';
+
+const ASSET_FACTORY_CREDIT_COST = 2; // Nano Banana 3 generation + Bria RMBG 2.0 cutout
+const ASSET_GET_MAX_LIMIT = 15000;
+
+function isAssetLibraryAdmin(authUser: { id: string; email?: string; role?: string }): boolean {
+  if (authUser.role === 'admin' || authUser.role === 'service_role') {
+    return true;
+  }
+  const allowlist = (process.env.ASSET_LIBRARY_ADMIN_EMAILS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  return Boolean(authUser.email && allowlist.includes(authUser.email.toLowerCase()));
+}
 
 export interface CloudStudioAssetRow {
   id: string;
@@ -104,6 +120,14 @@ function sanitizePostgrestFilter(raw: string): string {
 }
 
 async function handleGet(req: Request, corsHeaders: Record<string, string>): Promise<Response> {
+  const clientIp = getTrustedClientIp(req);
+  if (!(await checkRateLimitAsync(`assets-get:${clientIp}`, 60, 60_000))) {
+    return new Response(JSON.stringify({ error: 'Too many asset library requests. Please wait a minute.' }), {
+      status: 429,
+      headers: { 'Content-Type': 'application/json', ...corsHeaders, ...noStoreHeaders() },
+    });
+  }
+
   const storageProvider = getActiveAssetStorageProvider();
   const supa = getSupabaseReadCredentials();
   if (!supa) {
@@ -121,7 +145,7 @@ async function handleGet(req: Request, corsHeaders: Record<string, string>): Pro
   const q = sanitizePostgrestFilter(url.searchParams.get('q') || '');
   const category = sanitizePostgrestFilter(url.searchParams.get('category') || '');
   const packId = sanitizePostgrestFilter(url.searchParams.get('pack') || '');
-  const limit = Math.min(5000, Math.max(1, Number(url.searchParams.get('limit') || '60') || 60));
+  const limit = Math.min(ASSET_GET_MAX_LIMIT, Math.max(1, Number(url.searchParams.get('limit') || '60') || 60));
   const offset = Math.max(0, Number(url.searchParams.get('offset') || '0') || 0);
 
   const queryTokens = q
@@ -380,7 +404,7 @@ async function callFalSync(endpoint: string, payload: Record<string, unknown>, f
 }
 
 async function handleGenerateAndCache(req: Request, corsHeaders: Record<string, string>): Promise<Response> {
-  let authUser: { id: string };
+  let authUser: { id: string; email?: string; role?: string };
   try {
     authUser = await requireAuth(req);
   } catch (err) {
@@ -461,6 +485,9 @@ async function handleGenerateAndCache(req: Request, corsHeaders: Record<string, 
   const category = (body.category || 'nb3-3d').trim().slice(0, 32);
   const keywords = extractKeywords(`${cleanName} ${rawPrompt}`, body.keywords);
 
+  let creditsDeducted = false;
+  let creditsRemaining: number | null = null;
+
   try {
     // 1. Check existing catalog first (Generate-Once, Serve-Forever cache hit -> $0 FAL cost)
     const existingRes = await fetchWithTimeout(
@@ -475,7 +502,7 @@ async function handleGenerateAndCache(req: Request, corsHeaders: Record<string, 
     );
     if (existingRes.ok) {
       const existing = (await existingRes.json()) as CloudStudioAssetRow[];
-      if (existing.length > 0) {
+      if (existing.length > 0 && existing[0].is_public) {
         return new Response(
           JSON.stringify({
             cached: true,
@@ -496,10 +523,33 @@ async function handleGenerateAndCache(req: Request, corsHeaders: Record<string, 
       }
     }
 
-    // 2. Generate genuine 3D studio object via Nano Banana 3
+    // 1.5 Deduct credits BEFORE invoking paid Fal.ai generation + background removal
+    const creditCheck = await checkAndDeductCredits(authUser.id, ASSET_FACTORY_CREDIT_COST);
+    if (!creditCheck.allowed) {
+      return new Response(
+        JSON.stringify({
+          error: `Insufficient AI credits (${ASSET_FACTORY_CREDIT_COST} required). Please upgrade your plan or purchase a credit pack.`,
+          remaining: creditCheck.remaining ?? 0,
+        }),
+        {
+          status: 402,
+          headers: {
+            'Content-Type': 'application/json',
+            'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+            'X-Credits-Remaining': String(creditCheck.remaining ?? 0),
+            ...corsHeaders,
+            ...noStoreHeaders(),
+          },
+        }
+      );
+    }
+    creditsDeducted = true;
+    creditsRemaining = creditCheck.remaining;
+
+    // 2. Generate genuine 3D studio object via Nano Banana 3 (verified Fal model slug)
     const styledPrompt = `Single isolated 3D luxury commercial design object: ${rawPrompt}. Centered cleanly with generous padding, studio softbox rim lighting, crisp reflections, tactile materials, solid pure #00FF00 chroma green backdrop, no text, no watermark, no floor shadow, product packshot style.`;
     const genOut = await callFalSync(
-      'fal-ai/nano-banana-3',
+      'google/nano-banana-3',
       {
         prompt: styledPrompt,
         aspect_ratio: '1:1',
@@ -529,9 +579,10 @@ async function handleGenerateAndCache(req: Request, corsHeaders: Record<string, 
     const storageKey = `nb3/${packId}/${assetId}.${ext}`;
     const uploaded = await uploadStudioAssetBuffer(storageKey, imgBytes, contentType);
 
-    // 5. Index in Supabase studio_assets for instant global reuse
+    // 5. Index in Supabase studio_assets (only admins publish directly to global public catalog)
+    const publishPublic = isAssetLibraryAdmin(authUser);
     const rowPayload = {
-      id: assetId,
+      id: publishPublic ? assetId : `${assetId}-${authUser.id.slice(0, 8)}`,
       pack_id: packId,
       pack_title: packTitle,
       pack_badge: (body.packBadge || 'NB3 3D').slice(0, 16),
@@ -546,8 +597,8 @@ async function handleGenerateAndCache(req: Request, corsHeaders: Record<string, 
       width: 1024,
       height: 1024,
       keywords,
-      source_model: 'fal-ai/nano-banana-3',
-      is_public: true,
+      source_model: 'google/nano-banana-3',
+      is_public: publishPublic,
     };
 
     const insertRes = await fetchWithTimeout(
@@ -572,7 +623,7 @@ async function handleGenerateAndCache(req: Request, corsHeaders: Record<string, 
       JSON.stringify({
         cached: false,
         asset: {
-          id: assetId,
+          id: rowPayload.id,
           name: cleanName,
           src: uploaded.url,
           thumbSrc: uploaded.url,
@@ -582,14 +633,23 @@ async function handleGenerateAndCache(req: Request, corsHeaders: Record<string, 
       }),
       {
         status: 201,
-        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+          ...(creditsRemaining !== null ? { 'X-Credits-Remaining': String(creditsRemaining) } : {}),
+          ...corsHeaders,
+          ...noStoreHeaders(),
+        },
       }
     );
   } catch (err) {
+    if (creditsDeducted) {
+      await refundCredits(authUser.id, ASSET_FACTORY_CREDIT_COST, 'assets_factory_failure');
+    }
     log.error('[api/assets] Generate-Once factory failed', err);
     return new Response(JSON.stringify({ error: err instanceof Error ? err.message : 'Asset generation failed' }), {
       status: 500,
-      headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      headers: { 'Content-Type': 'application/json', ...corsHeaders, ...noStoreHeaders() },
     });
   }
 }

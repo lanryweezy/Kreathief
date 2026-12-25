@@ -47,7 +47,7 @@ interface CloudAssetsApiResponse {
 let cachedCloudPacks: { data: PremiumGraphicPack[]; expiresAt: number } | null = null;
 let inFlightCloudPacksPromise: Promise<PremiumGraphicPack[]> | null = null;
 const CLOUD_CACHE_TTL_MS = 5 * 60 * 1000;
-const CLOUD_SESSION_CACHE_KEY = 'kreathief_cloud_studio_packs_v3';
+const CLOUD_SESSION_CACHE_KEY = 'kreathief_cloud_studio_packs_v6';
 const CLOUD_SESSION_TTL_MS = 15 * 60 * 1000;
 
 function readSessionCloudPacks(): { data: PremiumGraphicPack[]; isFresh: boolean } | null {
@@ -81,44 +81,146 @@ function writeSessionCloudPacks(packs: PremiumGraphicPack[]): void {
   }
 }
 
+interface DirectSupabaseAssetRow {
+  id: string;
+  pack_id: string;
+  pack_title: string;
+  pack_badge?: string | null;
+  pack_accent?: string | null;
+  name: string;
+  thumb_url?: string | null;
+  full_url: string;
+  keywords?: string[] | null;
+}
+
+async function fetchCloudStudioPacksDirectSupabase(): Promise<PremiumGraphicPack[]> {
+  const supabaseUrl = (import.meta.env?.VITE_SUPABASE_URL || '').replace(/\\n/g, '').trim().replace(/\/+$/, '');
+  const supabaseAnonKey = (import.meta.env?.VITE_SUPABASE_ANON_KEY || '').replace(/\\n/g, '').trim();
+  if (!supabaseUrl || !supabaseAnonKey || supabaseUrl.includes('placeholder')) {
+    return [];
+  }
+
+  const headers: Record<string, string> = {
+    apikey: supabaseAnonKey,
+  };
+  if (supabaseAnonKey.split('.').length === 3) {
+    headers.Authorization = `Bearer ${supabaseAnonKey}`;
+  }
+
+  const rows: DirectSupabaseAssetRow[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; offset < 15000; offset += pageSize) {
+    const params = new URLSearchParams({
+      select: 'id,pack_id,pack_title,pack_badge,pack_accent,name,thumb_url,full_url,keywords',
+      is_public: 'eq.true',
+      order: 'created_at.desc',
+      limit: String(pageSize),
+      offset: String(offset),
+    });
+    const res = await fetch(`${supabaseUrl}/rest/v1/studio_assets?${params.toString()}`, { headers });
+    if (!res.ok) {
+      break;
+    }
+    const chunk = (await res.json()) as DirectSupabaseAssetRow[];
+    if (!Array.isArray(chunk) || chunk.length === 0) {
+      break;
+    }
+    rows.push(...chunk);
+    if (chunk.length < pageSize) {
+      break;
+    }
+  }
+
+  const packMap = new Map<string, PremiumGraphicPack>();
+  for (const row of rows) {
+    if (!row.pack_id || !row.full_url) {
+      continue;
+    }
+    let pack = packMap.get(row.pack_id);
+    if (!pack) {
+      pack = {
+        id: row.pack_id,
+        title: row.pack_title || row.pack_id,
+        subtitle: 'Cloud-hosted Studio AI 3D transparent cutouts',
+        accentColor: row.pack_accent || '#7c3aed',
+        badge: row.pack_badge || 'STUDIO 3D',
+        items: [],
+      };
+      packMap.set(row.pack_id, pack);
+    }
+    pack.items.push({
+      id: row.id,
+      name: row.name,
+      src: row.full_url,
+      thumbSrc: row.thumb_url || row.full_url,
+      svgData: '',
+      keywords: Array.isArray(row.keywords) ? row.keywords : [],
+    });
+  }
+
+  return Array.from(packMap.values()).map((pack) => ({
+    ...pack,
+    subtitle: `${pack.items.length} cloud-hosted Studio AI 3D transparent cutouts`,
+  }));
+}
+
 async function fetchCloudStudioPacksNetwork(): Promise<PremiumGraphicPack[]> {
   if (inFlightCloudPacksPromise) {
     return inFlightCloudPacksPromise;
   }
   inFlightCloudPacksPromise = (async () => {
     try {
-      const res = await fetch('/api/assets?limit=5000');
-      if (!res.ok) {
-        return [];
+      let packs: PremiumGraphicPack[] = [];
+      const res = await fetch('/api/assets?limit=15000');
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const json = (await res.json()) as CloudAssetsApiResponse;
+        packs = (json.packs || [])
+          .filter((p) => Array.isArray(p.items) && p.items.length > 0)
+          .map((p) => ({
+            id: p.id,
+            title: p.title,
+            subtitle: `${p.items.length} cloud-hosted Studio AI 3D transparent cutouts`,
+            accentColor: p.accentColor || '#7c3aed',
+            badge: p.badge || 'STUDIO 3D',
+            items: p.items.map((item) => ({
+              id: item.id,
+              name: item.name,
+              src: item.src,
+              thumbSrc: item.thumbSrc || item.src,
+              svgData: '',
+              keywords: item.keywords || [],
+            })),
+          }));
       }
-      const json = (await res.json()) as CloudAssetsApiResponse;
-      const packs: PremiumGraphicPack[] = (json.packs || [])
-        .filter((p) => Array.isArray(p.items) && p.items.length > 0)
-        .map((p) => ({
-          id: p.id,
-          title: p.title,
-          subtitle: `${p.items.length} cloud-hosted Studio AI 3D transparent cutouts`,
-          accentColor: p.accentColor || '#7c3aed',
-          badge: p.badge || 'STUDIO 3D',
-          items: p.items.map((item) => ({
-            id: item.id,
-            name: item.name,
-            src: item.src,
-            thumbSrc: item.thumbSrc || item.src,
-            svgData: '',
-            keywords: item.keywords || [],
-          })),
-        }));
 
-      cachedCloudPacks = {
-        data: packs,
-        expiresAt: Date.now() + CLOUD_CACHE_TTL_MS,
-      };
-      writeSessionCloudPacks(packs);
+      if (packs.length === 0) {
+        packs = await fetchCloudStudioPacksDirectSupabase();
+      }
+
+      if (packs.length > 0) {
+        cachedCloudPacks = {
+          data: packs,
+          expiresAt: Date.now() + CLOUD_CACHE_TTL_MS,
+        };
+        writeSessionCloudPacks(packs);
+      }
       return packs;
     } catch (err) {
-      log.warn('[cloudAssetsService] Failed to fetch /api/assets', err);
-      return [];
+      log.warn('[cloudAssetsService] Failed to fetch /api/assets, trying Supabase fallback', err);
+      try {
+        const fallbackPacks = await fetchCloudStudioPacksDirectSupabase();
+        if (fallbackPacks.length > 0) {
+          cachedCloudPacks = {
+            data: fallbackPacks,
+            expiresAt: Date.now() + CLOUD_CACHE_TTL_MS,
+          };
+          writeSessionCloudPacks(fallbackPacks);
+        }
+        return fallbackPacks;
+      } catch {
+        return [];
+      }
     } finally {
       inFlightCloudPacksPromise = null;
     }

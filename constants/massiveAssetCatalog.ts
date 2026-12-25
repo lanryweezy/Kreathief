@@ -16,6 +16,33 @@ export type PackCategory =
   | 'trends-2027';
 
 const PACK_PRIMARY_CATEGORY: Record<string, PackCategory> = {
+  // NB3 Anti-Slop Multi-Racial Human 3D & Editorial Cutout Packs (25 domains, 3,000 portrait cutouts)
+  'nb3-hum27-creators-reactions': 'tech-creator',
+  'nb3-hum27-founders-corporate': 'finance-crypto',
+  'nb3-hum27-church-faith-speakers': 'commerce-lifestyle',
+  'nb3-hum27-ecommerce-shoppers': 'commerce-lifestyle',
+  'nb3-hum27-fashion-streetwear': 'commerce-lifestyle',
+  'nb3-hum27-beauty-skincare': 'commerce-lifestyle',
+  'nb3-hum27-fitness-athletes': 'commerce-lifestyle',
+  'nb3-hum27-music-dj-nightlife': 'commerce-lifestyle',
+  'nb3-hum27-food-chefs-hospitality': 'commerce-lifestyle',
+  'nb3-hum27-healthcare-medical': 'commerce-lifestyle',
+  'nb3-hum27-education-tech-trades': 'tech-creator',
+  'nb3-hum27-lifestyle-family-archviz': 'commerce-lifestyle',
+  'nb3-hum27-realestate-property': 'finance-crypto',
+  'nb3-hum27-gaming-esports-creative': 'tech-creator',
+  'nb3-hum27-retail-service-banking': 'commerce-lifestyle',
+  'nb3-hum27-weddings-cultural-events': 'commerce-lifestyle',
+  'nb3-hum27-kids-teens-campus': 'commerce-lifestyle',
+  'nb3-hum27-travel-aviation-tourism': 'commerce-lifestyle',
+  'nb3-hum27-automotive-mechanics-logistics': 'commerce-lifestyle',
+  'nb3-hum27-legal-civic-public-service': 'finance-crypto',
+  'nb3-hum27-arts-makers-craft': 'commerce-lifestyle',
+  'nb3-hum27-green-agri-sustainability': 'commerce-lifestyle',
+  'nb3-hum27-pets-vet-animalcare': 'commerce-lifestyle',
+  'nb3-hum27-festive-holidays-global': 'seasonal',
+  'nb3-hum27-inclusive-adaptive-seniors': 'commerce-lifestyle',
+
   // NB3 Holiday & New Year 2027 3D Cutout Packs (9 packs, 200 real WebPs)
   'nb3-xmas-ornaments-2027': 'seasonal',
   'nb3-xmas-gifts-wrapping-2027': 'seasonal',
@@ -131,6 +158,12 @@ export function packMatchesCategory(packId: string, category: 'all' | PackCatego
   }
   if (category === 'nb3-3d') {
     return packId.startsWith('nb3-');
+  }
+  if (category === 'vector-people' && packId.startsWith('nb3-hum27-')) {
+    return true;
+  }
+  if (category === 'seasonal' && (packId.startsWith('holvec-') || packId.startsWith('nb3-hol27-'))) {
+    return true;
   }
   return getPackCategory(packId) === category;
 }
