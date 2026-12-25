@@ -9,10 +9,19 @@ export type AsyncJobProvider = 'fal' | 'replicate' | 'freepik';
 const JOB_TTL_SECONDS = 60 * 60 * 2; // 2 hours
 const MAX_LOCAL_ENTRIES = 2000;
 
-const localOwnershipMap = new Map<string, { userId: string; expiresAt: number }>();
+const localOwnershipMap = new Map<string, { userId: string; creditCost?: number; expiresAt: number }>();
+const localRefundedJobs = new Set<string>();
 
 function makeKey(provider: AsyncJobProvider, jobId: string): string {
   return `job_owner:${provider}:${jobId}`;
+}
+
+function makeCostKey(provider: AsyncJobProvider, jobId: string): string {
+  return `job_cost:${provider}:${jobId}`;
+}
+
+function makeRefundKey(provider: AsyncJobProvider, jobId: string): string {
+  return `job_refund:${provider}:${jobId}`;
 }
 
 function getSigningSecret(): string | null {
@@ -93,7 +102,7 @@ function pruneLocalMap(nowMs: number): void {
   }
 }
 
-async function storeInUpstash(key: string, userId: string): Promise<void> {
+async function storeInUpstash(key: string, value: string, ttlSeconds = JOB_TTL_SECONDS): Promise<void> {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) {
@@ -102,13 +111,43 @@ async function storeInUpstash(key: string, userId: string): Promise<void> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 1500);
   try {
-    await fetch(`${url}/set/${encodeURIComponent(key)}/${encodeURIComponent(userId)}?EX=${JOB_TTL_SECONDS}`, {
+    await fetch(`${url}/set/${encodeURIComponent(key)}/${encodeURIComponent(value)}?EX=${ttlSeconds}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal,
     });
   } catch {
     // Non-fatal; HMAC token and local map remain active
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function setNxInUpstash(
+  key: string,
+  value: string,
+  ttlSeconds: number
+): Promise<'claimed' | 'duplicate' | 'unavailable'> {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) {
+    return 'unavailable';
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1500);
+  try {
+    const res = await fetch(`${url}/set/${encodeURIComponent(key)}/${encodeURIComponent(value)}/EX/${ttlSeconds}/NX`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return 'unavailable';
+    }
+    const json = (await res.json()) as { result?: unknown };
+    return json?.result === 'OK' ? 'claimed' : 'duplicate';
+  } catch {
+    return 'unavailable';
   } finally {
     clearTimeout(timer);
   }
@@ -143,40 +182,45 @@ async function readFromUpstash(key: string): Promise<string | null> {
 export async function issueJobOwnerToken(
   provider: AsyncJobProvider,
   jobId: string,
-  userId: string
+  userId: string,
+  creditCost?: number
 ): Promise<string | null> {
   const secret = getSigningSecret();
   if (!secret || !jobId || !userId) {
     return null;
   }
   const exp = Math.floor(Date.now() / 1000) + JOB_TTL_SECONDS;
-  const payloadB64 = toBase64Url(new TextEncoder().encode(JSON.stringify({ p: provider, j: jobId, u: userId, exp })));
+  const payloadObj: Record<string, unknown> = { p: provider, j: jobId, u: userId, exp };
+  if (typeof creditCost === 'number' && Number.isFinite(creditCost) && creditCost > 0) {
+    payloadObj.c = Math.floor(creditCost);
+  }
+  const payloadB64 = toBase64Url(new TextEncoder().encode(JSON.stringify(payloadObj)));
   const sigB64 = await signPayload(payloadB64, secret);
   return `${payloadB64}.${sigB64}`;
 }
 
-export async function verifyJobOwnerToken(
+async function parseVerifiedJobOwnerToken(
   token: string | null | undefined,
   expected: { provider: AsyncJobProvider; jobId: string; userId: string }
-): Promise<boolean> {
+): Promise<{ valid: boolean; creditCost?: number }> {
   if (!token || typeof token !== 'string') {
-    return false;
+    return { valid: false };
   }
   const secret = getSigningSecret();
   if (!secret) {
-    return false;
+    return { valid: false };
   }
   const parts = token.trim().split('.');
   if (parts.length !== 2 || !parts[0] || !parts[1]) {
-    return false;
+    return { valid: false };
   }
   const expectedSig = await signPayload(parts[0], secret);
   if (!timingSafeEqualString(parts[1], expectedSig)) {
-    return false;
+    return { valid: false };
   }
   const bytes = fromBase64Url(parts[0]);
   if (!bytes) {
-    return false;
+    return { valid: false };
   }
   try {
     const parsed = JSON.parse(new TextDecoder().decode(bytes)) as {
@@ -184,35 +228,107 @@ export async function verifyJobOwnerToken(
       j?: string;
       u?: string;
       exp?: number;
+      c?: number;
     };
     const nowSec = Math.floor(Date.now() / 1000);
-    return (
+    const valid =
       parsed.p === expected.provider &&
       parsed.j === expected.jobId &&
       parsed.u === expected.userId &&
       typeof parsed.exp === 'number' &&
-      parsed.exp > nowSec
-    );
+      parsed.exp > nowSec;
+    if (!valid) {
+      return { valid: false };
+    }
+    const creditCost =
+      typeof parsed.c === 'number' && Number.isFinite(parsed.c) && parsed.c > 0 ? Math.floor(parsed.c) : undefined;
+    return { valid: true, creditCost };
   } catch {
-    return false;
+    return { valid: false };
   }
+}
+
+export async function verifyJobOwnerToken(
+  token: string | null | undefined,
+  expected: { provider: AsyncJobProvider; jobId: string; userId: string }
+): Promise<boolean> {
+  const res = await parseVerifiedJobOwnerToken(token, expected);
+  return res.valid;
 }
 
 /**
  * Registers ownership of an async AI job and issues a stateless HMAC token for cold-start-safe polling.
+ * Optionally persists the exact charged creditCost in the signed token and Redis so refunds never drift across cold starts.
  */
 export async function registerJobOwnership(
   provider: AsyncJobProvider,
   jobId: string,
-  userId: string
+  userId: string,
+  options?: { creditCost?: number }
 ): Promise<{ token: string | null }> {
   const nowMs = Date.now();
   pruneLocalMap(nowMs);
   const key = makeKey(provider, jobId);
-  localOwnershipMap.set(key, { userId, expiresAt: nowMs + JOB_TTL_SECONDS * 1000 });
+  const creditCost =
+    typeof options?.creditCost === 'number' && Number.isFinite(options.creditCost) && options.creditCost > 0
+      ? Math.floor(options.creditCost)
+      : undefined;
+  localOwnershipMap.set(key, { userId, creditCost, expiresAt: nowMs + JOB_TTL_SECONDS * 1000 });
   await storeInUpstash(key, userId);
-  const token = await issueJobOwnerToken(provider, jobId, userId);
+  if (creditCost !== undefined) {
+    await storeInUpstash(makeCostKey(provider, jobId), String(creditCost));
+  }
+  const token = await issueJobOwnerToken(provider, jobId, userId, creditCost);
   return { token };
+}
+
+/**
+ * Verifies ownership and returns any signed/persisted creditCost associated with the job.
+ */
+export async function verifyJobOwnershipWithMeta(
+  provider: AsyncJobProvider,
+  jobId: string,
+  userId: string,
+  ownerToken?: string | null
+): Promise<{ owned: boolean; creditCost?: number }> {
+  if (!jobId || !userId) {
+    return { owned: false };
+  }
+
+  const key = makeKey(provider, jobId);
+  const local = localOwnershipMap.get(key);
+  const localCost = local && local.expiresAt > Date.now() ? local.creditCost : undefined;
+
+  if (ownerToken) {
+    const parsed = await parseVerifiedJobOwnerToken(ownerToken, { provider, jobId, userId });
+    if (parsed.valid) {
+      return { owned: true, creditCost: parsed.creditCost ?? localCost };
+    }
+    // An explicitly provided invalid/wrong-user token is always rejected
+    return { owned: false };
+  }
+
+  if (local) {
+    if (local.expiresAt <= Date.now()) {
+      localOwnershipMap.delete(key);
+    } else if (local.userId === userId) {
+      return { owned: true, creditCost: local.creditCost };
+    } else {
+      return { owned: false };
+    }
+  }
+
+  const remoteOwner = await readFromUpstash(key);
+  if (remoteOwner && remoteOwner === userId) {
+    const remoteCostRaw = await readFromUpstash(makeCostKey(provider, jobId));
+    const parsedCost = remoteCostRaw ? Number(remoteCostRaw) : NaN;
+    return {
+      owned: true,
+      creditCost: Number.isFinite(parsedCost) && parsedCost > 0 ? Math.floor(parsedCost) : undefined,
+    };
+  }
+
+  return { owned: false };
 }
 
 /**
@@ -225,37 +341,40 @@ export async function verifyJobOwnership(
   userId: string,
   ownerToken?: string | null
 ): Promise<boolean> {
-  if (!jobId || !userId) {
+  const res = await verifyJobOwnershipWithMeta(provider, jobId, userId, ownerToken);
+  return res.owned;
+}
+
+/**
+ * Atomically claims a one-time refund lock for a failed async job across serverless instances.
+ * Returns true only on the first claim; subsequent polls on any instance return false.
+ */
+export async function claimAsyncJobRefund(provider: AsyncJobProvider, jobId: string): Promise<boolean> {
+  if (!jobId) {
+    return false;
+  }
+  const refundKey = makeRefundKey(provider, jobId);
+  if (localRefundedJobs.has(refundKey)) {
     return false;
   }
 
-  if (ownerToken) {
-    const tokenValid = await verifyJobOwnerToken(ownerToken, { provider, jobId, userId });
-    if (tokenValid) {
-      return true;
+  const redisResult = await setNxInUpstash(refundKey, '1', 60 * 60 * 24);
+  if (redisResult === 'duplicate') {
+    if (localRefundedJobs.size > MAX_LOCAL_ENTRIES) {
+      localRefundedJobs.clear();
     }
-    // An explicitly provided invalid/wrong-user token is always rejected
+    localRefundedJobs.add(refundKey);
     return false;
   }
 
-  const key = makeKey(provider, jobId);
-  const local = localOwnershipMap.get(key);
-  if (local) {
-    if (local.expiresAt <= Date.now()) {
-      localOwnershipMap.delete(key);
-    } else {
-      return local.userId === userId;
-    }
+  if (localRefundedJobs.size > MAX_LOCAL_ENTRIES) {
+    localRefundedJobs.clear();
   }
-
-  const remoteOwner = await readFromUpstash(key);
-  if (remoteOwner) {
-    return remoteOwner === userId;
-  }
-
-  return false;
+  localRefundedJobs.add(refundKey);
+  return true;
 }
 
 export function clearLocalJobOwnershipForTests(): void {
   localOwnershipMap.clear();
+  localRefundedJobs.clear();
 }

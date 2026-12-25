@@ -16,8 +16,18 @@ export interface CreditRefundResult {
   remaining: number | null;
 }
 
+export interface PaidPlanCheckResult {
+  isPaid: boolean;
+  plan: string;
+  status: string;
+}
+
 const CREDIT_TIMEOUT_MS = 4000;
 const DEFAULT_FREE_CREDITS = 50;
+export const PAID_PLAN_FAL_CREDIT_THRESHOLD = 50;
+
+const NON_PAID_PLANS = new Set(['', 'free', 'starter', 'guest', 'none', 'canceled', 'cancelled']);
+const INACTIVE_SUB_STATUSES = new Set(['canceled', 'cancelled', 'past_due', 'unpaid', 'expired', 'incomplete_expired']);
 
 /**
  * Tiered AI credit cost by OpenRouter LLM model so heavy reasoning models are
@@ -35,40 +45,220 @@ export function getOpenRouterCreditCost(model?: string): number {
 }
 
 /**
- * Tiered AI credit cost by Fal endpoint so heavy multi-layer / video models are metered
- * accurately while fast utilities remain affordable.
+ * Tiered margin-safe AI credit cost by Fal endpoint/model across all 6 multimodal categories:
+ * - Whisper STT: 1 cr
+ * - MiniMax / Kokoro TTS: 2 cr
+ * - ElevenLabs TTS: 6 cr
+ * - Stable Audio 2.5 / MMAudio v2 SFX: 5 cr
+ * - Trellis / Hunyuan3D 3D Mesh: 10 cr
+ * - Video Upscaler: 15 cr
+ * - Talking Avatars & Lip-Sync (Paid Plan): 50-65 cr
+ * - Frontier Cinema Video (Paid Plan): 50-80 cr
  */
-export function getEndpointCreditCost(endpoint?: string): number {
+export function getEndpointCreditCost(endpoint?: string, resolution?: string): number {
   if (!endpoint) {
     return 1;
   }
   const lower = endpoint.toLowerCase();
-  if (/kling|luma[-/]dream|minimax|wan|video/i.test(lower)) {
+
+  // 1. Word-Level Auto-Captions (STT): 1 cr
+  if (/(?:^|\/)whisper(?:\b|$)/.test(lower)) {
+    return 1;
+  }
+
+  // 2. Speech / AI Voiceover (TTS): 6 cr ElevenLabs, 2 cr MiniMax/Kokoro
+  if (/elevenlabs\/tts/.test(lower)) {
+    return 6;
+  }
+  if (/minimax\/speech|kokoro\//.test(lower)) {
+    return 2;
+  }
+
+  // 3. Music & Video-to-SFX: 5 cr
+  if (/stable-audio|mmaudio/.test(lower)) {
     return 5;
   }
+
+  // 4. Image-to-3D Mesh: 10 cr
+  if (/(?:^|\/)(?:trellis|hunyuan3d)(?:\/|$)/.test(lower)) {
+    return 10;
+  }
+
+  // 5. Video Upscaler: 15 cr
+  if (/video-upscaler/.test(lower)) {
+    return 15;
+  }
+
+  // 6. Talking Avatars & Lip-Sync (Paid Plan): 50-65 cr
+  if (/omnihuman/.test(lower)) {
+    return 65;
+  }
+  if (/lipsync|sync-lipsync/.test(lower)) {
+    return 50;
+  }
+
+  // 7. Value Long-Shot & Draft Video Models (Happy Wan & Magi 2)
+  if (/happy[-/]wan/.test(lower)) {
+    const r = String(resolution || '1080p').toLowerCase();
+    if (r === '480p' || r === 'draft') {
+      return 8;
+    }
+    if (r === '720p' || r === 'standard') {
+      return 16;
+    }
+    return 32;
+  }
+  if (/magi[-/]2/.test(lower)) {
+    const r = String(resolution || '1080p').toLowerCase();
+    return r === '480p' || r === 'draft' ? 10 : 18;
+  }
+
+  // 8. Frontier Cinema Video (480p Draft = 0.4x, 720p = 0.7x, 1080p Final = 1x)
+  const rNorm = String(resolution || '')
+    .trim()
+    .toLowerCase();
+  const resMult = rNorm === '480p' || rNorm === 'draft' ? 0.4 : rNorm === '720p' || rNorm === 'standard' ? 0.7 : 1;
+  if (/veo3\.1|veo3(?![-/]fast)/.test(lower)) {
+    return Math.max(8, Math.round(80 * resMult));
+  }
+  if (/kling-video\/(?:v3|o1)/.test(lower)) {
+    return Math.max(8, Math.round(65 * resMult));
+  }
+  if (/veo3\/fast/.test(lower)) {
+    return Math.max(8, Math.round(55 * resMult));
+  }
+  if (/seedance|kling-video\/v2\.1/.test(lower)) {
+    return Math.max(8, Math.round(50 * resMult));
+  }
+
+  // 8. Legacy / budget video models: 5 cr
+  if (/kling|luma[-/]dream|minimax\/video|wan-t2v|video/.test(lower)) {
+    return 5;
+  }
+
+  // 9. Multi-layer & flagship image models: 3 cr
   if (
-    /qwen-image-layered|nano-banana-3\/(layer-decomposition|svg-layering)|flux-pro|gpt-image-2|recraft\/v4|seedream\/v5/i.test(
+    /qwen-image-layered|nano-banana-3\/(?:layer-decomposition|svg-layering)|flux-pro|gpt-image-2|recraft\/v4|seedream\/v5/.test(
       lower
     )
   ) {
     return 3;
   }
+
+  // 10. Mid-tier image & upscalers: 2 cr
   if (
-    /flux-2-pro|flux-3-image|nano-banana-3|nano-banana-pro|ideogram\/v[34]|clarity-upscaler|creative-upscaler/i.test(
+    /flux-2-pro|flux-3-image|nano-banana-3|nano-banana-pro|ideogram\/v[34]|clarity-upscaler|creative-upscaler/.test(
       lower
     )
   ) {
     return 2;
   }
+
   return 1;
+}
+
+/**
+ * Returns true when a Fal model/endpoint requires an active paid subscription
+ * (Frontier Video & Talking Avatar/Lip-Sync models at >= 50 credits/run).
+ */
+export function requiresPaidPlanForFalModel(endpoint?: string, resolution?: string): boolean {
+  return getEndpointCreditCost(endpoint, resolution) >= PAID_PLAN_FAL_CREDIT_THRESHOLD;
+}
+
+/**
+ * Evaluates whether a subscription plan identifier & status qualify as an active paid plan.
+ */
+export function isPaidSubscriptionPlan(plan?: string | null, status?: string | null): boolean {
+  const normalizedPlan = String(plan || '')
+    .trim()
+    .toLowerCase();
+  if (NON_PAID_PLANS.has(normalizedPlan)) {
+    return false;
+  }
+  const normalizedStatus = String(status || 'active')
+    .trim()
+    .toLowerCase();
+  if (INACTIVE_SUB_STATUSES.has(normalizedStatus)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Verifies whether a user holds an active paid subscription in Supabase `user_subscriptions`.
+ * Fails closed in production and fails open in local dev/QA bypass when Supabase creds are absent.
+ */
+export async function checkUserPaidPlan(userId: string | undefined): Promise<PaidPlanCheckResult> {
+  const isProd = process.env.VERCEL_ENV === 'production';
+
+  if (!userId) {
+    return { isPaid: !isProd, plan: isProd ? 'free' : 'dev', status: isProd ? 'none' : 'active' };
+  }
+  if (!isProd && userId === 'qa-bypass-user') {
+    return { isPaid: true, plan: 'pro', status: 'active' };
+  }
+
+  const { supabaseUrl, serviceKey } = getSupabaseCreditConfig();
+  if (!supabaseUrl || !serviceKey) {
+    return { isPaid: !isProd, plan: isProd ? 'free' : 'dev', status: isProd ? 'unknown' : 'active' };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CREDIT_TIMEOUT_MS);
+
+  try {
+    const queryUrl = `${supabaseUrl}/rest/v1/user_subscriptions?user_id=eq.${encodeURIComponent(
+      userId
+    )}&select=plan_id,plan,status&limit=1`;
+    const res = await fetch(queryUrl, {
+      method: 'GET',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      return { isPaid: !isProd, plan: isProd ? 'free' : 'dev', status: `http_${res.status}` };
+    }
+
+    const rows = await res.json();
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) {
+      return { isPaid: false, plan: 'free', status: 'active' };
+    }
+    const plan = String(row.plan_id || row.plan || 'free')
+      .trim()
+      .toLowerCase();
+    const status = String(row.status || 'active')
+      .trim()
+      .toLowerCase();
+    return {
+      isPaid: isPaidSubscriptionPlan(plan, status),
+      plan,
+      status,
+    };
+  } catch (err) {
+    clearTimeout(timer);
+    console.error('[Credits] credits.plan_check.error', {
+      event: 'credits.plan_check.error',
+      userId,
+      failMode: isProd ? 'closed' : 'open',
+      errorMessage: err instanceof Error ? err.message : String(err),
+    });
+    return { isPaid: !isProd, plan: isProd ? 'free' : 'dev', status: 'error' };
+  }
 }
 
 /**
  * Total credit cost for a Fal image/utility request, scaling linearly with clamped num_images (1..4)
  * so callers cannot generate 4 images for the price of 1.
  */
-export function getFalCreditCost(endpoint?: string, numImages?: unknown): number {
-  const baseCost = getEndpointCreditCost(endpoint);
+export function getFalCreditCost(endpoint?: string, numImages?: unknown, resolution?: string): number {
+  const baseCost = getEndpointCreditCost(endpoint, resolution);
   const parsed = typeof numImages === 'number' && Number.isFinite(numImages) ? Math.floor(numImages) : 1;
   const clampedCount = Math.min(4, Math.max(1, parsed));
   return baseCost * clampedCount;

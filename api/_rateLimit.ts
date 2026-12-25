@@ -197,7 +197,7 @@ export async function checkRateLimitAsync(key: string, limit = 20, windowMs = 60
   }
 }
 
-export function getRemainingRequests(key: string, limit = 20, windowMs = 60000): number {
+export function getRemainingRequests(key: string, limit = 20, _windowMs = 60000): number {
   const now = Date.now();
   const entry = rateLimits.get(key);
   if (!entry || entry.resetAt <= now) {
