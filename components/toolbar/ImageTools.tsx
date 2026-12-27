@@ -28,7 +28,12 @@ import {
   CONTACT_SHADOW_PRESETS,
   type ContactShadowPresetId,
 } from '../../utils/cutoutGroundingEngine';
-import { applyStudioBackdropSwapToArtboard, STUDIO_BACKDROP_PRESETS } from '../../utils/aiBackdropSwapEngine';
+import {
+  applyPerspectivePhotoBackdropToArtboard,
+  applyStudioBackdropSwapToArtboard,
+  estimateScenePerspectiveFromImageUrl,
+  STUDIO_BACKDROP_PRESETS,
+} from '../../utils/aiBackdropSwapEngine';
 
 interface ImageToolsProps {
   layer: ImageLayer;
@@ -100,9 +105,11 @@ export const ImageTools = React.memo(
     const mockupBtnRef = useRef<HTMLButtonElement>(null);
     const patchNodesBtnRef = useRef<HTMLButtonElement>(null);
     const nb3RefInputRef = useRef<HTMLInputElement>(null);
+    const customBackdropInputRef = useRef<HTMLInputElement>(null);
 
     const [showAiStudio, setShowAiStudio] = React.useState(false);
     const [aiTab, setAiTab] = React.useState<AiStudioTab>('edit');
+    const [isAnalyzingSceneBackdrop, setIsAnalyzingSceneBackdrop] = React.useState(false);
     const [showCutoutMenu, setShowCutoutMenu] = React.useState(false);
     const [showShadowMenu, setShowShadowMenu] = React.useState(false);
     const [activeShadowPreset, setActiveShadowPreset] = React.useState<ContactShadowPresetId>('studio-overhead');
@@ -250,6 +257,50 @@ export const ImageTools = React.memo(
       );
       setShowAiStudio(false);
       addToast(res.summary, 'success');
+    };
+
+    const handleCustomPhotoBackdropUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) {
+        return;
+      }
+      const state = useStore.getState();
+      const activeBoard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!activeBoard) {
+        return;
+      }
+      setIsAnalyzingSceneBackdrop(true);
+      try {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.onerror = () => reject(new Error('Could not read selected scene photo'));
+          reader.readAsDataURL(file);
+        });
+        if (!dataUrl) {
+          throw new Error('Selected scene photo was empty');
+        }
+        const estimate = await estimateScenePerspectiveFromImageUrl(dataUrl);
+        const cleanName = file.name.replace(/\.[^.]+$/, '').slice(0, 32) || 'Scene Photo';
+        const res = applyPerspectivePhotoBackdropToArtboard(activeBoard, layer.id, dataUrl, estimate, {
+          label: cleanName,
+        });
+        if (!res) {
+          return;
+        }
+        state.saveToHistory?.();
+        state.setArtboards(
+          state.artboards.map((board) => (board.id === activeBoard.id ? { ...board, layers: res.layers } : board))
+        );
+        setShowAiStudio(false);
+        addToast(res.summary, 'success');
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Could not ground subject on scene photo';
+        addToast(msg, 'error');
+      } finally {
+        setIsAnalyzingSceneBackdrop(false);
+      }
     };
 
     const handleHarmonizeWithScene = async () => {
@@ -1272,6 +1323,32 @@ export const ImageTools = React.memo(
                       </button>
                     ))}
                   </div>
+                  <input
+                    ref={customBackdropInputRef}
+                    type="file"
+                    accept="image/*"
+                    data-testid="image-backdrop-custom-photo-input"
+                    onChange={(e) => void handleCustomPhotoBackdropUpload(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    data-testid="image-backdrop-custom-photo-btn"
+                    disabled={isAnalyzingSceneBackdrop}
+                    onClick={() => customBackdropInputRef.current?.click()}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/12 border border-white/15 text-[10px] font-semibold text-zinc-100 hover:text-white flex items-center justify-between gap-1.5 cursor-pointer disabled:opacity-45 transition-colors"
+                    title="Upload your own room, tabletop, or street photo — Kreathief auto-detects the horizon, camera pitch, floor color, and directional shadow"
+                  >
+                    <span className="flex items-center gap-1.5 truncate">
+                      <Icons.Layers className="w-3 h-3 shrink-0 text-emerald-300" />
+                      <span className="truncate">
+                        {isAnalyzingSceneBackdrop
+                          ? 'Analyzing Scene Horizon...'
+                          : 'Upload Scene Photo (Auto Perspective)'}
+                      </span>
+                    </span>
+                    <span className="text-[9px] font-mono text-zinc-400 shrink-0">MoGe</span>
+                  </button>
                 </div>
               </div>
             )}
