@@ -1,12 +1,13 @@
 /**
  * Style Template Generator
- * Generates canvas-ready template configurations for each design style.
- * Templates are compatible with Kreathief's Layer/Artboard system.
+ * Generates agency-grade, canvas-ready editorial templates for each design style
+ * backed by real local `/styles/*.jpg` editorial photography, directional gradient scrims,
+ * hairline architectural rules, and mathematically collision-free typography.
  */
 
 import { v4 as uuidv4 } from '../utils/uuid';
-import { Layer, TextLayer, ShapeLayer, Gradient } from '../types';
-import { DesignStyleEntry, DESIGN_STYLE_DATABASE, getAllStyles } from './designStyleDatabase';
+import { Layer, TextLayer, ShapeLayer, ImageLayer, Gradient } from '../types';
+import { DesignStyleEntry, getAllStyles } from './designStyleDatabase';
 
 export interface StyleTemplate {
   id: string;
@@ -21,6 +22,73 @@ export interface StyleTemplate {
   backgroundGradient?: Gradient;
   layers: Layer[];
   previewColors: string[];
+}
+
+const AVAILABLE_STYLE_BACKDROPS = new Set([
+  'acid_streetwear',
+  'art_deco',
+  'art_nouveau',
+  'aurora',
+  'barbiecore',
+  'baroque',
+  'bauhaus',
+  'brutalism',
+  'chinoiserie',
+  'chrome_editorial',
+  'cybercore',
+  'cyber_y2k',
+  'dark_academia',
+  'filigree',
+  'flat',
+  'geometric',
+  'glassmorphism',
+  'gothic',
+  'graffiti',
+  'japandi',
+  'kawaii',
+  'kpop_cybercore',
+  'mcbling',
+  'memphis',
+  'mid_century',
+  'minimalism',
+  'modernism',
+  'neoclassical',
+  'neon_noir',
+  'pop_art',
+  'punk_grunge',
+  'retro_vintage',
+  'risograph',
+  'steampunk',
+  'streetwear_chrome',
+  'swiss_style',
+  'synthwave',
+  'techwear_editorial',
+  'vaporwave',
+  'victorian',
+  'y2k',
+]);
+
+const CATEGORY_FALLBACK_BACKDROP: Record<string, string> = {
+  classical: 'neoclassical',
+  modernist: 'swiss_style',
+  retro: 'retro_vintage',
+  raw: 'brutalism',
+  dark: 'neon_noir',
+  organic: 'japandi',
+  playful: 'pop_art',
+  typography: 'swiss_style',
+  digital: 'glassmorphism',
+  fantasy: 'aurora',
+  trending: 'chrome_editorial',
+};
+
+function resolveStylePhotoSrc(style: DesignStyleEntry): string {
+  const snake = style.id.toLowerCase().replace(/-/g, '_');
+  if (AVAILABLE_STYLE_BACKDROPS.has(snake)) {
+    return `/styles/${snake}.jpg`;
+  }
+  const fallback = CATEGORY_FALLBACK_BACKDROP[style.category] || 'minimalism';
+  return `/styles/${fallback}.jpg`;
 }
 
 function makeId(): string {
@@ -41,44 +109,79 @@ function textLayer(opts: Partial<TextLayer> & Pick<TextLayer, 'text' | 'x' | 'y'
     fontFamily: 'Inter',
     fontWeight: '700',
     color: '#ffffff',
-    textAlign: 'center',
+    textAlign: 'left',
     letterSpacing: 0,
-    lineHeight: 1.2,
+    lineHeight: 1.15,
     textTransform: 'none',
     ...opts,
   } as TextLayer;
 }
 
 function shapeLayer(opts: {
-  shapeType: string;
+  name?: string;
+  shapeType?: string;
   x: number;
   y: number;
   width: number;
   height: number;
   color?: string;
+  opacity?: number;
   cornerRadius?: number;
+  gradient?: Gradient;
+  stroke?: { enabled: boolean; color: string; width: number };
 }): ShapeLayer {
   return {
     id: makeId(),
-    type: 'shape' as const,
-    name: opts.shapeType || 'Shape',
+    type: 'rectangle' as const,
+    name: opts.name || 'Shape',
     visible: true,
     locked: false,
-    opacity: 1,
+    opacity: opts.opacity ?? 1,
     rotation: 0,
     blendMode: 'normal' as const,
-    color: opts.color || '#ffffff',
-    shapeType: opts.shapeType as any,
+    color: opts.color || '#0A0A0C',
     x: opts.x,
     y: opts.y,
     width: opts.width,
     height: opts.height,
-    cornerRadius: opts.cornerRadius,
+    cornerRadius: opts.cornerRadius ?? 0,
+    ...(opts.gradient ? { gradient: opts.gradient } : {}),
+    ...(opts.stroke ? { stroke: opts.stroke } : {}),
   } as unknown as ShapeLayer;
 }
 
+function imageLayer(opts: {
+  name: string;
+  src: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  opacity?: number;
+  cornerRadius?: number;
+}): ImageLayer {
+  return {
+    id: makeId(),
+    type: 'image',
+    name: opts.name,
+    src: opts.src,
+    x: opts.x,
+    y: opts.y,
+    width: opts.width,
+    height: opts.height,
+    rotation: 0,
+    opacity: opts.opacity ?? 1,
+    locked: false,
+    visible: true,
+    flipX: false,
+    flipY: false,
+    blendMode: 'normal',
+    cornerRadius: opts.cornerRadius ?? 0,
+  } as ImageLayer;
+}
+
 /**
- * Generate a set of templates for a given style
+ * Generate 3 editorial photography-backed templates for a given style
  */
 export function generateStyleTemplates(
   style: DesignStyleEntry,
@@ -90,264 +193,313 @@ export function generateStyleTemplates(
     presentation: { width: 1920, height: 1080 },
   }[format];
 
-  const templates: StyleTemplate[] = [];
+  const W = dims.width;
+  const H = dims.height;
+  const pad = Math.round(W * 0.068);
   const p = style.palette;
   const t = style.typography;
+  const photoSrc = resolveStylePhotoSrc(style);
+  const darkBase = '#090A0E';
+  const headlineDisplay = style.name.toUpperCase();
+  const shortTagline = style.tagline || 'Curated editorial system built for modern campaigns.';
 
-  // Template 1: Bold Hero
+  const templates: StyleTemplate[] = [];
+
+  // Template 1: Full-Bleed Editorial Poster (Real Photography + Dual Scrim + Architectural Rules)
   templates.push({
     id: makeId(),
     styleId: style.id,
     styleName: style.name,
-    name: `${style.name} — Bold Hero`,
-    description: `A high-impact ${style.name.toLowerCase()} design with bold typography and strong visual hierarchy.`,
-    category: 'social',
-    ...dims,
-    backgroundColor: p.background,
+    name: `${style.name} — Editorial Poster`,
+    description: `Full-bleed ${style.name.toLowerCase()} editorial artwork with directional contrast scrim and Swiss grid typography.`,
+    category: format === 'presentation' ? 'presentation' : 'social',
+    width: W,
+    height: H,
+    backgroundColor: darkBase,
     previewColors: [p.primary, p.secondary, p.accent],
     layers: [
-      // Background accent shape
-      shapeLayer({
-        shapeType: 'rect',
+      imageLayer({
+        name: `${style.name} Editorial Plate`,
+        src: photoSrc,
         x: 0,
         y: 0,
-        width: dims.width,
-        height: dims.height * 0.45,
-        color: p.primary,
+        width: W,
+        height: H,
       }),
-      // Accent bar
       shapeLayer({
-        shapeType: 'rect',
-        x: dims.width * 0.08,
-        y: dims.height * 0.42,
-        width: dims.width * 0.15,
-        height: 6,
-        color: p.accent,
+        name: 'Top Editorial Scrim',
+        x: 0,
+        y: 0,
+        width: W,
+        height: Math.round(H * 0.48),
+        color: darkBase,
+        opacity: 0.82,
+        gradient: {
+          enabled: true,
+          type: 'linear',
+          angle: 180,
+          stops: [
+            { offset: 0, color: darkBase },
+            { offset: 1, color: 'rgba(9,10,14,0)' },
+          ],
+        } as unknown as Gradient,
       }),
-      // Main headline
+      shapeLayer({
+        name: 'Bottom Editorial Scrim',
+        x: 0,
+        y: Math.round(H * 0.62),
+        width: W,
+        height: Math.round(H * 0.38),
+        color: darkBase,
+        opacity: 0.9,
+        gradient: {
+          enabled: true,
+          type: 'linear',
+          angle: 0,
+          stops: [
+            { offset: 0, color: darkBase },
+            { offset: 1, color: 'rgba(9,10,14,0)' },
+          ],
+        } as unknown as Gradient,
+      }),
+      shapeLayer({
+        name: 'Top Hairline Rule',
+        x: pad,
+        y: Math.round(H * 0.065),
+        width: W - pad * 2,
+        height: 2,
+        color: p.accent,
+        opacity: 0.9,
+      }),
       textLayer({
-        text: 'YOUR HEADLINE',
-        x: dims.width * 0.08,
-        y: dims.height * 0.15,
-        width: dims.width * 0.84,
-        height: dims.height * 0.25,
-        fontSize: Math.round(dims.width * 0.08),
+        text: `${style.badge}  •  ${style.era.toUpperCase()}`,
+        x: pad,
+        y: Math.round(H * 0.085),
+        width: W - pad * 2,
+        height: 30,
+        fontSize: Math.max(16, Math.round(W * 0.017)),
+        fontFamily: t.accentFont,
+        fontWeight: '700',
+        color: p.accent,
+        letterSpacing: 5,
+        textTransform: 'uppercase',
+      }),
+      textLayer({
+        text: headlineDisplay,
+        x: pad,
+        y: Math.round(H * 0.135),
+        width: W - pad * 2,
+        height: Math.round(W * 0.19),
+        fontSize: Math.max(54, Math.round(W * 0.078)),
         fontFamily: t.headlineFont,
         fontWeight: t.headlineWeight,
-        color: p.text === p.background ? p.surface : p.text,
-        textAlign: 'left',
+        color: '#FFFFFF',
         letterSpacing: t.letterSpacing,
+        lineHeight: 0.98,
         textTransform: t.textTransform,
       }),
-      // Subtitle
       textLayer({
-        text: 'Supporting text that explains your message',
-        x: dims.width * 0.08,
-        y: dims.height * 0.48,
-        width: dims.width * 0.84,
-        height: dims.height * 0.1,
-        fontSize: Math.round(dims.width * 0.028),
+        text: shortTagline,
+        x: pad,
+        y: Math.round(H * 0.77),
+        width: Math.round((W - pad * 2) * 0.68),
+        height: 76,
+        fontSize: Math.max(20, Math.round(W * 0.023)),
         fontFamily: t.bodyFont,
-        fontWeight: '400',
-        color: p.textMuted,
-        textAlign: 'left',
-        lineHeight: 1.5,
+        fontWeight: '500',
+        color: '#E5E7EB',
+        lineHeight: 1.38,
       }),
-      // CTA Button
       shapeLayer({
-        shapeType: 'rect',
-        x: dims.width * 0.08,
-        y: dims.height * 0.62,
-        width: dims.width * 0.35,
-        height: dims.height * 0.06,
-        color: p.accent,
-        cornerRadius: 8,
+        name: 'CTA Pill',
+        x: W - pad - Math.round(W * 0.24),
+        y: Math.round(H * 0.82),
+        width: Math.round(W * 0.24),
+        height: 60,
+        color: '#FFFFFF',
+        cornerRadius: 6,
       }),
       textLayer({
-        text: 'LEARN MORE',
-        x: dims.width * 0.08,
-        y: dims.height * 0.62,
-        width: dims.width * 0.35,
-        height: dims.height * 0.06,
-        fontSize: Math.round(dims.width * 0.022),
+        text: 'EXPLORE',
+        x: W - pad - Math.round(W * 0.24),
+        y: Math.round(H * 0.82) + 18,
+        width: Math.round(W * 0.24),
+        height: 28,
+        fontSize: 18,
         fontFamily: t.accentFont,
-        fontWeight: '700',
-        color: p.background,
+        fontWeight: '800',
+        color: '#090A0E',
         textAlign: 'center',
-        letterSpacing: 2,
-        textTransform: 'uppercase',
-      }),
-      // Badge
-      textLayer({
-        text: style.badge,
-        x: dims.width * 0.08,
-        y: dims.height * 0.06,
-        width: dims.width * 0.4,
-        height: dims.height * 0.04,
-        fontSize: Math.round(dims.width * 0.015),
-        fontFamily: t.accentFont,
-        fontWeight: '700',
-        color: p.accent,
-        textAlign: 'left',
         letterSpacing: 3,
-        textTransform: 'uppercase',
       }),
     ],
   });
 
-  // Template 2: Split Layout
+  // Template 2: Split Editorial Spread (Photography Right + Clean Typographic Spine Left)
+  const splitX = Math.round(W * 0.46);
   templates.push({
     id: makeId(),
     styleId: style.id,
     styleName: style.name,
-    name: `${style.name} — Split Layout`,
-    description: `A balanced ${style.name.toLowerCase()} layout with content on one side and visual on the other.`,
-    category: 'social',
-    ...dims,
+    name: `${style.name} — Split Magazine`,
+    description: `Asymmetric editorial layout pairing a typographic column with full-bleed ${style.name.toLowerCase()} photography.`,
+    category: format === 'presentation' ? 'presentation' : 'social',
+    width: W,
+    height: H,
     backgroundColor: p.background,
     previewColors: [p.primary, p.secondary, p.accent],
     layers: [
-      // Left half color block
+      imageLayer({
+        name: `${style.name} Feature Photo`,
+        src: photoSrc,
+        x: splitX,
+        y: 0,
+        width: W - splitX,
+        height: H,
+      }),
       shapeLayer({
-        shapeType: 'rect',
+        name: 'Typographic Spine',
         x: 0,
         y: 0,
-        width: dims.width * 0.5,
-        height: dims.height,
-        color: p.primary,
-      }),
-      // Eyebrow
-      textLayer({
-        text: style.badge,
-        x: dims.width * 0.06,
-        y: dims.height * 0.2,
-        width: dims.width * 0.4,
-        height: dims.height * 0.04,
-        fontSize: Math.round(dims.width * 0.015),
-        fontFamily: t.accentFont,
-        fontWeight: '700',
-        color: p.accent,
-        textAlign: 'left',
-        letterSpacing: 3,
-        textTransform: 'uppercase',
-      }),
-      // Headline on left
-      textLayer({
-        text: 'MAIN\nHEADLINE',
-        x: dims.width * 0.06,
-        y: dims.height * 0.28,
-        width: dims.width * 0.4,
-        height: dims.height * 0.3,
-        fontSize: Math.round(dims.width * 0.065),
-        fontFamily: t.headlineFont,
-        fontWeight: t.headlineWeight,
-        color: p.surface,
-        textAlign: 'left',
-        letterSpacing: t.letterSpacing,
-        textTransform: t.textTransform,
-        lineHeight: 1.1,
-      }),
-      // Body on right
-      textLayer({
-        text: 'Your supporting content goes here. Use this space to tell your story.',
-        x: dims.width * 0.56,
-        y: dims.height * 0.35,
-        width: dims.width * 0.38,
-        height: dims.height * 0.2,
-        fontSize: Math.round(dims.width * 0.025),
-        fontFamily: t.bodyFont,
-        fontWeight: '400',
-        color: p.textMuted,
-        textAlign: 'left',
-        lineHeight: 1.6,
-      }),
-      // Accent line on right
-      shapeLayer({
-        shapeType: 'rect',
-        x: dims.width * 0.56,
-        y: dims.height * 0.33,
-        width: dims.width * 0.1,
-        height: 3,
-        color: p.accent,
-      }),
-    ],
-  });
-
-  // Template 3: Minimal Card
-  templates.push({
-    id: makeId(),
-    styleId: style.id,
-    styleName: style.name,
-    name: `${style.name} — Minimal Card`,
-    description: `A clean, minimal ${style.name.toLowerCase()} design centered on typography.`,
-    category: 'social',
-    ...dims,
-    backgroundColor: p.surface,
-    previewColors: [p.primary, p.accent, p.background],
-    layers: [
-      // Subtle background shape
-      shapeLayer({
-        shapeType: 'rect',
-        x: dims.width * 0.05,
-        y: dims.height * 0.05,
-        width: dims.width * 0.9,
-        height: dims.height * 0.9,
+        width: splitX,
+        height: H,
         color: p.background,
-        cornerRadius: 16,
       }),
-      // Category badge
+      shapeLayer({
+        name: 'Accent Spine Rule',
+        x: splitX - 3,
+        y: 0,
+        width: 3,
+        height: H,
+        color: p.accent,
+        opacity: 0.85,
+      }),
       textLayer({
         text: style.badge,
-        x: dims.width * 0.15,
-        y: dims.height * 0.15,
-        width: dims.width * 0.7,
-        height: dims.height * 0.04,
-        fontSize: Math.round(dims.width * 0.014),
+        x: Math.round(W * 0.05),
+        y: Math.round(H * 0.1),
+        width: splitX - Math.round(W * 0.1),
+        height: 28,
+        fontSize: Math.max(15, Math.round(W * 0.015)),
         fontFamily: t.accentFont,
         fontWeight: '700',
         color: p.accent,
-        textAlign: 'center',
         letterSpacing: 4,
         textTransform: 'uppercase',
       }),
-      // Centered headline
       textLayer({
-        text: 'YOUR\nHEADLINE',
-        x: dims.width * 0.1,
-        y: dims.height * 0.25,
-        width: dims.width * 0.8,
-        height: dims.height * 0.35,
-        fontSize: Math.round(dims.width * 0.09),
+        text: headlineDisplay,
+        x: Math.round(W * 0.05),
+        y: Math.round(H * 0.18),
+        width: splitX - Math.round(W * 0.09),
+        height: Math.round(H * 0.34),
+        fontSize: Math.max(42, Math.round(W * 0.056)),
         fontFamily: t.headlineFont,
         fontWeight: t.headlineWeight,
-        color: p.primary,
-        textAlign: 'center',
+        color: p.text,
         letterSpacing: t.letterSpacing,
+        lineHeight: 1.02,
         textTransform: t.textTransform,
-        lineHeight: 1.05,
       }),
-      // Divider line
       shapeLayer({
-        shapeType: 'rect',
-        x: dims.width * 0.42,
-        y: dims.height * 0.62,
-        width: dims.width * 0.16,
-        height: 2,
+        name: 'Short Divider',
+        x: Math.round(W * 0.05),
+        y: Math.round(H * 0.58),
+        width: Math.round(W * 0.09),
+        height: 4,
         color: p.accent,
       }),
-      // Tagline
       textLayer({
-        text: style.tagline,
-        x: dims.width * 0.15,
-        y: dims.height * 0.67,
-        width: dims.width * 0.7,
-        height: dims.height * 0.08,
-        fontSize: Math.round(dims.width * 0.022),
+        text: shortTagline,
+        x: Math.round(W * 0.05),
+        y: Math.round(H * 0.63),
+        width: splitX - Math.round(W * 0.1),
+        height: Math.round(H * 0.22),
+        fontSize: Math.max(18, Math.round(W * 0.02)),
+        fontFamily: t.bodyFont,
+        fontWeight: '400',
+        color: p.textMuted,
+        lineHeight: 1.5,
+      }),
+    ],
+  });
+
+  // Template 3: Framed Gallery Exhibition Poster (Clean Architectural Margin + Recessed Artwork)
+  const frameInset = Math.round(W * 0.075);
+  const frameTop = Math.round(H * 0.28);
+  const frameHeight = Math.round(H * 0.5);
+  templates.push({
+    id: makeId(),
+    styleId: style.id,
+    styleName: style.name,
+    name: `${style.name} — Gallery Frame`,
+    description: `Museum-grade poster frame showcasing ${style.name.toLowerCase()} visual art with clean typographic margins.`,
+    category: format === 'presentation' ? 'presentation' : 'print',
+    width: W,
+    height: H,
+    backgroundColor: p.background,
+    previewColors: [p.primary, p.accent, p.background],
+    layers: [
+      shapeLayer({
+        name: 'Outer Gallery Border',
+        x: Math.round(frameInset * 0.5),
+        y: Math.round(frameInset * 0.5),
+        width: W - frameInset,
+        height: H - frameInset,
+        color: 'transparent',
+        stroke: { enabled: true, color: p.border || p.accent, width: 1.5 },
+        opacity: 0.45,
+      }),
+      textLayer({
+        text: `${style.badge}  //  EDITION 01`,
+        x: frameInset,
+        y: Math.round(H * 0.075),
+        width: W - frameInset * 2,
+        height: 26,
+        fontSize: Math.max(15, Math.round(W * 0.015)),
+        fontFamily: t.accentFont,
+        fontWeight: '700',
+        color: p.accent,
+        textAlign: 'center',
+        letterSpacing: 5,
+        textTransform: 'uppercase',
+      }),
+      textLayer({
+        text: headlineDisplay,
+        x: frameInset,
+        y: Math.round(H * 0.125),
+        width: W - frameInset * 2,
+        height: Math.round(H * 0.13),
+        fontSize: Math.max(46, Math.round(W * 0.068)),
+        fontFamily: t.headlineFont,
+        fontWeight: t.headlineWeight,
+        color: p.text,
+        textAlign: 'center',
+        letterSpacing: t.letterSpacing,
+        lineHeight: 1.0,
+        textTransform: t.textTransform,
+      }),
+      imageLayer({
+        name: `${style.name} Gallery Artwork`,
+        src: photoSrc,
+        x: frameInset,
+        y: frameTop,
+        width: W - frameInset * 2,
+        height: frameHeight,
+        cornerRadius: 8,
+      }),
+      textLayer({
+        text: shortTagline,
+        x: frameInset,
+        y: frameTop + frameHeight + Math.round(H * 0.045),
+        width: W - frameInset * 2,
+        height: 70,
+        fontSize: Math.max(18, Math.round(W * 0.02)),
         fontFamily: t.bodyFont,
         fontWeight: '400',
         color: p.textMuted,
         textAlign: 'center',
-        lineHeight: 1.5,
+        lineHeight: 1.45,
       }),
     ],
   });
@@ -357,7 +509,6 @@ export function generateStyleTemplates(
 
 /**
  * Generate templates for ALL styles in the database.
- * Returns a flat array grouped by style.
  */
 export function generateAllStyleTemplates(
   format: 'instagram' | 'story' | 'presentation' = 'instagram'
@@ -377,9 +528,8 @@ export function generateAllStyleTemplates(
  */
 export function getStylePreviewTemplates(count: number = 12): StyleTemplate[] {
   const allStyles = getAllStyles();
-  // Pick one template from each of the first N styles
   return allStyles.slice(0, count).map((style) => {
     const templates = generateStyleTemplates(style, 'instagram');
-    return templates[0]; // Return the Bold Hero template for each
+    return templates[0];
   });
 }

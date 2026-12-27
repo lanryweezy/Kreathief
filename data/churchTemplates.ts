@@ -77,14 +77,14 @@ export const CHURCH_TEMPLATES: StarterTemplate[] = [
       imgLayer('cs-flare', 'Gold Headline Flare', churchFx('chu-fx-gold-flare-streak'), 140, 210, 800, 180, {
         opacity: 0.72,
       }),
-      txtLayer('cs-title-1', 'Main Headline Top', 'SUPER SUNDAY', 60, 165, 960, 114, '#FFFFFF', {
+      txtLayer('cs-title-1', 'Main Headline Top', 'SUPER SUNDAY', 60, 152, 960, 102, '#FFFFFF', {
         fontFamily: 'Outfit',
         fontWeight: '900',
         textAlign: 'center',
         letterSpacing: 2,
         textShadow: { offsetX: 0, offsetY: 8, blur: 24, color: 'rgba(2, 6, 23, 0.72)' },
       }),
-      txtLayer('cs-title-2', 'Main Headline Accent', '& ANOINTING SERVICE', 60, 290, 960, 56, '#FACC15', {
+      txtLayer('cs-title-2', 'Main Headline Accent', '& ANOINTING SERVICE', 60, 290, 960, 54, '#FACC15', {
         fontFamily: 'Outfit',
         fontWeight: '800',
         textAlign: 'center',
@@ -252,13 +252,13 @@ export const CHURCH_TEMPLATES: StarterTemplate[] = [
       imgLayer('cf-flare', 'Crimson Fire Flare', churchFx('chu-fx-crimson-flare-streak'), 110, 225, 860, 170, {
         opacity: 0.82,
       }),
-      txtLayer('cf-title-1', 'Hero Title', 'NIGHT OF', 80, 135, 920, 82, '#FDE047', {
+      txtLayer('cf-title-1', 'Hero Title', 'NIGHT OF', 80, 124, 920, 74, '#FDE047', {
         fontFamily: 'Outfit',
         fontWeight: '900',
         textAlign: 'center',
         letterSpacing: 8,
       }),
-      txtLayer('cf-title-2', 'Hero Title Fire', 'HOLY FIRE', 60, 215, 960, 134, '#FFFFFF', {
+      txtLayer('cf-title-2', 'Hero Title Fire', 'HOLY FIRE', 60, 224, 960, 118, '#FFFFFF', {
         fontFamily: 'Outfit',
         fontWeight: '900',
         textAlign: 'center',
@@ -413,7 +413,7 @@ export const CHURCH_TEMPLATES: StarterTemplate[] = [
         textAlign: 'center',
         letterSpacing: 3,
       }),
-      txtLayer('cc-title', 'Convention Theme', 'GREATER GLORY', 60, 435, 960, 108, '#FFFFFF', {
+      txtLayer('cc-title', 'Convention Theme', 'GREATER GLORY', 60, 418, 960, 98, '#FFFFFF', {
         fontFamily: 'Playfair Display',
         fontWeight: '900',
         textAlign: 'center',
@@ -564,14 +564,14 @@ export const CHURCH_TEMPLATES: StarterTemplate[] = [
       imgLayer('cp-flare', 'Gold Headline Flare', churchFx('chu-fx-gold-flare-streak'), 110, 240, 860, 180, {
         opacity: 0.82,
       }),
-      txtLayer('cp-title-1', 'Concert Headline 1', 'HALLELUJAH', 60, 150, 960, 118, '#FFFFFF', {
+      txtLayer('cp-title-1', 'Concert Headline 1', 'HALLELUJAH', 60, 138, 960, 102, '#FFFFFF', {
         fontFamily: 'Outfit',
         fontWeight: '900',
         textAlign: 'center',
         letterSpacing: 3,
         textShadow: { offsetX: 0, offsetY: 10, blur: 28, color: 'rgba(124, 58, 237, 0.85)' },
       }),
-      txtLayer('cp-title-2', 'Concert Headline 2', 'PRAISE NIGHT', 60, 275, 960, 92, '#FACC15', {
+      txtLayer('cp-title-2', 'Concert Headline 2', 'PRAISE NIGHT', 60, 274, 960, 86, '#FACC15', {
         fontFamily: 'Outfit',
         fontWeight: '900',
         textAlign: 'center',
@@ -715,13 +715,13 @@ export const CHURCH_TEMPLATES: StarterTemplate[] = [
         fontWeight: '900',
         textAlign: 'center',
       }),
-      txtLayer('ch-title-1', 'Harvest Headline', 'ANNUAL HARVEST', 60, 295, 960, 82, '#FFFFFF', {
+      txtLayer('ch-title-1', 'Harvest Headline', 'ANNUAL HARVEST', 60, 282, 960, 76, '#FFFFFF', {
         fontFamily: 'Playfair Display',
         fontWeight: '900',
         textAlign: 'center',
         textShadow: { offsetX: 0, offsetY: 6, blur: 20, color: 'rgba(2, 24, 16, 0.8)' },
       }),
-      txtLayer('ch-title-2', 'Thanksgiving Subtitle', '& THANKSGIVING SUNDAY', 60, 385, 960, 48, '#FACC15', {
+      txtLayer('ch-title-2', 'Thanksgiving Subtitle', '& THANKSGIVING SUNDAY', 60, 386, 960, 48, '#FACC15', {
         fontFamily: 'Outfit',
         fontWeight: '800',
         textAlign: 'center',
@@ -818,14 +818,14 @@ export const CHURCH_TEMPLATES: StarterTemplate[] = [
       imgLayer('co-flare', 'Gold Headline Flare', churchFx('chu-fx-gold-flare-streak'), 110, 290, 860, 180, {
         opacity: 0.85,
       }),
-      txtLayer('co-title-1', 'Crossover Headline', 'CROSSOVER', 60, 240, 960, 118, '#FFFFFF', {
+      txtLayer('co-title-1', 'Crossover Headline', 'CROSSOVER', 60, 232, 960, 100, '#FFFFFF', {
         fontFamily: 'Outfit',
         fontWeight: '900',
         textAlign: 'center',
         letterSpacing: 4,
         textShadow: { offsetX: 0, offsetY: 8, blur: 26, color: 'rgba(2, 6, 23, 0.85)' },
       }),
-      txtLayer('co-title-2', 'Watchnight Accent', 'WATCHNIGHT SERVICE', 60, 365, 960, 48, '#FACC15', {
+      txtLayer('co-title-2', 'Watchnight Accent', 'WATCHNIGHT SERVICE', 60, 366, 960, 46, '#FACC15', {
         fontFamily: 'Outfit',
         fontWeight: '800',
         textAlign: 'center',
@@ -977,13 +977,13 @@ export const CHURCH_TEMPLATES: StarterTemplate[] = [
           letterSpacing: 4,
         }
       ),
-      txtLayer('ya-title-1', 'Conference Headline 1', 'YOUTH', 60, 128, 960, 118, '#FFFFFF', {
+      txtLayer('ya-title-1', 'Conference Headline 1', 'YOUTH', 60, 118, 960, 102, '#FFFFFF', {
         fontFamily: 'Outfit',
         fontWeight: '900',
         textAlign: 'center',
         letterSpacing: 4,
       }),
-      txtLayer('ya-title-2', 'Conference Headline 2', 'ABLAZE 2027', 60, 248, 960, 104, '#FACC15', {
+      txtLayer('ya-title-2', 'Conference Headline 2', 'ABLAZE 2027', 60, 254, 960, 92, '#FACC15', {
         fontFamily: 'Outfit',
         fontWeight: '900',
         textAlign: 'center',
@@ -995,7 +995,7 @@ export const CHURCH_TEMPLATES: StarterTemplate[] = [
         'Theme Verse',
         'THEME: ARISING IN FIRE & PURPOSE  |  ACTS 2:17',
         100,
-        374,
+        378,
         880,
         22,
         '#E0F2FE',
@@ -1110,13 +1110,13 @@ export const CHURCH_TEMPLATES: StarterTemplate[] = [
         textAlign: 'center',
         letterSpacing: 3.5,
       }),
-      txtLayer('mb-h1', 'Service Headline 1', 'HOUR OF', 80, 114, 920, 84, '#FFFFFF', {
+      txtLayer('mb-h1', 'Service Headline 1', 'HOUR OF', 80, 108, 920, 74, '#FFFFFF', {
         fontFamily: 'Outfit',
         fontWeight: '900',
         textAlign: 'center',
         letterSpacing: 4,
       }),
-      txtLayer('mb-h2', 'Service Headline 2', 'BREAKTHROUGH', 60, 198, 960, 96, '#FACC15', {
+      txtLayer('mb-h2', 'Service Headline 2', 'BREAKTHROUGH', 60, 208, 960, 88, '#FACC15', {
         fontFamily: 'Outfit',
         fontWeight: '900',
         textAlign: 'center',

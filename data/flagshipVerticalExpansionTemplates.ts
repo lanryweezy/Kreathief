@@ -56,29 +56,33 @@ const txtLayer = (
   fontSize: number,
   color: string,
   extra: Record<string, unknown> = {}
-) => ({
-  id,
-  type: 'text',
-  name,
-  text,
-  x,
-  y,
-  width,
-  height: Math.round(fontSize * 1.45),
-  rotation: 0,
-  opacity: 1,
-  locked: false,
-  visible: true,
-  fontSize,
-  fontFamily: 'Outfit',
-  fontWeight: '800',
-  fontStyle: 'normal',
-  color,
-  textAlign: 'center',
-  lineHeight: 1.06,
-  letterSpacing: 0,
-  ...extra,
-});
+) => {
+  const lh = typeof extra.lineHeight === 'number' ? extra.lineHeight : 1.06;
+  const lineCount = Math.max(1, String(text || '').split('\n').length);
+  return {
+    id,
+    type: 'text',
+    name,
+    text,
+    x,
+    y,
+    width,
+    height: Math.round(fontSize * lh * lineCount),
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    visible: true,
+    fontSize,
+    fontFamily: 'Outfit',
+    fontWeight: '800',
+    fontStyle: 'normal',
+    color,
+    textAlign: 'center',
+    lineHeight: lh,
+    letterSpacing: 0,
+    ...extra,
+  };
+};
 
 const rectLayer = (
   id: string,

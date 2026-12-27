@@ -274,12 +274,12 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
         130,
         130
       ),
-      txtLayer('fl1_title1', 'Chrome Headline', 'ARCHIVE', 64, 210, 952, 168, '#e4e4e7', {
+      txtLayer('fl1_title1', 'Chrome Headline', 'ARCHIVE', 64, 178, 952, 152, '#e4e4e7', {
         textAlign: 'center',
         letterSpacing: -4,
         surfaceEffect: { enabled: true, preset: 'liquid-chrome', intensity: 1.2 },
       }),
-      txtLayer('fl1_title2', 'Chrome Drop Number', 'DROP 04', 64, 385, 952, 148, '#e4e4e7', {
+      txtLayer('fl1_title2', 'Chrome Drop Number', 'DROP 04', 64, 386, 952, 138, '#e4e4e7', {
         textAlign: 'center',
         letterSpacing: 4,
         surfaceEffect: { enabled: true, preset: 'liquid-chrome', intensity: 1.15 },
@@ -342,10 +342,10 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
                 rotation: 10,
               }
             ),
-            txtLayer('fl5_s1_t1', 'Gold Headline', 'FLASH', 70, 140, 720, 164, '#facc15', {
+            txtLayer('fl5_s1_t1', 'Gold Headline', 'FLASH', 70, 120, 720, 148, '#facc15', {
               surfaceEffect: { enabled: true, preset: 'gold-chrome', intensity: 1.15 },
             }),
-            txtLayer('fl5_s1_t2', 'White Headline', 'SALE', 70, 315, 720, 164, '#ffffff'),
+            txtLayer('fl5_s1_t2', 'White Headline', 'SALE', 70, 326, 720, 148, '#ffffff'),
             imgLayer('fl5_s1_bags', '3D Shopping Bags', fluent3dUrl('f3d-shopping-bags'), 320, 470, 440, 440),
             imgLayer(
               'fl5_s1_swipe',
@@ -489,14 +489,14 @@ export const FLAGSHIP_STUDIO_TEMPLATES: StarterTemplate[] = [
       imgLayer('fl7_vellum', 'Frosted Vellum Sheet', fullBleedTextureUrl('tornVellum', 1080, 1350), 0, 0, 1080, 1350, {
         opacity: 0.35,
       }),
-      txtLayer('fl7_mast', 'Editorial Masthead', 'AURA', 60, 40, 960, 236, '#111111', {
+      txtLayer('fl7_mast', 'Editorial Masthead', 'AURA', 60, 40, 960, 216, '#111111', {
         fontFamily: 'Playfair Display',
         fontWeight: '800',
         textAlign: 'center',
         letterSpacing: 18,
       }),
-      rectLayer('fl7_rule', 'Editorial Hairline', 80, 315, 920, 3, '#111111'),
-      txtLayer('fl7_issue', 'Issue Line', 'ISSUE NO. 04  —  THE CHROME & FORM EDITION', 80, 336, 920, 22, '#52525b', {
+      rectLayer('fl7_rule', 'Editorial Hairline', 80, 326, 920, 3, '#111111'),
+      txtLayer('fl7_issue', 'Issue Line', 'ISSUE NO. 04  —  THE CHROME & FORM EDITION', 80, 348, 920, 22, '#52525b', {
         textAlign: 'center',
         fontWeight: '700',
         letterSpacing: 5,

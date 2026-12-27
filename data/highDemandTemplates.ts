@@ -51,29 +51,33 @@ const txtLayer = (
   fontSize: number,
   color: string,
   extra: Record<string, unknown> = {}
-) => ({
-  id,
-  type: 'text',
-  name,
-  text,
-  x,
-  y,
-  width,
-  height: Math.round(fontSize * 1.45),
-  rotation: 0,
-  opacity: 1,
-  locked: false,
-  visible: true,
-  fontSize,
-  fontFamily: 'Outfit',
-  fontWeight: '800',
-  fontStyle: 'normal',
-  color,
-  textAlign: 'center',
-  lineHeight: 1.08,
-  letterSpacing: 0,
-  ...extra,
-});
+) => {
+  const lh = typeof extra.lineHeight === 'number' ? extra.lineHeight : 1.08;
+  const lineCount = Math.max(1, String(text || '').split('\n').length);
+  return {
+    id,
+    type: 'text',
+    name,
+    text,
+    x,
+    y,
+    width,
+    height: Math.round(fontSize * lh * lineCount),
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    visible: true,
+    fontSize,
+    fontFamily: 'Outfit',
+    fontWeight: '800',
+    fontStyle: 'normal',
+    color,
+    textAlign: 'center',
+    lineHeight: lh,
+    letterSpacing: 0,
+    ...extra,
+  };
+};
 
 const rectLayer = (
   id: string,
@@ -160,7 +164,7 @@ export const HIGH_DEMAND_TEMPLATES: StarterTemplate[] = [
         letterSpacing: 6,
         textShadow: { offsetX: 0, offsetY: 10, blur: 32, color: 'rgba(217, 70, 239, 0.85)' },
       }),
-      txtLayer('dd-h2', 'Main Headline 2', 'DECEMBER', 60, 266, 960, 118, '#FACC15', {
+      txtLayer('dd-h2', 'Main Headline 2', 'DECEMBER', 60, 280, 960, 118, '#FACC15', {
         fontWeight: '900',
         letterSpacing: 4,
       }),
@@ -1312,8 +1316,8 @@ export const HIGH_DEMAND_TEMPLATES: StarterTemplate[] = [
         fontFamily: 'Inter',
         letterSpacing: 4,
       }),
-      txtLayer('ft-h1', 'Headline 1', 'ZERO FEES.', 50, 128, 980, 120, '#FFFFFF', { fontWeight: '900' }),
-      txtLayer('ft-h2', 'Headline 2', 'INSTANT PAY.', 50, 248, 980, 110, '#10B981', { fontWeight: '900' }),
+      txtLayer('ft-h1', 'Headline 1', 'ZERO FEES.', 50, 120, 980, 116, '#FFFFFF', { fontWeight: '900' }),
+      txtLayer('ft-h2', 'Headline 2', 'INSTANT PAY.', 50, 250, 980, 108, '#10B981', { fontWeight: '900' }),
       imgLayer('ft-phone', '3D Mobile Pay Phone', nb3('nb3-27-fintech-mobile-pay-phone'), 280, 385, 520, 520),
       imgLayer('ft-cash', '3D Banknote Bundle', nb3('nb3-27-fintech-banknote-bundle'), 60, 580, 250, 250, {
         rotation: -12,

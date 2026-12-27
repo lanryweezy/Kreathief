@@ -71,7 +71,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
   const [styleFormat, setStyleFormat] = useState<'instagram' | 'story' | 'presentation'>('instagram');
   const [styleCategory, setStyleCategory] = useState<StyleCategory | 'all'>('all');
   const [visibleStylesLimit, setVisibleStylesLimit] = useState(15);
-  const [visibleStarterLimit, setVisibleStarterLimit] = useState(12);
+  const [visibleStarterLimit, setVisibleStarterLimit] = useState(20);
   const [showAllThemes, setShowAllThemes] = useState(false);
   const [themeVibe, setThemeVibe] = useState<ColorThemeVibe>('all');
   const [confirmModal, setConfirmModal] = useState<{
@@ -319,8 +319,105 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
         <div className="flex-1 overflow-y-auto p-4 custom-scrollbar space-y-6">
           {activeTab === 'starter' && (
             <>
-              {/* Themes Section */}
-              <div>
+              {/* Starter Templates — Shown First in a Crisp 2-Column Visual Gallery */}
+              <div data-testid="template-panel-grid">
+                {starterTemplates.length > 0 ? (
+                  <>
+                    <div className="flex items-center justify-between mb-3">
+                      <h4 className="text-xs font-bold text-gray-300 uppercase tracking-wider">
+                        {category === 'All' ? 'Curated Studio Templates' : activeCategoryLabel} (
+                        {starterTemplates.length})
+                      </h4>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {(searchQuery.trim() || showFavoritesOnly
+                        ? starterTemplates
+                        : starterTemplates.slice(0, visibleStarterLimit)
+                      ).map((tmpl) => {
+                        const isWide = tmpl.size.width > tmpl.size.height * 1.25;
+                        const isPortrait = tmpl.size.height > tmpl.size.width * 1.1;
+                        return (
+                          <button
+                            key={tmpl.id}
+                            type="button"
+                            style={{ contentVisibility: 'auto', containIntrinsicSize: '0 210px' }}
+                            data-testid={`template-panel-btn-${tmpl.id}`}
+                            onClick={() => {
+                              if (!onApplyTemplate) {
+                                return;
+                              }
+                              if (
+                                !showReplaceWarning ||
+                                (typeof window !== 'undefined' && (window as any).VITE_QA_BYPASS)
+                              ) {
+                                onApplyTemplate(tmpl.id, showReplaceWarning);
+                              } else {
+                                setConfirmModal({
+                                  isOpen: true,
+                                  title: 'Apply Template?',
+                                  message: 'Apply template? This will replace your current design.',
+                                  onConfirm: () => onApplyTemplate(tmpl.id, showReplaceWarning),
+                                });
+                              }
+                            }}
+                            className={`cursor-pointer group relative rounded-xl overflow-hidden bg-[#0E0F13] border border-white/[0.1] hover:border-white/45 transition-all shadow-lg text-left ${
+                              isWide ? 'col-span-2 aspect-video' : isPortrait ? 'aspect-[4/5]' : 'aspect-square'
+                            }`}
+                          >
+                            <TemplatePreview
+                              template={tmpl}
+                              containerWidth={isWide ? 316 : 154}
+                              containerHeight={isWide ? 178 : isPortrait ? 192 : 154}
+                              className="w-full h-full"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />
+                            <div className="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between pointer-events-none">
+                              {tmpl.id.startsWith('mp-') || tmpl.id.startsWith('flagship_') ? (
+                                <span className="px-1.5 py-0.5 rounded bg-[#FAFAFA] text-[8px] font-black uppercase tracking-wider text-[#0A0A0C] shadow">
+                                  STUDIO
+                                </span>
+                              ) : (
+                                <span />
+                              )}
+                              {(tmpl.state?.artboards?.length || 1) > 1 && (
+                                <span className="px-1.5 py-0.5 rounded bg-black/80 border border-white/20 text-[8px] font-black uppercase tracking-wider text-amber-300 shadow">
+                                  {tmpl.state.artboards?.length} SLIDES
+                                </span>
+                              )}
+                            </div>
+                            <div className="absolute bottom-0 left-0 right-0 p-2 flex flex-col gap-0.5">
+                              <span className="font-semibold text-[10.5px] leading-tight text-white truncate">
+                                {tmpl.name}
+                              </span>
+                              <span className="text-[9px] font-mono text-zinc-400">
+                                {tmpl.size.width}x{tmpl.size.height}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {!searchQuery.trim() && !showFavoritesOnly && starterTemplates.length > visibleStarterLimit && (
+                      <button
+                        type="button"
+                        data-testid="template-panel-show-more"
+                        onClick={() => setVisibleStarterLimit((prev) => prev + 20)}
+                        className="mt-3 w-full py-2.5 bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white text-xs font-bold rounded-xl transition-all border border-white/10 cursor-pointer"
+                      >
+                        Show More Templates ({starterTemplates.length - visibleStarterLimit} remaining)
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <div className="text-center py-8 border-2 border-dashed border-gray-800 rounded-2xl">
+                    <Icons.Search className="w-8 h-8 text-gray-700 mx-auto mb-2" />
+                    <p className="text-gray-500 text-xs font-bold">No templates match your search</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Color Themes Section */}
+              <div className="pt-2 border-t border-white/10">
                 <div className="flex items-center justify-between mb-2.5">
                   <h4 className="text-xs font-bold text-gray-400 uppercase">
                     Color Themes ({TEMPLATE_COLOR_THEMES.length})
@@ -403,89 +500,6 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                     </button>
                   ))}
                 </div>
-              </div>
-
-              {/* Starter Templates */}
-              <div data-testid="template-panel-grid">
-                {starterTemplates.length > 0 ? (
-                  <>
-                    <h4 className="text-xs font-bold text-gray-400 uppercase mb-3">Professional Templates</h4>
-                    <div className="grid grid-cols-1 gap-4">
-                      {(searchQuery.trim() || showFavoritesOnly
-                        ? starterTemplates
-                        : starterTemplates.slice(0, visibleStarterLimit)
-                      ).map((tmpl) => (
-                        <button
-                          key={tmpl.id}
-                          style={{ contentVisibility: 'auto', containIntrinsicSize: '0 180px' }}
-                          data-testid={`template-panel-btn-${tmpl.id}`}
-                          onClick={() => {
-                            if (!onApplyTemplate) {
-                              return;
-                            }
-                            if (
-                              !showReplaceWarning ||
-                              (typeof window !== 'undefined' && (window as any).VITE_QA_BYPASS)
-                            ) {
-                              onApplyTemplate(tmpl.id, showReplaceWarning);
-                            } else {
-                              setConfirmModal({
-                                isOpen: true,
-                                title: 'Apply Template?',
-                                message: 'Apply template? This will replace your current design.',
-                                onConfirm: () => onApplyTemplate(tmpl.id, showReplaceWarning),
-                              });
-                            }
-                          }}
-                          className="cursor-pointer group relative aspect-video rounded-xl overflow-hidden bg-surface-dark-3 border border-gray-700 hover:border-white/40 transition-all shadow-lg text-left"
-                        >
-                          <TemplatePreview
-                            template={tmpl}
-                            containerWidth={320}
-                            containerHeight={180}
-                            className="w-full h-full"
-                          />
-                          <div className="absolute inset-0 bg-black/15 group-hover:bg-transparent transition-colors" />
-                          <div className="absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none">
-                            {tmpl.id.startsWith('flagship_') ? (
-                              <span className="px-1.5 py-0.5 rounded bg-[#FAFAFA] text-micro font-black uppercase tracking-wider text-[#0A0A0C] shadow">
-                                STUDIO
-                              </span>
-                            ) : (
-                              <span />
-                            )}
-                            {(tmpl.state?.artboards?.length || 1) > 1 && (
-                              <span className="px-1.5 py-0.5 rounded bg-black/80 border border-white/20 text-micro font-black uppercase tracking-wider text-amber-300 shadow">
-                                {tmpl.state.artboards?.length} SLIDES
-                              </span>
-                            )}
-                          </div>
-                          <div className="absolute bottom-0 left-0 right-0 p-3 bg-black/65 backdrop-blur-sm flex items-center justify-between">
-                            <span className="font-semibold text-xs text-white truncate">{tmpl.name}</span>
-                            <span className="text-micro text-gray-400">
-                              {tmpl.size.width}×{tmpl.size.height}
-                            </span>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                    {!searchQuery.trim() && !showFavoritesOnly && starterTemplates.length > visibleStarterLimit && (
-                      <button
-                        type="button"
-                        data-testid="template-panel-show-more"
-                        onClick={() => setVisibleStarterLimit((prev) => prev + 16)}
-                        className="mt-3 w-full py-2.5 bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white text-xs font-bold rounded-xl transition-all border border-white/5 cursor-pointer"
-                      >
-                        Show More Templates ({starterTemplates.length - visibleStarterLimit} remaining)
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <div className="text-center py-8 border-2 border-dashed border-gray-800 rounded-2xl">
-                    <Icons.Search className="w-8 h-8 text-gray-700 mx-auto mb-2" />
-                    <p className="text-gray-500 text-xs font-bold">No templates match your search</p>
-                  </div>
-                )}
               </div>
             </>
           )}
