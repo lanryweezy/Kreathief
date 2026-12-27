@@ -58,12 +58,15 @@ test('Boolean operations and Export pipeline exploration', async ({ page }) => {
   }
   await drawTab.click();
 
-  console.log('Selecting Vector Pen tool in Draw panel');
-  const vectorPenBtn = page.getByRole('button', { name: 'Vector Pen' });
-  await vectorPenBtn.click();
+  console.log('Selecting Bezier Pen tool in Draw panel');
+  const bezierPenBtn = page
+    .getByRole('button', { name: 'Bezier Pen' })
+    .or(page.getByRole('button', { name: 'Vector Pen' }))
+    .first();
+  await bezierPenBtn.click();
 
-  const startBtn = page.getByRole('button', { name: 'Start', exact: true });
-  if (await startBtn.isVisible()) {
+  const startBtn = page.getByRole('button', { name: /Start Drawing|^Start$/i }).first();
+  if (await startBtn.isVisible().catch(() => false)) {
     console.log('Confirming start drawing');
     await startBtn.click();
   }
@@ -85,16 +88,41 @@ test('Boolean operations and Export pipeline exploration', async ({ page }) => {
   await page.mouse.click(startX, startY); // Close
 
   console.log('Finishing first path');
-  const doneBtn = page.getByTitle('Done');
+  const doneBtn = page
+    .getByRole('button', { name: /Done & Add Layer|Finish Path|^Done$/i })
+    .or(page.getByTitle('Done'))
+    .first();
   await expect(doneBtn).toBeVisible({ timeout: 5000 });
   await doneBtn.click();
 
+  await expect
+    .poll(async () => {
+      return await page.evaluate(() => {
+        const s = (window as any).useStore.getState();
+        const ab = s.artboards.find((a: any) => a.id === s.activeArtboardId);
+        return ab?.layers?.length || 0;
+      });
+    })
+    .toBe(1);
+
   console.log('Drawing second path...');
-  // Re-select tool if it was auto-deselected
-  await vectorPenBtn.click();
-  if (await startBtn.isVisible()) {
+  // Re-open Draw panel and re-activate Bezier Pen after finishing path 1
+  const bezierPenBtn2 = page.getByRole('button', { name: 'Bezier Pen' }).first();
+  if (!(await bezierPenBtn2.isVisible().catch(() => false))) {
+    const reopenDrawTab = page.getByRole('button', { name: /^Draw$/i }).first();
+    if (await reopenDrawTab.isVisible().catch(() => false)) {
+      await reopenDrawTab.click();
+    } else {
+      await page.getByRole('button', { name: 'More tools' }).click();
+      await page.getByRole('menuitem', { name: 'Draw' }).click();
+    }
+  }
+  await expect(bezierPenBtn2).toBeVisible({ timeout: 5000 });
+  await bezierPenBtn2.click();
+  if (await startBtn.isVisible().catch(() => false)) {
     await startBtn.click();
   }
+  await expect(page.getByText('ACTIVE', { exact: true }).first()).toBeVisible({ timeout: 5000 });
 
   const startX2 = startX + 30;
   const startY2 = startY + 30;
@@ -104,6 +132,16 @@ test('Boolean operations and Export pipeline exploration', async ({ page }) => {
   await page.mouse.click(startX2, startY2);
   await expect(doneBtn).toBeVisible({ timeout: 5000 });
   await doneBtn.click();
+
+  await expect
+    .poll(async () => {
+      return await page.evaluate(() => {
+        const s = (window as any).useStore.getState();
+        const ab = s.artboards.find((a: any) => a.id === s.activeArtboardId);
+        return ab?.layers?.length || 0;
+      });
+    })
+    .toBe(2);
 
   // 2. Select both paths
   console.log('Selecting both paths via evaluate (force state)');
@@ -125,28 +163,37 @@ test('Boolean operations and Export pipeline exploration', async ({ page }) => {
     };
   });
   console.log('App State after force selection:', appState);
+  expect(appState.selectedCount).toBe(2);
 
   // 3. Hover over Boolean Union and verify preview
   console.log('Hovering over Boolean Union');
-  const unionBtn = page.getByTitle('Union', { exact: true });
+  const unionBtn = page
+    .getByRole('button', { name: /^union$/i })
+    .or(page.getByTitle('Union', { exact: true }))
+    .first();
 
-  try {
-    await unionBtn.waitFor({ state: 'visible', timeout: 5000 });
-    console.log('Union button found, hovering');
-    await unionBtn.hover();
+  await expect(unionBtn).toBeVisible({ timeout: 5000 });
+  await expect(unionBtn).toBeEnabled({ timeout: 5000 });
+  console.log('Union button found, hovering');
+  await unionBtn.hover();
 
-    // Take screenshot of preview
-    await page.screenshot({ path: 'screenshots/boolean_preview_hover.png' });
+  // Take screenshot of preview
+  await page.screenshot({ path: 'test-results/boolean-export/boolean_preview_hover.png' });
 
-    // 4. Perform Boolean Union
-    console.log('Performing Boolean Union');
-    await unionBtn.click();
+  // 4. Perform Boolean Union
+  console.log('Performing Boolean Union');
+  await unionBtn.click();
+  await expect
+    .poll(async () => {
+      return await page.evaluate(() => {
+        const s = (window as any).useStore.getState();
+        const ab = s.artboards.find((a: any) => a.id === s.activeArtboardId);
+        return ab?.layers?.length || 0;
+      });
+    })
+    .toBe(1);
 
-    await page.screenshot({ path: 'screenshots/boolean_result.png' });
-  } catch (e) {
-    console.warn('Union button not found despite selection');
-    await page.screenshot({ path: 'screenshots/union_button_missing.png' });
-  }
+  await page.screenshot({ path: 'test-results/boolean-export/boolean_result.png' });
 
   // 5. Trigger Export Modal
   console.log('Triggering Export Modal');
@@ -183,10 +230,10 @@ test('Boolean operations and Export pipeline exploration', async ({ page }) => {
     }
   } catch (e) {
     console.warn('Export modal not visible or failed');
-    await page.screenshot({ path: 'screenshots/export_failed.png' });
+    await page.screenshot({ path: 'test-results/boolean-export/export_failed.png' });
   }
 
-  await page.screenshot({ path: 'screenshots/post_export.png' });
+  await page.screenshot({ path: 'test-results/boolean-export/post_export.png' });
 
   // Check if the fallback error is visible
   const errorMsg = page.locator('text=An unexpected error occurred');

@@ -31,7 +31,7 @@ describe('Creative Tool Landing Pages & Interactive Feature Demos', () => {
     it('renders Magic Eraser landing page with correct metadata and interactive elements', () => {
       renderFeaturePage('magic-eraser');
       expect(screen.getByText(/Erase unwanted objects from photos like magic/i)).toBeInTheDocument();
-      expect(screen.getByText(/Start Erasing Free/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Start Erasing Free/i).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText(/Brush Mask/i)).toBeInTheDocument();
       expect(screen.getByText(/Auto-Erase/i)).toBeInTheDocument();
     });

@@ -189,6 +189,7 @@ describe('Item 2: Polygon and symbol shapes export without falling back to recta
     const fakeCtx: Record<string, unknown> = {
       save: vi.fn(),
       restore: vi.fn(),
+      translate: vi.fn(),
       scale: vi.fn(),
       translate: vi.fn(),
       rotate: vi.fn(),
@@ -291,6 +292,7 @@ describe('Item 4: Hidden/masking layer filtering and group deduplication across 
     const fakeCtx: Record<string, unknown> = {
       save: vi.fn(),
       restore: vi.fn(),
+      translate: vi.fn(),
       scale: vi.fn(),
       setTransform: vi.fn(),
       clearRect: vi.fn(),
@@ -526,6 +528,7 @@ describe('Item 6: Video export background preservation, track cleanup, and Safar
     const fakeCtx: Record<string, unknown> = {
       save: vi.fn(),
       restore: vi.fn(),
+      translate: vi.fn(),
       scale: vi.fn(),
       setTransform: vi.fn(),
       clearRect: vi.fn(),

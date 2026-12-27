@@ -43,41 +43,35 @@ test.describe('Kreathief Production Canary Suite', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('4. guest Studio loads, Sidebar More menu reveals hidden tools cleanly', async ({ page }) => {
+  test('4. unauthenticated /editor?tool=templates redirects to /auth preserving deep link and /tools loads cleanly', async ({
+    page,
+  }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.goto(`${CANARY_URL}/editor?tool=templates`, { waitUntil: 'domcontentloaded' });
-    const moreBtn = page.getByRole('button', { name: 'More tools' });
-    await expect(moreBtn).toBeVisible({ timeout: 15000 });
-    await moreBtn.click();
+    await page.waitForURL(/\/auth\?redirect=.*templates/i, { timeout: 15000 });
+    await expect(page.locator('input[type="email"]')).toBeVisible({ timeout: 10000 });
 
-    await expect(page.getByRole('menuitem', { name: 'Textures' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Design Linter' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Saved Assets' })).toBeVisible();
+    await page.goto(`${CANARY_URL}/tools`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toBeVisible();
+    await expect(page.locator('body')).toContainText(/kreathief|tools/i, { timeout: 10000 });
     expect(pageErrors).toEqual([]);
   });
 
-  test('5. Assistant Panel Studio Tools launches Brand Preflight A2UI Surface', async ({ page }) => {
+  test('5. unauthenticated /editor?guest=1 redirects to /auth (no bypass) and public /node landing renders cleanly', async ({
+    page,
+  }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.goto(`${CANARY_URL}/editor?guest=1`, { waitUntil: 'domcontentloaded' });
-    const agentBtn = page.getByRole('button', { name: 'Open AI tools' });
-    await expect(agentBtn).toBeVisible({ timeout: 15000 });
+    await page.waitForURL(/\/auth/i, { timeout: 15000 });
+    await expect(page.locator('input[type="email"]')).toBeVisible({ timeout: 10000 });
 
-    const studioToolsBtn = page.getByRole('button', { name: /Studio Tools/i });
-    if (!(await studioToolsBtn.isVisible().catch(() => false))) {
-      await agentBtn.click();
-    }
-    await expect(studioToolsBtn).toBeVisible({ timeout: 10000 });
-    await studioToolsBtn.click();
-
-    const preflightBtn = page.getByRole('button', { name: 'Brand Preflight' });
-    await expect(preflightBtn).toBeVisible();
-    await preflightBtn.click();
-
-    await expect(page.getByTestId('a2ui-surface-brand_guardrail')).toBeVisible({ timeout: 10000 });
+    await page.goto(`${CANARY_URL}/node`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toBeVisible();
+    await expect(page.locator('body')).toContainText(/node|kreathief/i, { timeout: 10000 });
     expect(pageErrors).toEqual([]);
   });
 

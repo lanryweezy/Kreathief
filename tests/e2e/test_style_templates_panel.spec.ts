@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
+import * as fs from 'fs';
 import * as path from 'path';
 
-const SCREENSHOT_DIR = 'C:/Users/USER/.gemini/antigravity/brain/0d435f57-6a76-4232-a7a3-b3635d61c2c6';
+const SCREENSHOT_DIR = path.resolve(process.cwd(), 'test-results', 'style-templates-panel');
+fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 test.describe('Editor Templates Panel — 195 Style Presets E2E Visual Verification', () => {
   test('Browse and Apply Style Templates to Canvas', async ({ page }) => {
@@ -28,18 +30,17 @@ test.describe('Editor Templates Panel — 195 Style Presets E2E Visual Verificat
     await page.goto('http://localhost:5173/editor', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.canvas-container, .design-artboard').first()).toBeVisible({ timeout: 15000 });
 
-    // 1. Ensure the sidepanel is open and on the Templates tab
+    // 1. Ensure the sidepanel is open and on the Templates tab without toggling it closed during lazy mount
     const stylesTabBtn = page.locator('[data-testid="template-tab-styles"]');
-    if (!(await stylesTabBtn.isVisible())) {
-      const templatesNavBtn = page
-        .locator('#sidebar-container button, nav button')
-        .filter({ hasText: 'Templates' })
-        .first();
-      if (await templatesNavBtn.isVisible()) {
-        await templatesNavBtn.click();
-        await page.waitForTimeout(500);
-      }
-    }
+    const templatesNavBtn = page.getByRole('button', { name: /^Templates$/i }).first();
+    await expect(templatesNavBtn).toBeVisible({ timeout: 10000 });
+    await expect(stylesTabBtn)
+      .toBeVisible({ timeout: 2500 })
+      .catch(async () => {
+        if ((await templatesNavBtn.getAttribute('aria-pressed')) !== 'true') {
+          await templatesNavBtn.click();
+        }
+      });
 
     // 2. Click the new "🎨 Styles (195)" tab
     await expect(stylesTabBtn).toBeVisible({ timeout: 10000 });

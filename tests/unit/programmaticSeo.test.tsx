@@ -90,8 +90,9 @@ describe('Programmatic SEO Engine', () => {
       </HelmetProvider>
     );
 
-    const openBtn = screen.getByRole('link', { name: /Open 788 x 300 Canvas/i });
-    expect(openBtn.getAttribute('href')).toContain('/editor?w=788&h=300');
+    const openBtns = screen.getAllByRole('link', { name: /Open 788 x 300 Canvas/i });
+    expect(openBtns.length).toBeGreaterThanOrEqual(1);
+    expect(openBtns[0].getAttribute('href')).toContain('/editor?w=788&h=300');
   });
 
   it('renders competitor comparison table cleanly', () => {

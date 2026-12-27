@@ -52,7 +52,7 @@ describe('Node component with interactive settings', () => {
     );
 
     // Verify prompt label and textarea render correctly
-    expect(screen.getByText('Prompt')).toBeInTheDocument();
+    expect(screen.getByLabelText('Prompt')).toBeInTheDocument();
     const textarea = screen.getByPlaceholderText('Describe what to generate...');
     expect(textarea).toHaveValue('A medieval castle');
 

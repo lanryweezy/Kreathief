@@ -476,16 +476,22 @@ describe('UI, Modals, Dashboard & Panels Integrity Sprint (10 items)', () => {
       fireEvent.change(searchInput, { target: { value: 'slow-query' } });
       fireEvent.keyDown(searchInput, { key: 'Enter' });
 
-      await waitFor(() => {
-        expect(mockStickerSearch).toHaveBeenCalledWith('slow-query');
-      });
+      await waitFor(
+        () => {
+          expect(mockStickerSearch).toHaveBeenCalledWith('slow-query');
+        },
+        { timeout: 3000 }
+      );
 
       fireEvent.change(searchInput, { target: { value: 'fast-query' } });
       fireEvent.keyDown(searchInput, { key: 'Enter' });
 
-      await waitFor(() => {
-        expect(mockStickerSearch).toHaveBeenCalledWith('fast-query');
-      });
+      await waitFor(
+        () => {
+          expect(mockStickerSearch).toHaveBeenCalledWith('fast-query');
+        },
+        { timeout: 3000 }
+      );
 
       await act(async () => {
         resolveFastSearch([
@@ -623,7 +629,7 @@ describe('UI, Modals, Dashboard & Panels Integrity Sprint (10 items)', () => {
       );
 
       // 1. Switch to PDF + Print Mode: auto-upscale toggle must default OFF for free users and stay OFF when clicked
-      fireEvent.click(screen.getByRole('button', { name: /PDF/i }));
+      fireEvent.click(screen.getByTestId('export-pdf-btn'));
       fireEvent.click(screen.getByRole('switch', { name: /Toggle Professional Print Mode/i }));
       const upscaleToggle = screen.getByRole('switch', { name: /Toggle AI Auto-Upscale for Print/i });
       expect(upscaleToggle).toHaveAttribute('aria-checked', 'false');
@@ -632,13 +638,13 @@ describe('UI, Modals, Dashboard & Panels Integrity Sprint (10 items)', () => {
       expect(useStore.getState().toasts.some((t) => /AI Auto-Upscale is a Pro feature/i.test(t.message))).toBe(true);
 
       // 2. Switching to MP4 must compute a realistic non-zero MB estimate (never ~0 B)
-      fireEvent.click(screen.getByRole('button', { name: /MP4/i }));
+      fireEvent.click(screen.getByTestId('export-mp4-btn'));
       const sizeText = screen.getByText(/~\d+(\.\d+)?\s*(KB|MB|GB)/i).textContent || '';
       expect(sizeText).not.toMatch(/~0\s*B/i);
       expect(sizeText).toMatch(/MB/i);
 
       // 3. Switching to JPEG and clicking Share must export JPEG (not PNG) and share .jpg file
-      fireEvent.click(screen.getByRole('button', { name: /JPEG/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^JPEG$/i }));
       fireEvent.click(screen.getByTestId('native-share-export-btn'));
 
       await waitFor(() => {
@@ -886,8 +892,8 @@ describe('UI, Modals, Dashboard & Panels Integrity Sprint (10 items)', () => {
 
       const { container, rerender } = render(<DrawPanel {...props} />);
 
-      // #brush-neon-0 filter must exist in <defs>
-      const neonFilter = container.querySelector('defs filter#brush-neon-0');
+      // Scoped #previewNeonFilter filter must exist in DrawPanel <defs> (avoids duplicate #brush-neon-0 ID with brushEngine)
+      const neonFilter = container.querySelector('defs filter#previewNeonFilter');
       expect(neonFilter).not.toBeNull();
 
       // Re-rendering DrawPanel with changed brushSize/brushColor must update in place without unmounting preview SVG

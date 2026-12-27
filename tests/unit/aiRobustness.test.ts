@@ -87,7 +87,8 @@ describe('AI Robustness & Procedural Fallbacks', () => {
   it('should perform archetype-specific local prompt enhancement', async () => {
     const enhancedCinematic = await enhancePromptWithArchetype('a vintage sports car', 'cinematic');
     expect(enhancedCinematic).toContain('vintage sports car');
-    expect(enhancedCinematic.toLowerCase()).toContain('cinematic');
+    expect(enhancedCinematic.toLowerCase()).toContain('35mm photography');
+    expect(enhancedCinematic.toLowerCase()).toContain('no watermark');
 
     const enhancedVector = await enhancePromptWithArchetype('a mountain landscape', 'vector_graphic');
     expect(enhancedVector).toContain('mountain landscape');

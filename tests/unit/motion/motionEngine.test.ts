@@ -283,9 +283,12 @@ describe('Phase 2 Motion Engine (Kinetic Text, Virtual Camera & FX Overlays)', (
         textKinetic: 'word-pop',
       },
     });
-    const exportedPop = applyMotionToLayerForCanvas(wordPopLayer, 0.2);
-    expect(exportedPop.opacity).toBeLessThan(1);
-    expect(exportedPop.y).not.toBe(wordPopLayer.y);
+    const exportedPop = applyMotionToLayerForCanvas(wordPopLayer, 0.2) as TextLayer & {
+      _kineticTextState?: { mode: string; tokens: Array<{ opacity: number; offsetY: number }> };
+    };
+    expect(exportedPop._kineticTextState?.mode).toBe('word-pop');
+    expect(exportedPop._kineticTextState?.tokens.length).toBeGreaterThan(0);
+    expect(exportedPop._kineticTextState?.tokens.some((t) => t.opacity < 1 || t.offsetY !== 0)).toBe(true);
   });
 
   it('evaluates artboard virtual camera presets and detects active artboard motion', () => {

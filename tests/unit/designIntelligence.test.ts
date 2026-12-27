@@ -5,6 +5,12 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
+  detectFormatMismatch,
+  extractNegativeConstraints,
+  inferDesignGoal,
+  scoreBriefCompleteness,
+} from '../../services/preFlightBriefEngine';
+import {
   buildDesignIntentGraph,
   describeIntentGraphForPrompt,
   findNodesByPhrase,
@@ -211,7 +217,9 @@ describe('Semantic transformation execution (KT-051..KT-054)', () => {
 
     const before = new Map(layers.map((l) => [l.id, JSON.stringify(l)]));
     for (const out of res.layers) {
-      if (out.id === 'headline') continue;
+      if (out.id === 'headline') {
+        continue;
+      }
       expect(JSON.stringify(out)).toBe(before.get(out.id));
     }
     expect((res.layers.find((l) => l.id === 'headline') as any).fontWeight).toBe('900');
@@ -399,5 +407,29 @@ describe('Repair engine — LLM proposes, compiler decides (KT-059/KT-061)', () 
     }
     // Layer identities survive the repair batch.
     expect(res.layers.map((l) => l.id)).toEqual(layers.map((l) => l.id));
+  });
+});
+
+describe('Pre-flight brief engine — modern formats, SaaS goals & slogan filtering', () => {
+  it('recognizes LinkedIn post, LinkedIn ad, Product Hunt gallery, SaaS CTAs, and ignores slogan noise', () => {
+    const liPost = detectFormatMismatch('Design a LinkedIn post for startups', { width: 1920, height: 1080 });
+    expect(liPost?.recommendedSize).toEqual({ width: 1080, height: 1350, aspectLabel: '4:5' });
+
+    const ph = detectFormatMismatch('Create a Product Hunt gallery slide', { width: 1080, height: 1080 });
+    expect(ph?.recommendedSize).toEqual({ width: 1270, height: 760, aspectLabel: '5:3' });
+
+    expect(inferDesignGoal('Join the waitlist for early access').goal).toBe('conversion_promo');
+    expect(inferDesignGoal('Turn this case study into a carousel playbook').goal).toBe('informational');
+
+    const score = scoreBriefCompleteness('Launch campaign for designers and agencies — try free on LinkedIn post');
+    expect(score.axes.audience.present).toBe(true);
+    expect(score.axes.goal_cta.present).toBe(true);
+
+    const constraints = extractNegativeConstraints(
+      "NO PERMISSION REQUIRED. Zero detours. No neon, don't truncate the headline."
+    );
+    expect(constraints).toContain('No neon');
+    expect(constraints).toContain("Don't truncate the headline");
+    expect(constraints.some((c) => /permission|detours/i.test(c))).toBe(false);
   });
 });

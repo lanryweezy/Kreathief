@@ -16,11 +16,9 @@ if (import.meta.env.PROD && import.meta.env.VITE_SENTRY_DSN && typeof window !==
           dsn: import.meta.env.VITE_SENTRY_DSN,
           release: import.meta.env.VITE_SENTRY_RELEASE || 'kreathief@local',
           environment: import.meta.env.MODE,
-          integrations: [Sentry.browserTracingIntegration(), Sentry.replayIntegration()],
+          integrations: [Sentry.browserTracingIntegration()],
           tracesSampleRate: 0.1,
           tracePropagationTargets: [/^https:\/\/kreathief\.vercel\.app\/api/, /^https:\/\/.*\.vercel\.app\/api/],
-          replaysSessionSampleRate: 0.1,
-          replaysOnErrorSampleRate: 1.0,
         });
       })
       .catch(() => {

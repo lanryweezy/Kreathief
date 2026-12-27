@@ -252,10 +252,13 @@ describe('Improvement #6: Brush/Draw Coordinate Alignment, Live Brush Fidelity, 
       const addedLayers = useStore.getState().artboards[0].layers;
       expect(addedLayers).toHaveLength(1);
       const stroke = addedLayers[0];
-      expect(stroke.x).toBeCloseTo(200, 1);
-      expect(stroke.y).toBeCloseTo(200, 1);
-      expect(stroke.width).toBeCloseTo(200, 1);
-      expect(stroke.height).toBeCloseTo(100, 1);
+      // Bounds include intentional brushWidthPad = Math.max(8, Math.ceil(brushSize * 0.9)) = 11px for brushSize=12
+      // so horizontal/vertical strokes never collapse to 0px and clip SVG objectBoundingBox filters.
+      const expectedPad = Math.max(8, Math.ceil(12 * 0.9));
+      expect(stroke.x).toBeCloseTo(200 - expectedPad, 1);
+      expect(stroke.y).toBeCloseTo(200 - expectedPad, 1);
+      expect(stroke.width).toBeCloseTo(200 + expectedPad * 2, 1);
+      expect(stroke.height).toBeCloseTo(100 + expectedPad * 2, 1);
     });
 
     it('mirrors horizontal symmetry around artboard-local width/2 (not artboard.x + width/2) and supports cancelDrawing', () => {
@@ -289,8 +292,9 @@ describe('Improvement #6: Brush/Draw Coordinate Alignment, Live Brush Fidelity, 
       });
 
       const stroke = useStore.getState().artboards[0].layers[0];
-      expect(stroke.x).toBeCloseTo(100, 1);
-      expect(stroke.width).toBeCloseTo(600, 1);
+      const expectedPad = Math.max(8, Math.ceil(12 * 0.9));
+      expect(stroke.x).toBeCloseTo(100 - expectedPad, 1);
+      expect(stroke.width).toBeCloseTo(600 + expectedPad * 2, 1);
 
       // Test cancelDrawing aborts cleanly with zero added layers
       act(() => {

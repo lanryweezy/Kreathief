@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
+import * as fs from 'fs';
 import * as path from 'path';
 
-const SCREENSHOT_DIR = 'C:/Users/USER/.gemini/antigravity/brain/0d435f57-6a76-4232-a7a3-b3635d61c2c6';
+const SCREENSHOT_DIR = path.resolve(process.cwd(), 'test-results', 'text-effects-presets');
+fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 test.describe('Editor Text Effects Presets Engine E2E Visual Verification', () => {
   test('Browse and Apply Text Effect Presets from Sidebar & Top Toolbar', async ({ page }) => {
@@ -68,7 +70,7 @@ test.describe('Editor Text Effects Presets Engine E2E Visual Verification', () =
     await page.waitForTimeout(500);
 
     // If effects panel not open, click the Effects button in the toolbar
-    const quickEffectsBtn = page.locator('button[title="Text Effects"]').first();
+    const quickEffectsBtn = page.locator('button[title^="Text Effects"]').first();
     await expect(quickEffectsBtn).toBeVisible({ timeout: 10000 });
     await quickEffectsBtn.click();
     await page.waitForTimeout(500);

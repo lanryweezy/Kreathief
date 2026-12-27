@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { Layer } from '../types';
 import { ASTNode, SemanticDesignBlueprint, ContainerNode } from '../types/designAST';
 
@@ -102,7 +102,9 @@ export class LayoutSolver {
       } as any);
     }
 
-    if (node.children.length === 0) return;
+    if (node.children.length === 0) {
+      return;
+    }
 
     // Calculate flex distribution
     const totalFlex = node.children.reduce((sum, child) => sum + (child.flex || 1), 0);

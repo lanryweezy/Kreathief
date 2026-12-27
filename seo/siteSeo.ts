@@ -90,6 +90,36 @@ export const STATIC_PAGE_SEO: StaticPageSeo[] = [
     ],
   },
   {
+    path: '/showcase',
+    title: 'Product Showcase & Five-Chapter Film Demo | Kreathief',
+    description:
+      'Watch Kreathief build real campaigns live across 5 chapter films, an uninterrupted single-take demo, and downloadable MP4, PNG, and Lottie JSON exports.',
+    h1: 'Watch Kreathief Build The Proof',
+    intro: [
+      'Real interface recordings, a single uninterrupted editing demo, and downloadable MP4, Storyboard PNG, and Lottie JSON files exported directly from Kreathief.',
+    ],
+  },
+  {
+    path: '/pricing',
+    title: 'Pricing — Free Starter, Studio Pro & Team Plans | Kreathief',
+    description:
+      'Every core design and export tool free forever with 50 AI credits/mo, zero watermarks, transparent PNG, SVG, PSD, and 300 DPI CMYK PDF exports.',
+    h1: 'Simple, Transparent Pricing',
+    intro: [
+      'Unlimited canvas projects and zero-watermark exports on Starter forever. Upgrade to Studio Pro only when you want more monthly AI credits.',
+    ],
+  },
+  {
+    path: '/templates',
+    title: 'Design Styles & Editable Templates | Kreathief',
+    description:
+      'Browse curated design styles, palettes, font pairings, and editable layered templates ready to open inside Kreathief Studio.',
+    h1: 'Design Styles and Editable Templates',
+    intro: [
+      'Explore editable layouts across editorial, streetwear, fintech, church, nightlife, and print production formats.',
+    ],
+  },
+  {
     path: '/about',
     title: 'About Kreathief | The Team Behind the AI Design Studio',
     description:

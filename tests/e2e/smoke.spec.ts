@@ -64,4 +64,38 @@ test.describe('Kreathief Smoke Test', () => {
     await expect(mediaBtn).toBeVisible();
     await mediaBtn.click();
   });
+
+  test('should reveal Sidebar More menu and launch Brand Preflight A2UI Surface', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.goto('/editor');
+    await page.waitForURL(/.*editor/);
+
+    const moreBtn = page.getByRole('button', { name: 'More tools' });
+    await expect(moreBtn).toBeVisible({ timeout: 15000 });
+    await moreBtn.click();
+
+    await expect(page.getByRole('menuitem', { name: 'Draw' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Textures' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Saved Assets' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    const agentBtn = page.getByRole('button', { name: 'Open AI tools' });
+    await expect(agentBtn).toBeVisible({ timeout: 15000 });
+
+    const studioToolsBtn = page.getByRole('button', { name: /^(Studio )?Tools$/i }).first();
+    if (!(await studioToolsBtn.isVisible().catch(() => false))) {
+      await agentBtn.click();
+    }
+    await expect(studioToolsBtn).toBeVisible({ timeout: 10000 });
+    await studioToolsBtn.click();
+
+    const preflightBtn = page.getByRole('button', { name: 'Brand Preflight' });
+    await expect(preflightBtn).toBeVisible();
+    await preflightBtn.click();
+
+    await expect(page.getByTestId('a2ui-surface-brand_guardrail')).toBeVisible({ timeout: 10000 });
+    expect(pageErrors).toEqual([]);
+  });
 });
