@@ -433,6 +433,25 @@ export const APIPage = () => (
     subtitle="Programmatic, headless control over vector generation, brand-conditioned poster layouts, and mockup rendering."
     heroBackdrop="/images/hero_ai_cinematic.webp"
   >
+    <div className="p-5 rounded-2xl bg-white/[0.04] border border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="space-y-1">
+        <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-300">
+          Live Now · MCP 2025-03-26
+        </span>
+        <h2 className="text-base font-bold text-white">Connect Claude, ChatGPT &amp; AI Agents via Kreathief MCP</h2>
+        <p className="text-xs text-zinc-400">
+          26 remote Streamable HTTP tools ready today at <code className="text-zinc-200">/api/mcp</code> with zero
+          waitlist.
+        </p>
+      </div>
+      <a
+        href="/mcp"
+        className="px-4 py-2 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold transition-colors shrink-0 text-center"
+      >
+        Open MCP Setup
+      </a>
+    </div>
+
     <p className="text-sm sm:text-base text-zinc-300">
       The Kreathief REST API is currently in <strong className="text-white">Private Developer Preview</strong> for
       enterprise partners building automated campaign, brand-token, and SVG pipelines. Request early access via{' '}

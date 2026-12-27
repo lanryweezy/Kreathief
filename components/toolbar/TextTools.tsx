@@ -10,6 +10,7 @@ import { QuickTextEffects } from './QuickTextEffects';
 import { loadFont } from '../../services/FontLoader';
 import { TextLayer } from '../../types';
 import { computeAutoFitFontSize } from '../../utils/dynamicTextFit';
+import { convertTextLayerToVectorPath } from '../../utils/textToVectorPath';
 
 interface TextToolsProps {
   layer: TextLayer;
@@ -50,6 +51,7 @@ export const TextTools = React.memo(
   }: Omit<TextToolsProps, 'fontPickerRef' | 'textEffectsRef' | 'showTextEffects' | 'setShowTextEffects'>) => {
     const fontButtonRef = useRef<HTMLButtonElement>(null);
     const spacingButtonRef = useRef<HTMLButtonElement>(null);
+    const textPhotoMaskInputRef = useRef<HTMLInputElement>(null);
     const originalFontRef = React.useRef<string | null>(null);
     const [showSpacingMenu, setShowSpacingMenu] = useState(false);
 
@@ -369,6 +371,108 @@ export const TextTools = React.memo(
                   }`}
                 >
                   {layer.writingMode === 'vertical-rl' ? 'Vertical' : 'Horizontal'}
+                </button>
+              </div>
+
+              {/* Item 40: Variable Font Weight Slider (100 - 900) */}
+              <div className="pt-2 border-t border-white/10 space-y-1">
+                <div className="flex items-center justify-between text-[9.5px]">
+                  <span className="font-bold uppercase tracking-wider text-zinc-400">Variable Weight</span>
+                  <span className="font-mono text-zinc-200">
+                    {layer.variableAxes?.wght || Number(layer.fontWeight) || 400}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  data-testid="text-variable-weight-slider"
+                  aria-label="Variable font weight"
+                  min={100}
+                  max={900}
+                  step={50}
+                  value={layer.variableAxes?.wght || Number(layer.fontWeight) || 400}
+                  onChange={(e) => {
+                    const wght = parseInt(e.target.value, 10);
+                    onUpdateTextLayer(layer.id, {
+                      fontWeight: String(wght),
+                      variableAxes: { ...(layer.variableAxes || {}), wght },
+                    });
+                  }}
+                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                />
+              </div>
+
+              {/* Items 36 & 39: Non-Destructive Photo Text Mask + Convert Text to Vector Path */}
+              <div className="pt-2 border-t border-white/10 space-y-1.5">
+                <input
+                  ref={textPhotoMaskInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) {
+                      return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      const src = String(reader.result || '');
+                      if (!src) {
+                        return;
+                      }
+                      const st = useStore.getState();
+                      st.saveToHistory?.();
+                      onUpdateTextLayer(layer.id, {
+                        imageFill: { src, fit: 'cover', offsetX: 0, offsetY: 0, scale: 1, opacity: 1 },
+                      });
+                      st.setMaskCropLayerId?.(layer.id);
+                      setShowSpacingMenu(false);
+                      st.addToast?.('Clipped photo inside text — drag to pan & scroll to zoom.', 'success');
+                    };
+                    reader.readAsDataURL(f);
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  data-testid="text-photo-mask-btn"
+                  onClick={() => textPhotoMaskInputRef.current?.click()}
+                  className="w-full py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-semibold text-zinc-200 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Icons.Image className="w-3 h-3" />
+                  <span>{layer.imageFill?.src ? 'Swap Photo Inside Text' : 'Clip Photo Inside Text'}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="text-to-vector-path-btn"
+                  onClick={() => {
+                    const st = useStore.getState();
+                    const activeBoard = st.artboards.find((a) => a.id === st.activeArtboardId) || st.artboards[0];
+                    if (!activeBoard) {
+                      return;
+                    }
+                    const vectorLayer = convertTextLayerToVectorPath(layer);
+                    st.saveToHistory?.();
+                    st.setArtboards(
+                      st.artboards.map((board) =>
+                        board.id === activeBoard.id
+                          ? {
+                              ...board,
+                              layers: board.layers.map((l) => (l.id === layer.id ? vectorLayer : l)),
+                            }
+                          : board
+                      )
+                    );
+                    st.selectLayer?.(vectorLayer.id);
+                    setShowSpacingMenu(false);
+                    st.addToast?.(
+                      'Converted text to editable vector path (ready for Boolean Shape Builder).',
+                      'success'
+                    );
+                  }}
+                  className="w-full py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-semibold text-zinc-200 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Icons.PenTool className="w-3 h-3" />
+                  <span>Convert to Vector Path</span>
                 </button>
               </div>
             </div>

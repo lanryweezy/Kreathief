@@ -2,11 +2,9 @@ import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { Project, AppMode, ShapeLayer, TextLayer, VectorPath, CanvasFilters } from '../types';
-import * as geminiService from '../services/geminiService';
 import { storageService } from '../services/storageService';
 import { getAIErrorMessage } from '../utils/errorMessages';
 import { VectorUtils } from '../utils/vectorUtils';
-import { performBooleanOnLayers, BooleanOperations, getBooleanOperation } from '../utils/booleanOperations';
 import { log } from '../utils/log';
 import { debounce } from '../utils/debounce';
 import { generateLayerId } from '../utils/layers/layerUtils';
@@ -303,6 +301,7 @@ export const useEditorLogic = (initialProject?: Project) => {
     setIsProcessing(true);
     const tempId = generateLayerId('temp');
     try {
+      const geminiService = await import('../services/geminiService');
       if (mode === AppMode.THEME) {
         const theme = await geminiService.generateDesignTheme(prompt);
         applyBrandColors([theme.primaryColor, theme.secondaryColor, theme.accentColor]);
@@ -357,13 +356,14 @@ export const useEditorLogic = (initialProject?: Project) => {
     [editingPathId, saveToHistory, onUpdatePath]
   );
 
-  const handleBooleanOperation = (operation: 'union' | 'subtract' | 'intersect' | 'exclude') => {
+  const handleBooleanOperation = async (operation: 'union' | 'subtract' | 'intersect' | 'exclude') => {
     const selectedIdsSet = new Set(selectedLayerIds);
     const selectedPaths = layers.filter((l: any) => selectedIdsSet.has(l.id) && l.type === 'path') as ShapeLayer[];
     if (selectedPaths.length < 2) {
       addToast('Select at least two path layers.', 'warning');
       return;
     }
+    const { performBooleanOnLayers } = await import('../utils/booleanOperations');
     const result = performBooleanOnLayers(selectedPaths, operation);
     if (!result) {
       addToast('Boolean operation failed — selected layers have no valid paths.', 'error');
@@ -397,7 +397,7 @@ export const useEditorLogic = (initialProject?: Project) => {
     setSelectedLayerIds([newLayer.id]);
   };
 
-  const handleBooleanHover = (operation: string | null) => {
+  const handleBooleanHover = async (operation: string | null) => {
     if (!operation) {
       setBooleanPreview(null);
       return;
@@ -407,6 +407,7 @@ export const useEditorLogic = (initialProject?: Project) => {
     if (selectedPaths.length < 2) {
       return;
     }
+    const { getBooleanOperation } = await import('../utils/booleanOperations');
     const globalPaths = selectedPaths.map((layer) => {
       const path = VectorUtils.parsePath(layer.pathData || '');
       return { ...path, points: path.points.map((p) => ({ ...p, x: p.x + layer.x, y: p.y + layer.y })) };

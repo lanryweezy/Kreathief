@@ -19,7 +19,9 @@ import {
   type Mesh3dModelId,
   type TrellisTextureSize,
 } from '../../../services/fal3dMeshService';
-import { GlbMeshViewer } from '../../mockup/GlbMeshViewer';
+const GlbMeshViewer = React.lazy(() =>
+  import('../../mockup/GlbMeshViewer').then((m) => ({ default: m.GlbMeshViewer }))
+);
 
 interface ImageTo3dMeshSectionProps {
   currentMockupPreview?: string | null;
@@ -625,15 +627,23 @@ export const ImageTo3dMeshSection: React.FC<ImageTo3dMeshSectionProps> = ({
 
             {/* Interactive Rotatable .GLB Viewer */}
             {result?.glbUrl && (
-              <GlbMeshViewer
-                glbUrl={result.glbUrl}
-                posterUrl={result.sourceImageUrl}
-                productName={sourceLabel || 'kreathief-product-3d'}
-                onCaptureToCanvas={(pngDataUrl) => {
-                  onAdd3dSnapshotToCanvas(pngDataUrl, `${sourceLabel || 'Product'} (3D Angle)`);
-                  addToast?.('Captured rotatable 3D mesh angle onto canvas.', 'success');
-                }}
-              />
+              <React.Suspense
+                fallback={
+                  <div className="h-44 rounded-lg bg-black/40 border border-white/10 flex items-center justify-center text-[11px] text-zinc-400">
+                    Loading 3D mesh viewer...
+                  </div>
+                }
+              >
+                <GlbMeshViewer
+                  glbUrl={result.glbUrl}
+                  posterUrl={result.sourceImageUrl}
+                  productName={sourceLabel || 'kreathief-product-3d'}
+                  onCaptureToCanvas={(pngDataUrl) => {
+                    onAdd3dSnapshotToCanvas(pngDataUrl, `${sourceLabel || 'Product'} (3D Angle)`);
+                    addToast?.('Captured rotatable 3D mesh angle onto canvas.', 'success');
+                  }}
+                />
+              </React.Suspense>
             )}
           </div>
         )}

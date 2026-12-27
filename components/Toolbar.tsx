@@ -3,7 +3,6 @@ import { useStore } from '../store/useStore';
 import { selectedLayerSelector } from '../store/selectors';
 import { NavTab, TextLayer } from '../types';
 import { Icons } from '../constants';
-import * as geminiService from '../services/geminiService';
 import { log } from '../utils/log';
 import { computeTidyUpPositions } from '../utils/tidyUpLayout';
 
@@ -127,6 +126,7 @@ export const Toolbar = React.memo(
       setShowRewriteTones(false);
       setIsProcessing(true);
       try {
+        const geminiService = await import('../services/geminiService');
         const newText = await geminiService.generateText((selectedLayer as TextLayer).text, instruction);
         updateLayer(id, { text: newText });
       } catch (error) {

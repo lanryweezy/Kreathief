@@ -72,6 +72,31 @@ if (existsSync(indexHtmlPath)) {
   }
 }
 
+// 4G Fast-Load Diet Gate: Heavy PDF, CMYK, Sentry, and 3D WebGL chunks must NEVER be statically
+// imported on initial startup or initial Editor open.
+const FORBIDDEN_EAGER_PATTERNS = [
+  { label: 'Sentry SDK', pattern: /vendor-sentry-[A-Za-z0-9_-]+\.js/ },
+  { label: 'pdf-lib', pattern: /vendor-pdf-lib-[A-Za-z0-9_-]+\.js/ },
+  { label: 'pdfjs-dist', pattern: /vendor-pdfjs-[A-Za-z0-9_-]+\.js/ },
+  { label: 'lcms CMYK WASM', pattern: /lcms-[A-Za-z0-9_-]+\.js/ },
+  { label: 'GlbMeshViewer 3D', pattern: /GlbMeshViewer-[A-Za-z0-9_-]+\.js/ },
+];
+
+for (const entryPrefix of ['index-', 'StudioShell-', 'Editor-']) {
+  const entryFile = files.find((f) => f.startsWith(entryPrefix) && f.endsWith('.js'));
+  if (!entryFile) {
+    continue;
+  }
+  const source = readFileSync(resolve(assetsDir, entryFile), 'utf8');
+  const staticImports = [...source.matchAll(/(?:from|import)\s*["'](\.\/[^"']+\.js)["']/g)].map((m) => m[1]);
+  for (const { label, pattern } of FORBIDDEN_EAGER_PATTERNS) {
+    const leaked = staticImports.find((dep) => pattern.test(dep));
+    if (leaked) {
+      failures.push(`Fast-Load Diet Violation: ${entryFile} statically imports ${label} (${leaked})`);
+    }
+  }
+}
+
 if (failures.length > 0) {
   console.error('Bundle size budget check failed:');
   for (const msg of failures) {

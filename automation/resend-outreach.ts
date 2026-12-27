@@ -13,7 +13,7 @@
  *   - Sends one recipient per request (never mass BCC) with configurable delay
  */
 
-export type OutreachSegment = 'print_shops' | 'graphic_designers' | 'marketing_agencies';
+export type OutreachSegment = 'print_shops' | 'graphic_designers' | 'marketing_agencies' | 'streetwear_brands';
 
 export interface OutreachRecipient {
   email: string;
@@ -21,6 +21,8 @@ export interface OutreachRecipient {
   firstName?: string;
   city?: string;
   segment: OutreachSegment;
+  storeDomain?: string;
+  mockupPreviewUrl?: string;
 }
 
 interface SegmentCopy {
@@ -91,6 +93,25 @@ const SEGMENT_COPY: Record<OutreachSegment, SegmentCopy> = {
     closing:
       'Happy to record a 90-second walkthrough tailored to one of your active client formats — just reply "DEMO".',
   },
+  streetwear_brands: {
+    subject: (r) => `Rendered a 450GSM hoodie mockup for ${r.company} (takes 8 seconds)`,
+    preheader: 'Custom 450GSM boxy hoodie mockup with your brand mark — zero Photoshop or sample shoot.',
+    eyebrow: 'FOR INDIE STREETWEAR  /  KREATHIEF MOCKUP STUDIO',
+    headline: 'Preview your next 450GSM heavyweight drop before paying for samples.',
+    intro: (r) =>
+      `Hi${r.firstName ? ` ${r.firstName}` : ''}, I was checking out ${r.company}${r.city ? ` out of ${r.city}` : ''} and dropped your mark onto a 450GSM heavyweight hoodie blank in Kreathief so you can see how fast pre-order mockups can look without Photoshop PSDs.`,
+    bullets: [
+      'True 450GSM heavyweight cotton grain, acid wash, and raised 3D puff-ink / embroidery finishes',
+      'Multi-zone chest + sleeve + neck-tag printing simultaneously on the same garment',
+      '1-Click Shopify ZIP Pack: 1:1 Main, 4:5 IG Feed, 9:16 Story, transparent PNG, and 4 colorways',
+      'Free to start — zero watermarks, 300 DPI print preflight, and full commercial rights',
+    ],
+    ctaLabel: 'Open 450GSM Hoodie Studio Free',
+    ctaUrl:
+      'https://www.kreathief.com/tools/450gsm-hoodie-mockup?utm_source=resend&utm_medium=email&utm_campaign=streetwear_visual_hook',
+    closing:
+      'Want me to send over the editable 4-colorway Shopify ZIP pack for this blank? Just reply "ZIP" and I will share the 1-click Remix link.',
+  },
 };
 
 function escapeHtml(input: string): string {
@@ -160,6 +181,16 @@ export function buildKreathiefEmail(recipient: OutreachRecipient): {
               <p style="margin:0 0 22px 0;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:15px;line-height:1.6;color:#C4C4CC;">
                 ${escapeHtml(intro)}
               </p>
+              ${
+                recipient.mockupPreviewUrl
+                  ? `<div style="margin:0 0 22px 0;border:1px solid #2A2A32;border-radius:14px;overflow:hidden;background:#111116;">
+                <img src="${escapeHtml(recipient.mockupPreviewUrl)}" alt="${escapeHtml(recipient.company)} 450GSM Hoodie Mockup" style="display:block;width:100%;height:auto;border:0;" />
+                <div style="padding:10px 14px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:#A1A1AA;border-top:1px solid #22222A;">
+                  Custom 450GSM Heavyweight Mockup rendered for ${escapeHtml(recipient.company)} in Kreathief
+                </div>
+              </div>`
+                  : ''
+              }
             </td>
           </tr>
           <!-- Value Stack -->
@@ -230,23 +261,34 @@ export async function sendBatchViaResend(
     replyTo?: string;
     dryRun?: boolean;
     delayMs?: number;
+    maxPerDay?: number;
+    enforceSecondaryDomain?: boolean;
   } = {}
 ): Promise<{ sent: number; skipped: number; failed: Array<{ email: string; error: string }> }> {
   const from = options.from || 'Sulaiman from Kreathief <sulaiman@mail.kreathief.com>';
   const replyTo = options.replyTo || 'sulaiman@kreathief.com';
   const dryRun = options.dryRun !== false;
   const delayMs = options.delayMs ?? 1200;
+  const maxPerDay = Math.max(1, Math.min(25, options.maxPerDay ?? 25));
+  const enforceSecondaryDomain = options.enforceSecondaryDomain !== false;
   const apiKey = process.env.RESEND_API_KEY;
+
+  if (!dryRun && enforceSecondaryDomain && /@kreathief\.com\b/i.test(from)) {
+    throw new Error(
+      'Primary domain @kreathief.com is blocked for cold outreach. Use a dedicated secondary domain (e.g. sulaiman@trykreathief.com).'
+    );
+  }
 
   if (!dryRun && !apiKey) {
     throw new Error('Missing RESEND_API_KEY environment variable.');
   }
 
+  const cappedRecipients = recipients.slice(0, maxPerDay);
   let sent = 0;
-  let skipped = 0;
+  let skipped = Math.max(0, recipients.length - cappedRecipients.length);
   const failed: Array<{ email: string; error: string }> = [];
 
-  for (const r of recipients) {
+  for (const r of cappedRecipients) {
     if (!r.email || !r.email.includes('@')) {
       skipped++;
       continue;

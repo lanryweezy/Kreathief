@@ -33,6 +33,7 @@ import { AgentChangeSetCard, AgentPlanCard } from './assistant/AgentPlanAndChang
 import { BestOfNCandidateStrip, StudioRulesModal } from './assistant/Phase2AgentWidgets';
 import { OnlineEvalsModal } from '../modals/OnlineEvalsModal';
 import { McpConnectModal } from './assistant/McpConnectModal';
+import { CreativeDirectionsStudioCard } from './assistant/CreativeDirectionsStudioCard';
 import {
   DEFAULT_STUDIO_RULES,
   hasActiveStudioRules,
@@ -195,6 +196,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
 
   const [input, setInput] = useState(agentIntent || '');
   const [showStudioTools, setShowStudioTools] = useState(false);
+  const [directionsTriggerToken, setDirectionsTriggerToken] = useState(0);
   const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null);
   const [showStylePicker, setShowStylePicker] = useState(false);
   const [showModelPicker, setShowModelPicker] = useState(false);
@@ -1747,6 +1749,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
 
           {showStudioTools && (
             <div className="px-2.5 pt-2 pb-1.5 border-t border-white/5 space-y-2">
+              <CreativeDirectionsStudioCard promptText={input} autoTriggerToken={directionsTriggerToken} />
               <div className="flex items-center justify-between gap-2 text-micro text-zinc-400">
                 <span className="font-semibold uppercase tracking-wider text-zinc-300">Remix Controls</span>
                 <div className="flex items-center gap-1.5 flex-wrap justify-end">
@@ -1902,6 +1905,21 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               >
                 <AgentIcons.Sliders className="w-3 h-3" />
                 <span>Tools</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="agent-quick-directions-pill"
+                onClick={() => {
+                  setShowStudioTools(true);
+                  setShowStylePicker(false);
+                  setDirectionsTriggerToken((n) => n + 1);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/14 text-micro font-semibold text-zinc-200 hover:text-white transition-colors whitespace-nowrap"
+                title="Generate 3 distinct layout thumbnails (Swiss Editorial, Bold Streetwear, Luxury Minimal) in 1 click"
+              >
+                <AgentIcons.Sparkles className="w-3 h-3" />
+                <span>3 Directions</span>
               </button>
 
               <button

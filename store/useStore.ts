@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { registerSelectedAiModelGetter } from '../services/aiModelRegistry';
+import { registerSelectedAiModelGetter, registerUserPlanGetter } from '../services/aiModelRegistry';
 import { createUISlice, UISlice } from './slices/uiSlice';
 import { createCanvasSlice, CanvasSlice } from './slices/canvasSlice';
 import { createDrawingSlice, DrawingSlice } from './slices/drawingSlice';
@@ -177,6 +177,7 @@ export const useStore = create<StoreState>()((set, get, store) => ({
 export const useKreathiefStore = useStore;
 
 registerSelectedAiModelGetter(() => useStore.getState().selectedAiModel);
+registerUserPlanGetter(() => useStore.getState().user?.plan);
 
 // ---------------------------------------------------------------------------
 // Collaboration sync middleware (Stage 1 integrity bridge)

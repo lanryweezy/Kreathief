@@ -76,6 +76,10 @@ jobs:
         run: pnpm exec vitest run tests/unit/aiDirector/agentEvalsEnterprise.test.ts tests/unit/aiDirector/agenticPhase2And3Evals.test.ts tests/unit/aiDirector/agenticPhase1.test.ts tests/unit/mcp/kreathiefMcpServer.test.ts
         continue-on-error: false
 
+      - name: Run Automated AI Design Regression Harness (NVIDIA AutoFA 20-Brief Pattern)
+        run: pnpm run qa:ai-regression
+        continue-on-error: false
+
   e2e:
     name: E2E Tests
     runs-on: ubuntu-latest
@@ -102,6 +106,11 @@ jobs:
 
       - name: Run E2E smoke tests
         run: pnpm run test:e2e:smoke -- --project=chromium
+
+      - name: Run Pillar 7 Visual & Behavioral Regression Gate (0px Toolbar Overflow, 60fps Drag, Mobile Touch, Zero Errors)
+        env:
+          VITE_QA_BYPASS: 'true'
+        run: pnpm exec playwright test tests/e2e/pillar7-regression-gate.spec.ts --project=chromium --reporter=line
 
       - name: Run Playwright WYSIWYG export pixel-parity gate
         run: pnpm exec playwright test tests/e2e/wysiwyg-export-parity.spec.ts --project=chromium

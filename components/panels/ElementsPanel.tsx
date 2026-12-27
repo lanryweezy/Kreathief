@@ -61,6 +61,9 @@ import {
 import { IconifyPackCard } from './elements/IconifyPackCard';
 import { PromoBadgeStudioView, QrCodeStudioView, VectorChartStudioView } from './elements/VectorStudiosPanel';
 import { AtmosphereFxView } from './elements/AtmosphereFxView';
+import { Interactive3DPropsSection } from './elements/Interactive3DPropsSection';
+import { AssetLicenseDrawer } from '../modals/AssetLicenseDrawer';
+import { applyContactShadowToLayers } from '../../utils/cutoutGroundingEngine';
 import { ElementSkeleton } from '../Skeleton';
 import { PanelHeader } from './PanelHeader';
 import { SearchInput } from '../SearchInput';
@@ -85,6 +88,7 @@ type ShapeCategory =
   | 'stars';
 type FilterCategory =
   | 'all'
+  | '3d-props'
   | 'atmosphere-fx'
   | 'christmas'
   | 'danfo'
@@ -151,6 +155,7 @@ export const ElementsPanel = () => {
   const [discoveryFilter, setDiscoveryFilter] = useState<AssetDiscoveryFilter>('all');
   const [showStarredOnly, setShowStarredOnly] = useState(false);
   const [hoveredAsset, setHoveredAsset] = useState<DiscoverableAsset | null>(null);
+  const [showLicenseDrawer, setShowLicenseDrawer] = useState(false);
 
   // 3D Typography customizer state
   const [custom3DChar, setCustom3DChar] = useState('2027');
@@ -347,7 +352,7 @@ export const ElementsPanel = () => {
     }
   };
 
-  const internalAddImageLayer = (src: string, name = 'Graphic Asset', w = 300, h = 300) => {
+  const internalAddImageLayer = (src: string, name = 'Graphic Asset', w = 300, h = 300, altText?: string) => {
     let finalW = w;
     let finalH = h;
     if (w && h && w !== h) {
@@ -361,11 +366,13 @@ export const ElementsPanel = () => {
         finalW = Math.round(maxDim * ratio);
       }
     }
+    const newLayerId = generateLayerId('image');
     const newLayer: ImageLayer = {
-      id: generateLayerId('image'),
+      id: newLayerId,
       type: 'image',
       name,
       src,
+      ...(altText ? { altText } : {}),
       x: canvasSize.width / 2 - finalW / 2,
       y: canvasSize.height / 2 - finalH / 2,
       width: finalW,
@@ -408,7 +415,44 @@ export const ElementsPanel = () => {
         prev
       )
     );
+    return newLayerId;
   };
+
+  const handleStampSimReadyProp = useCallback(
+    (payload: {
+      src: string;
+      name: string;
+      altText: string;
+      withContactShadow: boolean;
+      width?: number;
+      height?: number;
+    }) => {
+      const layerId = internalAddImageLayer(
+        payload.src,
+        payload.name,
+        payload.width || 340,
+        payload.height || 340,
+        payload.altText
+      );
+      if (payload.withContactShadow) {
+        const state = useStore.getState();
+        const activeBoard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+        if (activeBoard) {
+          const result = applyContactShadowToLayers(activeBoard.layers, layerId, 'studio-overhead');
+          if (result) {
+            state.setArtboards(
+              state.artboards.map((board) =>
+                board.id === activeBoard.id ? { ...board, layers: result.layers } : board
+              )
+            );
+          }
+        }
+      }
+      useStore.getState().addToast?.(`Stamped ${payload.name} to canvas (CC-BY-4.0).`, 'success');
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [canvasSize.width, canvasSize.height]
+  );
 
   const executeSearch = useCallback(async (query: string, filterCategory: FilterCategory) => {
     const requestId = ++searchRequestIdRef.current;
@@ -842,6 +886,7 @@ export const ElementsPanel = () => {
       setActivePackId(null);
     }
     if (
+      filter === '3d-props' ||
       filter === 'atmosphere-fx' ||
       filter === 'christmas' ||
       filter === 'danfo' ||
@@ -853,7 +898,8 @@ export const ElementsPanel = () => {
       filter === 'frames' ||
       filter === '3d-type' ||
       filter === 'gradients' ||
-      filter === 'ai-generate'
+      filter === 'ai-generate' ||
+      (filter === 'icons' && !searchQuery.trim())
     ) {
       setHasSearched(false);
       setIsSearching(false);
@@ -996,6 +1042,7 @@ export const ElementsPanel = () => {
 
   const filterPills: { id: FilterCategory; label: string; icon: any }[] = [
     { id: 'all', label: 'All', icon: Icons.Grid },
+    { id: '3d-props', label: '360° 3D Props', icon: Icons.Box },
     { id: 'shapes', label: 'Shapes', icon: Icons.Shapes },
     { id: 'frames', label: 'Frames', icon: Icons.Image },
     { id: 'packs', label: 'Studio Packs', icon: Icons.Layers },
@@ -1163,7 +1210,9 @@ export const ElementsPanel = () => {
                   ? 'Searching...'
                   : activeFilter === 'shapes'
                     ? `All Shapes & Frames (${filteredShapePresets.length})`
-                    : `Results for "${searchQuery || expandedCategory}"`}
+                    : activeFilter === 'icons' && !searchQuery.trim()
+                      ? 'Iconify'
+                      : `Results for "${searchQuery || expandedCategory}"`}
               </span>
               {expandedCategory && (
                 <button
@@ -1212,7 +1261,14 @@ export const ElementsPanel = () => {
               </div>
             )}
 
-            {activeFilter === 'atmosphere-fx' ? (
+            {activeFilter === '3d-props' ? (
+              <Interactive3DPropsSection
+                searchQuery={searchQuery}
+                cloudPacks={cloudPacks}
+                onStampPropToCanvas={handleStampSimReadyProp}
+                onOpenLicenseDrawer={() => setShowLicenseDrawer(true)}
+              />
+            ) : activeFilter === 'atmosphere-fx' ? (
               <AtmosphereFxView
                 canvasWidth={canvasSize.width}
                 canvasHeight={canvasSize.height}
@@ -1864,6 +1920,25 @@ export const ElementsPanel = () => {
                   </button>
                 ))}
               </div>
+            ) : activeFilter === 'icons' && !searchQuery.trim() ? (
+              <div className="flex flex-col gap-2" data-testid="elements-iconify-all-packs">
+                {ICONIFY_CURATED_PACKS.map((pack) => (
+                  <IconifyPackCard
+                    key={pack.prefix}
+                    pack={pack}
+                    onSelectIcon={async (inlineDataUrl, iconName) => {
+                      const finalUrl =
+                        inlineDataUrl ||
+                        (await iconifyService.fetchIconifyInlineDataUrl(
+                          pack.prefix,
+                          iconName,
+                          pack.isMultiColor ? undefined : '#ffffff'
+                        ));
+                      internalAddImageLayer(finalUrl, `${pack.name} ${iconName}`, 200, 200);
+                    }}
+                  />
+                ))}
+              </div>
             ) : isSearching && searchResults.length === 0 ? (
               <div className="grid grid-cols-3 gap-2">
                 {Array.from({ length: 9 }).map((_, i) => (
@@ -2032,25 +2107,26 @@ export const ElementsPanel = () => {
               </div>
             </div>
 
-            {/* Lane 4: Iconify Open-Source Vector Packs (300K+ SVGs) */}
-            <div className="flex flex-col gap-2.5">
+            {/* Lane 4: Iconify */}
+            <div className="flex flex-col gap-2.5" data-testid="elements-iconify-lane">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
                   <Icons.Star className="w-3.5 h-3.5 text-emerald-400" />
-                  Iconify Vector Packs (300K+)
+                  Iconify
                 </span>
                 <button
                   onClick={() => handleFilterClick('icons')}
                   className="text-[10px] font-bold text-emerald-400 hover:underline cursor-pointer flex items-center gap-1"
                 >
-                  Search 300K+ <Icons.ChevronRight className="w-3 h-3" />
+                  See all <Icons.ChevronRight className="w-3 h-3" />
                 </button>
               </div>
-              <div className="flex flex-col gap-2">
+              <div className="flex items-stretch gap-2 overflow-x-auto pb-2 custom-scrollbar">
                 {ICONIFY_CURATED_PACKS.map((pack) => (
                   <IconifyPackCard
                     key={pack.prefix}
                     pack={pack}
+                    compact
                     onSelectIcon={async (inlineDataUrl, iconName) => {
                       const finalUrl =
                         inlineDataUrl ||
@@ -2463,7 +2539,20 @@ export const ElementsPanel = () => {
           </div>
         )}
       </div>
+      <div className="px-4 py-2 border-t border-white/10 bg-[#0F0F12] flex items-center justify-between shrink-0">
+        <span className="text-[10px] text-zinc-500">Commercial Rights &amp; Credits</span>
+        <button
+          type="button"
+          data-testid="elements-open-license-drawer-btn"
+          onClick={() => setShowLicenseDrawer(true)}
+          className="flex items-center gap-1 text-[10px] font-bold text-zinc-300 hover:text-white transition-colors cursor-pointer"
+        >
+          <Icons.Shield className="w-3 h-3" />
+          <span>Asset Licenses (CC-BY-4.0)</span>
+        </button>
+      </div>
       <AssetHoverZoomPreview asset={hoveredAsset} />
+      <AssetLicenseDrawer isOpen={showLicenseDrawer} onClose={() => setShowLicenseDrawer(false)} />
     </div>
   );
 };

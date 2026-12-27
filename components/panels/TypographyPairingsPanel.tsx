@@ -104,10 +104,11 @@ export const TypographyPairingsPanel: React.FC = () => {
         </div>
 
         <button
+          type="button"
           onClick={() => harmonizeArtboardTypography()}
-          className="w-full py-2 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white rounded-lg text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-all active:scale-95"
+          className="w-full py-2 bg-zinc-100 hover:bg-white text-zinc-950 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
         >
-          <Icons.Wand className="w-3.5 h-3.5 text-yellow-300" />
+          <Icons.Wand className="w-3.5 h-3.5" />
           Auto-Harmonize All Typography
         </button>
       </div>
@@ -127,10 +128,10 @@ export const TypographyPairingsPanel: React.FC = () => {
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all ${
+              className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer ${
                 selectedCategory === cat
-                  ? 'bg-brand-600 text-white shadow-sm'
-                  : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
+                  ? 'bg-zinc-100 text-zinc-950'
+                  : 'bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10'
               }`}
             >
               {cat}
@@ -147,10 +148,10 @@ export const TypographyPairingsPanel: React.FC = () => {
             className="p-3 bg-surface-dark-3/80 hover:bg-surface-dark-3 border border-white/10 rounded-xl transition-all group"
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-black uppercase tracking-wider text-brand-400">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-200">
                 {style.replace(/_/g, ' ')}
               </span>
-              <span className="text-[9px] text-gray-500 font-medium lowercase">{pairing.mood}</span>
+              <span className="text-[9px] text-zinc-500 font-medium lowercase">{pairing.mood}</span>
             </div>
 
             {/* Typography Preview Sample */}
@@ -180,8 +181,9 @@ export const TypographyPairingsPanel: React.FC = () => {
             {/* Action Buttons */}
             <div className="flex items-center gap-1.5">
               <button
+                type="button"
                 onClick={() => handleHarmonizeCanvas(pairing)}
-                className="flex-1 py-1.5 px-2 bg-brand-600/20 hover:bg-brand-600/40 text-brand-300 hover:text-white border border-brand-500/30 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center gap-1"
+                className="flex-1 py-1.5 px-2 bg-white/[0.08] hover:bg-white/15 text-zinc-100 border border-white/15 rounded-lg text-[10px] font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer"
                 title="Apply this pairing across all text layers on the active artboard"
               >
                 <Icons.Layers className="w-3 h-3" />

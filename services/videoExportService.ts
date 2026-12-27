@@ -1265,6 +1265,7 @@ export async function exportSlideshowToVideo(
 export interface TurntableVideoOptions {
   width?: number;
   height?: number;
+  aspect?: '9:16' | '4:5' | '1:1';
   durationSeconds?: number;
   fps?: number;
   backgroundColor?: string;
@@ -1282,8 +1283,15 @@ export async function export3DMockupTurntableVideo(
   mockupImageSrc: string,
   options: TurntableVideoOptions = {}
 ): Promise<Blob> {
-  const width = options.width || 1080;
-  const height = options.height || 1350;
+  const aspectPreset = options.aspect || '9:16';
+  const defaultDims =
+    aspectPreset === '9:16'
+      ? { w: 1080, h: 1920 }
+      : aspectPreset === '1:1'
+        ? { w: 1080, h: 1080 }
+        : { w: 1080, h: 1350 };
+  const width = options.width || defaultDims.w;
+  const height = options.height || defaultDims.h;
   const durationSeconds = options.durationSeconds || 5;
   const fps = options.fps || 30;
   const bg = options.backgroundColor || '#09090B';
@@ -1435,6 +1443,15 @@ export async function export3DMockupTurntableVideo(
         ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
       }
       ctx.restore();
+
+      if (options.productLabel) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.font = '700 22px Inter, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(options.productLabel.toUpperCase(), width * 0.5, height * 0.92);
+        ctx.restore();
+      }
 
       options.onProgress?.(frame / totalFrames, `Rendering 3D Turntable (${Math.round((frame / totalFrames) * 100)}%)`);
       frame++;

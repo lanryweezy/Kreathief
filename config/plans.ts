@@ -1,3 +1,67 @@
+export type BillingCurrency = 'USD' | 'EUR' | 'NGN';
+
+export interface CreditPackConfig {
+  id: 'credit_topup_mini' | 'credit_pack' | 'credit_topup_bulk';
+  name: string;
+  badge?: string;
+  credits: number;
+  priceUsd: number;
+  priceEur: number;
+  priceNgn: number;
+  stripePriceKey: 'price_credit_topup_mini' | 'price_credit_pack' | 'price_credit_topup_bulk';
+  paystackTier: 'credit_topup_mini' | 'credit_pack' | 'credit_topup_bulk';
+  description: string;
+}
+
+export const CREDIT_PACKS: CreditPackConfig[] = [
+  {
+    id: 'credit_topup_mini',
+    name: 'Starter Top-Up',
+    credits: 200,
+    priceUsd: 5,
+    priceEur: 5,
+    priceNgn: 3500,
+    stripePriceKey: 'price_credit_topup_mini',
+    paystackTier: 'credit_topup_mini',
+    description: 'Low-friction pay-as-you-go boost for weekend drops, flyers, and quick cutouts. Credits never expire.',
+  },
+  {
+    id: 'credit_pack',
+    name: 'Creator Credit Pack',
+    badge: 'Best Value',
+    credits: 1000,
+    priceUsd: 12,
+    priceEur: 11,
+    priceNgn: 15000,
+    stripePriceKey: 'price_credit_pack',
+    paystackTier: 'credit_pack',
+    description:
+      '1,000 rollover AI credits for full client campaigns, AI retouching, and mockup staging. No subscription.',
+  },
+  {
+    id: 'credit_topup_bulk',
+    name: 'Studio Bulk Pack',
+    badge: 'Agency Scale',
+    credits: 2500,
+    priceUsd: 25,
+    priceEur: 23,
+    priceNgn: 25000,
+    stripePriceKey: 'price_credit_topup_bulk',
+    paystackTier: 'credit_topup_bulk',
+    description: 'High-volume credit reserve built for print shops, creative studios, and eCommerce brands.',
+  },
+];
+
+export function formatBillingPrice(amount: number, currency: BillingCurrency): string {
+  if (currency === 'NGN') {
+    return `NGN ${amount.toLocaleString('en-US')}`;
+  }
+  if (currency === 'EUR') {
+    return `EUR ${amount.toLocaleString('en-US')}`;
+  }
+  return `$${amount.toLocaleString('en-US')}`;
+}
+
 export interface PlanConfig {
   id: 'free' | 'pro' | 'team';
   name: string;
@@ -5,6 +69,8 @@ export interface PlanConfig {
   description: string;
   monthlyPriceUsd: number;
   annualPriceUsd: number;
+  monthlyPriceEur: number;
+  annualPriceEur: number;
   monthlyPriceNgn: number;
   annualPriceNgn: number;
   paystackMonthlyKobo: number;
@@ -32,6 +98,8 @@ export const PLANS: Record<'free' | 'pro' | 'team', PlanConfig> = {
     description: 'Every pro design & export tool free forever — pay only when you need more AI credits.',
     monthlyPriceUsd: 0,
     annualPriceUsd: 0,
+    monthlyPriceEur: 0,
+    annualPriceEur: 0,
     monthlyPriceNgn: 0,
     annualPriceNgn: 0,
     paystackMonthlyKobo: 0,
@@ -58,6 +126,8 @@ export const PLANS: Record<'free' | 'pro' | 'team', PlanConfig> = {
     description: 'High-volume AI generation, neural photo retouching, and priority GPU rendering.',
     monthlyPriceUsd: 19,
     annualPriceUsd: 15,
+    monthlyPriceEur: 17,
+    annualPriceEur: 14,
     monthlyPriceNgn: 28500,
     annualPriceNgn: 23750,
     paystackMonthlyKobo: 2850000,
@@ -83,6 +153,8 @@ export const PLANS: Record<'free' | 'pro' | 'team', PlanConfig> = {
     description: 'Multiplayer collaboration, shared workspaces, and 2,000 monthly AI credits for studios.',
     monthlyPriceUsd: 49,
     annualPriceUsd: 39,
+    monthlyPriceEur: 45,
+    annualPriceEur: 36,
     monthlyPriceNgn: 73500,
     annualPriceNgn: 58500,
     paystackMonthlyKobo: 7350000,

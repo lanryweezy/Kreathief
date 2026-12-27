@@ -80,6 +80,7 @@ export const GlbMeshViewer: React.FC<GlbMeshViewerProps> = ({
   const [webglReady, setWebglReady] = useState<boolean>(true);
   const [autoSpin, setAutoSpin] = useState<boolean>(true);
   const [backdrop, setBackdrop] = useState<'dark' | 'light' | 'grid'>('dark');
+  const [isRecording360, setIsRecording360] = useState<boolean>(false);
 
   const orbitRef = useRef({ yaw: 0.45, pitch: 0.18, distance: 3.1 });
   const dragRef = useRef<{ active: boolean; x: number; y: number; yaw: number; pitch: number }>({
@@ -477,8 +478,8 @@ export const GlbMeshViewer: React.FC<GlbMeshViewerProps> = ({
         )}
       </div>
 
-      {/* Action Footer: Download .glb + Capture Current Angle to Canvas */}
-      <div className="p-2 bg-black/60 border-t border-white/[0.08] grid grid-cols-2 gap-1.5">
+      {/* Action Footer: Download .glb + 5s 360 Video + Capture Current Angle to Canvas */}
+      <div className="p-2 bg-black/60 border-t border-white/[0.08] grid grid-cols-3 gap-1.5">
         <button
           type="button"
           data-testid="download-glb-btn"
@@ -486,7 +487,67 @@ export const GlbMeshViewer: React.FC<GlbMeshViewerProps> = ({
           className="py-1.5 px-2 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-[10px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors"
         >
           <Icons.Download className="w-3 h-3" />
-          <span>Download .GLB</span>
+          <span>.GLB</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="export-glb-360-video-btn"
+          disabled={!mesh || !webglReady || isRecording360}
+          onClick={() => {
+            const canvas = canvasRef.current;
+            if (!canvas || !mesh || isRecording360 || typeof MediaRecorder === 'undefined') {
+              return;
+            }
+            setIsRecording360(true);
+            setAutoSpin(false);
+            const stream = canvas.captureStream(30);
+            const mime = MediaRecorder.isTypeSupported('video/mp4')
+              ? 'video/mp4'
+              : MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+                ? 'video/webm;codecs=vp9'
+                : 'video/webm';
+            const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 });
+            const chunks: BlobPart[] = [];
+            recorder.ondataavailable = (ev) => {
+              if (ev.data.size > 0) {
+                chunks.push(ev.data);
+              }
+            };
+            const startYaw = orbitRef.current.yaw;
+            const durationMs = 5000;
+            const startTs = performance.now();
+            recorder.onstop = () => {
+              stream.getTracks().forEach((t) => t.stop());
+              const blob = new Blob(chunks, { type: mime.split(';')[0] || 'video/webm' });
+              const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `${safeSlug}-360-turntable.${ext}`;
+              a.click();
+              window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+              setIsRecording360(false);
+              setAutoSpin(true);
+            };
+            recorder.start();
+            const tick = () => {
+              const elapsed = performance.now() - startTs;
+              const progress = Math.min(1, elapsed / durationMs);
+              orbitRef.current.yaw = startYaw + progress * Math.PI * 2;
+              if (progress < 1) {
+                requestAnimationFrame(tick);
+              } else if (recorder.state !== 'inactive') {
+                recorder.stop();
+              }
+            };
+            requestAnimationFrame(tick);
+          }}
+          className="py-1.5 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 text-[10px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors disabled:opacity-35"
+          title="Record 5-second 360-degree spinning showcase video"
+        >
+          <Icons.Film className="w-3 h-3" />
+          <span>{isRecording360 ? 'Rec 5s...' : '360° Vid'}</span>
         </button>
 
         {onCaptureToCanvas && (
@@ -497,7 +558,7 @@ export const GlbMeshViewer: React.FC<GlbMeshViewerProps> = ({
             className="py-1.5 px-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-zinc-100 text-[10px] font-medium flex items-center justify-center gap-1 cursor-pointer transition-colors"
           >
             <Icons.Image className="w-3 h-3" />
-            <span>Snap to Canvas</span>
+            <span>Stamp</span>
           </button>
         )}
       </div>

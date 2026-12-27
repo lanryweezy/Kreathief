@@ -92,7 +92,7 @@ export const Footer: React.FC = () => {
     { label: 'Outpaint & Canvas Expand', href: '/tools/ai-expand-image' },
     { label: 'AI Background Changer', href: '/tools/change-background' },
     { label: 'Canvas to Video Motion', href: '/tools/image-to-video' },
-    { label: 'All 9 Free AI Tools →', href: '/tools', highlight: true },
+    { label: 'All 40+ Free AI Tools ->', href: '/tools', highlight: true },
   ];
 
   const designStudio = [
@@ -123,6 +123,8 @@ export const Footer: React.FC = () => {
     { label: 'Design Styles (68)', href: '/design-styles' },
     { label: 'Canvas & Print Sizes', href: '/sizes' },
     { label: 'Kreathief vs Canva', href: '/compare/kreathief-vs-canva' },
+    { label: 'Kreathief MCP (Claude & ChatGPT)', href: '/mcp' },
+    { label: 'Opus 5.6 vs GPT-6.3 Benchmarks', href: '/benchmarks' },
     { label: 'Node', href: '/node' },
     { label: 'Help Center', href: '/help' },
     { label: 'Changelog', href: '/changelog' },
@@ -156,6 +158,18 @@ export const Footer: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
+            {import.meta.env.VITE_NVIDIA_INCEPTION_APPROVED === 'true' && (
+              <a
+                href="https://www.nvidia.com/en-us/startups/"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="nvidia-inception-badge"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-xs font-mono font-semibold text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                <span>NVIDIA Inception Member</span>
+              </a>
+            )}
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-dark-2 border border-white/5 text-xs text-gray-400">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>All Systems Operational</span>

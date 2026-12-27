@@ -62,11 +62,14 @@ export function buildCurvedTextGeometry(params: {
     const vbH = Math.round(r * 2 + padY * 2);
     const cy = vbH / 2;
 
-    // Positive curve arches around the top clockwise; negative curves along the bottom counter-clockwise
+    // Non-degenerate 210-degree concentric arc (avoids 0.1px near-closed arc collapse in SVG engines).
+    // Positive curve sweeps clockwise over 12 o'clock; negative sweeps counter-clockwise right-side-up under 6 o'clock.
+    const dx = r * 0.9659258; // cos(15 deg)
+    const dy = r * 0.258819; // sin(15 deg)
     const pathD =
       effectiveCurve >= 0
-        ? `M ${cx.toFixed(1)} ${(cy + r).toFixed(1)} A ${r} ${r} 0 1 1 ${(cx - 0.1).toFixed(1)} ${(cy + r).toFixed(1)}`
-        : `M ${cx.toFixed(1)} ${(cy - r).toFixed(1)} A ${r} ${r} 0 1 0 ${(cx - 0.1).toFixed(1)} ${(cy - r).toFixed(1)}`;
+        ? `M ${(cx - dx).toFixed(1)} ${(cy + dy).toFixed(1)} A ${r} ${r} 0 1 1 ${(cx + dx).toFixed(1)} ${(cy + dy).toFixed(1)}`
+        : `M ${(cx - dx).toFixed(1)} ${(cy - dy).toFixed(1)} A ${r} ${r} 0 1 0 ${(cx + dx).toFixed(1)} ${(cy - dy).toFixed(1)}`;
 
     return {
       mode: 'circle',

@@ -1,3 +1,5 @@
+import { MINI_TOOL_SEO_PAGES } from './miniToolSeoPages';
+
 export interface FeatureFAQ {
   question: string;
   answer: string;
@@ -1789,6 +1791,7 @@ export const FEATURES_DATA: Record<string, FeaturePageData> = {
     ],
     relatedSlugs: ['background-remover', 'app-icon-generator', 'ai-brand-poster-maker'],
   },
+  ...MINI_TOOL_SEO_PAGES,
 };
 
 export const SEGMENT_ALIASES: Record<string, string> = {

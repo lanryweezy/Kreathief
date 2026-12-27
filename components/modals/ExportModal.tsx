@@ -171,8 +171,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const [colorProfile, setColorProfile] = useState<ColorProfile>(
     () => (colorManagement.getActiveProfileName() as ColorProfile) || 'FOGRA39'
   );
-  const [bleed, setBleed] = useState<number>(9); // 1/8 inch default
+  const [bleed, setBleed] = useState<number>(8.5); // 3mm international print standard default
   const [cropMarks, setCropMarks] = useState(true);
+  const [outlineFonts, setOutlineFonts] = useState(true);
   const [autoUpscale, setAutoUpscale] = useState<boolean>(() => isProUser);
   const [iccStatus, setIccStatus] = useState(() => colorManagement.getStatus());
 
@@ -1998,26 +1999,63 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                         htmlFor="export-bleed"
                         className="text-micro font-bold text-gray-400 uppercase tracking-wider"
                       >
-                        Bleed
+                        Bleed (PDF/X-1a)
                       </label>
                       <span className="text-xs text-white font-mono">
-                        {bleed}pt ({(bleed / 72).toFixed(2)}&quot;)
+                        {(bleed * 0.3528).toFixed(1)}mm ({bleed}pt)
                       </span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1 mb-2">
+                      {[
+                        { label: '0mm', pt: 0 },
+                        { label: '3mm Std', pt: 8.5 },
+                        { label: '5mm', pt: 14 },
+                        { label: '1/8"', pt: 9 },
+                      ].map((opt) => (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          data-testid={`export-bleed-preset-${opt.label.replace(/[^a-z0-9]/gi, '').toLowerCase()}`}
+                          onClick={() => setBleed(opt.pt)}
+                          className={`py-1 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                            Math.abs(bleed - opt.pt) < 0.3
+                              ? 'bg-white text-zinc-950 border-white'
+                              : 'bg-white/5 text-zinc-300 border-white/10 hover:text-white'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
                     </div>
                     <input
                       id="export-bleed"
                       type="range"
                       min="0"
                       max="36"
-                      step="3"
+                      step="0.5"
                       value={bleed}
-                      onChange={(e) => setBleed(parseInt(e.target.value))}
+                      onChange={(e) => setBleed(parseFloat(e.target.value))}
                       className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-white"
                     />
                     <div className="flex justify-between text-micro text-muted-light mt-1">
                       <span>No Bleed</span>
-                      <span>1/2&quot;</span>
+                      <span>12.7mm (1/2&quot;)</span>
                     </div>
+                  </div>
+
+                  {/* Outline Fonts for Print-Shop Safety */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-bold text-white mb-0.5">Outline Fonts (PDF/X Safe)</h4>
+                      <p className="text-micro text-muted-light">
+                        Prevent missing-font errors at physical print &amp; packaging shops
+                      </p>
+                    </div>
+                    <Toggle
+                      checked={outlineFonts}
+                      onChange={(checked) => setOutlineFonts(checked)}
+                      ariaLabel="Toggle Outline Fonts"
+                    />
                   </div>
 
                   {/* Crop Marks */}

@@ -89,3 +89,6 @@ dist-server/
 supabase/.temp/
 outreach/
 
+
+# Generated outbound visual-hook renders
+output/

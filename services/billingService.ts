@@ -74,9 +74,9 @@ class BillingService {
   }
 
   /**
-   * Initializes a Stripe Checkout session and returns the hosted Stripe URL.
+   * Initializes a Stripe Checkout session (USD or EUR) and returns the hosted Stripe URL.
    */
-  async createStripeCheckout(priceId: string = 'price_pro_monthly'): Promise<string> {
+  async createStripeCheckout(priceId: string = 'price_pro_monthly', currency: 'usd' | 'eur' = 'usd'): Promise<string> {
     const auth = await this.getAuthToken();
     if (!auth) {
       throw new Error('Please sign in or create an account to upgrade.');
@@ -91,6 +91,7 @@ class BillingService {
       body: JSON.stringify({
         userId: auth.userId,
         priceId,
+        currency,
       }),
     });
 
@@ -105,6 +106,20 @@ class BillingService {
     }
 
     return data.url;
+  }
+
+  /**
+   * Unified pay-as-you-go credit pack purchase via Paystack (NGN/Africa) or Stripe (USD/EUR).
+   */
+  async createCreditPackCheckout(
+    provider: 'stripe' | 'paystack',
+    packId: 'credit_topup_mini' | 'credit_pack' | 'credit_topup_bulk',
+    currency: 'usd' | 'eur' = 'usd'
+  ): Promise<string> {
+    if (provider === 'paystack') {
+      return this.createPaystackCheckout(undefined, packId);
+    }
+    return this.createStripeCheckout(`price_${packId}`, currency);
   }
 
   /**

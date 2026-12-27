@@ -499,6 +499,16 @@ export default defineConfig(({ mode }) => {
       format: 'es',
     },
     build: {
+      modulePreload: {
+        resolveDependencies(_filename, deps) {
+          return deps.filter(
+            (dep) =>
+              !/(?:vendor-sentry|vendor-pdf-lib|vendor-pdfjs|lcms-|GlbMeshViewer|vendor-zip|vendor-vector|vendor-font)/.test(
+                dep
+              )
+          );
+        },
+      },
       sourcemap:
         mode === 'production' ? (process.env.VERCEL || env.VITE_ENABLE_SOURCEMAPS === 'true' ? 'hidden' : false) : true,
       rollupOptions: {

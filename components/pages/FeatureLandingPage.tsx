@@ -80,6 +80,21 @@ export const FeatureLandingPage: React.FC = () => {
     })),
   };
 
+  const softwareAppSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: `Kreathief ${feature.title}`,
+    applicationCategory: 'DesignApplication',
+    operatingSystem: 'Web',
+    url: `https://www.kreathief.com${canonicalPath}`,
+    description: feature.metaDescription,
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'USD',
+    },
+  };
+
   return (
     <MarketingShell
       activeSection="tools"
@@ -99,6 +114,7 @@ export const FeatureLandingPage: React.FC = () => {
       />
       <Helmet>
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
+        <script type="application/ld+json">{JSON.stringify(softwareAppSchema)}</script>
       </Helmet>
 
       <main className="max-w-6xl mx-auto px-6 pt-8 pb-24 sm:pt-12 sm:pb-32">

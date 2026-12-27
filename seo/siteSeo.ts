@@ -187,6 +187,27 @@ export const STATIC_PAGE_SEO: StaticPageSeo[] = [
     h1: 'Kreathief API',
     intro: ['Automate layered design generation, editing and export with the Kreathief API.'],
   },
+  {
+    path: '/mcp',
+    title: 'Kreathief MCP | Connect Claude, ChatGPT & AI Agents to Editable Design',
+    description:
+      'Connect Claude Opus 5.6, ChatGPT, Cursor, and n8n to Kreathief MCP (/api/mcp) to build editable layered posters, carousels, curved vector seals, and 450GSM mockups.',
+    h1: 'Kreathief MCP: Editable Graphic Design for Claude, ChatGPT and AI Agents',
+    intro: [
+      'Connect Claude Opus 5.6, ChatGPT, Cursor, or n8n to Kreathief remote Streamable HTTP MCP server (/api/mcp) using 26 live design, brand QA, carousel, and mockup tools.',
+      'Every design opens directly inside Kreathief Studio with editable text, vector shapes, and 300 DPI CMYK export.',
+    ],
+  },
+  {
+    path: '/benchmarks',
+    title: 'Claude Opus 5.6 vs GPT-6.3 Astra Graphic Design Benchmarks | Kreathief',
+    description:
+      'Live GUI benchmark comparing Claude Opus 5.6 and GPT-6.3 Astra on real editable graphic design layouts inside Kreathief Studio with token costs and AutoFA QA scores.',
+    h1: 'Claude Opus 5.6 vs GPT-6.3 Astra Live Graphic Design Benchmarks',
+    intro: [
+      'Live OpenRouter telemetry and AutoFA overlap QA scorecards comparing frontier models generating editable posters inside Kreathief Studio.',
+    ],
+  },
 ];
 
 /** App surfaces that must never be indexed (they duplicate marketing pages or hold user content). */

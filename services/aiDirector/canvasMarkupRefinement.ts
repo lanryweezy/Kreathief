@@ -45,20 +45,49 @@ export interface MarkupExecutionResult {
 
 const COLOR_NAME_MAP: Record<string, string> = {
   gold: '#D4AF37',
+  champagne: '#E5C687',
   white: '#FFFFFF',
   black: '#090A0F',
+  'matte black': '#141418',
   dark: '#0F172A',
   red: '#EF4444',
   crimson: '#DC2626',
+  vermilion: '#E04F33',
   orange: '#F97316',
   amber: '#F59E0B',
   emerald: '#10B981',
   green: '#16A34A',
   blue: '#2563EB',
   sky: '#38BDF8',
+  cyan: '#06B6D4',
   cream: '#F5F1E8',
   silver: '#CBD5E1',
+  bronze: '#B47B44',
 };
+
+/**
+ * Parses surgical prop/image swap intents like "swap bottle for matte tin" or "replace shoe with coffee cup"
+ * so Spatial Pin Director can swap ONLY that target cutout layer using Kreathief's $0 3D library.
+ */
+export function parseSpatialPropSwapIntent(
+  note: string
+): { originalSubject?: string; replacementQuery: string } | null {
+  const clean = (note || '').trim();
+  const swapMatch = clean.match(
+    /\b(?:swap|replace|change|switch|turn)\s+(?:this\s+|the\s+)?(.+?)\s+(?:for|with|to|into)\s+(?:a\s+|an\s+|the\s+)?(.+)$/i
+  );
+  if (swapMatch) {
+    const replacement = swapMatch[2].replace(/[.!?]+$/, '').trim();
+    // Ignore pure color changes ("turn badge to gold") — those are handled deterministically as style edits
+    if (replacement && !COLOR_NAME_MAP[replacement.toLowerCase()] && !/^#[0-9a-fA-F]{6}$/.test(replacement)) {
+      return {
+        originalSubject: swapMatch[1].trim(),
+        replacementQuery: replacement,
+      };
+    }
+  }
+  return null;
+}
 
 function layerBox(l: Layer): { x: number; y: number; w: number; h: number } {
   return {

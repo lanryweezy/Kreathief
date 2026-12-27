@@ -6,6 +6,7 @@ import { useStore } from '../../store/useStore';
 import { getErrorDetails } from '../../utils/errorMessages';
 import { log } from '../../utils/log';
 import { formatShortVersionHash, isSafeNotificationWebhookUrl } from '../../utils/reviewUtils';
+import { buildRemixShareUrl } from '../../utils/remixLinkEngine';
 import type { ShortShareOptions, ShortShareResult } from '../../utils/shareUtils';
 import { Button } from '../Button';
 
@@ -31,6 +32,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
   const [isGenerating, setIsGenerating] = useState(false);
   const [copied, setCopied] = useState(false);
   const [reviewCopied, setReviewCopied] = useState(false);
+  const [remixCopied, setRemixCopied] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteSent, setInviteSent] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -350,6 +352,36 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
                     }}
                   >
                     {reviewCopied ? 'Copied Review Link' : 'Copy Review Link'}
+                  </Button>
+                </div>
+
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/25 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-emerald-100">Viral Remix Link (1-Click Editable Clone)</p>
+                    <p className="text-[11px] text-gray-400">
+                      Anyone with this link sees a live preview and clicks Remix in Kreathief to clone every layer.
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    data-testid="copy-remix-link-btn"
+                    onClick={async () => {
+                      try {
+                        const origin =
+                          typeof window !== 'undefined' ? window.location.origin : 'https://www.kreathief.com';
+                        const remixUrl = shortMeta
+                          ? buildRemixShareUrl(origin, shortMeta)
+                          : buildRemixShareUrl(origin, shareLink);
+                        await navigator.clipboard.writeText(remixUrl);
+                        setRemixCopied(true);
+                        addToast('Viral Remix Link copied to clipboard.', 'success');
+                        setTimeout(() => setRemixCopied(false), 2000);
+                      } catch {
+                        addToast('Could not copy remix link.', 'error');
+                      }
+                    }}
+                  >
+                    {remixCopied ? 'Copied Remix Link' : 'Copy Remix Link'}
                   </Button>
                 </div>
 

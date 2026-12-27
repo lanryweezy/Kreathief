@@ -2,8 +2,12 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useStore } from '../../store/useStore';
 import { Icons } from '../../constants';
 import { suggestSpatialActions } from '../../services/spatialContextEngine';
-import { applyCanvasMarkupAnnotation } from '../../services/aiDirector/canvasMarkupRefinement';
-import { Artboard } from '../../types';
+import {
+  applyCanvasMarkupAnnotation,
+  parseSpatialPropSwapIntent,
+} from '../../services/aiDirector/canvasMarkupRefinement';
+import { resolveLive3DCutoutIngredients } from '../../services/aiDirector/live3DCutoutIngredientResolver';
+import { Artboard, ImageLayer } from '../../types';
 
 interface SpatialPinOverlayProps {
   artboard: Artboard;
@@ -70,6 +74,33 @@ export const SpatialPinOverlay: React.FC<SpatialPinOverlayProps> = ({ artboard, 
         st.updateArtboard?.(artboard.id, { layers: markupResult.layers });
         st.addToast?.(`${markupResult.summary} (Ctrl+Z to undo)`, 'success');
         return;
+      }
+
+      // Surgical Spatial Prop Swap ($0): e.g. "swap bottle for matte tin" swaps ONLY the pinned image cutout
+      const swapIntent = parseSpatialPropSwapIntent(textToRun);
+      if (swapIntent && spatialPin.targetLayerId) {
+        const targetLayer = artboard.layers.find((l) => l.id === spatialPin.targetLayerId);
+        if (targetLayer && targetLayer.type === 'image') {
+          const hits = await resolveLive3DCutoutIngredients(swapIntent.replacementQuery, { limit: 4 });
+          const best = hits.find((h) => h.score >= 18 && h.src);
+          if (best) {
+            const st = useStore.getState();
+            st.saveToHistory?.();
+            const updatedLayers = artboard.layers.map((l) =>
+              l.id === targetLayer.id
+                ? ({
+                    ...(l as ImageLayer),
+                    src: best.src,
+                    name: best.name,
+                    altText: best.license ? `${best.name} (${best.license})` : best.name,
+                  } as ImageLayer)
+                : l
+            );
+            st.updateArtboard?.(artboard.id, { layers: updatedLayers });
+            st.addToast?.(`Swapped pinned layer to "${best.name}" ($0 — all other layers untouched).`, 'success');
+            return;
+          }
+        }
       }
 
       const groundedPrompt = markupResult.generativeDirective?.prompt || textToRun;

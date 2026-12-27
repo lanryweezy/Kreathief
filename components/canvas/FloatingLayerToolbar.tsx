@@ -293,21 +293,14 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
           primary.type !== 'image' &&
           primary.type !== 'adjustment' &&
           !primary.isGroup && (
-            <>
-              <button
-                type="button"
-                data-testid="flt-edit-vector-nodes-btn"
-                onClick={() =>
-                  window.dispatchEvent(new CustomEvent('open-vector-node-editor', { detail: { layerId: primary.id } }))
-                }
-                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.14] text-zinc-100 text-[10px] font-medium transition-colors cursor-pointer"
-                title="Edit vector anchor points and Bezier curve handles on canvas"
-              >
-                <Icons.Pen className="w-3 h-3" />
-                <span>Edit Nodes</span>
-              </button>
-              <div className="w-px h-4 bg-white/10" />
-            </>
+            <ToolbarBtn
+              testId="flt-edit-vector-nodes-btn"
+              label="Edit vector nodes"
+              onClick={() =>
+                window.dispatchEvent(new CustomEvent('open-vector-node-editor', { detail: { layerId: primary.id } }))
+              }
+              icon={<Icons.Pen className="w-3.5 h-3.5" />}
+            />
           )}
         {/* Smart Photo Mask Slot Upload Trigger for Hollow 3D Frames (Item 20) */}
         {selectedLayers.length === 1 && primary?.type === 'image' && isHollowSmartPhotoFrame(primary) && (

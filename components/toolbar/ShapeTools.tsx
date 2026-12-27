@@ -5,7 +5,6 @@ import { IconButton, Divider } from './ToolbarShared';
 import { ColorPicker } from '../ColorPicker';
 import { Dropdown } from '../Dropdown';
 import { Layer, ShapeLayer } from '../../types';
-import { performBooleanOnLayers } from '../../utils/booleanOperations';
 import { strokeProfileStrategies } from '../../utils/variableStroke';
 import { useStore } from '../../store/useStore';
 import { GenerativeRecolorControl } from './GenerativeRecolorControl';
@@ -136,7 +135,7 @@ export const ShapeTools = React.memo(
       }))
     );
 
-    const handleBooleanOp = (operation: 'union' | 'subtract' | 'intersect' | 'exclude') => {
+    const handleBooleanOp = async (operation: 'union' | 'subtract' | 'intersect' | 'exclude') => {
       if (selectedLayers.length < 2) {
         return;
       }
@@ -150,6 +149,7 @@ export const ShapeTools = React.memo(
 
       // Canonical boolean: global-coordinate translation + fresh bounds,
       // shared with the toolbar and vector panel implementations.
+      const { performBooleanOnLayers } = await import('../../utils/booleanOperations');
       const result = performBooleanOnLayers([baseLayer, operandLayer] as any, operation);
       if (!result) {
         return;

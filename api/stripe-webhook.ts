@@ -33,7 +33,9 @@ interface StripeFulfillmentTier {
 }
 
 const STRIPE_FULFILLMENT_TIERS: Record<string, StripeFulfillmentTier & { label: string }> = {
+  credit_topup_mini: { credits: 200, targetPlan: null, label: '200 AI Credit Top-Up' },
   credit_pack: { credits: 1000, targetPlan: null, label: '1,000 AI Credit Pack' },
+  credit_topup_bulk: { credits: 2500, targetPlan: null, label: '2,500 AI Credit Bulk Pack' },
   pro_monthly: { credits: 500, targetPlan: 'pro', label: 'Studio Pro (Monthly)' },
   pro_annual: { credits: 6000, targetPlan: 'pro', label: 'Studio Pro (Annual)' },
   team_monthly: { credits: 2000, targetPlan: 'team', label: 'Team Studio (Monthly)' },

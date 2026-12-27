@@ -76,6 +76,9 @@ const CheckoutSuccessPage = React.lazy(() =>
 const ShortShareRoute = React.lazy(() =>
   import('./components/review/ShortShareRoute').then((m) => ({ default: m.ShortShareRoute }))
 );
+const RemixDesignPage = React.lazy(() =>
+  import('./components/pages/RemixDesignPage').then((m) => ({ default: m.RemixDesignPage }))
+);
 
 function ProfileRoute() {
   const { userId } = useParams();
@@ -175,16 +178,33 @@ export const StudioShell: React.FC<StudioShellProps> = ({
           !cancelled &&
           window.location.pathname === '/editor' &&
           (new URLSearchParams(window.location.search).get('review') === '1' ||
+            new URLSearchParams(window.location.search).get('remix') === '1' ||
             new URLSearchParams(window.location.search).get('mode')?.toLowerCase() === 'comment')
         ) {
-          // Preserve anonymous read/comment review sessions for shared client proof links
+          const isRemix = new URLSearchParams(window.location.search).get('remix') === '1';
+          // Preserve anonymous review or 1-click viral remix sessions without forcing an auth wall
           setUser({
-            id: `reviewer_${crypto.randomUUID().slice(0, 7)}`,
-            email: 'reviewer@kreathief.app',
-            name: 'Client Reviewer',
+            id: `${isRemix ? 'remix' : 'reviewer'}_${crypto.randomUUID().slice(0, 7)}`,
+            email: isRemix ? 'remix@kreathief.app' : 'reviewer@kreathief.app',
+            name: isRemix ? 'Remix Creator' : 'Client Reviewer',
             plan: 'free',
             isGuest: true,
           });
+        }
+
+        // Load staged 1-click Remix clone if arriving at /editor?remix=1
+        if (
+          !cancelled &&
+          window.location.pathname === '/editor' &&
+          new URLSearchParams(window.location.search).get('remix') === '1'
+        ) {
+          const { consumePendingRemixProject } = await import('./utils/remixLinkEngine');
+          const pendingRemix = consumePendingRemixProject();
+          if (!cancelled && pendingRemix) {
+            setCurrentProject(pendingRemix);
+            useStore.getState().addToast(`Remixed "${pendingRemix.name}" — every layer is editable.`, 'success');
+            log.info('Loaded staged viral remix project into editor');
+          }
         }
 
         // Restore unsaved session mirror if landing on /editor
@@ -253,6 +273,24 @@ export const StudioShell: React.FC<StudioShellProps> = ({
       cancelled = true;
     };
   }, [setUser]); // Only run on mount (setUser is stable)
+
+  // Hydrate staged 1-click viral Remix clones even on SPA transitions into /editor?remix=1
+  useEffect(() => {
+    if (location.pathname !== '/editor') {
+      return;
+    }
+    const params = new URLSearchParams(location.search);
+    if (params.get('remix') !== '1') {
+      return;
+    }
+    void import('./utils/remixLinkEngine').then(({ consumePendingRemixProject }) => {
+      const pendingRemix = consumePendingRemixProject();
+      if (pendingRemix) {
+        setCurrentProject(pendingRemix);
+        useStore.getState().addToast(`Remixed "${pendingRemix.name}" — every layer is editable.`, 'success');
+      }
+    });
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     // Listen for auth state changes once on mount (never re-subscribe on route transitions)
@@ -728,6 +766,22 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             element={
               <Suspense fallback={<EditorSkeleton />}>
                 <ShortShareRoute />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/remix"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <RemixDesignPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/remix/:slug"
+            element={
+              <Suspense fallback={<LoadingFallback />}>
+                <RemixDesignPage />
               </Suspense>
             }
           />

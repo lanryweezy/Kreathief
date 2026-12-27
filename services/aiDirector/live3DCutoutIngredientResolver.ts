@@ -1,19 +1,32 @@
 /**
- * Live Supabase 3D Cutout Ingredient Resolver (Item 23)
- * Wires the AI Director directly to all 1,307+ live Supabase 3D cutouts (Church, Club/DJ,
- * Lagos/Abuja landmarks, Food, Tech, Sports, Streetwear, Fintech) plus the lazy-loaded
- * local NB3 catalog as its primary visual ingredient library.
+ * Live Supabase, NVIDIA SimReady & Anti-Slop Human Cutout Ingredient Resolver (Pillar 3, Item 21)
+ *
+ * Zero-cost AI Asset Grounding (`falCalls = 0`):
+ * Wires the AI Director directly to FOUR transparent cutout & 3D asset sources:
+ *  1) All live Supabase `studio_assets` cutouts via `/api/assets` + cached cloud packs
+ *  2) Lazy-loaded local NB3 Studio 3D JSON catalog (49 packs, 800+ WebPs)
+ *  3) Curated NVIDIA SimReady 3D Props catalog (500 CC-BY-4.0 objects / 1,500 multi-angle cutouts)
+ *  4) 3,000 Multiracial Anti-Slop Human Cutouts index (25 commercial domains across 4 tracks)
  */
 
 import type { DesignBlueprint } from '../aiDesignDirector';
 import { fetchCloudStudioPacks, searchCloudStudioAssets, type Studio3DAssetHit } from '../cloudAssetsService';
 import { loadNb3StudioPacks } from '../nb3PackCatalogLoader';
+import {
+  getPublicStudioAssetUrl,
+  loadHumanCutoutsIndex,
+  loadSimReady3DCatalog,
+  resolveSimReadyPreviewUrl,
+  SIMREADY_LICENSE_INFO,
+} from '../simready3dCatalogService';
 import { log } from '../../utils/log';
 
 export interface Live3DCutoutIngredient extends Studio3DAssetHit {
   score: number;
   matchedTokens: number;
   vertical: string;
+  isLiveCdn?: boolean;
+  isHumanCutout?: boolean;
 }
 
 interface VerticalProfile {
@@ -28,15 +41,15 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
     id: 'church-gospel',
     pattern:
       /\b(church|gospel|sunday\s*service|vigil|shiloh|revival|pastor|minister|praise|worship|harvest|crossover|bible|anointing|miracle|fellowship|crusade)\b/i,
-    seedTerms: ['church', 'bible', 'dove', 'pastor frame', 'gold mic', 'trumpet', 'pulpit'],
-    preferredPackIds: ['nb3-nigeria-church-gospel-2027'],
+    seedTerms: ['church', 'bible', 'dove', 'pastor', 'gold mic', 'trumpet', 'pulpit', 'worship'],
+    preferredPackIds: ['nb3-nigeria-church-gospel-2027', 'nb3-hum27-church-faith-speakers'],
   },
   {
     id: 'club-nightlife',
     pattern:
       /\b(club|dj|party|rave|detty\s*december|nightlife|lounge|vip|bottle\s*service|champagne|afrobeats|concert|afterparty|turn\s*up|friday\s*night|rooftop)\b/i,
     seedTerms: ['club', 'disco ball', 'dj', 'champagne', 'vip', 'neon ring', 'stage mic'],
-    preferredPackIds: ['nb3-club-party-dj-2027', 'nb3-afrobeats-nightlife-2027'],
+    preferredPackIds: ['nb3-club-party-dj-2027', 'nb3-afrobeats-nightlife-2027', 'nb3-hum27-music-dj-nightlife'],
   },
   {
     id: 'lagos-abuja-landmarks',
@@ -46,66 +59,114 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
     preferredPackIds: ['nb3-lagos-eko-culture-2027', 'nb3-nigeria-landmarks-2027', 'nb3-african-contemporary-2027'],
   },
   {
+    id: 'medical-healthcare',
+    pattern:
+      /\b(medical|hospital|clinic|doctor|nurse|health|healthcare|pharmacy|dental|xray|x-ray|lab|laboratory|diagnostic|stethoscope|surgeon|patient|clinical|vaccine|ppe)\b/i,
+    seedTerms: ['medical', 'hospital', 'doctor', 'xray', 'lab', 'equipment', 'ppe', 'clinic'],
+    preferredPackIds: ['simready-medical-lab', 'nb3-hum27-healthcare-medical'],
+  },
+  {
+    id: 'automotive-industrial',
+    pattern:
+      /\b(automotive|mechanic|garage|car\s*part|engine|tire|wheel|brake|suspension|exhaust|workshop|power\s*tool|drill|wrench|hammer|hardware|paint\s*can|diy|contractor|carpenter)\b/i,
+    seedTerms: ['engine', 'wheel', 'tire', 'brake', 'wrench', 'drill', 'tool', 'paint', 'mechanic'],
+    preferredPackIds: [
+      'simready-automotive-garage',
+      'simready-tools-hardware',
+      'nb3-hum27-automotive-mechanics-logistics',
+    ],
+  },
+  {
+    id: 'logistics-warehouse',
+    pattern:
+      /\b(warehouse|logistics|shipping|delivery|cargo|pallet|crate|cardboard\s*box|package|parcel|courier|freight|supply\s*chain|fulfillment|forklift|storage|inventory)\b/i,
+    seedTerms: ['box', 'pallet', 'crate', 'warehouse', 'package', 'container', 'shipping', 'rack'],
+    preferredPackIds: ['simready-warehouse-logistics', 'simready-packaging-retail'],
+  },
+  {
     id: 'food-qsr',
     pattern:
-      /\b(food|menu|burger|pizza|jollof|suya|pepper\s*soup|puff\s*puff|restaurant|cafe|qsr|kitchen|grill|shawarma|chicken|coffee|brunch|catering|buka|meal|dish)\b/i,
-    seedTerms: ['burger', 'jollof', 'pizza', 'suya', 'pepper soup', 'coffee', 'puff puff'],
-    preferredPackIds: ['nb3-food-cafe-2027', 'nb3-nigeria-brands-qsr-2027'],
+      /\b(food|menu|burger|pizza|jollof|suya|pepper\s*soup|puff\s*puff|restaurant|cafe|qsr|kitchen|grill|shawarma|chicken|coffee|espresso|kettle|brunch|catering|buka|meal|dish|chef|bakery)\b/i,
+    seedTerms: ['burger', 'jollof', 'pizza', 'coffee', 'kettle', 'mug', 'kitchen', 'chef', 'plate'],
+    preferredPackIds: [
+      'nb3-food-cafe-2027',
+      'nb3-nigeria-brands-qsr-2027',
+      'simready-cafe-food',
+      'nb3-hum27-food-chefs-hospitality',
+    ],
   },
   {
     id: 'luxury-beauty',
     pattern:
-      /\b(perfume|fragrance|cologne|eau\s*de|scent|oud|cosmetic|skincare|serum|lotion|lipstick|beauty|atelier|maison|luxury\s*bottle|watch|timepiece|jewelry|candle)\b/i,
-    seedTerms: ['perfume', 'bottle', 'fragrance', 'serum', 'cosmetic', 'luxury', 'watch', 'gold'],
+      /\b(perfume|fragrance|cologne|eau\s*de|scent|oud|cosmetic|skincare|serum|lotion|lipstick|beauty|atelier|maison|luxury\s*bottle|watch|timepiece|jewelry|candle|makeup|salon)\b/i,
+    seedTerms: ['perfume', 'bottle', 'fragrance', 'serum', 'cosmetic', 'luxury', 'watch', 'skincare'],
     preferredPackIds: [
       'nb3-beauty-skincare-2027',
       'nb3-fashion-luxury-2027',
       'nb3-luxury-editorial-2027',
       'nb3-streetwear-archive-2027',
+      'nb3-hum27-beauty-skincare',
     ],
   },
   {
     id: 'tech-ai',
     pattern:
-      /\b(tech|ai|robot|robotics|software|saas|startup|chip|gpu|drone|spatial|cyber|hackathon|developer|app\s*launch|web3|crypto|fintech|banking|card|transfer|settlement|currency|currencies|fx)\b/i,
-    seedTerms: ['fintech', 'payment card', 'credit card', 'wallet', 'globe', 'mobile pay', 'robot', 'chip', 'phone'],
+      /\b(tech|ai|robot|robotics|software|saas|startup|chip|gpu|drone|spatial|cyber|hackathon|developer|app\s*launch|web3|crypto|fintech|banking|card|transfer|settlement|currency|currencies|fx|laptop|monitor|desk|office)\b/i,
+    seedTerms: ['fintech', 'payment card', 'laptop', 'monitor', 'desk', 'robot', 'chip', 'phone', 'founder'],
     preferredPackIds: [
       'nb3-fintech-banking-2026',
       'nb3-ai-robotics-2027',
       'nb3-crypto-web3-2026',
       'nb3-creator-gaming-2027',
+      'simready-desk-tech',
+      'nb3-hum27-founders-corporate',
     ],
   },
   {
     id: 'sports-fitness',
     pattern:
-      /\b(sport|sports|football|soccer|basketball|nba|nfl|boxing|ufc|fight\s*night|gym|fitness|workout|marathon|trophy|championship|matchday|tournament|jersey)\b/i,
-    seedTerms: ['basketball', 'football', 'trophy', 'boxing', 'dumbbell', 'sneaker', 'jersey'],
+      /\b(sport|sports|football|soccer|basketball|nba|nfl|boxing|ufc|fight\s*night|gym|fitness|workout|marathon|trophy|championship|matchday|tournament|jersey|athlete|runner)\b/i,
+    seedTerms: ['basketball', 'football', 'trophy', 'boxing', 'dumbbell', 'sneaker', 'athlete', 'fitness'],
     preferredPackIds: [
       'nb3-basketball-hoops-2027',
       'nb3-gridiron-football-2027',
       'nb3-football-fightnight-2027',
       'nb3-fitness-sports-2027',
+      'nb3-hum27-fitness-athletes',
     ],
   },
   {
     id: 'streetwear-fashion',
     pattern:
       /\b(streetwear|hoodie|sneaker|fashion|drop|merch|lookbook|popup|pop-up|y2k|chrome|jacket|luxury|watch|perfume|chain|hip.?hop|rap)\b/i,
-    seedTerms: ['hoodie', 'sneaker', 'jacket', 'chrome', 'cuban chain', 'boombox', 'crown'],
+    seedTerms: ['hoodie', 'sneaker', 'jacket', 'chrome', 'cuban chain', 'boombox', 'crown', 'streetwear'],
     preferredPackIds: [
       'nb3-streetwear-archive-2027',
       'nb3-streetwear-prints-2027',
       'nb3-y2k-chrome-3d-2027',
       'nb3-hiphop-culture-2027',
+      'nb3-hum27-fashion-streetwear',
     ],
   },
   {
     id: 'real-estate',
     pattern:
-      /\b(real\s*estate|property|duplex|villa|house|apartment|shortlet|land|estate|plot|office\s*space|tower|to\s*let|for\s*sale|solar|realtor)\b/i,
-    seedTerms: ['villa', 'keys', 'tower', 'chair', 'solar', 'house'],
-    preferredPackIds: ['nb3-realestate-green-2027'],
+      /\b(real\s*estate|property|duplex|villa|house|apartment|shortlet|land|estate|plot|office\s*space|tower|to\s*let|for\s*sale|solar|realtor|furniture|interior|decor|chair|sofa|lamp)\b/i,
+    seedTerms: ['villa', 'keys', 'tower', 'chair', 'lamp', 'furniture', 'decor', 'house', 'realtor'],
+    preferredPackIds: ['nb3-realestate-green-2027', 'simready-interior-decor', 'nb3-hum27-realestate-property'],
+  },
+  {
+    id: 'human-creators-portraits',
+    pattern:
+      /\b(youtube|thumbnail|creator|reaction|shocked|pointing|founder|ceo|executive|shopper|ecommerce|podcast|influencer|speaker|student|graduate|wedding|bride|groom|portrait|person|people|model)\b/i,
+    seedTerms: ['creator', 'reaction', 'founder', 'shopper', 'speaker', 'portrait', 'editorial'],
+    preferredPackIds: [
+      'nb3-hum27-creators-reactions',
+      'nb3-hum27-founders-corporate',
+      'nb3-hum27-ecommerce-shoppers',
+      'nb3-hum27-lifestyle-family-archviz',
+      'nb3-hum27-weddings-cultural-events',
+    ],
   },
 ];
 
@@ -141,7 +202,7 @@ const STOPWORDS = new Set([
 ]);
 
 const HUMAN_PORTRAIT_SUBJECT_RE =
-  /\b(portrait|person|people|model|man\b|woman\b|lady|girl|boy|athlete|runner|dancer|singer|celebrity|family|couple|crowd|face|headshot|selfie|pastor\s+photo|dj\s+photo)\b/i;
+  /\b(portrait|person|people|model|man\b|woman\b|lady|girl|boy|athlete|runner|dancer|singer|celebrity|family|couple|crowd|face|headshot|selfie|pastor\s+photo|dj\s+photo|creator|founder|ceo|doctor|nurse|chef|shopper|bride|groom|student)\b/i;
 
 export function detectDesignVertical(query: string): VerticalProfile | null {
   for (const profile of VERTICAL_PROFILES) {
@@ -164,11 +225,18 @@ function extractTokens(text: string): string[] {
   );
 }
 
+function isHumanPackOrId(packId: string, id: string): boolean {
+  const p = (packId || '').toLowerCase();
+  const i = (id || '').toLowerCase();
+  return p.startsWith('nb3-hum27-') || i.startsWith('nb3-hum27-');
+}
+
 function scoreCutoutCandidate(
-  hit: Studio3DAssetHit,
+  hit: Studio3DAssetHit & { isLiveCdn?: boolean; isHumanCutout?: boolean },
   tokens: string[],
   rawQueryLower: string,
-  vertical: VerticalProfile | null
+  vertical: VerticalProfile | null,
+  wantsHuman: boolean
 ): { score: number; matchedTokens: number } {
   const lowerName = hit.name.toLowerCase();
   const lowerPack = (hit.packTitle || '').toLowerCase();
@@ -189,9 +257,14 @@ function scoreCutoutCandidate(
     matchedTokens += 1;
   }
 
-  if (hit.source === 'cloud-nb3') {
-    // Slight tie-break bonus for live Supabase 1,307+ studio_assets cutouts
-    score += 6;
+  if (hit.isLiveCdn || hit.source === 'cloud-nb3') {
+    score += 8;
+  }
+  if (wantsHuman && hit.isHumanCutout) {
+    score += 24;
+  } else if (!wantsHuman && hit.isHumanCutout) {
+    // Prevent human cutouts from hijacking pure product/prop queries
+    score -= 22;
   }
 
   for (const token of tokens) {
@@ -220,31 +293,44 @@ function scoreCutoutCandidate(
 }
 
 /**
- * Resolves ranked live 3D transparent cutouts from BOTH:
- * 1) All 1,307+ live Supabase `studio_assets` cutouts via `/api/assets?q=...` + cloud packs
- * 2) The 800+ lazy-loaded local NB3 JSON catalog (`loadNb3StudioPacks`)
+ * Resolves ranked live 3D & Human transparent cutouts from ALL FOUR catalogs ($0 Fal calls):
+ *  1) Live Supabase `studio_assets` cutouts via `/api/assets?q=...` + cloud packs
+ *  2) Lazy-loaded local NB3 Studio 3D JSON catalog (49 packs, 800+ WebPs)
+ *  3) Curated NVIDIA SimReady 3D Props catalog (500 CC-BY-4.0 objects / 1,500 multi-angle cutouts)
+ *  4) 3,000 Multiracial Anti-Slop Human Cutouts index (25 domains across African/Diaspora, Asian/MENA, Americas/Euro & Matte 3D)
  */
 export async function resolveLive3DCutoutIngredients(
   query: string,
-  options: { limit?: number; excludeIds?: Set<string> } = {}
+  options: {
+    limit?: number;
+    excludeIds?: Set<string>;
+    /** When true, also returns indexed catalog entries whose Colab WebP upload may still be pending */
+    includePendingCatalog?: boolean;
+    /** Restrict matches to human cutouts only (for human portrait blueprint slots) */
+    humanOnly?: boolean;
+  } = {}
 ): Promise<Live3DCutoutIngredient[]> {
   const limit = options.limit ?? 12;
   const excludeIds = options.excludeIds;
+  const includePendingCatalog = Boolean(options.includePendingCatalog);
+  const humanOnly = Boolean(options.humanOnly);
   const cleanQuery = (query || '').trim();
   if (!cleanQuery) {
     return [];
   }
 
   const vertical = detectDesignVertical(cleanQuery);
+  const wantsHuman = humanOnly || HUMAN_PORTRAIT_SUBJECT_RE.test(cleanQuery);
   const rawTokens = extractTokens(cleanQuery);
   const expandedTokens = vertical
     ? Array.from(new Set([...rawTokens, ...extractTokens(vertical.seedTerms.join(' '))]))
     : rawTokens;
   const searchQueryForCloud = rawTokens.slice(0, 4).join(' ') || vertical?.seedTerms[0] || cleanQuery;
 
-  const candidateMap = new Map<string, Studio3DAssetHit>();
+  const candidateMap = new Map<string, Studio3DAssetHit & { isLiveCdn?: boolean; isHumanCutout?: boolean }>();
+  const liveCloudUrlsById = new Map<string, { full: string; thumb: string }>();
 
-  // 1. Live Supabase 1,307+ studio_assets query + cached cloud packs
+  // 1. Live Supabase studio_assets query + cached cloud packs (includes any uploaded SimReady & Human cutouts)
   try {
     const [cloudSearchHits, cloudPacks] = await Promise.all([
       searchCloudStudioAssets(searchQueryForCloud, 80).catch(() => []),
@@ -253,15 +339,28 @@ export async function resolveLive3DCutoutIngredients(
 
     for (const hit of cloudSearchHits) {
       if (hit.src && !candidateMap.has(hit.id)) {
-        candidateMap.set(hit.id, hit);
+        const isHuman = isHumanPackOrId(hit.packId, hit.id);
+        candidateMap.set(hit.id, {
+          ...hit,
+          source: isHuman ? 'human-cutouts' : hit.packId.startsWith('simready-') ? 'simready-3d' : 'cloud-nb3',
+          license: hit.packId.startsWith('simready-') ? SIMREADY_LICENSE_INFO.id : undefined,
+          isLiveCdn: true,
+          isHumanCutout: isHuman,
+        });
+        liveCloudUrlsById.set(hit.id, { full: hit.src, thumb: hit.thumbSrc || hit.src });
       }
     }
 
     for (const pack of cloudPacks) {
       for (const item of pack.items) {
-        if (!item.src || candidateMap.has(item.id)) {
+        if (!item.src) {
           continue;
         }
+        liveCloudUrlsById.set(item.id, { full: item.src, thumb: item.thumbSrc || item.src });
+        if (candidateMap.has(item.id)) {
+          continue;
+        }
+        const isHuman = isHumanPackOrId(pack.id, item.id);
         candidateMap.set(item.id, {
           id: item.id,
           name: item.name,
@@ -270,7 +369,10 @@ export async function resolveLive3DCutoutIngredients(
           packId: pack.id,
           packTitle: pack.title,
           keywords: item.keywords || [],
-          source: 'cloud-nb3',
+          source: isHuman ? 'human-cutouts' : pack.id.startsWith('simready-') ? 'simready-3d' : 'cloud-nb3',
+          license: pack.id.startsWith('simready-') ? SIMREADY_LICENSE_INFO.id : undefined,
+          isLiveCdn: true,
+          isHumanCutout: isHuman,
         });
       }
     }
@@ -279,27 +381,99 @@ export async function resolveLive3DCutoutIngredients(
   }
 
   // 2. Lazy-loaded local NB3 Studio 3D JSON catalog (49 packs, 800+ WebPs)
-  try {
-    const localPacks = await loadNb3StudioPacks();
-    for (const pack of localPacks) {
-      for (const item of pack.items) {
-        if (!item.src || candidateMap.has(item.id)) {
-          continue;
+  if (!humanOnly) {
+    try {
+      const localPacks = await loadNb3StudioPacks();
+      for (const pack of localPacks) {
+        for (const item of pack.items) {
+          if (!item.src || candidateMap.has(item.id)) {
+            continue;
+          }
+          const isHuman = isHumanPackOrId(pack.id, item.id);
+          candidateMap.set(item.id, {
+            id: item.id,
+            name: item.name,
+            src: item.src,
+            thumbSrc: item.thumbSrc || item.src,
+            packId: pack.id,
+            packTitle: pack.title,
+            keywords: item.keywords || [],
+            source: 'local-nb3',
+            isLiveCdn: true,
+            isHumanCutout: isHuman,
+          });
         }
-        candidateMap.set(item.id, {
-          id: item.id,
-          name: item.name,
-          src: item.src,
-          thumbSrc: item.thumbSrc || item.src,
-          packId: pack.id,
-          packTitle: pack.title,
-          keywords: item.keywords || [],
-          source: 'local-nb3',
-        });
       }
+    } catch (err) {
+      log.warn('[live3DCutoutIngredientResolver] Local NB3 catalog load failed', err);
     }
-  } catch (err) {
-    log.warn('[live3DCutoutIngredientResolver] Local NB3 catalog load failed', err);
+
+    // 3. Curated NVIDIA SimReady 3D Props catalog (500 commercial CC-BY-4.0 objects -> live CDN WebP or HF preview)
+    try {
+      const simReady = await loadSimReady3DCatalog();
+      if (simReady?.objects) {
+        for (const obj of simReady.objects) {
+          const heroAngle = obj.angles[0];
+          const assetId = heroAngle?.assetId || obj.id;
+          if (candidateMap.has(assetId)) {
+            continue;
+          }
+          const preview = resolveSimReadyPreviewUrl(obj, heroAngle?.angleId || 'hero_3q', liveCloudUrlsById);
+          if (!preview.fullUrl) {
+            continue;
+          }
+          candidateMap.set(assetId, {
+            id: assetId,
+            name: obj.name,
+            src: preview.fullUrl,
+            thumbSrc: preview.thumbUrl,
+            packId: obj.packId,
+            packTitle: obj.packTitle,
+            keywords: obj.keywords,
+            source: 'simready-3d',
+            license: obj.license || SIMREADY_LICENSE_INFO.id,
+            isLiveCdn: true, // Guaranteed HTTP 200 (either Supabase CDN cutout or official NVIDIA HF preview)
+            isHumanCutout: false,
+          });
+        }
+      }
+    } catch (err) {
+      log.warn('[live3DCutoutIngredientResolver] SimReady catalog load failed', err);
+    }
+  }
+
+  // 4. 3,000 Multiracial Anti-Slop Human Cutouts runtime index
+  if (wantsHuman || includePendingCatalog) {
+    try {
+      const humanIdx = await loadHumanCutoutsIndex();
+      if (humanIdx?.items) {
+        for (const item of humanIdx.items) {
+          if (candidateMap.has(item.id)) {
+            continue;
+          }
+          const liveHit = liveCloudUrlsById.get(item.id);
+          const resolvedUrl = liveHit?.full || (includePendingCatalog ? getPublicStudioAssetUrl(item.fullKey) : '');
+          if (!resolvedUrl) {
+            continue;
+          }
+          candidateMap.set(item.id, {
+            id: item.id,
+            name: item.name,
+            src: resolvedUrl,
+            thumbSrc: liveHit?.thumb || getPublicStudioAssetUrl(item.thumbKey) || resolvedUrl,
+            packId: item.packId,
+            packTitle: item.packTitle,
+            keywords: [...item.keywords, item.track, item.regionGroup, item.framing],
+            source: 'human-cutouts',
+            license: humanIdx.license,
+            isLiveCdn: Boolean(liveHit?.full),
+            isHumanCutout: true,
+          });
+        }
+      }
+    } catch (err) {
+      log.warn('[live3DCutoutIngredientResolver] Human cutouts index load failed', err);
+    }
   }
 
   const lowerQuery = cleanQuery.toLowerCase();
@@ -309,7 +483,10 @@ export async function resolveLive3DCutoutIngredients(
     if (excludeIds?.has(hit.id)) {
       continue;
     }
-    const { score, matchedTokens } = scoreCutoutCandidate(hit, expandedTokens, lowerQuery, vertical);
+    if (humanOnly && !hit.isHumanCutout) {
+      continue;
+    }
+    const { score, matchedTokens } = scoreCutoutCandidate(hit, expandedTokens, lowerQuery, vertical, wantsHuman);
     if (score > 0) {
       scored.push({
         ...hit,
@@ -325,8 +502,8 @@ export async function resolveLive3DCutoutIngredients(
 }
 
 /**
- * Grounds AI Director blueprint image slots directly with crisp live Supabase + NB3 3D cutouts
- * so generated flyers use studio 3D cutouts as primary visual ingredients instead of generic shapes.
+ * Grounds AI Director blueprint image slots directly with live Supabase, NB3, NVIDIA SimReady,
+ * and live Anti-Slop Human Cutouts (`falCalls = 0`).
  */
 export async function groundBlueprintWithLiveSupabase3DCutouts(
   blueprint: DesignBlueprint,
@@ -348,13 +525,7 @@ export async function groundBlueprintWithLiveSupabase3DCutouts(
       return false;
     }
     const combined = `${layer.name || ''} ${String(layer.properties?.prompt || '')}`.trim();
-    if (!combined) {
-      return false;
-    }
-    if (HUMAN_PORTRAIT_SUBJECT_RE.test(combined) || HUMAN_PORTRAIT_SUBJECT_RE.test(intent)) {
-      return false;
-    }
-    return true;
+    return Boolean(combined);
   });
 
   if (eligibleSlots.length === 0) {
@@ -362,21 +533,28 @@ export async function groundBlueprintWithLiveSupabase3DCutouts(
   }
 
   for (const layer of eligibleSlots) {
-    const combinedQuery = `${layer.name || ''} ${String(layer.properties?.prompt || '')} ${intent}`.trim();
+    const slotText = `${layer.name || ''} ${String(layer.properties?.prompt || '')}`.trim();
+    const isHumanSlot = HUMAN_PORTRAIT_SUBJECT_RE.test(slotText) || HUMAN_PORTRAIT_SUBJECT_RE.test(intent);
+    const combinedQuery = `${slotText} ${intent}`.trim();
+
     const candidates = await resolveLive3DCutoutIngredients(combinedQuery, {
       limit: 10,
       excludeIds: usedAssetIds,
+      humanOnly: isHumanSlot,
     });
-    const best = candidates.find((c) => c.score >= 22 && c.matchedTokens >= 1);
+
+    const minScore = isHumanSlot ? 28 : 22;
+    const best = candidates.find((c) => c.score >= minScore && c.matchedTokens >= 1 && c.isLiveCdn !== false);
     if (best) {
       usedAssetIds.add(best.id);
       preHydrated.set(layer.id, best.src);
-      log.info('[live3DCutoutIngredientResolver] Grounded AI Director slot with live 3D cutout', {
+      log.info('[live3DCutoutIngredientResolver] Grounded AI Director slot with zero-cost cutout', {
         layerId: layer.id,
         assetId: best.id,
         source: best.source,
         vertical: best.vertical,
         score: best.score,
+        isHumanCutout: Boolean(best.isHumanCutout),
       });
     }
   }
@@ -385,8 +563,8 @@ export async function groundBlueprintWithLiveSupabase3DCutouts(
 }
 
 /**
- * Last-resort live Supabase/NB3 3D cutout fallback when external image generation fails
- * (e.g. Fal quota/403). Avoids leaving an empty beige placeholder box on the artboard.
+ * Last-resort live Supabase / NB3 / SimReady / Human cutout fallback when external image generation fails
+ * (e.g. Fal quota/403). Avoids leaving an empty placeholder box on the artboard.
  */
 export async function fallbackMatchLive3DCutout(
   layerName: string,
@@ -394,13 +572,16 @@ export async function fallbackMatchLive3DCutout(
   intent = '',
   excludeIds?: Set<string>
 ): Promise<Live3DCutoutIngredient | null> {
-  const combined = `${layerName || ''} ${layerPrompt || ''} ${intent || ''}`.trim();
-  if (!combined || HUMAN_PORTRAIT_SUBJECT_RE.test(`${layerName} ${layerPrompt}`)) {
+  const slotText = `${layerName || ''} ${layerPrompt || ''}`.trim();
+  const combined = `${slotText} ${intent || ''}`.trim();
+  if (!combined) {
     return null;
   }
+  const isHumanSlot = HUMAN_PORTRAIT_SUBJECT_RE.test(slotText);
   const candidates = await resolveLive3DCutoutIngredients(combined, {
     limit: 6,
     excludeIds,
+    humanOnly: isHumanSlot,
   });
-  return candidates.find((c) => c.score >= 14 && c.matchedTokens >= 1) || null;
+  return candidates.find((c) => c.score >= 14 && c.matchedTokens >= 1 && c.isLiveCdn !== false) || null;
 }

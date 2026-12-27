@@ -30,6 +30,8 @@ import { selectDiverseLayoutRecipes, compileParametricLayout } from './parametri
 import { recommendPairingForStyle } from './typographyPairingEngine';
 import { solveDesignLayers } from '../utils/designSolver';
 import { getSelectedAiModel } from './aiModelRegistry';
+import { buildLayerAssemblyStages } from './aiDirector/liveLayerAssembler';
+import { buildStrictBrandDnaPromptClause, enforceStrictBrandDna } from './aiDirector/strictBrandDnaLock';
 import { runVisualCritiqueLoop } from './visualCriticService';
 import {
   buildDesignIntentGraph,
@@ -777,6 +779,20 @@ async function polishVariantLayers(
       variant.criticFeedback = [...(variant.criticFeedback || []), ...grouped.adjustments];
     }
 
+    // Strict Brand Kit DNA Lock (Item 28): guarantee fonts, WCAG-safe palette hexes, and brand logo on active Brand Kit
+    if (activeBrandKit) {
+      const dna = enforceStrictBrandDna(variant.layers, activeBrandKit, {
+        width: canvasSize.width,
+        height: canvasSize.height,
+        injectLogo: true,
+      });
+      variant.layers = dna.layers;
+      variant.backgroundColor = dna.resolvedPalette.background;
+      variant.brandKitExplanation =
+        variant.brandKitExplanation ||
+        `Brand DNA Lock (${activeBrandKit.name}): ${dna.fontsLockedCount} font locks, ${dna.colorsLockedCount} palette locks.`;
+    }
+
     // 4. Signature style finishing: execute the requested 2027 style (rhinestones, print FX,
     // torn photo, tape / staples) rather than only describing it in the brief.
     const signature = getSignatureStyleForPrompt(intent);
@@ -1072,7 +1088,9 @@ export async function draftAgentVariants(
   strategy?: any,
   options: DraftStageOptions = { plan: 'free' }
 ): Promise<AgentVariant[]> {
-  const strategyContext = strategy ? buildStrategyContext(strategy, intent) : undefined;
+  const baseStrategyContext = strategy ? buildStrategyContext(strategy, intent) : undefined;
+  const brandDnaClause = options.activeBrandKit ? buildStrictBrandDnaPromptClause(options.activeBrandKit) : '';
+  const strategyContext = [baseStrategyContext, brandDnaClause].filter(Boolean).join('\n\n') || undefined;
 
   // Generate 3 genuinely divergent art directions on Pro/paid plans (2 on free plan to keep latency & credits lean).
   const singleDirBenchmark =
@@ -1156,9 +1174,21 @@ export async function draftAgentVariants(
 
       const streamVariantId = `stream_${dirIdx}_${uuidv4().slice(0, 6)}`;
       if (options.onStreamingVariant) {
-        const initialVariant = blueprintToVariant(sanitized, buildStreamingLayers(), streamAssets, intent, canvasSize);
-        initialVariant.id = streamVariantId;
-        options.onStreamingVariant(initialVariant);
+        // Stream Live Layer-by-Layer Canvas Assembly (Item 26): backdrop -> grid rules -> typography -> cutouts
+        const fullOrderedLayers = buildStreamingLayers();
+        const stages = buildLayerAssemblyStages(fullOrderedLayers, canvasSize);
+        const revealedIds = new Set<string>();
+        for (let stageIdx = 0; stageIdx < stages.length; stageIdx += 1) {
+          const stage = stages[stageIdx]!;
+          options.onProgress?.('planning', stage.stageLabel, stageIdx + 1, stages.length);
+          for (const layer of stage.layers) {
+            revealedIds.add(layer.id);
+          }
+          const stageSnapshot = fullOrderedLayers.filter((l) => revealedIds.has(l.id));
+          const stageVariant = blueprintToVariant(sanitized, stageSnapshot, streamAssets, intent, canvasSize);
+          stageVariant.id = streamVariantId;
+          options.onStreamingVariant(stageVariant);
+        }
       }
 
       const processed = await processDesignBlueprint(sanitized, {

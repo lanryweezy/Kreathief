@@ -13,7 +13,8 @@ import { log } from '../utils/log';
 import { safeParseJSON, retryWithBackoff } from '../utils/errorHandling';
 import { authFetch } from '../utils/authFetch';
 import { syncCreditsFromResponseHeaders } from '../utils/creditSync';
-import { getSelectedAiModel, registerSelectedAiModelGetter } from './aiModelRegistry';
+import { getCurrentUserPlan, getSelectedAiModel, registerSelectedAiModelGetter } from './aiModelRegistry';
+import { selectTieredOpenRouterModel } from './aiDirector/tieredModelRouter';
 
 export { registerSelectedAiModelGetter };
 
@@ -670,13 +671,20 @@ export const callOpenRouterWithTools = async (options: {
   tools: Array<{ type: 'function'; function: { name: string; description: string; parameters: Record<string, any> } }>;
   toolChoice?: 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } };
   model?: string;
+  plan?: string;
+  taskKind?: 'rewrite' | 'quick_copy' | 'prompt_polish' | 'spatial_edit' | 'full_canvas_layout';
   maxTokens?: number;
   temperature?: number;
   signal?: AbortSignal;
   onToken?: (delta: string, accumulated: string) => void;
 }): Promise<OpenRouterToolTurnResponse> => {
   const endpoint = process.env.NODE_ENV === 'test' ? 'http://localhost:3000/api/openrouter' : '/api/openrouter';
-  const targetModel = options.model || 'anthropic/claude-sonnet-5.5';
+  const routed = selectTieredOpenRouterModel({
+    task: options.taskKind || 'full_canvas_layout',
+    plan: options.plan || getCurrentUserPlan(),
+    preferredProModel: options.model,
+  });
+  const targetModel = options.model || routed.model;
   const maxTokens = options.maxTokens ?? 4096;
   const externalSignal = options.signal;
   const wantStream = Boolean(options.onToken) && process.env.NODE_ENV !== 'test';
@@ -968,6 +976,36 @@ export const generateText = async (
 
     const systemInstruction = `You are a Principal Brand Copywriter. ${instruction}
 Maintain the original language. Keep it concise and human-sounding. NEVER use AI buzzword cliches ("Elevate", "Unleash", "Unlock", "Seamless", "Game-changer", "Experience the future", "Discover more") or emojis. Return ONLY the rewritten text.`;
+
+    // Tiered OpenRouter Cost Router (Item 25): route lightweight rewrites through Mistral 5 Flash / NVIDIA Nemotron first
+    try {
+      const routed = selectTieredOpenRouterModel({ task: 'rewrite', plan: getCurrentUserPlan() });
+      const orEndpoint = process.env.NODE_ENV === 'test' ? 'http://localhost:3000/api/openrouter' : '/api/openrouter';
+      const orRes = await authFetch(orEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: routed.model,
+          max_tokens: 256,
+          messages: [
+            { role: 'system', content: systemInstruction },
+            { role: 'user', content: `Input Text: "${currentText}"\n\nOutput:` },
+          ],
+        }),
+      });
+      if (orRes.ok) {
+        const orJson = await orRes.json().catch(() => null);
+        const rawOut = String(orJson?.choices?.[0]?.message?.content || '')
+          .trim()
+          .replace(/^["']+|["']+$/g, '')
+          .trim();
+        if (rawOut && rawOut !== currentText.trim()) {
+          return rawOut;
+        }
+      }
+    } catch {
+      // Gracefully fall back to Gemini endpoint when OpenRouter is unavailable
+    }
 
     const data = await callBackendGeminiAPI({
       modelName: 'gemini-2.5-flash',

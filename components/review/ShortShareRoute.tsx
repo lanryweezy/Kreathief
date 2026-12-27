@@ -4,6 +4,7 @@ import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { User } from '../../types';
 import { resolveShortShareLink, type ResolvedShortShare } from '../../utils/shareUtils';
+import { cloneProjectForRemix, stagePendingRemixProject } from '../../utils/remixLinkEngine';
 import { EditorSkeleton } from '../EditorSkeleton';
 import { BrandLoader } from '../BrandLoader';
 
@@ -109,21 +110,42 @@ export const ShortShareRoute: React.FC = () => {
       ? `/auth?mode=signup&redirect=/editor&ref=${encodeURIComponent(pendingRef)}`
       : '/auth?mode=signup&redirect=/editor';
 
+    const handleRemixInKreathief = () => {
+      const cloned = cloneProjectForRemix(resolution.project, resolution.slug);
+      stagePendingRemixProject(cloned);
+      const remixParams = new URLSearchParams({ remix: '1' });
+      if (pendingRef) {
+        remixParams.set('ref', pendingRef);
+      }
+      navigate(`/editor?${remixParams.toString()}`);
+    };
+
     return (
       <React.Suspense fallback={<EditorSkeleton />}>
         <Editor initialProject={resolution.project} onBack={() => navigate('/')} user={editorUser} />
-        {editorUser.isGuest && (
-          <a
-            href={signupHref}
-            data-testid="share-viral-cta"
-            className="fixed bottom-4 right-4 z-50 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0A0A0C]/90 hover:bg-[#14141A] border border-white/15 shadow-2xl backdrop-blur-md text-[11px] font-semibold text-zinc-200 hover:text-white transition-all"
+        <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="share-remix-cta"
+            onClick={handleRemixInKreathief}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white hover:bg-zinc-200 text-black shadow-2xl text-[11px] font-black uppercase tracking-wide transition-all"
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-            <span>Designed in Kreathief</span>
-            <span className="text-zinc-500">·</span>
-            <span className="text-white font-bold underline underline-offset-2">Start Free</span>
-          </a>
-        )}
+            <span>Remix in Kreathief</span>
+            <Icons.ArrowRight className="w-3.5 h-3.5" />
+          </button>
+          {editorUser.isGuest && (
+            <a
+              href={signupHref}
+              data-testid="share-viral-cta"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0A0A0C]/90 hover:bg-[#14141A] border border-white/15 shadow-2xl backdrop-blur-md text-[11px] font-semibold text-zinc-200 hover:text-white transition-all"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+              <span>Designed in Kreathief</span>
+              <span className="text-zinc-500">·</span>
+              <span className="text-white font-bold underline underline-offset-2">Start Free</span>
+            </a>
+          )}
+        </div>
       </React.Suspense>
     );
   }

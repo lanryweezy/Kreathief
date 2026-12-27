@@ -21,6 +21,23 @@ import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { MockupLibrary } from './MockupLibrary';
 import { MockupControls } from './MockupControls';
 import { ImageTo3dMeshSection } from './mockup/ImageTo3dMeshSection';
+import { MockupProWorkflowsModal, type MockupProWorkflowModalKind } from './mockup/MockupProWorkflowsModal';
+import { loadSimReady3DCatalog } from '../../services/simready3dCatalogService';
+import {
+  BRAND_KIT_10_PIECE_SLOTS,
+  buildBatchSkuPackManifest,
+  buildBrandKitColorwayPalette,
+  buildSimReadyPackagingMockups,
+  compose10PieceBrandKitBoard,
+  deleteCustomMockupPreset,
+  evaluatePrintPreflight,
+  loadCustomMockupPresets,
+  saveCustomMockupPreset,
+  type BatchSkuItem,
+  type CustomMockupPreset,
+  type RenderedBrandKitPiece,
+} from '../../utils/mockupProSuite';
+import { compressProofImageForShare, createClientProofRecord } from '../../utils/mockupClientProof';
 import type {
   ArtworkMaskShape,
   BackdropMode,
@@ -100,7 +117,7 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
   );
 
   const activeBrandColors = useMemo(() => {
-    return (activeBrandKit?.colors || []).filter((c) => /^#[0-9a-fA-F]{6}$/.test(c)).slice(0, 4);
+    return (activeBrandKit?.colors || []).filter((c) => /^#[0-9a-fA-F]{6}$/.test(c)).slice(0, 12);
   }, [activeBrandKit]);
 
   const activeBrandLogoUrl = useMemo(() => {
@@ -231,6 +248,29 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
   const [isExportingColorwayZip, setIsExportingColorwayZip] = useState(false);
   const [isExportingTechPack, setIsExportingTechPack] = useState(false);
   const [isExportingTurntable, setIsExportingTurntable] = useState(false);
+  const [turntableAspect, setTurntableAspect] = useState<'9:16' | '1:1' | '4:5'>('9:16');
+  const [activeProModal, setActiveProModal] = useState<MockupProWorkflowModalKind>(null);
+  const [simReadyPackagingMockups, setSimReadyPackagingMockups] = useState<
+    ReturnType<typeof buildSimReadyPackagingMockups>
+  >([]);
+  const [artworkNaturalDims, setArtworkNaturalDims] = useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
+  const [isGenerating10Kit, setIsGenerating10Kit] = useState(false);
+  const [brandKit10Progress, setBrandKit10Progress] = useState({ current: 0, total: 10, label: '' });
+  const [brandKit10Pieces, setBrandKit10Pieces] = useState<RenderedBrandKitPiece[]>([]);
+  const [batchSkus, setBatchSkus] = useState<BatchSkuItem[]>([]);
+  const [isExportingBatchSku, setIsExportingBatchSku] = useState(false);
+  const [batchSkuProgress, setBatchSkuProgress] = useState({ current: 0, total: 0, label: '' });
+  const [isCreatingClientProof, setIsCreatingClientProof] = useState(false);
+  const [generatedProofUrl, setGeneratedProofUrl] = useState('');
+  const [customPresets, setCustomPresets] = useState<CustomMockupPreset[]>(() => loadCustomMockupPresets());
+  const [cameraTilt, setCameraTilt] = useState<{ rotateX: number; rotateY: number; enabled: boolean }>({
+    rotateX: 0,
+    rotateY: 0,
+    enabled: false,
+  });
   const [secondaryPrintZone, setSecondaryPrintZone] = useState<SecondaryPrintZoneConfig>({
     enabled: false,
     zoneId: 'right_sleeve',
@@ -902,17 +942,52 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
 
   const liveIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Load extra UV-wrapped packaging blanks from NVIDIA SimReady catalog lazily
+  useEffect(() => {
+    let mounted = true;
+    loadSimReady3DCatalog()
+      .then((catalog) => {
+        if (mounted && catalog?.objects?.length) {
+          setSimReadyPackagingMockups(buildSimReadyPackagingMockups(catalog.objects, 12));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const mockups = useMemo(() => {
+    const mergeSimReady = (base: ReturnType<typeof getMockupsByCategory>) => {
+      if (simReadyPackagingMockups.length === 0) {
+        return base;
+      }
+      const seen = new Set(base.map((m) => m.id));
+      const extras = simReadyPackagingMockups.filter((m) => !seen.has(m.id));
+      return [...base, ...extras];
+    };
     if (searchQuery.trim()) {
-      return searchMockups(searchQuery);
+      const q = searchQuery.trim().toLowerCase();
+      const extraMatches = simReadyPackagingMockups.filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          (m.tags || []).some((t) => t.toLowerCase().includes(q)) ||
+          m.category.toLowerCase().includes(q)
+      );
+      const base = searchMockups(searchQuery);
+      const seen = new Set(base.map((m) => m.id));
+      return [...base, ...extraMatches.filter((m) => !seen.has(m.id))];
     }
     if (activeCategory === 'Recent') {
-      const all = getMockupsByCategory('All');
+      const all = mergeSimReady(getMockupsByCategory('All'));
       const byId = new Map(all.map((m) => [m.id, m]));
       return recentMockupIds.map((id) => byId.get(id)).filter((m): m is NonNullable<typeof m> => Boolean(m));
     }
+    if (activeCategory === 'All' || activeCategory === 'SimReady 3D Packaging') {
+      return mergeSimReady(getMockupsByCategory(activeCategory));
+    }
     return getMockupsByCategory(activeCategory);
-  }, [activeCategory, searchQuery, recentMockupIds]);
+  }, [activeCategory, searchQuery, recentMockupIds, simReadyPackagingMockups]);
 
   const filteredMockups = useMemo(() => {
     // Bolt Optimization: Replace O(N*M) double-array traversal (.filter().includes())
@@ -994,10 +1069,31 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
       }
       isHydratingMockupRef.current = true;
       const remembered = placementByMockupRef.current[currentMockup.id];
-      setPlacement(remembered ? { ...remembered } : currentMockup.defaultPlacement);
-      setCornerPoints(null);
-      setCurve(0);
-      setPerspectivePreset('flat');
+      const nextPlace: MockupPlacement = remembered
+        ? { ...remembered }
+        : (currentMockup.defaultPlacement as MockupPlacement);
+      setPlacement(nextPlace);
+      if (
+        nextPlace.useCornerPinning &&
+        nextPlace.cornerTopLeft &&
+        nextPlace.cornerTopRight &&
+        nextPlace.cornerBottomLeft &&
+        nextPlace.cornerBottomRight
+      ) {
+        setUseCornerPinning(true);
+        setCornerPoints({
+          topLeft: nextPlace.cornerTopLeft,
+          topRight: nextPlace.cornerTopRight,
+          bottomLeft: nextPlace.cornerBottomLeft,
+          bottomRight: nextPlace.cornerBottomRight,
+        });
+        setPerspectivePreset('angled');
+      } else {
+        setUseCornerPinning(false);
+        setCornerPoints(null);
+        setPerspectivePreset(nextPlace.curve ? 'curved' : 'flat');
+      }
+      setCurve(nextPlace.curve || 0);
       const def = currentMockup as {
         displacementIntensity?: number;
         substrateType?: string;
@@ -1193,9 +1289,10 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     backdropModeOverride?: BackdropMode,
     previewMaxDim?: number,
     canvasAspectOverride?: MockupCanvasAspect,
-    exportFormatOverride?: MockupExportFormat
+    exportFormatOverride?: MockupExportFormat,
+    artworkSrcOverride?: string
   ): Promise<string | null> => {
-    const activeDesignSrc = effectiveArtworkImage || previewImage;
+    const activeDesignSrc = artworkSrcOverride || effectiveArtworkImage || previewImage;
     if (!activeDesignSrc) {
       return null;
     }
@@ -1397,6 +1494,9 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     const activeSrc = effectiveArtworkImage || previewImage;
     if (!activeSrc || isDownloadingHD) {
       return;
+    }
+    if (printPreflightReport.requiresExportConfirmation && printPreflightReport.warnings[0]) {
+      addToast(`Print Preflight Warning: ${printPreflightReport.warnings[0]}`, 'info');
     }
     setIsDownloadingHD(true);
     try {
@@ -2050,7 +2150,8 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     }
     setIsGeneratingColorwayDrop(true);
     try {
-      const palette = selectColorwayDropPalette(activeBrandColors);
+      const brandPalette = buildBrandKitColorwayPalette(activeBrandColors, activeBrandKit?.name || 'Brand');
+      const palette = brandPalette.length > 0 ? brandPalette : selectColorwayDropPalette(activeBrandColors);
       const renderedItems: Array<{ name: string; hex: string; src: string }> = [];
       for (const swatch of palette) {
         const blobUrl = await generateComposite(
@@ -2075,15 +2176,18 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
           URL.revokeObjectURL(it.src);
         }
       });
-      onAddToCanvas(sheetDataUrl, `${currentMockup.name || 'Studio'} — 4-Colorway Drop`, 1);
+      onAddToCanvas(sheetDataUrl, `${currentMockup.name || 'Studio'} — ${renderedItems.length}-Colorway Brand Drop`, 1);
       const dlLink = document.createElement('a');
       dlLink.href = sheetDataUrl;
-      dlLink.download = `${(currentMockup.name || 'studio').toLowerCase().replace(/\s+/g, '-')}-4-colorway-drop.jpg`;
+      dlLink.download = `${(currentMockup.name || 'studio').toLowerCase().replace(/\s+/g, '-')}-brand-colorways.jpg`;
       dlLink.click();
-      addToast('Downloaded & added 4-Colorway Drop Sheet to canvas (0 credits).', 'success');
+      addToast(
+        `Downloaded & added ${renderedItems.length}-Colorway Brand Sync Sheet to canvas (0 credits).`,
+        'success'
+      );
     } catch (err) {
-      log.error('[MockupPanel] 4-Colorway Drop failed', err);
-      addToast('Could not build 4-Colorway Drop — add artwork or Sample Logo first.', 'error');
+      log.error('[MockupPanel] Colorway Drop failed', err);
+      addToast('Could not build Brand Colorway Drop — add artwork or Sample Logo first.', 'error');
     } finally {
       if (isMountedRef.current) {
         setIsGeneratingColorwayDrop(false);
@@ -2230,7 +2334,8 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
       addToast('Rendering 4 individual Shopify colorway SKUs into ZIP...', 'info');
       const [{ default: JSZip }] = await Promise.all([import('jszip')]);
       const zip = new JSZip();
-      const palette = selectColorwayDropPalette(activeBrandColors);
+      const brandPalette = buildBrandKitColorwayPalette(activeBrandColors, activeBrandKit?.name || 'Brand');
+      const palette = brandPalette.length > 0 ? brandPalette : selectColorwayDropPalette(activeBrandColors);
       const ext = resolveMockupDownloadFormat(exportFormat, backdropMode, false);
       const targetDim = Math.min(exportResolution, 1600);
       const filenames = buildColorwayZipFilenames(currentMockup.name || 'mockup', palette, ext);
@@ -2349,22 +2454,458 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     [addToast]
   );
 
-  const handleExportTurntableVideo = async () => {
+  // Measure active artwork natural dimensions for Item 15: Print-Ready Preflight & 300 DPI Warning
+  useEffect(() => {
+    const src = customArtworkRaw || effectiveArtworkImage || previewImage;
+    if (!src) {
+      setArtworkNaturalDims({ width: 0, height: 0 });
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (!cancelled) {
+        setArtworkNaturalDims({ width: img.naturalWidth || 0, height: img.naturalHeight || 0 });
+      }
+    };
+    img.onerror = () => {
+      if (!cancelled) {
+        setArtworkNaturalDims({ width: 0, height: 0 });
+      }
+    };
+    img.src = src;
+    return () => {
+      cancelled = true;
+    };
+  }, [customArtworkRaw, effectiveArtworkImage, previewImage]);
+
+  const printPreflightReport = useMemo(
+    () =>
+      evaluatePrintPreflight({
+        naturalWidth: artworkNaturalDims.width,
+        naturalHeight: artworkNaturalDims.height,
+        placementWidthPct: placement.width,
+        substrateType: currentSubstrateType,
+        printFinish,
+        secondaryZoneEnabled: secondaryPrintZone.enabled,
+        secondaryZoneWidthPct: secondaryPrintZone.width,
+      }),
+    [
+      artworkNaturalDims.width,
+      artworkNaturalDims.height,
+      placement.width,
+      currentSubstrateType,
+      printFinish,
+      secondaryPrintZone.enabled,
+      secondaryPrintZone.width,
+    ]
+  );
+
+  // Item 9: 1-Click "Upload Logo -> Full 10-Piece Brand Kit"
+  const handleUploadLogoFor10Kit = useCallback(
+    (file: File) => {
+      if (!file.type.startsWith('image/')) {
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        if (typeof ev.target?.result === 'string') {
+          setCustomArtworkRaw(ev.target.result);
+          setCustomArtworkName(file.name);
+          addToast(`Loaded "${file.name}" for 10-Piece Brand Kit.`, 'success');
+        }
+      };
+      reader.readAsDataURL(file);
+    },
+    [addToast]
+  );
+
+  const handleRun10PieceBrandKit = async () => {
+    if (isGenerating10Kit) {
+      return;
+    }
+    let artSrc = effectiveArtworkImage || previewImage || activeBrandLogoUrl;
+    if (!artSrc) {
+      artSrc = buildSampleStudioEmblemDataUrl();
+      setCustomArtworkRaw(artSrc);
+      setCustomArtworkName('Kreathief Sample Emblem');
+    }
+    setIsGenerating10Kit(true);
+    setBrandKit10Progress({ current: 0, total: BRAND_KIT_10_PIECE_SLOTS.length, label: 'Starting...' });
+    const results: RenderedBrandKitPiece[] = [];
+    const primaryBrandHex = activeBrandColors[0] || substrateColor || '';
+
+    try {
+      for (let i = 0; i < BRAND_KIT_10_PIECE_SLOTS.length; i++) {
+        const slot = BRAND_KIT_10_PIECE_SLOTS[i];
+        setBrandKit10Progress({ current: i + 1, total: BRAND_KIT_10_PIECE_SLOTS.length, label: slot.label });
+        const def = getMockupById(slot.mockupId);
+        if (!def) {
+          continue;
+        }
+        const blobUrl = await generateComposite(
+          def.bg,
+          def.defaultPlacement,
+          def.substrateType,
+          slot.supportsBrandRecolor && primaryBrandHex ? primaryBrandHex : '',
+          undefined,
+          1000,
+          '1:1',
+          'jpg',
+          artSrc
+        );
+        if (blobUrl) {
+          results.push({ slot, src: blobUrl, mockupName: def.name });
+        }
+      }
+      setBrandKit10Pieces(results);
+      addToast(`Generated ${results.length}-Piece Brand Kit (0 credits)!`, 'success');
+    } catch (err) {
+      log.error('[MockupPanel] 10-Piece Brand Kit failed', err);
+      addToast('Could not finish 10-Piece Brand Kit.', 'error');
+    } finally {
+      if (isMountedRef.current) {
+        setIsGenerating10Kit(false);
+      }
+    }
+  };
+
+  const handleAdd10PieceBoardToCanvas = async () => {
+    if (brandKit10Pieces.length === 0) {
+      return;
+    }
+    const boardUrl = await compose10PieceBrandKitBoard(
+      brandKit10Pieces,
+      activeBrandKit?.name || 'BRAND IDENTITY KIT',
+      activeBrandColors
+    );
+    onAddToCanvas(boardUrl, `${activeBrandKit?.name || 'Brand'} — 10-Piece Brand Kit`, 2400 / 1260);
+    addToast('Added 10-Piece Brand Kit Showcase Board to canvas.', 'success');
+  };
+
+  const handleDownload10PieceBrandKitZip = async () => {
+    if (brandKit10Pieces.length === 0) {
+      return;
+    }
+    const [{ default: JSZip }] = await Promise.all([import('jszip')]);
+    const zip = new JSZip();
+    for (const piece of brandKit10Pieces) {
+      const blob = await fetch(piece.src).then((r) => r.blob());
+      zip.file(`${piece.slot.filenameSlug}.jpg`, blob);
+    }
+    const boardDataUrl = await compose10PieceBrandKitBoard(
+      brandKit10Pieces,
+      activeBrandKit?.name || 'BRAND IDENTITY KIT',
+      activeBrandColors
+    );
+    const boardBlob = await fetch(boardDataUrl).then((r) => r.blob());
+    zip.file('00-brand-kit-10-piece-showcase-board.png', boardBlob);
+    const out = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(out);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(activeBrandKit?.name || 'brand').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-10-piece-brand-kit.zip`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+    addToast('Downloaded 10-Piece Brand Kit ZIP + Showcase Board!', 'success');
+  };
+
+  // Item 11: Batch Multi-SKU Mockup Exporter (N designs -> N separate Shopify-ready ZIP packs)
+  const handleExportBatchMultiSkuZip = async () => {
+    if (!currentMockup || batchSkus.length === 0 || isExportingBatchSku) {
+      return;
+    }
+    setIsExportingBatchSku(true);
+    try {
+      const [{ default: JSZip }] = await Promise.all([import('jszip')]);
+      const masterZip = new JSZip();
+      const manifests = buildBatchSkuPackManifest(batchSkus, currentMockup.name || 'mockup');
+      const targetDim = Math.min(exportResolution, 1400);
+      const hdBg = toHighResMockupUrl(currentMockup.bg, targetDim);
+      const primaryFmt = resolveMockupDownloadFormat(exportFormat, backdropMode, false);
+
+      const aspects: Array<{
+        aspect: MockupCanvasAspect;
+        suffix: string;
+        fmt: MockupExportFormat;
+        bgMode?: BackdropMode;
+      }> = [
+        { aspect: '1:1', suffix: '01-shopify-main-1x1', fmt: primaryFmt },
+        { aspect: '4:5', suffix: '02-ig-feed-4x5', fmt: primaryFmt },
+        { aspect: '9:16', suffix: '03-story-9x16', fmt: primaryFmt },
+        { aspect: '1:1', suffix: '04-transparent-cutout', fmt: 'png', bgMode: 'transparent' },
+      ];
+
+      for (let i = 0; i < batchSkus.length; i++) {
+        const sku = batchSkus[i];
+        const desc = manifests[i];
+        setBatchSkuProgress({ current: i + 1, total: batchSkus.length, label: sku.name });
+        const skuZip = new JSZip();
+        for (const item of aspects) {
+          const blobUrl = await generateComposite(
+            hdBg,
+            placement,
+            undefined,
+            undefined,
+            item.bgMode,
+            targetDim,
+            item.aspect,
+            item.fmt,
+            sku.dataUrl
+          );
+          if (blobUrl) {
+            const blob = await fetch(blobUrl).then((r) => r.blob());
+            skuZip.file(`${desc.skuSlug}-${item.suffix}.${item.fmt}`, blob);
+            if (blobUrl.startsWith('blob:')) {
+              URL.revokeObjectURL(blobUrl);
+            }
+          }
+        }
+        const skuZipBlob = await skuZip.generateAsync({ type: 'blob' });
+        masterZip.file(desc.skuZipFilename, skuZipBlob);
+      }
+
+      const masterBlob = await masterZip.generateAsync({ type: 'blob' });
+      const dlUrl = URL.createObjectURL(masterBlob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = `kreathief-${batchSkus.length}-sku-shopify-packs.zip`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+      addToast(`Exported ${batchSkus.length} separate Shopify-ready SKU ZIP packs (0 credits)!`, 'success');
+    } catch (err) {
+      log.error('[MockupPanel] Batch Multi-SKU export failed', err);
+      addToast('Could not finish Batch Multi-SKU export.', 'error');
+    } finally {
+      if (isMountedRef.current) {
+        setIsExportingBatchSku(false);
+      }
+    }
+  };
+
+  // Item 16: Interactive Client Proof Link (No Account Required)
+  const handleCreateClientProof = async (title: string) => {
+    if (!currentMockup || isCreatingClientProof) {
+      return;
+    }
+    setIsCreatingClientProof(true);
+    try {
+      const frontRaw = aiSceneResult || generatedPreview || currentMockup.bg;
+      const frontCompressed = await compressProofImageForShare(frontRaw, 760);
+      const views: Array<{ id: string; label: string; imageUrl: string }> = [
+        { id: 'front', label: 'Front View', imageUrl: frontCompressed },
+      ];
+
+      // Add Back angle automatically for fabric apparel mockups
+      if (currentSubstrateType === 'fabric') {
+        const backDef = getMockupById('boxy_tee_back');
+        if (backDef && (effectiveArtworkImage || previewImage)) {
+          const backBlobUrl = await generateComposite(
+            backDef.bg,
+            backDef.defaultPlacement,
+            'fabric',
+            substrateColor,
+            undefined,
+            760,
+            '1:1'
+          );
+          if (backBlobUrl) {
+            views.push({
+              id: 'back',
+              label: 'Back View',
+              imageUrl: await compressProofImageForShare(backBlobUrl, 760),
+            });
+            if (backBlobUrl.startsWith('blob:')) {
+              URL.revokeObjectURL(backBlobUrl);
+            }
+          }
+        }
+      }
+
+      // Add Sleeve / Secondary detail view if enabled
+      if (secondaryPrintZone.enabled) {
+        views.push({
+          id: 'sleeve',
+          label: `Detail (${secondaryPrintZone.zoneId.replace(/_/g, ' ')})`,
+          imageUrl: frontCompressed,
+        });
+      }
+
+      const { shareUrl } = createClientProofRecord({
+        title: title.trim() || `${currentMockup.name} — Client Proof`,
+        brandName: activeBrandKit?.name || 'Kreathief Studio',
+        specs: {
+          productName: currentMockup.name || 'Studio Mockup',
+          garmentColorHex: substrateColor || undefined,
+          fabricWash,
+          printFinish,
+          dpiSummary: printPreflightReport.headline,
+          secondaryZone: secondaryPrintZone.enabled ? secondaryPrintZone.zoneId : undefined,
+        },
+        views,
+      });
+      setGeneratedProofUrl(shareUrl);
+      try {
+        await navigator.clipboard?.writeText(shareUrl);
+      } catch {
+        // Ignore clipboard denial
+      }
+      addToast('Client Proof Link generated & copied (no client login needed).', 'success');
+    } catch (err) {
+      log.error('[MockupPanel] Client Proof creation failed', err);
+      addToast('Could not generate Client Proof Link.', 'error');
+    } finally {
+      if (isMountedRef.current) {
+        setIsCreatingClientProof(false);
+      }
+    }
+  };
+
+  // Item 17: Save & Apply Full Custom Mockup Presets
+  const handleSaveCustomPreset = useCallback(
+    (name: string) => {
+      const updated = saveCustomMockupPreset({
+        name,
+        mockupId: activeMockupId,
+        cameraTilt,
+        lightingPreset: activeLightingPreset,
+        shadowIntensity,
+        reflectionIntensity,
+        lightingBrightness,
+        lightingContrast,
+        goboOverlay,
+        fabricWash,
+        substrateColor,
+        backdropMode,
+        customBackdropColor,
+        gradientPreset,
+        canvasAspect,
+        printFinish,
+        artworkTintColor,
+        allOverPattern,
+        patternRepeatStyle,
+        artworkMaskShape,
+        placement,
+        secondaryPrintZone,
+      });
+      setCustomPresets(updated);
+      addToast(`Saved reusable studio preset "${name}".`, 'success');
+    },
+    [
+      activeMockupId,
+      cameraTilt,
+      activeLightingPreset,
+      shadowIntensity,
+      reflectionIntensity,
+      lightingBrightness,
+      lightingContrast,
+      goboOverlay,
+      fabricWash,
+      substrateColor,
+      backdropMode,
+      customBackdropColor,
+      gradientPreset,
+      canvasAspect,
+      printFinish,
+      artworkTintColor,
+      allOverPattern,
+      patternRepeatStyle,
+      artworkMaskShape,
+      placement,
+      secondaryPrintZone,
+      addToast,
+    ]
+  );
+
+  const handleApplyCustomPreset = useCallback(
+    (preset: CustomMockupPreset) => {
+      setCameraTilt(preset.cameraTilt);
+      setActiveLightingPreset(preset.lightingPreset);
+      setShadowIntensity(preset.shadowIntensity);
+      setReflectionIntensity(preset.reflectionIntensity);
+      setLightingBrightness(preset.lightingBrightness);
+      setLightingContrast(preset.lightingContrast);
+      setGoboOverlay(preset.goboOverlay);
+      setFabricWash(preset.fabricWash);
+      setSubstrateColor(preset.substrateColor);
+      setBackdropMode(preset.backdropMode);
+      setCustomBackdropColor(preset.customBackdropColor);
+      setGradientPreset(preset.gradientPreset);
+      setCanvasAspect(preset.canvasAspect);
+      setPrintFinish(preset.printFinish);
+      setArtworkTintColor(preset.artworkTintColor);
+      setAllOverPattern(preset.allOverPattern);
+      setPatternRepeatStyle(preset.patternRepeatStyle);
+      setArtworkMaskShape(preset.artworkMaskShape);
+      setPlacement({ ...preset.placement });
+      setSecondaryPrintZone({ ...preset.secondaryPrintZone });
+      addToast(`Applied studio preset "${preset.name}" (camera, lighting, wash & zones).`, 'success');
+    },
+    [addToast]
+  );
+
+  const handleDeleteCustomPreset = useCallback((id: string) => {
+    setCustomPresets(deleteCustomMockupPreset(id));
+  }, []);
+
+  const handleImportCustomPresets = useCallback(
+    (imported: CustomMockupPreset[]) => {
+      let current = loadCustomMockupPresets();
+      for (const item of imported) {
+        current = saveCustomMockupPreset({
+          name: item.name,
+          mockupId: item.mockupId || activeMockupId,
+          cameraTilt: item.cameraTilt || { rotateX: 0, rotateY: 0, enabled: false },
+          lightingPreset: item.lightingPreset ?? 'softbox',
+          shadowIntensity: item.shadowIntensity ?? 1,
+          reflectionIntensity: item.reflectionIntensity ?? 0.15,
+          lightingBrightness: item.lightingBrightness ?? 100,
+          lightingContrast: item.lightingContrast ?? 100,
+          goboOverlay: item.goboOverlay || 'none',
+          fabricWash: item.fabricWash || 'clean',
+          substrateColor: item.substrateColor || '',
+          backdropMode: item.backdropMode || 'original',
+          customBackdropColor: item.customBackdropColor || '#111218',
+          gradientPreset: item.gradientPreset || 'sunset',
+          canvasAspect: item.canvasAspect || '1:1',
+          printFinish: item.printFinish || 'auto',
+          artworkTintColor: item.artworkTintColor || '',
+          allOverPattern: Boolean(item.allOverPattern),
+          patternRepeatStyle: item.patternRepeatStyle || 'brick',
+          artworkMaskShape: item.artworkMaskShape || 'none',
+          placement: item.placement,
+          secondaryPrintZone: item.secondaryPrintZone || secondaryPrintZone,
+        });
+      }
+      setCustomPresets(current);
+      addToast(`Imported ${imported.length} custom mockup preset(s).`, 'success');
+    },
+    [activeMockupId, secondaryPrintZone, addToast]
+  );
+
+  const handleExportTurntableVideo = async (aspectOverride?: '9:16' | '1:1' | '4:5') => {
     const src = aiSceneResult || generatedPreview || currentMockup?.bg;
     if (!src || isExportingTurntable) {
       return;
     }
+    const targetAspect = aspectOverride || turntableAspect;
     setIsExportingTurntable(true);
     try {
-      addToast('Rendering 5s 3D Turntable video...', 'info');
+      addToast(`Rendering 5s 360° Turntable video (${targetAspect})...`, 'info');
       const [{ export3DMockupTurntableVideo }, { downloadBlob }] = await Promise.all([
         import('../../services/videoExportService'),
         import('../../services/exportService'),
       ]);
-      const blob = await export3DMockupTurntableVideo(src, { durationSeconds: 5, fps: 30 });
+      const blob = await export3DMockupTurntableVideo(src, {
+        aspect: targetAspect,
+        durationSeconds: 5,
+        fps: 30,
+        productLabel: currentMockup?.name?.split('—')[0]?.trim(),
+      });
       const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-      downloadBlob(blob, `${currentMockup?.id || 'product'}_3d_turntable.${ext}`);
-      addToast(`Exported 5s 3D Turntable (${ext.toUpperCase()}).`, 'success');
+      downloadBlob(blob, `${currentMockup?.id || 'product'}_360_turntable_${targetAspect.replace(':', 'x')}.${ext}`);
+      addToast(`Exported 5s 360° Turntable (${targetAspect} · ${ext.toUpperCase()}).`, 'success');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '3D Turntable export failed';
       addToast(msg, 'error');
@@ -2568,8 +3109,13 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
     hasSecondaryArtwork: Boolean(secondaryArtworkSrc),
     onUploadSecondaryArtwork: handleUploadSecondaryArtwork,
     onClearSecondaryArtwork: () => setSecondaryArtworkSrc(null),
-    onExportTurntableVideo: handleExportTurntableVideo,
+    onExportTurntableVideo: () => void handleExportTurntableVideo(),
     isExportingTurntable,
+    turntableAspect,
+    setTurntableAspect,
+    printPreflightReport,
+    customPresetsCount: customPresets.length,
+    onOpenProModal: (kind: MockupProWorkflowModalKind) => setActiveProModal(kind),
     artboardsList: artboards.map((a, idx) => ({ id: a.id, name: a.name || `Artboard ${idx + 1}` })),
     activeArtboardId,
     onSelectArtboard: (id: string) => {
@@ -3618,11 +4164,80 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
               </div>
             </div>
           )}
+          {/* Streamlined Phone-First Bottom Action Dock (< 1024px only; zero desktop footprint) */}
+          <div
+            data-testid="mockup-mobile-action-dock"
+            className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0A0A0E]/95 backdrop-blur-2xl border-t border-white/10 px-3 py-2.5 flex items-center justify-between gap-2"
+          >
+            <button
+              type="button"
+              onClick={() => setMobileStudioPane('products')}
+              className="flex-1 py-2 px-2 rounded-xl bg-white/[0.06] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95 transition-all"
+            >
+              Blanks
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileStudioPane('style');
+                handleShuffleStudioLook();
+              }}
+              className="flex-1 py-2 px-2 rounded-xl bg-white/[0.06] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95 transition-all"
+            >
+              Shuffle
+            </button>
+            <button
+              type="button"
+              disabled={isExportingStorefrontZip}
+              onClick={() => void handleExportStorefrontZip()}
+              className="flex-1 py-2 px-2 rounded-xl bg-white/[0.08] border border-white/15 text-[11px] font-bold text-white active:scale-95 transition-all disabled:opacity-50"
+            >
+              {isExportingStorefrontZip ? 'ZIP...' : 'ZIP Pack'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleAddToCanvas()}
+              className="flex-[1.3] py-2 px-3 rounded-xl bg-white text-black text-[11px] font-black uppercase tracking-wide active:scale-95 transition-all"
+            >
+              Use Mockup
+            </button>
+          </div>
         </div>
 
         <div className={`${mobileStudioPane === 'style' ? 'flex' : 'hidden'} lg:flex flex-1 lg:flex-none min-h-0`}>
           <MockupControls {...controlsProps} />
         </div>
+        <MockupProWorkflowsModal
+          activeModal={activeProModal}
+          onClose={() => setActiveProModal(null)}
+          brandName={activeBrandKit?.name || 'Brand'}
+          brandColors={activeBrandColors}
+          hasArtwork={hasArtworkToDisplay}
+          isGenerating10Kit={isGenerating10Kit}
+          brandKit10Progress={brandKit10Progress}
+          brandKit10Pieces={brandKit10Pieces}
+          onUploadLogoFor10Kit={handleUploadLogoFor10Kit}
+          onRun10PieceBrandKit={() => void handleRun10PieceBrandKit()}
+          onDownload10PieceBrandKitZip={() => void handleDownload10PieceBrandKitZip()}
+          onAdd10PieceBoardToCanvas={() => void handleAdd10PieceBoardToCanvas()}
+          activeProductName={currentMockup?.name || 'Studio Mockup'}
+          placementWidthPct={placement.width}
+          substrateType={currentSubstrateType}
+          printFinish={printFinish}
+          batchSkus={batchSkus}
+          setBatchSkus={setBatchSkus}
+          isExportingBatchSku={isExportingBatchSku}
+          batchSkuProgress={batchSkuProgress}
+          onExportBatchMultiSkuZip={() => void handleExportBatchMultiSkuZip()}
+          isCreatingClientProof={isCreatingClientProof}
+          generatedProofUrl={generatedProofUrl}
+          onCreateClientProof={(title) => void handleCreateClientProof(title)}
+          customPresets={customPresets}
+          onSaveCustomPreset={handleSaveCustomPreset}
+          onApplyCustomPreset={handleApplyCustomPreset}
+          onDeleteCustomPreset={handleDeleteCustomPreset}
+          onImportCustomPresets={handleImportCustomPresets}
+        />
       </div>
     );
   }
@@ -3790,6 +4405,37 @@ export const MockupPanel: React.FC<MockupPanelProps> = ({ onExportForMockup, var
       </div>
 
       {showModal && previewImage && <MockupModal designImage={previewImage} onClose={() => setShowModal(false)} />}
+      <MockupProWorkflowsModal
+        activeModal={activeProModal}
+        onClose={() => setActiveProModal(null)}
+        brandName={activeBrandKit?.name || 'Brand'}
+        brandColors={activeBrandColors}
+        hasArtwork={hasArtworkToDisplay}
+        isGenerating10Kit={isGenerating10Kit}
+        brandKit10Progress={brandKit10Progress}
+        brandKit10Pieces={brandKit10Pieces}
+        onUploadLogoFor10Kit={handleUploadLogoFor10Kit}
+        onRun10PieceBrandKit={() => void handleRun10PieceBrandKit()}
+        onDownload10PieceBrandKitZip={() => void handleDownload10PieceBrandKitZip()}
+        onAdd10PieceBoardToCanvas={() => void handleAdd10PieceBoardToCanvas()}
+        activeProductName={currentMockup?.name || 'Studio Mockup'}
+        placementWidthPct={placement.width}
+        substrateType={currentSubstrateType}
+        printFinish={printFinish}
+        batchSkus={batchSkus}
+        setBatchSkus={setBatchSkus}
+        isExportingBatchSku={isExportingBatchSku}
+        batchSkuProgress={batchSkuProgress}
+        onExportBatchMultiSkuZip={() => void handleExportBatchMultiSkuZip()}
+        isCreatingClientProof={isCreatingClientProof}
+        generatedProofUrl={generatedProofUrl}
+        onCreateClientProof={(title) => void handleCreateClientProof(title)}
+        customPresets={customPresets}
+        onSaveCustomPreset={handleSaveCustomPreset}
+        onApplyCustomPreset={handleApplyCustomPreset}
+        onDeleteCustomPreset={handleDeleteCustomPreset}
+        onImportCustomPresets={handleImportCustomPresets}
+      />
     </div>
   );
 };

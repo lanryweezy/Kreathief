@@ -11,7 +11,8 @@ export interface Studio3DAssetHit {
   packId: string;
   packTitle: string;
   keywords: string[];
-  source: 'local-nb3' | 'cloud-nb3';
+  source: 'local-nb3' | 'cloud-nb3' | 'simready-3d' | 'human-cutouts';
+  license?: string;
 }
 
 interface CloudAssetsApiResponse {

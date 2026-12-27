@@ -35,6 +35,8 @@ import {
   type SavedMockupLook,
   type SessionArtworkItem,
 } from '../../utils/mockupArtworkHelper';
+import { LOOKBOOK_SCENE_PRESETS, type PrintPreflightReport } from '../../utils/mockupProSuite';
+import type { MockupProWorkflowModalKind } from './mockup/MockupProWorkflowsModal';
 
 const PRINT_FINISH_OPTIONS: Array<{ id: PrintFinish; label: string; desc: string }> = [
   { id: 'auto', label: 'Auto', desc: 'Match surface' },
@@ -190,6 +192,11 @@ export interface MockupControlsProps {
   onClearSecondaryArtwork?: () => void;
   onExportTurntableVideo?: () => void;
   isExportingTurntable?: boolean;
+  turntableAspect?: '9:16' | '1:1' | '4:5';
+  setTurntableAspect?: (aspect: '9:16' | '1:1' | '4:5') => void;
+  printPreflightReport?: PrintPreflightReport;
+  customPresetsCount?: number;
+  onOpenProModal?: (kind: MockupProWorkflowModalKind) => void;
   artboardsList?: Array<{ id: string; name: string }>;
   activeArtboardId?: string | null;
   onSelectArtboard?: (id: string) => void;
@@ -321,6 +328,11 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
   onClearSecondaryArtwork,
   onExportTurntableVideo,
   isExportingTurntable = false,
+  turntableAspect = '9:16',
+  setTurntableAspect,
+  printPreflightReport,
+  customPresetsCount = 0,
+  onOpenProModal,
   artboardsList = [],
   activeArtboardId = null,
   onSelectArtboard,
@@ -1905,40 +1917,20 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                     Place your product in a new editorial setting while keeping your artwork pixel-locked.
                   </p>
                   <div className="grid grid-cols-2 gap-1.5">
-                    {[
-                      {
-                        label: 'Lagos Golden Hour',
-                        p: 'minimalist architectural concrete studio in Lagos at golden hour, warm directional sunlight',
-                      },
-                      { label: 'Marble Counter', p: 'luxury travertine marble counter with soft morning sunbeams' },
-                      {
-                        label: 'Tokyo Rain',
-                        p: 'moody streetwear editorial in Tokyo rain at night, wet asphalt reflections',
-                      },
-                      {
-                        label: 'Warm Studio',
-                        p: 'clean Scandinavian cyclorama studio with warm diffused softbox lighting',
-                      },
-                      {
-                        label: 'Editorial Concrete',
-                        p: 'high-fashion brutalist concrete loft with crisp architectural daylight beams',
-                      },
-                      {
-                        label: 'Boutique Shelf',
-                        p: 'luxury oak boutique display table with soft gallery track lighting and linen accents',
-                      },
-                    ].map((chip) => (
+                    {LOOKBOOK_SCENE_PRESETS.map((chip) => (
                       <button
-                        key={chip.label}
+                        key={chip.id}
                         type="button"
+                        data-testid={`lookbook-scene-chip-${chip.id}`}
                         onClick={() => {
-                          setAiScenePrompt(chip.p);
-                          onGenerateAIScene(chip.p);
+                          setAiScenePrompt(chip.prompt);
+                          onGenerateAIScene(chip.prompt);
                         }}
                         disabled={isGeneratingAIScene}
-                        className="px-2 py-1.5 bg-white/[0.04] hover:bg-white/10 border border-white/10 hover:border-white/25 rounded-lg text-[10px] font-medium text-zinc-200 hover:text-white transition-colors disabled:opacity-40 text-left"
+                        className="px-2 py-1.5 bg-white/[0.04] hover:bg-white/10 border border-white/10 hover:border-white/25 rounded-lg text-[10px] font-medium text-zinc-200 hover:text-white transition-colors disabled:opacity-40 text-left flex items-center justify-between gap-1"
                       >
-                        {chip.label}
+                        <span className="truncate">{chip.label}</span>
+                        <span className="text-[8px] font-mono uppercase text-zinc-500 shrink-0">{chip.badge}</span>
                       </button>
                     ))}
                   </div>
@@ -1990,16 +1982,82 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   </button>
                 )}
                 {onExportTurntableVideo && (
-                  <button
-                    type="button"
-                    data-testid="mockup-turntable-video-btn"
-                    onClick={onExportTurntableVideo}
-                    disabled={isExportingTurntable}
-                    className="w-full py-2 rounded-xl text-[11px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-40"
-                  >
-                    <Icons.Film className="w-3.5 h-3.5" />
-                    {isExportingTurntable ? 'Rendering 5s Video...' : 'Export 5s 3D Turntable Video'}
-                  </button>
+                  <div className="space-y-1.5">
+                    {setTurntableAspect && (
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="text-zinc-400">360° Video Format</span>
+                        <div className="flex items-center gap-1 bg-black/50 p-0.5 rounded-md border border-white/10">
+                          {(['9:16', '1:1', '4:5'] as const).map((asp) => (
+                            <button
+                              key={asp}
+                              type="button"
+                              data-testid={`turntable-aspect-${asp.replace(':', '-')}`}
+                              onClick={() => setTurntableAspect(asp)}
+                              className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold transition-colors ${
+                                turntableAspect === asp ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
+                              }`}
+                            >
+                              {asp === '9:16' ? 'Reels 9:16' : asp}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="mockup-turntable-video-btn"
+                      onClick={onExportTurntableVideo}
+                      disabled={isExportingTurntable}
+                      className="w-full py-2 rounded-xl text-[11px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-40"
+                    >
+                      <Icons.Film className="w-3.5 h-3.5" />
+                      {isExportingTurntable
+                        ? 'Rendering 5s 360° Video...'
+                        : `Export 5s 360° Turntable (${turntableAspect})`}
+                    </button>
+                  </div>
+                )}
+
+                {onOpenProModal && (
+                  <div className="pt-2.5 border-t border-white/[0.06] space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 block">
+                      Agency &amp; Brand Pro Tools
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="open-brand-kit-10-btn"
+                        onClick={() => onOpenProModal('brand-kit-10')}
+                        className="px-2 py-2 rounded-lg bg-white/[0.06] hover:bg-white/12 border border-white/15 text-[10px] font-semibold text-white text-left"
+                      >
+                        10-Piece Brand Kit
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="open-batch-sku-btn"
+                        onClick={() => onOpenProModal('batch-sku')}
+                        className="px-2 py-2 rounded-lg bg-white/[0.06] hover:bg-white/12 border border-white/15 text-[10px] font-semibold text-white text-left"
+                      >
+                        Batch Multi-SKU ZIP
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="open-client-proof-btn"
+                        onClick={() => onOpenProModal('client-proof')}
+                        className="px-2 py-2 rounded-lg bg-white/[0.06] hover:bg-white/12 border border-white/15 text-[10px] font-semibold text-white text-left"
+                      >
+                        Client Proof Link
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="open-custom-presets-btn"
+                        onClick={() => onOpenProModal('custom-presets')}
+                        className="px-2 py-2 rounded-lg bg-white/[0.06] hover:bg-white/12 border border-white/15 text-[10px] font-semibold text-white text-left"
+                      >
+                        Custom Presets ({customPresetsCount})
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
@@ -2187,6 +2245,58 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   <span className="text-[9.5px] font-mono text-emerald-300">SPEC</span>
                 </button>
               )}
+              {onOpenProModal && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="mockup-export-brand-kit-10-btn"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      onOpenProModal('brand-kit-10');
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/12 border border-white/15 text-left text-[11px] font-semibold text-white flex items-center justify-between"
+                  >
+                    <span>1-Click 10-Piece Brand Kit</span>
+                    <span className="text-[9.5px] font-mono text-emerald-300">10x ZIP</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="mockup-export-batch-sku-btn"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      onOpenProModal('batch-sku');
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left text-[11px] font-medium text-zinc-100 flex items-center justify-between"
+                  >
+                    <span>Batch Multi-SKU Shopify Exporter</span>
+                    <span className="text-[9.5px] font-mono text-zinc-400">Multi-ZIP</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="mockup-export-client-proof-btn"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      onOpenProModal('client-proof');
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left text-[11px] font-medium text-zinc-100 flex items-center justify-between"
+                  >
+                    <span>Interactive Client Proof Link</span>
+                    <span className="text-[9.5px] font-mono text-amber-300">SHARE</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="mockup-export-custom-presets-btn"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      onOpenProModal('custom-presets');
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left text-[11px] font-medium text-zinc-100 flex items-center justify-between"
+                  >
+                    <span>Save / Load Custom Studio Presets</span>
+                    <span className="text-[9.5px] font-mono text-zinc-400">{customPresetsCount}</span>
+                  </button>
+                </>
+              )}
               {onExportTurntableVideo && (
                 <button
                   type="button"
@@ -2201,6 +2311,26 @@ export const MockupControls: React.FC<MockupControlsProps> = ({
                   <span className="text-[9.5px] font-mono text-emerald-300">MP4</span>
                 </button>
               )}
+            </div>
+          )}
+
+          {/* Item 15: Live Print-Ready Preflight & 300 DPI Warning Pill */}
+          {printPreflightReport && hasArtworkToDisplay && printPreflightReport.effectiveDpi > 0 && (
+            <div
+              data-testid="mockup-dpi-preflight-badge"
+              className={`mb-2 px-2.5 py-1.5 rounded-lg border text-[10px] flex items-center justify-between gap-2 ${
+                printPreflightReport.status === 'pass'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                  : printPreflightReport.status === 'caution'
+                    ? 'bg-amber-500/12 border-amber-500/35 text-amber-200'
+                    : 'bg-rose-500/15 border-rose-500/40 text-rose-200'
+              }`}
+              title={printPreflightReport.warnings.join(' ') || printPreflightReport.headline}
+            >
+              <span className="font-semibold truncate">{printPreflightReport.headline}</span>
+              <span className="font-mono text-[9.5px] shrink-0">
+                {printPreflightReport.physicalWidthInches}&quot; · min {printPreflightReport.recommendedMinPx}px
+              </span>
             </div>
           )}
 

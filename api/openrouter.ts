@@ -164,6 +164,10 @@ export default async function handler(req: any, res: any) {
       'deepseek/deepseek-v4.1-flash',
       'qwen/qwen-4-max',
       'meta-llama/llama-4-scout',
+      'nvidia/llama-3.3-nemotron-super-49b-v1.5',
+      'nvidia/nemotron-4-mini',
+      'mistralai/mistral-5-flash',
+      'mistralai/mistral-5-nano',
     ];
 
     if (!ALLOWED_MODELS.includes(model)) {
@@ -224,6 +228,10 @@ export default async function handler(req: any, res: any) {
       'openai/gpt-6.3-astra': 'openai/gpt-6.2-astra',
       'deepseek/deepseek-v4.1-flash': 'google/gemini-2.5-flash',
       'qwen/qwen-4-max': 'anthropic/claude-sonnet-4',
+      'nvidia/llama-3.3-nemotron-super-49b-v1.5': 'google/gemini-2.5-flash-lite',
+      'nvidia/nemotron-4-mini': 'google/gemini-2.5-flash-lite',
+      'mistralai/mistral-5-flash': 'google/gemini-2.5-flash-lite',
+      'mistralai/mistral-5-nano': 'google/gemini-2.5-flash-lite',
     };
 
     const supportsTemperature = (targetModel: string) =>

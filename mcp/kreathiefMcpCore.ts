@@ -1545,6 +1545,64 @@ export const KREATHIEF_MCP_TOOLS = [
     },
   },
   {
+    name: 'media_designer_generate_poster',
+    description:
+      'Headless Bot #4 (Media Designer): Generate an editable poster directly from a brief with 3 creative directions (swiss-editorial, bold-streetwear, luxury-minimal) and optional strict Brand Kit DNA lock.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    inputSchema: {
+      type: 'object',
+      required: ['brief'],
+      properties: {
+        brief: { type: 'string', description: 'Campaign or poster brief.' },
+        direction: {
+          type: 'string',
+          enum: ['swiss-editorial', 'bold-streetwear', 'luxury-minimal'],
+          description: 'Layout aesthetic archetype (default swiss-editorial).',
+        },
+        brandName: { type: 'string' },
+        brandColors: { type: 'array', items: { type: 'string' } },
+        headingFont: { type: 'string' },
+        bodyFont: { type: 'string' },
+        width: { type: 'number' },
+        height: { type: 'number' },
+      },
+    },
+  },
+  {
+    name: 'media_designer_generate_carousel',
+    description:
+      'Headless Bot #4 (Media Designer): Generate a cohesive 5-10 slide LinkedIn/Instagram carousel deck with locked 72px safe margins, matching typography, and automatic slide numbering.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    inputSchema: {
+      type: 'object',
+      required: ['topic'],
+      properties: {
+        topic: { type: 'string', description: 'Carousel topic or hook title.' },
+        slideCount: { type: 'number', minimum: 5, maximum: 10 },
+        format: { type: 'string', enum: ['linkedin-4-5', 'instagram-4-5', 'square-1-1'] },
+        authorHandle: { type: 'string' },
+        brandColors: { type: 'array', items: { type: 'string' } },
+      },
+    },
+  },
+  {
+    name: 'media_designer_brand_kit_mockups',
+    description:
+      'Headless Bot #4 (Media Designer): Produce the 10-Piece Brand Kit mockup blueprint (Hoodie, Tee, Cap, Tote, Shipping Box, Mug, iPhone, Billboard, Card, Sticker) with print DPI preflight metadata.',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    inputSchema: {
+      type: 'object',
+      required: ['brandName'],
+      properties: {
+        brandName: { type: 'string' },
+        logoUrl: { type: 'string' },
+        logoWidthPx: { type: 'number' },
+        logoHeightPx: { type: 'number' },
+        brandColors: { type: 'array', items: { type: 'string' } },
+      },
+    },
+  },
+  {
     name: 'export',
     description:
       'Export the active or target Kreathief artboard to standalone SVG, PNG (local stdio with sharp), or Kreathief project JSON.',
@@ -2910,6 +2968,281 @@ export async function handleKreathiefMcpRequest(
           byteLength: svg.length,
         };
         return { jsonrpc: '2.0', id, result: toolOk(out) };
+      }
+
+      if (toolName === 'media_designer_generate_poster') {
+        const project = await adapter.getProject(args.projectId);
+        const brief = String(args.brief || 'Modern Studio Launch 2027').trim();
+        const direction = String(args.direction || 'swiss-editorial') as
+          | 'swiss-editorial'
+          | 'bold-streetwear'
+          | 'luxury-minimal';
+        const width = Math.max(400, Math.min(2400, Number(args.width) || 1080));
+        const height = Math.max(400, Math.min(2400, Number(args.height) || 1350));
+        const brandColors = Array.isArray(args.brandColors)
+          ? args.brandColors.map((c: unknown) => String(c)).filter((c: string) => /^#[0-9a-fA-F]{6}$/.test(c))
+          : [];
+        const bg = brandColors[0] || (direction === 'swiss-editorial' ? '#F4F1EA' : '#0B0B0F');
+        const accent = brandColors[1] || (direction === 'swiss-editorial' ? '#E04F33' : '#F59E0B');
+        const ink = direction === 'swiss-editorial' && !brandColors[0] ? '#121214' : '#FAFAFA';
+        const headingFont = String(args.headingFont || (direction === 'bold-streetwear' ? 'Syne' : 'Playfair Display'));
+        const bodyFont = String(args.bodyFont || 'Inter');
+        const words = brief.split(/\s+/).filter(Boolean);
+        const headline = words.slice(0, Math.min(5, words.length)).join(' ').toUpperCase();
+        const subhead = words.slice(5, 18).join(' ') || 'Editable poster generated via Kreathief Media Designer API.';
+        const ts = Date.now().toString(36);
+        const boardId = `mcp-poster-${ts}`;
+        const board: Artboard = {
+          id: boardId,
+          name: `${String(args.brandName || 'Poster')} (${direction})`,
+          x: 0,
+          y: 0,
+          width,
+          height,
+          backgroundColor: bg,
+          layers: [
+            {
+              id: `bg-${ts}`,
+              type: 'rectangle',
+              name: 'Background',
+              x: 0,
+              y: 0,
+              width,
+              height,
+              rotation: 0,
+              opacity: 1,
+              locked: false,
+              visible: true,
+              color: bg,
+            },
+            {
+              id: `rule-${ts}`,
+              type: 'rectangle',
+              name: 'Top Structural Rule',
+              x: 72,
+              y: 108,
+              width: width - 144,
+              height: 3,
+              rotation: 0,
+              opacity: 1,
+              locked: false,
+              visible: true,
+              color: accent,
+            },
+            {
+              id: `h1-${ts}`,
+              type: 'text',
+              name: 'Hero Headline',
+              text: headline,
+              x: 72,
+              y: 152,
+              width: width - 144,
+              height: 220,
+              rotation: 0,
+              opacity: 1,
+              locked: false,
+              visible: true,
+              fontSize: 84,
+              fontFamily: headingFont,
+              fontWeight: '700',
+              color: ink,
+              lineHeight: 1.05,
+              textAlign: direction === 'luxury-minimal' ? 'center' : 'left',
+            },
+            {
+              id: `sub-${ts}`,
+              type: 'text',
+              name: 'Subhead Copy',
+              text: subhead,
+              x: 72,
+              y: height - 200,
+              width: width - 144,
+              height: 100,
+              rotation: 0,
+              opacity: 1,
+              locked: false,
+              visible: true,
+              fontSize: 28,
+              fontFamily: bodyFont,
+              fontWeight: '500',
+              color: ink,
+              lineHeight: 1.35,
+              textAlign: direction === 'luxury-minimal' ? 'center' : 'left',
+            },
+          ],
+        };
+        project.artboards = [board];
+        project.activeArtboardId = boardId;
+        project.updatedAt = Date.now();
+        await adapter.saveProject(project);
+        const svg = renderArtboardToSvg(board);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            botRole: 'Bot #4: Media Designer',
+            direction,
+            artboardId: boardId,
+            layerCount: board.layers.length,
+            svg,
+            artboard: board,
+          }),
+        };
+      }
+
+      if (toolName === 'media_designer_generate_carousel') {
+        const project = await adapter.getProject(args.projectId);
+        const topic = String(args.topic || 'Visual Design Playbook').trim();
+        const slideCount = Math.max(5, Math.min(10, Math.round(Number(args.slideCount) || 7)));
+        const format = String(args.format || 'linkedin-4-5');
+        const width = 1080;
+        const height = format === 'square-1-1' ? 1080 : 1350;
+        const brandColors = Array.isArray(args.brandColors)
+          ? args.brandColors.map((c: unknown) => String(c)).filter((c: string) => /^#[0-9a-fA-F]{6}$/.test(c))
+          : [];
+        const bg = brandColors[0] || '#0E0F14';
+        const accent = brandColors[1] || '#F59E0B';
+        const handle = String(args.authorHandle || '@KREATHIEF').toUpperCase();
+        const ts = Date.now().toString(36);
+        const slides: Artboard[] = Array.from({ length: slideCount }, (_, idx) => {
+          const num = `${String(idx + 1).padStart(2, '0')} / ${String(slideCount).padStart(2, '0')}`;
+          const slideTitle =
+            idx === 0
+              ? topic.toUpperCase()
+              : idx === slideCount - 1
+                ? 'SAVE & SHARE THIS DECK'
+                : `INSIGHT ${String(idx).padStart(2, '0')} · ${topic}`;
+          return {
+            id: `mcp-slide-${idx + 1}-${ts}`,
+            name: `Slide ${String(idx + 1).padStart(2, '0')}`,
+            x: idx * (width + 80),
+            y: 0,
+            width,
+            height,
+            backgroundColor: bg,
+            layers: [
+              {
+                id: `sbg-${idx}-${ts}`,
+                type: 'rectangle',
+                name: 'Slide Background',
+                x: 0,
+                y: 0,
+                width,
+                height,
+                rotation: 0,
+                opacity: 1,
+                locked: false,
+                visible: true,
+                color: bg,
+              },
+              {
+                id: `shdr-${idx}-${ts}`,
+                type: 'text',
+                name: 'Header Handle',
+                text: handle,
+                x: 72,
+                y: 58,
+                width: 520,
+                height: 30,
+                rotation: 0,
+                opacity: 1,
+                locked: false,
+                visible: true,
+                fontSize: 18,
+                fontFamily: 'Inter',
+                fontWeight: '700',
+                color: accent,
+              },
+              {
+                id: `snum-${idx}-${ts}`,
+                type: 'text',
+                name: 'Slide Number',
+                text: num,
+                x: width - 232,
+                y: 58,
+                width: 160,
+                height: 30,
+                rotation: 0,
+                opacity: 1,
+                locked: false,
+                visible: true,
+                fontSize: 18,
+                fontFamily: 'Inter',
+                fontWeight: '700',
+                color: '#FAFAFA',
+                textAlign: 'right',
+              },
+              {
+                id: `sh1-${idx}-${ts}`,
+                type: 'text',
+                name: 'Slide Headline',
+                text: slideTitle,
+                x: 72,
+                y: 240,
+                width: width - 144,
+                height: 260,
+                rotation: 0,
+                opacity: 1,
+                locked: false,
+                visible: true,
+                fontSize: idx === 0 ? 74 : 58,
+                fontFamily: 'Playfair Display',
+                fontWeight: '700',
+                color: '#FAFAFA',
+                lineHeight: 1.1,
+              },
+            ],
+          };
+        });
+        project.artboards = slides;
+        project.activeArtboardId = slides[0].id;
+        project.updatedAt = Date.now();
+        await adapter.saveProject(project);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            botRole: 'Bot #4: Media Designer',
+            topic,
+            slideCount: slides.length,
+            safeMarginPx: 72,
+            format,
+            artboardIds: slides.map((s) => s.id),
+          }),
+        };
+      }
+
+      if (toolName === 'media_designer_brand_kit_mockups') {
+        const brandName = String(args.brandName || 'Brand').trim();
+        const logoWidthPx = Number(args.logoWidthPx) || 3600;
+        const dpiAt11In = Math.round(logoWidthPx / 11.2);
+        const items = [
+          'streetwear_hoodie_flatlay',
+          'boxy_tee_flatlay',
+          'vintage_dad_cap_charcoal',
+          'totebag',
+          'shipping_box',
+          'mug',
+          'clay_iphone16_front',
+          'billboard',
+          'obsidian_business_card',
+          'diecut_vinyl_sticker',
+        ];
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            botRole: 'Bot #4: Media Designer',
+            brandName,
+            logoUrl: args.logoUrl || null,
+            pieceCount: items.length,
+            mockupIds: items,
+            printPreflight: {
+              effectiveDpi: dpiAt11In,
+              status: dpiAt11In >= 300 ? 'pass' : dpiAt11In >= 150 ? 'caution' : 'fail',
+            },
+          }),
+        };
       }
 
       return { jsonrpc: '2.0', id, error: { code: -32601, message: `Unknown tool: ${toolName}` } };

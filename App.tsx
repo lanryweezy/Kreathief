@@ -43,6 +43,16 @@ const APIPage = React.lazy(() => import('./components/pages/StaticPages').then((
 const ShowcasePage = React.lazy(() =>
   import('./components/pages/ShowcasePage').then((m) => ({ default: m.ShowcasePage }))
 );
+const MockupClientProofView = React.lazy(() =>
+  import('./components/pages/MockupClientProofView').then((m) => ({ default: m.MockupClientProofView }))
+);
+const BenchmarksPage = React.lazy(() =>
+  import('./components/pages/BenchmarksPage').then((m) => ({ default: m.BenchmarksPage }))
+);
+const McpPage = React.lazy(() => import('./components/pages/McpPage').then((m) => ({ default: m.McpPage })));
+const RemixDesignPage = React.lazy(() =>
+  import('./components/pages/RemixDesignPage').then((m) => ({ default: m.RemixDesignPage }))
+);
 const PricingPage = React.lazy(() =>
   import('./components/pages/PricingPage').then((m) => ({ default: m.PricingPage }))
 );
@@ -71,6 +81,9 @@ const PUBLIC_STATIC_PATHS = new Set([
   '/api',
   '/pricing',
   '/showcase',
+  '/mockup-proof',
+  '/benchmarks',
+  '/mcp',
   '/demo',
   '/templates',
   '/canvas',
@@ -94,11 +107,21 @@ function hasPersistedSession(): boolean {
 }
 
 function isPublicMarketingRoute(pathname: string, search: string): boolean {
+  if (pathname === '/remix' || pathname.startsWith('/remix/')) {
+    return true;
+  }
   if (search.includes('share=')) {
     return false;
   }
-  // Always allow visitors (even signed-in users sharing links) to view Showcase & Pricing directly.
-  if (pathname === '/showcase' || pathname === '/demo' || pathname === '/pricing') {
+  // Always allow visitors (even signed-in users sharing links) to view Showcase, Pricing & Client Mockup Proofs directly.
+  if (
+    pathname === '/showcase' ||
+    pathname === '/demo' ||
+    pathname === '/pricing' ||
+    pathname === '/mockup-proof' ||
+    pathname === '/benchmarks' ||
+    pathname === '/mcp'
+  ) {
     return true;
   }
   if (hasPersistedSession()) {
@@ -185,6 +208,11 @@ const App: React.FC = () => {
             <Route path="/changelog" element={<ChangelogPage />} />
             <Route path="/api" element={<APIPage />} />
             <Route path="/showcase" element={<ShowcasePage />} />
+            <Route path="/mockup-proof" element={<MockupClientProofView />} />
+            <Route path="/benchmarks" element={<BenchmarksPage />} />
+            <Route path="/mcp" element={<McpPage />} />
+            <Route path="/remix" element={<RemixDesignPage />} />
+            <Route path="/remix/:slug" element={<RemixDesignPage />} />
             <Route path="/demo" element={<ShowcasePage />} />
             <Route path="/templates" element={<ProgrammaticSeoPage section="styles" />} />
             <Route path="/pricing" element={<PricingPage />} />

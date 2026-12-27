@@ -208,22 +208,84 @@ export const useDrawingMode = ({ zoom, isDrawing, panOffset }: UseDrawingModePro
       ctx.restore();
     }
 
-    // Live hit highlight preview when swiping with the Eraser tool
+    // Real-time live carve preview when swiping with the Canvas Stroke Eraser
     if (brushType === 'eraser' && pts.length > 0) {
-      const { artboards, activeArtboardId } = useStore.getState();
+      const { artboards, activeArtboardId, eraserMode } = useStore.getState();
       const activeBoard = artboards.find((a) => a.id === activeArtboardId);
       if (activeBoard && Array.isArray(activeBoard.layers)) {
+        const mode = eraserMode || 'partial';
         const trails = expandSymmetryTrail(pts, symmetryMode, symmetryCount, centerX, centerY);
         const eraserRadius = Math.max(2, (brushSize || 20) / 2);
+
         ctx.save();
-        ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
-        ctx.fillStyle = 'rgba(244, 63, 94, 0.08)';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([5, 4]);
-        for (const l of activeBoard.layers as any[]) {
-          if (doesStrokeHitEraserTrails(l, trails, eraserRadius)) {
-            ctx.strokeRect(l.x, l.y, l.width, l.height);
-            ctx.fillRect(l.x, l.y, l.width, l.height);
+        if (mode === 'partial') {
+          const livePlan = computeStrokeErasePlan(
+            activeBoard.layers,
+            trails,
+            brushSize || 20,
+            'partial',
+            generateLayerId
+          );
+
+          // Softly dim hit stroke regions and render live split surviving stroke segments
+          const deleteSet = new Set(livePlan.deleteIds);
+          ctx.fillStyle = 'rgba(10, 10, 12, 0.42)';
+          for (const l of activeBoard.layers as any[]) {
+            if (deleteSet.has(l.id)) {
+              ctx.fillRect(l.x, l.y, l.width, l.height);
+            }
+          }
+
+          if (typeof Path2D !== 'undefined' && livePlan.replacementLayers.length > 0) {
+            ctx.setLineDash([]);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            for (const seg of livePlan.replacementLayers) {
+              if (!seg.pathData) {
+                continue;
+              }
+              ctx.save();
+              ctx.translate(seg.x, seg.y);
+              ctx.strokeStyle = seg.stroke?.color || seg.color || '#FAFAFA';
+              ctx.lineWidth = Math.max(2, seg.stroke?.width || 4);
+              ctx.globalAlpha = 0.92;
+              try {
+                ctx.stroke(new Path2D(seg.pathData));
+              } catch {
+                // Fallback if Path2D syntax unsupported
+              }
+              ctx.restore();
+            }
+          }
+
+          // Render translucent carve tunnel along active eraser drag path
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+          ctx.lineWidth = Math.max(4, eraserRadius * 2);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.setLineDash([6, 6]);
+          for (const trail of trails) {
+            if (trail.length < 2) {
+              continue;
+            }
+            ctx.beginPath();
+            ctx.moveTo(trail[0].x, trail[0].y);
+            for (let k = 1; k < trail.length; k++) {
+              ctx.lineTo(trail[k].x, trail[k].y);
+            }
+            ctx.stroke();
+          }
+        } else {
+          // Whole-stroke erase mode: crisp dashed delete highlight on hit strokes
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.12)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 4]);
+          for (const l of activeBoard.layers as any[]) {
+            if (doesStrokeHitEraserTrails(l, trails, eraserRadius)) {
+              ctx.strokeRect(l.x, l.y, l.width, l.height);
+              ctx.fillRect(l.x, l.y, l.width, l.height);
+            }
           }
         }
         ctx.restore();

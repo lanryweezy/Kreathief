@@ -591,6 +591,30 @@ const ArtboardItem = React.memo(
                 />
               )}
 
+              {isRefining &&
+                (() => {
+                  const refiningLayer = artboard.layers.find((l) => l.id === selectedLayerId && l.type === 'image');
+                  if (!refiningLayer) {
+                    return null;
+                  }
+                  return (
+                    <div
+                      data-testid="image-eraser-checkerboard"
+                      className="absolute pointer-events-none z-[1] border border-dashed border-white/35 rounded-sm"
+                      style={{
+                        left: refiningLayer.x,
+                        top: refiningLayer.y,
+                        width: refiningLayer.width,
+                        height: refiningLayer.height,
+                        transform: refiningLayer.rotation ? `rotate(${refiningLayer.rotation}deg)` : undefined,
+                        backgroundImage:
+                          'repeating-conic-gradient(rgba(255,255,255,0.14) 0% 25%, rgba(24,24,27,0.72) 0% 50%)',
+                        backgroundSize: '16px 16px',
+                      }}
+                    />
+                  );
+                })()}
+
               {(isDrawing || isRefining) && !isVectorPenMode && (
                 <canvas
                   ref={isRefining ? refineCanvasRef : drawingCanvasRef}

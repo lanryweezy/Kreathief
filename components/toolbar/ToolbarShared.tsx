@@ -180,6 +180,7 @@ export const IconButton = React.memo(
     (
       {
         onClick,
+        onContextMenu,
         active,
         title,
         children,
@@ -198,6 +199,7 @@ export const IconButton = React.memo(
           ref={ref}
           type="button"
           onClick={onClick}
+          onContextMenu={onContextMenu}
           disabled={disabled || loading}
           title={resolvedTitle}
           data-testid={

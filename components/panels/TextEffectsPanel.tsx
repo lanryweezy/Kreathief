@@ -65,9 +65,10 @@ interface TextEffectsPanelProps {
     [key: string]: any;
   };
   onChange: (effects: Record<string, any>) => void;
+  embedded?: boolean;
 }
 
-export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}, onChange }) => {
+export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}, onChange, embedded = false }) => {
   const [presetCategory, setPresetCategory] = useState<TextEffectCategory>('all');
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
@@ -530,16 +531,13 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
   const displayedPresets = getPresetsByCategory(presetCategory);
 
   return (
-    <div className="flex flex-col h-full bg-surface-dark-2 overflow-hidden">
-      <PanelHeader
-        title="Text Effects"
-        action={
-          <span className="px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[8px] font-black text-zinc-200 uppercase tracking-widest">
-            PRO
-          </span>
+    <div className={embedded ? 'flex flex-col' : 'flex flex-col h-full bg-surface-dark-2 overflow-hidden'}>
+      {!embedded && <PanelHeader title="Text Effects" />}
+      <div
+        className={
+          embedded ? 'space-y-5 flex flex-col' : 'flex-1 overflow-y-auto p-4 custom-scrollbar space-y-6 flex flex-col'
         }
-      />
-      <div className="flex-1 overflow-y-auto p-4 custom-scrollbar space-y-6 flex flex-col">
+      >
         {/* Effect & Text Color Controls */}
         <div
           data-testid="text-effect-color-controls"
@@ -738,13 +736,8 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                   </div>
 
                   <div className="flex items-center justify-between w-full">
-                    <span className="text-[10px] font-black text-white flex items-center gap-1 truncate">
-                      <span>{preset.icon}</span>
-                      <span className="truncate">{preset.name}</span>
-                    </span>
+                    <span className="text-[10px] font-bold text-zinc-100 truncate">{preset.name}</span>
                   </div>
-
-                  <p className="text-[8px] text-gray-400 mt-0.5 line-clamp-1 leading-tight">{preset.tagline}</p>
                 </button>
               );
             })}

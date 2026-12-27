@@ -2,6 +2,13 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Icons, FONT_CATEGORIES } from '../constants';
 import { loadFont } from '../services/FontLoader';
 import { fuzzyMatch } from '../utils/search';
+import {
+  deleteCustomFont,
+  hydratePersistedCustomFonts,
+  loadPersistedCustomFonts,
+  uploadCustomFontFile,
+  type UploadedCustomFont,
+} from '../utils/customFontUpload';
 
 export interface SmartFontPairing {
   id: string;
@@ -177,6 +184,13 @@ export const FontPicker: React.FC<FontPickerProps> = ({
   setSearch,
 }) => {
   const [activeTab, setActiveTab] = useState<'fonts' | 'pairings'>('fonts');
+  const [customFonts, setCustomFonts] = useState<UploadedCustomFont[]>(() => loadPersistedCustomFonts());
+  const [uploadError, setUploadError] = useState<string>('');
+  const fontFileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    void hydratePersistedCustomFonts().then(setCustomFonts);
+  }, []);
 
   useEffect(() => {
     if (activeTab === 'pairings') {
@@ -248,6 +262,43 @@ export const FontPicker: React.FC<FontPickerProps> = ({
             autoFocus
           />
         </div>
+
+        {activeTab === 'fonts' && (
+          <div>
+            <input
+              ref={fontFileInputRef}
+              type="file"
+              accept=".ttf,.otf,.woff,.woff2"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) {
+                  return;
+                }
+                try {
+                  setUploadError('');
+                  const { font, allFonts } = await uploadCustomFontFile(file);
+                  setCustomFonts(allFonts);
+                  onSelectFont(font.family);
+                  onClose();
+                } catch (err: any) {
+                  setUploadError(err?.message || 'Could not upload custom font.');
+                }
+              }}
+            />
+            <button
+              type="button"
+              data-testid="font-picker-upload-btn"
+              onClick={() => fontFileInputRef.current?.click()}
+              className="w-full py-1.5 px-2 rounded-lg bg-white/[0.06] hover:bg-white/12 border border-dashed border-white/20 text-[10px] font-semibold text-zinc-200 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Icons.Upload className="w-3 h-3" />
+              <span>Upload Font (.ttf / .otf / .woff2)</span>
+            </button>
+            {uploadError && <p className="text-[10px] text-rose-400 mt-1 px-1">{uploadError}</p>}
+          </div>
+        )}
       </div>
 
       {activeTab === 'pairings' ? (
@@ -300,6 +351,44 @@ export const FontPicker: React.FC<FontPickerProps> = ({
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto p-1">
+          {customFonts.length > 0 && (
+            <div className="mb-3">
+              <span className="text-[10px] font-bold text-emerald-300 uppercase tracking-widest px-2 py-1 block mb-1">
+                Uploaded Brand Fonts ({customFonts.length})
+              </span>
+              <div className="space-y-0.5">
+                {customFonts
+                  .filter((cf) => !search.trim() || fuzzyMatch(search, cf.family))
+                  .map((cf) => (
+                    <div
+                      key={cf.id}
+                      className="flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg hover:bg-white/10"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectFont(cf.family);
+                          onClose();
+                        }}
+                        className="flex-1 text-left text-sm text-white truncate cursor-pointer"
+                        style={{ fontFamily: `"${cf.family}", sans-serif` }}
+                      >
+                        {cf.family}
+                      </button>
+                      <span className="text-[9px] font-mono uppercase text-zinc-500">{cf.format}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${cf.family}`}
+                        onClick={() => setCustomFonts(deleteCustomFont(cf.id))}
+                        className="p-0.5 text-zinc-500 hover:text-rose-400 cursor-pointer"
+                      >
+                        <Icons.X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
           {Object.keys(filteredCategories).length === 0 ? (
             <div className="p-4 text-center text-xs text-zinc-500">No fonts found</div>
           ) : (

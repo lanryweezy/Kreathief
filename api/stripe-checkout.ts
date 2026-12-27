@@ -44,48 +44,106 @@ function getSupabase() {
 }
 
 interface StripeTierSpec {
-  type: 'pro_monthly' | 'pro_annual' | 'team_monthly' | 'team_annual' | 'credit_pack';
+  type:
+    | 'pro_monthly'
+    | 'pro_annual'
+    | 'team_monthly'
+    | 'team_annual'
+    | 'credit_topup_mini'
+    | 'credit_pack'
+    | 'credit_topup_bulk';
+  label: string;
   envVar: string;
+  eurEnvVar?: string;
   mode: 'subscription' | 'payment';
+  interval?: 'month' | 'year';
   targetPlan: 'pro' | 'team' | null;
   credits: number;
+  usdCents: number;
+  eurCents: number;
 }
 
 const STRIPE_TIER_CATALOG: StripeTierSpec[] = [
   {
     type: 'pro_monthly',
+    label: 'Kreathief Studio Pro (Monthly)',
     envVar: 'STRIPE_PRO_MONTHLY_PRICE_ID',
+    eurEnvVar: 'STRIPE_PRO_MONTHLY_EUR_PRICE_ID',
     mode: 'subscription',
+    interval: 'month',
     targetPlan: 'pro',
     credits: 500,
+    usdCents: 1900,
+    eurCents: 1700,
   },
   {
     type: 'pro_annual',
+    label: 'Kreathief Studio Pro (Annual)',
     envVar: 'STRIPE_PRO_ANNUAL_PRICE_ID',
+    eurEnvVar: 'STRIPE_PRO_ANNUAL_EUR_PRICE_ID',
     mode: 'subscription',
+    interval: 'year',
     targetPlan: 'pro',
     credits: 6000,
+    usdCents: 18000,
+    eurCents: 16800,
   },
   {
     type: 'team_monthly',
+    label: 'Kreathief Team Studio (Monthly)',
     envVar: 'STRIPE_TEAM_MONTHLY_PRICE_ID',
+    eurEnvVar: 'STRIPE_TEAM_MONTHLY_EUR_PRICE_ID',
     mode: 'subscription',
+    interval: 'month',
     targetPlan: 'team',
     credits: 2000,
+    usdCents: 4900,
+    eurCents: 4500,
   },
   {
     type: 'team_annual',
+    label: 'Kreathief Team Studio (Annual)',
     envVar: 'STRIPE_TEAM_ANNUAL_PRICE_ID',
+    eurEnvVar: 'STRIPE_TEAM_ANNUAL_EUR_PRICE_ID',
     mode: 'subscription',
+    interval: 'year',
     targetPlan: 'team',
     credits: 24000,
+    usdCents: 46800,
+    eurCents: 43200,
+  },
+  {
+    type: 'credit_topup_mini',
+    label: 'Kreathief 200 AI Credit Top-Up',
+    envVar: 'STRIPE_CREDIT_MINI_PRICE_ID',
+    eurEnvVar: 'STRIPE_CREDIT_MINI_EUR_PRICE_ID',
+    mode: 'payment',
+    targetPlan: null,
+    credits: 200,
+    usdCents: 500,
+    eurCents: 500,
   },
   {
     type: 'credit_pack',
+    label: 'Kreathief 1,000 AI Credit Pack',
     envVar: 'STRIPE_CREDIT_PACK_PRICE_ID',
+    eurEnvVar: 'STRIPE_CREDIT_PACK_EUR_PRICE_ID',
     mode: 'payment',
     targetPlan: null,
     credits: 1000,
+    usdCents: 1200,
+    eurCents: 1100,
+  },
+  {
+    type: 'credit_topup_bulk',
+    label: 'Kreathief 2,500 AI Credit Bulk Pack',
+    envVar: 'STRIPE_CREDIT_BULK_PRICE_ID',
+    eurEnvVar: 'STRIPE_CREDIT_BULK_EUR_PRICE_ID',
+    mode: 'payment',
+    targetPlan: null,
+    credits: 2500,
+    usdCents: 2500,
+    eurCents: 2300,
   },
 ];
 
@@ -96,37 +154,71 @@ const LOGICAL_KEY_MAP: Record<string, StripeTierSpec> = {
       [`price_${spec.type}`, spec],
     ])
   ),
-  // Backward-compatible alias for cached clients calling 'price_credit_pack_1000'
+  // Backward-compatible aliases
   price_credit_pack_1000: STRIPE_TIER_CATALOG.find((s) => s.type === 'credit_pack')!,
+  price_credit_pack_200: STRIPE_TIER_CATALOG.find((s) => s.type === 'credit_topup_mini')!,
+  price_credit_pack_2500: STRIPE_TIER_CATALOG.find((s) => s.type === 'credit_topup_bulk')!,
 };
 
 type ResolvedStripePrice =
   | {
       ok: true;
-      stripePriceId: string;
+      stripePriceId?: string;
+      inlinePriceData?: Stripe.Checkout.SessionCreateParams.LineItem.PriceData;
       mode: 'subscription' | 'payment';
       type: StripeTierSpec['type'];
       targetPlan: 'pro' | 'team' | null;
       credits: number;
+      currency: 'usd' | 'eur';
     }
   | { ok: false; status: 400 | 503; error: string };
 
-function resolveStripePrice(requestedPriceId: string): ResolvedStripePrice {
+function resolveStripePrice(requestedPriceId: string, requestedCurrency: unknown = 'usd'): ResolvedStripePrice {
+  const currency: 'usd' | 'eur' =
+    typeof requestedCurrency === 'string' && requestedCurrency.toLowerCase() === 'eur' ? 'eur' : 'usd';
   const logicalSpec = LOGICAL_KEY_MAP[requestedPriceId];
   if (logicalSpec) {
-    const envPriceId = process.env[logicalSpec.envVar]?.trim();
-    if (!envPriceId) {
-      console.error(`${logicalSpec.envVar} is not configured`);
-      return { ok: false, status: 503, error: 'Selected Stripe plan is not configured on the server' };
+    const primaryEnvVar = currency === 'eur' && logicalSpec.eurEnvVar ? logicalSpec.eurEnvVar : logicalSpec.envVar;
+    const envPriceId = process.env[primaryEnvVar]?.trim();
+    if (envPriceId) {
+      return {
+        ok: true,
+        stripePriceId: envPriceId,
+        mode: logicalSpec.mode,
+        type: logicalSpec.type,
+        targetPlan: logicalSpec.targetPlan,
+        credits: logicalSpec.credits,
+        currency,
+      };
     }
-    return {
-      ok: true,
-      stripePriceId: envPriceId,
-      mode: logicalSpec.mode,
-      type: logicalSpec.type,
-      targetPlan: logicalSpec.targetPlan,
-      credits: logicalSpec.credits,
-    };
+
+    // Authoritative server-side price_data for pay-as-you-go credit packs & EUR checkout
+    // when dedicated Stripe dashboard Price IDs are not explicitly set yet.
+    const unitAmount = currency === 'eur' ? logicalSpec.eurCents : logicalSpec.usdCents;
+    if (logicalSpec.mode === 'payment' || currency === 'eur') {
+      return {
+        ok: true,
+        inlinePriceData: {
+          currency,
+          unit_amount: unitAmount,
+          product_data: {
+            name: logicalSpec.label,
+            description: `${logicalSpec.credits.toLocaleString('en-US')} AI credits for Kreathief Studio`,
+          },
+          ...(logicalSpec.mode === 'subscription' && logicalSpec.interval
+            ? { recurring: { interval: logicalSpec.interval } }
+            : {}),
+        },
+        mode: logicalSpec.mode,
+        type: logicalSpec.type,
+        targetPlan: logicalSpec.targetPlan,
+        credits: logicalSpec.credits,
+        currency,
+      };
+    }
+
+    console.error(`${logicalSpec.envVar} is not configured`);
+    return { ok: false, status: 503, error: 'Selected Stripe plan is not configured on the server' };
   }
 
   for (const spec of STRIPE_TIER_CATALOG) {
@@ -139,6 +231,19 @@ function resolveStripePrice(requestedPriceId: string): ResolvedStripePrice {
         type: spec.type,
         targetPlan: spec.targetPlan,
         credits: spec.credits,
+        currency: 'usd',
+      };
+    }
+    const eurPriceId = spec.eurEnvVar ? process.env[spec.eurEnvVar]?.trim() : undefined;
+    if (eurPriceId && eurPriceId === requestedPriceId) {
+      return {
+        ok: true,
+        stripePriceId: eurPriceId,
+        mode: spec.mode,
+        type: spec.type,
+        targetPlan: spec.targetPlan,
+        credits: spec.credits,
+        currency: 'eur',
       };
     }
   }
@@ -155,6 +260,7 @@ function resolveStripePrice(requestedPriceId: string): ResolvedStripePrice {
       type: 'credit_pack',
       targetPlan: null,
       credits: 1000,
+      currency,
     };
   }
 
@@ -212,7 +318,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const stripe = getStripe();
     const supabase = getSupabase();
 
-    const { priceId, userId: requestedUserId, action, returnPath } = req.body || {};
+    const { priceId, userId: requestedUserId, action, returnPath, currency } = req.body || {};
     const userId = authUser.id;
     if (requestedUserId && requestedUserId !== userId) {
       return res.status(403).json({ error: 'Cannot create checkout for another user' });
@@ -247,7 +353,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: 'Missing priceId' });
     }
 
-    const resolved = resolveStripePrice(priceId.trim());
+    const resolved = resolveStripePrice(priceId.trim(), currency);
     if (!resolved.ok) {
       return res.status(resolved.status).json({ error: resolved.error });
     }
@@ -291,15 +397,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // 4. Create the Stripe Checkout Session
+    const lineItem: Stripe.Checkout.SessionCreateParams.LineItem = resolved.inlinePriceData
+      ? { price_data: resolved.inlinePriceData, quantity: 1 }
+      : { price: resolved.stripePriceId!, quantity: 1 };
+
     const sessionParams: Stripe.Checkout.SessionCreateParams = {
       customer: customerId,
       payment_method_types: ['card'],
-      line_items: [
-        {
-          price: resolved.stripePriceId,
-          quantity: 1,
-        },
-      ],
+      line_items: [lineItem],
       mode: resolved.mode,
       success_url: `${frontendUrl}/success?session_id={CHECKOUT_SESSION_ID}&tier=${resolved.type}`,
       cancel_url: `${frontendUrl}/pricing`,
@@ -308,6 +413,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         type: resolved.type,
         targetPlan: resolved.targetPlan || '',
         credits: String(resolved.credits),
+        currency: resolved.currency,
       },
     };
 

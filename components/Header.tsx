@@ -321,7 +321,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Center Section: Project Title & Save Status (Flex-contained, no absolute collision) */}
-      <div className="min-w-0 flex-1 flex items-center justify-center px-2 overflow-hidden z-20">
+      <div className="min-w-0 flex-1 flex items-center justify-center px-2 z-20">
         <div className="flex items-center gap-2 min-w-0 max-w-full">
           {/* Project Title */}
           <div className="flex items-center min-w-0 max-w-[96px] sm:max-w-[220px] md:max-w-[280px]">
@@ -360,7 +360,7 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
-          <div className="hidden md:flex items-center shrink-0">
+          <div className="flex items-center shrink-0">
             <SaveStatusAndHistoryMenu
               isSaving={Boolean(isSaving)}
               hasUnsavedChanges={Boolean(hasUnsavedChanges)}
@@ -372,18 +372,20 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="flex items-center justify-end gap-1.5 sm:gap-2 md:gap-3 shrink-0 z-30">
-        {/* AI Button — single clean monochrome toggle for whole-canvas direction */}
-        <Button
+        {/* AI Button — plain icon and label trigger for whole-canvas direction */}
+        <button
+          type="button"
           onClick={() => setShowAIOverlay(!showAIOverlay)}
           aria-label="Open AI tools"
+          aria-pressed={showAIOverlay}
           title="Open Kreathief Agent (AI Design & Image Studio)"
-          variant={showAIOverlay ? 'primary' : 'secondary'}
-          size="sm"
-          className="hidden sm:flex items-center gap-1.5 font-semibold px-3 rounded-lg transition-all"
+          className={`hidden sm:inline-flex items-center gap-1.5 px-1.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+            showAIOverlay ? 'text-white' : 'text-zinc-300 hover:text-white'
+          }`}
         >
-          <Icons.Sparkles className={`w-3.5 h-3.5 ${showAIOverlay ? 'text-zinc-950' : 'text-zinc-300'}`} />
+          <Icons.Sparkles className="w-3.5 h-3.5" />
           <span>Agent</span>
-        </Button>
+        </button>
 
         <div className="hidden sm:block h-4 w-px bg-white/10"></div>
 
@@ -391,19 +393,23 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="relative hidden sm:block" ref={shareMenuRef}>
             <Button
               variant="ghost"
-              size="sm"
+              size="icon"
               data-testid="header-share-menu-btn"
               onClick={() => setShowShareMenu((v) => !v)}
               aria-expanded={showShareMenu}
               aria-label="Share and review options"
-              title="Share design or open client review"
-              className={`flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold ${
+              title="Share"
+              className={`relative ${
                 showShareMenu || showReviewPanel ? 'text-white bg-white/12' : 'text-zinc-300 hover:text-white'
               }`}
             >
-              <Icons.Share className="w-3.5 h-3.5" />
-              <span>Share</span>
-              {showReviewPanel && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+              <Icons.Share className="w-4 h-4" />
+              {showReviewPanel && (
+                <span
+                  className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400"
+                  aria-hidden="true"
+                />
+              )}
             </Button>
 
             {showShareMenu && (
@@ -545,13 +551,13 @@ export const Header: React.FC<HeaderProps> = ({
           id="export-btn"
           data-testid="export-btn"
           variant="primary"
-          size="sm"
+          size="xs"
           onClick={onDownload}
           aria-label={t('nav.export') || 'Export'}
           title={t('nav.export') || 'Export'}
-          className="flex items-center gap-1.5 active:scale-95 min-w-[36px] min-h-[36px]"
+          className="flex items-center gap-1.5 h-7 px-2.5 active:scale-95"
         >
-          <Icons.Download className="w-3.5 h-3.5" />
+          <Icons.Download className="w-3 h-3" />
           <span className="hidden md:inline">{t('nav.export')}</span>
         </Button>
 

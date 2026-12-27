@@ -1,12 +1,14 @@
 import { useStore } from '../store/useStore';
 import { ImageLayer } from '../types';
 import { useShallow } from 'zustand/react/shallow';
-import * as exportService from '../services/exportService';
+import type { PDFExportOptions } from '../services/exportService';
 import { storageService } from '../services/storageService';
 import { generateLayerId } from '../utils/layers/layerUtils';
 import { validatePrepress } from '../utils/prepress';
 import { log } from '../utils/log';
 import { haptics } from '../utils/haptics';
+
+const loadExportService = () => import('../services/exportService');
 
 export interface ExportOptions {
   format: 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'psd';
@@ -16,7 +18,7 @@ export interface ExportOptions {
   customFilename?: string;
   onComplete?: () => void;
   overrideLayers?: any[];
-  printOptions?: exportService.PDFExportOptions;
+  printOptions?: PDFExportOptions;
 }
 
 export interface ExportStrategyContext {
@@ -33,7 +35,7 @@ export interface ExportStrategyContext {
   canvasFilters?: any;
   format: ExportOptions['format'];
   quality: number;
-  printOptions?: exportService.PDFExportOptions;
+  printOptions?: PDFExportOptions;
   addToast?: (msg: string, type: 'success' | 'error' | 'warning' | 'info') => void;
 }
 
@@ -46,6 +48,7 @@ const exportStrategies: ExportStrategy[] = [
   {
     canHandle: (format) => format === 'psd',
     export: async (ctx) => {
+      const exportService = await loadExportService();
       await exportService.exportToLayeredPSD(ctx.exportWidth, ctx.exportHeight, ctx.scaledLayers, ctx.fileName, {
         backgroundColor: ctx.bgColor,
         textureOverlay: ctx.textureOverlay,
@@ -59,6 +62,7 @@ const exportStrategies: ExportStrategy[] = [
   {
     canHandle: (format, printOptions) => format === 'pdf' && !!printOptions,
     export: async (ctx) => {
+      const exportService = await loadExportService();
       const warnings = validatePrepress(ctx.scaledLayers, (ctx.printOptions as any).targetDPI || 300);
       if (warnings.length > 0 && ctx.addToast) {
         ctx.addToast(`Prepress Warning: ${warnings.map((w: any) => w.message).join(' | ')}`, 'warning');
@@ -82,6 +86,7 @@ const exportStrategies: ExportStrategy[] = [
   {
     canHandle: (format) => format === 'svg',
     export: async (ctx) => {
+      const exportService = await loadExportService();
       const svgString = await exportService.exportToSVG(
         ctx.exportWidth,
         ctx.exportHeight,
@@ -95,6 +100,7 @@ const exportStrategies: ExportStrategy[] = [
   {
     canHandle: (format, printOptions) => format === 'pdf' && !printOptions,
     export: async (ctx) => {
+      const exportService = await loadExportService();
       await exportService.exportToPrintPDF(
         ctx.exportWidth,
         ctx.exportHeight,
@@ -118,6 +124,7 @@ const exportStrategies: ExportStrategy[] = [
 const fallbackExportStrategy: ExportStrategy = {
   canHandle: () => true,
   export: async (ctx) => {
+    const exportService = await loadExportService();
     // Determine mime type and whether background should be rendered
     const mimeType = ctx.format === 'jpeg' ? 'jpeg' : ctx.format;
     const includeBg = ctx.bgColor !== 'transparent';
@@ -388,6 +395,7 @@ export const useFileHandler = () => {
     const hasVisibleLayers = layers.some((l: any) => l && l.visible !== false);
     const useTransparentBg = Boolean(options?.transparentForMockup && isDefaultWhiteBg && hasVisibleLayers);
 
+    const exportService = await loadExportService();
     const blob = await exportService.exportDesignToImage(layers as any, {
       width: activeArtboard?.width || canvasSize.width,
       height: activeArtboard?.height || canvasSize.height,
@@ -420,6 +428,7 @@ export const useFileHandler = () => {
     const uploadedImage = uploads.length > 0 ? uploads[uploads.length - 1] || null : null;
     const backgroundImageUrl = activeImage?.url || uploadedImage || null;
 
+    const exportService = await loadExportService();
     return await exportService.exportDesignToImage(layers as any, {
       width: activeArtboard?.width || canvasSize.width,
       height: activeArtboard?.height || canvasSize.height,

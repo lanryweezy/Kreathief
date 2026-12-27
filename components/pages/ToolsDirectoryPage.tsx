@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FEATURES_DATA } from '../../data/featuresData';
+import { FEATURES_DATA, type FeaturePageData } from '../../data/featuresData';
 import { SEO } from '../SEO';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
@@ -13,11 +13,45 @@ import {
   MARKETING_SECONDARY_CTA_CLASS,
 } from '../layout/MarketingShell';
 
+type ToolFilterTab = 'all' | 'mockups' | 'flyers' | 'photo' | 'vector_print';
+
+const TOOL_FILTER_TABS: Array<{ id: ToolFilterTab; label: string }> = [
+  { id: 'all', label: 'All Free Tools' },
+  { id: 'mockups', label: 'Mockups & Merch' },
+  { id: 'flyers', label: 'Flyers, Ads & Social' },
+  { id: 'photo', label: 'Eraser, Cutouts & Photo' },
+  { id: 'vector_print', label: 'Vector, Fonts & Print' },
+];
+
+function classifyToolTab(tool: FeaturePageData): Exclude<ToolFilterTab, 'all'> {
+  if (tool.demoType === 'mockup') {
+    return 'mockups';
+  }
+  if (tool.demoType === 'eraser' || tool.demoType === 'bg_remove') {
+    return 'photo';
+  }
+  if (
+    tool.demoType === 'vector' ||
+    tool.demoType === 'resize' ||
+    tool.slug.includes('font') ||
+    tool.slug.includes('cmyk') ||
+    tool.slug.includes('psd')
+  ) {
+    return 'vector_print';
+  }
+  return 'flyers';
+}
+
 export const ToolsDirectoryPage: React.FC = () => {
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<ToolFilterTab>('all');
   const allEntries = Object.values(FEATURES_DATA);
   const segmentSolutions = allEntries.filter((item) => item.category === 'segment');
-  const tools = allEntries.filter((item) => item.category !== 'segment');
+  const tools = useMemo(() => allEntries.filter((item) => item.category !== 'segment'), [allEntries]);
+  const visibleTools = useMemo(
+    () => (activeTab === 'all' ? tools : tools.filter((t) => classifyToolTab(t) === activeTab)),
+    [tools, activeTab]
+  );
 
   const handleOpenEditor = () => {
     const currentUser = useStore.getState().user;
@@ -114,16 +148,42 @@ export const ToolsDirectoryPage: React.FC = () => {
           </section>
         )}
 
-        <div className="mb-8">
-          <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">Micro-Tools</span>
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1">
-            All Free Creative Utilities
-          </h2>
+        <div className="mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">
+              Micro-Tools ({tools.length} Free Utilities)
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1">
+              All Free Creative Utilities
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter free tools">
+            {TOOL_FILTER_TABS.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all border ${
+                    active
+                      ? 'bg-white text-black border-white'
+                      : 'bg-white/[0.04] text-zinc-400 border-white/10 hover:text-white hover:border-white/25'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Tools Directory Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {tools.map((tool) => (
+          {visibleTools.map((tool) => (
             <Link
               key={tool.slug}
               to={`/tools/${tool.slug}`}

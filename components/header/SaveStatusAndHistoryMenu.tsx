@@ -310,37 +310,30 @@ export const SaveStatusAndHistoryMenu: React.FC<SaveStatusAndHistoryMenuProps> =
       lastSaved,
     });
 
-    const pillToneClass =
-      indicator.tone === 'offline'
-        ? 'bg-amber-500/15 text-amber-300 border-amber-400/35'
-        : indicator.tone === 'syncing'
-          ? 'bg-sky-500/15 text-sky-300 border-sky-400/35'
+    const dotToneClass =
+      indicator.tone === 'syncing'
+        ? 'bg-sky-400 animate-pulse'
+        : indicator.tone === 'offline'
+          ? 'bg-amber-400'
           : indicator.tone === 'unsaved'
-            ? 'bg-white/10 text-zinc-200 border-white/15'
-            : 'bg-emerald-500/12 text-emerald-300 border-emerald-500/25';
+            ? 'bg-zinc-400'
+            : 'bg-emerald-400';
+
+    const statusLabel = `${indicator.text}${tooltip && tooltip !== indicator.text ? ` (${tooltip})` : ''}`;
 
     return (
       <div className="relative shrink-0" ref={menuRef}>
         <button
           type="button"
           data-testid="header-save-status-pill"
+          data-save-state={indicator.tone}
           onClick={() => setIsOpen((v) => !v)}
-          title={`${tooltip} — Click for Visual Version History & Crash-Safe Restore Points`}
-          className={`flex items-center gap-1.5 px-2 py-1 rounded-full border text-[10px] font-bold transition-colors cursor-pointer ${pillToneClass}`}
+          aria-label={`${statusLabel} — Version history`}
+          aria-expanded={isOpen}
+          title={`${statusLabel} — Click for version history`}
+          className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-white/[0.08] transition-colors cursor-pointer"
         >
-          <span
-            className={`w-1.5 h-1.5 rounded-full ${
-              indicator.tone === 'syncing'
-                ? 'bg-sky-400 animate-pulse'
-                : indicator.tone === 'offline'
-                  ? 'bg-amber-400'
-                  : indicator.tone === 'unsaved'
-                    ? 'bg-zinc-400'
-                    : 'bg-emerald-400'
-            }`}
-          />
-          <span className="hidden sm:inline whitespace-nowrap">{indicator.text}</span>
-          <Icons.ChevronDown className="w-2.5 h-2.5 opacity-70" />
+          <span className={`w-2 h-2 rounded-full transition-colors ${dotToneClass}`} aria-hidden="true" />
         </button>
 
         {isOpen && (

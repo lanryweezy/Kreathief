@@ -13,12 +13,16 @@ import { CanvasRenderer } from './canvas/CanvasRenderer';
 import { CanvasControls } from './canvas/CanvasControls';
 import { CanvasGuides } from './canvas/CanvasGuides';
 import { ArtboardWorkspaceBar } from './canvas/ArtboardWorkspaceBar';
-import { CmykSoftProofBanner } from './canvas/CmykSoftProofBanner';
+const CmykSoftProofBanner = React.lazy(() =>
+  import('./canvas/CmykSoftProofBanner').then((m) => ({ default: m.CmykSoftProofBanner }))
+);
 import { computeDistanceGuides, getUnionBoundingBox } from '../utils/distanceGuides';
 import { SelectionMarquee } from './canvas/SelectionMarquee';
 import { Rulers } from './Rulers';
 import { GoldenRatioOverlay } from './GoldenRatioOverlay';
-import { SpatialPinOverlay } from './canvas/SpatialPinOverlay';
+const SpatialPinOverlay = React.lazy(() =>
+  import('./canvas/SpatialPinOverlay').then((m) => ({ default: m.SpatialPinOverlay }))
+);
 import { ReviewCommentPinsOverlay } from './canvas/ReviewCommentPinsOverlay';
 import { CursorOverlay } from './collaboration/CursorOverlay';
 import { CanvasInteractionHuds } from './canvas/CanvasInteractionHuds';
@@ -148,6 +152,8 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   );
 
   const isSpatialPinMode = useStore((state) => state.isSpatialPinMode);
+  const spatialPin = useStore((state) => state.spatialPin);
+  const cmykSoftProof = useStore((state) => state.cmykSoftProof);
   const setSpatialPinMode = useStore((state) => state.setSpatialPinMode);
   const setSpatialPin = useStore((state) => state.setSpatialPin);
   const clearSpatialPin = useStore((state) => state.clearSpatialPin);
@@ -511,6 +517,9 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
 
   const handlePinchZoom = useCallback(
     (scale: number, center: { x: number; y: number }, panDelta?: { x: number; y: number }) => {
+      const liveState = useStore.getState();
+      const liveZoom = typeof liveState.zoom === 'number' && liveState.zoom > 0 ? liveState.zoom : 1;
+      const livePan = liveState.panOffset || { x: 0, y: 0 };
       const newZoom = initialZoom.current * scale;
       const clampedZoom = Math.max(0.1, Math.min(10, newZoom));
       const dx = panDelta?.x ?? 0;
@@ -521,19 +530,19 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         const mouseX = center.x - rect.left;
         const mouseY = center.y - rect.top;
 
-        const worldX = (mouseX - panOffset.x) / Math.max(0.05, zoom);
-        const worldY = (mouseY - panOffset.y) / Math.max(0.05, zoom);
+        const worldX = (mouseX - livePan.x) / Math.max(0.05, liveZoom);
+        const worldY = (mouseY - livePan.y) / Math.max(0.05, liveZoom);
 
         const newPanX = mouseX - worldX * clampedZoom + dx;
         const newPanY = mouseY - worldY * clampedZoom + dy;
 
-        if (clampedZoom !== zoom) {
+        if (clampedZoom !== liveZoom) {
           onZoomChange(clampedZoom);
         }
-        useStore.getState().setPanOffset({ x: newPanX, y: newPanY });
+        liveState.setPanOffset({ x: newPanX, y: newPanY });
       }
     },
-    [onZoomChange, zoom, panOffset]
+    [onZoomChange]
   );
 
   const handleRotate = useCallback(
@@ -560,7 +569,16 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     if ((st.past || []).length > 0) {
       st.undo?.();
       haptics.light();
-      st.addToast?.('Undo', 'info');
+      st.addToast?.('Undo (2-finger tap)', 'info');
+    }
+  }, []);
+
+  const handleThreeFingerRedo = useCallback(() => {
+    const st = useStore.getState();
+    if ((st.future || []).length > 0) {
+      st.redo?.();
+      haptics.light();
+      st.addToast?.('Redo (3-finger tap)', 'info');
     }
   }, []);
 
@@ -572,6 +590,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     onRotate: handleRotate,
     onPan: handleTouchPan,
     onTwoFingerTap: handleTwoFingerUndo,
+    onThreeFingerTap: handleThreeFingerRedo,
     minZoom: 0.1,
     maxZoom: 10,
   });
@@ -2192,7 +2211,11 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
                 <SelectionMarquee box={selectionBox} zoom={zoom} selectedCount={selectedLayerIds.length} />
               )}
 
-              {activeArtboard && <SpatialPinOverlay artboard={activeArtboard} zoom={zoom} />}
+              {activeArtboard && spatialPin && (
+                <React.Suspense fallback={null}>
+                  <SpatialPinOverlay artboard={activeArtboard} zoom={zoom} />
+                </React.Suspense>
+              )}
 
               <ReviewCommentPinsOverlay artboards={artboards} activeArtboardId={activeArtboardId} zoom={zoom} />
 
@@ -2297,7 +2320,11 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
             </div>
           )}
         </div>
-        <CmykSoftProofBanner artboard={activeArtboard} canvasBackgroundColor={canvasBackgroundColor} />
+        {cmykSoftProof && (
+          <React.Suspense fallback={null}>
+            <CmykSoftProofBanner artboard={activeArtboard} canvasBackgroundColor={canvasBackgroundColor} />
+          </React.Suspense>
+        )}
         <ArtboardWorkspaceBar
           artboards={artboards}
           activeArtboardId={activeArtboardId}

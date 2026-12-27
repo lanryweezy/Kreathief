@@ -5,7 +5,7 @@ import { useDialogA11y } from './modals/ModalWrapper';
 import { geoService, GeoLocationInfo } from '../services/geoService';
 import { billingService } from '../services/billingService';
 import { useStore } from '../store/useStore';
-import { PLANS } from '../config/plans';
+import { CREDIT_PACKS, PLANS } from '../config/plans';
 import { analyticsService } from '../services/analyticsService';
 import { getErrorDetails } from '../utils/errorMessages';
 
@@ -37,6 +37,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
   const [selectedProvider, setSelectedProvider] = useState<'stripe' | 'paystack'>(
     () => geoService.detectSync().recommendedProvider
   );
+  const [stripeCurrency, setStripeCurrency] = useState<'usd' | 'eur'>(() =>
+    geoService.detectSync().currency === 'EUR' ? 'eur' : 'usd'
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [isTopUpLoading, setIsTopUpLoading] = useState(false);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
@@ -56,6 +59,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     geoService.detectAsync().then((info) => {
       setGeoInfo(info);
       setSelectedProvider(info.recommendedProvider);
+      if (info.currency === 'EUR') {
+        setStripeCurrency('eur');
+      }
     });
   }, []);
 
@@ -71,7 +77,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
       } else {
         addToast?.('Redirecting to Stripe Secure Checkout...', 'info');
         const priceId = billingCycle === 'annual' ? 'price_pro_annual' : 'price_pro_monthly';
-        const checkoutUrl = await billingService.createStripeCheckout(priceId);
+        const checkoutUrl =
+          stripeCurrency === 'eur'
+            ? await billingService.createStripeCheckout(priceId, 'eur')
+            : await billingService.createStripeCheckout(priceId);
         billingService.redirectToCheckout(checkoutUrl);
       }
     } catch (err: any) {
@@ -103,17 +112,20 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     }
   };
 
-  const handleCreditPackCheckout = async () => {
-    analyticsService.trackFunnelStep('upgrade_clicked', { provider: selectedProvider, billingCycle: 'credit_pack' });
+  const handleCreditPackCheckout = async (
+    packId: 'credit_topup_mini' | 'credit_pack' | 'credit_topup_bulk' = 'credit_pack'
+  ) => {
+    analyticsService.trackFunnelStep('upgrade_clicked', { provider: selectedProvider, billingCycle: packId });
     setIsTopUpLoading(true);
     try {
+      const packLabel = CREDIT_PACKS.find((p) => p.id === packId)?.name || 'Credit Pack';
       if (selectedProvider === 'paystack') {
-        addToast?.('Redirecting to Paystack for 1,000 Credit Pack...', 'info');
-        const checkoutUrl = await billingService.createPaystackCheckout(undefined, 'credit_pack');
+        addToast?.(`Redirecting to Paystack for ${packLabel}...`, 'info');
+        const checkoutUrl = await billingService.createPaystackCheckout(undefined, packId);
         billingService.redirectToCheckout(checkoutUrl);
       } else {
-        addToast?.('Redirecting to Stripe for 1,000 Credit Pack...', 'info');
-        const checkoutUrl = await billingService.createStripeCheckout('price_credit_pack');
+        addToast?.(`Redirecting to Stripe for ${packLabel}...`, 'info');
+        const checkoutUrl = await billingService.createStripeCheckout(`price_${packId}`, stripeCurrency);
         billingService.redirectToCheckout(checkoutUrl);
       }
     } catch (err: any) {
@@ -138,9 +150,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
     ? billingCycle === 'annual'
       ? `NGN ${PLANS.pro.annualPriceNgn.toLocaleString()}`
       : `NGN ${PLANS.pro.monthlyPriceNgn.toLocaleString()}`
-    : billingCycle === 'annual'
-      ? `$${PLANS.pro.annualPriceUsd}`
-      : `$${PLANS.pro.monthlyPriceUsd}`;
+    : stripeCurrency === 'eur'
+      ? billingCycle === 'annual'
+        ? `EUR ${PLANS.pro.annualPriceEur}`
+        : `EUR ${PLANS.pro.monthlyPriceEur}`
+      : billingCycle === 'annual'
+        ? `$${PLANS.pro.annualPriceUsd}`
+        : `$${PLANS.pro.monthlyPriceUsd}`;
   const cycleLabel = billingCycle === 'annual' ? '/mo, billed yearly' : '/month';
 
   const modalContent = (
@@ -397,18 +413,62 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={handleCreditPackCheckout}
-                disabled={isTopUpLoading}
-                className="w-full mt-2 py-2 bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 rounded-xl font-medium text-xs transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+              {!isNgn && (
+                <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-zinc-400">
+                  <span>Stripe card currency:</span>
+                  <div className="inline-flex bg-[#18181f] border border-white/10 rounded-md p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setStripeCurrency('usd')}
+                      className={`px-2 py-0.5 rounded font-mono font-bold ${
+                        stripeCurrency === 'usd' ? 'bg-white text-black' : 'text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      USD
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStripeCurrency('eur')}
+                      className={`px-2 py-0.5 rounded font-mono font-bold ${
+                        stripeCurrency === 'eur' ? 'bg-white text-black' : 'text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      EUR
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div
+                data-testid="flexible-credit-packs-strip"
+                className="mt-2.5 p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] space-y-2"
               >
-                <span>
-                  {isTopUpLoading
-                    ? 'Connecting...'
-                    : `Need extra credits only? Top up +1,000 Credits (${isNgn ? 'NGN 15,000' : '$10'} one-time)`}
-                </span>
-              </button>
+                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+                  <span>Flexible Credit Packs (No Subscription)</span>
+                  <span className="text-emerald-400">Never expire</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {CREDIT_PACKS.map((pack) => (
+                    <button
+                      key={pack.id}
+                      type="button"
+                      disabled={isTopUpLoading}
+                      onClick={() => handleCreditPackCheckout(pack.id)}
+                      className="px-2 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-left transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <div className="text-[10px] font-bold text-white">+{pack.credits.toLocaleString()} cr</div>
+                      <div className="text-[11px] font-black text-emerald-300">
+                        {isNgn
+                          ? `NGN ${pack.priceNgn.toLocaleString()}`
+                          : stripeCurrency === 'eur'
+                            ? `EUR ${pack.priceEur}`
+                            : `$${pack.priceUsd}`}
+                      </div>
+                      <div className="text-[9px] text-zinc-400 truncate">{pack.name}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <div className="mt-2.5 flex items-center justify-between text-[11px] text-zinc-500">
                 <span className="flex items-center gap-1">

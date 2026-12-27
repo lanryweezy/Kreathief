@@ -7,11 +7,50 @@
 export interface GeoLocationInfo {
   isAfrica: boolean;
   countryCode?: string;
-  currency: 'USD' | 'NGN' | 'ZAR' | 'KES' | 'GHS';
+  currency: 'USD' | 'EUR' | 'NGN' | 'ZAR' | 'KES' | 'GHS';
   currencySymbol: string;
   recommendedProvider: 'stripe' | 'paystack';
   detectedVia: 'cache' | 'timezone' | 'network' | 'default';
 }
+
+const EUROZONE_COUNTRY_CODES = new Set([
+  'DE',
+  'FR',
+  'ES',
+  'IT',
+  'NL',
+  'BE',
+  'AT',
+  'IE',
+  'PT',
+  'FI',
+  'GR',
+  'LU',
+  'SK',
+  'SI',
+  'EE',
+  'LV',
+  'LT',
+  'MT',
+  'CY',
+  'HR',
+]);
+
+const EUROZONE_TIMEZONES = new Set([
+  'Europe/Berlin',
+  'Europe/Paris',
+  'Europe/Madrid',
+  'Europe/Rome',
+  'Europe/Amsterdam',
+  'Europe/Brussels',
+  'Europe/Vienna',
+  'Europe/Dublin',
+  'Europe/Lisbon',
+  'Europe/Helsinki',
+  'Europe/Athens',
+  'Europe/Luxembourg',
+  'Europe/Zagreb',
+]);
 
 const AFRICAN_TIMEZONES = new Set([
   'Africa/Lagos',
@@ -71,7 +110,9 @@ class GeoService {
   }
 
   private initFromStorage() {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+      return;
+    }
     try {
       const stored = sessionStorage.getItem(this.CACHE_KEY);
       if (stored) {
@@ -115,6 +156,9 @@ class GeoService {
           currency = 'NGN';
           currencySymbol = '₦';
         }
+      } else if (tz && EUROZONE_TIMEZONES.has(tz)) {
+        currency = 'EUR';
+        currencySymbol = '€';
       }
     } catch {
       // Timezone detection unavailable
@@ -167,6 +211,9 @@ class GeoService {
         } else if (countryCode === 'GH') {
           currency = 'GHS';
           currencySymbol = 'GH₵';
+        } else if (EUROZONE_COUNTRY_CODES.has(countryCode)) {
+          currency = 'EUR';
+          currencySymbol = '€';
         }
 
         const networkResult: GeoLocationInfo = {
