@@ -1604,6 +1604,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                   <div className="flex flex-wrap items-center gap-2">
                     {[
                       'All',
+                      'Studio Masterpieces',
                       'Church & Gospel',
                       'Club & Nightlife',
                       'Food & QSR',
@@ -1735,21 +1736,26 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                         key={tmpl.id}
                         data-testid={`dashboard-template-btn-${tmpl.id}`}
                         onClick={() => handleStartFromTemplate(tmpl.id)}
-                        className="group bg-surface-dark-2 border border-white/5 rounded-xl overflow-hidden text-left hover:border-brand-500/50 hover:shadow-brand-500/10 transition-all shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        className="group bg-surface-dark-2 border border-white/[0.08] rounded-xl overflow-hidden text-left hover:border-white/35 transition-all shadow-lg hover:shadow-xl hover:scale-[1.015] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                       >
-                        <div className="aspect-[4/3] relative overflow-hidden bg-black/40">
-                          <TemplatePreview template={tmpl} containerWidth={260} containerHeight={195} className="p-2" />
-                          <div className="absolute top-2 left-2 z-10">
-                            <span className="bg-brand-600 px-2 py-0.5 rounded-lg text-micro font-bold uppercase tracking-wider text-white">
+                        <div className="aspect-[4/5] relative overflow-hidden bg-[#0A0B0E]">
+                          <TemplatePreview template={tmpl} containerWidth={260} containerHeight={325} className="p-2" />
+                          <div className="absolute top-2.5 left-2.5 right-2.5 z-10 flex items-center justify-between pointer-events-none">
+                            <span className="bg-black/75 backdrop-blur-md border border-white/15 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider text-zinc-100">
                               {tmpl.category}
                             </span>
+                            {(tmpl.id.startsWith('mp-') || tmpl.id.startsWith('flagship_')) && (
+                              <span className="bg-[#FAFAFA] px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider text-[#0A0A0C] shadow">
+                                STUDIO
+                              </span>
+                            )}
                           </div>
                         </div>
                         <div className="p-3">
-                          <div className="font-bold text-sm text-white truncate group-hover:text-accent transition-colors">
+                          <div className="font-semibold text-xs text-white truncate group-hover:text-zinc-200 transition-colors">
                             {tmpl.name}
                           </div>
-                          <div className="text-xs text-muted mt-0.5">{tmpl.size.name}</div>
+                          <div className="text-[11px] text-muted mt-0.5 font-mono">{tmpl.size.name}</div>
                         </div>
                       </button>
                     ))}

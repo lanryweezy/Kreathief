@@ -473,6 +473,9 @@ function resolveNodeStroke(layer: any): { stroke?: string; strokeWidth?: number 
     return { stroke: layer.stroke, strokeWidth: layer.strokeWidth || 1 };
   }
   if (layer.stroke && typeof layer.stroke === 'object') {
+    if (layer.stroke.enabled === false) {
+      return {};
+    }
     return { stroke: layer.stroke.color, strokeWidth: layer.stroke.width };
   }
   return {};

@@ -1161,8 +1161,13 @@ export const ShapeLayerItem = React.memo(
             return 'none';
           }
           const stops = gradStops
-            .map((c: any) => {
-              const rawPos = Number(c.position ?? 0);
+            .map((c: any, idx: number) => {
+              const rawPos =
+                typeof c.position === 'number'
+                  ? c.position
+                  : typeof c.offset === 'number'
+                    ? c.offset
+                    : idx / Math.max(1, gradStops.length - 1);
               const pct = rawPos > 1 ? rawPos : rawPos * 100;
               return `${c.color} ${Math.round(pct)}%`;
             })
@@ -1173,9 +1178,42 @@ export const ShapeLayerItem = React.memo(
           return `linear-gradient(${activeGrad.angle ?? 180}deg, ${stops})`;
         };
 
+        const buildShapeBorder = () => {
+          if (shapeLayer.pathData || shapeLayer.type === 'path') {
+            return undefined;
+          }
+          const rawStroke: any = shapeLayer.stroke;
+          if (!rawStroke) {
+            return undefined;
+          }
+          if (typeof rawStroke === 'string') {
+            const sw = Number((shapeLayer as any).strokeWidth) || 2;
+            return `${sw}px solid ${rawStroke}`;
+          }
+          if (typeof rawStroke === 'object') {
+            if (rawStroke.enabled === false) {
+              return undefined;
+            }
+            const sw = Number(rawStroke.width ?? (shapeLayer as any).strokeWidth ?? 0);
+            if (!Number.isFinite(sw) || sw <= 0) {
+              return undefined;
+            }
+            const color = safeStr(rawStroke.color, '#ffffff');
+            const style = rawStroke.style === 'dashed' || rawStroke.style === 'dotted' ? rawStroke.style : 'solid';
+            return `${sw}px ${style} ${color}`;
+          }
+          return undefined;
+        };
+
+        const cssGradient = shapeLayer.type === 'path' ? 'none' : buildCssGradient();
+        const hasImageOrBg = Boolean(shapeLayer.imageFill || shapeLayer.backgroundImage);
+
         return {
           ...animStyle,
-          backgroundColor: shapeLayer.type === 'path' ? 'transparent' : safeStr(shapeLayer.color, '#e4e4e7'),
+          backgroundColor:
+            shapeLayer.type === 'path' || (!hasImageOrBg && cssGradient !== 'none')
+              ? 'transparent'
+              : safeStr(shapeLayer.color, '#e4e4e7'),
           backgroundImage:
             shapeLayer.type === 'path'
               ? 'none'
@@ -1183,7 +1221,7 @@ export const ShapeLayerItem = React.memo(
                 ? `url(${shapeLayer.imageFill.src})`
                 : shapeLayer.backgroundImage
                   ? `url(${shapeLayer.backgroundImage})`
-                  : buildCssGradient(),
+                  : cssGradient,
           backgroundPosition: shapeLayer.imageFill
             ? `${50 + (shapeLayer.imageFill.offsetX || 0)}% ${50 + (shapeLayer.imageFill.offsetY || 0)}%`
             : 'center',
@@ -1195,6 +1233,8 @@ export const ShapeLayerItem = React.memo(
                 ? 'contain'
                 : 'cover',
           borderRadius: getRadius(),
+          border: buildShapeBorder(),
+          boxSizing: 'border-box' as const,
           clipPath: shapeLayer.type === 'path' ? undefined : clipPath,
           WebkitClipPath: shapeLayer.type === 'path' ? undefined : clipPath,
           overflow: shapeLayer.patternFill?.enabled ? 'hidden' : undefined,
@@ -1326,27 +1366,40 @@ export const ShapeLayerItem = React.memo(
                   >
                     <defs>
                       {activeGrad &&
-                        activeGrad.enabled &&
-                        (activeGrad.type === 'radial' ? (
-                          <radialGradient id={`gradient-${shapeLayer.id}`} cx="50%" cy="50%" r="50%">
-                            {activeGrad.colors.map((c: any, idx: number) => (
-                              <stop key={idx} offset={`${c.position * 100}%`} stopColor={c.color} />
-                            ))}
-                          </radialGradient>
-                        ) : (
-                          <linearGradient
-                            id={`gradient-${shapeLayer.id}`}
-                            x1="0%"
-                            y1="0%"
-                            x2="100%"
-                            y2="0%"
-                            gradientTransform={activeGrad.angle ? `rotate(${activeGrad.angle}, 0.5, 0.5)` : undefined}
-                          >
-                            {activeGrad.colors.map((c: any, idx: number) => (
-                              <stop key={idx} offset={`${c.position * 100}%`} stopColor={c.color} />
-                            ))}
-                          </linearGradient>
-                        ))}
+                        activeGrad.enabled !== false &&
+                        (() => {
+                          const svgStops = activeGrad.colors?.length ? activeGrad.colors : activeGrad.stops || [];
+                          if (svgStops.length === 0) {
+                            return null;
+                          }
+                          const renderStops = () =>
+                            svgStops.map((c: any, idx: number) => {
+                              const rawPos =
+                                typeof c.position === 'number'
+                                  ? c.position
+                                  : typeof c.offset === 'number'
+                                    ? c.offset
+                                    : idx / Math.max(1, svgStops.length - 1);
+                              const pct = rawPos > 1 ? rawPos : rawPos * 100;
+                              return <stop key={idx} offset={`${Math.round(pct)}%`} stopColor={c.color} />;
+                            });
+                          return activeGrad.type === 'radial' ? (
+                            <radialGradient id={`gradient-${shapeLayer.id}`} cx="50%" cy="50%" r="50%">
+                              {renderStops()}
+                            </radialGradient>
+                          ) : (
+                            <linearGradient
+                              id={`gradient-${shapeLayer.id}`}
+                              x1="0%"
+                              y1="0%"
+                              x2="100%"
+                              y2="0%"
+                              gradientTransform={activeGrad.angle ? `rotate(${activeGrad.angle}, 0.5, 0.5)` : undefined}
+                            >
+                              {renderStops()}
+                            </linearGradient>
+                          );
+                        })()}
                       {(shapeLayer.pathEffects?.roughen?.amount ?? 0) > 0 && (
                         <filter id={`roughen-${shapeLayer.id}`}>
                           <feTurbulence type="turbulence" baseFrequency="0.8" numOctaves="1" result="noise" />
