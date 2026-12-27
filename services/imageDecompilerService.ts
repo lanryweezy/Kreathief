@@ -4,7 +4,7 @@
  * into fully editable multi-layer Kreathief Artboards (text, shapes, subjects, background).
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { Artboard, Layer, TextLayer, ShapeLayer, ImageLayer } from '../types';
 import { callBackendGeminiAPI, cleanBase64 } from './geminiService';
 import { MODEL_FAST } from '../constants';

@@ -129,7 +129,7 @@ export interface EditAmbiguityAssessment {
 const NEGATIVE_CONSTRAINT_PATTERNS: RegExp[] = [
   /\b(?:no|without|avoid|never\s+use|don'?t\s+use|do\s+not\s+use|zero|skip|ban|exclude)\s+([a-z0-9][a-z0-9\s/-]{1,36}?)(?=[.,;!\n]|(?:\s+(?:and|but|or|with|for|on|in|to|please|instead)\b)|$)/gi,
   /\b(?:nothing|not\s+too)\s+([a-z0-9][a-z0-9\s/-]{1,28}?)(?=[.,;!\n]|(?:\s+(?:and|but|or|with|for|please)\b)|$)/gi,
-  /\b(?:don'?t|do\s+not|never)\s+(cover\s+[^.,;!\n]{2,32}|hide\s+[^.,;!\n]{2,32}|crop\s+[^.,;!\n]{2,32}|stretch\s+[^.,;!\n]{2,32}|blur\s+[^.,;!\n]{2,32}|change\s+[^.,;!\n]{2,32}|touch\s+[^.,;!\n]{2,32}|move\s+[^.,;!\n]{2,32})/gi,
+  /\b(?:don'?t|do\s+not|never)\s+(cover\s+[^.,;!\n]{2,32}|hide\s+[^.,;!\n]{2,32}|crop\s+[^.,;!\n]{2,32}|stretch\s+[^.,;!\n]{2,32}|blur\s+[^.,;!\n]{2,32}|change\s+[^.,;!\n]{2,32}|touch\s+[^.,;!\n]{2,32}|move\s+[^.,;!\n]{2,32}|truncate\s+[^.,;!\n]{2,32}|overlap\s+[^.,;!\n]{2,32}|flatten\s+[^.,;!\n]{2,32}|distort\s+[^.,;!\n]{2,32}|replace\s+[^.,;!\n]{2,32}|remove\s+[^.,;!\n]{2,32}|recolor\s+[^.,;!\n]{2,32})/gi,
 ];
 
 const NOISE_NEGATIVES = new Set([
@@ -142,6 +142,15 @@ const NOISE_NEGATIVES = new Set([
   'need to ask',
   'matter',
   'thanks',
+  'doubt',
+  'limits',
+  'excuses',
+  'permission',
+  'permission required',
+  'detours',
+  'brakes',
+  'compromise',
+  'compromises',
 ]);
 
 export function extractNegativeConstraints(prompt: string): string[] {
@@ -181,12 +190,12 @@ export function inferDesignGoal(prompt: string): DesignGoalProfile {
   const lower = (prompt || '').toLowerCase();
 
   const isConversion =
-    /\b(sale|discount|\d+%\s*off|promo|promotion|flash\s+sale|buy\s+now|shop\s+now|order\s+now|book\s+now|register|tickets?|rsvp|limited\s+offer|deal|coupon|free\s+shipping|price|pricing|black\s+friday|cyber\s+monday|pre-?order|sign\s+up|enroll|cta|call\s+to\s+action)\b/i.test(
+    /\b(sale|discount|\d+%\s*off|promo|promotion|flash\s+sale|buy\s+now|shop\s+now|order\s+now|book\s+now|book\s+a\s+demo|register|tickets?|rsvp|limited\s+offer|deal|coupon|free\s+shipping|price|pricing|black\s+friday|cyber\s+monday|pre-?order|sign\s+up|try\s+free|start\s+free|get\s+started|waitlist|early\s+access|download|enroll|cta|call\s+to\s+action)\b/i.test(
       lower
     );
 
   const isInformational =
-    /\b(schedule|agenda|itinerary|menu|price\s*list|infographic|comparison|guide|checklist|how\s+to|steps|tips|curriculum|timetable|speaker\s+lineup|program|report|pitch\s+deck|slide\s+deck|brochure|fact\s+sheet|breakdown|stats|kpi)\b/i.test(
+    /\b(schedule|agenda|itinerary|menu|price\s*list|infographic|comparison|guide|checklist|how\s+to|steps|tips|curriculum|timetable|speaker\s+lineup|program|report|pitch\s+deck|slide\s+deck|brochure|fact\s+sheet|breakdown|case\s+study|carousel|thread|framework|playbook|benchmark|stats|kpi)\b/i.test(
       lower
     );
 
@@ -263,11 +272,27 @@ const KNOWN_CHANNEL_FORMATS: FormatSpec[] = [
   },
   {
     id: 'instagram_portrait',
-    label: 'Instagram Portrait',
+    label: 'Portrait Feed / Carousel (4:5)',
     aspectLabel: '4:5',
     width: 1080,
     height: 1350,
-    pattern: /\b(4:5|instagram\s+portrait|ig\s+portrait)\b/i,
+    pattern: /\b(4:5|4x5|instagram\s+portrait|ig\s+portrait|linkedin\s+post|linkedin\s+carousel|ig\s+carousel)\b/i,
+  },
+  {
+    id: 'linkedin_ad',
+    label: 'LinkedIn Landscape Ad',
+    aspectLabel: '1.91:1',
+    width: 1200,
+    height: 628,
+    pattern: /\b(linkedin\s+ad|facebook\s+ad\s+landscape|link\s+preview|open\s+graph|og\s+image)\b/i,
+  },
+  {
+    id: 'product_hunt_launch',
+    label: 'Product Hunt Gallery',
+    aspectLabel: '5:3',
+    width: 1270,
+    height: 760,
+    pattern: /\b(product\s+hunt\s+(?:gallery|thumbnail|launch|image)|ph\s+gallery)\b/i,
   },
   {
     id: 'presentation_widescreen',
@@ -560,7 +585,7 @@ export function scoreBriefCompleteness(
   const audienceMatch =
     answers.audience ||
     raw.match(
-      /\b(young\s+adults?|young\s+professionals?|gen\s*z|millennials?|founders?|developers?|creators?|entrepreneurs?|students?|parents?|women|men|luxury\s+buyers?|collectors?|shoppers?|executives?|corporate|professionals?|b2b|businesses?|gamers?|athletes?|foodies?)\b/i
+      /\b(young\s+adults?|young\s+professionals?|gen\s*z|millennials?|founders?|developers?|designers?|marketers?|agencies?|freelancers?|creators?|entrepreneurs?|students?|parents?|women|men|luxury\s+buyers?|collectors?|shoppers?|executives?|corporate|professionals?|b2b|businesses?|small\s+business(?:es)?|startups?|teams?|investors?|gamers?|athletes?|foodies?)\b/i
     )?.[0] ||
     raw.match(/\b(?:targeting|aimed\s+at|for|built\s+for)\s+([a-z0-9\s]{4,32}?)(?=[.,;\n]|$)/i)?.[1];
   const audiencePresent = Boolean(audienceMatch || context.hasBrandKit);
@@ -570,7 +595,7 @@ export function scoreBriefCompleteness(
     answers.callToAction ||
     answers.goal ||
     raw.match(
-      /\b(promote|launch|announce|announcement|sale|discount|\d+%\s*off|rsvp|tickets?|shop\s+now|buy\s+now|order\s+now|book\s+now|register|sign\s+up|headline:|cta:|event|summit|concert|festival|opening|hiring|recruitment|awareness|rebrand)\b/i
+      /\b(promote|promoting|launch|launching|launched|drop|dropping|announce|announcing|announcement|sale|discount|\d+%\s*off|rsvp|tickets?|shop\s+\w+|buy\s+\w+|order\s+\w+|book\s+\w+|open\s+\w+|register|sign\s+up|try\s+free|start\s+free|get\s+started|waitlist|early\s+access|download|demo|showcase|compare|campaign|headline:|cta\b|call\s+to\s+action|event|summit|concert|festival|opening|hiring|recruitment|awareness|rebrand)\b/i
     )?.[0];
   const goalPresent = Boolean(goalMatch);
 
@@ -840,7 +865,7 @@ export function detectEditAmbiguity(
   return {
     isAmbiguous: true,
     reason: `Vague edit ("${trimmed}") on a ${layers.length}-layer canvas with no layer selected.`,
-    question: `You have ${layers.length} layers on canvas (${layerSummary || 'multiple elements'}) and nothing selected. Which element should I focus on and how should we elevate it?`,
+    question: `You have ${layers.length} layers on canvas (${layerSummary || 'multiple elements'}) and nothing selected. Which element should I focus on and what should I change on it?`,
     quickReplies,
     candidateLayerIds: candidates.map((c) => c.id),
   };

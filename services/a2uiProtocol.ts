@@ -6,7 +6,7 @@
  * and rendered inline inside AssistantPanel with reactive data-model bindings.
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { Artboard, BrandKit, Layer, ShapeLayer, TextLayer } from '../types';
 import { computeWcagContrastRatio } from './canvasDesignLinter';
 import { auditArtboardAgainstBrandKit, BrandGuardrailAuditResult } from './brandGuardrailsEngine';

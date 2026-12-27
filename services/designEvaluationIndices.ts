@@ -57,15 +57,28 @@ export interface CreativeQualityReport {
 const BANNED_GENERIC_PHRASES = [
   'unlock your potential',
   'elevate your experience',
+  'elevate your brand',
+  'elevate your lifestyle',
+  'unleash your',
+  'unleash the power',
   'step into the future',
   'where innovation meets excellence',
   'seamless integration',
+  'seamless experience',
   'empowering the next generation',
   'redefining excellence',
   'discover the possibilities',
+  'discover more',
+  'crafted with passion',
+  'revolutionize your',
+  'transform your business',
+  'game-changer',
+  'next-level solution',
   'next-gen solution',
   'lorem ipsum',
 ];
+
+const MOJIBAKE_RE = /ðŸ|â†|âš|âœ|â˜|Â·|â€”|â€¢|â”€|Ã‰|Ã—/;
 
 /**
  * Evaluates the Engineering Quality Index (EQI) of a layered design.
@@ -78,19 +91,112 @@ export function evaluateEngineeringQualityIndex(
   const issues: string[] = [];
   const geo = auditGeometry(layers, canvasSize);
 
-  // 1. Geometry score (0-100)
-  const geometryScore = geo.score;
+  // 1. Geometry score (0-100) + strict VLM-calibrated structural defect penalties
+  let geometryPenalties = 0;
   for (const finding of geo.findings || []) {
     issues.push(`[Geometry] ${finding.issue}: ${(finding.evidence || []).join('; ')}`);
   }
 
-  // 2. Physical typography fit score (0-100)
-  const textLayers = layers.filter((l): l is TextLayer => l.type === 'text' && l.visible !== false);
+  const visibleLayers = layers.filter((l) => l.visible !== false);
+  const textLayers = visibleLayers.filter((l): l is TextLayer => l.type === 'text');
+
+  // 1a. Penalize orphaned empty CTA buttons (CTA rectangle with zero text inside it)
+  for (const l of visibleLayers) {
+    if (l.type === 'rectangle' && /\b(cta|button|btn)\b/i.test(l.name || '')) {
+      const bw = l.width || 0;
+      const bh = l.height || 0;
+      const hasLabelInside = textLayers.some((tl) => {
+        const tw = tl.width || 100;
+        const th = tl.height || Math.round((tl.fontSize || 18) * 1.25);
+        return (
+          (tl.x || 0) < (l.x || 0) + bw &&
+          (tl.x || 0) + tw > (l.x || 0) &&
+          (tl.y || 0) < (l.y || 0) + bh &&
+          (tl.y || 0) + th > (l.y || 0)
+        );
+      });
+      if (!hasLabelInside) {
+        geometryPenalties += 15;
+        issues.push(`[Geometry] CTA button "${l.name}" is empty with no label inside it.`);
+      }
+    }
+  }
+
+  // 1b. Penalize thin horizontal dividers intersecting visible text boxes
+  for (const l of visibleLayers) {
+    if (l.type === 'rectangle' && (l.height || 0) > 0 && (l.height || 0) <= 8 && (l.width || 0) >= 80) {
+      const dx = l.x || 0;
+      const dy = l.y || 0;
+      const dw = l.width || 0;
+      const dh = l.height || 2;
+      for (const tl of textLayers) {
+        const tx = tl.x || 0;
+        const ty = tl.y || 0;
+        const tw = tl.width || 200;
+        const th = tl.height || Math.round((tl.fontSize || 24) * (tl.lineHeight || 1.2));
+        const horizOverlap = Math.min(dx + dw, tx + tw) - Math.max(dx, tx);
+        if (horizOverlap >= 12 && dy + dh >= ty - 4 && dy <= ty + th + 4) {
+          geometryPenalties += 12;
+          issues.push(`[Geometry] Horizontal divider "${l.name}" intersects text layer "${tl.name}".`);
+          break;
+        }
+      }
+    }
+  }
+
+  // 1c. Penalize large unstyled opaque filler squares containing no text or image
+  for (const l of visibleLayers) {
+    if (
+      l.type === 'rectangle' &&
+      (l.width || 0) >= 150 &&
+      (l.height || 0) >= 150 &&
+      (l.width || 0) < canvasSize.width * 0.8 &&
+      (l.height || 0) < canvasSize.height * 0.8 &&
+      !(l as any).gradient &&
+      ((l as any).opacity ?? 1) >= 0.35 &&
+      !/\b(background|bg|scrim|overlay|gradient|vignette|shadow|frame|border)\b/i.test(l.name || '')
+    ) {
+      const hasContentInside = visibleLayers.some((other) => {
+        if (other.id === l.id || (other.type !== 'text' && other.type !== 'image')) {
+          return false;
+        }
+        const ow = other.width || 80;
+        const oh = other.height || 40;
+        return (
+          (other.x || 0) < (l.x || 0) + (l.width || 0) &&
+          (other.x || 0) + ow > (l.x || 0) &&
+          (other.y || 0) < (l.y || 0) + (l.height || 0) &&
+          (other.y || 0) + oh > (l.y || 0)
+        );
+      });
+      if (!hasContentInside) {
+        geometryPenalties += 15;
+        issues.push(`[Geometry] Large unstyled opaque rectangle "${l.name}" contains no text or image.`);
+      }
+    }
+  }
+
+  const geometryScore = Math.max(0, geo.score - geometryPenalties);
+
+  // 2. Physical typography fit & copy-dedup score (0-100)
   let typographyPenalties = 0;
+  const seenNormalizedCopy = new Set<string>();
   for (const tl of textLayers) {
     const rawText = String(tl.text || '').trim();
     if (!rawText) {
       continue;
+    }
+    const normCopy = rawText
+      .toLowerCase()
+      .replace(/[^a-z0-9%+.]+/g, ' ')
+      .trim();
+    if (normCopy.length >= 4) {
+      if (seenNormalizedCopy.has(normCopy)) {
+        typographyPenalties += 10;
+        issues.push(`[Copy Integrity] Duplicate text "${rawText}" repeated across multiple layers.`);
+      } else {
+        seenNormalizedCopy.add(normCopy);
+      }
     }
     const containerW = Math.max(80, tl.width || canvasSize.width * 0.8);
     const maxAvailH = Math.max(28, (tl.height || 40) * 1.45);
@@ -196,15 +302,30 @@ export function evaluateEngineeringQualityIndex(
     editabilityScore -= 35;
     issues.push('[Editability] Non-finite or zero-dimension layer coordinates found.');
   }
+  // 5b. Penalize empty/broken image placeholder layers heavily so failed renders never score 90%+
+  let brokenImageCount = 0;
+  for (const l of visibleLayers) {
+    if (l.type === 'image') {
+      const src = typeof (l as ImageLayer).src === 'string' ? (l as ImageLayer).src.trim() : '';
+      if (!src) {
+        brokenImageCount += 1;
+        editabilityScore -= 28;
+        issues.push(`[Asset Integrity] Image layer "${l.name}" has an empty or missing image source.`);
+      }
+    }
+  }
   editabilityScore = Math.max(0, editabilityScore);
 
-  const overallScore = Math.round(
+  const rawOverall = Math.round(
     geometryScore * 0.25 +
       typographyFitScore * 0.25 +
       contrastScore * 0.2 +
       subjectClearanceScore * 0.15 +
       editabilityScore * 0.15
   );
+  // Hard cap overall score when broken/empty image placeholders exist so QA badge is never misleadingly high
+  const overallScore =
+    brokenImageCount > 0 ? Math.min(rawOverall, Math.max(35, 68 - (brokenImageCount - 1) * 15)) : rawOverall;
 
   return {
     geometryScore,
@@ -213,7 +334,7 @@ export function evaluateEngineeringQualityIndex(
     subjectClearanceScore,
     editabilityScore,
     overallScore,
-    passed: overallScore >= 80 && editabilityScore >= 85 && contrastScore >= 75,
+    passed: brokenImageCount === 0 && overallScore >= 80 && editabilityScore >= 85 && contrastScore >= 75,
     issues,
   };
 }
@@ -350,6 +471,11 @@ export function evaluateCreativeQualityIndex(
   if (allCopyLower.includes('crafted with intentional hierarchy, bold visual contrast')) {
     originality -= 1.0;
     rationale.push('Originality penalty: contains static boilerplate subtitle.');
+  }
+  const rawAllCopy = textLayers.map((t) => t.text || '').join(' ');
+  if (MOJIBAKE_RE.test(rawAllCopy)) {
+    originality -= 1.5;
+    rationale.push('Originality penalty: contains corrupted UTF-8 mojibake characters.');
   }
   originality = Math.max(1.0, Math.min(5.0, originality));
 

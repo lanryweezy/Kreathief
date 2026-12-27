@@ -1,5 +1,5 @@
 import { Artboard, Layer } from '../types';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 
 export interface SpatialPin {
   id: string;
@@ -45,7 +45,9 @@ export function resolveSpatialContext(
   let targetLayer: Layer | undefined;
   for (let i = layers.length - 1; i >= 0; i--) {
     const l = layers[i];
-    if (l.visible === false || l.locked) continue;
+    if (l.visible === false || l.locked) {
+      continue;
+    }
     const lx = l.x ?? 0;
     const ly = l.y ?? 0;
     const lw = l.width ?? 0;
@@ -59,7 +61,9 @@ export function resolveSpatialContext(
   // Find nearby layers within Euclidean radius from center
   const nearbyLayerIds: string[] = [];
   layers.forEach((l) => {
-    if (targetLayer && l.id === targetLayer.id) return;
+    if (targetLayer && l.id === targetLayer.id) {
+      return;
+    }
     const lx = (l.x ?? 0) + (l.width ?? 0) / 2;
     const ly = (l.y ?? 0) + (l.height ?? 0) / 2;
     const dist = Math.hypot(x - lx, y - ly);

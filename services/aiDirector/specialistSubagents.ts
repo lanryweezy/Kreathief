@@ -83,13 +83,13 @@ export interface SpecialistOrchestrationResult {
 export function selectIndependentJudgeModel(generatorModel?: string | null): string {
   const gen = String(generatorModel || '').toLowerCase();
   if (gen.startsWith('google/') || gen.includes('gemini')) {
-    return 'anthropic/claude-haiku-5.5';
+    return 'anthropic/claude-sonnet-4';
   }
   if (gen.startsWith('anthropic/') || gen.includes('claude')) {
     return 'google/gemini-2.5-flash';
   }
   if (gen.startsWith('openai/') || gen.includes('gpt')) {
-    return 'anthropic/claude-haiku-5.5';
+    return 'google/gemini-2.5-flash';
   }
   return 'google/gemini-2.5-flash';
 }
@@ -125,11 +125,22 @@ function inferVoiceFromBrief(prompt: string, rules?: StudioRules | null): Studio
   return 'balanced';
 }
 
+const COPYWRITER_SLOP_RE =
+  /\b(?:elevate\s+your|unleash\s+(?:the\s+power\s+of|your)|unlock\s+(?:your\s+potential|the\s+power)|experience\s+the\s+future|crafted\s+with\s+passion|seamless\s+experience|revolutionize\s+your|next-level\s+solution|discover\s+more)\b/gi;
+
+function scrubCopywriterSlop(text: string): string {
+  return String(text || '')
+    .replace(COPYWRITER_SLOP_RE, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s.,;:—-]+|[\s,;—-]+$/g, '')
+    .trim();
+}
+
 function stripForbiddenWords(text: string, rules?: StudioRules | null): string {
+  let out = scrubCopywriterSlop(text);
   if (!rules?.enabled || !rules.forbiddenWords.length) {
-    return text;
+    return out;
   }
-  let out = text;
   for (const word of rules.forbiddenWords) {
     if (!word) {
       continue;
@@ -165,7 +176,7 @@ export async function runCopywriterSubagent(
       const rulesBlock = formatStudioRulesForPrompt(rules);
       const sys = `You are Kreathief's Specialist Copywriter subagent. Voice: ${voice}. Pidgin allowed: ${allowPidgin}.
 Return strict JSON ONLY: {"headline":"...","subheadline":"...","cta":"...","rationale":"..."}.
-Keep headline <= 5 punchy words. Never invent dates, prices, or phone numbers not in the brief or existing text.
+Keep headline <= 5 punchy words. NEVER use AI buzzword cliches ("Elevate", "Unleash", "Unlock", "Seamless", "Experience the future", "Crafted with passion", "Discover more"). Never invent dates, prices, or phone numbers not in the brief or existing text.
 ${rulesBlock}`;
       const res = await callOpenRouterWithTools({
         messages: [
@@ -183,36 +194,51 @@ ${rulesBlock}`;
       });
       const parsed = safeParseJSON<Partial<CopywriterResult>>(res.content || '', {});
       if (parsed.headline) {
-        return {
-          voice,
-          usedPidgin: allowPidgin,
-          headline: stripForbiddenWords(String(parsed.headline), rules),
-          subheadline: stripForbiddenWords(String(parsed.subheadline || existingTexts[1] || ''), rules),
-          cta: stripForbiddenWords(String(parsed.cta || 'Reserve Your Spot'), rules),
-          rationale: String(parsed.rationale || `Crafted in ${voice} voice.`),
-        };
+        const cleanHeadline = stripForbiddenWords(String(parsed.headline), rules);
+        const cleanSub = stripForbiddenWords(String(parsed.subheadline || existingTexts[1] || ''), rules);
+        const cleanCta = stripForbiddenWords(String(parsed.cta || 'Reserve Your Spot'), rules);
+        if (cleanHeadline) {
+          return {
+            voice,
+            usedPidgin: allowPidgin,
+            headline: cleanHeadline,
+            subheadline: cleanSub,
+            cta:
+              cleanCta ||
+              (voice === 'streetwear-hype'
+                ? 'SHOP THE DROP'
+                : voice === 'corporate-fintech'
+                  ? 'LEARN MORE'
+                  : 'GET STARTED'),
+            rationale: String(parsed.rationale || `Crafted in ${voice} voice.`),
+          };
+        }
       }
     } catch {
       // Fall back to deterministic voice templates below
     }
   }
 
-  // Deterministic high-craft voice fallbacks (offline-safe & fast)
+  // Deterministic high-craft voice fallbacks (offline-safe, zero AI buzzword cliches)
   const fallbackHeadline =
     existingTexts[0] ||
     (voice === 'nigerian-church'
       ? 'NIGHT OF DOMINION'
       : voice === 'lagos-club'
         ? allowPidgin
-          ? 'LAGOS SHUTDOWN — NO SLEEP!'
-          : 'DETTY DECEMBER SHUTDOWN'
+          ? 'LAGOS SHUTDOWN -- NO SLEEP'
+          : 'DETTY DECEMBER LIVE'
         : voice === 'streetwear-hype'
-          ? 'LIMITED ARCHIVE DROP'
-          : voice === 'food-hospitality'
-            ? allowPidgin
-              ? 'CHOP LIFE PROPERLY'
-              : 'FRESH FROM THE FLAME'
-            : 'ELEVATE YOUR BRAND');
+          ? 'ARCHIVE CAPSULE 04'
+          : voice === 'luxury-editorial'
+            ? 'TIMELESS FORM'
+            : voice === 'corporate-fintech'
+              ? 'BUILT TO SCALE'
+              : voice === 'food-hospitality'
+                ? allowPidgin
+                  ? 'CHOP LIFE PROPERLY'
+                  : 'FRESH FROM THE FLAME'
+                : 'BUILT FOR CRAFT');
 
   const fallbackSub =
     existingTexts[1] ||
@@ -222,9 +248,13 @@ ${rulesBlock}`;
         ? allowPidgin
           ? 'Top Lagos DJs • Afrobeats & Amapiano Till Dawn'
           : 'Live DJ Lineup • Afrobeats, Amapiano & VIP Bottles'
-        : voice === 'food-hospitality'
-          ? 'Hot Smoky Jollof, Grills & Chilled Drinks Daily'
-          : 'Designed for clarity, impact, and instant conversion');
+        : voice === 'luxury-editorial'
+          ? 'Sculpted in restraint, shaped for presence'
+          : voice === 'corporate-fintech'
+            ? 'Clarity, precision, and speed for modern teams'
+            : voice === 'food-hospitality'
+              ? 'Hot Smoky Jollof, Grills & Chilled Drinks Daily'
+              : 'Sharp visual hierarchy and print-ready precision in minutes');
 
   const fallbackCta =
     voice === 'nigerian-church'
@@ -233,9 +263,15 @@ ${rulesBlock}`;
         ? allowPidgin
           ? 'BOOK YOUR TABLE SHARP'
           : 'RESERVE VIP TABLE'
-        : voice === 'food-hospitality'
-          ? 'ORDER NOW'
-          : 'GET STARTED';
+        : voice === 'streetwear-hype'
+          ? 'SHOP THE DROP'
+          : voice === 'luxury-editorial'
+            ? 'EXPLORE COLLECTION'
+            : voice === 'corporate-fintech'
+              ? 'LEARN MORE'
+              : voice === 'food-hospitality'
+                ? 'ORDER NOW'
+                : 'GET STARTED';
 
   return {
     voice,
@@ -265,13 +301,11 @@ export function runLayoutArchitectSubagent(
   const preferredFont = options.studioRules?.enabled ? options.studioRules.preferredFonts[0] : undefined;
 
   const textLayers = board.layers
-    .filter((l): l is TextLayer => l.type === 'text' && l.visible !== false)
+    .filter((l): l is TextLayer => l.type === 'text' && l.visible !== false && !l.locked)
     .sort((a, b) => (b.fontSize || 24) - (a.fontSize || 24) || a.y - b.y);
 
-  const patches: LayoutPatch[] = [];
-  let cursorY = safe.top + 16;
-
-  textLayers.forEach((tl, idx) => {
+  const availH = Math.max(180, safe.bottom - safe.top - 24);
+  const rawSpecs = textLayers.map((tl, idx) => {
     const isHero = idx === 0;
     const isFooter = idx === textLayers.length - 1 && textLayers.length >= 3;
     const targetSize = isHero
@@ -279,29 +313,49 @@ export function runLayoutArchitectSubagent(
       : isFooter
         ? Math.max(20, Math.min(28, Math.round(artW * 0.022)))
         : Math.max(26, Math.min(38, Math.round(artW * 0.032)));
-
     const width = Math.min(innerW, Math.max(280, Math.round(tl.width || innerW * 0.88)));
+    const estimatedH = Math.max(40, Math.round(estimateTextHeight({ ...tl, fontSize: targetSize, width })));
+    const gapAfter = isFooter ? 0 : isHero ? 22 : 16;
+    return { tl, isHero, isFooter, targetSize, width, estimatedH, gapAfter };
+  });
+
+  const totalNeeded = rawSpecs.reduce((sum, s) => sum + s.estimatedH + s.gapAfter, 0);
+  const densityScale = totalNeeded > availH ? Math.max(0.84, availH / totalNeeded) : 1;
+
+  const patches: LayoutPatch[] = [];
+  let cursorY = safe.top + 16;
+
+  rawSpecs.forEach((spec) => {
+    const scaledSize = spec.isHero
+      ? Math.max(44, Math.round(spec.targetSize * Math.min(1, densityScale + 0.06)))
+      : Math.max(16, Math.round(spec.targetSize * densityScale));
     const x = Math.max(
       safe.left,
-      Math.min(safe.right - width, Math.round(tl.x < safe.left || tl.x + width > safe.right ? safe.left : tl.x))
+      Math.min(
+        safe.right - spec.width,
+        Math.round(spec.tl.x < safe.left || spec.tl.x + spec.width > safe.right ? safe.left : spec.tl.x)
+      )
     );
-    const estimatedH = Math.max(40, Math.round(estimateTextHeight({ ...tl, fontSize: targetSize, width })));
-    const y = isFooter
-      ? Math.min(safe.bottom - estimatedH - 8, Math.max(cursorY + 24, safe.bottom - estimatedH - 20))
+    const estimatedH = Math.max(
+      28,
+      Math.round(estimateTextHeight({ ...spec.tl, fontSize: scaledSize, width: spec.width }))
+    );
+    const y = spec.isFooter
+      ? Math.min(safe.bottom - estimatedH - 8, Math.max(cursorY + 12, safe.bottom - estimatedH - 20))
       : cursorY;
 
     const updates: Record<string, any> = {
       x,
       y: Math.max(safe.top, Math.min(safe.bottom - estimatedH, y)),
-      width,
+      width: spec.width,
       height: estimatedH,
-      fontSize: targetSize,
+      fontSize: scaledSize,
     };
-    if (preferredFont && isHero) {
+    if (preferredFont && spec.isHero) {
       updates.fontFamily = preferredFont;
     }
-    patches.push({ id: tl.id, updates });
-    cursorY = Math.min(safe.bottom - 60, updates.y + estimatedH + (isHero ? 22 : 16));
+    patches.push({ id: spec.tl.id, updates });
+    cursorY = Math.min(safe.bottom - 28, updates.y + estimatedH + Math.round(spec.gapAfter * densityScale));
   });
 
   return {
@@ -322,14 +376,14 @@ export async function runAssetScoutSubagent(
   const voice = inferVoiceFromBrief(prompt, null);
 
   const bgMap: Record<StudioBrandVoice, string> = {
-    'nigerian-church': 'linear-gradient(145deg, #090D1F 0%, #1B1040 55%, #2D1854 100%)',
-    'lagos-club': 'linear-gradient(145deg, #07060F 0%, #1E0938 55%, #3B0764 100%)',
-    'luxury-editorial': '#0D0D11',
+    'nigerian-church': '#0B132B',
+    'lagos-club': '#101113',
+    'luxury-editorial': '#F4EFE6',
     'streetwear-hype': '#111216',
-    'food-hospitality': 'linear-gradient(145deg, #1F0F09 0%, #3A190C 100%)',
-    'corporate-fintech': '#0B132B',
-    balanced: '#0B0D14',
-    custom: '#0B0D14',
+    'food-hospitality': '#1B1410',
+    'corporate-fintech': '#F7F5F0',
+    balanced: '#101113',
+    custom: '#101113',
   };
 
   let cutouts: AssetScoutCandidate[] = [];
@@ -395,7 +449,9 @@ export function runCriticPanelSubagent(
     hierarchy -= 20;
   }
   const overlapCount = violations.filter((v) => v.code === 'text_overlap').length;
-  hierarchy -= overlapCount * 28;
+  const fontSoupCount = violations.filter((v) => v.code === 'font_soup').length;
+  const weakHierarchyCount = violations.filter((v) => v.code === 'weak_hierarchy').length;
+  hierarchy -= overlapCount * 28 + fontSoupCount * 14 + weakHierarchyCount * 16;
   hierarchy = Math.max(0, Math.min(100, hierarchy));
 
   // Axis 2: Contrast (WCAG compliance on all visible text)
@@ -431,24 +487,32 @@ export function runCriticPanelSubagent(
   }
   whitespace = Math.max(0, Math.min(100, whitespace));
 
-  // Axis 4: Brand & Studio Rules compliance
+  // Axis 4: Brand, Copy Anti-Slop & Studio Rules compliance
   let brand = 94;
   const ruleViolations = violations.filter(
-    (v) => v.code === 'forbidden_word' || v.code === 'forbidden_color' || v.code === 'non_preferred_font'
+    (v) =>
+      v.code === 'forbidden_word' ||
+      v.code === 'forbidden_color' ||
+      v.code === 'non_preferred_font' ||
+      v.code === 'cliche_copy'
   );
   for (const rv of ruleViolations) {
-    brand -= rv.severity === 'hard' ? 35 : 12;
+    brand -= rv.severity === 'hard' ? 35 : 14;
   }
   brand = Math.max(0, Math.min(100, brand));
 
   const overallScore = Math.round(hierarchy * 0.28 + contrast * 0.32 + whitespace * 0.22 + brand * 0.18);
   const hardCount = countHardViolations(violations);
-  const issues = violations.map((v) => v.message);
+  // Prioritize hard layout/contrast violations ahead of soft style warnings
+  const prioritizedViolations = [...violations].sort((a, b) =>
+    a.severity === b.severity ? 0 : a.severity === 'hard' ? -1 : 1
+  );
+  const issues = prioritizedViolations.map((v) => v.message);
   if (sizes.length >= 2 && sizes[0] / Math.max(1, sizes[sizes.length - 1]) < 1.35) {
     issues.push('Typography hierarchy is flat: increase headline size relative to body copy.');
   }
 
-  const topFixes = issues.slice(0, 3);
+  const topFixes = Array.from(new Set(issues)).slice(0, 3);
   return {
     overallScore,
     scores: { hierarchy, contrast, whitespace, brand },

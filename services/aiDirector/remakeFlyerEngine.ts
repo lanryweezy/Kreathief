@@ -5,7 +5,7 @@
  * 3D cutouts from Kreathief's 1,307+ Supabase + NB3 library, and automatic Critic polish.
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../utils/uuid';
 import type { Artboard, ImageLayer, Layer, ShapeLayer, StyleReference, TextLayer } from '../../types';
 import {
   detectDesignVertical,
@@ -145,19 +145,19 @@ function resolvePaletteFromReference(rawColors: string[], verticalId: string): R
   const valid = rawColors.map(normalizeHex).filter((c): c is string => Boolean(c));
 
   const verticalDefaults: Record<string, { bg: string; surface: string; primary: string; accent: string }> = {
-    'church-gospel': { bg: '#0A0D24', surface: '#171C3A', primary: '#FACC15', accent: '#FDE047' },
-    'club-nightlife': { bg: '#090314', surface: '#1B0A35', primary: '#D946EF', accent: '#22D3EE' },
-    'food-qsr': { bg: '#260806', surface: '#45110B', primary: '#F97316', accent: '#FACC15' },
-    'streetwear-fashion': { bg: '#0D0E11', surface: '#1B1D22', primary: '#BEF264', accent: '#F4F4F5' },
-    'real-estate': { bg: '#0F172A', surface: '#1E293B', primary: '#F59E0B', accent: '#38BDF8' },
-    'tech-ai': { bg: '#04121A', surface: '#0B2433', primary: '#10B981', accent: '#38BDF8' },
-    'sports-fitness': { bg: '#0B0F19', surface: '#182235', primary: '#F97316', accent: '#FACC15' },
+    'church-gospel': { bg: '#0B132B', surface: '#152042', primary: '#F5C542', accent: '#FDE68A' },
+    'club-nightlife': { bg: '#101113', surface: '#1C1D22', primary: '#FF3B1F', accent: '#F5F3EF' },
+    'food-qsr': { bg: '#1B130F', surface: '#2C1E17', primary: '#EA580C', accent: '#F59E0B' },
+    'streetwear-fashion': { bg: '#0E0F12', surface: '#1B1D22', primary: '#D9FF3F', accent: '#F4F4F5' },
+    'real-estate': { bg: '#F4EFE6', surface: '#E8E0D2', primary: '#1A1512', accent: '#8C5A2B' },
+    'tech-ai': { bg: '#0F172A', surface: '#1E293B', primary: '#10B981', accent: '#38BDF8' },
+    'sports-fitness': { bg: '#0E1015', surface: '#1A1E29', primary: '#F97316', accent: '#FACC15' },
   };
   const fallback = verticalDefaults[verticalId] || {
-    bg: '#0B0D14',
-    surface: '#161B28',
-    primary: '#7C3AED',
-    accent: '#FACC15',
+    bg: '#111318',
+    surface: '#1A1D26',
+    primary: '#F59E0B',
+    accent: '#F5F3EF',
   };
 
   if (valid.length === 0) {
@@ -170,9 +170,25 @@ function resolvePaletteFromReference(rawColors: string[], verticalId: string): R
     };
   }
 
-  // Pick darkest or first dominant color as background, brightest/most saturated as accent
+  // Prefer a neutral/low-saturation dominant tone as canvas background so saturated accents never flood the stage
+  const saturationOf = (hex: string): number => {
+    const r = parseInt(hex.slice(1, 3), 16) / 255;
+    const g = parseInt(hex.slice(3, 5), 16) / 255;
+    const b = parseInt(hex.slice(5, 7), 16) / 255;
+    const maxC = Math.max(r, g, b);
+    const minC = Math.min(r, g, b);
+    return maxC > 0 ? (maxC - minC) / maxC : 0;
+  };
   const sortedByLum = [...valid].sort((a, b) => relativeLuminance(a) - relativeLuminance(b));
-  const background = valid[0] || sortedByLum[0] || fallback.bg;
+  const neutralCandidates = valid.filter((c) => saturationOf(c) < 0.55);
+  const background =
+    neutralCandidates[0] ||
+    (valid.length >= 2
+      ? relativeLuminance(sortedByLum[0]) < 0.25
+        ? sortedByLum[0]
+        : sortedByLum[sortedByLum.length - 1]
+      : valid[0]) ||
+    fallback.bg;
   const bgLum = relativeLuminance(background);
   const surface =
     valid.find((c) => c !== background && Math.abs(relativeLuminance(c) - bgLum) < 0.28) ||
@@ -194,16 +210,22 @@ function matchTypographyFromReference(
   body: string;
 } {
   const combined = `${typographyHint} ${moodHint} ${verticalId}`.toLowerCase();
-  if (/serif|luxury|editorial|classic|gospel|church|elegant|royal/.test(combined)) {
-    return { headline: 'Playfair Display', body: 'Inter' };
-  }
-  if (/condensed|impact|poster|club|rave|sport|fight|boxing|nba|nfl|bold/.test(combined)) {
-    return { headline: 'Bebas Neue', body: 'Inter' };
-  }
-  if (/streetwear|cyber|y2k|tech|ai|futuristic|crypto|fintech|modern/.test(combined)) {
+  if (/minimal|swiss|fintech|bank|saas|checkout|payment/.test(combined)) {
     return { headline: 'Space Grotesk', body: 'Inter' };
   }
-  return { headline: 'Outfit', body: 'Inter' };
+  if (/beauty|skincare|perfume|cosmetic|fragrance/.test(combined)) {
+    return { headline: 'Cormorant Garamond', body: 'DM Sans' };
+  }
+  if (/serif|luxury|editorial|classic|gospel|church|elegant|royal|real-estate/.test(combined)) {
+    return { headline: 'Cormorant Garamond', body: 'Plus Jakarta Sans' };
+  }
+  if (/condensed|impact|poster|club|rave|sport|fight|boxing|nba|nfl|bold|food/.test(combined)) {
+    return { headline: 'Bebas Neue', body: 'Space Grotesk' };
+  }
+  if (/streetwear|cyber|y2k|tech|ai|futuristic|crypto|fintech|modern/.test(combined)) {
+    return { headline: 'Syne', body: 'DM Sans' };
+  }
+  return { headline: 'Space Grotesk', body: 'Plus Jakarta Sans' };
 }
 
 function buildAtmosphereBackdropSvg(
@@ -215,19 +237,20 @@ function buildAtmosphereBackdropSvg(
 ): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">
     <defs>
-      <radialGradient id="rmkG1" cx="50%" cy="28%" r="60%">
-        <stop offset="0%" stop-color="${primary}" stop-opacity="0.34"/>
-        <stop offset="55%" stop-color="${accent}" stop-opacity="0.12"/>
+      <radialGradient id="rmkG1" cx="50%" cy="32%" r="68%">
+        <stop offset="0%" stop-color="${primary}" stop-opacity="0.16"/>
+        <stop offset="60%" stop-color="${accent}" stop-opacity="0.05"/>
         <stop offset="100%" stop-color="${bg}" stop-opacity="0"/>
       </radialGradient>
-      <radialGradient id="rmkG2" cx="82%" cy="82%" r="50%">
-        <stop offset="0%" stop-color="${accent}" stop-opacity="0.24"/>
-        <stop offset="100%" stop-color="${bg}" stop-opacity="0"/>
-      </radialGradient>
+      <linearGradient id="rmkVignette" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#000000" stop-opacity="0.12"/>
+        <stop offset="50%" stop-color="#000000" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#000000" stop-opacity="0.22"/>
+      </linearGradient>
     </defs>
     <rect width="${width}" height="${height}" fill="${bg}"/>
     <rect width="${width}" height="${height}" fill="url(#rmkG1)"/>
-    <rect width="${width}" height="${height}" fill="url(#rmkG2)"/>
+    <rect width="${width}" height="${height}" fill="url(#rmkVignette)"/>
   </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
@@ -325,41 +348,21 @@ export async function remakeReferenceFlyerToEditableCanvas(
     } as ImageLayer);
   }
 
-  // Secondary accent 3D cutouts flanking the hero if available
-  const sideLeft = matchedCutouts[1];
-  const sideRight = matchedCutouts[2];
-  if (sideLeft) {
-    const sz = Math.round(Math.min(width, height) * 0.22);
+  // Restraint: add at most ONE high-confidence secondary accent cutout (never clutter both sides symmetrically)
+  const secondaryAccent = matchedCutouts[1];
+  if (secondaryAccent && secondaryAccent.score >= 85) {
+    const sz = Math.round(Math.min(width, height) * 0.19);
     layers.push({
-      id: `remake_accent_l_${uuidv4().slice(0, 6)}`,
+      id: `remake_accent_${uuidv4().slice(0, 6)}`,
       type: 'image',
-      name: `${sideLeft.name} (Swappable 3D)`,
-      src: sideLeft.src,
-      x: Math.round(width * 0.06),
-      y: Math.round(height * 0.46),
+      name: `${secondaryAccent.name} (Swappable 3D)`,
+      src: secondaryAccent.src,
+      x: Math.round(width - sz - width * 0.07),
+      y: Math.round(height * 0.56),
       width: sz,
       height: sz,
-      rotation: -10,
-      opacity: 0.96,
-      locked: false,
-      visible: true,
-      flipX: false,
-      flipY: false,
-    } as ImageLayer);
-  }
-  if (sideRight) {
-    const sz = Math.round(Math.min(width, height) * 0.22);
-    layers.push({
-      id: `remake_accent_r_${uuidv4().slice(0, 6)}`,
-      type: 'image',
-      name: `${sideRight.name} (Swappable 3D)`,
-      src: sideRight.src,
-      x: Math.round(width - sz - width * 0.06),
-      y: Math.round(height * 0.46),
-      width: sz,
-      height: sz,
-      rotation: 10,
-      opacity: 0.96,
+      rotation: 6,
+      opacity: 0.94,
       locked: false,
       visible: true,
       flipX: false,

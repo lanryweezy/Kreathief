@@ -1,29 +1,35 @@
-# Kreathief — AI Creative Director & Vector Studio
+# Kreathief — AI Creative Design Software & Print Studio
 
-> Kreathief is a browser-first professional design suite combining multi-agent generative intelligence with precision vector craftsmanship, 3D mockups, and responsive artboards.
+> Kreathief is a browser-based creative studio combining editable vector layers, AI art direction, 3D mockups, motion films, Lottie JSON export, layered PSD editing, and 300 DPI CMYK print-ready PDF exports in one workspace.
 
-## Product & Homepage
-- [Official Website](https://www.kreathief.com/): Kreathief homepage and product overview.
-- [Features](https://www.kreathief.com/#features): Feature overview and capabilities.
-- [Pricing](https://www.kreathief.com/#pricing): Subscription and credit pricing plans.
-- [Node Canvas Workspace](https://www.kreathief.com/canvas): Infinite design canvas with vector tools, layer management, and editing.
-- [Creative Blog & Tutorials](https://www.kreathief.com/blog): In-depth design guides, typography pairings, and vector tutorials.
-- [Free Creative Tools Directory](https://www.kreathief.com/tools): Full directory of verified browser-based creative tools.
+## Start Here (Live Proof & Pricing)
+- [Product Showcase & Five-Chapter Film Demo](https://www.kreathief.com/showcase): Watch real interface demos, an uninterrupted single-take editing walkthrough, and download real MP4, Storyboard PNG, and Lottie JSON exports produced inside Kreathief.
+- [Pricing](https://www.kreathief.com/pricing): Starter is $0/forever with unlimited canvas projects, 50 AI credits/mo, zero watermarks, transparent PNG, SVG, layered PSD, and 300 DPI CMYK PDF exports with full commercial rights. Studio Pro is $19/mo ($15/mo annual) or NGN 28,500/mo (NGN 23,750/mo annual).
+- [Official Homepage](https://www.kreathief.com/): Product overview and launch entry.
+- [Design Styles & Templates](https://www.kreathief.com/templates): Curated design styles, palettes, font pairings, and editable layouts.
+- [Workflow Node Studio](https://www.kreathief.com/node): 40 visual AI workflow nodes and 32 repeatable studio pipeline templates.
+- [Free Creative Tools Directory](https://www.kreathief.com/tools): Full directory of browser-based creative utilities.
+- [Compare Kreathief](https://www.kreathief.com/compare): Side-by-side comparisons against Canva, Kittl, Photopea, and Adobe Express.
 
-## Core Capabilities
-- [AI Magic Object Eraser](https://www.kreathief.com/tools/magic-eraser): Browser-based context-aware generative fill and inpainting using Nano Banana 3 and cloud models.
-- [AI Background Remover](https://www.kreathief.com/tools/background-remover): Sub-pixel precision foreground isolation for portraits, products, and complex edges.
-- [Image to SVG Vectorizer](https://www.kreathief.com/tools/vectorizer): Automatic raster bitmap tracing into clean Bezier paths with node simplification and color clustering.
-- [3D Mockup Generator](https://www.kreathief.com/tools/mockup-generator): Realistic apparel, packaging, and digital device stagers with fabric displacement mapping.
-- [Smart Format Auto-Resize](https://www.kreathief.com/tools/smart-resize): Constraint-aware responsive canvas reflow adapting 1 design across 1:1, 9:16, 16:9, and 4:5 social formats.
-- [60+ Aesthetic Design Movements](https://www.kreathief.com/tools/design-styles): Curated art direction presets (Bauhaus, Memphis, Cyberpunk, Swiss International, Brutalism).
+## Verified Core Capabilities
+- **Editable Layers (Not Flat AI Images):** Build and refine live typography, vector shapes, brand kits, and image masks inside one canvas.
+- **Brief to 4-Scene Motion Film (0 Credits):** Turn any announcement or post into a 4-scene editable campaign with WCAG contrast checks, Storyboard PNG, 24fps H.264 MP4, and interactive Lottie `.json` export.
+- **Retention QA & Grayscale Contrast Audit:** Deterministic monochrome luminance verification and anti-generic copy checks built directly into the editor.
+- **Print-Ready 300 DPI CMYK PDF:** Soft-proof FOGRA39 gamut shifts, configure bleed and crop marks, and export press-ready PDFs in the browser.
+- **3D Mockups & Brand Kits:** Stage designs on apparel/packaging mockups and maintain reusable colors, fonts, and logo slots across formats.
+- **Core Tool Pages:**
+  - [CMYK Print PDF Studio](https://www.kreathief.com/tools/cmyk-print-pdf)
+  - [Online PSD Editor](https://www.kreathief.com/tools/psd-editor-online)
+  - [Explode Image to Layers](https://www.kreathief.com/tools/explode-image-to-layers)
+  - [AI Background Remover](https://www.kreathief.com/tools/background-remover)
+  - [AI Magic Object Eraser](https://www.kreathief.com/tools/magic-eraser)
+  - [3D Mockup Generator](https://www.kreathief.com/tools/mockup-generator)
+  - [Smart Format Auto-Resize](https://www.kreathief.com/tools/smart-resize)
+  - [Church & Club Flyer Maker](https://www.kreathief.com/tools/church-club-flyer-maker)
+  - [Streetwear Mockups](https://www.kreathief.com/tools/streetwear-mockups)
 
-## Documentation, Policies & Contact
-- [Security Standards](https://www.kreathief.com/security): Security architecture, CSP headers, and content isolation standards.
-- [Privacy Policy](https://www.kreathief.com/privacy): Data protection, zero-training guarantee, and GDPR/NDPR/CCPA rights.
-- [Terms of Service](https://www.kreathief.com/terms): Terms and conditions for individual and commercial creators.
-- [Contact](https://www.kreathief.com/contact): Support and partnership inquiries.
-
-## Architecture & Privacy
-- Zero data selling: user designs and local models run directly inside modern WebAssembly/WebGL browser sandboxes.
-- Multi-format export: Crisp SVG code, multi-page vector PDF, layered Photoshop PSD, high-res PNG/WebP, and MP4 video.
+## Policies & Support
+- [Security](https://www.kreathief.com/security)
+- [Privacy Policy](https://www.kreathief.com/privacy)
+- [Terms of Service](https://www.kreathief.com/terms)
+- [Contact](https://www.kreathief.com/contact)

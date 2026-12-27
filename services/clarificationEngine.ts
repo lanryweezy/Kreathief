@@ -1147,6 +1147,44 @@ export function assessDesignRequest(
   if (questions.length > 0) {
     // Enforce 2-Question Maximum Creative Intake (#2)
     const hasBlockingGap = missingRequirements.some((m) => m.importance === 'blocking');
+
+    // Auto-proceed on rich, well-specified briefs (completeness >= 4/5) when ONLY soft/non-blocking questions remain
+    // (e.g. only missing explicit "Audience" on a 35-word launch poster brief) instead of interrupting the user.
+    const onlySoftAudienceOrMood = questions.every(
+      (q) => q.requirementKey === 'audience' || q.requirementKey === 'designDirection'
+    );
+    if (
+      !hasBlockingGap &&
+      !isVagueSubject &&
+      !isBareSubjectOnly &&
+      completenessScore.total >= 4 &&
+      onlySoftAudienceOrMood
+    ) {
+      assumptions.push({
+        id: 'a_auto_high_completeness',
+        category: 'Audience',
+        statement: 'Target audience inferred from brand & brief context (4/5+ brief completeness)',
+        source: 'system_default',
+        reversible: true,
+        userConfirmed: false,
+      });
+      brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, []);
+      return {
+        status: 'ready_with_assumptions',
+        executionMode: 'direct',
+        vaguenessLevel: 1,
+        responseStrategy: 'assume',
+        nextAction: 'generate',
+        confidence: 0.91,
+        brief,
+        questions: [],
+        assumptions,
+        missingRequirements: [],
+        enrichedIntent: `Design brief (from user request): ${raw}`,
+        ...phase1Meta,
+      };
+    }
+
     const executionMode = hasBlockingGap ? 'require_clarification' : 'ask_targeted_questions';
     const trimmedQuestions = questions.slice(0, 2);
     brief.memory = buildCreativeBriefMemory(raw, brief, context, assumptions, trimmedQuestions);

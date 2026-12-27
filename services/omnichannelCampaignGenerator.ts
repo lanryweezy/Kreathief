@@ -10,7 +10,7 @@
  */
 
 import { Artboard, Layer, BrandKit } from '../types';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { polishDesignOutput } from '../utils/designPolish';
 import { buildCompositionForArchetype } from './designCompositionEngine';
 import { classifyDesignIntent } from './aiDesignDirector';

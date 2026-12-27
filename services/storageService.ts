@@ -107,10 +107,11 @@ const MAX_CONCURRENT_SAVE_ATTEMPTS = 3;
 class StorageService {
   private db: IDBDatabase | null = null;
   private initPromise: Promise<void> | null = null;
-  private isOnline = navigator.onLine;
+  private isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
   private pendingChanges = new Map<string, PendingSyncOperation>();
   private isSyncing = false;
-  private connectionStatus: ConnectionStatus = navigator.onLine ? 'connected' : 'offline';
+  private connectionStatus: ConnectionStatus =
+    typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'connected';
   private lastSyncTime: number | null = null;
   private statusListeners: Set<StatusChangeCallback> = new Set();
   private toastCallback: ToastCallback | null = null;
@@ -126,17 +127,19 @@ class StorageService {
   private static CACHE_TTL_MS = 60_000; // 60 seconds
 
   constructor() {
-    window.addEventListener('online', () => {
-      this.isOnline = true;
-      this.setConnectionStatus('connected');
-      logger.info('Storage service: online');
-      this.syncOfflineChanges();
-    });
-    window.addEventListener('offline', () => {
-      this.isOnline = false;
-      this.setConnectionStatus('offline');
-      logger.info('Storage service: offline');
-    });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        this.isOnline = true;
+        this.setConnectionStatus('connected');
+        logger.info('Storage service: online');
+        this.syncOfflineChanges();
+      });
+      window.addEventListener('offline', () => {
+        this.isOnline = false;
+        this.setConnectionStatus('offline');
+        logger.info('Storage service: offline');
+      });
+    }
 
     // Load pending changes on initialization
     this.loadPendingChanges();
@@ -213,6 +216,14 @@ class StorageService {
       }
     }
     // Normalize exactly like cloud reads so base/remote comparisons never see phantom diffs.
+    if (this.cloudRevisions.has(projectId)) {
+      this.cloudRevisions.delete(projectId);
+    } else if (this.cloudRevisions.size >= 50) {
+      const oldestKey = this.cloudRevisions.keys().next().value;
+      if (oldestKey) {
+        this.cloudRevisions.delete(oldestKey);
+      }
+    }
     this.cloudRevisions.set(projectId, { updatedAt, artboards: this.sanitizeArtboards(artboards || []) });
   }
 
@@ -1319,7 +1330,7 @@ class StorageService {
       safe.fill = str(safe.fill);
     }
     if (typeof safe.color === 'object') {
-      safe.color = str(safe.color, '#7d2ae8');
+      safe.color = str(safe.color, '#e4e4e7');
     }
     if (typeof safe.blendMode === 'object') {
       safe.blendMode = str(safe.blendMode);

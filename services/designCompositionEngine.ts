@@ -12,7 +12,7 @@ import { estimateTextDimensions } from '../utils/designPolish';
 import { rankStylesForPrompt } from './designStyleDatabase';
 import { measureAndFitTextBlock } from './typographyFittingEngine';
 import { compileParametricLayout } from './parametricLayoutEngine';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 
 export interface CompositionOptions {
   archetype: string;

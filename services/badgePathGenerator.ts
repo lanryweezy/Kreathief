@@ -4,7 +4,7 @@
  */
 
 import { Layer, TextLayer, ShapeLayer } from '../types';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 
 export interface BadgeConfig {
   id: string;
@@ -27,7 +27,7 @@ export const BADGE_PRESETS: BadgeConfig[] = [
     id: 'classicStamp',
     name: 'Vintage Seal Stamp',
     category: 'vintage',
-    icon: '🏵️',
+    icon: 'seal',
     description: 'Double concentric rings with star dividers and top/bottom curved typography',
     primaryColor: '#854d0e', // Vintage bronze
     secondaryColor: '#fef3c7', // Cream parchment
@@ -43,7 +43,7 @@ export const BADGE_PRESETS: BadgeConfig[] = [
     id: 'retroDiner',
     name: 'Retro 50s Diner',
     category: 'retro',
-    icon: '☕',
+    icon: 'retro',
     description: 'Vibrant turquoise and coral emblem with pop typography',
     primaryColor: '#0891b2', // Cyan
     secondaryColor: '#ec4899', // Coral pink
@@ -59,7 +59,7 @@ export const BADGE_PRESETS: BadgeConfig[] = [
     id: 'athleticCrest',
     name: 'Varsity Athletic Crest',
     category: 'athletic',
-    icon: '🏆',
+    icon: 'crest',
     description: 'Heavy varsity block geometry with collegiate arc lettering',
     primaryColor: '#1e3a8a', // Deep navy
     secondaryColor: '#f59e0b', // Athletic gold
@@ -75,7 +75,7 @@ export const BADGE_PRESETS: BadgeConfig[] = [
     id: 'artDecoMedallion',
     name: 'Art Deco Medallion',
     category: 'luxury',
-    icon: '🍸',
+    icon: 'deco',
     description: 'Opulent gilded Gatsby gold concentric medallion with serif lettering',
     primaryColor: '#ca8a04', // Rich gold
     secondaryColor: '#0a0a14', // Midnight

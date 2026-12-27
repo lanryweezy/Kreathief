@@ -1,11 +1,11 @@
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import type { Gradient, GroupLayer, ImageLayer, Layer, ShapeLayer, TextLayer } from '../types';
 import type { GradientFill } from '../types/design';
 import type { ClipPathDefinition, CreativeObjectMetadata, Matrix2D, TransformMetadata } from '../types/creativeIr';
 import { IDENTITY_MATRIX, buildTransformMetadata, multiplyMatrix, svgToDesignNodes } from '../utils/svgIngest';
 import { ensureReadableColorOnBg, getHexContrastRatio } from './designCompositionEngine';
 import { buildDesignIntentGraph, type DesignIntentGraph } from './designIntentGraph';
-import { matchBestStudioFont } from './hybridLayerExploder';
+import { matchBestStudioFont } from '../utils/fontMatching';
 
 export interface SvgCompileOptions {
   /** Clean redundant anchor points on vector paths. Default true. */

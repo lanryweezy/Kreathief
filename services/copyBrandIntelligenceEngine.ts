@@ -164,7 +164,7 @@ export function calibrateToneOfVoice(prompt: string, explicitBrandVoice?: string
       cadence: 'high-energy, rhythmic, conversion-focused, offer-forward',
       allowExclamation: true,
       headlineStyle: '2-4 punchy action words anchored to the offer',
-      defaultCta: 'SHOP THE DROP',
+      defaultCta: 'ORDER NOW',
       directive:
         'Use urgent, punchy commercial copywriting: crisp action verbs, clear price/discount anchor, unmistakable CTA.',
     };
@@ -210,7 +210,7 @@ export function calibrateToneOfVoice(prompt: string, explicitBrandVoice?: string
     cadence: 'confident, tactile, modern editorial clarity',
     allowExclamation: false,
     headlineStyle: '2-4 sharp editorial words',
-    defaultCta: 'DISCOVER MORE',
+    defaultCta: 'VIEW EDITION',
     directive:
       'Use confident studio editorial copywriting: concise, human, specific to the subject with zero generic filler.',
   };
@@ -220,19 +220,35 @@ export function calibrateToneOfVoice(prompt: string, explicitBrandVoice?: string
 
 const PHONE_REGEX = /(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{3,4}\)?[\s.-]?)\d{3,4}[\s.-]?\d{3,4}/g;
 const URL_REGEX =
-  /\b(?:https?:\/\/[^\s,]+|www\.[a-z0-9.-]+\.[a-z]{2,}(?:\/[^\s,]*)?|[a-z0-9-]+\.(?:com|ng|co|io|ai|org|net|africa|uk|store|shop)\b(?:\/[^\s,]*)?)/gi;
+  /\b(?:https?:\/\/[^\s,]+|www\.[a-z0-9.-]+\.[a-z]{2,}(?:\/[^\s,]*)?|[a-z0-9-]+\.(?:com|ng|co|io|ai|org|net|africa|uk|store|shop|tech)\b(?:\/[^\s,]*)?)/gi;
 const HANDLE_REGEX = /(?:^|\s)(@[a-z0-9_.]{2,30})\b/gi;
 const PRICE_REGEX = /(?:[₦$£€]|NGN|USD|EUR|GBP)\s?\d[\d,]*(?:\.\d{1,2})?(?:[kKmM])?|\b\d+(?:\.\d+)?[kK]\b/g;
-const DISCOUNT_REGEX = /\b\d{1,2}%\s*(?:off|discount|sale)?\b/gi;
+// Require promo context or standalone non-decimal integer percentage so financial rates like "0.4% FX Fee" are never misread as "4% OFF"
+const DISCOUNT_REGEX =
+  /(?<![.\d])\b\d{1,2}(?:\.\d+)?%\s*(?:off|discount|sale)\b|(?<![.\d])\b(?:10|15|20|25|30|35|40|45|50|60|70|75|80)%(?!\s*(?:fee|fx|apr|rate|interest|margin|return|negative|space|cotton|gsm))\b/gi;
 const DATE_REGEX =
   /\b(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)|(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+\d{1,2}(?:st|nd|rd|th)?)?)\b/gi;
 const TIME_REGEX = /\b\d{1,2}(?::\d{2})?\s*(?:am|pm)(?:\s*[-–to]+\s*\d{1,2}(?::\d{2})?\s*(?:am|pm))?\b/gi;
 const QUOTE_REGEX = /["“]([^"”]{2,64})["”]/g;
 const VENUE_REGEX = /\b(?:at|@|venue:|in)\s+([A-Z][A-Za-z0-9&'.-]*(?:\s+[A-Z][A-Za-z0-9&'.-]*){0,3})\b/g;
+const NON_VENUE_WORDS_RE =
+  /^(?:The|My|Our|Your|This|That|A|An|Seconds|Minutes|Hours|Days|Gold|Black|White|Style|Stock|Motion|Detail|Midnight|Noon|Print|Digital|HD|4K|Africa|Nigeria)$/i;
+
+export function stripInternalPromptDirectives(prompt: string): string {
+  const rawPrompt = String(prompt || '');
+  const internalCutIdx = rawPrompt.search(
+    /\n\s*(?:===|PRE-FLIGHT|CREATIVE DIRECTION|ART DIRECTION BRIEF|STYLE REFERENCE|CAL-RAG|REQUIREMENT LEDGER|BRAND BRAIN|Visual direction:|Canvas:|Palette:|Typography:|Negative space:)/i
+  );
+  return (internalCutIdx > 0 ? rawPrompt.slice(0, internalCutIdx) : rawPrompt).trim();
+}
 
 export function extractPromptFactChecklist(prompt: string): PromptFactItem[] {
   const seen = new Set<string>();
   const items: PromptFactItem[] = [];
+
+  // Strip appended internal system directives (PRE-FLIGHT scratchpad, font pairings, negative space targets)
+  // so internal tokens like "Outfit", "Inter", or "45%" NEVER leak into rendered user posters.
+  const cleanPrompt = stripInternalPromptDirectives(prompt);
 
   const push = (kind: PromptFactItem['kind'], raw: string) => {
     const value = raw.trim().replace(/[.,;!?]+$/, '');
@@ -244,39 +260,39 @@ export function extractPromptFactChecklist(prompt: string): PromptFactItem[] {
     items.push({ kind, value, normalized });
   };
 
-  for (const m of prompt.matchAll(QUOTE_REGEX)) {
+  for (const m of cleanPrompt.matchAll(QUOTE_REGEX)) {
     if (m[1]) {
       push('quote', m[1]);
     }
   }
-  for (const m of prompt.matchAll(URL_REGEX)) {
+  for (const m of cleanPrompt.matchAll(URL_REGEX)) {
     push('url', m[0]);
   }
-  for (const m of prompt.matchAll(HANDLE_REGEX)) {
+  for (const m of cleanPrompt.matchAll(HANDLE_REGEX)) {
     if (m[1]) {
       push('handle', m[1]);
     }
   }
-  for (const m of prompt.matchAll(PHONE_REGEX)) {
+  for (const m of cleanPrompt.matchAll(PHONE_REGEX)) {
     const digits = m[0].replace(/\D/g, '');
     if (digits.length >= 7) {
       push('phone', m[0]);
     }
   }
-  for (const m of prompt.matchAll(PRICE_REGEX)) {
+  for (const m of cleanPrompt.matchAll(PRICE_REGEX)) {
     push('price', m[0]);
   }
-  for (const m of prompt.matchAll(DISCOUNT_REGEX)) {
+  for (const m of cleanPrompt.matchAll(DISCOUNT_REGEX)) {
     push('discount', m[0]);
   }
-  for (const m of prompt.matchAll(DATE_REGEX)) {
+  for (const m of cleanPrompt.matchAll(DATE_REGEX)) {
     push('date', m[0]);
   }
-  for (const m of prompt.matchAll(TIME_REGEX)) {
+  for (const m of cleanPrompt.matchAll(TIME_REGEX)) {
     push('time', m[0]);
   }
-  for (const m of prompt.matchAll(VENUE_REGEX)) {
-    if (m[1] && !/^(The|My|Our|Your|This|That|A|An)$/i.test(m[1])) {
+  for (const m of cleanPrompt.matchAll(VENUE_REGEX)) {
+    if (m[1] && !NON_VENUE_WORDS_RE.test(m[1].trim())) {
       push('venue', m[1]);
     }
   }
@@ -365,22 +381,32 @@ export function enforceFactPreservationGuardrail(layers: Layer[], prompt: string
       .filter((l): l is TextLayer => l.type === 'text')
       .sort((a, b) => (a.fontSize || 0) - (b.fontSize || 0));
 
-    // Prefer appending missing metadata facts onto a non-headline subhead/footer text layer
+    const maxFont = textLayers.reduce((m, l) => Math.max(m, l.fontSize || 0), 0);
+    // Prefer appending missing metadata facts onto a non-headline, non-CTA supporting text layer
+    const nonHeadlineSupport = textLayers.filter(
+      (l) =>
+        !/\b(headline|title|hero|masthead|cta|button|btn)\b/i.test(l.name || '') &&
+        (l.fontSize || 0) < Math.max(44, maxFont * 0.72)
+    );
     const targetSupport =
-      textLayers.find((l) => /(subhead|subtitle|body|footer|details|info|date|venue|caption)/i.test(l.name || '')) ||
-      textLayers[0];
+      nonHeadlineSupport.find((l) =>
+        /(subhead|subtitle|body|footer|details|info|date|venue|caption)/i.test(l.name || '')
+      ) || nonHeadlineSupport[0];
 
     if (targetSupport) {
-      const additions = missing.map((m) => m.value);
-      workingLayers = workingLayers.map((l) => {
-        if (l.id !== targetSupport.id || l.type !== 'text') {
-          return l;
-        }
-        const existing = (l as TextLayer).text.trim();
-        const joined = existing ? `${existing}  |  ${additions.join('  |  ')}` : additions.join('  |  ');
-        return { ...l, text: joined };
-      });
-      missingRepaired.push(...additions);
+      const existingLower = (targetSupport.text || '').toLowerCase();
+      const additions = missing.map((m) => m.value).filter((val) => !existingLower.includes(val.toLowerCase()));
+      if (additions.length > 0) {
+        workingLayers = workingLayers.map((l) => {
+          if (l.id !== targetSupport.id || l.type !== 'text') {
+            return l;
+          }
+          const existing = (l as TextLayer).text.trim();
+          const joined = existing ? `${existing}  |  ${additions.join('  |  ')}` : additions.join('  |  ');
+          return { ...l, text: joined };
+        });
+        missingRepaired.push(...additions);
+      }
     }
   }
 
@@ -435,11 +461,12 @@ export function looksLikeRawConversationalPrompt(text: string, userPrompt: strin
 }
 
 export function distillPromptToAgencyCopy(prompt: string, explicitTone?: ToneOfVoiceProfile): DistilledAgencyCopy {
-  const tone = explicitTone || calibrateToneOfVoice(prompt);
-  const facts = extractPromptFactChecklist(prompt);
-  const wasConversationalPrompt = CONVERSATIONAL_PREFIX_RE.test(prompt.trim());
+  const cleanPrompt = stripInternalPromptDirectives(prompt);
+  const tone = explicitTone || calibrateToneOfVoice(cleanPrompt);
+  const facts = extractPromptFactChecklist(cleanPrompt);
+  const wasConversationalPrompt = CONVERSATIONAL_PREFIX_RE.test(cleanPrompt.trim());
 
-  const stripped = prompt
+  const stripped = cleanPrompt
     .trim()
     .replace(CONVERSATIONAL_PREFIX_RE, '')
     .replace(/^my\s+/i, '')
@@ -450,9 +477,14 @@ export function distillPromptToAgencyCopy(prompt: string, explicitTone?: ToneOfV
   const priceFact = facts.find((f) => f.kind === 'price')?.value;
   const dateFact = facts.find((f) => f.kind === 'date')?.value;
   const venueFact = facts.find((f) => f.kind === 'venue')?.value;
-  const quoteFact = facts.find((f) => f.kind === 'quote')?.value;
+  // Never promote a short numeric stat/fee (e.g. "0.4% FX Fee", "140+ Currencies") or CTA ("OPEN BUSINESS ACCOUNT") to primary headline
+  const isMetricOrCtaQuote = (q: string): boolean =>
+    /^\d/.test(q.trim()) ||
+    /\b(fee|fx|apr|off|discount|currencies|countries|users|ms|sec|hours?|min)\b/i.test(q) ||
+    /^(?:shop|buy|open|get|order|start|sign|book|learn|join|reserve|claim|discover|explore|visit)\b/i.test(q.trim());
+  const quoteFact = facts.find((f) => f.kind === 'quote' && !isMetricOrCtaQuote(f.value))?.value;
 
-  const cityMatch = prompt.match(/\b(Lagos|Abuja|London|Paris|Milan|Tokyo|Kyoto|Dubai|New York|Accra|Nairobi)\b/i);
+  const cityMatch = cleanPrompt.match(/\b(Lagos|Abuja|London|Paris|Milan|Tokyo|Kyoto|Dubai|New York|Accra|Nairobi)\b/i);
   const city = cityMatch ? cityMatch[1].toUpperCase() : venueFact ? venueFact.toUpperCase() : '';
 
   // Build agency-grade eyebrow (2-4 words)
@@ -570,13 +602,19 @@ export function sanitizeRawPromptHeadlines(
   prompt: string,
   distilled?: DistilledAgencyCopy
 ): { layers: Layer[]; replacedRawPrompt: boolean; adjustments: string[] } {
-  const copy = distilled || distillPromptToAgencyCopy(prompt);
+  const cleanPrompt = stripInternalPromptDirectives(prompt);
+  const copy = distilled || distillPromptToAgencyCopy(cleanPrompt);
   const textLayers = layers
     .filter((l): l is TextLayer => l.type === 'text')
     .sort((a, b) => (b.fontSize || 0) - (a.fontSize || 0));
 
   const primaryHeadline = textLayers[0];
-  if (!primaryHeadline || !looksLikeRawConversationalPrompt(primaryHeadline.text, prompt)) {
+  if (!primaryHeadline || !looksLikeRawConversationalPrompt(primaryHeadline.text, cleanPrompt)) {
+    return { layers, replacedRawPrompt: false, adjustments: [] };
+  }
+
+  // Never replace an already clean, short editorial headline with a numeric fee/metric token
+  if (/^\d/.test(copy.headline.trim()) || /\b(fee|fx|apr)\b/i.test(copy.headline)) {
     return { layers, replacedRawPrompt: false, adjustments: [] };
   }
 
@@ -880,6 +918,12 @@ export async function hydrateTasteMemoryFromCloud(): Promise<PersistentTasteMemo
     if (!auth || typeof auth.getUser !== 'function') {
       return local;
     }
+    if (typeof auth.getSession === 'function') {
+      const { data: sessData } = await auth.getSession();
+      if (!sessData?.session?.access_token) {
+        return local;
+      }
+    }
     const { data: userData } = await auth.getUser();
     const remote = userData?.user?.user_metadata?.[CLOUD_TASTE_MEMORY_META_KEY];
     if (!remote || typeof remote !== 'object') {
@@ -1066,7 +1110,7 @@ export function detectCulturalVisualContext(prompt: string): CulturalVisualConte
   const lower = (prompt || '').toLowerCase();
 
   if (
-    /\b(lagos|detty december|afrobeat|afrobeats|abuja|lekki|victoria island|vi\b|naija|nigeria|nigerian|yoruba|pidgin|accra|ghana|suya|amapiano|jollof|₦|naira)\b/.test(
+    /\b(lagos|detty december|afrobeat|afrobeats|abuja|lekki|victoria island|vi\b|naija|nigeria|nigerian|africa|african|pan-african|yoruba|pidgin|accra|ghana|kenya|nairobi|johannesburg|cape town|kigali|rwanda|suya|amapiano|jollof|₦|naira|mtn|airtel|flutterwave|paystack|jumia|interswitch|moniepoint|m-pesa|mpesa|dangote|dstv)\b/.test(
       lower
     )
   ) {
@@ -1651,7 +1695,8 @@ export function applyPhase3CopyAndBrandIntelligence(params: {
   prompt: string;
   activeBrandKit?: BrandKit | null;
 }): Phase3CopyBrandResult {
-  const { canvasSize, prompt, activeBrandKit } = params;
+  const { canvasSize, activeBrandKit } = params;
+  const prompt = stripInternalPromptDirectives(params.prompt);
   const feedback: string[] = [];
 
   // 1. #2 Tone-of-Voice Calibration + #5 Cultural & Regional Fluency

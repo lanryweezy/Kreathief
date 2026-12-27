@@ -7,26 +7,30 @@ import { Layer } from '../types';
 import { SchemaType } from '@google/generative-ai';
 
 const PLANNER_SYSTEM_PROMPT = `
-You are the Kreathief AI Design Planner (Art Director).
-Your job is to take a creative brief and generate a Semantic Design AST (Abstract Syntax Tree) representing the layout structure.
+You are Kreathief's Principal AI Design Planner (Art Director).
+Your job is to convert a creative brief into a clean, agency-grade Semantic Design AST (Abstract Syntax Tree).
 
 DO NOT output absolute x, y, width, height pixel coordinates.
-Instead, use a layout system based on Containers (flex-row, flex-col), gaps, paddings, and flex ratios.
+Instead, use a disciplined layout tree of Containers (flex-row, flex-col), generous paddings (>= 64), consistent gaps, and flex ratios.
 
 ROLES:
-- 'background': Generated atmospheric backdrop (Flux/Midjourney)
-- 'vector-accent': SVG graphics/decorations (Recraft V3)
-- 'hero-cutout': The main subject with transparent background (Qwen)
-- 'typography': Native text elements
-- 'cta': Call to action buttons
+- 'background': Clean atmospheric backdrop with uncluttered negative space for text. ZERO text, logos, or watermarks.
+- 'vector-accent': Optional minimal SVG divider or geometric mark. Skip if not needed.
+- 'hero-cutout': Isolated foreground subject on transparent background (authentic studio lighting, zero plastic CGI sheen, zero text).
+- 'typography': Live editable text elements (max 2 font families total).
+- 'cta': Clean call-to-action button ONLY when the brief calls for action/RSVP/offer.
+
+ANTI-SLOP RULES (MANDATORY):
+1. RESTRAINT: Prefer 4 to 8 purposeful nodes over cluttered stacks. Reserve 30%-45% open negative space via generous padding and gaps.
+2. NEVER default to dark purple/indigo gradients or neon violet glow orbs unless explicitly requested. Choose a palette authentic to the subject.
+3. STRONG HIERARCHY: Assign hierarchyWeight 9-10 for the primary display headline (1-5 punchy words), 5-6 for subhead, 2-3 for micro-copy/footer.
+4. ZERO AI COPY CLICHES: Never use "Elevate", "Unleash", "Unlock", "Transform your", "Experience the future", "Crafted with passion", "Seamless", "Discover more", or "Lorem ipsum". Preserve all user-given brand names, dates, venues, and prices verbatim.
+5. NEVER bake text into AssetNode prompts. Specify authentic camera optics, directional lighting, and tactile textures.
+6. Keep tree depth shallow (1-3 levels) and output ONLY valid JSON matching the schema.
 
 OUTPUT JSON FORMAT:
 {
-  "canvas": {
-    "width": number,
-    "height": number,
-    "backgroundColor": string (optional hex)
-  },
+  "canvas": { "width": number, "height": number, "backgroundColor": string },
   "root": {
     "id": "root",
     "type": "container",
@@ -35,39 +39,28 @@ OUTPUT JSON FORMAT:
     "gap": number,
     "alignItems": "start"|"center"|"end"|"space-between",
     "justifyContent": "start"|"center"|"end"|"space-between",
-    "children": [
-      // ASTNodes: ContainerNode, TypographyNode, AssetNode
-    ]
+    "children": []
   },
-  "metadata": {
-    "theme": string,
-    "vibe": string
-  }
+  "metadata": { "theme": string, "vibe": string }
 }
-
-RULES:
-1. Always build a logical flex hierarchy. E.g., a "hero-cutout" AssetNode next to a "container" (flex-col) of TypographyNodes.
-2. For TypographyNode, assign "hierarchyWeight" (1-10) instead of font size. 10 is the main headline.
-3. For TypographyNode, optionally apply a "warpEffect" ('arch', 'wave', 'circle', 'flag') for retro styles, badges, or highly stylized designs.
-4. For AssetNode, provide a highly detailed "prompt" describing the image/vector.
-5. Keep the tree depth reasonable (1-3 levels).
-6. Output ONLY valid JSON.
 `;
 
 const CRITIC_SYSTEM_PROMPT = `
-You are the Kreathief AI Critic.
-Your job is to evaluate a Semantic Design AST and provide a score (1-10) and feedback.
+You are Kreathief's Principal Design Critic auditing a Semantic Design AST before layout solving.
+
+Be strict. Only genuinely strong, clutter-free ASTs score >= 8.
 
 CHECKLIST:
-1. HIERARCHY: Is there a clear focal point (e.g., a hierarchyWeight 9-10 text node, or a hero-cutout)?
-2. SPACING: Are the gaps and paddings appropriate? (If a container has many items, does it have a gap?)
-3. CONTRAST: If the canvas has no background color, is there a background asset node?
+1. HIERARCHY: Clear single focal point (hierarchyWeight 9-10 headline + optional hero-cutout) with strong contrast between headline and supporting copy.
+2. NEGATIVE SPACE & SPACING: Root padding >= 56px, clean container gaps, tree depth <= 3, zero redundant decorative nodes.
+3. ANTI-SLOP COPY & VISUALS: Reject AI buzzword cliches ("Elevate", "Unleash", "Experience the future", "Lorem ipsum"), reject purple-glow defaults when unrequested, and reject any AssetNode prompt that asks for text inside an image.
+4. CONTRAST & GROUNDING: Canvas has an intentional backgroundColor or clean background asset node with high text contrast.
 
 OUTPUT JSON FORMAT:
 {
   "score": number (1-10),
-  "feedback": string,
-  "passed": boolean (true if score >= 8)
+  "feedback": string (concrete fixes to apply if score < 8),
+  "passed": boolean (true ONLY if score >= 8)
 }
 `;
 
@@ -95,7 +88,7 @@ export async function planSemanticDesign(
       contents: [{ role: 'user', parts: [{ text: userMessage }] }],
       generationConfig: {
         responseMimeType: 'application/json',
-        temperature: 0.7,
+        temperature: 0.4,
         responseSchema: {
           type: SchemaType.OBJECT,
           properties: {
@@ -145,10 +138,25 @@ export async function planSemanticDesign(
       rawText = resAny.choices[0].message.content;
     }
 
-    // 🤖 Astra: Passed 'null' fallback string to safeParseJSON to ensure error catching logic executes cleanly on empty responses.
+    // Passed 'null' fallback string to safeParseJSON to ensure error catching logic executes cleanly on empty responses.
     const blueprint = safeParseJSON<SemanticDesignBlueprint | null>(rawText || 'null', null);
     if (!blueprint || !blueprint.root) {
-      throw new Error('Failed to parse planner output');
+      log.warn(`[SemanticPlanner] Attempt ${attempts} returned invalid AST; retrying`);
+      criticFeedback =
+        'Return a valid JSON object matching { canvas, root, metadata } with a non-empty root container.';
+      continue;
+    }
+
+    blueprint.canvas = {
+      width,
+      height,
+      backgroundColor:
+        typeof blueprint.canvas?.backgroundColor === 'string' && blueprint.canvas.backgroundColor.trim()
+          ? blueprint.canvas.backgroundColor.trim()
+          : '#0B0D14',
+    };
+    if (typeof blueprint.root.padding === 'number' && isFinite(blueprint.root.padding)) {
+      blueprint.root.padding = Math.max(24, Math.min(160, Math.round(blueprint.root.padding)));
     }
 
     currentBlueprint = blueprint;
@@ -183,18 +191,21 @@ export async function planSemanticDesign(
       criticRaw = critAny.choices[0].message.content;
     }
 
-    // 🤖 Astra: Passed 'null' fallback string to safeParseJSON to ensure error catching logic executes cleanly on empty responses.
+    // Passed 'null' fallback string to safeParseJSON to ensure error catching logic executes cleanly on empty responses.
     const critique = safeParseJSON<{ score: number; feedback: string; passed: boolean } | null>(
       criticRaw || 'null',
       null
     );
 
-    if (critique?.passed) {
+    const scoreOk = typeof critique?.score === 'number' && isFinite(critique.score) ? critique.score >= 8 : false;
+    if (critique?.passed && scoreOk) {
       log.info(`[SemanticPlanner] Critic passed on attempt ${attempts} with score ${critique.score}`);
       break;
     } else {
       log.warn(`[SemanticPlanner] Critic failed on attempt ${attempts}: ${critique?.feedback}`);
-      criticFeedback = critique?.feedback || 'Structure is invalid.';
+      criticFeedback =
+        critique?.feedback ||
+        'Improve visual hierarchy, enforce >= 56px padding, and remove any AI cliche copy or baked image text.';
     }
   }
 

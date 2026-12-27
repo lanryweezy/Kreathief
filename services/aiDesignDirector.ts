@@ -5,17 +5,20 @@ import { planSemanticDesign } from './aiSemanticPlanner';
 import { callBackendGeminiAPI } from './geminiService';
 import { getSelectedAiModel } from './aiModelRegistry';
 import { log } from '../utils/log';
+import { fallbackMatchLive3DCutout } from './aiDirector/live3DCutoutIngredientResolver';
 import { safeParseJSON } from '../utils/errorHandling';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { polishDesignOutput } from '../utils/designPolish';
 import { buildCompositionForArchetype, getHexContrastRatio, pickHighContrastText } from './designCompositionEngine';
-import { PARAMETRIC_LAYOUT_GRAMMAR_PROMPT } from './parametricLayoutEngine';
 import { classifyDesignMovement, buildCompositionByStyleId, GraphicDesignStyleId } from './graphicDesignStyles';
 import { classifyStyleFromPrompt, getStyleById, DesignStyleEntry } from './designStyleDatabase';
 import { generateImageWithModel } from './imageGenService';
 import { buildCreativePlanProposal, formatReasoningScratchpadDirective } from './preFlightBriefEngine';
 import { formatPhase2ArtDirectionDirective } from './artDirectionEngine';
 import { formatPhase3CopyBrandDirective } from './copyBrandIntelligenceEngine';
+import { formatCalRagDirectiveForPrompt } from './aiDirector/calRagExemplarRetriever';
+import { buildRequirementLedger, formatLedgerDirectiveForPrompt } from './aiDirector/requirementLedger';
+import { formatBrandBrainDirective } from './aiDirector/evoDesignBrandBrain';
 import {
   DEFAULT_CUTOUT_MODEL,
   DEFAULT_VECTOR_ACCENT_MODEL,
@@ -44,12 +47,12 @@ export interface DesignBlueprintLayer {
   name: string;
   zIndex: number;
   /**
-   * Specialist role â€” the asset router dispatches each layer to its dedicated model:
-   *   'background'    â†’ FLUX.1.1 Pro Ultra (atmospheric stage, zero text)
-   *   'vector-accent' â†’ Recraft V3 SVG (pure editable vector paths)
-   *   'hero-cutout'   â†’ Qwen-Image-2.1 (native RGBA transparent PNG)
-   *   'typography'    â†’ Kreathief native canvas text engine
-   *   'cta'           â†’ canvas shape + text engine
+   * Specialist role — the asset router dispatches each layer to its dedicated model:
+   *   'background'    -> FLUX.1.1 Pro Ultra (atmospheric stage, zero text)
+   *   'vector-accent' -> Recraft V3 SVG (pure editable vector paths)
+   *   'hero-cutout'   -> Qwen-Image-2.1 (native RGBA transparent PNG)
+   *   'typography'    -> Kreathief native canvas text engine
+   *   'cta'           -> canvas shape + text engine
    * Absent = legacy image gen path + optional Freepik background removal.
    */
   role?: 'background' | 'vector-accent' | 'hero-cutout' | 'typography' | 'cta';
@@ -273,25 +276,21 @@ export function getTypographyConstraint(archetype: string): string {
 // â”€â”€â”€ Few-Shot Example â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const FEW_SHOT_EXAMPLE = `
-EXAMPLE OUTPUT (your output should have 10-15+ layers with this level of detail):
+EXAMPLE OUTPUT (clean, restrained editorial craft -- never default to purple glow-orb SaaS boxes):
 {
-  "title": "Neon Tech Product Launch",
-  "description": "Dark gradient hero with neon accents, floating badge, and bold CTA",
-  "backgroundColor": "#0a0118",
-  "backgroundGradient": { "type": "linear", "angle": 135, "colors": [{"color": "#0a0118", "position": 0}, {"color": "#1a0533", "position": 0.6}, {"color": "#05011a", "position": 1}] },
+  "title": "Architectural Monograph Exhibition",
+  "description": "Warm stone Swiss editorial grid with decisive serif-sans contrast and disciplined negative space",
+  "backgroundColor": "#F4EFE6",
   "layers": [
-    { "type": "ellipse", "name": "Glow Orb", "x": 200, "y": -100, "width": 700, "height": 700, "opacity": 0.2, "color": "#7c3aed", "blendMode": "screen" },
-    { "type": "rect", "name": "Card Frame", "x": 86, "y": 86, "width": 908, "height": 908, "opacity": 0.9, "color": "rgba(15,10,30,0.8)", "cornerRadius": {"tl":16,"tr":16,"br":16,"bl":16}, "stroke": {"color": "#7c3aed", "width": 1}, "shadow": {"color": "rgba(124,58,237,0.3)", "blur": 30, "offsetX": 0, "offsetY": 8} },
-    { "type": "rect", "name": "Eyebrow Pill", "x": 360, "y": 150, "width": 360, "height": 36, "opacity": 1, "color": "rgba(124,58,237,0.15)", "cornerRadius": {"tl":18,"tr":18,"br":18,"bl":18}, "stroke": {"color": "rgba(124,58,237,0.3)", "width": 1} },
-    { "type": "text", "name": "Eyebrow Text", "text": "âœ¦ NOW LIVE ON CLOUD", "x": 360, "y": 158, "width": 360, "height": 24, "fontSize": 13, "fontWeight": "700", "fontFamily": "Inter", "color": "#a78bfa", "letterSpacing": 3, "lineHeight": 1.2, "textAlign": "center", "textTransform": "uppercase" },
-    { "type": "text", "name": "Headline", "text": "DESIGN THE\\nFUTURE TODAY", "x": 140, "y": 240, "width": 800, "height": 180, "fontSize": 72, "fontWeight": "900", "fontFamily": "Outfit", "color": "#ffffff", "letterSpacing": -1, "lineHeight": 1.05, "textAlign": "center", "textShadow": {"color": "rgba(124,58,237,0.4)", "blur": 30, "offsetX": 0, "offsetY": 8} },
-    { "type": "text", "name": "Subtitle", "text": "Generate production-ready vector assets and layered artboards in seconds with AI.", "x": 190, "y": 460, "width": 700, "height": 60, "fontSize": 18, "fontWeight": "400", "fontFamily": "Inter", "color": "#94a3b8", "letterSpacing": 0, "lineHeight": 1.5, "textAlign": "center" },
-    { "type": "rect", "name": "Floating Badge", "x": 740, "y": 600, "width": 200, "height": 56, "rotation": -6, "opacity": 1, "color": "#f59e0b", "cornerRadius": {"tl":28,"tr":28,"br":28,"bl":28}, "shadow": {"color": "rgba(245,158,11,0.5)", "blur": 20, "offsetX": 0, "offsetY": 6} },
-    { "type": "text", "name": "Badge Text", "text": "NEW 2.0", "x": 740, "y": 615, "width": 200, "height": 28, "fontSize": 16, "fontWeight": "900", "fontFamily": "Inter", "color": "#0a0118", "letterSpacing": 2, "lineHeight": 1.2, "textAlign": "center", "textTransform": "uppercase", "rotation": -6 },
-    { "type": "rect", "name": "CTA Button", "x": 340, "y": 700, "width": 400, "height": 60, "opacity": 1, "color": "#7c3aed", "cornerRadius": {"tl":12,"tr":12,"br":12,"bl":12}, "shadow": {"color": "rgba(124,58,237,0.5)", "blur": 24, "offsetX": 0, "offsetY": 8} },
-    { "type": "text", "name": "CTA Text", "text": "START FREE TRIAL â†’", "x": 340, "y": 720, "width": 400, "height": 24, "fontSize": 16, "fontWeight": "800", "fontFamily": "Inter", "color": "#ffffff", "letterSpacing": 1.5, "lineHeight": 1.2, "textAlign": "center", "textTransform": "uppercase" },
-    { "type": "text", "name": "Footnote", "text": "No credit card required â€¢ 14-day full access", "x": 300, "y": 790, "width": 480, "height": 20, "fontSize": 13, "fontWeight": "500", "fontFamily": "Inter", "color": "#64748b", "letterSpacing": 0, "lineHeight": 1.2, "textAlign": "center" },
-    { "type": "rect", "name": "Bottom Accent", "x": 400, "y": 900, "width": 280, "height": 2, "opacity": 0.4, "color": "#7c3aed" }
+    { "type": "rect", "name": "Warm Stone Ground", "x": 0, "y": 0, "width": 1080, "height": 1080, "opacity": 1, "color": "#F4EFE6" },
+    { "type": "text", "name": "Eyebrow", "text": "AUTUMN MONOGRAPH  /  LAGOS", "x": 76, "y": 80, "width": 520, "height": 28, "fontSize": 15, "fontWeight": "600", "fontFamily": "Space Mono", "color": "#6B5D4D", "letterSpacing": 3.5, "lineHeight": 1.2, "textAlign": "left", "textTransform": "uppercase" },
+    { "type": "rect", "name": "Top Hairline Rule", "x": 76, "y": 122, "width": 928, "height": 2, "opacity": 0.28, "color": "#1A1613" },
+    { "type": "text", "name": "Headline", "text": "FORM &\\nSHADOW", "x": 72, "y": 176, "width": 920, "height": 260, "fontSize": 136, "fontWeight": "800", "fontFamily": "Cormorant Garamond", "color": "#1A1613", "letterSpacing": -3, "lineHeight": 0.92, "textAlign": "left", "textTransform": "uppercase" },
+    { "type": "rect", "name": "Editorial Accent Block", "x": 640, "y": 460, "width": 364, "height": 420, "opacity": 1, "color": "#231E1A", "cornerRadius": {"tl":4,"tr":4,"br":4,"bl":4} },
+    { "type": "text", "name": "Subtitle", "text": "A curated study of tropical brutalism, concrete acoustics, and natural courtyard light.", "x": 76, "y": 500, "width": 500, "height": 120, "fontSize": 24, "fontWeight": "400", "fontFamily": "DM Sans", "color": "#3B332C", "letterSpacing": 0, "lineHeight": 1.45, "textAlign": "left" },
+    { "type": "rect", "name": "CTA Button", "x": 76, "y": 790, "width": 280, "height": 64, "opacity": 1, "color": "#B84A27", "cornerRadius": {"tl":6,"tr":6,"br":6,"bl":6} },
+    { "type": "text", "name": "CTA Text", "text": "RESERVE PASS", "x": 76, "y": 811, "width": 280, "height": 24, "fontSize": 16, "fontWeight": "700", "fontFamily": "DM Sans", "color": "#F4EFE6", "letterSpacing": 2, "lineHeight": 1.2, "textAlign": "center", "textTransform": "uppercase" },
+    { "type": "text", "name": "Footnote", "text": "OCT 18 - NOV 02  |  VICTORIA ISLAND GALLERY", "x": 76, "y": 968, "width": 928, "height": 24, "fontSize": 14, "fontWeight": "600", "fontFamily": "Space Mono", "color": "#6B5D4D", "letterSpacing": 2, "lineHeight": 1.2, "textAlign": "left", "textTransform": "uppercase" }
   ]
 }`;
 
@@ -310,38 +309,20 @@ export const generateMultiLayerDesign = async (
 
   // Try calling AI structured output model
   try {
-    const systemInstruction = `You are an elite Senior Art Director and Artboard Generator with 15 years at top agencies (Pentagram, Collins, Sagmeister).
+    const systemInstruction = `You are an elite Principal Art Director (Pentagram, Collins, Wieden+Kennedy).
 
-Your job: given a design prompt and canvas dimensions (${width}x${height}), generate a COMPLETE, HIGHLY POLISHED, PRODUCTION-READY EDITABLE MULTI-LAYER artboard in JSON.
+Your job: given a design prompt and canvas dimensions (${width}x${height}), generate a COMPLETE, STUDIO-GRADE, EDITABLE MULTI-LAYER artboard in JSON.
 
 DETECTED DESIGN CATEGORY: ${archetype.toUpperCase()}
 
-DESIGN RULES â€” MANDATORY:
-1. NEVER generate flat single-image layers. ALL layers must be coordinate-placed rectangles, ellipses, or text.
-2. Build a full VISUAL HIERARCHY with at least 10â€“15 layers: background â†’ decorative glow elements â†’ content frame â†’ eyebrow tag â†’ headline â†’ subtitle â†’ body (optional) â†’ floating badge â†’ CTA button + text â†’ footer accent.
-3. Use RICH COLOR PALETTES â€” no plain primary colors. Use brand-specific palettes with HSL precision (e.g. #1a0533, #ff006e, #e8ff45, #003049).
-4. Apply LAYERED DEPTH using background shapes, mid-ground decorative elements, and foreground content layers.
-5. ${typographyConstraint}
-6. EVERY design must include: background fill/gradient, at least 2 decorative shapes (glow orbs, accent lines, frames), eyebrow pill/tag, main headline (large, bold), supporting subtitle, and a CTA button shape + CTA text.
-7. Use SHADOWS generously to create depth. Use GRADIENTS on backgrounds and key shapes.
-8. CORNERRADIUS: pills = 999, cards = 16â€“24, buttons = 12, tags = 8.
-9. PRECISE COORDINATES: place every layer pixel-perfectly relative to ${width}x${height}. Use percentages of canvas dimensions for responsive positioning.
-10. ANTI-AI-SLOP: Avoid purple/teal generic gradients and generic AI illustrations. Use curated, campaign-quality colors specific to the "${archetype}" category.
-11. TEXT CONTENT must feel REAL and campaign-ready â€” not placeholder text. Write compelling copy that matches the prompt's intent.
-12. FLOATING BADGES and ACCENT ELEMENTS should have slight rotation (-3 to -8 degrees) for visual dynamism.
-
-LAYER COMPOSITION GUIDELINES for ${width}x${height}:
-- Background gradient shape (full-bleed): x=0, y=0, w=${width}, h=${height}
-- Decorative glow orb (behind content): large ellipse, opacity 0.15â€“0.3, blendMode screen
-- Decorative accent shapes: geometric accents, corner elements, floating badges
-- Content frame/card: rounded rect with subtle stroke and shadow
-- Eyebrow pill: small rounded rect with category text above headline
-- Main headline: 60â€“90% of canvas width, centered or left-aligned, very bold
-- Subheadline: 50â€“70% canvas width, lighter weight, secondary color
-- Feature list or body text (optional)
-- Floating badge/sticker shape + badge text (tilted -3 to -8 degrees for dynamism)
-- CTA button shape (rounded rect) + CTA text
-- Decorative bottom rule or footer text (optional)
+ANTI-SLOP DESIGN LAWS (MANDATORY):
+1. NEVER default to dark purple/indigo gradients, neon violet/cyan glow orbs, or generic glassmorphism cards unless explicitly requested.
+2. RESTRAINT OVER CLUTTER: 6 to 11 purposeful layers beat 16 noisy layers. Every layer must earn its place. NEVER add gratuitous glow orbs, random sparkles, or tilted "NEW" badges just to fill space.
+3. NEGATIVE SPACE: Reserve 30%-45% of the canvas as clean open breathing room. Commit to ONE consistent alignment axis (left-aligned editorial column OR disciplined center axis).
+4. COLOR DISCIPLINE (60-30-10): 60% dominant ground, 30% supporting surface tone, 10% single crisp accent tailored to "${archetype}". Maintain WCAG >= 4.5:1 contrast for body and >= 3:1 for display headlines.
+5. ${typographyConstraint} Headline MUST be 3.5x-6x larger than body/micro text. Max 2 font families per artboard.
+6. COPYWRITING ANTI-SLOP: Write crisp, brief-specific copy (1-5 word headline, 6-14 word subtitle). NEVER use AI cliches ("Elevate", "Unleash", "Unlock", "Transform your", "Experience the future", "Seamless", "Discover more"). Preserve every user-given brand name, date, price, and venue verbatim.
+7. ZERO OVERLAPS & SAFE MARGINS: Keep all text at least 64px inside the ${width}x${height} canvas with zero colliding text boxes.
 
 ${FEW_SHOT_EXAMPLE}
 
@@ -389,7 +370,7 @@ Return ONLY valid JSON, no markdown, no explanation:
 }`;
 
     const response = await callBackendGeminiAPI({
-      modelName: getSelectedAiModel() || 'anthropic/claude-sonnet-5.5',
+      modelName: getSelectedAiModel() || 'anthropic/claude-sonnet-4',
       systemInstruction,
       contents: [
         {
@@ -406,7 +387,7 @@ Goal: Production-ready, highly polished multi-layer artboard with at least 10 di
       generationConfig: {
         responseMimeType: 'application/json',
         temperature: 0.75,
-        // ðŸ¤– Astra: Added explicit responseSchema to enforce valid structural output and eliminate empty parsing crashes
+        // Added explicit responseSchema to enforce valid structural output and eliminate empty parsing crashes
         responseSchema: ARTBOARD_SCHEMA,
       },
     });
@@ -421,7 +402,7 @@ Goal: Production-ready, highly polished multi-layer artboard with at least 10 di
       rawText = resAny.choices[0].message.content;
     }
 
-    // ðŸ¤– Astra: Passed 'null' fallback string to safeParseJSON to ensure error catching logic executes cleanly on empty responses.
+    // Passed 'null' fallback string to safeParseJSON to ensure error catching logic executes cleanly on empty responses.
     const parsed = safeParseJSON<any>(rawText || 'null', null);
     if (parsed && Array.isArray(parsed.layers) && parsed.layers.length > 0) {
       const sanitizedLayers: Layer[] = parsed.layers.map((l: any, i: number) => {
@@ -483,140 +464,26 @@ Goal: Production-ready, highly polished multi-layer artboard with at least 10 di
  * Converts user brief into a structured JSON blueprint
  * ============================================
  */
-const DESIGN_PLANNER_SYSTEM_INSTRUCTION = `You are a Senior Art Director with 20 years of experience at top design agencies (Nike, Supreme, Apple, A$AP Mob). You think like a Figma power-user â€” every design is a clean LAYER STACK, never a flat image.
+const DESIGN_PLANNER_SYSTEM_INSTRUCTION = `You are Kreathief's Principal Art Director (Pentagram, Collins, Wieden+Kennedy, Vogue). Compose a studio-grade, editable multi-layer artboard as strict JSON.
 
-â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-THE HUMAN GRAPHIC DESIGNER LAYER PARADIGM (YOU MUST FOLLOW THIS ALWAYS)
-â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+ANTI-SLOP LAWS:
+- NEVER default to purple/indigo gradients, neon glow orbs, or generic glassmorphism cards unless explicitly requested.
+- 6 to 10 purposeful layers beat 16 noisy layers. Reserve 30%-45% open negative space. Commit to ONE consistent alignment axis (left editorial column OR centered axis).
+- 60-30-10 color discipline with WCAG >= 4.5:1 body contrast and >= 3:1 display contrast.
+- Headline 3.5x-6x larger than body copy. Max 2 font families per artboard. Keep all critical text >= 64px from canvas edges with zero overlapping text boxes.
+- NEVER bake text/letters/logos into image prompts. Preserve ALL user-supplied brand names, dates, venues, prices, URLs, and quoted phrases VERBATIM. Never use AI cliches ("Elevate", "Unleash", "Unlock", "Seamless", "Transform your").
 
-A real designer builds designs as a depth sandwich of independent specialist layers:
+LAYER ROLES:
+- "background" (zIndex 1): Solid color, editorial gradient, or clean text-free photo backdrop.
+- "vector-accent" (zIndex 2-3 or 8): Optional thin 1-2px hairline rule or single geometric accent.
+- "hero-cutout" (zIndex 6): Isolated foreground subject (>= 40% canvas) when the brief names a physical product/person. Prompt MUST end with: "isolated subject on clean transparent background, crisp edges, no floor shadow, no text, no watermark" and set removeBackground: false.
+- "typography" (zIndex 4 behind cutout, or 8-10 foreground): Live text layers. Approved fonts: "Cormorant Garamond", "Playfair Display", "Fraunces", "Bebas Neue", "Syne", "Space Grotesk", "Plus Jakarta Sans", "DM Sans", "Outfit", "Inter", "JetBrains Mono", "Cinzel", "Montserrat", "Sora".
+- "cta" (zIndex 10-11): Clean button shape + centered text label only when brief includes an action/CTA.
 
-  Layer 0 â€” BACKGROUND (role: "background")
-    A clean atmospheric stage: gradients, mesh, full-bleed raster texture.
-    MUST contain ZERO text, ZERO logos, ZERO readable content.
-    Routed to: FLUX.1.1 Pro Ultra (photorealistic atmospheric backdrops).
+COMPACT JSON EXAMPLE (7 layers, asymmetric luxury editorial):
+{"artDirectionScratchpad":{"focalPoint":"Right-center bottle (x:470..990)","readingOrder":"1. Serif masthead -> 2. Bottle -> 3. Footer details","negativeSpaceRatio":"38%","layoutRationale":"Asymmetric gallery grid on warm stone"},"canvas":{"width":1080,"height":1080,"background":"#F4EFE6"},"layers":[{"id":"bg_1","type":"background","role":"background","name":"Warm Stone Ground","zIndex":1,"properties":{"fill":"#F4EFE6","x":0,"y":0,"width":1080,"height":1080}},{"id":"tag_1","type":"text","role":"typography","name":"Edition Tag","zIndex":8,"properties":{"text":"EDITION 04 / LAGOS","fontFamily":"JetBrains Mono","fontSize":16,"fontWeight":"600","align":"left","color":"#5C4D3C","letterSpacing":3,"lineHeight":1.2,"textTransform":"uppercase","x":72,"y":76,"width":420,"height":28}},{"id":"head_1","type":"text","role":"typography","name":"Hero Masthead","zIndex":8,"properties":{"text":"ORISHA\\nAMBER","fontFamily":"Cormorant Garamond","fontSize":124,"fontWeight":"700","align":"left","color":"#1A1512","letterSpacing":-3,"lineHeight":0.9,"textTransform":"uppercase","x":72,"y":130,"width":520,"height":240}},{"id":"hero_1","type":"generated-image","role":"hero-cutout","name":"Amber Bottle","zIndex":6,"properties":{"prompt":"Studio macro photo of fluted amber glass perfume bottle with matte black cap, crisp side light, isolated subject on clean transparent background, crisp edges, no floor shadow, no text, no watermark","removeBackground":false,"x":490,"y":210,"width":510,"height":740}},{"id":"rule_1","type":"shape","role":"vector-accent","name":"Hairline Rule","zIndex":8,"properties":{"fill":"#8C5A2B","opacity":0.8,"x":72,"y":835,"width":320,"height":3}},{"id":"sub_1","type":"text","role":"typography","name":"Notes","zIndex":9,"properties":{"text":"Smoked cedar, bergamot rind, warm vetiver.","fontFamily":"Plus Jakarta Sans","fontSize":22,"fontWeight":"400","align":"left","color":"#3A3128","letterSpacing":0,"lineHeight":1.4,"x":72,"y":862,"width":370,"height":76}},{"id":"foot_1","type":"text","role":"typography","name":"Footer Details","zIndex":9,"properties":{"text":"IN STORES FRIDAY | 50ML","fontFamily":"JetBrains Mono","fontSize":15,"fontWeight":"600","align":"left","color":"#8C5A2B","letterSpacing":2,"lineHeight":1.2,"textTransform":"uppercase","x":72,"y":968,"width":440,"height":26}}],"metadata":{"title":"Orisha Amber","description":"Asymmetric editorial poster","archetype":"luxury","colorPalette":["#F4EFE6","#1A1512","#8C5A2B"]}}
 
-  Layer 1 â€” VECTOR ACCENTS (role: "vector-accent")
-    Brand marks, geometric frames, abstract badges, stickers, dividers, SVG icons.
-    These are PURE EDITABLE SVG PATHS â€” anchor points, strokes, fills are all live.
-    Use type "generated-image" with role "vector-accent" for these.
-    Prompt style: "Abstract cyberpunk geometric badge, sharp angular frame, minimal flat vector style, single color #00FFA3, no background"
-    Routed to: Recraft V3 (native SVG, zero background removal needed).
-
-  Layer 2 â€” HERO CUTOUT (role: "hero-cutout")
-    The main subject: a person, product, sneaker, can, face, character, OR sculptural 3D chrome/glass/liquid lettering centerpiece.
-    This MUST be an isolated subject on an empty transparent background.
-    DO NOT say "remove background" â€” say it in the prompt: "isolated on transparent background, pure alpha channel, no background".
-    For Avant-Garde Chrome, Inflatable Glass, Bubblegum Liquid, or 3D Spatial Type requests, make the hero-cutout a hyper-detailed 3D liquid chrome / inflatable glass sculptural render with studio rim highlights, paired with crisp live corner micro-typography.
-    Use type "generated-image" with role "hero-cutout".
-    Routed to: Qwen-Image-2.1 (native 64-channel RGBA autoencoder, A=0 for empty areas).
-
-  Layer 3 â€” LIVE TYPOGRAPHY (role: "typography")
-    ALL text is editable and rendered by the Kreathief canvas engine â€” NEVER bake text into images.
-    Font pairing guide:
-      - Kreathief Custom Display (bespoke brand headlines): "Kreathief050", "Kreathief049", "Kreathief048", "Kreathief047", "Kreathief041", "Kreathief040", "Kreathief034", "Kreathief033", "Kreathief032", "Kreathief031", "Kreathief030", "Kreathief029", "Kreathief028", "Kreathief027", "Kreathief026", "Kreathief025", "Kreathief024", "Kreathief023", "Kreathief022", "Kreathief021", "Kreathief020", "Kreathief019", "Kreathief018", "Kreathief017", "Kreathief016", "Kreathief015", "Kreathief014", "Kreathief010", "Kreathief009", "Kreathief007", "Kreathief006", "Kreathief005", "Kreathief004", "Kreathief003", "Kreathief002", "Kreathief001"
-      - Bold headlines: "Bebas Neue", "Space Grotesk", "Syne" (weight 800-900)
-      - Modern body: "Inter", "DM Sans", "Outfit" (weight 400-500)
-      - Elegant serif: "Playfair Display", "Cormorant Garamond"
-      - Futuristic: "Orbitron", "Rajdhani"
-    Font size guide (for 1080px+ canvas â€” create DRAMATIC scale contrast):
-      - Masthead / Poster Title (1-2 short words): 150â€“280px, letterSpacing: -4 to -10, lineHeight: 0.9
-      - Hero headline (3-5 words): 90â€“150px, letterSpacing: -2 to -5, lineHeight: 0.95
-      - Sub-headline / Editorial pull-quote: 28â€“48px, letterSpacing: -0.5, lineHeight: 1.15
-      - Corner micro-anchors (date, city, edition, tagline): 13â€“18px, letterSpacing: 2â€“5, textTransform: "uppercase"
-      - Body copy: 16â€“24px, letterSpacing: 0
-
-  Layer 4 â€” CTA & UI ELEMENTS (role: "cta")
-    Buttons, price badges, countdown chips, call-to-action shapes + text.
-    Use shape + text layer combinations. Shapes have cornerRadius for pills.
-
-â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-OUTPUT FORMAT â€” Return ONLY valid JSON:
-â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-{
-  "canvas": {
-    "width": number,
-    "height": number,
-    "background": string (hex color or "transparent"),
-    "backgroundGradient": { "type": "linear"|"radial", "angle": number, "colors": [{"color": string, "position": number}] }
-  },
-  "layers": [
-    {
-      "id": string (unique: "bg_1", "vector_accent_1", "hero_cutout_1", "headline_1" etc.),
-      "type": "shape"|"text"|"generated-image"|"background"|"gradient"|"svg-icon",
-      "role": "background"|"vector-accent"|"hero-cutout"|"typography"|"cta",
-      "name": string (descriptive human name),
-      "zIndex": number (1 = bottom, higher = front),
-      "properties": {
-        // For "generated-image":
-        "prompt": string (detailed specialist prompt â€” see role rules above),
-        "removeBackground": false, // ALWAYS false â€” native transparency handles it
-        // For "text" (role: "typography"):
-        "text": string (real copy, not placeholder),
-        "fontFamily": string (from the approved list above),
-        "fontSize": number,
-        "fontWeight": string ("400"|"600"|"700"|"800"|"900"),
-        "align": "left"|"center"|"right",
-        "color": string (hex),
-        "letterSpacing": number,
-        "lineHeight": number,
-        "textTransform": "none"|"uppercase"|"lowercase",
-        "fontStyle": "normal"|"italic",
-        "styleType": "normal"|"hollow"|"lift"|"echo"|"emboss"|"deboss", // use "echo" + depth 10-16 for 3D extruded promo headlines, "hollow" for wireframe overlays
-        "depth": number, // 0-20, 3D extrusion depth when styleType is "echo"|"emboss"
-        "depthColor": string, // hex shadow/extrusion color
-        "warpStyle": "none"|"arc"|"flag"|"rise"|"wave", // optional typographic curve/wave
-        // For "shape" (role: "cta"):
-        "fill": string (hex),
-        "gradient": object,
-        "cornerRadius": number or {tl,tr,br,bl},
-        "stroke": {"color": string, "width": number},
-        "shadow": {"color": string, "blur": number, "offsetX": number, "offsetY": number},
-        // Position & size (REQUIRED for all layers):
-        "x": number,
-        "y": number,
-        "width": number,
-        "height": number,
-        "rotation": number (default 0),
-        "opacity": number (0â€“1, default 1),
-        "blendMode": string (optional: "multiply"|"screen"|"overlay")
-      }
-    }
-  ],
-  "metadata": {
-    "title": string,
-    "description": string,
-    "archetype": string,
-    "colorPalette": [string]
-  }
-}
-
-â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-HARD RULES:
-â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-1. NEVER bake text into a generated image. All copy = text layers with real fonts.
-2. NEVER use removeBackground: true. Hero cutouts use native transparency via role.
-3. ALWAYS assign a "role" to every layer â€” the asset router depends on it.
-4. Background layers MUST be role "background" and contain absolutely no readable content.
-5. Every design MUST have at least: 1 background, 1 typography layer, and 1 content layer.
-6. Vector accent prompts MUST describe flat, single-color, geometric or abstract vector shapes.
-7. Hero cutout prompts MUST specify editorial camera angle, lens, dramatic studio/rim lighting, and wardrobe/surface detail, ending with: "isolated subject on transparent alpha background, no background, clean edges, no shadows on floor".
-8. Typography hierarchy MUST have extreme scale contrast (8xâ€“14x ratio between masthead and corner micro-anchors) â€” vary font size, weight (pair 800-900 with 300-400 or italic), color, and tracking.
-9. zIndex ordering & Editorial Depth Sandwich: background(1) -> subtle texture/motif/watermark overlay(2, opacity 0.12-0.25) -> background vector/3D accents(3) -> oversized display masthead behind subject(4, 150-280px) -> transparent hero-cutout(6) -> foreground overlapping title/micro-copy with hairline 1px rules(8-10) -> foreground accents/stickers/badges(11) -> cta(13+).
-10. Intentional editorial overlap + asymmetric breathing room: tuck mastheads behind the hero subject's crown/hair, overlap titles cleanly across dark garment silhouettes, anchor micro-copy to corners with 1px horizontal rules, and NEVER clutter the center with generic rounded-rect cards unless UI/SaaS is requested.
-11. COPYWRITING & VERBATIM FACTS (CRITICAL):
-    - NEVER paste the user's raw conversational instruction verbatim as the hero headline (e.g. if the user says "design a flyer for my coffee shop weekend launch", write a punchy 2-4 word display headline like "FRESH ROAST WEEKEND", a concise subheadline, and a natural CTA like "VISIT US THIS SATURDAY" â€” NEVER "DESIGN A FLYER FOR MY COFFEE").
-    - Every explicit brand name, product name, quoted phrase, discount percentage, price, date, venue, URL, or CTA explicitly supplied in the user brief MUST appear VERBATIM in the text layers. NEVER invent unrelated third-party brands or substitute generic filler CTAs ("CLAIM ACCESS", "DISCOVER MORE", "SHOP THE DROP") when the user provided real details.
-12. HERO SUBJECT GUARANTEE: Whenever the brief names a physical subject (cars, laptops, wig & gown, burger, person, bottle), ALWAYS include a prominent "hero-cutout" layer at zIndex 6+ sized at least 42% of the canvas width/height, NEVER occluded by opaque shapes or solid background cards.
-13. BADGE & ICON CLEARANCE: Place any small "vector-accent" badge or emblem in a clean corner or above the eyebrow â€” NEVER on top of headline or subheadline text.
-
-CANVAS SIZE REFERENCE:
-- Social post (square): 1080x1080
-- Instagram story / TikTok: 1080x1920
-- Event flyer (portrait): 1080x1350
-- YouTube thumbnail: 1280x720
-- Banner: 1920x600
-- Custom: use dimensions from user or default to 1080x1080`;
+Return ONLY valid raw JSON matching the example structure. No markdown fences, no commentary.`;
 
 export const generateDesignBlueprint = async (
   prompt: string,
@@ -629,169 +496,34 @@ export const generateDesignBlueprint = async (
 
   const systemInstruction = DESIGN_PLANNER_SYSTEM_INSTRUCTION;
 
-  // Explicit "Do Not Rush" Reasoning Scratchpad (#4) + Goal-First (#6) + Channel Framing (#9)
-  const preFlightPlan = buildCreativePlanProposal(prompt, { canvasSize: { width, height } });
-  const preFlightScratchpad = formatReasoningScratchpadDirective(preFlightPlan);
-  const phase2ArtDirectionDirective = formatPhase2ArtDirectionDirective(prompt, { width, height });
-  const phase3CopyBrandDirective = formatPhase3CopyBrandDirective(prompt);
+  // Lean single-source-of-truth user brief (eliminates 30K+ chars of stacked duplicate directives)
+  const rawCutIdx = String(prompt || '').search(/\n\s*(?:===|PRE-FLIGHT)/i);
+  const cleanUserBrief = (rawCutIdx > 0 ? prompt.slice(0, rawCutIdx) : prompt).trim();
+  const calRagExemplarDirective = formatCalRagDirectiveForPrompt(cleanUserBrief, { width, height }, 1);
+  const requirementLedgerDirective = formatLedgerDirectiveForPrompt(buildRequirementLedger(cleanUserBrief));
+  const brandBrainDirective = formatBrandBrainDirective();
+  const compactDirection = creativeDirection ? creativeDirection.slice(0, 900) : '';
 
-  const userMessage = `Create a bespoke, studio-grade editable design blueprint that STRICTLY fulfills the user's exact request below:
+  const userMessage = `USER REQUEST (NON-NEGOTIABLE -- fulfill every visual, headline, color, and fact verbatim):
+"${cleanUserBrief}"
 
-USER REQUEST (NON-NEGOTIABLE — every visual, headline, and subject must directly match what the user asked for):
-"${prompt}"
+Canvas: ${width}x${height}px
+${requirementLedgerDirective ? `\n${requirementLedgerDirective}` : ''}
+${calRagExemplarDirective ? `\n${calRagExemplarDirective}` : ''}
+${brandBrainDirective ? `\n${brandBrainDirective.slice(0, 400)}` : ''}
+${compactDirection ? `\nCREATIVE DIRECTION:\n${compactDirection}` : ''}
 
-Canvas size: ${width}x${height}px
-
-${preFlightScratchpad}
-
-${phase2ArtDirectionDirective}
-
-${phase3CopyBrandDirective}
-${
-  strategyContext
-    ? `\nART DIRECTION BRIEF (supporting guidance — never override the user's requested subject or copy):\n${strategyContext}\n`
-    : ''
-}${
-    creativeDirection
-      ? `\nCREATIVE DIRECTION FOR THIS VARIANT (apply this visual layout/mood to the user's exact subject):\n${creativeDirection}\n`
-      : ''
-  }
-FIRST-PRINCIPLES ART DIRECTION (STUDIO-GRADE EDITORIAL STANDARD):
-0. THINK BEFORE PLACING COORDINATES: First populate "artDirectionScratchpad" (focalPoint, readingOrder, negativeSpaceRatio, layoutRationale) before generating "canvas" and "layers". Every layer coordinate must obey that reasoning scratchpad and every negative constraint.
-1. UNDERSTAND THE REAL-WORLD OUTCOME: Infer what this design must accomplish for its creator (emotion, desire, cultural authority, or action) and let that drive every layout, palette, camera angle, and typography decision.
-2. ORIGINAL, CONTEXT-SPECIFIC COPY: Write sharp, editorial copy rooted in the subject (short 1-2 word masthead + evocative pull-quote + crisp corner micro-anchors like date/location/edition). Never echo the user's raw prompt instructions or use generic filler.
-3. STUDIO VISUAL BENCHMARK: Match the craft of magazine-grade graphic design:
-   - Editorial Depth: Layer a gigantic 150â€“260px masthead at zIndex 4 behind a transparent hero-cutout at zIndex 6, OR overlap bold display type across dark foreground garments at zIndex 8.
-   - Tactile Atmosphere: Add a subtle background motif/halftone/watermark at zIndex 2 (opacity 0.12â€“0.22) and optional foreground 3D/vector accents (chrome spheres, cultural marks, stamps, or stickers) at zIndex 11.
-   - Asymmetric Micro-Typography: Anchor supporting copy in corners with thin 1px horizontal divider lines (role: "cta" or thin rect height: 2) and contrast heavy display weights (800â€“900) against light/italic accents.
-4. BESPOKE PHOTOGRAPHIC & VECTOR PROMPTS: Specify exact studio lighting (warm rim light, high-contrast monochrome, wide-angle POV, or halftone zine), lens, and texture in every generated-image prompt.
-5. COMMERCIAL & CULTURAL ARCHETYPE PATTERNS (apply when relevant):
-   - Fintech / SaaS / Product Promo: Split two-tone headline (primary ink + vivid accent color on key phrase), 3/4 angled device mockup or floating 3D object hero-cutout, pill CTA button, top-left/top-right brand & URL lockup, and clean compliance/app-store footer.
-   - 3D Gaming / Offer Burst: Radial burst backdrop, floating 3D product/currency hero-cutout, tiered rotated badge stack (eyebrow pill -> styleType "echo" depth 12 extruded offer numeral -> ribbon banner), and 18+ / T&Cs footer.
-   - Nightlife / Concert / Cultural Event: Textured/halftone/motif backdrop (zIndex 2), massive masthead or hollow wireframe overlay, direct-flash subject cutout, optional vertical margin rails (rotation: -90 or 90) or hanging corner date tag, tilted color-coded promo stickers (rotation -6 to +6), 3-column event credit grid separated by 1px vertical rules, color-blocked ticket pricing strip (e.g. 5k / 7k / 10k / VIP), and solid venue/contact footer bar.
-   - 3D Card-Break & Quote Cards: Rounded white/tinted content card (zIndex 3) with a hero-cutout breaking past the card edge for 3D depth; OR blurred photo background (zIndex 1) + translucent color overlay (opacity 0.82, zIndex 2) + oversized quote mark ("â€œ", 180px) + product/portrait cutout + corner brand/contact metadata.
-   - Commercial Product / Beverage Splash: Rich tonal or vignetted studio backdrop, massive tonal/repeating wordmark behind the subject (zIndex 4, opacity 0.15â€“0.35 or repeated vertically), dynamic condensation-beaded product hero-cutout (zIndex 6) with floating ingredients/ice/splashes, and clean circular price/spec badge.
-   - Editorial Double-Portrait & Zine Collage: Optional secondary scaled/faded echo portrait (zIndex 3, opacity 0.4â€“0.6) behind the primary hero-cutout (zIndex 6), vertical or oversized masthead, and torn-paper / halftone / comic starburst accents.
-   - Corporate Hiring, Real Estate & SaaS Checklist: Clean off-white/brand-tinted card with a pill eyebrow ("WE'RE HIRING" / "OPEN POSITIONS" / "READINESS CHECK"), structured 2-column bulleted role/feature lists with checkmark icons or pill-header pricing/installment tables (BUY / PROFIT / DURATION or 300 SQM / 600 SQM), strikethrough vs promo price badges, optional QR/email pill footer, and modern desk/architectural cutout.
-   - Podcast Cover & Conference Speaker Grid: For 1:1 podcast covers, pair an arched (warpStyle: "arc") or vertically stacked masthead with a host credit line ("WITH ..."), single or dual studio portrait cutouts, and playful paper-cut doodles or subtle repeating wordmark. For conferences, pair an extruded title with a featured keynote + row of circular speaker frames and a date/venue/QR footer.
-
-Every client must receive a unique, agency-grade composition reasoned specifically for their brief.
-
-${PARAMETRIC_LAYOUT_GRAMMAR_PROMPT}`;
+Return ONLY valid raw JSON (artDirectionScratchpad, canvas, layers, metadata). Keep all text crisp, zero overlaps, >=64px edge margin.`;
 
   try {
     const response = await callBackendGeminiAPI({
-      modelName: getSelectedAiModel() || 'anthropic/claude-sonnet-5.5',
+      modelName: getSelectedAiModel() || 'anthropic/claude-sonnet-5.6',
       systemInstruction,
       contents: [{ role: 'user', parts: [{ text: userMessage }] }],
       generationConfig: {
         responseMimeType: 'application/json',
-        temperature: 0.8,
-        // ðŸ¤– Astra: Explicit responseSchema ensures structured JSON from Gemini to eliminate parsing crashes
-        responseSchema: {
-          type: SchemaType.OBJECT,
-          properties: {
-            artDirectionScratchpad: {
-              type: SchemaType.OBJECT,
-              properties: {
-                focalPoint: { type: SchemaType.STRING },
-                readingOrder: { type: SchemaType.STRING },
-                negativeSpaceRatio: { type: SchemaType.STRING },
-                layoutRationale: { type: SchemaType.STRING },
-              },
-              required: ['focalPoint', 'readingOrder', 'negativeSpaceRatio', 'layoutRationale'],
-            },
-            canvas: {
-              type: SchemaType.OBJECT,
-              properties: {
-                width: { type: SchemaType.NUMBER },
-                height: { type: SchemaType.NUMBER },
-                background: { type: SchemaType.STRING },
-                backgroundGradient: {
-                  type: SchemaType.OBJECT,
-                  properties: {
-                    type: { type: SchemaType.STRING },
-                    angle: { type: SchemaType.NUMBER },
-                    colors: {
-                      type: SchemaType.ARRAY,
-                      items: {
-                        type: SchemaType.OBJECT,
-                        properties: {
-                          color: { type: SchemaType.STRING },
-                          position: { type: SchemaType.NUMBER },
-                        },
-                        required: ['color', 'position'],
-                      },
-                    },
-                  },
-                  required: ['type', 'angle', 'colors'],
-                },
-              },
-              required: ['width', 'height', 'background'],
-            },
-            layers: {
-              type: SchemaType.ARRAY,
-              items: {
-                type: SchemaType.OBJECT,
-                properties: {
-                  id: { type: SchemaType.STRING },
-                  type: { type: SchemaType.STRING },
-                  role: { type: SchemaType.STRING },
-                  name: { type: SchemaType.STRING },
-                  zIndex: { type: SchemaType.NUMBER },
-                  properties: {
-                    type: SchemaType.OBJECT,
-                    properties: {
-                      prompt: { type: SchemaType.STRING },
-                      removeBackground: { type: SchemaType.BOOLEAN },
-                      text: { type: SchemaType.STRING },
-                      fontFamily: { type: SchemaType.STRING },
-                      fontSize: { type: SchemaType.NUMBER },
-                      fontWeight: { type: SchemaType.STRING },
-                      align: { type: SchemaType.STRING },
-                      color: { type: SchemaType.STRING },
-                      letterSpacing: { type: SchemaType.NUMBER },
-                      lineHeight: { type: SchemaType.NUMBER },
-                      textTransform: { type: SchemaType.STRING },
-                      fontStyle: { type: SchemaType.STRING },
-                      styleType: { type: SchemaType.STRING },
-                      depth: { type: SchemaType.NUMBER },
-                      depthColor: { type: SchemaType.STRING },
-                      warpStyle: { type: SchemaType.STRING },
-                      curve: { type: SchemaType.NUMBER },
-                      fill: { type: SchemaType.STRING },
-                      // Simplified gradient/cornerRadius/stroke/shadow to avoid excessively deep schema tree
-                      // Gemini will still generate it correctly based on the system prompt
-                      x: { type: SchemaType.NUMBER },
-                      y: { type: SchemaType.NUMBER },
-                      width: { type: SchemaType.NUMBER },
-                      height: { type: SchemaType.NUMBER },
-                      rotation: { type: SchemaType.NUMBER },
-                      opacity: { type: SchemaType.NUMBER },
-                      blendMode: { type: SchemaType.STRING },
-                    },
-                    required: ['x', 'y', 'width', 'height'],
-                  },
-                },
-                required: ['id', 'type', 'role', 'name', 'zIndex', 'properties'],
-              },
-            },
-            metadata: {
-              type: SchemaType.OBJECT,
-              properties: {
-                title: { type: SchemaType.STRING },
-                description: { type: SchemaType.STRING },
-                archetype: { type: SchemaType.STRING },
-                colorPalette: {
-                  type: SchemaType.ARRAY,
-                  items: { type: SchemaType.STRING },
-                },
-              },
-              required: ['title', 'description', 'archetype', 'colorPalette'],
-            },
-          },
-          required: ['canvas', 'layers', 'metadata'],
-        },
+        temperature: 0.45,
+        maxOutputTokens: 6144,
       },
     });
 
@@ -805,7 +537,7 @@ ${PARAMETRIC_LAYOUT_GRAMMAR_PROMPT}`;
       rawText = resAny.choices[0].message.content;
     }
 
-    // ðŸ¤– Astra: Passed 'null' fallback string to safeParseJSON to ensure error catching logic executes cleanly on empty responses.
+    // Passed 'null' fallback string to safeParseJSON to ensure error catching logic executes cleanly on empty responses.
     const blueprint = safeParseJSON<DesignBlueprint | null>(rawText || 'null', null);
 
     if (blueprint && blueprint.canvas && blueprint.layers) {
@@ -833,18 +565,18 @@ ${PARAMETRIC_LAYOUT_GRAMMAR_PROMPT}`;
  * ============================================
  */
 /**
- * â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+ * ==================================================================
  * MULTI-MODEL LAYER ASSET ROUTER
- * â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+ * ==================================================================
  * Dispatches each blueprint layer to its specialist model based on
- * the layer's "role" field â€” the same role the Art Director LLM
+ * the layer's "role" field — the same role the Art Director LLM
  * assigns in the Design Blueprint JSON.
  *
- * Hero Cutout  â†’ Qwen-Image-2.1  (native RGBA transparent PNG)
- * Vector Accent â†’ Recraft V3 SVG (pure editable SVG paths)
- * Background    â†’ FLUX.1.1 Ultra (clean atmospheric raster, no text)
- * Default       â†’ Default image model + optional Freepik bg removal
- * â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+ * Hero Cutout   -> Qwen-Image-2.1  (native RGBA transparent PNG)
+ * Vector Accent -> Recraft V3 SVG (pure editable SVG paths)
+ * Background    -> FLUX.1.1 Ultra (clean atmospheric raster, no text)
+ * Default       -> Default image model + optional Freepik bg removal
+ * ==================================================================
  */
 /**
  * Telemetry & Smart Fallback Cache per specialist asset role (Item #13):
@@ -932,8 +664,8 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
         ? 'isolated subject on transparent alpha background, clean edges, no floor shadow'
         : 'isolated single subject centered on a clean uniform solid pure white (#FFFFFF) studio backdrop for crisp masking, zero checkerboard pattern, no floor shadow';
       const cutoutPrompt = isSculpturalType
-        ? `${prompt} â€” sculptural 3D studio render, crisp specular highlights, rim lighting, ${isolationClause}.`
-        : `${prompt} â€” ${isolationClause}. This is ONE layer of an editable composition; contain absolutely NO text, letters, or watermarks.`;
+        ? `${prompt} -- sculptural 3D studio render, crisp specular highlights, rim lighting, ${isolationClause}.`
+        : `${prompt} -- authentic natural texture, crisp studio silhouette, zero plastic CGI sheen, ${isolationClause}. This is ONE layer of an editable composition; contain absolutely NO text, letters, gibberish labels, or watermarks.`;
       try {
         const imageUrl = await generateImageWithModel(cutoutPrompt, {
           modelId: cutoutModelId,
@@ -1032,7 +764,7 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
     // Atmospheric Background: FLUX.1.1 Pro Ultra
     if (layer.role === 'background') {
       log.info(`[AssetRouter] background -> FLUX.1.1 Pro Ultra`, { name: layer.name });
-      const bgPrompt = `${prompt} â€” clean atmospheric background stage. MUST contain absolutely NO text, NO letters, NO words, NO logos, NO readable content of any kind. Pure environmental backdrop for a layered graphic design composition.`;
+      const bgPrompt = `${prompt} -- clean atmospheric background stage with uncluttered negative space in text quadrants, natural tonal lighting, authentic photographic grain. MUST contain absolutely NO text, NO letters, NO words, NO logos, NO watermarks, NO busy clutter. Pure environmental backdrop for a layered graphic design composition.`;
       try {
         const imageUrl = await generateImageWithModel(bgPrompt, {
           modelId: DEFAULT_BACKGROUND_MODEL,
@@ -1048,7 +780,7 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
         log.warn('[AssetRouter] FLUX background failed, retrying with simplified fallback prompt', e);
         ASSET_ROLE_TELEMETRY.background.fallbacks++;
         try {
-          const cleanFallback = `${prompt.slice(0, 140)} â€” clean minimalist atmospheric background, no text.`;
+          const cleanFallback = `${prompt.slice(0, 140)} -- clean minimalist atmospheric background, no text.`;
           const fallbackBg = await generateImageWithModel(cleanFallback, { aspectRatio });
           if (fallbackBg) {
             const persisted = await persistGeneratedAssetSafely(fallbackBg, 'agent-backgrounds');
@@ -1088,9 +820,9 @@ const generateLayerAsset = async (layer: DesignBlueprintLayer): Promise<string> 
 };
 
 const REROLL_ANGLES = [
-  'Fresh studio lighting variation, high detail, crisp focal composition',
-  'Dynamic editorial perspective variation, refined depth and texture',
-  'Atmospheric lighting and sculptural contrast variation, high fidelity',
+  'Alternate studio lighting angle: directional softbox key from camera right, crisp edge separation, clean breathing room',
+  'Editorial three-quarter framing variation, subtle depth of field, authentic tactile surface grain',
+  'Sculptural low-angle composition with motivated rim light and controlled natural shadow falloff',
 ];
 
 /**
@@ -1101,7 +833,7 @@ export const regenerateSingleLayerAsset = async (layer: Layer, customPrompt?: st
   const basePrompt =
     customPrompt?.trim() ||
     layer.aiProvenance?.prompt?.trim() ||
-    (layer.name || 'Studio visual subject').replace(/\s*â€”\s*.*$/, '').trim();
+    (layer.name || 'Studio visual subject').replace(/\s*—\s*.*$/, '').trim();
   const angle = REROLL_ANGLES[Math.floor(Math.random() * REROLL_ANGLES.length)];
   const rawRole = layer.aiProvenance?.role || '';
   const knownRoles = ['background', 'vector-accent', 'hero-cutout', 'typography', 'cta'] as const;
@@ -1328,22 +1060,39 @@ export const healGeneratedLayers = (
             color = pickHighContrastText(canvasBackground);
           }
         } else if (hasFullBleedImage && !backingShape && safeFontSize >= 36) {
-          color = '#ffffff';
-          scrimLayersToInsert.push({
-            id: `scrim_${layer.id}`,
-            type: 'rectangle',
-            name: `${layer.name || 'Text'} Scrim`,
-            x: Math.max(8, clampedX - 16),
-            y: Math.max(8, clampedY - 12),
-            width: Math.min(cw - 16, clampedW + 32),
-            height: (layer.height || Math.round(safeFontSize * 1.3)) + 24,
-            color: '#090a0f',
-            cornerRadius: 16,
-            opacity: 0.58,
-            rotation: 0,
-            locked: false,
-            visible: true,
-          } as any);
+          // Use a single subtle full-width edge gradient scrim per top/bottom band rather than
+          // slapping chunky rounded boxes behind every headline.
+          const band = clampedY < ch * 0.5 ? 'top' : 'bottom';
+          const scrimId = `scrim_edge_${band}`;
+          if (!scrimLayersToInsert.some((s) => s.id === scrimId)) {
+            const bandHeight = Math.round(ch * 0.44);
+            scrimLayersToInsert.push({
+              id: scrimId,
+              type: 'rectangle',
+              name: `${band === 'top' ? 'Top' : 'Bottom'} Editorial Scrim`,
+              x: 0,
+              y: band === 'top' ? 0 : ch - bandHeight,
+              width: cw,
+              height: bandHeight,
+              color: '#090a0f',
+              gradient: {
+                type: 'linear',
+                angle: band === 'top' ? 180 : 0,
+                colors: [
+                  { color: 'rgba(9, 10, 15, 0.58)', position: 0 },
+                  { color: 'rgba(9, 10, 15, 0)', position: 1 },
+                ],
+              },
+              cornerRadius: 0,
+              opacity: 1,
+              rotation: 0,
+              locked: false,
+              visible: true,
+            } as any);
+          }
+          if (getHexContrastRatio(color, '#090a0f') < 3.0) {
+            color = '#ffffff';
+          }
         }
       }
       return { ...layer, x: clampedX, y: clampedY, width: clampedW, fontSize: safeFontSize, color };
@@ -1405,21 +1154,56 @@ export const processDesignBlueprint = async (
         generatedAssets.set(layer.id, imageUrl);
         options.onAssetGenerated?.(layer.id, imageUrl);
         log.info('[AssetGenerator] Progressive asset hydrated for layer:', layer.name);
+        return;
       }
     } catch (err) {
       log.warn(`[AssetGenerator] Failed to generate asset for layer: ${layer.name}`, { error: String(err) });
+    }
+
+    // Fallback: if external image generation failed for a non-background slot, try matching a live 3D studio cutout
+    // instead of leaving an empty dead placeholder box on the canvas.
+    if (layer.role !== 'background' && layer.type === 'generated-image') {
+      try {
+        const fallback = await fallbackMatchLive3DCutout(
+          layer.name,
+          prompt,
+          `${blueprint.metadata?.title || ''} ${blueprint.metadata?.description || ''}`
+        );
+        if (fallback?.src) {
+          generatedAssets.set(layer.id, fallback.src);
+          options.onAssetGenerated?.(layer.id, fallback.src);
+          log.info('[AssetGenerator] Hydrated failed image slot with live 3D cutout fallback:', {
+            layer: layer.name,
+            assetId: fallback.id,
+            score: fallback.score,
+          });
+        }
+      } catch (fallbackErr) {
+        log.warn('[AssetGenerator] Fallback 3D cutout lookup skipped', fallbackErr);
+      }
     }
   });
 
   // Concurrently settle all asset jobs (parallel instead of sequential)
   await Promise.allSettled(assetJobs);
 
-  // Convert blueprint layers to canvas layers
+  // Convert blueprint layers to canvas layers, dropping any generated-image slot that still failed to hydrate
+  // so dead empty placeholder boxes never reach the artboard.
   let canvasLayers: Layer[] = blueprint.layers
     .sort((a, b) => a.zIndex - b.zIndex) // Ensure proper z-order
     .map((blueprintLayer) => {
       const imageUrl = generatedAssets.get(blueprintLayer.id);
       return convertBlueprintLayerToCanvasLayer(blueprintLayer, imageUrl);
+    })
+    .filter((layer) => {
+      if (layer.type === 'image') {
+        const src = typeof (layer as any).src === 'string' ? (layer as any).src.trim() : '';
+        if (!src) {
+          log.warn('[AssetGenerator] Dropped unhydrated empty image placeholder layer:', layer.name);
+          return false;
+        }
+      }
+      return true;
     });
 
   // Stage 3: Visual Understanding & Physical Typography Composition

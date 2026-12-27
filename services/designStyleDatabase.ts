@@ -2534,7 +2534,7 @@ export const DESIGN_STYLE_DATABASE: Record<string, DesignStyleEntry> = {
         'Restrained neutral sans typography; one small accent line or price tag at most.',
       ],
       imagePrompt:
-        'hyperrealistic photograph, 85mm lens, f/2.8, motivated single key light from camera left, natural color grade, real material textures, subtle imperfections, no plastic sheen, no CGI look',
+        'candid editorial photograph, 85mm lens, f/2.8, motivated single key light from camera left, natural color grade, real material textures, subtle imperfections, no plastic sheen, no CGI look',
     },
   }),
 

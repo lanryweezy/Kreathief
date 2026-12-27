@@ -17,7 +17,7 @@
  */
 import { Layer, type BrandKit } from '../types';
 import { log } from '../utils/log';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import {
   DesignBlueprint,
   DesignBlueprintLayer,
@@ -29,6 +29,7 @@ import {
 import { selectDiverseLayoutRecipes, compileParametricLayout } from './parametricLayoutEngine';
 import { recommendPairingForStyle } from './typographyPairingEngine';
 import { solveDesignLayers } from '../utils/designSolver';
+import { getSelectedAiModel } from './aiModelRegistry';
 import { runVisualCritiqueLoop } from './visualCriticService';
 import {
   buildDesignIntentGraph,
@@ -48,7 +49,14 @@ import { groundBlueprintWithLiveSupabase3DCutouts } from './aiDirector/live3DCut
 import { runPostGenerationDesignCritic } from './aiDirector/postGenerationCritic';
 import { applySignatureStyleFinishing } from './collageFinishingEngine';
 import { inspectVisualAsset, VisualAssetInspection } from './visualAssetInspector';
-import { fitAndMeasureTypographyLayers, recomposeLayersAroundAsset } from './typographyFittingEngine';
+import {
+  fitAndMeasureTypographyLayers,
+  recomposeLayersAroundAsset,
+  rectifyLayoutGrid,
+} from './typographyFittingEngine';
+import { generateStudioMasterpieceVariant, shouldUseStudioMasterpieceMode } from './aiDirector/studioMasterpieceEngine';
+import { buildRequirementLedger, enforceLedgerOnLayers } from './aiDirector/requirementLedger';
+import { analyzeArtboardAttention } from './aiDirector/attentionHeatmapEngine';
 import { evaluateEngineeringQualityIndex, evaluateCreativeQualityIndex } from './designEvaluationIndices';
 import {
   applyPhase2ArtDirection,
@@ -82,6 +90,8 @@ export interface DraftStageOptions {
   variationSeed?: number;
   /** Optional abort signal so clicking Cancel immediately halts LLM & visual critique work. */
   signal?: AbortSignal;
+  /** Synthesis mode: 'auto' (triggers Masterpiece on poster/hero prompts), 'masterpiece' (Accordion top-down), or 'parametric'. */
+  mode?: 'auto' | 'masterpiece' | 'parametric';
 }
 
 const VALID_BLUEPRINT_TYPES = new Set([
@@ -698,9 +708,11 @@ async function polishVariantLayers(
       }
     } else {
       const fitted = fitAndMeasureTypographyLayers(variant.layers, canvasSize);
-      variant.layers = fitted.layers;
-      if (fitted.adjustments.length > 0) {
-        variant.criticFeedback = [...(variant.criticFeedback || []), ...fitted.adjustments.slice(0, 4)];
+      const rectified = rectifyLayoutGrid(fitted.layers, canvasSize);
+      variant.layers = rectified.layers;
+      const combinedNotes = [...fitted.adjustments, ...rectified.adjustments];
+      if (combinedNotes.length > 0) {
+        variant.criticFeedback = [...(variant.criticFeedback || []), ...combinedNotes.slice(0, 4)];
       }
     }
 
@@ -732,6 +744,7 @@ async function polishVariantLayers(
       mode: variant.artDirectionMode,
       assetInspection,
       activeBrandKit,
+      preserveBlueprintTokens: variant.source === 'blueprint' && !activeBrandKit,
     });
     variant.layers = phase2.layers;
     variant.backgroundColor = phase2.backgroundColor;
@@ -855,6 +868,7 @@ async function polishVariantLayers(
         background: (variant as any).backgroundColor,
         passes: critiquePasses,
         intentContext,
+        generatorModel: getSelectedAiModel(),
         signal,
       });
       variant.layers = critique.layers;
@@ -911,9 +925,10 @@ async function polishVariantLayers(
   enforceTextFidelity(variant, intent);
   try {
     const finalFit = fitAndMeasureTypographyLayers(variant.layers, canvasSize);
-    variant.layers = finalFit.layers;
+    const finalRectified = rectifyLayoutGrid(finalFit.layers, canvasSize);
+    variant.layers = finalRectified.layers;
   } catch (err) {
-    log.warn('[AgentOrchestrator] Final typography fit pass skipped', String(err));
+    log.warn('[AgentOrchestrator] Final typography fit & LayoutRectifier pass skipped', String(err));
   }
 
   // Final KDAB 20-dimension rubric audit (Judge 4): records a deterministic
@@ -1021,7 +1036,7 @@ export function groundBlueprintLayersWithNb3Cutouts(
     if (layer.type !== 'generated-image') {
       continue;
     }
-    if (layer.role === 'background' || layer.properties?.removeBackground === false) {
+    if (layer.role === 'background') {
       continue;
     }
     const rawPrompt = String(layer.properties?.prompt || '').trim();
@@ -1060,7 +1075,16 @@ export async function draftAgentVariants(
   const strategyContext = strategy ? buildStrategyContext(strategy, intent) : undefined;
 
   // Generate 3 genuinely divergent art directions on Pro/paid plans (2 on free plan to keep latency & credits lean).
-  const directionBudget = options.plan === 'free' ? 2 : 3;
+  const singleDirBenchmark =
+    typeof window !== 'undefined' &&
+    (() => {
+      try {
+        return window.localStorage?.getItem('kreathief_benchmark_single_direction') === '1';
+      } catch {
+        return false;
+      }
+    })();
+  const directionBudget = singleDirBenchmark ? 1 : options.plan === 'free' ? 2 : 3;
   const dynamicDirections = resolveDynamicCreativeDirections(intent, strategy, canvasSize).slice(0, directionBudget);
 
   options.onProgress?.(
@@ -1086,6 +1110,24 @@ export async function draftAgentVariants(
   }
 
   const usedNb3AssetIds = new Set<string>();
+
+  // Sprint 4: Adobe Accordion Top-Down Studio Masterpiece Mode (runs in parallel when triggered on paid plans)
+  const masterpiecePromise: Promise<AgentVariant | null> = shouldUseStudioMasterpieceMode(
+    intent,
+    options.plan,
+    options.mode
+  )
+    ? generateStudioMasterpieceVariant({
+        prompt: intent,
+        canvasSize,
+        plan: options.plan,
+        activeBrandKit: options.activeBrandKit,
+        onProgress: (stage, msg) => options.onProgress?.(stage, msg),
+      }).catch((err) => {
+        log.warn('[AgentOrchestrator] Studio Masterpiece parallel branch skipped', err);
+        return null;
+      })
+    : Promise.resolve(null);
 
   const blueprintResults = await Promise.allSettled(
     dynamicDirections.map(async (direction, dirIdx) => {
@@ -1166,6 +1208,7 @@ export async function draftAgentVariants(
   }
 
   let variants: AgentVariant[] = [...blueprintVariants];
+
   if (variants.length === 0) {
     // Retry once on the primary direction instead of silently substituting canned offline templates.
     options.onProgress?.('planning', 'Retrying AI blueprint generation...');
@@ -1204,6 +1247,11 @@ export async function draftAgentVariants(
     }
   }
 
+  const masterpieceVariant = await masterpiecePromise;
+  if (masterpieceVariant) {
+    variants = [masterpieceVariant, ...variants];
+  }
+
   if (variants.length === 0) {
     const firstRejection = blueprintResults.find((r): r is PromiseRejectedResult => r.status === 'rejected');
     const reasonMsg = String(firstRejection?.reason?.message || firstRejection?.reason || '');
@@ -1217,8 +1265,13 @@ export async function draftAgentVariants(
 
   await polishAll(variants, intent, canvasSize, options);
 
-  // Automatic Post-Generation Overlap, Safe-Zone & WCAG Contrast Critic (Item 22)
+  // Automatic Post-Generation Overlap, Safe-Zone, WCAG Contrast Critic + Requirement Ledger L1 Lock
+  const turnLedger = buildRequirementLedger(intent, [], options.activeBrandKit);
   for (const variant of variants) {
+    const ledgerChecked = enforceLedgerOnLayers(variant.layers, turnLedger, {
+      width: variant.width || canvasSize.width,
+      height: variant.height || canvasSize.height,
+    });
     const critiqued = runPostGenerationDesignCritic({
       id: variant.id,
       name: variant.themeIdea,
@@ -1227,9 +1280,28 @@ export async function draftAgentVariants(
       width: variant.width || canvasSize.width,
       height: variant.height || canvasSize.height,
       backgroundColor: variant.backgroundColor || '#0B0D14',
-      layers: variant.layers,
+      layers: ledgerChecked.layers,
     });
     variant.layers = critiqued.artboard.layers;
+    // Re-score Engineering Quality Index AFTER final post-generation critic repairs so the displayed QA badge is 100% honest
+    const finalEqi = evaluateEngineeringQualityIndex(variant.layers, {
+      width: variant.width || canvasSize.width,
+      height: variant.height || canvasSize.height,
+    });
+    variant.eqiScore = finalEqi.overallScore;
+    const attn = analyzeArtboardAttention({
+      width: variant.width || canvasSize.width,
+      height: variant.height || canvasSize.height,
+      backgroundColor: variant.backgroundColor || '#0B0D14',
+      layers: variant.layers,
+    });
+    const attentionNote = `Attention Clarity: ${attn.clarityScore}/100 (${attn.clarityGrade}) | Headline ${attn.headlineAttentionPct}%`;
+    variant.criticFeedback = [
+      ...(variant.criticFeedback || []),
+      ...ledgerChecked.notes,
+      ...critiqued.report.notes,
+      attentionNote,
+    ];
   }
 
   // Rank variants so the highest-quality, best-critic-scored direction appears first

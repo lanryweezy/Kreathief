@@ -4,7 +4,7 @@
  * optical font scaling, safe-zone preservation, and multi-format canvas transformations.
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import {
   Artboard,
   Layer,

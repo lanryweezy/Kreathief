@@ -641,6 +641,131 @@ export function buildIconifySvgUrl(prefix: string, iconName: string, color?: str
   return `https://api.iconify.design/${encodeURIComponent(prefix)}/${encodeURIComponent(iconName)}.svg${query}`;
 }
 
+const iconifyBatchCache = new Map<string, Record<string, string>>();
+const iconifyInFlight = new Map<string, Promise<Record<string, string>>>();
+let iconifyBatchActiveCount = 0;
+const iconifyBatchQueue: Array<() => void> = [];
+
+function runWithIconifyConcurrency<T>(task: () => Promise<T>, maxConcurrent = 2): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const run = () => {
+      iconifyBatchActiveCount++;
+      task()
+        .then(resolve, reject)
+        .finally(() => {
+          iconifyBatchActiveCount--;
+          const next = iconifyBatchQueue.shift();
+          if (next) {
+            next();
+          }
+        });
+    };
+    if (iconifyBatchActiveCount < maxConcurrent) {
+      run();
+    } else {
+      iconifyBatchQueue.push(run);
+    }
+  });
+}
+
+function readIconifySessionCache(key: string): Record<string, string> | null {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) {
+      return null;
+    }
+    const raw = window.sessionStorage.getItem(`kreathief_iconify_${key}`);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeIconifySessionCache(key: string, value: Record<string, string>): void {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) {
+      return;
+    }
+    window.sessionStorage.setItem(`kreathief_iconify_${key}`, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota or sandboxed iframe SecurityError
+  }
+}
+
+/**
+ * Fetches an entire Iconify pack preview in a SINGLE batched JSON request
+ * (`/{prefix}.json?icons=a,b,c`) and returns inline SVG data URLs per icon.
+ * Dramatically reduces HTTP requests (~8x fewer) and prevents Iconify CDN 429 rate-limits.
+ */
+export async function fetchIconifyPackBatch(
+  prefix: string,
+  iconNames: string[],
+  color?: string
+): Promise<Record<string, string>> {
+  const safeIcons = iconNames.filter(Boolean);
+  if (safeIcons.length === 0) {
+    return {};
+  }
+  const cacheKey = `${prefix}:${color || 'multi'}:${safeIcons.join(',')}`;
+  const memHit = iconifyBatchCache.get(cacheKey);
+  if (memHit) {
+    return memHit;
+  }
+  const sessHit = readIconifySessionCache(cacheKey);
+  if (sessHit) {
+    iconifyBatchCache.set(cacheKey, sessHit);
+    return sessHit;
+  }
+  const pending = iconifyInFlight.get(cacheKey);
+  if (pending) {
+    return pending;
+  }
+
+  const request = runWithIconifyConcurrency(async () => {
+    try {
+      const url = `https://api.iconify.design/${encodeURIComponent(prefix)}.json?icons=${safeIcons
+        .map((n) => encodeURIComponent(n))
+        .join(',')}`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        return {};
+      }
+      const data = await res.json();
+      const iconsObj = data?.icons || {};
+      const defaultW = Number(data?.width) || 24;
+      const defaultH = Number(data?.height) || 24;
+      const result: Record<string, string> = {};
+
+      for (const name of safeIcons) {
+        const entry = iconsObj[name];
+        if (!entry || typeof entry.body !== 'string') {
+          continue;
+        }
+        const w = Number(entry.width) || defaultW;
+        const h = Number(entry.height) || defaultH;
+        const body = color ? entry.body.replace(/currentColor/g, color) : entry.body;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${body}</svg>`;
+        result[name] = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      }
+      if (Object.keys(result).length > 0) {
+        iconifyBatchCache.set(cacheKey, result);
+        writeIconifySessionCache(cacheKey, result);
+      }
+      return result;
+    } catch {
+      return {};
+    } finally {
+      iconifyInFlight.delete(cacheKey);
+    }
+  });
+
+  iconifyInFlight.set(cacheKey, request);
+  return request;
+}
+
 export async function searchIconifyPack(
   query: string,
   prefix?: string,

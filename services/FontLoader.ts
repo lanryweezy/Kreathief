@@ -12,6 +12,8 @@ const loadedFonts = new Set<string>();
 const customFonts = new Set<string>();
 // Families that failed both local and CDN loads — avoids re-injecting dead <link> tags
 const failedFonts = new Set<string>();
+// In-flight CDN load promises — prevents duplicate <link> tags on concurrent requests
+const inFlightFonts = new Map<string, Promise<boolean>>();
 
 // Fonts already loaded globally via fonts.css
 const LOCAL_FONTS = [
@@ -68,8 +70,8 @@ export function setFontToastCallback(callback: FontToastCallback): void {
 // Variable font axes registry: tracks available variation axes per family
 const variableFontAxes = new Map<string, string[]>();
 
-// Preloaded common fonts (loaded when editor starts)
-const PRELOAD_FONTS = ['Inter', 'Outfit', 'Fredoka'];
+// Preloaded core local fonts (loaded when editor starts — avoids eager CDN fetches on cold boot)
+const PRELOAD_FONTS = ['Inter', 'Space Grotesk', 'Outfit'];
 
 // Single source of truth: derived from constants.FONT_FAMILIES
 export const AVAILABLE_FONTS = FONT_FAMILIES;
@@ -113,13 +115,25 @@ export async function loadFont(fontFamily: string): Promise<boolean> {
     return true;
   }
 
-  const endTimer = logger.time(`Loading font: ${cleanFamily}`);
-  const ok = await loadFontFromCdn(cleanFamily);
-  if (!ok) {
-    failedFonts.add(cleanFamily);
+  const existingRequest = inFlightFonts.get(cleanFamily);
+  if (existingRequest) {
+    return existingRequest;
   }
-  endTimer();
-  return ok;
+
+  const endTimer = logger.time(`Loading font: ${cleanFamily}`);
+  const promise = loadFontFromCdn(cleanFamily)
+    .then((ok) => {
+      if (!ok) {
+        failedFonts.add(cleanFamily);
+      }
+      return ok;
+    })
+    .finally(() => {
+      inFlightFonts.delete(cleanFamily);
+      endTimer();
+    });
+  inFlightFonts.set(cleanFamily, promise);
+  return promise;
 }
 
 /**
@@ -160,7 +174,7 @@ async function loadFontFromCdn(cleanFamily: string): Promise<boolean> {
       // Detect loaded weight variants from document.fonts
       const detectedWeights = new Set<string>();
       document.fonts.forEach((face) => {
-        if (face.family === cleanFamily && face.status === 'loaded') {
+        if (face.family.replace(/['"]/g, '') === cleanFamily && face.status === 'loaded') {
           detectedWeights.add(String(face.weight));
         }
       });

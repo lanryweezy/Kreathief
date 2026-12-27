@@ -4,14 +4,17 @@ import { log } from '../utils/log';
  * Tracks Web Vitals and other performance metrics
  */
 
+let isInitialized = false;
+
 export const performanceService = {
   /**
    * Initialize performance tracking
    */
   init: () => {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || isInitialized) {
       return;
     }
+    isInitialized = true;
 
     // Track Web Vitals (simulation)
     // performanceService.reportWebVitals(); // Temporarily disabled for QA subagent stability

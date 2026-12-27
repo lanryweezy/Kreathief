@@ -9,16 +9,121 @@
  * - Print Flyer A4 Ratio (1240x1754)
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import type { Artboard, BrandKit, Layer, LockedProductReference, TextLayer } from '../types';
 import { classifyLayerRole } from './smartResizeEngine';
 import { enforceBrandKitGuardrails } from './brandGuardrailsEngine';
 import { enforceLockedProductReferenceOnLayers } from './productReferenceLock';
 
+export interface CampaignMultiplierOptions {
+  includeAbThumbnails?: boolean;
+  includeFiveHooks?: boolean;
+}
+
 export interface CampaignMultiplierResult {
   artboards: Artboard[];
   formatsGenerated: string[];
   latencyMs: number;
+}
+
+const YT_AB_HOOKS: ReadonlyArray<{ key: string; angle: string; defaultCopy: string }> = [
+  { key: 'curiosity', angle: 'Curiosity Gap', defaultCopy: 'STOP DOING THIS' },
+  { key: 'contrast', angle: 'Before / After', defaultCopy: 'THE REAL DIFFERENCE' },
+  { key: 'proof', angle: 'Direct Proof', defaultCopy: '10X FASTER WORKFLOW' },
+];
+
+const AD_BATCH_HOOKS: ReadonlyArray<{ key: string; angle: string; headline: string; easing: string }> = [
+  { key: 'interrupt', angle: 'Pattern Interrupt', headline: 'WAIT — WATCH THIS', easing: 'expo-out' },
+  { key: 'claim', angle: 'Bold Outcome', headline: 'SHIP IN 60 SECONDS', easing: 'spring' },
+  { key: 'question', angle: 'Open Loop', headline: 'STILL DOING THIS MANUALLY?', easing: 'ease-out' },
+  { key: 'proof', angle: 'Social Proof', headline: 'HOW PRO STUDIOS DO IT', easing: 'back-out' },
+  { key: 'cta', angle: 'Direct Offer', headline: 'TRY IT FREE TODAY', easing: 'expo-out' },
+];
+
+/**
+ * Truncates any thumbnail title cleanly to 4-5 high-impact words max.
+ */
+export function clampThumbnailWords(text: string, maxWords = 5): string {
+  const words = (text || '').trim().split(/\s+/).filter(Boolean);
+  return words.slice(0, Math.max(1, maxWords)).join(' ');
+}
+
+/**
+ * Generates a 3-option YouTube A/B Thumbnail Pack (1280x720, 4-5 words max per headline).
+ */
+export function buildYoutubeAbThumbnailPack(hero: Artboard, startX?: number): Artboard[] {
+  const srcW = hero.width || 1080;
+  const srcH = hero.height || 1350;
+  const baseX = startX ?? (hero.x || 0) + srcW + 160;
+  const gap = 120;
+
+  return YT_AB_HOOKS.map((variant, idx) => {
+    const layers = reflowHorizontalSplit(cloneLayersWithNewIds(hero.layers || []), srcW, srcH, 1280, 720);
+    const headlineLayer = layers.find((l) => l.type === 'text') as TextLayer | undefined;
+    if (headlineLayer) {
+      headlineLayer.text = clampThumbnailWords(variant.defaultCopy, 5);
+      headlineLayer.fontSize = Math.max(62, Math.min(92, headlineLayer.fontSize || 76));
+      headlineLayer.fontWeight = '900';
+      headlineLayer.letterSpacing = -2;
+    }
+    return {
+      id: `ab_yt_${variant.key}_${uuidv4().slice(0, 6)}`,
+      name: `${hero.name || 'Campaign'} — YT A/B ${String.fromCharCode(65 + idx)} (${variant.angle})`,
+      x: baseX + idx * (1280 + gap),
+      y: (hero.y || 0) + srcH + 180,
+      width: 1280,
+      height: 720,
+      backgroundColor: hero.backgroundColor || '#0B0B0D',
+      layers,
+    };
+  });
+}
+
+/**
+ * Generates a 5-Hook Batch Ad Multiplier Pack (1080x1920 9:16 openers) for weekly client retainers.
+ */
+export function buildFiveHookBatchPack(hero: Artboard, startX?: number): Artboard[] {
+  const srcW = hero.width || 1080;
+  const srcH = hero.height || 1350;
+  const baseX = startX ?? (hero.x || 0);
+  const gap = 120;
+
+  return AD_BATCH_HOOKS.map((hook, idx) => {
+    const layers = cloneLayersWithNewIds(hero.layers || []).map((l, lIdx) => {
+      const scaled = scaleLayerToCanvas(l, srcW, srcH, 1080, 1920);
+      return {
+        ...scaled,
+        animation: {
+          type: l.type === 'text' ? 'slide' : 'fade',
+          direction: 'up',
+          duration: 0.55,
+          delay: Number((lIdx * 0.06).toFixed(2)),
+          easing: hook.easing,
+        },
+      } as Layer;
+    });
+
+    const primaryText = layers.find((l) => l.type === 'text') as TextLayer | undefined;
+    if (primaryText) {
+      primaryText.text = clampThumbnailWords(hook.headline, 5);
+    }
+
+    return {
+      id: `ab_hook_${hook.key}_${uuidv4().slice(0, 6)}`,
+      name: `${hero.name || 'Campaign'} — Hook 0${idx + 1} (${hook.angle})`,
+      x: baseX + idx * (1080 + gap),
+      y: (hero.y || 0) + srcH + 1080,
+      width: 1080,
+      height: 1920,
+      backgroundColor: hero.backgroundColor || '#0B0B0D',
+      layers,
+      motionSettings: {
+        ...(hero.motionSettings || {}),
+        camera: idx % 2 === 0 ? 'dolly-push' : 'beat-punch',
+        duration: 5,
+      },
+    };
+  });
 }
 
 function cloneLayersWithNewIds(layers: Layer[]): Layer[] {
@@ -94,13 +199,18 @@ function buildCarouselSlide(hero: Artboard, slideNum: 1 | 2 | 3, offsetX: number
   const H = 1350;
   const srcW = hero.width || 1080;
   const srcH = hero.height || 1350;
+  const padX = Math.round(W * 0.075);
+  const padY = Math.round(H * 0.055);
   const baseLayers = cloneLayersWithNewIds(hero.layers || []).map((l) => scaleLayerToCanvas(l, srcW, srcH, W, H));
+  const primaryText = baseLayers.find((l) => l.type === 'text') as TextLayer | undefined;
+  const fontFamily = primaryText?.fontFamily || 'Plus Jakarta Sans';
+  const accentColor = primaryText?.color || '#F59E0B';
 
   if (slideNum === 2) {
-    // Editorial Spotlight slide: emphasize hero imagery + concise subhead
+    // Editorial Spotlight slide: emphasize hero imagery + varied rhythm
     baseLayers.forEach((l: any) => {
       if (l.type === 'text' && (l.fontSize || 24) >= 48) {
-        l.text = 'CRAFTED FOR DETAIL';
+        l.text = 'WHY THIS STANDS OUT';
         l.fontSize = Math.round((l.fontSize || 64) * 0.85);
       }
     });
@@ -108,8 +218,63 @@ function buildCarouselSlide(hero: Artboard, slideNum: 1 | 2 | 3, offsetX: number
     // Conversion CTA slide: bold action statement
     baseLayers.forEach((l: any) => {
       if (l.type === 'text' && (l.fontSize || 24) >= 48) {
-        l.text = 'SHOP THE COLLECTION';
+        l.text = 'SAVE & EXPLORE NOW';
       }
+    });
+  }
+
+  // Consistent editorial slide counter & swipe cue (never cluttered on final slide)
+  const continuityLayers: Layer[] = [
+    {
+      id: `txt_counter_${slideNum}_${uuidv4().slice(0, 6)}`,
+      type: 'text',
+      name: 'Slide Counter',
+      text: `0${slideNum} / 03`,
+      x: padX,
+      y: padY,
+      width: 140,
+      height: 34,
+      fontSize: 20,
+      fontFamily,
+      fontWeight: '700',
+      fontStyle: 'normal',
+      textDecoration: 'none',
+      textAlign: 'left',
+      letterSpacing: 2,
+      lineHeight: 1.1,
+      textTransform: 'uppercase',
+      color: accentColor,
+      rotation: 0,
+      opacity: 0.85,
+      locked: false,
+      visible: true,
+    },
+  ];
+
+  if (slideNum < 3) {
+    continuityLayers.push({
+      id: `txt_swipe_${slideNum}_${uuidv4().slice(0, 6)}`,
+      type: 'text',
+      name: 'Swipe Indicator',
+      text: 'SWIPE ->',
+      x: W - padX - 160,
+      y: H - padY - 34,
+      width: 160,
+      height: 34,
+      fontSize: 18,
+      fontFamily,
+      fontWeight: '700',
+      fontStyle: 'normal',
+      textDecoration: 'none',
+      textAlign: 'right',
+      letterSpacing: 2.5,
+      lineHeight: 1.1,
+      textTransform: 'uppercase',
+      color: accentColor,
+      rotation: 0,
+      opacity: 0.9,
+      locked: false,
+      visible: true,
     });
   }
 
@@ -121,7 +286,8 @@ function buildCarouselSlide(hero: Artboard, slideNum: 1 | 2 | 3, offsetX: number
     width: W,
     height: H,
     backgroundColor: hero.backgroundColor || '#0B0B0D',
-    layers: baseLayers,
+    textureOverlay: hero.textureOverlay,
+    layers: [...baseLayers, ...continuityLayers],
   };
 }
 
@@ -131,7 +297,8 @@ function buildCarouselSlide(hero: Artboard, slideNum: 1 | 2 | 3, offsetX: number
 export function multiplyHeroToOmnichannelCampaign(
   hero: Artboard,
   brandKit?: BrandKit | null,
-  lockedProduct?: LockedProductReference | null
+  lockedProduct?: LockedProductReference | null,
+  options?: CampaignMultiplierOptions
 ): CampaignMultiplierResult {
   const t0 = performance.now();
   const srcW = hero.width || 1080;
@@ -197,6 +364,20 @@ export function multiplyHeroToOmnichannelCampaign(
   };
 
   const rawArtboards = [slide1, slide2, slide3, reelBoard, ytBoard, printBoard];
+  const formatsGenerated = [
+    'IG Carousel (3 Slides 1080x1350)',
+    '9:16 Animated Reel Cover (1080x1920)',
+    'YouTube Thumbnail (1280x720)',
+    'Print Flyer A4 (1240x1754)',
+  ];
+  if (options?.includeAbThumbnails) {
+    rawArtboards.push(...buildYoutubeAbThumbnailPack(hero, baseX));
+    formatsGenerated.push('YouTube A/B Thumbnail Pack (3x 1280x720)');
+  }
+  if (options?.includeFiveHooks) {
+    rawArtboards.push(...buildFiveHookBatchPack(hero, baseX));
+    formatsGenerated.push('5-Hook Batch Ad Pack (5x 1080x1920)');
+  }
   const brandedArtboards = brandKit
     ? rawArtboards.map((ab) => enforceBrandKitGuardrails(ab, brandKit).artboard)
     : rawArtboards;
@@ -209,12 +390,7 @@ export function multiplyHeroToOmnichannelCampaign(
 
   return {
     artboards,
-    formatsGenerated: [
-      'IG Carousel (3 Slides 1080x1350)',
-      '9:16 Animated Reel Cover (1080x1920)',
-      'YouTube Thumbnail (1280x720)',
-      'Print Flyer A4 (1240x1754)',
-    ],
+    formatsGenerated,
     latencyMs: Math.round(performance.now() - t0),
   };
 }

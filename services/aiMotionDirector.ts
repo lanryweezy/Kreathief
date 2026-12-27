@@ -1,11 +1,48 @@
 import {
+  Artboard,
+  ArtboardAudioTrack,
+  ArtboardCaptionTrack,
+  ArtboardVideoBackdrop,
+  KaraokeCaptionStyle,
   Layer,
   AnimationSettings,
   ArtboardCameraPreset,
   ArtboardMotionOverlayPreset,
   ArtboardMotionSettings,
 } from '../types';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
+import {
+  VOICEOVER_VOICE_PRESETS,
+  buildTimedWordsFromScript,
+  extractArtboardTextHighlights,
+  generateVoiceoverScript,
+  generateVoiceoverTrack,
+  transcribeAudioWithWhisper,
+  type VoiceoverModelId,
+  type VoiceoverScriptCategory,
+} from './falAudioService';
+import { buildReelArtboardFromFlyer } from './flyerToReelService';
+import { KARAOKE_STYLE_PRESETS } from '../utils/motion/karaokeCaptions';
+import {
+  FalVideoError,
+  generateFrontierVideo,
+  type FrontierVideoModelId,
+  type GeneratedFrontierVideoResult,
+  type VideoAspectRatio,
+  type VideoDurationOption,
+  type VideoJobProgress,
+} from './falVideoService';
+import {
+  animateBetweenArtboards,
+  inferBridgeAspectRatio,
+  renderArtboardKeyframeDataUrl,
+} from './artboardBridgeService';
+import {
+  composeCinemaDirectorPrompt,
+  type CinemaCameraRigId,
+  type CinemaOpticalPresetId,
+} from '../constants/cinemaCameraRigs';
+import { createArtboardVideoBackdrop } from '../utils/motion/videoBackdropSync';
 
 export type MotionStyle = 'cyberpunk' | 'luxury' | 'brutalism' | 'fluid';
 export type MotionChoreographyPreset =
@@ -186,11 +223,23 @@ export function classifyLayerRole(layer: Layer, canvasWidth: number, canvasHeigh
   }
 
   if (layer.type === 'text') {
-    const textVal = ((layer as any).text || '').toLowerCase();
-    if (/^(order|shop|buy|book|claim|get tickets|rsvp|discover)/i.test(textVal)) {
+    const textVal = ((layer as any).text || '').trim().toLowerCase();
+    if (
+      /^(order|shop|buy|book|claim|get tickets|get started|rsvp|discover|try\b|start free|sign up|join\b|apply\b|download|watch|learn more|visit\b)/i.test(
+        textVal
+      )
+    ) {
       return 'cta';
     }
-    if ((layer.fontSize || 0) >= 88 || name.includes('macro') || name.includes('masthead')) {
+    if (
+      (layer.fontSize || 0) >= 88 ||
+      name.includes('macro') ||
+      name.includes('masthead') ||
+      name.includes('stat') ||
+      name.includes('metric') ||
+      name.includes('kpi') ||
+      /^[+$£€₦]?\d[\d,.]*(?:\s*[–-]\s*[$£€₦]?\d[\d,.]*)?(?:%|x|fps|dpi|k|m)?$/i.test(textVal)
+    ) {
       return 'macro-text';
     }
     if ((layer.fontSize || 0) >= 36 || name.includes('headline') || name.includes('title')) {
@@ -212,7 +261,11 @@ export function classifyLayerRole(layer: Layer, canvasWidth: number, canvasHeigh
     name.includes('pill') ||
     name.includes('rule') ||
     name.includes('divider') ||
-    name.includes('badge')
+    name.includes('badge') ||
+    name.includes('mark') ||
+    name.includes('underline') ||
+    name.includes('bar') ||
+    name.includes('card')
   ) {
     return 'accent';
   }
@@ -239,6 +292,7 @@ export function buildRoleChoreography(
     return result;
   }
 
+  let headlineIdx = 0;
   let microIdx = 0;
   let accentIdx = 0;
 
@@ -254,13 +308,29 @@ export function buildRoleChoreography(
     };
 
     if (preset === 'ad_hook') {
-      // Viral 0-3s thumb-stop hook: instant hero snap -> kinetic headline -> bouncing CTA
+      // Viral 0-3s thumb-stop hook: instant hero snap -> staggered kinetic headlines -> pulsing CTA
       if (role === 'background') {
         anim = { type: 'zoom', direction: 'in', duration: 1.4, delay: 0, easing: 'ease-out', iterationCount: 1 };
       } else if (role === 'hero-image') {
-        anim = { type: 'zoom', direction: 'in', duration: 0.45, delay: 0.08, easing: 'bounce', iterationCount: 1 };
+        anim = {
+          type: 'zoom',
+          direction: 'in',
+          duration: 0.45,
+          delay: 0.08,
+          easing: 'expo-out',
+          cubicBezier: [0.16, 1, 0.3, 1],
+          iterationCount: 1,
+        };
       } else if (role === 'macro-text' || role === 'headline') {
-        anim = { type: 'slide', direction: 'up', duration: 0.4, delay: 0.22, easing: 'ease-out', iterationCount: 1 };
+        anim = {
+          type: 'slide',
+          direction: 'up',
+          duration: 0.42,
+          delay: Number((0.2 + headlineIdx++ * 0.08).toFixed(2)),
+          easing: 'expo-out',
+          cubicBezier: [0.16, 1, 0.3, 1],
+          iterationCount: 1,
+        };
       } else if (role === 'cta') {
         anim = { type: 'pulse', duration: 0.9, delay: 0.55, easing: 'ease-in-out', iterationCount: 'infinite' };
       } else if (role === 'accent') {
@@ -274,7 +344,15 @@ export function buildRoleChoreography(
       } else if (role === 'hero-image') {
         anim = { type: 'float', duration: 2.4, delay: 0.2, easing: 'ease-in-out', iterationCount: 'infinite' };
       } else if (role === 'macro-text' || role === 'headline') {
-        anim = { type: 'slide', direction: 'up', duration: 0.95, delay: 0.3, easing: 'ease-out', iterationCount: 1 };
+        anim = {
+          type: 'slide',
+          direction: 'up',
+          duration: 0.95,
+          delay: Number((0.3 + headlineIdx++ * 0.14).toFixed(2)),
+          easing: 'expo-out',
+          cubicBezier: [0.22, 1, 0.36, 1],
+          iterationCount: 1,
+        };
       } else if (role === 'cta') {
         anim = { type: 'fade', duration: 0.8, delay: 0.75, easing: 'ease-out', iterationCount: 1 };
       } else {
@@ -544,3 +622,439 @@ export function interpolateLayer(layer: Layer, state: LayerMotionState, t: numbe
 
   return cloned;
 }
+
+// =============================================================================
+// Task 11 — Multimodal AI Motion Director Engines (Voiceover, Captions, Cinema)
+// =============================================================================
+
+export interface VerticalReelDefaults {
+  category: VoiceoverScriptCategory;
+  choreographyPreset: MotionChoreographyPreset;
+  voicePresetId: string;
+  captionStyle: KaraokeCaptionStyle;
+  bpm: number;
+}
+
+/**
+ * Automatically infers the design vertical (church, club, real_estate, product)
+ * from the active artboard's name and visible text layers so prompts like
+ * "Turn this flyer into a 10-second voiced Reel with captions" pick the ideal voice,
+ * BPM, choreography, and karaoke style with zero manual setup.
+ */
+export function detectFlyerVerticalFromArtboard(
+  artboard: Artboard | null | undefined,
+  hintText = ''
+): VoiceoverScriptCategory {
+  const combined = [artboard?.name || '', ...extractArtboardTextHighlights(artboard), hintText].join(' ').toLowerCase();
+
+  if (
+    /\b(church|pastor|apostle|prophet|bishop|sunday\s*service|vigil|night\s*of\s*fire|shiloh|harvest|crusade|prayer|worship|anointing|miracle|gospel|fellowship|ministry|crossover|revival)\b/i.test(
+      combined
+    )
+  ) {
+    return 'church';
+  }
+  if (
+    /\b(club|dj|detty|rave|party|afterparty|vip\s*table|nightlife|concert|shutdown|afrobeat|amapiano|lounge|bottle\s*service|turn\s*up|live\s*band|festival)\b/i.test(
+      combined
+    )
+  ) {
+    return 'club';
+  }
+  if (
+    /\b(real\s*estate|duplex|villa|penthouse|apartment|bedroom|detached|inspection|mortgage|land\s*for\s*sale|plot|waterfront|luxury\s*home|estate|realtor|for\s*rent|for\s*sale)\b/i.test(
+      combined
+    )
+  ) {
+    return 'real_estate';
+  }
+  return 'product';
+}
+
+export function getVerticalReelDefaults(category: VoiceoverScriptCategory): VerticalReelDefaults {
+  switch (category) {
+    case 'church':
+      return {
+        category: 'church',
+        choreographyPreset: 'luxury',
+        voicePresetId: 'church-authority',
+        captionStyle: 'hormozi-gold',
+        bpm: 96,
+      };
+    case 'club':
+      return {
+        category: 'club',
+        choreographyPreset: 'concert_hype',
+        voicePresetId: 'club-hype',
+        captionStyle: 'neon-pill',
+        bpm: 126,
+      };
+    case 'real_estate':
+      return {
+        category: 'real_estate',
+        choreographyPreset: 'fintech_clean',
+        voicePresetId: 'luxury-executive',
+        captionStyle: 'clean-subtitle',
+        bpm: 104,
+      };
+    case 'product':
+    default:
+      return {
+        category: 'product',
+        choreographyPreset: 'ad_hook',
+        voicePresetId: 'promo-commercial',
+        captionStyle: 'capcut-pop',
+        bpm: 118,
+      };
+  }
+}
+
+export interface DirectVoiceoverOptions {
+  script?: string;
+  category?: VoiceoverScriptCategory;
+  voicePresetId?: string;
+  model?: VoiceoverModelId;
+  speed?: number;
+  targetDurationSec?: number;
+  onStatus?: (status: string) => void;
+}
+
+export interface DirectVoiceoverResult {
+  voiceoverTrack: ArtboardAudioTrack;
+  scriptText: string;
+  voiceLabel: string;
+  model: VoiceoverModelId;
+  creditsUsed: number;
+  detectedCategory: VoiceoverScriptCategory;
+}
+
+/**
+ * Generates an AI voiceover tailored to the active artboard's real copy and vertical
+ * (Church, Club, Real Estate, Product) and returns a waveform-analyzed ArtboardAudioTrack.
+ */
+export async function generate_voiceover(
+  artboard: Artboard,
+  options: DirectVoiceoverOptions = {}
+): Promise<DirectVoiceoverResult> {
+  const category: VoiceoverScriptCategory =
+    options.category || detectFlyerVerticalFromArtboard(artboard, options.script);
+  const defaults = getVerticalReelDefaults(category);
+  const targetSec = Math.max(4, Math.min(30, options.targetDurationSec || 10));
+  const scriptText = options.script?.trim()
+    ? options.script.trim()
+    : await generateVoiceoverScript({
+        category,
+        artboard,
+        targetDurationSec: targetSec,
+      });
+
+  const matchedVoice = options.voicePresetId || defaults.voicePresetId || VOICEOVER_VOICE_PRESETS[0].id;
+  const model: VoiceoverModelId = options.model || 'fal-ai/minimax/speech-02-turbo';
+
+  const { track, result } = await generateVoiceoverTrack({
+    text: scriptText,
+    model,
+    voicePresetId: matchedVoice,
+    speed: options.speed,
+    onStatus: options.onStatus,
+  });
+
+  return {
+    voiceoverTrack: track,
+    scriptText: result.scriptText,
+    voiceLabel: result.voiceLabel,
+    model: result.model,
+    creditsUsed: result.creditsUsed,
+    detectedCategory: category,
+  };
+}
+
+export interface DirectAutoCaptionsOptions {
+  audioUrl?: string;
+  style?: KaraokeCaptionStyle;
+  language?: string;
+  wordsPerLine?: number;
+  positionY?: number;
+  fontSize?: number;
+  onStatus?: (status: string) => void;
+}
+
+export interface DirectAutoCaptionsResult {
+  captionTrack: ArtboardCaptionTrack;
+  wordCount: number;
+}
+
+/**
+ * Runs fal-ai/whisper (chunk_level: 'word') on the active artboard's voiceover or soundtrack
+ * and returns a CapCut-style karaoke ArtboardCaptionTrack.
+ */
+export async function generate_auto_captions(
+  artboard: Artboard,
+  options: DirectAutoCaptionsOptions = {}
+): Promise<DirectAutoCaptionsResult> {
+  const sourceTrack = artboard.motionSettings?.voiceoverTrack || artboard.motionSettings?.audioTrack || null;
+  const audioUrl = options.audioUrl?.trim() || sourceTrack?.url || '';
+  if (!audioUrl) {
+    throw new Error('Attach or generate a voiceover/audio track before generating auto-captions.');
+  }
+
+  const styleId: KaraokeCaptionStyle = options.style || 'capcut-pop';
+  const stylePreset = KARAOKE_STYLE_PRESETS.find((p) => p.id === styleId) || KARAOKE_STYLE_PRESETS[0];
+
+  const baseTrack = await transcribeAudioWithWhisper({
+    audioUrl,
+    language: options.language,
+    style: stylePreset.id,
+    wordsPerLine: options.wordsPerLine || 4,
+    fallbackScript: sourceTrack?.scriptText,
+    fallbackDurationSec: sourceTrack?.duration,
+    onStatus: options.onStatus,
+  });
+
+  const captionTrack: ArtboardCaptionTrack = {
+    ...baseTrack,
+    style: stylePreset.id,
+    highlightColor: stylePreset.highlightColor,
+    textColor: stylePreset.textColor,
+    uppercase: stylePreset.uppercase,
+    positionY: options.positionY ?? baseTrack.positionY ?? 0.74,
+    fontSize: options.fontSize ?? baseTrack.fontSize ?? 58,
+  };
+
+  return {
+    captionTrack,
+    wordCount: captionTrack.words.length,
+  };
+}
+
+export interface DirectCinemaVideoOptions {
+  prompt?: string;
+  model?: FrontierVideoModelId;
+  rigId?: CinemaCameraRigId;
+  opticalId?: CinemaOpticalPresetId;
+  cameraIntensity?: number;
+  duration?: VideoDurationOption;
+  generateAudio?: boolean;
+  endArtboard?: Artboard | null;
+  vignetteOverlay?: number;
+  signal?: AbortSignal;
+  onProgress?: (progress: VideoJobProgress) => void;
+  renderKeyframeFn?: (artboard: Artboard) => Promise<string>;
+  generateVideoFn?: typeof generateFrontierVideo;
+}
+
+export interface DirectCinemaVideoResult {
+  video: GeneratedFrontierVideoResult;
+  videoBackdrop: ArtboardVideoBackdrop;
+  aspectRatio: VideoAspectRatio;
+  durationSec: number;
+}
+
+/**
+ * Renders the active artboard as a deterministic WYSIWYG keyframe (plus optional End Artboard
+ * for Start/End bridging) and generates a cinema video backdrop with Kling v3 Pro / Seedance Pro / Veo 3.
+ */
+export async function animate_artboard_to_cinema_video(
+  artboard: Artboard,
+  options: DirectCinemaVideoOptions = {}
+): Promise<DirectCinemaVideoResult> {
+  if (options.endArtboard && options.endArtboard.id !== artboard.id) {
+    const bridged = await animateBetweenArtboards({
+      startArtboard: artboard,
+      endArtboard: options.endArtboard,
+      model: options.model || 'fal-ai/kling-video/v3/pro/image-to-video',
+      prompt: options.prompt,
+      rigId: options.rigId || 'dolly-push-in',
+      opticalId: options.opticalId || 'none',
+      cameraIntensity: options.cameraIntensity ?? 1.0,
+      duration: options.duration || '5',
+      generateAudio: options.generateAudio ?? false,
+      preserveTypographySafeZone: true,
+      signal: options.signal,
+      onProgress: options.onProgress,
+      renderKeyframeFn: options.renderKeyframeFn,
+      generateVideoFn: options.generateVideoFn,
+    });
+    return {
+      video: bridged.video,
+      videoBackdrop: {
+        ...bridged.videoBackdrop,
+        vignetteOverlay: options.vignetteOverlay ?? bridged.videoBackdrop.vignetteOverlay ?? 0.16,
+      },
+      aspectRatio: bridged.aspectRatio,
+      durationSec: bridged.video.durationSec,
+    };
+  }
+
+  const aspectRatio = inferBridgeAspectRatio(artboard);
+  const renderKeyframe = options.renderKeyframeFn || ((ab: Artboard) => renderArtboardKeyframeDataUrl(ab));
+  const videoRunner = options.generateVideoFn || generateFrontierVideo;
+
+  const startFrameDataUrl = await renderKeyframe(artboard);
+  const composed = composeCinemaDirectorPrompt({
+    basePrompt:
+      options.prompt?.trim() ||
+      `Cinematic studio animation bringing "${artboard.name || 'this poster'}" to life with volumetric lighting and smooth depth parallax`,
+    rigId: options.rigId || 'dolly-push-in',
+    opticalId: options.opticalId || 'none',
+    intensity: options.cameraIntensity ?? 1.0,
+    preserveTypographySafeZone: true,
+  });
+
+  const model: FrontierVideoModelId = options.model || composed.recommendedModel;
+  const video = await videoRunner({
+    model,
+    prompt: composed.prompt,
+    negativePrompt: composed.negativePrompt,
+    imageUrl: startFrameDataUrl,
+    aspectRatio,
+    duration: options.duration || '5',
+    generateAudio: options.generateAudio ?? false,
+    cfgScale: composed.cfgScale,
+    cameraControl: composed.cameraControl,
+    signal: options.signal,
+    onProgress: options.onProgress,
+  });
+
+  const videoBackdrop = createArtboardVideoBackdrop({
+    videoUrl: video.videoUrl,
+    posterUrl: startFrameDataUrl,
+    name: `${artboard.name || 'Artboard'} Cinema Backdrop`,
+    model: video.model,
+    duration: video.durationSec,
+    muted: !video.hasNativeAudio,
+    vignetteOverlay: options.vignetteOverlay ?? 0.16,
+  });
+
+  return {
+    video,
+    videoBackdrop,
+    aspectRatio,
+    durationSec: video.durationSec,
+  };
+}
+
+export interface TurnFlyerIntoVoicedReelOptions {
+  category?: VoiceoverScriptCategory;
+  script?: string;
+  targetDurationSec?: number;
+  voicePresetId?: string;
+  voiceModel?: VoiceoverModelId;
+  includeCaptions?: boolean;
+  captionStyle?: KaraokeCaptionStyle;
+  choreographyPreset?: MotionChoreographyPreset;
+  bpm?: number;
+  targetX?: number;
+  onStatus?: (status: string) => void;
+}
+
+export interface TurnFlyerIntoVoicedReelResult {
+  artboard: Artboard;
+  durationSec: number;
+  category: VoiceoverScriptCategory;
+  voiceover: DirectVoiceoverResult;
+  captionTrack: ArtboardCaptionTrack | null;
+  captionSource: 'whisper' | 'script_fallback' | 'none';
+}
+
+/**
+ * Atomic 1-shot orchestrator for prompts like:
+ * "Turn this church flyer into a 10-second voiced Reel with captions"
+ *
+ * 1. Auto-detects vertical (church/club/real_estate/product) from canvas text.
+ * 2. Drafts & synthesizes AI voiceover matched to vertical and targetDurationSec.
+ * 3. Runs Whisper word-level auto-captions (gracefully falling back to script-weighted
+ *    karaoke timings if Whisper fails so the voiced Reel is never lost).
+ * 4. Reflows poster to 1080x1920 9:16 with 3-stage choreography, virtual camera, FX overlay,
+ *    Reels safe-zone guide, voiceover track, and karaoke captions attached atomically.
+ */
+export async function turn_flyer_into_voiced_reel(
+  sourceArtboard: Artboard,
+  options: TurnFlyerIntoVoicedReelOptions = {}
+): Promise<TurnFlyerIntoVoicedReelResult> {
+  const category = options.category || detectFlyerVerticalFromArtboard(sourceArtboard, options.script);
+  const defaults = getVerticalReelDefaults(category);
+  const targetSec = Math.max(5, Math.min(30, Math.round(options.targetDurationSec || 10)));
+
+  options.onStatus?.(`Synthesizing ${category.replace('_', ' ')} voiceover...`);
+  const voiceover = await generate_voiceover(sourceArtboard, {
+    category,
+    script: options.script,
+    voicePresetId: options.voicePresetId || defaults.voicePresetId,
+    model: options.voiceModel || 'fal-ai/minimax/speech-02-turbo',
+    targetDurationSec: targetSec,
+    onStatus: options.onStatus,
+  });
+
+  const resolvedCaptionStyle = options.captionStyle || defaults.captionStyle;
+  const stylePreset = KARAOKE_STYLE_PRESETS.find((p) => p.id === resolvedCaptionStyle) || KARAOKE_STYLE_PRESETS[0];
+
+  let captionTrack: ArtboardCaptionTrack | null = null;
+  let captionSource: 'whisper' | 'script_fallback' | 'none' = 'none';
+
+  if (options.includeCaptions !== false) {
+    const tempBoard: Artboard = {
+      ...sourceArtboard,
+      motionSettings: {
+        ...(sourceArtboard.motionSettings || {}),
+        voiceoverTrack: voiceover.voiceoverTrack,
+      },
+    };
+    try {
+      options.onStatus?.('Aligning word-level karaoke captions with Whisper...');
+      const cap = await generate_auto_captions(tempBoard, {
+        style: resolvedCaptionStyle,
+        onStatus: options.onStatus,
+      });
+      captionTrack = cap.captionTrack;
+      captionSource = 'whisper';
+    } catch {
+      // Never discard a generated voiceover Reel if Whisper hits a transient error:
+      // fall back cleanly to deterministic script-weighted karaoke word timings.
+      const fallbackWords = buildTimedWordsFromScript(
+        voiceover.scriptText,
+        voiceover.voiceoverTrack.duration || targetSec
+      );
+      if (fallbackWords.length > 0) {
+        captionTrack = {
+          id: `captions-fallback-${Date.now()}`,
+          language: 'en',
+          fullText: voiceover.scriptText,
+          words: fallbackWords,
+          style: stylePreset.id,
+          enabled: true,
+          positionY: 0.74,
+          fontSize: 58,
+          wordsPerLine: 4,
+          highlightColor: stylePreset.highlightColor,
+          textColor: stylePreset.textColor,
+          uppercase: stylePreset.uppercase,
+          sourceAudioUrl: voiceover.voiceoverTrack.url,
+        };
+        captionSource = 'script_fallback';
+      }
+    }
+  }
+
+  options.onStatus?.('Reflowing poster to 1080x1920 9:16 Reel with 3-stage choreography...');
+  const { artboard, durationSec } = buildReelArtboardFromFlyer(sourceArtboard, {
+    preset: options.choreographyPreset || defaults.choreographyPreset,
+    bpm: options.bpm || defaults.bpm,
+    targetX: options.targetX,
+    voiceoverTrack: voiceover.voiceoverTrack,
+    captionTrack,
+  });
+
+  const finalDurationSec = Math.max(durationSec, targetSec);
+
+  return {
+    artboard,
+    durationSec: finalDurationSec,
+    category,
+    voiceover,
+    captionTrack,
+    captionSource,
+  };
+}
+
+export { FalVideoError };

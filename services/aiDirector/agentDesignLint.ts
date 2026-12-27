@@ -20,7 +20,14 @@ export type DesignLintCode =
   | 'low_contrast'
   | 'forbidden_word'
   | 'forbidden_color'
-  | 'non_preferred_font';
+  | 'non_preferred_font'
+  | 'cliche_copy'
+  | 'font_soup'
+  | 'weak_hierarchy';
+
+const AI_CLICHE_PHRASE_RE =
+  /\b(elevate\s+your|unleash\s+(?:the\s+power|your)|unlock\s+your\s+potential|experience\s+the\s+future|crafted\s+with\s+passion|seamless\s+(?:experience|integration)|revolutionize\s+your|next-level\s+solution|game[- ]changer|transform\s+your\s+business|step\s+into\s+the\s+future|redefining\s+excellence|discover\s+more)\b/i;
+const PLACEHOLDER_COPY_RE = /\b(lorem\s+ipsum|dolor\s+sit\s+amet|insert\s+headline\s+here|your\s+title\s+here)\b/i;
 
 export interface DesignLintViolation {
   code: DesignLintCode;
@@ -176,6 +183,67 @@ export function collectAgentDesignViolations(
   // 4. Studio Rules (AGENTS.md) enforcement: forbidden words, forbidden colors, preferred fonts
   if (options.studioRules) {
     violations.push(...lintArtboardAgainstStudioRules(artboard, options.studioRules, options.focusLayerIds));
+  }
+
+  // 5. Anti-Slop Copy, Font-Soup & Hierarchy checks
+  for (const { layer } of visibleText) {
+    if (!isFocused(layer.id)) {
+      continue;
+    }
+    const textValue = String((layer as TextLayer).text || '');
+    const placeholderMatch = textValue.match(PLACEHOLDER_COPY_RE);
+    if (placeholderMatch) {
+      violations.push({
+        code: 'cliche_copy',
+        severity: 'hard',
+        layerIds: [layer.id],
+        message: `Text ${shortName(layer)} contains placeholder copy ("${placeholderMatch[0]}"). Replace with real brief-specific copy.`,
+      });
+      continue;
+    }
+    const clicheMatch = textValue.match(AI_CLICHE_PHRASE_RE);
+    if (clicheMatch) {
+      violations.push({
+        code: 'cliche_copy',
+        severity: 'soft',
+        layerIds: [layer.id],
+        message: `Text ${shortName(layer)} uses generic AI buzzword copy ("${clicheMatch[0]}"). Rewrite with sharp, specific language.`,
+      });
+    }
+  }
+
+  const distinctFonts = new Set(
+    visibleText
+      .map(({ layer }) =>
+        String((layer as TextLayer).fontFamily || '')
+          .trim()
+          .toLowerCase()
+      )
+      .filter(Boolean)
+  );
+  if (distinctFonts.size > 3 && visibleText.some(({ layer }) => isFocused(layer.id))) {
+    violations.push({
+      code: 'font_soup',
+      severity: 'soft',
+      layerIds: visibleText.filter(({ layer }) => isFocused(layer.id)).map(({ layer }) => layer.id),
+      message: `Artboard mixes ${distinctFonts.size} distinct font families. Consolidate to at most 2-3 cohesive fonts.`,
+    });
+  }
+
+  const hierarchyText = focus ? visibleText.filter(({ layer }) => isFocused(layer.id)) : visibleText;
+  if (hierarchyText.length >= 2) {
+    const sizes = hierarchyText
+      .map(({ layer }) => Number((layer as TextLayer).fontSize) || 0)
+      .filter((s) => s > 0)
+      .sort((a, b) => b - a);
+    if (sizes.length >= 2 && sizes[0] >= 28 && sizes[0] / Math.max(1, sizes[sizes.length - 1]) < 1.6) {
+      violations.push({
+        code: 'weak_hierarchy',
+        severity: 'soft',
+        layerIds: [hierarchyText[0].layer.id],
+        message: `Weak typography scale contrast (largest ${sizes[0]}px vs smallest ${sizes[sizes.length - 1]}px). Make the headline at least 2.2x larger than supporting copy.`,
+      });
+    }
   }
 
   return violations;

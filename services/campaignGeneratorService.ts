@@ -4,7 +4,7 @@
  * 1:1 Feed, 9:16 Story, 16:9 Banner, and 4:5 Poster formats on the canvas simultaneously.
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import {
   Artboard,
   Layer,
@@ -239,8 +239,8 @@ export function extractCampaignCopy(prompt: string, brandOverride?: string, ctaO
 
   const subheadline =
     p.length > 20
-      ? `Discover premium quality engineered for visionary creators.`
-      : `Elevate your workflow with state of the art creative tools.`;
+      ? 'Coordinated across feed, story, and banner formats.'
+      : 'Built for sharp campaigns across every placement.';
 
   const ctaText =
     ctaOverride ||
@@ -255,7 +255,7 @@ export function extractCampaignCopy(prompt: string, brandOverride?: string, ctaO
     badge,
     headline,
     subheadline,
-    featureTag: '✦ VERIFIED OFFICIAL RELEASE',
+    featureTag: 'OFFICIAL RELEASE',
     ctaText,
     offer,
     promoCode,

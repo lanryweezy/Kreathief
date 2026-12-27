@@ -53,13 +53,25 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
     preferredPackIds: ['nb3-food-cafe-2027', 'nb3-nigeria-brands-qsr-2027'],
   },
   {
+    id: 'luxury-beauty',
+    pattern:
+      /\b(perfume|fragrance|cologne|eau\s*de|scent|oud|cosmetic|skincare|serum|lotion|lipstick|beauty|atelier|maison|luxury\s*bottle|watch|timepiece|jewelry|candle)\b/i,
+    seedTerms: ['perfume', 'bottle', 'fragrance', 'serum', 'cosmetic', 'luxury', 'watch', 'gold'],
+    preferredPackIds: [
+      'nb3-beauty-skincare-2027',
+      'nb3-fashion-luxury-2027',
+      'nb3-luxury-editorial-2027',
+      'nb3-streetwear-archive-2027',
+    ],
+  },
+  {
     id: 'tech-ai',
     pattern:
-      /\b(tech|ai|robot|robotics|software|saas|startup|chip|gpu|drone|spatial|cyber|hackathon|developer|app\s*launch|web3|crypto|fintech|banking|card|transfer)\b/i,
-    seedTerms: ['robot', 'chip', 'phone', 'drone', 'crypto', 'fintech', 'mobile pay'],
+      /\b(tech|ai|robot|robotics|software|saas|startup|chip|gpu|drone|spatial|cyber|hackathon|developer|app\s*launch|web3|crypto|fintech|banking|card|transfer|settlement|currency|currencies|fx)\b/i,
+    seedTerms: ['fintech', 'payment card', 'credit card', 'wallet', 'globe', 'mobile pay', 'robot', 'chip', 'phone'],
     preferredPackIds: [
-      'nb3-ai-robotics-2027',
       'nb3-fintech-banking-2026',
+      'nb3-ai-robotics-2027',
       'nb3-crypto-web3-2026',
       'nb3-creator-gaming-2027',
     ],
@@ -327,10 +339,12 @@ export async function groundBlueprintWithLiveSupabase3DCutouts(
   }
 
   const eligibleSlots = blueprint.layers.filter((layer) => {
-    if (layer.type !== 'generated-image') {
+    const isImageSlot =
+      layer.type === 'generated-image' || ((layer.type as string) === 'image' && !layer.properties?.imageUrl);
+    if (!isImageSlot) {
       return false;
     }
-    if (layer.role === 'background' || layer.properties?.removeBackground === false) {
+    if (layer.role === 'background') {
       return false;
     }
     const combined = `${layer.name || ''} ${String(layer.properties?.prompt || '')}`.trim();
@@ -353,7 +367,7 @@ export async function groundBlueprintWithLiveSupabase3DCutouts(
       limit: 10,
       excludeIds: usedAssetIds,
     });
-    const best = candidates.find((c) => c.score >= 32 && c.matchedTokens >= 1);
+    const best = candidates.find((c) => c.score >= 22 && c.matchedTokens >= 1);
     if (best) {
       usedAssetIds.add(best.id);
       preHydrated.set(layer.id, best.src);
@@ -368,4 +382,25 @@ export async function groundBlueprintWithLiveSupabase3DCutouts(
   }
 
   return preHydrated;
+}
+
+/**
+ * Last-resort live Supabase/NB3 3D cutout fallback when external image generation fails
+ * (e.g. Fal quota/403). Avoids leaving an empty beige placeholder box on the artboard.
+ */
+export async function fallbackMatchLive3DCutout(
+  layerName: string,
+  layerPrompt: string,
+  intent = '',
+  excludeIds?: Set<string>
+): Promise<Live3DCutoutIngredient | null> {
+  const combined = `${layerName || ''} ${layerPrompt || ''} ${intent || ''}`.trim();
+  if (!combined || HUMAN_PORTRAIT_SUBJECT_RE.test(`${layerName} ${layerPrompt}`)) {
+    return null;
+  }
+  const candidates = await resolveLive3DCutoutIngredients(combined, {
+    limit: 6,
+    excludeIds,
+  });
+  return candidates.find((c) => c.score >= 14 && c.matchedTokens >= 1) || null;
 }

@@ -3,7 +3,7 @@
  * overlap auto-healing, and structured self-healing tool-error recovery hints.
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import type { Artboard, Layer, TextLayer } from '../types';
 import { computeAutoFitFontSize } from '../utils/dynamicTextFit';
 import { computeGenerativeRecolorUpdates, type RecolorPalette } from './generativeRecolorService';

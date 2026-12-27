@@ -7,7 +7,7 @@
  *    legibility text-shadows when text floats directly over photography.
  */
 
-import type { Artboard, Layer, ShapeLayer, TextLayer } from '../../types';
+import type { Artboard, ImageLayer, Layer, ShapeLayer, TextLayer } from '../../types';
 import { computeSafeZoneAndOverlapRepairs, computeSafeZoneBounds } from '../agentSuperpowers';
 
 export interface DesignCriticReport {
@@ -16,6 +16,10 @@ export interface DesignCriticReport {
   safeZonesFixed: number;
   contrastFixed: number;
   autoFitCount: number;
+  ctaCoupledCount?: number;
+  dividersFixed?: number;
+  duplicatesRemoved?: number;
+  deadPlaceholdersRemoved?: number;
   issuesBefore: number;
   issuesAfter: number;
   notes: string[];
@@ -156,8 +160,92 @@ export function resolveBackdropForText(
   };
 }
 
+const CTA_NAME_RE = /\b(cta|button|btn)\b/i;
+const CTA_TEXT_ACTION_RE =
+  /^(?:shop|buy|open|get|order|start|sign\s*up|book|learn\s*more|join|reserve|claim|discover|explore|visit|register|apply|download|try)\b/i;
+
+function normalizeCopyTokens(text: string): string[] {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9%+.]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length >= 2);
+}
+
+function isLikelyCtaButtonShape(layer: Layer, artW: number, artH: number): layer is ShapeLayer {
+  if (layer.type !== 'rectangle' || layer.visible === false || layer.locked) {
+    return false;
+  }
+  const w = layer.width || 0;
+  const h = layer.height || 0;
+  if (w < 110 || w > Math.min(580, artW * 0.65) || h < 34 || h > Math.min(125, artH * 0.22)) {
+    return false;
+  }
+  if (CTA_NAME_RE.test(layer.name || '')) {
+    return true;
+  }
+  const shape = layer as ShapeLayer;
+  const fill = shape.color;
+  const opacity = shape.opacity ?? 1;
+  // Solid opaque accent/button pill or rounded rect (not a thin divider, not a full-width card)
+  return Boolean(
+    opacity >= 0.7 && fill && fill !== 'transparent' && parseHexToRgb(fill) && (shape.cornerRadius ?? 0) >= 4
+  );
+}
+
+function isThinHorizontalDivider(layer: Layer, artW: number): layer is ShapeLayer {
+  if (layer.type !== 'rectangle' || layer.visible === false || layer.locked) {
+    return false;
+  }
+  const w = layer.width || 0;
+  const h = layer.height || 0;
+  return h > 0 && h <= 8 && w >= Math.max(80, artW * 0.12);
+}
+
+function isUnstyledLargeFillerSquare(layer: Layer, allLayers: Layer[], artW: number, artH: number): boolean {
+  if (layer.type !== 'rectangle' || layer.visible === false || layer.locked) {
+    return false;
+  }
+  const w = layer.width || 0;
+  const h = layer.height || 0;
+  // Exclude full-bleed backgrounds, edge scrims, thin dividers, and button-sized pills
+  if (w < 150 || h < 150) {
+    return false;
+  }
+  if (w >= artW * 0.8 || h >= artH * 0.8) {
+    return false;
+  }
+  if (/\b(background|bg|scrim|overlay|gradient|vignette|shadow|frame|border)\b/i.test(layer.name || '')) {
+    return false;
+  }
+  const shape = layer as ShapeLayer;
+  if (shape.gradient || (shape.opacity ?? 1) < 0.35) {
+    return false;
+  }
+  // If it has a stroke and transparent fill, it is an intentional frame
+  if (shape.color === 'transparent' || !parseHexToRgb(shape.color)) {
+    return false;
+  }
+  // Check whether ANY visible text or image layer overlaps inside this rectangle
+  const rectBox = { x: layer.x || 0, y: layer.y || 0, w, h };
+  const containsContent = allLayers.some((other) => {
+    if (other.id === layer.id || other.visible === false) {
+      return false;
+    }
+    if (other.type !== 'text' && other.type !== 'image') {
+      return false;
+    }
+    const ow = other.width || 80;
+    const oh = other.type === 'text' ? estimateTextHeight(other as TextLayer) : other.height || 80;
+    return rectsOverlapWithGap(rectBox, { x: other.x || 0, y: other.y || 0, w: ow, h: oh }, -4);
+  });
+  return !containsContent;
+}
+
 /**
- * Runs an automatic post-generation Overlap, Safe-Zone, and WCAG Contrast Critic on an artboard.
+ * Runs an automatic post-generation Overlap, Safe-Zone, CTA-Coupling, Divider-Reflow,
+ * Duplicate-Copy, Dead-Placeholder, and WCAG Contrast Critic on an artboard.
  * Returns a new repaired Artboard (never mutating the input) along with a structured report.
  */
 export function runPostGenerationDesignCritic(
@@ -176,6 +264,113 @@ export function runPostGenerationDesignCritic(
 
   // Deep-clone layers so input is never mutated
   let layers: Layer[] = (artboard.layers || []).map((l) => ({ ...l }));
+
+  let deadPlaceholdersRemoved = 0;
+  let duplicatesRemoved = 0;
+  let ctaCoupledCount = 0;
+  let dividersFixed = 0;
+
+  // Pass 0A: Strip dead/empty image placeholders (e.g. failed asset generations that left empty boxes)
+  layers = layers.filter((layer) => {
+    if (layer.type === 'image') {
+      const img = layer as ImageLayer;
+      const src = typeof img.src === 'string' ? img.src.trim() : '';
+      if (!src) {
+        deadPlaceholdersRemoved += 1;
+        return false;
+      }
+    }
+    return true;
+  });
+
+  // Pass 0B: Strip duplicate/redundant text layers (e.g. subtitle echoing the exact headline or duplicate stat pills)
+  const visibleTextsByImportance = layers
+    .filter((l): l is TextLayer => l.type === 'text' && l.visible !== false && !l.locked)
+    .sort((a, b) => (b.fontSize || 0) - (a.fontSize || 0));
+
+  const keptTextSignatures: Array<{ id: string; norm: string; tokens: Set<string>; fontSize: number }> = [];
+  const duplicateTextIds = new Set<string>();
+
+  for (const tl of visibleTextsByImportance) {
+    const tokens = normalizeCopyTokens(tl.text || '');
+    const norm = tokens.join(' ');
+    if (!norm) {
+      continue;
+    }
+    const isCtaLabel = CTA_NAME_RE.test(tl.name || '') || CTA_TEXT_ACTION_RE.test((tl.text || '').trim());
+    let isDuplicate = false;
+
+    for (const kept of keptTextSignatures) {
+      if (kept.norm === norm) {
+        isDuplicate = true;
+        break;
+      }
+      if (!isCtaLabel && tokens.length >= 2 && kept.tokens.size >= tokens.length) {
+        const overlapCount = tokens.filter((t) => kept.tokens.has(t)).length;
+        if (overlapCount / tokens.length >= 0.8) {
+          isDuplicate = true;
+          break;
+        }
+      }
+    }
+
+    if (isDuplicate) {
+      duplicateTextIds.add(tl.id);
+      duplicatesRemoved += 1;
+    } else {
+      keptTextSignatures.push({ id: tl.id, norm, tokens: new Set(tokens), fontSize: tl.fontSize || 24 });
+    }
+  }
+
+  if (duplicateTextIds.size > 0) {
+    layers = layers.filter((l) => !duplicateTextIds.has(l.id));
+  }
+
+  // Pass 0C: Identify CTA button <-> CTA label pairs BEFORE safe-zone/overlap reflow so they stay coupled
+  const ctaButtonToTextId = new Map<string, string>();
+  const ctaTextToButtonId = new Map<string, string>();
+  const candidateCtaButtons = layers.filter((l) => isLikelyCtaButtonShape(l, artW, artH)) as ShapeLayer[];
+  const candidateCtaTexts = layers.filter((l): l is TextLayer => l.type === 'text' && l.visible !== false && !l.locked);
+
+  // First match by spatial overlap
+  for (const btn of candidateCtaButtons) {
+    const btnBox = { x: btn.x || 0, y: btn.y || 0, w: btn.width || 180, h: btn.height || 52 };
+    const overlappingText = candidateCtaTexts.find((tl) => {
+      if (ctaTextToButtonId.has(tl.id)) {
+        return false;
+      }
+      if ((tl.text || '').trim().length > 48) {
+        return false;
+      }
+      const tlH = estimateTextHeight(tl);
+      const cx = (tl.x || 0) + (tl.width || 120) / 2;
+      const cy = (tl.y || 0) + tlH / 2;
+      return rectContainsPoint({ x: btnBox.x - 18, y: btnBox.y - 18, w: btnBox.w + 36, h: btnBox.h + 36 }, cx, cy);
+    });
+    if (overlappingText) {
+      ctaButtonToTextId.set(btn.id, overlappingText.id);
+      ctaTextToButtonId.set(overlappingText.id, btn.id);
+    }
+  }
+
+  // Second: pair any remaining explicit CTA button with an unpaired CTA text layer (re-unites orphaned lime CTA buttons)
+  for (const btn of candidateCtaButtons) {
+    if (ctaButtonToTextId.has(btn.id)) {
+      continue;
+    }
+    const isExplicitCtaBtn = CTA_NAME_RE.test(btn.name || '');
+    const orphanCtaText = candidateCtaTexts.find(
+      (tl) =>
+        !ctaTextToButtonId.has(tl.id) &&
+        (tl.text || '').trim().length <= 40 &&
+        (CTA_NAME_RE.test(tl.name || '') || CTA_TEXT_ACTION_RE.test((tl.text || '').trim()))
+    );
+    if (orphanCtaText && (isExplicitCtaBtn || (btn.y || 0) >= artH * 0.45)) {
+      ctaButtonToTextId.set(btn.id, orphanCtaText.id);
+      ctaTextToButtonId.set(orphanCtaText.id, btn.id);
+      ctaCoupledCount += 1;
+    }
+  }
 
   // Pass 1: Run deterministic safe-zone + auto-fit repairs
   const baseRepairs = computeSafeZoneAndOverlapRepairs({ ...artboard, layers });
@@ -197,6 +392,70 @@ export function runPostGenerationDesignCritic(
   const placedTextBoxes: Array<{ id: string; x: number; y: number; w: number; h: number }> = [];
   for (const entry of textEntries) {
     const tl = { ...(layers[entry.index] as TextLayer) };
+    const pairedBtnId = ctaTextToButtonId.get(tl.id);
+    const pairedBtnIdx = pairedBtnId ? layers.findIndex((l) => l.id === pairedBtnId) : -1;
+    const pairedBtn = pairedBtnIdx >= 0 ? ({ ...(layers[pairedBtnIdx] as ShapeLayer) } as ShapeLayer) : null;
+
+    if (pairedBtn) {
+      // Treat CTA button + text as a single atomic unit so label never drifts outside its button
+      let btnW = Math.min(safe.right - safe.left, Math.max(pairedBtn.width || 220, 160));
+      let btnH = Math.max(pairedBtn.height || 52, 46);
+      const labelText = (tl.text || '').trim();
+      const maxFitFont = Math.min(26, Math.max(16, Math.round(btnH * 0.42)));
+      let nextFont = Math.max(16, Math.min(maxFitFont, tl.fontSize || 18));
+      const estSingleLineW = labelText.length * nextFont * 0.62;
+      if (estSingleLineW > btnW - 28) {
+        const grownW = Math.min(safe.right - safe.left, Math.ceil(estSingleLineW + 44));
+        if (grownW <= Math.min(540, artW * 0.62)) {
+          btnW = grownW;
+        } else {
+          nextFont = Math.max(14, Math.floor((btnW - 32) / Math.max(1, labelText.length) / 0.62));
+        }
+      }
+      const nextTextH = Math.ceil(nextFont * 1.25);
+      btnH = Math.max(btnH, nextTextH + 18);
+
+      const btnX = Math.max(safe.left, Math.min(safe.right - btnW, pairedBtn.x || safe.left));
+      let btnY = Math.max(safe.top, Math.min(safe.bottom - btnH, pairedBtn.y || safe.bottom - btnH));
+
+      let btnBox = { id: tl.id, x: btnX, y: btnY, w: btnW, h: btnH };
+      let collided = false;
+      for (const prev of placedTextBoxes) {
+        if (rectsOverlapWithGap(btnBox, prev, 4)) {
+          collided = true;
+          btnY = Math.round(prev.y + prev.h + minTextGapPx);
+          btnBox = { ...btnBox, y: btnY };
+        }
+      }
+      if (btnBox.y + btnBox.h > safe.bottom) {
+        btnY = Math.max(safe.top, safe.bottom - btnBox.h);
+        btnBox = { ...btnBox, y: btnY };
+      }
+
+      layers[pairedBtnIdx] = {
+        ...pairedBtn,
+        x: Math.round(btnBox.x),
+        y: Math.round(btnBox.y),
+        width: Math.round(btnBox.w),
+        height: Math.round(btnBox.h),
+      };
+      layers[entry.index] = {
+        ...tl,
+        fontSize: nextFont,
+        x: Math.round(btnBox.x + 12),
+        y: Math.round(btnBox.y + (btnBox.h - nextTextH) / 2),
+        width: Math.round(btnBox.w - 24),
+        height: nextTextH,
+        textAlign: 'center',
+      };
+      if (collided) {
+        overlapsFixed += 1;
+      }
+      ctaCoupledCount += 1;
+      placedTextBoxes.push(btnBox);
+      continue;
+    }
+
     const nextX = Math.max(
       safe.left,
       Math.min(safe.right - Math.min(tl.width || 200, safe.right - safe.left), tl.x || 0)
@@ -220,16 +479,26 @@ export function runPostGenerationDesignCritic(
     }
 
     // Keep pushed box inside safe bottom bound; gently scale fontSize down if needed
+    let fontResized = false;
+    let clampedBottom = false;
     if (box.y + box.h > safe.bottom) {
       const availableH = Math.max(24, safe.bottom - box.y);
       if (availableH < box.h && (tl.fontSize || 24) > 16) {
         const scale = Math.max(0.68, availableH / Math.max(1, box.h));
-        tl.fontSize = Math.max(14, Math.round((tl.fontSize || 24) * scale));
+        const nextFontSize = Math.max(14, Math.round((tl.fontSize || 24) * scale));
+        if (nextFontSize !== (tl.fontSize || 24)) {
+          tl.fontSize = nextFontSize;
+          fontResized = true;
+        }
         nextH = estimateTextHeight({ ...tl, width: nextW });
         box = { ...box, h: nextH };
       }
       if (box.y + box.h > safe.bottom) {
         nextY = Math.max(safe.top, safe.bottom - box.h);
+        if (nextY !== box.y) {
+          clampedBottom = true;
+          safeZonesFixed += 1;
+        }
         box = { ...box, y: nextY };
       }
     }
@@ -238,7 +507,7 @@ export function runPostGenerationDesignCritic(
       overlapsFixed += 1;
     }
 
-    if (moved || collided) {
+    if (moved || collided || fontResized || clampedBottom) {
       layers[entry.index] = {
         ...tl,
         x: Math.round(box.x),
@@ -249,6 +518,90 @@ export function runPostGenerationDesignCritic(
     }
 
     placedTextBoxes.push(box);
+  }
+
+  // Pass 2.5A: Remove truly orphaned empty CTA button rectangles (zero text paired/inside) & unstyled large filler squares
+  const emptyDecorativeIds = new Set<string>();
+  for (const layer of layers) {
+    if (CTA_NAME_RE.test(layer.name || '') && layer.type === 'rectangle' && !ctaButtonToTextId.has(layer.id)) {
+      const btnBox = { x: layer.x || 0, y: layer.y || 0, w: layer.width || 100, h: layer.height || 40 };
+      const hasAnyTextInside = layers.some(
+        (other) =>
+          other.type === 'text' &&
+          other.visible !== false &&
+          rectsOverlapWithGap(
+            btnBox,
+            { x: other.x || 0, y: other.y || 0, w: other.width || 100, h: estimateTextHeight(other as TextLayer) },
+            -2
+          )
+      );
+      if (!hasAnyTextInside) {
+        emptyDecorativeIds.add(layer.id);
+        deadPlaceholdersRemoved += 1;
+      }
+    } else if (isUnstyledLargeFillerSquare(layer, layers, artW, artH)) {
+      emptyDecorativeIds.add(layer.id);
+      deadPlaceholdersRemoved += 1;
+    }
+  }
+  if (emptyDecorativeIds.size > 0) {
+    layers = layers.filter((l) => !emptyDecorativeIds.has(l.id));
+  }
+
+  // Pass 2.5B: Text-to-Horizontal-Divider Collision Reflow
+  const finalTextBoxes = layers
+    .filter((l): l is TextLayer => l.type === 'text' && l.visible !== false)
+    .map((tl) => ({
+      id: tl.id,
+      x: tl.x || 0,
+      y: tl.y || 0,
+      w: tl.width || 200,
+      h: estimateTextHeight(tl),
+    }));
+
+  const dividerIdsToRemove = new Set<string>();
+  for (let i = 0; i < layers.length; i++) {
+    const layer = layers[i];
+    if (!isThinHorizontalDivider(layer, artW)) {
+      continue;
+    }
+    const divX = layer.x || 0;
+    const divW = layer.width || 100;
+    const divH = layer.height || 2;
+    let divY = layer.y || 0;
+
+    const collidesWithText = (yCandidate: number): { hit: boolean; maxBottom: number } => {
+      let hit = false;
+      let maxBottom = yCandidate;
+      for (const tb of finalTextBoxes) {
+        const horizOverlap = Math.min(divX + divW, tb.x + tb.w) - Math.max(divX, tb.x);
+        if (horizOverlap < 12) {
+          continue;
+        }
+        if (yCandidate + divH >= tb.y - 10 && yCandidate <= tb.y + tb.h + 10) {
+          hit = true;
+          maxBottom = Math.max(maxBottom, tb.y + tb.h);
+        }
+      }
+      return { hit, maxBottom };
+    };
+
+    const initialCheck = collidesWithText(divY);
+    if (initialCheck.hit) {
+      const shiftedY = Math.round(initialCheck.maxBottom + 16);
+      const afterShift = collidesWithText(shiftedY);
+      if (shiftedY + divH <= safe.bottom && !afterShift.hit) {
+        divY = shiftedY;
+        layers[i] = { ...layer, y: divY };
+        dividersFixed += 1;
+      } else {
+        dividerIdsToRemove.add(layer.id);
+        dividersFixed += 1;
+      }
+    }
+  }
+  if (dividerIdsToRemove.size > 0) {
+    layers = layers.filter((l) => !dividerIdsToRemove.has(l.id));
   }
 
   // Pass 3: WCAG AA Contrast check & auto-repair on every visible TextLayer
@@ -300,6 +653,18 @@ export function runPostGenerationDesignCritic(
   if (contrastFixed > 0) {
     notes.push(`Upgraded ${contrastFixed} low-contrast text layer(s) to WCAG AA legibility.`);
   }
+  if (ctaCoupledCount > 0) {
+    notes.push(`Locked and centered ${ctaCoupledCount} CTA button-label pair(s).`);
+  }
+  if (dividersFixed > 0) {
+    notes.push(`Reflowed ${dividersFixed} horizontal divider collision(s).`);
+  }
+  if (duplicatesRemoved > 0) {
+    notes.push(`Removed ${duplicatesRemoved} duplicate copy layer(s).`);
+  }
+  if (deadPlaceholdersRemoved > 0) {
+    notes.push(`Removed ${deadPlaceholdersRemoved} empty placeholder or unstyled filler layer(s).`);
+  }
 
   // Verify remaining contrast issues after repair
   let remainingIssues = 0;
@@ -316,7 +681,14 @@ export function runPostGenerationDesignCritic(
     }
   }
 
-  const issuesBefore = overlapsFixed + safeZonesFixed + contrastFixed + remainingIssues;
+  const issuesBefore =
+    overlapsFixed +
+    safeZonesFixed +
+    contrastFixed +
+    dividersFixed +
+    duplicatesRemoved +
+    deadPlaceholdersRemoved +
+    remainingIssues;
 
   return {
     artboard: {
@@ -329,6 +701,10 @@ export function runPostGenerationDesignCritic(
       safeZonesFixed,
       contrastFixed,
       autoFitCount,
+      ctaCoupledCount,
+      dividersFixed,
+      duplicatesRemoved,
+      deadPlaceholdersRemoved,
       issuesBefore,
       issuesAfter: remainingIssues,
       notes,

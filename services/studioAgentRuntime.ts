@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { useStore } from '../store/useStore';
 import { callOpenRouterWithTools, type OpenRouterToolCall } from './geminiService';
 import {
@@ -61,7 +61,7 @@ import {
 import { computeAgentChangeSet } from '../utils/agentChangeSet';
 import { formatStudioRulesForPrompt, mergeStudioRules } from './aiDirector/studioRulesEngine';
 import { runBestOfNExploration, shouldRunBestOfN } from './aiDirector/bestOfNDirector';
-import { selectModelForAgentTask } from './aiDirector/modelRouter';
+import { buildCacheableSystemPrompt, selectModelForAgentTask } from './aiDirector/modelRouter';
 
 const MAX_REACT_STEPS = 10;
 const MAX_PLAN_REACT_STEPS = 16;
@@ -185,11 +185,31 @@ export function parseLayerMentions(
   return { cleanPrompt: res.cleanPrompt, matchedLayers: res.matchedLayers };
 }
 
-function buildRuntimeSystemPrompt(
+const RUNTIME_STATIC_SYSTEM_PREFIX = `You are Kreathief Creative Director -- an expert graphic designer executing surgical edits directly on a live multi-layer vector and raster canvas.
+
+CORE OPERATING RULES:
+1. INSPECT BEFORE MUTATING: If a live canvas snapshot is attached, examine it first for subject/face placement, visual clutter, spacing, and real contrast. Identify exact target layer IDs before calling any mutating tool.
+2. SURGICAL PRECISION OVER CHURN: Change ONLY what the user asked for (plus dependent contrast/alignment fixes). Never restyle untouched layers, never break protected roles, and never invent business facts (prices, dates, phone numbers, addresses, URLs). Never violate anything under NEVER USE / REJECTED.
+3. ANTI-SLOP CRAFT:
+   - Hierarchy: Display headline 2.5x-4.5x larger than body; max 2 font families per artboard.
+   - Restraint: Prefer removing clutter over adding decorative shapes, glow orbs, or chunky rounded boxes behind text.
+   - Legibility: >= 4.5:1 body contrast, >= 3:1 headline contrast. Over busy photos, move text to a quiet quadrant or use a subtle directional gradient scrim rather than an opaque rounded box.
+   - Copy: Crisp, human, brief-specific copy. Never use AI cliches ("Elevate", "Unleash", "Unlock", "Seamless", "Experience the future", "Crafted with passion", "Discover more").
+4. ASSET COST & QUALITY DISCIPLINE:
+   - For 3D objects, characters, props, food, streetwear, cultural icons, or product podiums, call \`search_studio_3d_assets\` + \`add_studio_3d_asset\` FIRST (instant, transparent, 0 credits) before spending credits on \`generate_image_asset\`.
+   - Never ask an image generator to render text; always use live editable text layers.
+   - Rely on your attached tool schemas to pick the exact specialist tool (2027 trend workflows, master art direction, relighting/3D angle turns, typography fitting, safe zones, multi-artboard sync, undo/redo).
+5. TOOL DISCIPLINE & VERIFICATION:
+   - Execute immediately when intent is clear; call \`ask_clarifying_questions\` only when target or critical copy is genuinely ambiguous.
+   - Treat every HARD \`designLint\` violation returned by a tool as a failing build: repair overlaps, clipping, contrast, and Studio Rules before concluding.
+   - After major color, layout, or typography edits, verify legibility (\`audit_and_fix_contrast\` or \`fix_layout_and_safe_zones\`).
+6. CLOSING RESPONSE: Summarize exact canvas changes in 1 to 3 crisp sentences. Plain professional text only (no emojis, no raw JSON, no fluff).`;
+
+export function buildRuntimeSystemPromptParts(
   userPrompt: string,
   spatialPin?: SpatialPin | null,
   mentions?: ParsedCanvasMentions
-): string {
+): { staticPrefix: string; dynamicContext: string } {
   const state = useStore.getState();
   const activeArtboard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
   const selectedIds = new Set(state.selectedLayerIds || []);
@@ -305,7 +325,7 @@ ${activeStyle.artDirection?.recipe?.length ? `- Visual Recipe: ${activeStyle.art
 
   const lockedProduct = (state as any).lockedProductReference;
   const productBlock = lockedProduct
-    ? `\nLOCKED PRODUCT REFERENCE: "${lockedProduct.name}" — NEVER stretch, alter packaging labels, or substitute this product.\n`
+    ? `\nLOCKED PRODUCT REFERENCE: "${lockedProduct.name}" -- NEVER stretch, alter packaging labels, or substitute this product.\n`
     : '';
 
   const spatialSnapshot = buildSpatialLayerTreeSnapshot(activeArtboard || null);
@@ -326,26 +346,39 @@ ${activeStyle.artDirection?.recipe?.length ? `- Visual Recipe: ${activeStyle.art
   const masterSkillBlock = matchedMasterSkill ? `\n${formatMasterSkillDirective(matchedMasterSkill)}\n` : '';
   const matchedTrend2027 = match2027TrendWorkflow(userPrompt);
   const trend2027Block = matchedTrend2027 ? `\n${format2027TrendDirective(matchedTrend2027)}\n` : '';
-  const preFlightReasoningBlock = `\nPRE-FLIGHT ART DIRECTION SCRATCHPAD (THINK BEFORE MUTATING):
-- Design Goal: ${goalProfile.label} (${goalProfile.readingOrder}, target negative space ${goalProfile.negativeSpaceTarget}) — ${goalProfile.directive}
-- Channel Framing: ${channelProfile.label} — ${channelProfile.directive}
-${masterSkillBlock}${trend2027Block}${spatialTreeBlock}${chainBlock}
-${phase3Directive}\n`;
 
-  return `You are Kreathief Creative Director — an autonomous, world-class graphic design agent operating directly on a live multi-layer vector and raster studio canvas.
+  const dynamicContext = [
+    artboardLines.join('\n'),
+    mentionsBlock,
+    lassoBlock,
+    pinBlock,
+    briefBlock,
+    brandBlock,
+    styleBlock,
+    productBlock,
+    `GOAL & CHANNEL CONTEXT:\n- Design Goal: ${goalProfile.label} (${goalProfile.readingOrder}, negative space ${goalProfile.negativeSpaceTarget}) -- ${goalProfile.directive}\n- Channel Framing: ${channelProfile.label} -- ${channelProfile.directive}`,
+    masterSkillBlock,
+    trend2027Block,
+    spatialTreeBlock,
+    chainBlock,
+    phase3Directive,
+  ]
+    .filter((section) => Boolean(section && section.trim()))
+    .join('\n');
 
-${artboardLines.join('\n')}
-${mentionsBlock}${lassoBlock}${pinBlock}${briefBlock}${brandBlock}${styleBlock}${productBlock}${preFlightReasoningBlock}
+  return {
+    staticPrefix: RUNTIME_STATIC_SYSTEM_PREFIX,
+    dynamicContext,
+  };
+}
 
-OPERATING STANDARDS:
-1. THINK BEFORE MUTATING (DO NOT RUSH): Before calling any mutating tool, silently determine the focal point, reading order (${goalProfile.readingOrder}), negative space ratio (${goalProfile.negativeSpaceTarget}), and exact target layer IDs so every move is deliberate.
-2. ACT, DO NOT JUST TALK: Use your tools to make real, precise edits directly on the canvas. Chain multiple tools in sequence or parallel when the goal requires research, asset placement, layout composition, copywriting, and contrast verification.
-3. DESIGN EXCELLENCE: Enforce clear visual hierarchy (display headline 2.2x-3.5x larger than body), disciplined alignment, generous breathing room, and WCAG AA+ legibility (>= 4.5:1 text contrast). Whenever you place text over photography, ensure high-contrast color or add a subtle translucent scrim shape behind the text.
-4. SMART CLARIFICATION: Only call \`ask_clarifying_questions\` when a request is genuinely ambiguous (multiple un-selected targets could match, or critical copy/style facts are missing). When intent is clear, execute immediately and deliver polished work.
-5. NEVER INVENT BUSINESS FACTS OR VIOLATE NEGATIVE CONSTRAINTS: Do not fabricate phone numbers, prices, dates, or addresses not given by the user, and NEVER violate anything listed under NEVER USE / REJECTED.
-6. FULL 2027 STUDIO POWER TOOLBELT (AI 3D ASSETS, MASTER ART DIRECTORS, ILLUSTRATOR-GRADE & MULTI-ARTBOARD): When a live canvas snapshot image is attached to the user turn, visually inspect it for face/subject collisions, real color harmony, and visual balance before acting. When the user asks to add a 3D object, stylized 3D human character or pose (rapper, DJ, Afrobeats dancer, basketball dunk athlete, quarterback, track sprinter), hip-hop prop (Cuban chain, grillz, boombox, MPC, turntable), basketball/NBA prop (basketball, hoop, trophy, ring, sneaker, shot clock), football/NFL prop (football, helmet, goalpost, cleats, pylon, scoreboard), Lagos/Nigerian culture prop (Danfo, Keke, Lekki-Ikoyi bridge, Eyo hat, Jollof, Suya, talking drum, Fila cap, coral beads), product podium, liquid splash, ice cubes, flame/silk FX, holiday ornament, gift box, streetwear item or tee print, vintage label, retro gadget, phone collage UI, album prop, crypto/fintech icon, food/beauty prop, or decorative cutout, ALWAYS call \`search_studio_3d_assets\` + \`add_studio_3d_asset\` FIRST (754+ pre-rendered transparent Studio 3D WebP cutouts + cloud studio assets at 0 credit cost and <50ms latency) before spending credits on \`generate_image_asset\`. Use \`apply_2027_trend_workflow\` whenever the user invokes a 2027 Trend Workflow (\`/bedazzled\`, \`/collage-drop\`, \`/lofi-dither\`, \`/whimsical\`, \`/ai-ugc\`) to apply rhinestone crystal FX, phone-native collage UI + torn paper edges, 1-bit Atkinson/Floyd-Steinberg duotone dithering, whimsical mascot stickers, or natural candid UGC polish in one step. Use \`audit_master_design_critique\` and \`apply_master_art_direction\` whenever the user invokes a Master Art Director style (Saul Bass, Chip Kidd, Massimo Vignelli, Paul Rand, Paula Scher, Jessica Walsh, David Carson, Alexey Brodovitch, Herb Lubalin, Milton Glaser, April Greiman, Sachin Teng, Tibor Kalman, Pop Art Graphic, Book Cover Pro, Minimal Storyboard) or requests a design critique; \`generative_recolor_artboard\` for mood-prompt colorway overhauls with automatic WCAG AA contrast; \`generate_seamless_pattern\` for repeating tileable backgrounds/shape fills; \`retype_image_to_editable_text\` to identify fonts in uploaded flyers/logos and replace baked-in raster text with live Google Fonts; \`harmonize_layer_with_scene\`, \`relight_image_with_nb3\`, and \`rotate_object_with_nb3\` for photorealistic scene matching, directional studio relighting, and true 3D product angle turns; \`set_typography_style\` with \`autoFit: true\` or \`writingMode: "vertical-rl"\` for boundary-responsive and vertical editorial typography; \`fix_layout_and_safe_zones\` to clamp clipping, protect 9:16 Reels/TikTok safe zones, and separate text overlaps; \`clone_layer_to_artboards\` and \`sync_style_across_all_artboards\` for multi-artboard decks/campaigns; and \`undo_or_redo_canvas\` whenever the user asks to undo or revert edits.
-7. VERIFY YOUR WORK: After significant layout, color, or image edits involving typography, call \`audit_and_fix_contrast\` with \`autoFix: true\` if legibility might be affected.
-8. CONCISE CLOSING SUMMARY: Once tools succeed, reply in 1-3 crisp, confident sentences summarizing exactly what you changed (no emojis, no fluff, no raw JSON).`;
+export function buildRuntimeSystemPrompt(
+  userPrompt: string,
+  spatialPin?: SpatialPin | null,
+  mentions?: ParsedCanvasMentions
+): string {
+  const { staticPrefix, dynamicContext } = buildRuntimeSystemPromptParts(userPrompt, spatialPin, mentions);
+  return `${staticPrefix}\n\n${dynamicContext}`;
 }
 
 export interface StudioAgentRuntimeOptions extends CopilotAgentRunOptions {
@@ -471,7 +504,7 @@ export async function runStudioAgentTurn(
     };
   }
 
-  const systemPrompt = buildRuntimeSystemPrompt(userPrompt, spatialPin, parsedMentions);
+  const { staticPrefix, dynamicContext } = buildRuntimeSystemPromptParts(userPrompt, spatialPin, parsedMentions);
   const targetModel = selectModelForAgentTask('execution', options.model || getSelectedAiModel()).model;
   const planningModel = selectModelForAgentTask('planning', targetModel).model;
   const effectiveStudioRules = mergeStudioRules((state as any).workspaceStudioRules, (state as any).projectStudioRules);
@@ -526,21 +559,30 @@ export async function runStudioAgentTurn(
 
   const studioRulesBlock = formatStudioRulesForPrompt(effectiveStudioRules);
   const isMotionRequest =
-    /\b(animate|animation|motion|storyboard|kinetic|reel|video|bpm|beat\s*sync|camera|ken\s*burns|dolly|gold\s*dust|confetti|laser|typewriter|glitch)\b/i.test(
+    /\b(animate|animation|motion|storyboard|kinetic|reel|reels|video|bpm|beat\s*sync|camera|ken\s*burns|dolly|crash\s*zoom|360\s*orbit|fpv|gold\s*dust|confetti|laser|typewriter|glitch|voiceover|voiced|narrat(?:e|ion)|caption|captions|subtitle|subtitles|karaoke|whisper|cinema|kling|veo|seedance)\b/i.test(
       userPrompt
     );
   const motionDirectorBlock = isMotionRequest
-    ? `\n\nMOTION GRAPHICS DIRECTOR MODE: You have full motion graphics tools:
+    ? `\n\nMOTION GRAPHICS DIRECTOR MODE: You have full motion, audio, caption & cinema video tools:
 - Use create_motion_storyboard to build complete 2-5 scene animated reels/promos (9:16, 1:1, 16:9, 4:5) with kinetic text, 3-stage Enter/Loop/Exit, camera moves, and overlays.
 - Use animate_layers_motion for precise per-layer Entrance, physics Easing (spring/expo-out/back-out/glitch), Idle Loop (float/pulse/bounce/rotate), Exit, and Kinetic Typography (mask-rise, word-pop, char-wave, typewriter, glitch-decode).
 - Use direct_camera_and_fx to set Virtual Camera (ken-burns, dolly-push, beat-punch, handheld), Animated FX Overlays (gold-dust, confetti, laser-sweep, light-leak), BPM, and duration.
-- Use sync_motion_to_bpm to quantize layer timings to a musical beat grid (e.g., 96 BPM Worship, 112 BPM Afrobeats, 126 BPM Amapiano/Club).`
+- Use sync_motion_to_bpm to quantize layer timings to a musical beat grid (e.g., 96 BPM Worship, 112 BPM Afrobeats, 126 BPM Amapiano/Club).
+- Use turn_flyer_into_voiced_reel as the PREFERRED 1-shot tool when the user asks to turn a flyer/poster into a voiced Reel with captions (auto-detects vertical, reflows to 9:16 with 3-stage choreography, synthesizes voiceover, and syncs karaoke captions in one atomic step).
+- Use generate_voiceover (MiniMax Turbo / ElevenLabs / Kokoro) to add or replace narration on the active artboard.
+- Use generate_auto_captions (Whisper word-level) after attaching voiceover/audio to render CapCut-style karaoke word-highlight captions on canvas & MP4 export.
+- Use animate_artboard_to_cinema_video (Kling v3 Pro / Seedance Pro / Veo 3 Fast / Veo 3.1 I2V) with Cinema Camera Rigs (crash-zoom, dolly-push-in, orbit-360, fpv-flythrough, crane-reveal, handheld-docu) to generate an AI cinema video backdrop while keeping typography & 3D cutouts editable on top.`
     : '';
   const lintContract = `\n\nAUTOMATIC DESIGN LINT: After every canvas edit, the tool result may include a "designLint" report listing text overlaps, clipping, safe-zone, contrast, or Studio Rules violations on the layers you touched. Treat it like a failing build: fix every HARD issue with your tools before you finish.`;
   const approvedPlanBlock = options.approvedPlan
     ? `\n\n${formatApprovedPlanDirective(options.approvedPlan, options.planStepIndex ?? null)}`
     : '';
-  const effectiveSystemPrompt = `${systemPrompt}${studioRulesBlock ? `\n\n${studioRulesBlock}` : ''}${motionDirectorBlock}${lintContract}${approvedPlanBlock}`;
+  const staticCachePrefix = `${staticPrefix}${studioRulesBlock ? `\n\n${studioRulesBlock}` : ''}${motionDirectorBlock}${lintContract}`;
+  const dynamicTurnSuffix = `${dynamicContext}${approvedPlanBlock}`;
+  const usePrefixCaching = !isTestEnvRuntime && typeof targetModel === 'string' && targetModel.startsWith('anthropic/');
+  const systemMessageContent = usePrefixCaching
+    ? buildCacheableSystemPrompt(staticCachePrefix, dynamicTurnSuffix)
+    : `${staticCachePrefix}\n\n${dynamicTurnSuffix}`;
   const maxSteps =
     options.approvedPlan && (options.planStepIndex === null || options.planStepIndex === undefined)
       ? MAX_PLAN_REACT_STEPS
@@ -581,7 +623,7 @@ export async function runStudioAgentTurn(
     : userPrompt;
 
   const messages: Array<Record<string, any>> = [
-    { role: 'system', content: effectiveSystemPrompt },
+    { role: 'system', content: systemMessageContent },
     ...history,
     { role: 'user', content: userMessageContent },
   ];
@@ -742,6 +784,7 @@ export async function runStudioAgentTurn(
               background: bg,
               passes: 1,
               targetScore: 85,
+              generatorModel: targetModel,
               signal,
             });
             const score = critiqueRes.score || 0;
@@ -765,7 +808,14 @@ export async function runStudioAgentTurn(
 
             if (score > 0 && score < 85 && defects.length > 0) {
               const postEditSnapshotUrl = await captureArtboardVisionSnapshot(latestBoard, bg);
-              const repairInstruction = `VISION ART DIRECTOR FEEDBACK (Score ${score}/100 — below 85 bar):\nDefects spotted on the rendered image:\n- ${defects.join('\n- ')}\nInspect the attached post-edit canvas snapshot and use your studio tools now to fix these specific visual defects in 1 crisp repair pass, then summarize your improvements.`;
+              const localizedLines = (critiqueRes.issues || [])
+                .slice(0, 4)
+                .map(
+                  (iss) =>
+                    `- ${iss.targetId ? `[${iss.targetId}] ` : ''}${iss.issue}: ${iss.reason} -> Action: ${iss.suggestedAction}`
+                );
+              const detailBlock = localizedLines.length > 0 ? localizedLines.join('\n') : `- ${defects.join('\n- ')}`;
+              const repairInstruction = `VISION ART DIRECTOR FEEDBACK (Score ${score}/100 -- below 85 bar):\nDefects spotted on the rendered image:\n${detailBlock}\nInspect the attached post-edit canvas snapshot and use your studio tools now to fix these specific visual defects in 1 crisp repair pass (remove decorative clutter if flagged), then summarize your improvements.`;
               callbacks?.onPartialResponse?.('');
               messages.push({ role: 'assistant', content: turnRes.content || 'Initial layout pass complete.' });
               messages.push({

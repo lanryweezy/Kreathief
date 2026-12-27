@@ -1,7 +1,29 @@
 /**
- * WebGL Post-Processing Shader Engine
- * Applies real-time cinematic effects (Chromatic Aberration, VHS, CRT, Noise) to a 2D Canvas texture.
+ * WebGL2/WebGL1 Cinema Post-Processing Shader Engine
+ * Real-time GPU kernels (backwards-compatible with WebGL1 + Canvas2D fallback):
+ *   - RGB Chromatic Aberration
+ *   - VHS / CRT Tracking & Scanlines
+ *   - ACES RRT/ODT Filmic Tone Mapping (Narkowicz fitted curve)
+ *   - Animated Hash Film Grain
+ *   - Sobel Pseudo-Normal Directional Relighting
  */
+
+export interface ShaderPostProcessOptions {
+  aberrationIntensity?: number; // 0.0 to 1.0
+  vhsIntensity?: number; // 0.0 to 1.0
+  acesIntensity?: number; // 0.0 to 1.0
+  grainIntensity?: number; // 0.0 to 1.0
+  relightIntensity?: number; // 0.0 to 1.0
+  lightDir?: [number, number, number]; // Normalized XYZ directional light
+}
+
+/** Pure CPU ACES RRT/ODT filmic tone-mapping curve (Canvas2D fallback & unit testing). */
+export function applyAcesFilmicChannel(x: number): number {
+  const clamped = Math.max(0, x);
+  const num = clamped * (2.51 * clamped + 0.03);
+  const den = clamped * (2.43 * clamped + 0.59) + 0.14;
+  return Math.max(0, Math.min(1, num / den));
+}
 
 const VERTEX_SHADER = `
   attribute vec2 a_position;
@@ -16,60 +38,100 @@ const VERTEX_SHADER = `
 
 const FRAGMENT_SHADER = `
   precision mediump float;
-  
+
   varying vec2 v_texCoord;
   uniform sampler2D u_image;
   uniform float u_time;
+  uniform vec2 u_texelSize;
   uniform float u_aberrationIntensity; // 0.0 to 1.0
   uniform float u_vhsIntensity;        // 0.0 to 1.0
-  
-  // Pseudo-random noise function
-  float rand(vec2 co){
-    return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);
+  uniform float u_acesIntensity;       // 0.0 to 1.0
+  uniform float u_grainIntensity;      // 0.0 to 1.0
+  uniform float u_relightIntensity;    // 0.0 to 1.0
+  uniform vec3 u_lightDir;
+
+  float rand(vec2 co) {
+    return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  }
+
+  float luma709(vec3 c) {
+    return dot(c, vec3(0.2126, 0.7152, 0.0722));
+  }
+
+  vec3 acesFilm(vec3 x) {
+    const float a = 2.51;
+    const float b = 0.03;
+    const float c = 2.43;
+    const float d = 0.59;
+    const float e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
   }
 
   void main() {
     vec2 uv = v_texCoord;
-    
+
     // --- VHS / CRT Distortion ---
     if (u_vhsIntensity > 0.0) {
-      // Wavy tracking distortion
       float trackingY = mod(u_time * 0.5, 1.0);
       if (abs(uv.y - trackingY) < 0.05) {
         uv.x += sin(uv.y * 100.0 + u_time * 10.0) * 0.02 * u_vhsIntensity;
       }
-      
-      // Edge curvature (CRT barrel distortion)
+
       vec2 crtUV = uv * 2.0 - 1.0;
-      float r = length(crtUV);
       crtUV *= 1.0 + crtUV.x * crtUV.x * crtUV.y * crtUV.y * 0.15 * u_vhsIntensity;
       uv = crtUV * 0.5 + 0.5;
     }
-    
-    // Prevent out-of-bounds UVs after distortion
+
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
       gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
       return;
     }
 
     // --- Chromatic Aberration (RGB Split) ---
-    float aberrationOffset = u_aberrationIntensity * 0.05; // Max 5% screen width split
-    
+    float aberrationOffset = u_aberrationIntensity * 0.05;
     vec4 colorRed = texture2D(u_image, vec2(uv.x + aberrationOffset, uv.y));
     vec4 colorGreen = texture2D(u_image, uv);
     vec4 colorBlue = texture2D(u_image, vec2(uv.x - aberrationOffset, uv.y));
-    
     vec4 baseColor = vec4(colorRed.r, colorGreen.g, colorBlue.b, colorGreen.a);
-    
-    // --- Scanlines & Noise ---
+
+    // --- Sobel Pseudo-Normal Directional Relighting ---
+    if (u_relightIntensity > 0.0) {
+      float lTL = luma709(texture2D(u_image, uv + vec2(-u_texelSize.x, -u_texelSize.y)).rgb);
+      float lTC = luma709(texture2D(u_image, uv + vec2(0.0, -u_texelSize.y)).rgb);
+      float lTR = luma709(texture2D(u_image, uv + vec2(u_texelSize.x, -u_texelSize.y)).rgb);
+      float lML = luma709(texture2D(u_image, uv + vec2(-u_texelSize.x, 0.0)).rgb);
+      float lMR = luma709(texture2D(u_image, uv + vec2(u_texelSize.x, 0.0)).rgb);
+      float lBL = luma709(texture2D(u_image, uv + vec2(-u_texelSize.x, u_texelSize.y)).rgb);
+      float lBC = luma709(texture2D(u_image, uv + vec2(0.0, u_texelSize.y)).rgb);
+      float lBR = luma709(texture2D(u_image, uv + vec2(u_texelSize.x, u_texelSize.y)).rgb);
+
+      float gx = (lTR + 2.0 * lMR + lBR) - (lTL + 2.0 * lML + lBL);
+      float gy = (lBL + 2.0 * lBC + lBR) - (lTL + 2.0 * lTC + lTR);
+      vec3 normal = normalize(vec3(-gx * 2.5, -gy * 2.5, 1.0));
+      float ndl = max(dot(normal, normalize(u_lightDir)), 0.0);
+      vec3 lit = baseColor.rgb * (0.65 + 0.7 * ndl);
+      baseColor.rgb = mix(baseColor.rgb, lit, u_relightIntensity);
+    }
+
+    // --- ACES Filmic Tone Mapping ---
+    if (u_acesIntensity > 0.0) {
+      baseColor.rgb = mix(baseColor.rgb, acesFilm(baseColor.rgb * 1.15), u_acesIntensity);
+    }
+
+    // --- Scanlines & VHS Noise ---
     if (u_vhsIntensity > 0.0) {
       float scanline = sin(uv.y * 800.0) * 0.04 * u_vhsIntensity;
       baseColor.rgb -= scanline;
-      
       float noise = (rand(uv * u_time) - 0.5) * 0.1 * u_vhsIntensity;
       baseColor.rgb += noise;
     }
-    
+
+    // --- Animated Hash Film Grain ---
+    if (u_grainIntensity > 0.0) {
+      float grain = (rand(uv * (1.0 + fract(u_time) * 97.3)) - 0.5) * 0.16 * u_grainIntensity;
+      baseColor.rgb = clamp(baseColor.rgb + grain, 0.0, 1.0);
+    }
+
     gl_FragColor = baseColor;
   }
 `;
@@ -85,15 +147,20 @@ export class ShaderPostProcessor {
 
   // Uniform locations
   private timeLocation: WebGLUniformLocation | null;
+  private texelSizeLocation: WebGLUniformLocation | null;
   private aberrationLocation: WebGLUniformLocation | null;
   private vhsLocation: WebGLUniformLocation | null;
+  private acesLocation: WebGLUniformLocation | null;
+  private grainLocation: WebGLUniformLocation | null;
+  private relightLocation: WebGLUniformLocation | null;
+  private lightDirLocation: WebGLUniformLocation | null;
 
   constructor(width: number, height: number) {
     this.canvas = document.createElement('canvas');
     this.canvas.width = width;
     this.canvas.height = height;
 
-    const gl = this.canvas.getContext('webgl');
+    const gl = this.canvas.getContext('webgl2') || this.canvas.getContext('webgl');
     if (!gl) {
       throw new Error('WebGL not supported');
     }
@@ -124,8 +191,13 @@ export class ShaderPostProcessor {
 
     // Uniform mapping
     this.timeLocation = this.gl.getUniformLocation(this.program, 'u_time');
+    this.texelSizeLocation = this.gl.getUniformLocation(this.program, 'u_texelSize');
     this.aberrationLocation = this.gl.getUniformLocation(this.program, 'u_aberrationIntensity');
     this.vhsLocation = this.gl.getUniformLocation(this.program, 'u_vhsIntensity');
+    this.acesLocation = this.gl.getUniformLocation(this.program, 'u_acesIntensity');
+    this.grainLocation = this.gl.getUniformLocation(this.program, 'u_grainIntensity');
+    this.relightLocation = this.gl.getUniformLocation(this.program, 'u_relightIntensity');
+    this.lightDirLocation = this.gl.getUniformLocation(this.program, 'u_lightDir');
   }
 
   public getOutputCanvas(): HTMLCanvasElement {
@@ -133,17 +205,17 @@ export class ShaderPostProcessor {
   }
 
   /**
-   * Reads the 2D canvas frame, applies shaders, and renders to the WebGL canvas.
+   * Reads the 2D canvas frame, applies cinema GPU kernels, and renders to the WebGL canvas.
    */
   public renderFrame(
     sourceCanvas: HTMLCanvasElement | HTMLImageElement,
     time: number,
     aberrationIntensity: number,
-    vhsIntensity: number
+    vhsIntensity: number,
+    extras: ShaderPostProcessOptions = {}
   ) {
     const gl = this.gl;
 
-    // Upload the 2D canvas frame as a texture to the GPU
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
 
@@ -153,10 +225,15 @@ export class ShaderPostProcessor {
 
     gl.useProgram(this.program);
 
-    // Set Uniforms
+    const lightDir = extras.lightDir || [-0.45, 0.35, 0.82];
     gl.uniform1f(this.timeLocation, time);
-    gl.uniform1f(this.aberrationLocation, aberrationIntensity);
-    gl.uniform1f(this.vhsLocation, vhsIntensity);
+    gl.uniform2f(this.texelSizeLocation, 1 / Math.max(1, gl.canvas.width), 1 / Math.max(1, gl.canvas.height));
+    gl.uniform1f(this.aberrationLocation, extras.aberrationIntensity ?? aberrationIntensity);
+    gl.uniform1f(this.vhsLocation, extras.vhsIntensity ?? vhsIntensity);
+    gl.uniform1f(this.acesLocation, extras.acesIntensity ?? 0);
+    gl.uniform1f(this.grainLocation, extras.grainIntensity ?? 0);
+    gl.uniform1f(this.relightLocation, extras.relightIntensity ?? 0);
+    gl.uniform3f(this.lightDirLocation, lightDir[0], lightDir[1], lightDir[2]);
 
     // Bind Vertices
     const positionLocation = gl.getAttribLocation(this.program, 'a_position');

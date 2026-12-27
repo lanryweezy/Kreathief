@@ -4,7 +4,7 @@
  * Templates are compatible with Kreathief's Layer/Artboard system.
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { Layer, TextLayer, ShapeLayer, Gradient } from '../types';
 import { DesignStyleEntry, DESIGN_STYLE_DATABASE, getAllStyles } from './designStyleDatabase';
 

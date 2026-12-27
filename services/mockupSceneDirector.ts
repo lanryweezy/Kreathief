@@ -220,7 +220,7 @@ export async function generateLogoSafeAIScene(
   const maskDataUrl = maskCanvas.toDataURL('image/png');
 
   // 3. Primary: Google Nano Banana 3 studio scene staging (with FLUX.1 Pro Fill / SDXL fallback)
-  const enrichedPrompt = `${scenePrompt}, seamlessly integrated studio lighting, matching reflections, and natural contact shadows around the foreground product while preserving the exact product shape and artwork, photorealistic commercial photography`;
+  const enrichedPrompt = `${scenePrompt}, commercial studio photography, softbox key light, controlled specular reflections, natural contact shadows, crisp edge fidelity around the foreground product while preserving the exact product shape and artwork, no text, no watermark`;
   let aiImg: HTMLImageElement | null = null;
   try {
     let aiSceneUrl: string | undefined;

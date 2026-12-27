@@ -1,0 +1,48 @@
+name: Nightly Continuous QA Regression
+
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  full-qa:
+    name: Full Studio Continuous QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run Continuous QA Full Suite
+        env:
+          VITE_QA_BYPASS: 'true'
+        run: pnpm run qa:continuous
+
+      - name: Upload QA Reports & Playwright Artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-qa-reports
+          path: |
+            verification/qa-latest-report.md
+            verification/qa-latest-report.json
+            playwright-report/
+          retention-days: 30

@@ -11,7 +11,7 @@
  * - Text Accuracy & Preservation
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { Artboard, Layer, TextLayer, ShapeLayer, ImageLayer } from '../types';
 import { classifyLayerRole } from './smartResizeEngine';
 import { getContrastRatio } from '../utils/colorUtils';

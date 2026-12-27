@@ -15,6 +15,8 @@ export interface AuthResult {
 
 export class AuthService {
   private authListener: (() => void) | null = null;
+  private hasLoggedQaSession = false;
+  private hasLoggedQaSync = false;
 
   /**
    * Initialize auth state listener
@@ -42,6 +44,7 @@ export class AuthService {
                 profile?.name || session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'User',
               plan: profile?.plan || 'free',
               avatar:
+                profile?.avatar_url ||
                 profile?.avatar ||
                 session.user.user_metadata?.avatar_url ||
                 session.user.user_metadata?.picture ||
@@ -50,16 +53,32 @@ export class AuthService {
             onAuthChange(user);
           })
           .catch((err) => {
-            log.error('[AuthService] Failed to fetch profile', err);
-            onAuthChange(null);
+            log.error('[AuthService] Failed to fetch profile; falling back to session metadata', err);
+            const fallbackUser: User = {
+              id: session.user.id,
+              email: session.user.email || '',
+              name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'User',
+              plan: 'free',
+              avatar:
+                session.user.user_metadata?.avatar_url ||
+                session.user.user_metadata?.picture ||
+                `https://api.dicebear.com/7.x/bottts/svg?seed=${session.user.id}`,
+            };
+            onAuthChange(fallbackUser);
           });
       } else if (event === 'SIGNED_OUT') {
         onAuthChange(null);
       }
     });
 
-    this.authListener = () => subscription.unsubscribe();
-    return this.authListener;
+    const cleanup = () => {
+      subscription.unsubscribe();
+      if (this.authListener === cleanup) {
+        this.authListener = null;
+      }
+    };
+    this.authListener = cleanup;
+    return cleanup;
   }
 
   /**
@@ -449,7 +468,10 @@ export class AuthService {
       const savedUser = localStorage.getItem('kreathief_qa_session');
       if (savedUser) {
         if (useQABypass) {
-          log.debug('[AuthService] Found QA bypass session');
+          if (!this.hasLoggedQaSession) {
+            this.hasLoggedQaSession = true;
+            log.debug('[AuthService] Found QA bypass session');
+          }
           return JSON.parse(savedUser);
         }
         // Bypass disabled in production: purge the stale session
@@ -504,7 +526,10 @@ export class AuthService {
     const useQABypass = this.isQABypassActive();
 
     if (useQABypass) {
-      log.debug('[AuthService] QA bypass active - syncing QA session');
+      if (!this.hasLoggedQaSync) {
+        this.hasLoggedQaSync = true;
+        log.debug('[AuthService] QA bypass active - syncing QA session');
+      }
       this.getSession().then((user) => {
         if (user) {
           callback(user);

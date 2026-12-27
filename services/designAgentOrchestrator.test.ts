@@ -463,10 +463,10 @@ describe('designAgentOrchestrator.sanitizeBlueprint', () => {
       false
     );
 
-    const scrim = healedWithPhoto.find((l) => l.id === 'scrim_hero_h1') as any;
+    const scrim = healedWithPhoto.find((l) => l.id === 'scrim_edge_top' || l.id === 'scrim_hero_h1') as any;
     expect(scrim).toBeDefined();
     expect(scrim.type).toBe('rectangle');
-    expect(scrim.opacity).toBe(0.58);
+    expect(scrim.gradient?.type).toBe('linear');
   });
 
   it('evaluates the 7 prompt vagueness levels, 8 adaptive clarification scenarios, CreativeBriefMemory, and Clarification Efficiency', () => {

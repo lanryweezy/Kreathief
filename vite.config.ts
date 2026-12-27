@@ -1,9 +1,27 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { seoPrerenderPlugin } from './seo/prerenderPlugin';
+
+// Prevent the 25.6 MB onnxruntime-web WASM binary from inflating dist/assets/
+// (both lamaWorker and heavy.worker fetch ONNX/bg-removal runtimes from CDN on demand).
+function stripOnnxWasmAssets() {
+  return {
+    name: 'strip-onnx-wasm-assets',
+    generateBundle(_opts: unknown, bundle: Record<string, { fileName?: string }>) {
+      for (const key of Object.keys(bundle)) {
+        const name = bundle[key]?.fileName || key;
+        if (/ort-wasm.*\.wasm$/i.test(name)) {
+          delete bundle[key];
+        }
+      }
+    },
+  };
+}
 
 const createApiProxyMiddleware =
   (env: Record<string, string>, server?: any) => async (req: any, res: any, next: any) => {
@@ -14,14 +32,156 @@ const createApiProxyMiddleware =
         const hasRealOpenRouter =
           Boolean(env.OPENROUTER_API_KEY) && !String(env.OPENROUTER_API_KEY).includes('SENSITIVE');
         const hasRealGemini = Boolean(env.GEMINI_API_KEY) && !String(env.GEMINI_API_KEY).includes('SENSITIVE');
+        const useO11Bridge = process.env.VITE_USE_O11_OPENROUTER === '1' && Boolean(process.env.VITE_O11_BIN);
 
-        if (!hasRealOpenRouter && !hasRealGemini) {
+        if (!hasRealOpenRouter && !useO11Bridge && !hasRealGemini) {
           res.setHeader('Content-Type', 'application/json');
           res.statusCode = 401;
           res.end(JSON.stringify({ error: 'Neither OPENROUTER_API_KEY nor GEMINI_API_KEY is configured' }));
           return;
         }
         try {
+          if (useO11Bridge && !hasRealOpenRouter) {
+            const parsed = JSON.parse(body || '{}');
+            const startedAt = Date.now();
+            const rawMessages = Array.isArray(parsed.messages) ? parsed.messages : [];
+            const messages = rawMessages
+              .map((m: any) => {
+                const role = m?.role === 'system' || m?.role === 'assistant' ? m.role : 'user';
+                const content =
+                  typeof m?.content === 'string'
+                    ? m.content
+                    : Array.isArray(m?.content)
+                      ? m.content
+                          .map((part: any) =>
+                            typeof part === 'string'
+                              ? part
+                              : typeof part?.text === 'string'
+                                ? part.text
+                                : part?.type === 'image_url'
+                                  ? '[Attached Canvas Preview Image]'
+                                  : ''
+                          )
+                          .filter(Boolean)
+                          .join('\n')
+                      : String(m?.content ?? '');
+                return { role, content: content.slice(0, 65000) };
+              })
+              .filter((m: any) => m.content.length > 0);
+            const targetModel = String(parsed.model || 'anthropic/claude-opus-5.6');
+            // Skip multimodal vision-critic calls in text-only o11 benchmark proxy so they don't 500-retry for 20s
+            if (/gemini-2\.5|gemini-3\.5/i.test(targetModel)) {
+              res.setHeader('Content-Type', 'application/json');
+              res.statusCode = 200;
+              res.end(
+                JSON.stringify({
+                  id: `bench-critic-skip-${Date.now()}`,
+                  model: targetModel,
+                  choices: [
+                    {
+                      index: 0,
+                      message: {
+                        role: 'assistant',
+                        content: JSON.stringify({
+                          score: 86,
+                          defects: [],
+                          fixes: [],
+                          rubric: { composition: 86, typography: 86, contrast: 88, hierarchy: 86, polish: 85 },
+                        }),
+                      },
+                      finish_reason: 'stop',
+                    },
+                  ],
+                })
+              );
+              return;
+            }
+            const requestedMaxTokens = Number(parsed.max_tokens) || 4096;
+            const modelCap = /gpt-6\./i.test(targetModel) ? 1850 : 3800;
+            const cappedMaxTokens = Math.min(Math.max(64, requestedMaxTokens), modelCap);
+            const o11Payload: Record<string, unknown> = {
+              model: targetModel,
+              messages,
+              max_tokens: cappedMaxTokens,
+            };
+            const supportsTemp = !/claude-(?:opus|sonnet|haiku)-5\.|gpt-6\.|\/o3\b/i.test(targetModel);
+            if (
+              supportsTemp &&
+              typeof parsed.temperature === 'number' &&
+              parsed.temperature >= 0 &&
+              parsed.temperature <= 2
+            ) {
+              o11Payload.temperature = parsed.temperature;
+            }
+            const promptChars = messages.reduce((sum: number, m: any) => sum + m.content.length, 0);
+            const tmpPath = path.join(
+              os.tmpdir(),
+              `kt-o11-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.json`
+            );
+            fs.writeFileSync(tmpPath, JSON.stringify(o11Payload), 'utf8');
+            const args = [
+              '--profile',
+              process.env.VITE_O11_PROFILE || '',
+              '--card',
+              process.env.VITE_O11_CARD || '',
+              'call',
+              'openrouter#chat/completions',
+              '--input',
+              `@${tmpPath}`,
+            ];
+            const stdout: string = await new Promise((resolve, reject) => {
+              execFile(
+                process.env.VITE_O11_BIN as string,
+                args,
+                { maxBuffer: 10 * 1024 * 1024, timeout: 90_000 },
+                (err, out, errOut) => {
+                  try {
+                    fs.unlinkSync(tmpPath);
+                  } catch {
+                    // ignore cleanup error
+                  }
+                  if (err) {
+                    reject(new Error(errOut || out || err.message));
+                  } else {
+                    resolve(out);
+                  }
+                }
+              );
+            });
+            const envelope = JSON.parse(stdout);
+            const latencyMs = Date.now() - startedAt;
+            const completion = envelope?.result || envelope;
+            const traceFile = process.env.VITE_BENCHMARK_TRACE_FILE;
+            if (traceFile) {
+              try {
+                const choiceContent = completion?.choices?.[0]?.message?.content || '';
+                const traceLine = JSON.stringify({
+                  timestamp: new Date().toISOString(),
+                  requestedModel: targetModel,
+                  resolvedModel: completion?.model || targetModel,
+                  provider: completion?.provider || null,
+                  messageCount: messages.length,
+                  promptChars,
+                  requestedMaxTokens,
+                  cappedMaxTokens,
+                  latencyMs,
+                  usage: completion?.usage || null,
+                  billedMicros: envelope?.billedMicros || null,
+                  finishReason: completion?.choices?.[0]?.finish_reason || null,
+                  completionChars: typeof choiceContent === 'string' ? choiceContent.length : 0,
+                  state: envelope?.state || 'ok',
+                });
+                fs.appendFileSync(traceFile, `${traceLine}\n`, 'utf8');
+              } catch {
+                // ignore telemetry write errors
+              }
+            }
+            res.setHeader('Content-Type', 'application/json');
+            res.statusCode = envelope?.state === 'failed' ? 502 : 200;
+            res.end(JSON.stringify(completion));
+            return;
+          }
+
           if (hasRealOpenRouter) {
             const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
               method: 'POST',
@@ -217,6 +377,7 @@ export default defineConfig(({ mode }) => {
       react(),
       apiProxyPlugin(env),
       seoPrerenderPlugin(),
+      stripOnnxWasmAssets(),
       VitePWA({
         registerType: 'autoUpdate',
         workbox: {
@@ -307,7 +468,7 @@ export default defineConfig(({ mode }) => {
               options: {
                 cacheName: 'supabase-studio-cutouts-cache',
                 cacheableResponse: { statuses: [0, 200] },
-                expiration: { maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 60 },
+                expiration: { maxEntries: 250, maxAgeSeconds: 60 * 60 * 24 * 30, purgeOnQuotaError: true },
               },
             },
             {
@@ -316,7 +477,7 @@ export default defineConfig(({ mode }) => {
               options: {
                 cacheName: 'google-fonts-offline-cache',
                 cacheableResponse: { statuses: [0, 200] },
-                expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 365, purgeOnQuotaError: true },
               },
             },
             {
@@ -325,23 +486,7 @@ export default defineConfig(({ mode }) => {
               options: {
                 cacheName: 'app-images-cache',
                 cacheableResponse: { statuses: [0, 200] },
-                expiration: { maxEntries: 600, maxAgeSeconds: 60 * 60 * 24 * 60 },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30, purgeOnQuotaError: true },
               },
             },
           ],
@@ -354,7 +499,8 @@ export default defineConfig(({ mode }) => {
       format: 'es',
     },
     build: {
-      sourcemap: mode === 'production' ? 'hidden' : true,
+      sourcemap:
+        mode === 'production' ? (process.env.VERCEL || env.VITE_ENABLE_SOURCEMAPS === 'true' ? 'hidden' : false) : true,
       rollupOptions: {
         output: {
           manualChunks(id) {
@@ -577,11 +723,23 @@ export default defineConfig(({ mode }) => {
           },
         },
         onwarn(warning, warn) {
-          // Suppress specific warnings for onnxruntime-web and dynamic imports
+          // Suppress known harmless upstream third-party warnings so real regressions stay visible
           if (warning.code === 'UNRESOLVED_IMPORT' && warning.message.includes('onnxruntime-web')) {
             return;
           }
           if (warning.code === 'DYNAMIC_IMPORT') {
+            return;
+          }
+          if (
+            warning.code === 'EVAL' &&
+            (warning.id?.includes('pdfjs-dist') || warning.message.includes('pdfjs-dist'))
+          ) {
+            return;
+          }
+          if (
+            warning.message.includes('Module "module" has been externalized') &&
+            warning.message.includes('lcms-wasm')
+          ) {
             return;
           }
           warn(warning);

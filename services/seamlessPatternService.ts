@@ -77,7 +77,7 @@ export function buildSeamlessPatternPrompt(prompt: string, styleId?: PatternStyl
 }
 
 export function loadSavedPatternSwatches(): SavedPatternSwatch[] {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return [];
   }
   try {
@@ -108,13 +108,13 @@ export function savePatternSwatch(swatch: Omit<SavedPatternSwatch, 'id' | 'creat
     createdAt: Date.now(),
   };
 
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (typeof window !== 'undefined') {
     try {
       const existing = loadSavedPatternSwatches().filter((s) => s.src !== entry.src);
       const next = [entry, ...existing].slice(0, MAX_SAVED_SWATCHES);
       window.localStorage.setItem(SWATCH_STORAGE_KEY, JSON.stringify(next));
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage quota or sandboxed iframe SecurityError
     }
   }
 

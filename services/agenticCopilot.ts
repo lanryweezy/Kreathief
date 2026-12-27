@@ -160,7 +160,7 @@ export class AgenticCopilot {
     );
     const briefMemorySection = briefMem
       ? `
-LIVING PROJECT BRIEF MEMORY (Persistently tracked across turns â€” ALWAYS respect these constraints):
+LIVING PROJECT BRIEF MEMORY (Persistently tracked across turns — ALWAYS respect these constraints):
 - Objective: ${briefMem.objective || 'Not specified'}
 - Target Audience: ${briefMem.audience || 'Not specified'}
 - Approved Creative Direction: ${briefMem.creative_direction || 'None locked yet'}

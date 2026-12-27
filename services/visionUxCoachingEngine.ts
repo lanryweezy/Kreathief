@@ -14,7 +14,7 @@
  * 10. Design Critique & Coaching Mode (top 3 visual weaknesses with coordinates + 1-click "Fix All 3")
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import type { Artboard, ChatQuickReply, Layer, ShapeLayer, TextLayer, TurnCheckpoint } from '../types';
 import { lintArtboardDesign } from './canvasDesignLinter';
 import { measureBreathingRoomRatio, type PaletteRoles603010 } from './artDirectionEngine';

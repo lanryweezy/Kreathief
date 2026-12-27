@@ -15,7 +15,7 @@ import { callBackendGeminiAPI } from './geminiService';
 import { log } from '../utils/log';
 import { safeParseJSON } from '../utils/errorHandling';
 import { SchemaType } from '@google/generative-ai';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { resolveConstraints, resolveSemanticConstraints } from '../utils/layoutUtils';
 import { classifyDesignIntent, FALLBACK_ARCHETYPES } from './aiDesignDirector';
 import { polishDesignOutput } from '../utils/designPolish';
@@ -180,9 +180,9 @@ export async function analyzeDesign(
 
     const response = await callBackendGeminiAPI({
       modelName: 'google/gemini-3.5-flash-lite',
-      systemInstruction: `You are an expert design critic. Analyze this design and provide constructive feedback.
-Focus on: visual hierarchy, color harmony, typography, brand consistency, accessibility, layout, and overall effectiveness.
-Be specific, actionable, and encouraging. Rate 0-100 overall.`,
+      systemInstruction: `You are a strict Principal Design Critic auditing a layered studio design before client delivery.
+Focus on real defects: broken visual hierarchy, weak contrast (< 4.5:1), font soup (> 2-3 families), AI template cliches (purple glow orbs, generic boxed headlines, buzzword copy like "Elevate" or "Unleash"), alignment drift, and crowded negative space.
+Be specific, honest, and directly actionable (reference exact layer IDs). Rate 0-100 objectively.`,
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: {
@@ -386,17 +386,18 @@ export async function creativeAgentDraft(
     const copyPrompt = `You are a Principal Creative Director and Strategic Copywriter.
 Given the user's intent: "${intent.trim().substring(0, 500)}"
 
-First, infer the core human and commercial objective behind this request — what action, emotion, belief, or response must this piece of communication trigger in the viewer?
-Then write original, specific, human-crafted copy for 3 distinct creative directions that achieves that exact objective:
+First, infer the core human and commercial objective behind this request -- what action, emotion, belief, or response must this piece trigger in the viewer?
+Then write original, specific, human-crafted copy for 3 distinct creative directions:
 - Ground every word in the specific domain, culture, and audience of the user's request.
-- Never use generic filler, canned templates, or repeat the user's raw prompt instructions.
+- Preserve every user-supplied brand name, date, price, discount, and venue VERBATIM. Never invent phone numbers or URLs.
+- BANNED AI CLICHES (NEVER USE): "Elevate", "Unleash", "Unlock", "Transform your", "Experience the future", "Crafted with passion", "Seamless", "Revolutionize", "Discover more", "Shop the drop", "Claim access".
 
 Return copy for 3 distinct variations:
-1. Variation 1: { eyebrow: string (2-3 words), headline: string (2-5 words), subtitle: string (8-14 words, distinct supporting value or context — NEVER repeat the headline), cta: string (2-3 words) }
-2. Variation 2: { badge: string (2-3 words), headline: string (2-4 words), subtitle: string (8-14 words, distinct supporting sentence — NEVER repeat the headline), cta: string (2-3 words) }
+1. Variation 1: { eyebrow: string (2-3 words), headline: string (2-5 words), subtitle: string (8-14 words, distinct supporting value -- NEVER repeat the headline), cta: string (2-3 words) }
+2. Variation 2: { badge: string (2-3 words), headline: string (2-4 words), subtitle: string (8-14 words, distinct supporting sentence -- NEVER repeat the headline), cta: string (2-3 words) }
 3. Variation 3: { tag: string (1-3 words), headline: string (2-5 words), subtitle: string (8-14 words), metric: string (short contextual proof or detail relevant to the prompt), cta: string (2-3 words) }
 
-CRITICAL RULE: The subtitle MUST NEVER equal or repeat the headline. Do NOT use emojis. Return ONLY JSON array of 3 objects with these keys.${variationDirective}`;
+CRITICAL RULE: The subtitle MUST NEVER equal or repeat the headline. Do NOT use emojis. Return ONLY a JSON array of 3 objects.${variationDirective}`;
 
     const data = await callBackendGeminiAPI({
       modelName: 'anthropic/claude-haiku-5.5',
@@ -615,6 +616,50 @@ Rules: Only return modified TARGET layers. Align visually with CONTEXT layers. Y
 
 // ─── Critic Review (Agent — Stage 2) ─────────────────────────────────────────
 
+const HEX_COLOR_GUARD_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const STRATEGY_SLOP_RE =
+  /\b(?:8k\s+resolution|8k|ultra[\s-]+detailed|masterpiece|trending\s+on\s+artstation|3d\s+octane\s+render|octane\s+render|award[\s-]+winning)\b/gi;
+const CORE_ANTI_SLOP_RULES = [
+  'Purple/indigo neon glow orbs',
+  'Baked-in gibberish AI image text',
+  'Buzzword copy ("Elevate", "Unleash", "Seamless")',
+  'Generic stock imagery',
+  'Clip art icons',
+];
+
+function sanitizeCriticLayerPatch(original: any, candidate: any): any {
+  if (!candidate || typeof candidate !== 'object' || original?.locked) {
+    return original;
+  }
+  const safe: Record<string, any> = {};
+  for (const key of ['x', 'y'] as const) {
+    if (typeof candidate[key] === 'number' && Number.isFinite(candidate[key])) {
+      safe[key] = Math.round(candidate[key]);
+    }
+  }
+  for (const key of ['width', 'height'] as const) {
+    if (typeof candidate[key] === 'number' && Number.isFinite(candidate[key]) && candidate[key] > 0) {
+      safe[key] = Math.round(candidate[key]);
+    }
+  }
+  if (
+    original.type === 'text' &&
+    typeof candidate.fontSize === 'number' &&
+    Number.isFinite(candidate.fontSize) &&
+    candidate.fontSize >= 12 &&
+    candidate.fontSize <= 400
+  ) {
+    safe.fontSize = Math.round(candidate.fontSize);
+  }
+  if (typeof candidate.color === 'string' && HEX_COLOR_GUARD_RE.test(candidate.color.trim())) {
+    safe.color = candidate.color.trim();
+  }
+  if (original.type === 'text' && typeof candidate.text === 'string' && candidate.text.trim().length > 0) {
+    safe.text = candidate.text;
+  }
+  return Object.keys(safe).length > 0 ? { ...original, ...safe } : original;
+}
+
 export async function criticAgentReview(variants: AgentVariant[]): Promise<AgentVariant[]> {
   const layerSchema = {
     type: SchemaType.OBJECT,
@@ -651,7 +696,13 @@ export async function criticAgentReview(variants: AgentVariant[]): Promise<Agent
   try {
     const data = await callBackendGeminiAPI({
       modelName: 'anthropic/claude-haiku-5.5',
-      systemInstruction: `You are a strict QA Design Critic. Audit the design variants for alignment constraints, spacing overlaps, and contrast rules. Fix coordinates, widths, or colors directly. Provide a "criticFeedback" array explaining fixes. Return identical schema with improved values.`,
+      systemInstruction: `You are a Principal Art Director auditing design variants before client delivery.
+RULES:
+- Fix alignment, overlapping text boxes, safe-zone clipping, and weak contrast (WCAG >= 4.5:1 body, >= 3:1 display).
+- Strengthen typographic hierarchy (headline decisively larger than body, never < 12px).
+- NEVER invent new layer IDs, NEVER alter id/type, and NEVER rewrite user-supplied brand names, dates, venues, or prices.
+- NEVER introduce generic AI buzzwords ("Elevate", "Unleash", "Seamless", "Experience the future").
+- Return identical schema with minimal surgical coordinate/size/color fixes and a concise "criticFeedback" array explaining each real fix.`,
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: {
@@ -689,8 +740,8 @@ export async function criticAgentReview(variants: AgentVariant[]): Promise<Agent
         ...v,
         criticFeedback: mergedFeedback,
         layers: v.layers.map((l: any) => {
-          const refinedLayer = rf.layers.find((rl: any) => rl.id === l.id);
-          return refinedLayer ? { ...l, ...refinedLayer } : l;
+          const refinedLayer = Array.isArray(rf.layers) ? rf.layers.find((rl: any) => rl.id === l.id) : undefined;
+          return refinedLayer ? sanitizeCriticLayerPatch(l, refinedLayer) : l;
         }),
       };
     });
@@ -877,7 +928,7 @@ export function generateProceduralDrafts(
           : [];
     const dirFonts: string[] =
       typeof dirObj === 'object' && (dirObj?.headlineFont || dirObj?.bodyFont)
-        ? [dirObj.headlineFont || 'Kreathief023', dirObj.bodyFont || 'Inter']
+        ? [dirObj.headlineFont || fallbackStyle?.typography.headlineFont || 'Space Grotesk', dirObj.bodyFont || 'Inter']
         : fallbackStyle
           ? [fallbackStyle.typography.headlineFont, fallbackStyle.typography.bodyFont]
           : [];
@@ -953,13 +1004,13 @@ export function generateProceduralDrafts(
 export async function researchAgentStrategy(intent: string, brandKit?: any): Promise<any> {
   const candidateStyles = rankStylesForPrompt(intent, 8);
   const topThreeStyles = candidateStyles.slice(0, 3);
-  const defaultCreativeDirections = topThreeStyles.map((style, idx) => ({
+  const defaultCreativeDirections = topThreeStyles.map((style) => ({
     name: `${style.name} — ${style.tagline}`,
     styleInspiration: `${style.name} (${style.category}, ${style.era})`,
     whatUserWantsToSee: `${style.description} Mood: ${style.mood.join(', ')}.`,
     spatialComposition: `Intentional layout guided by ${style.name}: ${style.tagline}. Clear focal hierarchy with ${style.typography.textTransform} display typography (${style.typography.headlineWeight} weight) and structured negative space.`,
-    aiImageDirection: `Bespoke AI-generated hero visual for "${intent}" rendered in ${style.name} aesthetic (${style.mood.join(', ')}), using color harmony ${style.palette.background}, ${style.palette.primary}, and ${style.palette.accent}.`,
-    headlineFont: idx === 0 ? 'Kreathief023' : style.typography.headlineFont,
+    aiImageDirection: `Bespoke hero visual for "${intent}" rendered in ${style.name} aesthetic (${style.mood.join(', ')}), natural directional lighting, tactile textures, clean negative space for typography, harmony ${style.palette.background}, ${style.palette.primary}, and ${style.palette.accent}, no text, no watermark.`,
+    headlineFont: style.typography.headlineFont,
     bodyFont: style.typography.bodyFont,
     palette: [
       style.palette.background,
@@ -990,7 +1041,7 @@ export async function researchAgentStrategy(intent: string, brandKit?: any): Pro
       ? `${topThreeStyles[0].name} palette (${topThreeStyles[0].mood.join(', ')})`
       : 'Neutral contemporary palette with a single strong accent color',
     spacingSystem: 'Balanced',
-    avoidanceRules: ['Generic stock imagery', 'Overused gradients', 'Clip art icons', 'Comic Sans or Impact'],
+    avoidanceRules: [...CORE_ANTI_SLOP_RULES, 'Overused gradients', 'Comic Sans or Impact'],
     palettes: topThreeStyles.map((s) => [
       s.palette.background,
       s.palette.surface,
@@ -999,10 +1050,18 @@ export async function researchAgentStrategy(intent: string, brandKit?: any): Pro
       s.palette.accent,
     ]),
     trends: topThreeStyles.map((s) => `${s.name}: ${s.tagline}`),
-    antiCliches: ['Generic stock imagery', 'Overused gradients', 'Clip art icons', 'Comic Sans or Impact'],
+    antiCliches: [...CORE_ANTI_SLOP_RULES, 'Overused gradients', 'Comic Sans or Impact'],
     creativeDirections: defaultCreativeDirections,
     layers: [],
   };
+
+  // Fast-path: when the user already provided an explicit, detailed brief (>= 18 words with
+  // concrete visual/copy directives), skip the 15-20s blocking Strategy LLM waterfall so the
+  // user's chosen Creative Director model (Opus 5.6 / GPT-6.3 / Sonnet 5.6) runs immediately.
+  const wordCount = intent.trim().split(/\s+/).filter(Boolean).length;
+  if (wordCount >= 18) {
+    return defaultStrategy;
+  }
 
   // Strategy failures must degrade gracefully, never kill the workflow.
   try {
@@ -1022,35 +1081,26 @@ export async function researchAgentStrategy(intent: string, brandKit?: any): Pro
       .join('\n');
 
     const data = await callBackendGeminiAPI({
-      modelName: 'anthropic/claude-sonnet-5.5',
-      systemInstruction: `You are a World-Class Creative Strategist and Executive Art Director (ex Pentagram / Wieden+Kennedy / Collins).
-Your job is NOT to pick from a rigid 3-template menu. Instead, deeply analyze the user's prompt to understand WHAT THE USER TRULY WANTS TO SEE — emotionally, culturally, compositionally, and visually.
+      modelName: 'anthropic/claude-haiku-5.5',
+      systemInstruction: `You are a Principal Creative Strategist and Executive Art Director (Pentagram / Wieden+Kennedy / Collins).
+Analyze the user's prompt from first principles to design 3 genuinely divergent, agency-grade creative directions -- NEVER 3 minor color swaps and NEVER generic AI template slop.
 
-We maintain an atlas of 65+ design movements and visual paradigms. Here are the top 8 candidate paradigms ranked for this request (you may adopt, fuse, remix, or invent beyond them if the user's vision calls for something even more specific):
+Top candidate paradigms from our 65+ movement atlas (adopt, remix, or invent beyond them as the brief demands):
 ${styleAtlasBrief}
 
-Also available are custom Kreathief display fonts (Kreathief050, Kreathief049, Kreathief048, Kreathief047, Kreathief041, Kreathief040, Kreathief034, Kreathief033, Kreathief032, Kreathief031, Kreathief030, Kreathief029, Kreathief028, Kreathief027, Kreathief026, Kreathief025, Kreathief024, Kreathief023, Kreathief022, Kreathief021, Kreathief020, Kreathief019, Kreathief018, Kreathief017, Kreathief016, Kreathief015, Kreathief014, Kreathief010, Kreathief009, Kreathief007, Kreathief006, Kreathief005, Kreathief004, Kreathief003, Kreathief002, Kreathief001) alongside Google Fonts (Syne, Space Grotesk, Playfair Display, Cormorant Garamond, Fraunces, Anton, Bebas Neue,Plus Jakarta Sans, Inter, DM Sans, JetBrains Mono).
+Typography palette: Google Fonts (Cormorant Garamond, Playfair Display, Fraunces, Syne, Space Grotesk, Bebas Neue, Plus Jakarta Sans, DM Sans, JetBrains Mono, Inter, Cinzel) and Kreathief bespoke display fonts (Kreathief001..Kreathief050).
 
-Given the user's design request, reason from first principles (never rely on canned category formulas):
-1. Answer the 6 core creative problem-solving questions:
-   - \`whatIsCommunicated\`: What is being communicated?
-   - \`audience\`: Who needs to receive the message?
-   - \`whatAudienceShouldFeel\`: What should the audience feel immediately upon seeing the piece?
-   - \`whatAudienceShouldUnderstand\`: What concrete facts, value, or story must the audience understand?
-   - \`desiredAudienceAction\`: What specific action should the audience take?
-   - \`effectiveVisualLanguage\`: What visual language will communicate this most effectively?
-2. Formulate \`userVisionHypothesis\`: what the user is picturing in their mind and what will make them feel "this AI read my mind".
-3. Define \`designObjective\`, \`coreMetaphor\`, \`headingFont\`, \`bodyFont\`, \`colorPsychology\`, \`spacingSystem\`, \`antiCliches\`, \`palettes\`, and \`trends\`.
-4. Invent 3 bespoke \`creativeDirections\` specifically decided for this prompt. Each direction must be a complete, unique creative vision — NOT a generic layout label:
-   - \`name\`: A vivid title for this creative direction
-   - \`styleInspiration\`: Which paradigm(s) from the 65+ style atlas (or bespoke fusion) it draws from
-   - \`whatUserWantsToSee\`: Why this direction fulfills the user's unspoken visual expectation
-   - \`spatialComposition\`: Concrete art direction for layout, focal hierarchy, negative space, and vector accents
-   - \`aiImageDirection\`: Exact art direction for the live AI-generated hero image/cutout so it matches the prompt and aesthetic
-   - \`headlineFont\` & \`bodyFont\`: Intentional font pairing for this specific direction
-   - \`palette\`: 5 hex colors [background, surface, text, primary, accent]
-${brandContext}
-Be specific and opinionated. Return ONLY valid JSON.`,
+ANTI-SLOP STRATEGY LAWS:
+- NEVER propose dark purple/indigo gradients with neon glow orbs unless the user explicitly asked for cyberpunk or neon rave aesthetics.
+- Each of the 3 creativeDirections MUST use a distinct structural layout and distinct tonal ground (e.g., 1 light editorial paper/stone ground, 1 deep matte dark/charcoal ground, 1 bold cultural/color-field poster ground).
+- Populate antiCliches with concrete domain-specific visual and copywriting traps to avoid (always banning generic glassmorphism cards, baked image text, and buzzword copy like "Elevate" / "Unleash").
+- Keep aiImageDirection grounded in authentic camera optics, directional lighting, tactile materials, and uncluttered text quadrants (never "8k octane render masterpiece").
+
+Return ONLY valid JSON with:
+1. whatIsCommunicated, audience, whatAudienceShouldFeel, whatAudienceShouldUnderstand, desiredAudienceAction, effectiveVisualLanguage, userVisionHypothesis
+2. designObjective, coreMetaphor, typographyPairing ({heading, body}), colorPsychology, spacingSystem, antiCliches, palettes, trends
+3. 3 bespoke creativeDirections: [{ name, styleInspiration, whatUserWantsToSee, spatialComposition, aiImageDirection, headlineFont, bodyFont, palette (5 hex colors: [background, surface, text, primary, accent]) }]
+${brandContext}`,
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: {
@@ -1126,10 +1176,40 @@ Be specific and opinionated. Return ONLY valid JSON.`,
       return defaultStrategy;
     }
 
-    const resolvedDirections =
+    const rawDirections =
       Array.isArray(parsed.creativeDirections) && parsed.creativeDirections.length > 0
         ? parsed.creativeDirections.slice(0, 3)
         : defaultCreativeDirections;
+    const resolvedDirections = rawDirections.map((d: any, idx: number) => {
+      const fallbackDir = defaultCreativeDirections[idx] || defaultCreativeDirections[0];
+      const validPalette =
+        Array.isArray(d?.palette) &&
+        d.palette.length >= 3 &&
+        d.palette.every((c: unknown) => typeof c === 'string' && HEX_COLOR_GUARD_RE.test(c.trim()))
+          ? d.palette.slice(0, 5).map((c: string) => c.trim())
+          : fallbackDir.palette;
+      const cleanImageDir = String(d?.aiImageDirection || fallbackDir.aiImageDirection)
+        .replace(STRATEGY_SLOP_RE, '')
+        .replace(/\s*,\s*,+/g, ', ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      return {
+        ...fallbackDir,
+        ...d,
+        headlineFont: d?.headlineFont || fallbackDir.headlineFont,
+        bodyFont: d?.bodyFont || fallbackDir.bodyFont,
+        palette: validPalette,
+        aiImageDirection: cleanImageDir || fallbackDir.aiImageDirection,
+      };
+    });
+    const mergedAntiCliches = Array.from(
+      new Set([
+        ...(Array.isArray(parsed.antiCliches)
+          ? parsed.antiCliches.filter((x: unknown) => typeof x === 'string' && x.trim())
+          : []),
+        ...CORE_ANTI_SLOP_RULES,
+      ])
+    ).slice(0, 10);
 
     return {
       designObjective: parsed.designObjective || defaultStrategy.designObjective,
@@ -1147,9 +1227,10 @@ Be specific and opinionated. Return ONLY valid JSON.`,
       },
       colorPsychology: parsed.colorPsychology || defaultStrategy.colorPsychology,
       spacingSystem: parsed.spacingSystem || defaultStrategy.spacingSystem,
+      avoidanceRules: mergedAntiCliches,
       palettes: Array.isArray(parsed.palettes) ? parsed.palettes.slice(0, 3) : defaultStrategy.palettes,
       trends: Array.isArray(parsed.trends) ? parsed.trends : defaultStrategy.trends,
-      antiCliches: parsed.antiCliches,
+      antiCliches: mergedAntiCliches,
       creativeDirections: resolvedDirections,
       layers: [],
     };

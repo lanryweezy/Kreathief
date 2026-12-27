@@ -46,7 +46,7 @@ export const geminiSchemaToJsonSchema = (schema: any): any => {
 export type ReasoningModelRole = 'planning' | 'creative_chat' | 'fast_routing' | 'vision_critic';
 
 export const REASONING_MODEL_PORTFOLIO: Record<ReasoningModelRole, string> = {
-  planning: 'anthropic/claude-sonnet-5.5',
+  planning: 'anthropic/claude-sonnet-5.6',
   creative_chat: 'anthropic/claude-haiku-5.5',
   fast_routing: 'anthropic/claude-haiku-5.5',
   vision_critic: 'google/gemini-3.5-flash-lite',
@@ -56,7 +56,7 @@ export const selectReasoningModelForRole = (role: ReasoningModelRole, preferredM
   if (preferredModel && preferredModel.trim().length > 0) {
     return preferredModel.trim();
   }
-  return REASONING_MODEL_PORTFOLIO[role] || 'anthropic/claude-sonnet-5.5';
+  return REASONING_MODEL_PORTFOLIO[role] || 'anthropic/claude-sonnet-5.6';
 };
 
 export const buildOpenRouterPayload = (payload: any) => {
@@ -121,25 +121,28 @@ export const buildOpenRouterPayload = (payload: any) => {
     'gemini-2.0-flash': 'anthropic/claude-haiku-5.5',
     'gemini-2.5-flash': 'anthropic/claude-haiku-5.5',
     'gemini-2.5-flash-preview': 'anthropic/claude-haiku-5.5',
-    'gemini-2.5-pro': 'anthropic/claude-sonnet-5.5',
-    'gemini-2.5-pro-preview': 'anthropic/claude-sonnet-5.5',
-    'claude-sonnet-4': 'anthropic/claude-sonnet-5.5',
-    'claude-opus-4': 'anthropic/claude-opus-5.5',
+    'gemini-2.5-pro': 'anthropic/claude-sonnet-5.6',
+    'gemini-2.5-pro-preview': 'anthropic/claude-sonnet-5.6',
+    'claude-sonnet-4': 'anthropic/claude-sonnet-5.6',
+    'claude-opus-4': 'anthropic/claude-opus-5.6',
     'claude-sonnet-5.5': 'anthropic/claude-sonnet-5.5',
+    'claude-sonnet-5.6': 'anthropic/claude-sonnet-5.6',
     'claude-opus-5.5': 'anthropic/claude-opus-5.5',
+    'claude-opus-5.6': 'anthropic/claude-opus-5.6',
     'claude-haiku-5.5': 'anthropic/claude-haiku-5.5',
     'gpt-4o': 'openai/gpt-4o',
     'gpt-4o-mini': 'openai/gpt-4o-mini',
     'gpt-6-sol': 'openai/gpt-6-sol',
     'gpt-6.2-astra': 'openai/gpt-6.2-astra',
+    'gpt-6.3-astra': 'openai/gpt-6.3-astra',
     'deepseek-v4.1-flash': 'deepseek/deepseek-v4.1-flash',
-    'qwen-4-max': 'anthropic/claude-sonnet-5.5',
+    'qwen-4-max': 'anthropic/claude-sonnet-5.6',
     o3: 'openai/o3',
     'llama-4-scout': 'meta-llama/llama-4-scout',
   };
-  const rawModel = payload.modelName || getSelectedAiModel() || 'anthropic/claude-sonnet-5.5';
+  const rawModel = payload.modelName || getSelectedAiModel() || 'anthropic/claude-sonnet-5.6';
   // If the model already looks like an OpenRouter path (contains '/'), use it directly.
-  const model = rawModel.includes('/') ? rawModel : (modelMap[rawModel] ?? 'anthropic/claude-sonnet-5.5');
+  const model = rawModel.includes('/') ? rawModel : (modelMap[rawModel] ?? 'anthropic/claude-sonnet-5.6');
 
   const max_tokens = payload.generationConfig?.maxOutputTokens ?? 8192;
   const isJSON = payload.generationConfig?.responseMimeType === 'application/json';
@@ -845,7 +848,6 @@ export const editImage = async (
 
 export const removeBackground = async (base64Image: string): Promise<string> => {
   try {
-    const { aiModelsService } = await import('./aiModelsService');
     const briaResult = await aiModelsService.removeBackgroundBria(base64Image);
     if (briaResult) {
       return briaResult;
@@ -865,9 +867,10 @@ export const rewriteTextTone = async (text: string, instruction: string): Promis
       return text;
     }
 
-    const systemInstruction = `You are a world-class Brand Voice Copywriter for a design tool.
+    const systemInstruction = `You are a Principal Brand Voice Copywriter for a design tool.
 Your job is to rewrite the user's text based on their instruction.
 If the instruction involves "African Context", "Nigerian Context", or "Localized", you must use culturally resonant terms, subtle slang (e.g. "Naija", "Wahala", "Oya"), and speak directly to that specific demographic while remaining highly professional and engaging for a premium brand.
+NEVER use AI buzzword cliches ("Elevate", "Unleash", "Unlock", "Seamless", "Game-changer", "Experience the future", "Crafted with passion", "Discover more") or emojis.
 
 Return ONLY the rewritten text, with no markdown formatting or quotes. Keep it concise enough to fit in a standard design layout.`;
 
@@ -929,7 +932,25 @@ Return ONLY the exact font name. Nothing else.`;
     });
 
     const parsed = safeParseJSON<string | null>(data.text || 'null', null);
-    return parsed || 'Inter';
+    const allowedFonts = [
+      'Inter',
+      'Playfair Display',
+      'Space Grotesk',
+      'Syne',
+      'Anton',
+      'Oswald',
+      'Roboto Mono',
+      'Archivo Black',
+      'Cinzel',
+      'Bebas Neue',
+      'Lora',
+      'Montserrat',
+      'Outfit',
+      'Plus Jakarta Sans',
+      'Clash Display',
+    ];
+    const matched = allowedFonts.find((f) => f.toLowerCase() === (parsed || '').trim().toLowerCase());
+    return matched || 'Inter';
   } catch (error) {
     log.error('suggestTypographyForText Error:', error);
     return 'Inter';
@@ -945,7 +966,8 @@ export const generateText = async (
       return currentText;
     }
 
-    const systemInstruction = `You are a creative copywriter. ${instruction}\nMaintain the original language. Keep it concise. Return ONLY the rewritten text.`;
+    const systemInstruction = `You are a Principal Brand Copywriter. ${instruction}
+Maintain the original language. Keep it concise and human-sounding. NEVER use AI buzzword cliches ("Elevate", "Unleash", "Unlock", "Seamless", "Game-changer", "Experience the future", "Discover more") or emojis. Return ONLY the rewritten text.`;
 
     const data = await callBackendGeminiAPI({
       modelName: 'gemini-2.5-flash',
@@ -965,7 +987,7 @@ export const generateText = async (
       systemInstruction: systemInstruction,
     });
 
-    // 🤖 Astra: Force strict JSON output for strings to eliminate conversational preamble
+    // Force strict JSON output for strings to eliminate conversational preamble
     const parsed = safeParseJSON<string | null>(data.text || 'null', null);
 
     if (!parsed || parsed.trim() === currentText.trim()) {
@@ -1114,7 +1136,7 @@ export const generateTextOptions = async (topic: string): Promise<string[]> => {
     const data = await callBackendGeminiAPI({
       modelName: 'gemini-2.5-flash',
       systemInstruction:
-        "You are a creative copywriter. Generate 5 creative, short, and catchy phrases about the user's topic. Useful for posters or social media. Return them as a simple JSON string array.",
+        'You are a Principal Brand Copywriter. Generate 5 sharp, distinct, human-crafted poster/social headlines (2-6 words each) grounded in the user topic. Vary the angle across the 5 options (editorial, bold/direct, poetic, cultural, offer-led). NEVER use AI buzzword cliches ("Elevate", "Unleash", "Unlock", "Seamless", "Experience the future", "Crafted with passion", "Discover more") or emojis. Return ONLY valid JSON.',
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: {
@@ -1151,9 +1173,11 @@ export const generateTextOptions = async (topic: string): Promise<string[]> => {
   }
 };
 
-const ENHANCE_PROMPT_SYSTEM_V1 = `
-You are an expert prompt engineer for AI image generators.
-`;
+const ENHANCE_PROMPT_SYSTEM_V1 = `You are a Principal Commercial Photographer and Art Director writing prompts for modern image generation models (FLUX, Nano Banana 3, Recraft).
+Rules:
+- Describe authentic camera optics (e.g. 50mm/85mm prime), directional lighting, tactile material textures, and deliberate negative space for typography.
+- NEVER use outdated buzzword spam ("8k resolution", "ultra detailed", "masterpiece", "trending on artstation", "award winning", "3D Octane render").
+- NEVER request text, letters, logos, or watermarks inside the generated image; explicitly specify clean negative space and zero text.`;
 const getArchetypeGuidance = (archetype?: string): string => {
   if (archetype && promptArchetypeStrategies.has(archetype)) {
     return promptArchetypeStrategies.get(archetype)!.guidance;
@@ -1161,9 +1185,51 @@ const getArchetypeGuidance = (archetype?: string): string => {
   return DEFAULT_ARCHETYPE_GUIDANCE;
 };
 
+const IMAGE_SLOP_BUZZWORDS_RE =
+  /\b(?:8k\s+resolution|8k\s+uhd|8k|4k\s+ultra\s*hd|ultra[\s-]+detailed|hyper[\s-]*realistic|photo[\s-]*realistic|masterpiece|trending\s+on\s+artstation|artstation|award[\s-]+winning|best\s+quality|3d\s+octane\s+render|octane\s+render|unreal\s+engine\s*5?|highly\s+detailed|insane\s+detail)\b/gi;
+
+/**
+ * Strips legacy AI buzzword spam and deduplicates repeated "no text" / "no watermark" clauses
+ * so modern models (FLUX, Recraft v4, Nano Banana 3) receive clean photographic direction.
+ */
+export function scrubImagePromptSlop(prompt: string): string {
+  const cleaned = String(prompt || '')
+    .replace(IMAGE_SLOP_BUZZWORDS_RE, '')
+    .replace(/\s*,\s*,+/g, ', ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s,.;:]+|[\s,;]+$/g, '')
+    .trim();
+
+  const seenNegations = new Set<string>();
+  const parts = cleaned
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .filter((part) => {
+      const key = part.toLowerCase().replace(/\.$/, '');
+      if (
+        key === 'no text' ||
+        key === 'no watermark' ||
+        key === 'no watermarks' ||
+        key === 'no logo' ||
+        key === 'no logos'
+      ) {
+        const canonical = key.replace(/s$/, '');
+        if (seenNegations.has(canonical)) {
+          return false;
+        }
+        seenNegations.add(canonical);
+      }
+      return true;
+    });
+
+  return parts.join(', ').trim();
+}
+
 export const enhancePromptWithArchetype = async (simplePrompt: string, archetype?: string): Promise<string> => {
   try {
-    const sanitizedPrompt = simplePrompt.trim().substring(0, 1000);
+    const sanitizedPrompt =
+      scrubImagePromptSlop(simplePrompt.trim().substring(0, 1000)) || simplePrompt.trim().substring(0, 1000);
     const archetypeGuidance = getArchetypeGuidance(archetype);
     const systemPrompt = `${ENHANCE_PROMPT_SYSTEM_V1}\nArchetype Directive: ${archetypeGuidance}\nKeep the output under 60 words. Return ONLY the enhanced prompt as a JSON string.`;
 
@@ -1194,7 +1260,7 @@ export const enhancePromptWithArchetype = async (simplePrompt: string, archetype
       log.warn('[GeminiService] enhancePrompt failed to parse response, using local enhancement');
       return enhancePromptLocally(sanitizedPrompt, archetype);
     }
-    return parsed;
+    return scrubImagePromptSlop(parsed) || enhancePromptLocally(sanitizedPrompt, archetype);
   } catch (error) {
     log.warn('[GeminiService] Prompt Enhancer cloud call failed, using local enhancement fallback', error);
     return enhancePromptLocally(simplePrompt, archetype);
@@ -1202,11 +1268,12 @@ export const enhancePromptWithArchetype = async (simplePrompt: string, archetype
 };
 
 const enhancePromptLocally = (simplePrompt: string, archetype?: string): string => {
-  const clean = simplePrompt.trim();
-  if (archetype && promptArchetypeStrategies.has(archetype)) {
-    return `${clean}${promptArchetypeStrategies.get(archetype)!.localSuffix}`;
-  }
-  return `${clean}${DEFAULT_ARCHETYPE_LOCAL_SUFFIX}`;
+  const clean = scrubImagePromptSlop(simplePrompt.trim()) || simplePrompt.trim();
+  const suffix =
+    archetype && promptArchetypeStrategies.has(archetype)
+      ? promptArchetypeStrategies.get(archetype)!.localSuffix
+      : DEFAULT_ARCHETYPE_LOCAL_SUFFIX;
+  return scrubImagePromptSlop(`${clean}${suffix}`);
 };
 
 export const enhancePrompt = async (simplePrompt: string, archetype?: string): Promise<string> => {
@@ -1218,15 +1285,16 @@ export const generateDesignTheme = async (prompt: string): Promise<DesignTheme> 
     // 🤖 Astra: Sanitize and truncate user input to prevent prompt injection and payload bloat
     const sanitizedPrompt = prompt.trim().substring(0, 1000);
     const availableFonts = FONT_FAMILIES.join(', ');
-    const systemPrompt = `
-      You are a world-class graphic designer. 
-      Generate a design theme (colors and fonts) based on the user's description.
-      
-      You must pick fonts ONLY from this list: ${availableFonts}.
-      If the exact font isn't suitable, pick the closest match from the list.
-      
-      Return JSON only.
-    `;
+    const systemPrompt = `You are a Principal Brand Identity Director.
+Generate a cohesive, agency-grade 60-30-10 design theme (palette and typography pairing) specifically tailored to the user's brief.
+
+RULES:
+1. Pick fonts ONLY from this list: ${availableFonts}.
+2. NEVER use the same font for headingFont and bodyFont -- pair an expressive display or serif headingFont with a clean readable bodyFont.
+3. Guarantee high legibility: primaryColor MUST have >= 7:1 contrast against backgroundColor, and secondaryColor >= 4.5:1 against backgroundColor.
+4. NEVER default to generic dark purple/neon cyan palettes unless the prompt explicitly asks for cyberpunk or neon club aesthetics. Match the real domain (warm bone/espresso for luxury, matte charcoal/vermilion for culture, crisp paper/cobalt for editorial/fintech, warm cream/terracotta for food).
+
+Return ONLY valid JSON.`;
 
     const data = await callBackendGeminiAPI({
       modelName: 'gemini-2.5-flash',
@@ -1273,13 +1341,13 @@ export const generateDesignTheme = async (prompt: string): Promise<DesignTheme> 
   } catch (error) {
     log.warn('Theme Generation Cloud Error, using local theme synthesis', error, { prompt: prompt.substring(0, 100) });
     return {
-      name: `${prompt.slice(0, 20)} Modern`,
-      backgroundColor: '#0F172A',
-      primaryColor: '#F8FAFC',
-      secondaryColor: '#94A3B8',
-      accentColor: '#3B82F6',
-      headingFont: 'Inter',
-      bodyFont: 'Inter',
+      name: `${prompt.slice(0, 20)} Editorial`,
+      backgroundColor: '#111318',
+      primaryColor: '#F5F3EF',
+      secondaryColor: '#B8B5AE',
+      accentColor: '#D97706',
+      headingFont: 'Space Grotesk',
+      bodyFont: 'Plus Jakarta Sans',
     };
   }
 };
@@ -1328,19 +1396,13 @@ export const analyzeDesign = async (base64Image: string, query: string): Promise
   }
 };
 
-const GENERATE_LAYOUT_SYSTEM_V1 = `
-  You are a layout generator engine. Based on the description, return a JSON object containing a list of text layers and shape layers.
-
-  Canvas size is roughly 1080x1080.
-
-  Return JSON in this format:
-  {
-     "textLayers": [{ "text": "Heading", "x": 100, "y": 100, "fontSize": 40, "color": "#000", "width": 300, "textAlign": "center" }],
-     "shapeLayers": [{ "type": "rectangle", "x": 0, "y": 0, "width": 100, "height": 100, "color": "#f00" }]
-  }
-
-  Keep it simple but effective.
-`.trim();
+const GENERATE_LAYOUT_SYSTEM_V1 =
+  `You are a Principal Editorial Layout Architect designing a 1080x1080 multi-layer composition.
+Rules:
+- Reserve 30%-40% open negative space with >= 64px safe margins from canvas edges.
+- Create clear typographic hierarchy (headline 3x-4.5x larger than supporting copy) on ONE consistent alignment axis (left-aligned editorial column OR centered).
+- Zero overlapping text blocks, zero generic buzzword copy ("Elevate", "Unleash", "Lorem ipsum"), and at most 2-4 purposeful supporting shapes (no decorative clutter).
+Return ONLY valid JSON with textLayers and shapeLayers.`.trim();
 
 export const generateLayout = async (prompt: string): Promise<any> => {
   try {
@@ -1481,8 +1543,9 @@ export const expandImage = async (base64Image: string): Promise<string> => {
 
 export const generatePattern = async (prompt: string): Promise<string> => {
   try {
+    const cleanPrompt = scrubImagePromptSlop(prompt) || 'minimal geometric motif';
     return await generateImage(
-      `Seamless pattern texture, ${prompt}, flat view, top down, high quality wallpaper style`,
+      `Seamless tileable repeating surface pattern of ${cleanPrompt}, flat 2D orthographic top-down view, edge-to-edge repeat on all four sides, balanced visual density, no borders, no frames, no text, no watermark`,
       '1:1',
       'standard'
     );
@@ -1505,27 +1568,20 @@ export const optimizeLayout = async (layers: any[], canvasWidth: number, canvasH
       height: l.height,
     }));
 
-    const systemPrompt = `
-      You are a layout optimization engine.
-      Analyze the provided graphic design elements and rearrange them into a professional, balanced composition.
-      Canvas size: ${canvasWidth}x${canvasHeight}.
-      
-      Rules:
-      1. Keep all layers.
-      2. Return ONLY the modified properties (x, y, width, height) for each layer ID.
-      3. Ensure clear visual hierarchy and alignment.
-      
-      Return JSON format:
-      [
-        { "id": "layer_1", "x": 100, "y": 100, "width": 200, "height": 50 },
-        ...
-      ]
-    `;
+    const systemPrompt = `You are a Principal Layout Grid Optimizer operating on a ${canvasWidth}x${canvasHeight}px canvas.
+Rules:
+1. Keep every provided layer ID; return ONLY modified geometry (id, x, y, width, height).
+2. Enforce >= 64px safe margins from canvas edges (for 9:16 vertical canvases, keep clear of top 14% and bottom 20%).
+3. Guarantee ZERO overlapping text layers and clean vertical rhythm (>= 18px gap between stacked text blocks).
+4. Snap text blocks to ONE deliberate alignment axis and preserve at least 30% open negative space.
+Return ONLY a valid JSON array.`;
 
     const data = await callBackendGeminiAPI({
       modelName: 'gemini-2.5-flash',
+      systemInstruction: systemPrompt,
       generationConfig: {
         responseMimeType: 'application/json',
+        temperature: 0.25,
         responseSchema: {
           type: SchemaType.ARRAY,
           items: {
@@ -1544,7 +1600,9 @@ export const optimizeLayout = async (layers: any[], canvasWidth: number, canvasH
       contents: [
         {
           role: 'user',
-          parts: [{ text: `${systemPrompt}\n\nCurrent Layout: ${JSON.stringify(simplifiedLayers)}` }],
+          parts: [
+            { text: `Optimize this layout for ${canvasWidth}x${canvasHeight}px:\n${JSON.stringify(simplifiedLayers)}` },
+          ],
         },
       ],
     });
@@ -1665,10 +1723,10 @@ export const generateAIVector = async (
         artistic: 'Use a stylized, artistic interpretation with expressive shapes.',
       }[stylePreset] || 'Use precise, clean paths.';
 
-    const systemPrompt = `You are a professional vector artist. Generate a clean, high-quality vector graphic based on the prompt. Represent the graphic as multiple SVG path 'd' attributes with corresponding hex colors. ${styleGuide}
-    Assume a viewBox of 0 0 100 100. Be precise and creative. Return as a JSON array of objects.`;
+    const systemPrompt = `You are a Swiss Geometric Vector Artist. Generate a crisp, flat vector mark based on the prompt using multiple SVG path 'd' attributes with disciplined flat hex colors and balanced negative space. Avoid text, watermarks, or messy gradients. ${styleGuide}
+    Assume a viewBox of 0 0 100 100. Be precise and restrained. Return as a JSON array of objects.`;
 
-    // 🤖 Astra: Sanitize and truncate user input to prevent prompt injection and payload bloat
+    // Sanitize and truncate user input to prevent prompt injection and payload bloat
     const sanitizedPrompt = prompt.trim().substring(0, 1000);
 
     const data = await callBackendGeminiAPI({

@@ -4,6 +4,7 @@
  */
 
 import { Layer, Artboard, AnimationSettings } from '../types';
+import { log } from '../utils/log';
 import { exportDesignToImage, exportToCanvas, layerToDesignNode } from './exportService';
 import {
   applyMotionToLayerForCanvas,
@@ -14,8 +15,20 @@ import {
   hasArtboardMotion,
 } from '../utils/motion/motionEngine';
 import { renderMotionOverlayToCanvas } from '../utils/motion/motionOverlays';
+import { renderKaraokeCaptionsToCanvas } from '../utils/motion/karaokeCaptions';
+import {
+  collectArtboardVideoUrls,
+  computeSyncedVideoTime,
+  disposePreloadedVideos,
+  drawVideoFrameToCanvas,
+  hasArtboardVideoContent,
+  isVideoImageLayer,
+  preloadVideoElement,
+  seekVideoDeterministically,
+} from '../utils/motion/videoBackdropSync';
 import { motionAudioEngine } from '../utils/motion/motionAudioEngine';
 import { muxMp4FromWebCodecs, type Mp4EncodedSample, type Mp4MuxAudioConfig } from '../utils/motion/mp4IsoMuxer';
+import { renderArtboardTransition, type ArtboardTransitionId } from '../utils/motion/artboardTransitions';
 
 function applyEasing(t: number, easing: AnimationSettings['easing'] = 'ease-out'): number {
   return evaluateEasing(t, easing);
@@ -35,6 +48,8 @@ export interface VideoExportOptions {
   backgroundColor?: string;
   includeAudio?: boolean;
   useFastBitmapCache?: boolean;
+  transition?: ArtboardTransitionId;
+  signal?: AbortSignal;
 }
 
 /**
@@ -73,6 +88,7 @@ export interface PreCachedLayerBitmap {
   layer: Layer;
   source: ImageBitmap | HTMLCanvasElement;
   isImageBitmap: boolean;
+  videoSrc?: string;
   originX: number; // artboard px where bitmap (0,0) sits
   originY: number;
   bitmapWidth: number; // scaled px
@@ -126,6 +142,24 @@ async function preRasterizeLayerBitmaps(
     }
     const w = Math.max(1, layer.width || 100);
     const h = Math.max(1, layer.height || 100);
+
+    // Native video layers render live seeked frames per timestamp instead of static raster bitmaps
+    if (isVideoImageLayer(layer)) {
+      const placeholder = document.createElement('canvas');
+      placeholder.width = 1;
+      placeholder.height = 1;
+      results.push({
+        layer,
+        source: placeholder,
+        isImageBitmap: false,
+        videoSrc: layer.videoSrc,
+        originX: layer.x,
+        originY: layer.y,
+        bitmapWidth: Math.max(1, Math.round(w * scale)),
+        bitmapHeight: Math.max(1, Math.round(h * scale)),
+      });
+      continue;
+    }
     const diag = Math.hypot(w, h);
     const shadowBlur = layer.shadow?.blur || 0;
     const shadowOff = Math.max(Math.abs(layer.shadow?.offsetX || 0), Math.abs(layer.shadow?.offsetY || 0));
@@ -156,6 +190,7 @@ async function preRasterizeLayerBitmaps(
       background: false,
       quality: 1,
       preloadedImageCache: sharedImageCache,
+      skipBlobEncoding: true,
     });
 
     let source: ImageBitmap | HTMLCanvasElement = offscreen;
@@ -210,10 +245,11 @@ function drawPreCachedBitmapsFrame(
   bitmaps: PreCachedLayerBitmap[],
   timeSec: number,
   totalDuration: number,
-  scale: number
+  scale: number,
+  preloadedVideos?: Map<string, HTMLVideoElement>
 ): void {
   for (const item of bitmaps) {
-    const { layer, source: bmp, originX, originY, bitmapWidth, bitmapHeight } = item;
+    const { layer, source: bmp, videoSrc, originX, originY, bitmapWidth, bitmapHeight } = item;
     const m = evaluateLayerMotionAtTime(layer, timeSec, totalDuration);
     if (m.isHidden || m.opacity <= 0.001) {
       continue;
@@ -230,13 +266,31 @@ function drawPreCachedBitmapsFrame(
       targetCtx.globalCompositeOperation = mapBlendModeToCompositeOp(layer.blendMode);
     }
     targetCtx.translate(cx + m.dx * scale, cy + m.dy * scale);
-    if (Math.abs(m.rotationDeg) > 0.01) {
-      targetCtx.rotate((m.rotationDeg * Math.PI) / 180);
+    const totalRot = (videoSrc ? layer.rotation || 0 : 0) + m.rotationDeg;
+    if (Math.abs(totalRot) > 0.01) {
+      targetCtx.rotate((totalRot * Math.PI) / 180);
     }
     if (Math.abs(m.scaleX - 1) > 0.002 || Math.abs(m.scaleY - 1) > 0.002) {
       targetCtx.scale(m.scaleX, m.scaleY);
     }
-    targetCtx.drawImage(bmp, drawX, drawY, bitmapWidth, bitmapHeight);
+
+    if (videoSrc && preloadedVideos?.has(videoSrc)) {
+      const videoEl = preloadedVideos.get(videoSrc)!;
+      const imgLayer = layer as Extract<Layer, { type: 'image' }>;
+      const layerW = (layer.width || 100) * scale;
+      const layerH = (layer.height || 100) * scale;
+      drawVideoFrameToCanvas(targetCtx, videoEl, -layerW / 2, -layerH / 2, layerW, layerH, {
+        fit: 'cover',
+        opacity: layer.opacity ?? 1,
+        cornerRadius: (imgLayer.cornerRadius || 0) * scale,
+        maskPath: imgLayer.maskType === 'lasso' ? imgLayer.maskPath : undefined,
+        maskScale: scale,
+        flipX: Boolean(imgLayer.flipX),
+        flipY: Boolean(imgLayer.flipY),
+      });
+    } else {
+      targetCtx.drawImage(bmp, drawX, drawY, bitmapWidth, bitmapHeight);
+    }
     targetCtx.restore();
   }
 }
@@ -256,6 +310,7 @@ async function tryExportWithWebCodecsMp4(params: {
   artboard: Artboard;
   includeAudio: boolean;
   onProgress?: (progress: number, stage: string) => void;
+  signal?: AbortSignal;
   renderFrame: (frameIndex: number, currentTimeSec: number) => Promise<void>;
 }): Promise<Blob | null> {
   const g = globalThis as any;
@@ -337,6 +392,9 @@ async function tryExportWithWebCodecsMp4(params: {
     const keyInterval = Math.max(15, Math.round(params.fps * 2));
 
     for (let i = 0; i < params.totalFrames; i++) {
+      if (params.signal?.aborted) {
+        throw new DOMException('Export cancelled', 'AbortError');
+      }
       if (encoderError) {
         throw encoderError;
       }
@@ -370,16 +428,20 @@ async function tryExportWithWebCodecsMp4(params: {
       return null;
     }
 
-    // Optional deterministic AAC-LC audio encoding from offline faded stereo AudioBuffer
+    // Optional deterministic AAC-LC audio encoding from offline faded stereo AudioBuffer (Soundtrack + AI Voiceover mix)
     let audioMuxConfig: Mp4MuxAudioConfig | null = null;
     const audioTrack = params.artboard.motionSettings?.audioTrack;
+    const sfxTrack = params.artboard.motionSettings?.sfxTrack;
+    const voiceoverTrack = params.artboard.motionSettings?.voiceoverTrack;
+    const activeTracks = [audioTrack, sfxTrack, voiceoverTrack].filter((t): t is NonNullable<typeof t> =>
+      Boolean(t?.url && !t.muted)
+    );
     const AudioEncoderCtor = g.AudioEncoder;
     const AudioDataCtor = g.AudioData;
 
     if (
       params.includeAudio &&
-      audioTrack &&
-      !audioTrack.muted &&
+      activeTracks.length > 0 &&
       typeof AudioEncoderCtor === 'function' &&
       typeof AudioDataCtor === 'function'
     ) {
@@ -391,8 +453,8 @@ async function tryExportWithWebCodecsMp4(params: {
           bitrate: 128_000,
         });
         if (audioSupport?.supported) {
-          params.onProgress?.(0.88, 'Encoding stereo AAC soundtrack...');
-          const renderedAudio = await motionAudioEngine.renderExportAudioBuffer(audioTrack, params.duration, 48000);
+          params.onProgress?.(0.88, 'Encoding stereo AAC audio mix...');
+          const renderedAudio = await motionAudioEngine.renderExportAudioTracks(activeTracks, params.duration, 48000);
           if (renderedAudio && renderedAudio.length > 0) {
             const audioSamples: Mp4EncodedSample[] = [];
             let audioAsc: Uint8Array | undefined;
@@ -482,14 +544,18 @@ async function tryExportWithWebCodecsMp4(params: {
     );
     params.onProgress?.(1, 'MP4 export complete');
     return new Blob([mp4Bytes.buffer as ArrayBuffer], { type: 'video/mp4' });
-  } catch {
+  } catch (err) {
     try {
       if (videoEncoder.state !== 'closed') {
         videoEncoder.close();
       }
-    } catch {
-      // Ignore cleanup error
+    } catch (closeErr) {
+      log.warn('[VideoExport] Failed closing VideoEncoder after error', { error: closeErr });
     }
+    if ((err as { name?: string })?.name === 'AbortError' || params.signal?.aborted) {
+      throw err instanceof Error ? err : new DOMException('Export cancelled', 'AbortError');
+    }
+    log.warn('[VideoExport] WebCodecs MP4 encode failed, falling back to MediaRecorder', { error: err });
     return null;
   }
 }
@@ -546,8 +612,25 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
   const baseLayers = artboard.layers || [];
   const resolvedBg = (artboard as any).backgroundColor || options.backgroundColor || '#ffffff';
   const hasAnimatedLayers =
-    baseLayers.some((l) => hasAnyMotion(l.animation)) || hasArtboardMotion(artboard.motionSettings);
+    baseLayers.some((l) => hasAnyMotion(l.animation)) ||
+    hasArtboardMotion(artboard.motionSettings) ||
+    hasArtboardVideoContent(artboard);
   const sharedFrameImageCache = new Map<string, HTMLImageElement>();
+  const preloadedVideos = new Map<string, HTMLVideoElement>();
+  const videoUrlsToPreload = collectArtboardVideoUrls(artboard);
+  let videoSnapCanvas: HTMLCanvasElement | null = null;
+  if (videoUrlsToPreload.length > 0) {
+    videoSnapCanvas = document.createElement('canvas');
+    options.onProgress?.(0.02, 'Preloading AI video backdrop streams...');
+    await Promise.all(
+      videoUrlsToPreload.map(async (url) => {
+        const videoEl = await preloadVideoElement(url);
+        if (videoEl) {
+          preloadedVideos.set(url, videoEl);
+        }
+      })
+    );
+  }
   const hasCameraMotion = Boolean(artboard.motionSettings?.camera && artboard.motionSettings.camera !== 'static');
   const frameBufferCanvas = hasCameraMotion ? document.createElement('canvas') : null;
   if (frameBufferCanvas) {
@@ -629,6 +712,46 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
     const renderTarget = frameBufferCanvas || canvas;
     const targetCtx = renderTarget.getContext('2d');
 
+    // Seek all active AI video backdrops and video layers deterministically to exact timeline timestamp
+    const videoBackdrop = artboard.motionSettings?.videoBackdrop;
+    const seekPromises: Promise<void>[] = [];
+    if (videoBackdrop?.src && preloadedVideos.has(videoBackdrop.src)) {
+      const vEl = preloadedVideos.get(videoBackdrop.src)!;
+      const synced = computeSyncedVideoTime(currentTimeSec, {
+        startOffset: videoBackdrop.startOffset,
+        playbackRate: videoBackdrop.playbackRate,
+        loop: videoBackdrop.loop,
+        videoDuration: Number.isFinite(vEl.duration) && vEl.duration > 0 ? vEl.duration : videoBackdrop.duration,
+      });
+      seekPromises.push(seekVideoDeterministically(vEl, synced));
+    }
+    for (const l of baseLayers) {
+      if (l.visible !== false && isVideoImageLayer(l) && preloadedVideos.has(l.videoSrc)) {
+        const vEl = preloadedVideos.get(l.videoSrc)!;
+        const synced = computeSyncedVideoTime(currentTimeSec, {
+          startOffset: l.videoStartOffset,
+          playbackRate: l.videoPlaybackRate,
+          loop: l.videoLoop,
+          videoDuration: Number.isFinite(vEl.duration) && vEl.duration > 0 ? vEl.duration : l.videoDuration,
+        });
+        seekPromises.push(seekVideoDeterministically(vEl, synced));
+      }
+    }
+    if (seekPromises.length > 0) {
+      await Promise.all(seekPromises);
+    }
+
+    const drawBackdropIfPresent = (destCtx: CanvasRenderingContext2D | null): boolean => {
+      if (!destCtx || !videoBackdrop?.src || !preloadedVideos.has(videoBackdrop.src)) {
+        return false;
+      }
+      return drawVideoFrameToCanvas(destCtx, preloadedVideos.get(videoBackdrop.src)!, 0, 0, width, height, {
+        fit: videoBackdrop.fit || 'cover',
+        opacity: videoBackdrop.opacity ?? 1,
+        vignetteOverlay: videoBackdrop.vignetteOverlay ?? 0,
+      });
+    };
+
     if (preCachedBitmaps && targetCtx) {
       if (preBakedBgCanvas) {
         targetCtx.drawImage(preBakedBgCanvas, 0, 0, width, height);
@@ -636,29 +759,80 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
         targetCtx.fillStyle = resolvedBg;
         targetCtx.fillRect(0, 0, width, height);
       }
-      drawPreCachedBitmapsFrame(targetCtx, preCachedBitmaps, currentTimeSec, duration, scale);
+      drawBackdropIfPresent(targetCtx);
+      drawPreCachedBitmapsFrame(targetCtx, preCachedBitmaps, currentTimeSec, duration, scale, preloadedVideos);
     } else {
-      const animatedNodes = baseLayers.map((l) => layerToDesignNode(animateLayerAtTime(l, currentTimeSec, duration)));
+      if (targetCtx) {
+        targetCtx.fillStyle = resolvedBg;
+        targetCtx.fillRect(0, 0, width, height);
+      }
+      const drewBackdrop = drawBackdropIfPresent(targetCtx);
+
+      // Snapshot any seeked video layers into data-URI cache overrides so exportToCanvas composites masks/blends accurately.
+      // Single-pass loop skips hidden/zero-opacity layers and reuses one snapCanvas across all frames to eliminate GC thrash.
+      const visibleFrameLayers: Layer[] = [];
+      for (let li = 0; li < baseLayers.length; li++) {
+        const l = baseLayers[li];
+        if (l.visible === false || (l.opacity ?? 1) <= 0.001) {
+          continue;
+        }
+        const animated = animateLayerAtTime(l, currentTimeSec, duration);
+        if (animated.visible === false || (animated.opacity ?? 1) <= 0.001) {
+          continue;
+        }
+        if (isVideoImageLayer(animated) && preloadedVideos.has(animated.videoSrc)) {
+          const vEl = preloadedVideos.get(animated.videoSrc)!;
+          if (vEl.readyState >= 2) {
+            const snapCanvas = videoSnapCanvas || (videoSnapCanvas = document.createElement('canvas'));
+            const nextW = Math.max(1, Math.min(1080, vEl.videoWidth || Math.round((animated.width || 540) * scale)));
+            const nextH = Math.max(1, Math.min(1920, vEl.videoHeight || Math.round((animated.height || 540) * scale)));
+            if (snapCanvas.width !== nextW) {
+              snapCanvas.width = nextW;
+            }
+            if (snapCanvas.height !== nextH) {
+              snapCanvas.height = nextH;
+            }
+            const snapCtx = snapCanvas.getContext('2d');
+            if (snapCtx) {
+              snapCtx.drawImage(vEl, 0, 0, nextW, nextH);
+              visibleFrameLayers.push({ ...animated, src: snapCanvas.toDataURL('image/jpeg', 0.9) });
+              continue;
+            }
+          }
+        }
+        visibleFrameLayers.push(animated);
+      }
+
+      const animatedNodes = visibleFrameLayers.map((l) => layerToDesignNode(l));
       await exportToCanvas(renderTarget, animatedNodes, {
         format: 'png',
         scale,
         selectionOnly: false,
-        background: true,
+        background: !drewBackdrop,
         backgroundColor: resolvedBg,
         textureOverlay: (artboard as any).textureOverlay || null,
         quality: 1,
         preloadedImageCache: sharedFrameImageCache,
+        skipBlobEncoding: true,
+        skipFontPreload: currentTimeSec > 0,
       });
     }
 
     if (frameBufferCanvas) {
       const cam = evaluateCameraAtTime(artboard.motionSettings, currentTimeSec, duration);
+      // Guarantee overscan coverage when panning/tilting so frame edges never expose empty seams
+      const panOverscan =
+        1 +
+        2 * Math.max(Math.abs((cam.tx * scale) / width), Math.abs((cam.ty * scale) / height)) +
+        Math.abs(Math.sin((cam.rotateDeg * Math.PI) / 180)) * 0.25 +
+        0.004;
+      const safeScale = Math.max(cam.scale, panOverscan);
       ctx.save();
       ctx.translate(width / 2 + cam.tx * scale, height / 2 + cam.ty * scale);
       if (Math.abs(cam.rotateDeg) > 0.001) {
         ctx.rotate((cam.rotateDeg * Math.PI) / 180);
       }
-      ctx.scale(cam.scale, cam.scale);
+      ctx.scale(safeScale, safeScale);
       ctx.drawImage(frameBufferCanvas, -width / 2, -height / 2, width, height);
       ctx.restore();
     }
@@ -673,6 +847,10 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
         artboard.motionSettings.overlayIntensity ?? 1,
         artboard.motionSettings.bpm ?? 124
       );
+    }
+
+    if (artboard.motionSettings?.captionTrack?.enabled && artboard.motionSettings.captionTrack.words.length > 0) {
+      renderKaraokeCaptionsToCanvas(ctx, width, height, artboard.motionSettings.captionTrack, currentTimeSec);
     }
   };
 
@@ -689,21 +867,28 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
       artboard,
       includeAudio: options.includeAudio !== false,
       onProgress: options.onProgress,
+      signal: options.signal,
       renderFrame: async (_frameIdx, currentTimeSec) => {
         await renderFrameToCanvas(currentTimeSec);
       },
     });
     if (webCodecsBlob && webCodecsBlob.size > 0) {
       disposePreCachedBitmaps(preCachedBitmaps);
+      disposePreloadedVideos(preloadedVideos);
       return webCodecsBlob;
     }
   }
 
   // FALLBACK PATH (WebM or browsers without WebCodecs): Pre-cached ImageBitmap + Web Audio MediaRecorder
   const audioTrack = artboard.motionSettings?.audioTrack;
+  const sfxTrack = artboard.motionSettings?.sfxTrack;
+  const voiceoverTrack = artboard.motionSettings?.voiceoverTrack;
+  const activeTracks = [audioTrack, sfxTrack, voiceoverTrack].filter((t): t is NonNullable<typeof t> =>
+    Boolean(t?.url && !t.muted)
+  );
   const exportAudio =
-    options.includeAudio !== false && audioTrack && !audioTrack.muted
-      ? await motionAudioEngine.createExportAudioTrack(audioTrack, duration)
+    options.includeAudio !== false && activeTracks.length > 0
+      ? await motionAudioEngine.createExportAudioTracks(activeTracks, duration)
       : null;
 
   const mimeType = getSupportedVideoMimeType(options.format, Boolean(exportAudio));
@@ -734,6 +919,7 @@ export async function exportArtboardToVideo(artboard: Artboard, options: VideoEx
       }
       exportAudio?.cleanup();
       disposePreCachedBitmaps(preCachedBitmaps);
+      disposePreloadedVideos(preloadedVideos);
     };
 
     const finishError = (err: unknown) => {
@@ -833,6 +1019,170 @@ export async function exportSlideshowToVideo(
     throw new Error('Canvas 2D context creation failed');
   }
 
+  // Wait briefly for loaded Google Fonts so frame 1 never flashes fallback system metrics
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await Promise.race([
+      document.fonts.ready.catch((err) => {
+        log.warn('[VideoExport] document.fonts.ready rejected', { error: err });
+      }),
+      new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+    ]);
+  }
+
+  const totalSlides = Math.max(1, artboards.length);
+  const slideDurations =
+    artboards.length > 0
+      ? artboards.map((ab) => {
+          const custom = Number(ab?.motionSettings?.duration);
+          return Number.isFinite(custom) && custom >= 0.5 ? custom : slideDurationSeconds;
+        })
+      : [slideDurationSeconds];
+  const slideStarts: number[] = [];
+  let runningStart = 0;
+  for (let i = 0; i < slideDurations.length; i++) {
+    slideStarts.push(runningStart);
+    runningStart += slideDurations[i];
+  }
+  const totalDuration = Math.max(0.5, runningStart);
+  const resolveSlideAtTime = (sec: number): { index: number; localSec: number; duration: number } => {
+    const t = Math.max(0, sec + 1e-6);
+    for (let i = 0; i < slideDurations.length; i++) {
+      if (t < slideStarts[i] + slideDurations[i] || i === slideDurations.length - 1) {
+        return {
+          index: i,
+          localSec: Math.max(0, sec - slideStarts[i]),
+          duration: slideDurations[i],
+        };
+      }
+    }
+    return { index: 0, localSec: Math.max(0, sec), duration: slideDurationSeconds };
+  };
+  const totalFrames = Math.max(1, Math.round(totalDuration * fps));
+  const frameIntervalMs = 1000 / fps;
+  const sharedSlideImageCache = new Map<string, HTMLImageElement>();
+  const loadedFontBoardIds = new Set<string>();
+  const sceneCanvas = document.createElement('canvas');
+  sceneCanvas.width = width;
+  sceneCanvas.height = height;
+  const overlayCanvas = document.createElement('canvas');
+  overlayCanvas.width = width;
+  overlayCanvas.height = height;
+
+  const renderSlideToBuffer = async (
+    targetCanvas: HTMLCanvasElement,
+    ab: Artboard,
+    localSec: number,
+    activeSlideDuration: number
+  ) => {
+    const targetCtx = targetCanvas.getContext('2d');
+    if (!targetCtx) {
+      return;
+    }
+    const bg = (ab as any).backgroundColor || options.backgroundColor || '#09090b';
+    const srcLayers = ab.layers || [];
+    const nodes: ReturnType<typeof layerToDesignNode>[] = [];
+    for (let i = 0; i < srcLayers.length; i++) {
+      const l = srcLayers[i];
+      if (l.visible === false || (l.opacity ?? 1) <= 0.001) {
+        continue;
+      }
+      const animated = animateLayerAtTime(l, localSec, activeSlideDuration);
+      if (animated.visible === false || (animated.opacity ?? 1) <= 0.001) {
+        continue;
+      }
+      nodes.push(layerToDesignNode(animated));
+    }
+    const boardKey = ab.id || `${srcLayers.length}`;
+    const shouldSkipFontPreload = loadedFontBoardIds.has(boardKey);
+    loadedFontBoardIds.add(boardKey);
+    await exportToCanvas(sceneCanvas, nodes, {
+      format: 'png',
+      scale,
+      selectionOnly: false,
+      background: true,
+      backgroundColor: bg,
+      textureOverlay: (ab as any).textureOverlay || null,
+      quality: 1,
+      preloadedImageCache: sharedSlideImageCache,
+      skipBlobEncoding: true,
+      skipFontPreload: shouldSkipFontPreload,
+    });
+    const cam = evaluateCameraAtTime(ab.motionSettings, localSec, activeSlideDuration);
+    const panOverscan =
+      1 +
+      2 * Math.max(Math.abs((cam.tx * scale) / width), Math.abs((cam.ty * scale) / height)) +
+      Math.abs(Math.sin((cam.rotateDeg * Math.PI) / 180)) * 0.25 +
+      0.004;
+    const safeScale = Math.max(cam.scale, panOverscan);
+    targetCtx.fillStyle = bg;
+    targetCtx.fillRect(0, 0, width, height);
+    targetCtx.save();
+    targetCtx.translate(width / 2 + cam.tx * scale, height / 2 + cam.ty * scale);
+    if (Math.abs(cam.rotateDeg) > 0.001) {
+      targetCtx.rotate((cam.rotateDeg * Math.PI) / 180);
+    }
+    targetCtx.scale(safeScale, safeScale);
+    targetCtx.drawImage(sceneCanvas, -width / 2, -height / 2, width, height);
+    targetCtx.restore();
+    if (ab.motionSettings?.overlay && ab.motionSettings.overlay !== 'none') {
+      renderMotionOverlayToCanvas(
+        targetCtx,
+        width,
+        height,
+        ab.motionSettings.overlay,
+        localSec,
+        ab.motionSettings.overlayIntensity ?? 1,
+        ab.motionSettings.bpm ?? 124
+      );
+    }
+  };
+
+  const renderCompositeFrame = async (currentSec: number) => {
+    // Epsilon guards floating-point frame timestamps from repeating the outgoing slide
+    const resolved = resolveSlideAtTime(currentSec);
+    const slideIndex = resolved.index;
+    const slideLocalSec = resolved.localSec;
+    const activeDur = resolved.duration;
+    const currentAb = artboards[slideIndex];
+    const nextAb = slideIndex < totalSlides - 1 ? artboards[slideIndex + 1] : null;
+    await renderSlideToBuffer(canvas, currentAb, slideLocalSec, activeDur);
+
+    // Keep incoming slide alive at its real transition timestamp rather than frozen at t=0
+    const effTransition = Math.min(transitionSeconds, Math.max(0.1, activeDur * 0.4));
+    if (nextAb && effTransition > 0 && slideLocalSec >= activeDur - effTransition) {
+      const transElapsed = slideLocalSec - (activeDur - effTransition);
+      const transT = applyEasing(Math.max(0, Math.min(1, transElapsed / effTransition)), 'ease-in-out');
+      const nextDur = slideDurations[slideIndex + 1] ?? slideDurationSeconds;
+      await renderSlideToBuffer(overlayCanvas, nextAb, transElapsed, nextDur);
+      const perSceneTransition = (currentAb.motionSettings?.transition ||
+        options.transition ||
+        'crossfade') as ArtboardTransitionId;
+      renderArtboardTransition(ctx, overlayCanvas, width, height, transT, perSceneTransition);
+    }
+  };
+
+  if ((options.format || 'mp4') === 'mp4' && artboards[0]) {
+    const webCodecsBlob = await tryExportWithWebCodecsMp4({
+      canvas,
+      width,
+      height,
+      fps,
+      totalFrames,
+      duration: totalDuration,
+      bitrate: options.bitrate || 6_000_000,
+      artboard: artboards[0],
+      includeAudio: options.includeAudio !== false,
+      onProgress: options.onProgress,
+      signal: options.signal,
+      renderFrame: async (_frameIdx, currentTimeSec) => {
+        await renderCompositeFrame(currentTimeSec);
+      },
+    });
+    if (webCodecsBlob && webCodecsBlob.size > 0) {
+      return webCodecsBlob;
+    }
+  }
+
   const mimeType = getSupportedVideoMimeType(options.format);
   const stream = canvas.captureStream(fps);
   const recorder = createSafeMediaRecorder(stream, mimeType, options.bitrate || 6_000_000);
@@ -843,11 +1193,6 @@ export async function exportSlideshowToVideo(
       chunks.push(e.data);
     }
   };
-
-  const totalSlides = artboards.length;
-  const totalDuration = totalSlides * slideDurationSeconds;
-  const totalFrames = Math.round(totalDuration * fps);
-  const frameIntervalMs = 1000 / fps;
 
   return new Promise<Blob>((resolve, reject) => {
     let settled = false;
@@ -881,10 +1226,6 @@ export async function exportSlideshowToVideo(
 
     const recordingStartMs = performance.now();
     let frame = 0;
-    const sharedSlideImageCache = new Map<string, HTMLImageElement>();
-    const overlayCanvas = document.createElement('canvas');
-    overlayCanvas.width = width;
-    overlayCanvas.height = height;
 
     const render = async () => {
       if (settled) {
@@ -903,57 +1244,11 @@ export async function exportSlideshowToVideo(
       }
 
       const currentSec = frame / fps;
-      const slideIndex = Math.min(totalSlides - 1, Math.floor(currentSec / slideDurationSeconds));
-      const slideLocalSec = currentSec - slideIndex * slideDurationSeconds;
-      const currentAb = artboards[slideIndex];
-      const nextAb = slideIndex < totalSlides - 1 ? artboards[slideIndex + 1] : null;
-      const nodes = (currentAb.layers || []).map((l) =>
-        layerToDesignNode(animateLayerAtTime(l, slideLocalSec, slideDurationSeconds))
-      );
-      const currentBg = (currentAb as any).backgroundColor || options.backgroundColor || '#0f172a';
-
+      const slideIndex = resolveSlideAtTime(currentSec).index;
       const progress = frame / totalFrames;
       options.onProgress?.(progress, `Slide ${slideIndex + 1} of ${totalSlides} (${Math.round(progress * 100)}%)`);
 
-      ctx.fillStyle = currentBg;
-      ctx.fillRect(0, 0, width, height);
-
-      await exportToCanvas(canvas, nodes, {
-        format: 'png',
-        scale,
-        selectionOnly: false,
-        background: true,
-        backgroundColor: currentBg,
-        textureOverlay: (currentAb as any).textureOverlay || null,
-        quality: 1,
-        preloadedImageCache: sharedSlideImageCache,
-      });
-
-      // Crossfade into the next slide during the transitionSeconds window
-      if (nextAb && transitionSeconds > 0 && slideLocalSec >= slideDurationSeconds - transitionSeconds) {
-        const transT = applyEasing(
-          (slideLocalSec - (slideDurationSeconds - transitionSeconds)) / transitionSeconds,
-          'ease-in-out'
-        );
-        const overlayCtx = overlayCanvas.getContext('2d');
-        overlayCtx?.clearRect(0, 0, width, height);
-        const nextNodes = (nextAb.layers || []).map((l) => layerToDesignNode(animateLayerAtTime(l, 0)));
-        const nextBg = (nextAb as any).backgroundColor || options.backgroundColor || '#0f172a';
-        await exportToCanvas(overlayCanvas, nextNodes, {
-          format: 'png',
-          scale,
-          selectionOnly: false,
-          background: true,
-          backgroundColor: nextBg,
-          textureOverlay: (nextAb as any).textureOverlay || null,
-          quality: 1,
-          preloadedImageCache: sharedSlideImageCache,
-        });
-        ctx.save();
-        ctx.globalAlpha = transT;
-        ctx.drawImage(overlayCanvas, 0, 0);
-        ctx.restore();
-      }
+      await renderCompositeFrame(currentSec);
 
       frame++;
       const nextDeadlineMs = recordingStartMs + frame * frameIntervalMs;
@@ -1053,15 +1348,18 @@ export async function export3DMockupTurntableVideo(
     const totalFrames = Math.max(1, Math.round(durationSeconds * fps));
     const recordingStartMs = performance.now();
     let frame = 0;
-    const sharedSlideImageCache = new Map<string, HTMLImageElement>();
-    const overlayCanvas = document.createElement('canvas');
-    overlayCanvas.width = width;
-    overlayCanvas.height = height;
 
     const aspect = img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
     const baseMax = Math.min(width, height) * 0.72;
     const drawW = aspect >= 1 ? baseMax : baseMax * aspect;
     const drawH = aspect >= 1 ? baseMax / aspect : baseMax;
+    const rawOverlayCanvas = document.createElement('canvas');
+    const overlayCanvas = rawOverlayCanvas !== canvas ? rawOverlayCanvas : null;
+    if (overlayCanvas) {
+      overlayCanvas.width = Math.max(1, Math.ceil(drawW));
+      overlayCanvas.height = Math.max(1, Math.ceil(drawH));
+    }
+    const overlayCtx = overlayCanvas?.getContext('2d') ?? null;
 
     const step = () => {
       if (settled) {
@@ -1115,21 +1413,27 @@ export async function export3DMockupTurntableVideo(
       ctx.fill();
       ctx.restore();
 
-      // Orbiting 3D mockup render + traveling specular rim-light sheen
+      // Orbiting 3D mockup render + traveling specular rim-light sheen clipped to product alpha
       ctx.save();
       ctx.translate(width * 0.5, height * 0.47 + floatY);
       ctx.rotate(tiltRad);
       ctx.scale(yawScaleX, 1);
-      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
-
-      const sheenX = -drawW * 0.7 + t * drawW * 1.4;
-      const sheen = ctx.createLinearGradient(sheenX - 80, -drawH / 2, sheenX + 80, drawH / 2);
-      sheen.addColorStop(0, 'rgba(255,255,255,0)');
-      sheen.addColorStop(0.5, 'rgba(255,255,255,0.14)');
-      sheen.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.globalCompositeOperation = 'source-atop';
-      ctx.fillStyle = sheen;
-      ctx.fillRect(-drawW / 2, -drawH / 2, drawW, drawH);
+      if (overlayCanvas && overlayCtx && typeof overlayCtx.clearRect === 'function') {
+        overlayCtx.globalCompositeOperation = 'source-over';
+        overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+        overlayCtx.drawImage(img, 0, 0, drawW, drawH);
+        const sheenX = -drawW * 0.2 + t * drawW * 1.4;
+        const sheen = overlayCtx.createLinearGradient(sheenX - 80, 0, sheenX + 80, drawH);
+        sheen.addColorStop(0, 'rgba(255,255,255,0)');
+        sheen.addColorStop(0.5, 'rgba(255,255,255,0.14)');
+        sheen.addColorStop(1, 'rgba(255,255,255,0)');
+        overlayCtx.globalCompositeOperation = 'source-atop';
+        overlayCtx.fillStyle = sheen;
+        overlayCtx.fillRect(0, 0, drawW, drawH);
+        ctx.drawImage(overlayCanvas, -drawW / 2, -drawH / 2, drawW, drawH);
+      } else {
+        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      }
       ctx.restore();
 
       options.onProgress?.(frame / totalFrames, `Rendering 3D Turntable (${Math.round((frame / totalFrames) * 100)}%)`);

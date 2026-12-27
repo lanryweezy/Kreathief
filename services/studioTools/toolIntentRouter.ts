@@ -62,6 +62,7 @@ export const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
     pattern:
       /\b(color|colour|recolor|recolour|colorway|palette|contrast|dark|light|warm|cool|vibrant|muted|backdrop|bg\s+color|change\s+(the\s+)?background|background\s+(color|colour|gradient|to)|gradient|theme|harmonize|readable|readability|wcag|legib|bright|moody|luxury|minimal|neon|pastel|terracotta|emerald)\b/i,
     tools: [
+      'apply_theme_switch',
       'generative_recolor_artboard',
       'set_artboard_background',
       'set_gradient_fill',
@@ -72,8 +73,9 @@ export const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
   },
   {
     pattern:
-      /\b(align|center|centre|space|spacing|grid|layout|move|shift|order|front|back|behind|above|group|ungroup|overlap|collision|clip|clipped|overflow|safe.?zone|margin|tidy|clean|balance|hierarchy|bigger|smaller|position|rearrange|recompose|polish|fix)\b/i,
+      /\b(align|center|centre|space|spacing|grid|layout|move|shift|order|front|back|behind|above|group|ungroup|overlap|collision|clip|clipped|overflow|safe.?zone|margin|tidy|clean|balance|hierarchy|bigger|smaller|position|rearrange|recompose|polish|fix|markup|circle|arrow|pin|scribble|annotate)\b/i,
     tools: [
+      'apply_canvas_markup_note',
       'fix_layout_and_safe_zones',
       'align_and_distribute',
       'reorder_layer_z',
@@ -132,8 +134,11 @@ export const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
   },
   {
     pattern:
-      /\b(resize|format|story|stories|reel|reels|tiktok|youtube|thumbnail|banner|instagram|linkedin|campaign|pack|artboard|artboards|every\s*(slide|page|artboard)|all\s*(slides|pages|artboards)|deck|page|slide|mockup|t-?shirt|packaging|export|pdf|cmyk|png|print|download)\b/i,
+      /\b(resize|reframe|aspect|ratio|9:16|16:9|4:5|1:1|a4|format|story|stories|reel|reels|tiktok|youtube|thumbnail|banner|instagram|linkedin|carousel|swipe|campaign|pack|artboard|artboards|every\s*(slide|page|artboard)|all\s*(slides|pages|artboards)|sync|drift|consistency|cohesion|deck|page|slide|mockup|t-?shirt|packaging|export|pdf|cmyk|png|print|download)\b/i,
     tools: [
+      'audit_and_sync_campaign_consistency',
+      'intelligent_reframe_artboard',
+      'create_scroll_stopping_carousel',
       'sync_style_across_all_artboards',
       'clone_layer_to_artboards',
       'fix_layout_and_safe_zones',
@@ -156,13 +161,17 @@ export const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
   },
   {
     pattern:
-      /\b(animate|animation|motion|motion\s*graphic|storyboard|scene|scenes|reel\s*video|promo\s*video|intro\s*video|entrance|exit|loop|bounce|fade|pulse|kinetic|typewriter|glitch|word\s*pop|mask\s*rise|camera|ken\s*burns|dolly|beat\s*punch|handheld|bpm|beat\s*sync|gold\s*dust|confetti|laser\s*sweep|light\s*leak|video)\b/i,
+      /\b(animate|animation|motion|motion\s*graphic|storyboard|scene|scenes|reel|reels|reel\s*video|promo\s*video|intro\s*video|entrance|exit|loop|bounce|fade|pulse|kinetic|typewriter|glitch|word\s*pop|mask\s*rise|camera|ken\s*burns|dolly|crash\s*zoom|360\s*orbit|fpv|crane|beat\s*punch|handheld|bpm|beat\s*sync|gold\s*dust|confetti|laser\s*sweep|light\s*leak|video|voiceover|voiced|narrat(?:e|ion|or)|tts|minimax|elevenlabs|kokoro|caption|captions|subtitle|subtitles|karaoke|whisper|cinema|kling|veo|seedance)\b/i,
     tools: [
       'choreograph_motion',
       'animate_layers_motion',
       'direct_camera_and_fx',
       'sync_motion_to_bpm',
       'create_motion_storyboard',
+      'turn_flyer_into_voiced_reel',
+      'generate_voiceover',
+      'generate_auto_captions',
+      'animate_artboard_to_cinema_video',
     ],
   },
   {
@@ -192,8 +201,9 @@ export const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
   },
   {
     pattern:
-      /\b(from\s*scratch|new\s*design|redesign|start\s*over|create\s+a\s+(poster|flyer|ad|banner|cover|thumbnail|card|post|invite|menu)|generate\s+directions|concepts)\b/i,
+      /\b(from\s*scratch|new\s*design|redesign|start\s*over|create\s+a\s+(poster|flyer|ad|banner|cover|thumbnail|card|post|invite|menu)|generate\s+directions|concepts|explore\s+directions|taste\s+matrix|2x2\s+matrix|surprise2refine)\b/i,
     tools: [
+      'explore_2d_taste_matrix',
       'generate_new_directions',
       'search_studio_3d_assets',
       'add_studio_3d_asset',
@@ -201,6 +211,21 @@ export const INTENT_TOOL_RULES: Array<{ pattern: RegExp; tools: string[] }> = [
       'set_artboard_background',
       'set_typography_style',
     ],
+  },
+  {
+    pattern:
+      /\b(attention|heatmap|fogmap|eye.?track|saliency|clarity\s*score|retention|first.?glance|visual\s*hierarchy|boost\s*cta|focal\s*point)\b/i,
+    tools: ['audit_and_boost_attention', 'audit_master_design_critique', 'audit_and_fix_contrast'],
+  },
+  {
+    pattern:
+      /\b(menu|price\s*list|pricing\s*(sheet|table|card|tier)|schedule|agenda|itinerary|program\s*of\s*events|timetable|kpi|metric\s*grid|stat\s*grid|scoreboard|rate\s*card)\b/i,
+    tools: ['compile_structured_editorial_layout', 'apply_theme_switch', 'audit_and_fix_contrast'],
+  },
+  {
+    pattern:
+      /\b(locali[sz]e|translat(?:e|ion)|transcreat(?:e|ion)|multi.?language|rtl|arabic|french|spanish|german|portuguese|yoruba|pidgin|swahili|japanese|naira|currency|dubai|mena|francophone|latam)\b/i,
+    tools: ['localize_and_transcreate_artboard', 'audit_and_sync_campaign_consistency', 'audit_and_fix_contrast'],
   },
 ];
 

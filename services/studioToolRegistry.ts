@@ -30,6 +30,18 @@ import { applyDocumentOperation, artboardToCreativeIR, projectIRToArtboard } fro
 import { findStudio3DAssetById, searchStudio3DAssets } from './cloudAssetsService';
 import { remakeReferenceFlyerToEditableCanvas } from './aiDirector/remakeFlyerEngine';
 import {
+  auditCarouselStoryboard,
+  CAROUSEL_AESTHETICS,
+  compileCarouselToArtboards,
+  generateScrollStoppingStoryboard,
+  type CarouselAestheticId,
+  type CarouselEmotionId,
+  type CarouselFormatId,
+  type CarouselLightingMood,
+  type CarouselLogoCorner,
+  type CarouselSwipeCue,
+} from './carouselStudioService';
+import {
   harmonizeLayerWithScene,
   relightImageWithNB3,
   rotateObjectWithNB3,
@@ -1986,6 +1998,440 @@ export function ensureStudioToolsRegistered(): void {
           style,
           bpm,
           totalDurationSec,
+        },
+      };
+    },
+  });
+
+  // 22f. generate_voiceover — AI Voiceover Studio (MiniMax Turbo / ElevenLabs / Kokoro) + optional 9:16 Reel reflow
+  registerStudioTool({
+    name: 'generate_voiceover',
+    label: 'Generating AI studio voiceover',
+    description:
+      'Generates a broadcast-quality AI voiceover (MiniMax Speech-02 Turbo/HD, ElevenLabs Multilingual/Turbo, or Kokoro) from the active artboard copy or a custom script, optionally converts the poster into a 9:16 choreographed Reel, and attaches the audio track to the Timeline & MP4 exporter.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      script: z.string().max(4000).optional(),
+      category: z.enum(['church', 'club', 'real_estate', 'product']).optional(),
+      voicePresetId: z.string().optional(),
+      model: z
+        .enum([
+          'fal-ai/minimax/speech-02-turbo',
+          'fal-ai/minimax/speech-02-hd',
+          'fal-ai/elevenlabs/tts/multilingual-v2',
+          'fal-ai/elevenlabs/tts/turbo-v2.5',
+          'fal-ai/kokoro/american-english',
+        ])
+        .optional(),
+      speed: z.number().min(0.5).max(2.0).optional(),
+      targetDurationSec: z.number().min(4).max(30).optional(),
+      convertToVerticalReel: z.boolean().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        script: {
+          type: 'string',
+          description: 'Optional spoken narration script. Auto-drafted from canvas if omitted.',
+        },
+        category: { type: 'string', enum: ['church', 'club', 'real_estate', 'product'] },
+        voicePresetId: {
+          type: 'string',
+          description: 'Voice preset ID (e.g. church-authority, club-hype, luxury-executive, promo-commercial).',
+        },
+        model: {
+          type: 'string',
+          enum: [
+            'fal-ai/minimax/speech-02-turbo',
+            'fal-ai/minimax/speech-02-hd',
+            'fal-ai/elevenlabs/tts/multilingual-v2',
+            'fal-ai/elevenlabs/tts/turbo-v2.5',
+            'fal-ai/kokoro/american-english',
+          ],
+        },
+        speed: { type: 'number', description: 'Voiceover pace (0.5 to 2.0).' },
+        targetDurationSec: { type: 'number', description: 'Target Reel duration in seconds (4-30).' },
+        convertToVerticalReel: {
+          type: 'boolean',
+          description:
+            'Clone & reflow active poster to 1080x1920 9:16 Reel with 3-stage choreography before attaching voiceover.',
+        },
+      },
+    },
+    run: async (input) => {
+      const { generate_voiceover: runDirectVoiceover, getVerticalReelDefaults } = await import('./aiMotionDirector');
+      const { buildReelArtboardFromFlyer } = await import('./flyerToReelService');
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard.', didMutate: false, touchedLayerIds: [] };
+      }
+
+      const voResult = await runDirectVoiceover(board, {
+        script: input.script,
+        category: input.category,
+        voicePresetId: input.voicePresetId,
+        model: input.model,
+        speed: input.speed,
+        targetDurationSec: input.targetDurationSec,
+      });
+
+      state.saveToHistory?.();
+
+      if (input.convertToVerticalReel) {
+        const lastAb = state.artboards[state.artboards.length - 1];
+        const targetX = lastAb ? (lastAb.x || 0) + (lastAb.width || 1080) + 120 : 0;
+        const defaults = getVerticalReelDefaults(voResult.detectedCategory);
+        const { artboard: reelAb, durationSec } = buildReelArtboardFromFlyer(board, {
+          preset: defaults.choreographyPreset,
+          bpm: defaults.bpm,
+          targetX,
+          voiceoverTrack: voResult.voiceoverTrack,
+        });
+        const finalDuration = Math.max(durationSec, input.targetDurationSec || 0);
+        useStore.setState({
+          artboards: [...state.artboards, reelAb],
+          activeArtboardId: reelAb.id,
+          hasUnsavedChanges: true,
+        } as any);
+        state.setShowMotionTimeline?.(true);
+        state.playMotionFromStart?.(finalDuration);
+        return {
+          success: true,
+          summary: `Created 9:16 voiced Reel (${finalDuration}s) with ${voResult.voiceLabel} voiceover (${voResult.creditsUsed} cr).`,
+          didMutate: true,
+          touchedLayerIds: reelAb.layers.map((l) => l.id),
+          data: {
+            artboardId: reelAb.id,
+            audioUrl: voResult.voiceoverTrack.url,
+            scriptText: voResult.scriptText,
+            durationSec: finalDuration,
+          },
+        };
+      }
+
+      const nextMotion = {
+        ...(board.motionSettings || {}),
+        voiceoverTrack: voResult.voiceoverTrack,
+      };
+      const playDuration = Math.max(input.targetDurationSec || 5, Math.ceil(voResult.voiceoverTrack.duration || 5));
+      useStore.setState({
+        artboards: state.artboards.map((a) => (a.id === board.id ? { ...a, motionSettings: nextMotion } : a)),
+        hasUnsavedChanges: true,
+      } as any);
+      state.setShowMotionTimeline?.(true);
+      state.playMotionFromStart?.(playDuration);
+
+      return {
+        success: true,
+        summary: `Attached AI voiceover (${voResult.voiceoverTrack.duration.toFixed(1)}s, ${voResult.voiceLabel}) to "${board.name}".`,
+        didMutate: true,
+        touchedLayerIds: [],
+        data: {
+          artboardId: board.id,
+          audioUrl: voResult.voiceoverTrack.url,
+          scriptText: voResult.scriptText,
+          durationSec: voResult.voiceoverTrack.duration,
+        },
+      };
+    },
+  });
+
+  // 22g. generate_auto_captions — Whisper Word-Level Karaoke Auto-Captions
+  registerStudioTool({
+    name: 'generate_auto_captions',
+    label: 'Generating Whisper karaoke auto-captions',
+    description:
+      'Transcribes the active artboard voiceover or soundtrack via fal-ai/whisper (chunk_level: word) and attaches CapCut-style karaoke word-highlight captions synced to the canvas and MP4 exporter.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      style: z.enum(['capcut-pop', 'hormozi-gold', 'neon-pill', 'clean-subtitle']).optional(),
+      language: z.string().max(16).optional(),
+      wordsPerLine: z.number().min(2).max(6).optional(),
+      positionY: z.number().min(0.15).max(0.9).optional(),
+      fontSize: z.number().min(32).max(90).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        style: { type: 'string', enum: ['capcut-pop', 'hormozi-gold', 'neon-pill', 'clean-subtitle'] },
+        language: { type: 'string', description: 'Optional ISO language code (e.g. en).' },
+        wordsPerLine: { type: 'number', description: 'Words grouped per viral caption phrase (2-6).' },
+        positionY: { type: 'number', description: 'Vertical screen placement ratio (0.15-0.90, default 0.74).' },
+        fontSize: { type: 'number', description: 'Base caption font size on 1080w canvas (32-90).' },
+      },
+    },
+    run: async (input) => {
+      const { generate_auto_captions: runDirectCaptions } = await import('./aiMotionDirector');
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard.', didMutate: false, touchedLayerIds: [] };
+      }
+
+      const capResult = await runDirectCaptions(board, {
+        style: input.style,
+        language: input.language,
+        wordsPerLine: input.wordsPerLine,
+        positionY: input.positionY,
+        fontSize: input.fontSize,
+      });
+
+      state.saveToHistory?.();
+      const nextMotion = {
+        ...(board.motionSettings || {}),
+        captionTrack: capResult.captionTrack,
+      };
+      useStore.setState({
+        artboards: state.artboards.map((a) => (a.id === board.id ? { ...a, motionSettings: nextMotion } : a)),
+        hasUnsavedChanges: true,
+      } as any);
+      state.setShowMotionTimeline?.(true);
+      const dur = Math.max(
+        5,
+        Math.ceil(capResult.captionTrack.words[capResult.captionTrack.words.length - 1]?.end || 5)
+      );
+      state.playMotionFromStart?.(dur);
+
+      return {
+        success: true,
+        summary: `Synced ${capResult.wordCount} word-level karaoke captions (${capResult.captionTrack.style}) onto "${board.name}".`,
+        didMutate: true,
+        touchedLayerIds: [],
+        data: {
+          artboardId: board.id,
+          wordCount: capResult.wordCount,
+          style: capResult.captionTrack.style,
+        },
+      };
+    },
+  });
+
+  // 22h. animate_artboard_to_cinema_video — Frontier Cinema Video Backdrop (Kling v3 / Seedance / Veo 3)
+  registerStudioTool({
+    name: 'animate_artboard_to_cinema_video',
+    label: 'Generating AI cinema video backdrop',
+    description:
+      'Renders the active artboard (plus optional endArtboardId for Artboard 1 -> Artboard 2 bridging) and generates a cinema video backdrop using Kling v3 Pro, Seedance Pro, Veo 3 Fast, or Veo 3.1 I2V with Higgsfield-style Camera Rigs while keeping Kreathief typography and 3D cutouts editable on top.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      prompt: z.string().max(1500).optional(),
+      model: z
+        .enum([
+          'fal-ai/kling-video/v3/pro/image-to-video',
+          'fal-ai/bytedance/seedance/v1/pro/image-to-video',
+          'fal-ai/veo3/fast',
+          'fal-ai/veo3.1/image-to-video',
+        ])
+        .optional(),
+      rigId: z
+        .enum(['crash-zoom', 'dolly-push-in', 'orbit-360', 'fpv-flythrough', 'crane-reveal', 'handheld-docu'])
+        .optional(),
+      opticalId: z.enum(['none', 'anamorphic-35mm', 'shallow-f14']).optional(),
+      duration: z.enum(['5', '8', '10']).optional(),
+      generateAudio: z.boolean().optional(),
+      endArtboardId: z.string().optional(),
+      vignetteOverlay: z.number().min(0).max(0.75).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        prompt: { type: 'string', description: 'Scene action or lighting motion prompt.' },
+        model: {
+          type: 'string',
+          enum: [
+            'fal-ai/kling-video/v3/pro/image-to-video',
+            'fal-ai/bytedance/seedance/v1/pro/image-to-video',
+            'fal-ai/veo3/fast',
+            'fal-ai/veo3.1/image-to-video',
+          ],
+        },
+        rigId: {
+          type: 'string',
+          enum: ['crash-zoom', 'dolly-push-in', 'orbit-360', 'fpv-flythrough', 'crane-reveal', 'handheld-docu'],
+        },
+        opticalId: { type: 'string', enum: ['none', 'anamorphic-35mm', 'shallow-f14'] },
+        duration: { type: 'string', enum: ['5', '8', '10'] },
+        generateAudio: { type: 'boolean', description: 'Generate synchronized native cinema audio.' },
+        endArtboardId: { type: 'string', description: 'Optional second artboard ID for Start/End keyframe bridging.' },
+        vignetteOverlay: { type: 'number', description: 'Optional contrast scrim (0-0.75) for text legibility.' },
+      },
+    },
+    run: async (input) => {
+      const { animate_artboard_to_cinema_video: runDirectCinema, FalVideoError } = await import('./aiMotionDirector');
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard.', didMutate: false, touchedLayerIds: [] };
+      }
+
+      const endBoard = input.endArtboardId ? state.artboards.find((a) => a.id === input.endArtboardId) || null : null;
+
+      let cinemaResult;
+      try {
+        cinemaResult = await runDirectCinema(board, {
+          prompt: input.prompt,
+          model: input.model,
+          rigId: input.rigId,
+          opticalId: input.opticalId,
+          duration: input.duration,
+          generateAudio: input.generateAudio,
+          endArtboard: endBoard,
+          vignetteOverlay: input.vignetteOverlay,
+        });
+      } catch (err) {
+        if (err instanceof FalVideoError || (err as { name?: string })?.name === 'FalVideoError') {
+          const videoErr = err as InstanceType<typeof FalVideoError>;
+          return {
+            success: false,
+            summary: videoErr.message,
+            error: videoErr.message,
+            didMutate: false,
+            touchedLayerIds: [],
+            data: {
+              code: videoErr.code,
+              requiredPlan: videoErr.requiredPlan,
+              creditCost: videoErr.creditCost,
+              creditsRefunded: videoErr.creditsRefunded,
+            },
+          };
+        }
+        throw err;
+      }
+
+      state.saveToHistory?.();
+      const nextMotion = {
+        ...(board.motionSettings || {}),
+        videoBackdrop: cinemaResult.videoBackdrop,
+      };
+      useStore.setState({
+        artboards: state.artboards.map((a) => (a.id === board.id ? { ...a, motionSettings: nextMotion } : a)),
+        hasUnsavedChanges: true,
+      } as any);
+      state.setShowMotionTimeline?.(true);
+      state.playMotionFromStart?.(cinemaResult.durationSec);
+
+      return {
+        success: true,
+        summary: `Generated ${cinemaResult.durationSec}s AI cinema video backdrop (${cinemaResult.video.model}) on "${board.name}" with live typography editable on top.`,
+        didMutate: true,
+        touchedLayerIds: [],
+        data: {
+          artboardId: board.id,
+          videoUrl: cinemaResult.video.videoUrl,
+          model: cinemaResult.video.model,
+          durationSec: cinemaResult.durationSec,
+        },
+      };
+    },
+  });
+
+  // 22i. turn_flyer_into_voiced_reel — Atomic 1-Shot Flyer -> 9:16 Voiced + Captioned Reel
+  registerStudioTool({
+    name: 'turn_flyer_into_voiced_reel',
+    label: 'Building 9:16 voiced Reel with karaoke captions',
+    description:
+      'Atomic 1-shot workflow that auto-detects the flyer vertical (Church, Club, Real Estate, Product), clones & reflows the poster to 1080x1920 9:16 with 3-stage choreography + virtual camera, generates an AI voiceover, syncs Whisper word-level karaoke captions (with automatic fallback), and launches Timeline playback immediately.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      category: z.enum(['church', 'club', 'real_estate', 'product']).optional(),
+      script: z.string().max(4000).optional(),
+      targetDurationSec: z.number().min(5).max(30).optional(),
+      voicePresetId: z.string().optional(),
+      voiceModel: z
+        .enum([
+          'fal-ai/minimax/speech-02-turbo',
+          'fal-ai/minimax/speech-02-hd',
+          'fal-ai/elevenlabs/tts/multilingual-v2',
+          'fal-ai/elevenlabs/tts/turbo-v2.5',
+          'fal-ai/kokoro/american-english',
+        ])
+        .optional(),
+      includeCaptions: z.boolean().optional(),
+      captionStyle: z.enum(['capcut-pop', 'hormozi-gold', 'neon-pill', 'clean-subtitle']).optional(),
+      bpm: z.number().min(60).max(200).optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        category: { type: 'string', enum: ['church', 'club', 'real_estate', 'product'] },
+        script: {
+          type: 'string',
+          description: 'Optional spoken narration script; auto-drafted from canvas copy if omitted.',
+        },
+        targetDurationSec: { type: 'number', description: 'Target Reel length in seconds (5-30, default 10).' },
+        voicePresetId: { type: 'string', description: 'Optional voice preset override.' },
+        voiceModel: {
+          type: 'string',
+          enum: [
+            'fal-ai/minimax/speech-02-turbo',
+            'fal-ai/minimax/speech-02-hd',
+            'fal-ai/elevenlabs/tts/multilingual-v2',
+            'fal-ai/elevenlabs/tts/turbo-v2.5',
+            'fal-ai/kokoro/american-english',
+          ],
+        },
+        includeCaptions: {
+          type: 'boolean',
+          description: 'Generate CapCut-style karaoke word-highlight captions (default true).',
+        },
+        captionStyle: { type: 'string', enum: ['capcut-pop', 'hormozi-gold', 'neon-pill', 'clean-subtitle'] },
+        bpm: { type: 'number', description: 'Optional BPM override.' },
+      },
+    },
+    run: async (input) => {
+      const { turn_flyer_into_voiced_reel: runVoicedReel } = await import('./aiMotionDirector');
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard.', didMutate: false, touchedLayerIds: [] };
+      }
+
+      const lastAb = state.artboards[state.artboards.length - 1];
+      const targetX = lastAb ? (lastAb.x || 0) + (lastAb.width || 1080) + 120 : 0;
+
+      const result = await runVoicedReel(board, {
+        category: input.category,
+        script: input.script,
+        targetDurationSec: input.targetDurationSec,
+        voicePresetId: input.voicePresetId,
+        voiceModel: input.voiceModel,
+        includeCaptions: input.includeCaptions,
+        captionStyle: input.captionStyle,
+        bpm: input.bpm,
+        targetX,
+      });
+
+      state.saveToHistory?.();
+      useStore.setState({
+        artboards: [...state.artboards, result.artboard],
+        activeArtboardId: result.artboard.id,
+        hasUnsavedChanges: true,
+      } as any);
+      state.setShowMotionTimeline?.(true);
+      state.playMotionFromStart?.(result.durationSec);
+
+      const captionNote =
+        result.captionTrack && result.captionTrack.words.length > 0
+          ? ` + ${result.captionTrack.words.length} karaoke captions (${result.captionSource === 'whisper' ? 'Whisper' : 'script-synced'})`
+          : '';
+
+      return {
+        success: true,
+        summary: `Turned "${board.name}" into a ${result.durationSec}s 9:16 ${result.category.replace('_', ' ')} Reel with ${result.voiceover.voiceLabel} voiceover${captionNote}.`,
+        didMutate: true,
+        touchedLayerIds: result.artboard.layers.map((l) => l.id),
+        data: {
+          artboardId: result.artboard.id,
+          category: result.category,
+          durationSec: result.durationSec,
+          audioUrl: result.voiceover.voiceoverTrack.url,
+          captionWords: result.captionTrack?.words.length || 0,
+          captionSource: result.captionSource,
         },
       };
     },
@@ -4468,6 +4914,769 @@ export function ensureStudioToolsRegistered(): void {
       };
     },
   });
+
+  // 49. create_scroll_stopping_carousel (Goal-Briefed Multi-Slide Editorial Carousel Builder)
+  registerStudioTool({
+    name: 'create_scroll_stopping_carousel',
+    label: 'Directing scroll-stopping multi-slide carousel',
+    description:
+      'Builds a goal-driven, multi-slide Instagram or LinkedIn carousel (3 to 12 editable artboards) with 3 cover hook directions, locked brand logo placement, max-3-line copy discipline, natural feathered scrims, tactile grain textures, custom swipe cues, visual range variety, and a pre-publish QA & fact-check report.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      topic: z.string().min(2),
+      slideCount: z.number().int().min(3).max(12).optional(),
+      formatId: z.enum(['ig-4-5', 'linkedin-1-1', 'editorial-3-4', 'story-9-16']).optional(),
+      aestheticId: z
+        .enum([
+          'luxury-travel-magazine',
+          'editorial-white-grain',
+          'dark-contrast-authority',
+          'pigment-culture-portrait',
+          'minimalist-drone-space',
+          'kinetic-street-zine',
+        ])
+        .optional(),
+      emotions: z
+        .array(
+          z.enum([
+            'expensive-luxury',
+            'excitement-joy',
+            'bold-authority',
+            'warm-editorial',
+            'urgent-shock',
+            'cultural-vibrant',
+            'calm-minimal',
+          ])
+        )
+        .optional(),
+      lightingMood: z.enum(['bright-daytime', 'clean-white-editorial', 'moody-night', 'golden-hour']).optional(),
+      brandName: z.string().optional(),
+      rawNotes: z.string().optional(),
+      logoCorner: z.enum(['top-right', 'top-left', 'bottom-left', 'bottom-center', 'hidden']).optional(),
+      swipeCue: z.enum(['arrow', 'airplane', 'chevron', 'dots', 'pill', 'none']).optional(),
+      includeMiniCardsOnCover: z.boolean().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        topic: { type: 'string', description: 'Goal-oriented brief or topic for the carousel.' },
+        slideCount: { type: 'number', description: 'Number of slides (3 to 12, default 6).' },
+        formatId: {
+          type: 'string',
+          enum: ['ig-4-5', 'linkedin-1-1', 'editorial-3-4', 'story-9-16'],
+          description: 'Target social format.',
+        },
+        aestheticId: {
+          type: 'string',
+          enum: [
+            'luxury-travel-magazine',
+            'editorial-white-grain',
+            'dark-contrast-authority',
+            'pigment-culture-portrait',
+            'minimalist-drone-space',
+            'kinetic-street-zine',
+          ],
+        },
+        lightingMood: {
+          type: 'string',
+          enum: ['bright-daytime', 'clean-white-editorial', 'moody-night', 'golden-hour'],
+        },
+        brandName: { type: 'string', description: 'Brand or creator wordmark locked on every slide.' },
+        rawNotes: { type: 'string', description: 'Optional user facts or bullet points.' },
+        logoCorner: { type: 'string', enum: ['top-right', 'top-left', 'bottom-left', 'bottom-center', 'hidden'] },
+        swipeCue: { type: 'string', enum: ['arrow', 'airplane', 'chevron', 'dots', 'pill', 'none'] },
+        includeMiniCardsOnCover: {
+          type: 'boolean',
+          description: 'Include hemisphere mini-cards collage on Cover slide.',
+        },
+      },
+      required: ['topic'],
+    },
+    run: async (input) => {
+      const state = useStore.getState();
+      const aestheticId: CarouselAestheticId = input.aestheticId || 'luxury-travel-magazine';
+      const preset = CAROUSEL_AESTHETICS.find((a) => a.id === aestheticId) || CAROUSEL_AESTHETICS[0];
+      const activeBrandKit = (state.brandKits || [])[0] || null;
+
+      const storyboard = await generateScrollStoppingStoryboard({
+        topic: input.topic,
+        rawNotes: input.rawNotes,
+        brandName: input.brandName || activeBrandKit?.name,
+        slideCount: input.slideCount || 6,
+        formatId: (input.formatId || 'ig-4-5') as CarouselFormatId,
+        aestheticId,
+        emotions: (input.emotions || ['expensive-luxury', 'excitement-joy']) as CarouselEmotionId[],
+        lightingMood: (input.lightingMood || 'bright-daytime') as CarouselLightingMood,
+        inclusiveRange: true,
+        visualRangeEnforcement: true,
+        useRealPeople: true,
+        preferredModelId: 'nano-banana-pro',
+        brandKit: activeBrandKit,
+        inspirationStyle: state.styleReference?.extracted || null,
+        inspirationImage: state.styleReference?.image || null,
+        logoCorner: (input.logoCorner || 'top-right') as CarouselLogoCorner,
+        swipeCue: (input.swipeCue || preset.defaultSwipeCue) as CarouselSwipeCue,
+        texturePreset: preset.defaultTexture,
+        textureOpacity: preset.textureOpacity,
+        scrimOpacity: preset.scrimOpacity,
+      });
+
+      if (input.includeMiniCardsOnCover) {
+        storyboard.coverMix.includeMiniCards = true;
+      }
+
+      const qa = auditCarouselStoryboard(storyboard);
+      state.saveToHistory?.();
+      const existing = state.artboards || [];
+      const isSingleBlank = existing.length === 1 && (!existing[0].layers || existing[0].layers.length === 0);
+      const last = existing[existing.length - 1];
+      const startX = isSingleBlank ? 0 : last ? (last.x || 0) + (last.width || 1080) + 140 : 0;
+      const compiled = compileCarouselToArtboards(storyboard, { startX, startY: 0, gap: 96 });
+      const nextArtboards = isSingleBlank ? compiled : [...existing, ...compiled];
+
+      useStore.setState({
+        artboards: nextArtboards,
+        activeArtboardId: compiled[0].id,
+        canvasSize: {
+          width: storyboard.format.width,
+          height: storyboard.format.height,
+          name: storyboard.format.label,
+        },
+        selectedLayerIds: [],
+      });
+
+      return {
+        success: true,
+        summary: `Created a ${compiled.length}-slide Scroll-Stopping Carousel ("${storyboard.topic}") in ${storyboard.format.label} (${storyboard.format.width}x${storyboard.format.height}) with ${storyboard.coverOptions.length} cover hook options, locked ${storyboard.logoCorner} branding, ${storyboard.texturePreset} texture, and QA score ${qa.score}/100.`,
+        didMutate: true,
+        touchedLayerIds: compiled.flatMap((ab) => ab.layers.map((l) => l.id)),
+        data: {
+          artboardCount: compiled.length,
+          qaScore: qa.score,
+          unverifiedFactSlides: qa.unverifiedFactSlides,
+          coverOptions: storyboard.coverOptions.map((c) => ({ label: c.label, headline: c.headline })),
+        },
+      };
+    },
+  });
+
+  // Frontier Tool 1: 1-Click Theme Switch (locks layout geometry, transforms palette & fonts with WCAG contrast)
+  registerStudioTool({
+    name: 'apply_theme_switch',
+    label: 'Switching studio theme while locking layout geometry',
+    description:
+      'Switches the active artboard palette, surface colors, and typography pairing to a curated studio theme while locking every layer coordinate and guaranteeing WCAG contrast.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      themeId: z.enum([
+        'obsidian-luxury',
+        'swiss-bone',
+        'royal-cathedral',
+        'lagos-kinetic',
+        'warm-culinary',
+        'paper-fintech',
+      ]),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['themeId'],
+      properties: {
+        themeId: {
+          type: 'string',
+          enum: ['obsidian-luxury', 'swiss-bone', 'royal-cathedral', 'lagos-kinetic', 'warm-culinary', 'paper-fintech'],
+          description: 'Curated studio theme preset to apply without moving layers.',
+        },
+      },
+    },
+    run: async (input) => {
+      const { applyThemeSwitchToArtboard } = await import('./aiDirector/themeSwitchAndReframe');
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard found.', didMutate: false, touchedLayerIds: [] };
+      }
+      state.saveToHistory?.();
+      const result = applyThemeSwitchToArtboard(board, input.themeId);
+      state.updateArtboard?.(board.id, {
+        backgroundColor: result.artboard.backgroundColor,
+        layers: result.artboard.layers,
+      });
+      return {
+        success: true,
+        summary: `Applied "${result.theme.name}" theme across ${result.changedLayers} layer(s) while locking exact layout geometry.`,
+        didMutate: true,
+        touchedLayerIds: result.artboard.layers.map((l) => l.id),
+        data: { themeId: result.theme.id, changedLayers: result.changedLayers },
+      };
+    },
+  });
+
+  // Frontier Tool 2: Intelligent Multi-Ratio Reframe (1:1, 4:5, 9:16, 16:9, A4 Print 300 DPI)
+  registerStudioTool({
+    name: 'intelligent_reframe_artboard',
+    label: 'Reframing artboard to target aspect ratio',
+    description:
+      'Reframes the active artboard into a new target format (1:1, 4:5, 9:16, 16:9, or a4-print) without stretching hero images, applying LayoutRectifier grid math and WCAG contrast checks.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      preset: z.enum(['1:1', '4:5', '9:16', '16:9', 'a4-print']),
+      addAsNewArtboard: z.boolean().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      required: ['preset'],
+      properties: {
+        preset: {
+          type: 'string',
+          enum: ['1:1', '4:5', '9:16', '16:9', 'a4-print'],
+          description: 'Target aspect ratio or print preset.',
+        },
+        addAsNewArtboard: {
+          type: 'boolean',
+          description: 'If true (default), appends the reframed copy as a sibling artboard instead of overwriting.',
+        },
+      },
+    },
+    run: async (input) => {
+      const { intelligentReframeArtboard } = await import('./aiDirector/themeSwitchAndReframe');
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard found.', didMutate: false, touchedLayerIds: [] };
+      }
+      state.saveToHistory?.();
+      const { artboard: reframed, notes } = intelligentReframeArtboard(board, input.preset);
+      const appendNew = input.addAsNewArtboard !== false;
+      if (appendNew) {
+        const nextX = Math.max(...state.artboards.map((a) => (a.x || 0) + (a.width || 1080)), 0) + 120;
+        const created = { ...reframed, id: `${reframed.id}_${Date.now()}`, x: nextX, y: board.y || 0 };
+        useStore.setState({
+          artboards: [...state.artboards, created],
+          activeArtboardId: created.id,
+          canvasSize: { width: created.width, height: created.height, name: created.name },
+        });
+      } else {
+        state.updateArtboard?.(board.id, {
+          width: reframed.width,
+          height: reframed.height,
+          layers: reframed.layers,
+        });
+      }
+      return {
+        success: true,
+        summary: notes[0] || `Reframed artboard to ${input.preset}.`,
+        didMutate: true,
+        touchedLayerIds: reframed.layers.map((l) => l.id),
+        data: { width: reframed.width, height: reframed.height, notes },
+      };
+    },
+  });
+
+  // Frontier Tool 3: Predictive 1.7s Attention Heatmap Audit & 1-Click CTA/Headline Boost
+  registerStudioTool({
+    name: 'audit_and_boost_attention',
+    label: 'Running 1.7s predictive attention heatmap audit',
+    description:
+      'Computes a 0-credit predictive 1.7-second eye-tracking attention heatmap, Clarity score, and per-layer AOI % breakdown. Set autoBoost=true to automatically boost low-attention CTAs or headlines.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      autoBoost: z.boolean().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        autoBoost: {
+          type: 'boolean',
+          description: 'When true, applies deterministic scale and contrast patches to low-attention CTAs/headlines.',
+        },
+      },
+    },
+    run: async (input) => {
+      const { analyzeArtboardAttention, computeAttentionBoostPatches } =
+        await import('./aiDirector/attentionHeatmapEngine');
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard found.', didMutate: false, touchedLayerIds: [] };
+      }
+      const report = analyzeArtboardAttention(board);
+      const patches = computeAttentionBoostPatches(board);
+      if (input.autoBoost && patches.length > 0) {
+        state.saveToHistory?.();
+        const patchMap = new Map(patches.map((p) => [p.layerId, p.updates]));
+        const nextLayers = (board.layers || []).map((l) => {
+          const upd = patchMap.get(l.id);
+          return upd ? ({ ...l, ...upd } as typeof l) : l;
+        });
+        state.updateArtboard?.(board.id, { layers: nextLayers });
+        return {
+          success: true,
+          summary: `Boosted 1.7s visual attention on ${patches.length} layer(s). Prior clarity: ${report.clarityScore}/100 (${report.clarityGrade}).`,
+          didMutate: true,
+          touchedLayerIds: patches.map((p) => p.layerId),
+          data: {
+            clarityScore: report.clarityScore,
+            clarityGrade: report.clarityGrade,
+            headlineAttentionPct: report.headlineAttentionPct,
+            ctaAttentionPct: report.ctaAttentionPct,
+            boostedCount: patches.length,
+          },
+        };
+      }
+      return {
+        success: true,
+        summary: `1.7s Attention Audit: Clarity ${report.clarityScore}/100 (${report.clarityGrade}) | Headline ${report.headlineAttentionPct}% | CTA ${report.ctaAttentionPct}%. ${report.recommendations[0]}`,
+        didMutate: false,
+        touchedLayerIds: [],
+        data: {
+          clarityScore: report.clarityScore,
+          clarityGrade: report.clarityGrade,
+          headlineAttentionPct: report.headlineAttentionPct,
+          ctaAttentionPct: report.ctaAttentionPct,
+          recommendations: report.recommendations,
+        },
+      };
+    },
+  });
+
+  // Frontier Tool 4: Surprise2Refine 2x2 Axis-Centered Taste Matrix
+  registerStudioTool({
+    name: 'explore_2d_taste_matrix',
+    label: 'Generating 2x2 Surprise2Refine taste matrix',
+    description:
+      'Builds a 2x2 axis-centered exploration matrix (Light Editorial <-> Dark Luxury x Restrained Swiss <-> Bold Kinetic) from the active artboard and optionally stages all 4 cells as sibling artboards.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      anchorMode: z.enum(['none', 'typography', 'palette']).optional(),
+      stageOnCanvas: z.boolean().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        anchorMode: {
+          type: 'string',
+          enum: ['none', 'typography', 'palette'],
+          description: 'Optional anchor lock for typography or palette during exploration.',
+        },
+        stageOnCanvas: {
+          type: 'boolean',
+          description: 'When true, appends the 4 matrix cells as sibling artboards for side-by-side comparison.',
+        },
+      },
+    },
+    run: async (input) => {
+      const { buildSurprise2RefineMatrix } = await import('./aiDirector/surprise2RefineMatrix');
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard found.', didMutate: false, touchedLayerIds: [] };
+      }
+      const matrix = buildSurprise2RefineMatrix(board, { anchorMode: input.anchorMode || 'none' });
+      if (input.stageOnCanvas) {
+        state.saveToHistory?.();
+        let cursorX = Math.max(...state.artboards.map((a) => (a.x || 0) + (a.width || 1080)), 0) + 120;
+        const staged = matrix.cells.map((cell) => {
+          const item = {
+            ...cell.artboard,
+            id: `${cell.artboard.id}_${Date.now()}`,
+            name: cell.title,
+            x: cursorX,
+            y: board.y || 0,
+          };
+          cursorX += (item.width || 1080) + 100;
+          return item;
+        });
+        useStore.setState({ artboards: [...state.artboards, ...staged] });
+        return {
+          success: true,
+          summary: `Staged 4 Surprise2Refine 2x2 matrix variants on canvas. Top recommended cell: ${matrix.recommendedCellId}.`,
+          didMutate: true,
+          touchedLayerIds: staged.flatMap((a) => a.layers.map((l) => l.id)),
+          data: {
+            recommendedCellId: matrix.recommendedCellId,
+            cells: matrix.cells.map((c) => ({
+              id: c.id,
+              title: c.title,
+              compositeScore: c.compositeScore,
+              styleChips: c.styleChips,
+            })),
+          },
+        };
+      }
+      return {
+        success: true,
+        summary: `Computed 2x2 Surprise2Refine matrix (top cell: ${matrix.recommendedCellId}).`,
+        didMutate: false,
+        touchedLayerIds: [],
+        data: {
+          recommendedCellId: matrix.recommendedCellId,
+          cells: matrix.cells.map((c) => ({
+            id: c.id,
+            title: c.title,
+            compositeScore: c.compositeScore,
+            styleChips: c.styleChips,
+          })),
+        },
+      };
+    },
+  });
+
+  // Frontier Tool 5: Direct Canvas Markup Spatial Refinement (Park et al., 2026)
+  registerStudioTool({
+    name: 'apply_canvas_markup_note',
+    label: 'Applying Direct Canvas Markup annotation',
+    description:
+      'Executes a spatial canvas markup stroke (circle, box, arrow, or pin + short note) by resolving target layers geometrically, applying instant $0 deterministic moves/scaling/color/alignment/delete edits when possible, or returning a region-anchored generative edit directive.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      kind: z.enum(['circle', 'box', 'arrow', 'pin']),
+      x: z.number(),
+      y: z.number(),
+      width: z.number().optional(),
+      height: z.number().optional(),
+      toX: z.number().optional(),
+      toY: z.number().optional(),
+      note: z.string().min(1),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['circle', 'box', 'arrow', 'pin'] },
+        x: { type: 'number', description: 'Primary X coordinate (arrow tail, circle center, or box left).' },
+        y: { type: 'number', description: 'Primary Y coordinate (arrow tail, circle center, or box top).' },
+        width: { type: 'number', description: 'Optional bounding width for circle or box.' },
+        height: { type: 'number', description: 'Optional bounding height for circle or box.' },
+        toX: { type: 'number', description: 'Arrow destination X coordinate.' },
+        toY: { type: 'number', description: 'Arrow destination Y coordinate.' },
+        note: { type: 'string', description: 'Short directive note (e.g., "move here", "bigger gold", "delete").' },
+      },
+      required: ['kind', 'x', 'y', 'note'],
+    },
+    run: async (input) => {
+      const { applyCanvasMarkupAnnotation } = await import('./aiDirector/canvasMarkupRefinement');
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard found.', didMutate: false, touchedLayerIds: [] };
+      }
+      const res = applyCanvasMarkupAnnotation(board, {
+        id: `mk_${Date.now()}`,
+        kind: input.kind,
+        x: input.x,
+        y: input.y,
+        width: input.width,
+        height: input.height,
+        toX: input.toX,
+        toY: input.toY,
+        note: input.note,
+      });
+      if (res.mode === 'deterministic' && res.applied) {
+        state.saveToHistory?.();
+        state.updateArtboard?.(board.id, { layers: res.layers });
+        return {
+          success: true,
+          summary: res.summary,
+          didMutate: true,
+          touchedLayerIds: res.targetLayerIds,
+          data: { mode: res.mode, targetLayerIds: res.targetLayerIds },
+        };
+      }
+      return {
+        success: true,
+        summary: res.summary,
+        didMutate: false,
+        touchedLayerIds: res.targetLayerIds,
+        data: {
+          mode: res.mode,
+          targetLayerIds: res.targetLayerIds,
+          generativeDirective: res.generativeDirective,
+        },
+      };
+    },
+  });
+
+  // Frontier Tool 6: DesignAsCode Structured Editorial Compiler (Microsoft Research)
+  registerStudioTool({
+    name: 'compile_structured_editorial_layout',
+    label: 'Compiling DesignAsCode structured layout',
+    description:
+      'Compiles dense structured layouts (restaurant menus, pricing sheets, event schedules, and KPI stat grids) deterministically into crisp, mathematically aligned, WCAG-passing editable Kreathief layers ($0 credits).',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      kind: z.enum(['menu', 'pricing', 'schedule', 'kpi-grid']),
+      eyebrow: z.string().optional(),
+      title: z.string().min(1),
+      subtitle: z.string().optional(),
+      footer: z.string().optional(),
+      themeId: z.string().optional(),
+      width: z.number().optional(),
+      height: z.number().optional(),
+      replaceActive: z.boolean().optional(),
+      items: z
+        .array(
+          z.object({
+            label: z.string().min(1),
+            detail: z.string().optional(),
+            value: z.string().min(1),
+            highlight: z.boolean().optional(),
+          })
+        )
+        .min(1),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['menu', 'pricing', 'schedule', 'kpi-grid'] },
+        eyebrow: { type: 'string' },
+        title: { type: 'string' },
+        subtitle: { type: 'string' },
+        footer: { type: 'string' },
+        themeId: { type: 'string', description: 'Optional STUDIO_THEME_PRESETS id.' },
+        width: { type: 'number' },
+        height: { type: 'number' },
+        replaceActive: { type: 'boolean', description: 'When true, replaces the active artboard layers & background.' },
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              label: { type: 'string' },
+              detail: { type: 'string' },
+              value: { type: 'string' },
+              highlight: { type: 'boolean' },
+            },
+            required: ['label', 'value'],
+          },
+        },
+      },
+      required: ['kind', 'title', 'items'],
+    },
+    run: async (input) => {
+      const { compileDesignAsCodeArtboard } = await import('./aiDirector/designAsCodeCompiler');
+      const state = useStore.getState();
+      const active = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      const compiled = compileDesignAsCodeArtboard({
+        kind: input.kind,
+        eyebrow: input.eyebrow,
+        title: input.title,
+        subtitle: input.subtitle,
+        footer: input.footer,
+        themeId: input.themeId,
+        width: input.width || active?.width || 1080,
+        height: input.height || active?.height || 1350,
+        items: input.items,
+      });
+      state.saveToHistory?.();
+      if (input.replaceActive && active) {
+        state.updateArtboard?.(active.id, {
+          name: compiled.artboard.name,
+          width: compiled.artboard.width,
+          height: compiled.artboard.height,
+          backgroundColor: compiled.artboard.backgroundColor,
+          layers: compiled.artboard.layers,
+        });
+        return {
+          success: true,
+          summary: compiled.summary,
+          didMutate: true,
+          touchedLayerIds: compiled.artboard.layers.map((l) => l.id),
+          data: { artboardId: active.id, layerCount: compiled.artboard.layers.length, kind: input.kind },
+        };
+      }
+      const nextX = Math.max(...state.artboards.map((a) => (a.x || 0) + (a.width || 1080)), 0) + 120;
+      const newBoard = { ...compiled.artboard, x: nextX, y: active?.y || 0 };
+      useStore.setState({ artboards: [...state.artboards, newBoard], activeArtboardId: newBoard.id });
+      return {
+        success: true,
+        summary: compiled.summary,
+        didMutate: true,
+        touchedLayerIds: newBoard.layers.map((l) => l.id),
+        data: { artboardId: newBoard.id, layerCount: newBoard.layers.length, kind: input.kind },
+      };
+    },
+  });
+
+  // Frontier Tool 7: Cross-Artboard Campaign Consistency Audit & 1-Click Sync
+  registerStudioTool({
+    name: 'audit_and_sync_campaign_consistency',
+    label: 'Auditing and syncing multi-artboard campaign consistency',
+    description:
+      'Audits all sibling artboards against the active Hero artboard for fact drift (dates, prices, phones, URLs), CTA drift, typography drift, CTA accent drift, missing brand logos, and 1.7s clarity drops; optionally syncs all siblings to Hero at $0 credits while preserving each ratio geometry.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      autoSync: z.boolean().optional(),
+      heroArtboardId: z.string().optional(),
+      syncFactsAndCta: z.boolean().optional(),
+      syncTypography: z.boolean().optional(),
+      syncAccent: z.boolean().optional(),
+      syncLogo: z.boolean().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        autoSync: { type: 'boolean', description: 'When true, deterministically syncs drifted siblings to Hero.' },
+        heroArtboardId: { type: 'string', description: 'Optional Hero artboard ID (defaults to active artboard).' },
+        syncFactsAndCta: { type: 'boolean' },
+        syncTypography: { type: 'boolean' },
+        syncAccent: { type: 'boolean' },
+        syncLogo: { type: 'boolean' },
+      },
+    },
+    run: async (input) => {
+      const { auditCampaignConsistency, syncCampaignToHero } = await import('./aiDirector/campaignConsistencyEngine');
+      const state = useStore.getState();
+      const boards = state.artboards || [];
+      if (boards.length <= 1) {
+        return {
+          success: true,
+          summary: 'Only 1 artboard in project — campaign consistency is already 100% locked.',
+          didMutate: false,
+          touchedLayerIds: [],
+          data: { cohesionScore: 100, findings: [] },
+        };
+      }
+      const heroId = input.heroArtboardId || state.activeArtboardId || boards[0].id;
+      const beforeReport = auditCampaignConsistency(boards, heroId);
+
+      if (input.autoSync) {
+        const synced = syncCampaignToHero(boards, heroId, {
+          syncFactsAndCta: input.syncFactsAndCta,
+          syncTypography: input.syncTypography,
+          syncAccent: input.syncAccent,
+          syncLogo: input.syncLogo,
+        });
+        if (synced.syncedArtboardIds.length > 0) {
+          state.saveToHistory?.();
+          useStore.setState({ artboards: synced.artboards });
+        }
+        const afterReport = auditCampaignConsistency(synced.artboards, heroId);
+        return {
+          success: true,
+          summary: `${synced.summary} Cohesion: ${beforeReport.cohesionScore} -> ${afterReport.cohesionScore}/100 (${afterReport.cohesionGrade}).`,
+          didMutate: synced.syncedArtboardIds.length > 0,
+          touchedLayerIds: synced.syncedArtboardIds,
+          data: {
+            beforeScore: beforeReport.cohesionScore,
+            afterScore: afterReport.cohesionScore,
+            cohesionGrade: afterReport.cohesionGrade,
+            syncedArtboardIds: synced.syncedArtboardIds,
+            remainingFindings: afterReport.findings.length,
+          },
+        };
+      }
+
+      return {
+        success: true,
+        summary: `Campaign Cohesion: ${beforeReport.cohesionScore}/100 (${beforeReport.cohesionGrade}) across ${beforeReport.auditedSiblingCount} sibling(s). Found ${beforeReport.findings.length} drift item(s) (${beforeReport.autoFixableCount} auto-fixable).`,
+        didMutate: false,
+        touchedLayerIds: [],
+        data: {
+          cohesionScore: beforeReport.cohesionScore,
+          cohesionGrade: beforeReport.cohesionGrade,
+          findings: beforeReport.findings,
+          autoFixableCount: beforeReport.autoFixableCount,
+        },
+      };
+    },
+  });
+
+  // Frontier Tool 8: Multi-Market Localization & RTL Transcreation Engine
+  registerStudioTool({
+    name: 'localize_and_transcreate_artboard',
+    label: 'Localizing & transcreating artboard for target market',
+    description:
+      'Creates a localized, culturally adapted editable artboard variant (en-NG Pidgin/Naira, fr-FR, es-ES, pt-BR, de-DE, ar-AE full RTL mirror, yo-NG, sw-KE, ja-JP) with automatic currency conversion, script-safe font fallback, text-expansion auto-fitting, and verbatim URL/phone/email preservation.',
+    permissionLevel: 'safe',
+    mutatesCanvas: true,
+    inputSchema: z.object({
+      targetLocale: z.enum(['en-US', 'en-NG', 'fr-FR', 'es-ES', 'pt-BR', 'de-DE', 'ar-AE', 'yo-NG', 'sw-KE', 'ja-JP']),
+      translatedTextByLayerId: z.record(z.string(), z.string()).optional(),
+      convertCurrency: z.boolean().optional(),
+      replaceActive: z.boolean().optional(),
+    }),
+    parameters: {
+      type: 'object',
+      properties: {
+        targetLocale: {
+          type: 'string',
+          enum: ['en-US', 'en-NG', 'fr-FR', 'es-ES', 'pt-BR', 'de-DE', 'ar-AE', 'yo-NG', 'sw-KE', 'ja-JP'],
+          description: 'Target locale code (ar-AE enables true RTL mirroring + Cairo/Noto Sans Arabic fonts).',
+        },
+        translatedTextByLayerId: {
+          type: 'object',
+          description: 'Optional map of layerId -> translated string for bespoke body/headline transcreation.',
+        },
+        convertCurrency: {
+          type: 'boolean',
+          description: 'Convert USD prices to target locale currency (default true).',
+        },
+        replaceActive: {
+          type: 'boolean',
+          description: 'Replace active artboard in place instead of creating a sibling.',
+        },
+      },
+      required: ['targetLocale'],
+    },
+    run: async (input) => {
+      const { localizeArtboardToLocale } = await import('./aiDirector/campaignLocalizationEngine');
+      const state = useStore.getState();
+      const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+      if (!board) {
+        return { success: false, summary: 'No active artboard found.', didMutate: false, touchedLayerIds: [] };
+      }
+      const res = localizeArtboardToLocale(board, {
+        targetLocale: input.targetLocale,
+        translatedTextByLayerId: input.translatedTextByLayerId,
+        convertCurrency: input.convertCurrency,
+      });
+
+      state.saveToHistory?.();
+      if (input.replaceActive) {
+        state.updateArtboard?.(board.id, {
+          name: res.artboard.name,
+          layers: res.artboard.layers,
+        });
+        return {
+          success: true,
+          summary: res.summary,
+          didMutate: true,
+          touchedLayerIds: res.artboard.layers.map((l) => l.id),
+          data: {
+            artboardId: board.id,
+            locale: res.locale.code,
+            mirroredRtl: res.mirroredRtl,
+            adaptedLayerCount: res.adaptedLayerCount,
+            resizedForExpansionCount: res.resizedForExpansionCount,
+          },
+        };
+      }
+
+      const nextX = Math.max(...state.artboards.map((a) => (a.x || 0) + (a.width || 1080)), 0) + 120;
+      const newBoard = { ...res.artboard, id: `${res.artboard.id}_${Date.now()}`, x: nextX, y: board.y || 0 };
+      useStore.setState({ artboards: [...state.artboards, newBoard], activeArtboardId: newBoard.id });
+      return {
+        success: true,
+        summary: res.summary,
+        didMutate: true,
+        touchedLayerIds: newBoard.layers.map((l) => l.id),
+        data: {
+          artboardId: newBoard.id,
+          locale: res.locale.code,
+          mirroredRtl: res.mirroredRtl,
+          adaptedLayerCount: res.adaptedLayerCount,
+          resizedForExpansionCount: res.resizedForExpansionCount,
+        },
+      };
+    },
+  });
 }
 
 export function getOpenRouterStudioTools(): OpenRouterFunctionTool[] {
@@ -4586,6 +5795,14 @@ export async function executeStudioTool(
 
   const result = await agentRegistry.executeCapability<any, StudioToolExecutionOutcome>(name, enrichedArgs, ctx);
   if (!result.success) {
+    if (result.data && typeof result.data === 'object') {
+      return {
+        ...result.data,
+        success: false,
+        summary: result.data.summary || result.error || `Tool ${name} failed`,
+        error: result.error || result.data.error || result.data.summary,
+      };
+    }
     return {
       success: false,
       summary: result.error || `Tool ${name} failed`,

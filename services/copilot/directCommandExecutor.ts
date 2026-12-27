@@ -140,19 +140,19 @@ export function tryExecuteDirectCommand(userPrompt: string, spatialPin?: Spatial
 
   // 0-multiformat. Generate matching social/campaign artboards ("matching Instagram Story 1080x1920 and square post 1080x1080")
   if (
-    /\b(?:matching|create|generate|adapt|make)\b.*\b(?:story|1080\s*[xÃ—]\s*1920|1080\s*[xÃ—]\s*1080|square\s+post|portrait|social\s+formats?)\b/i.test(
+    /\b(?:matching|create|generate|adapt|make)\b.*\b(?:story|1080\s*[x×]\s*1920|1080\s*[x×]\s*1080|square\s+post|portrait|social\s+formats?)\b/i.test(
       lower
     ) &&
-    (/\b\d{3,4}\s*[xÃ—]\s*\d{3,4}\b/i.test(lower) || /\bstory\b.*\bsquare\b|\bsquare\b.*\bstory\b/i.test(lower))
+    (/\b\d{3,4}\s*[x×]\s*\d{3,4}\b/i.test(lower) || /\bstory\b.*\bsquare\b|\bsquare\b.*\bstory\b/i.test(lower))
   ) {
     const targetSpecs: Array<{ name: string; width: number; height: number }> = [];
-    if (/\b1080\s*[xÃ—]\s*1920\b|\bstory\b/i.test(lower)) {
+    if (/\b1080\s*[x×]\s*1920\b|\bstory\b/i.test(lower)) {
       targetSpecs.push({ name: 'Instagram Story (1080x1920)', width: 1080, height: 1920 });
     }
-    if (/\b1080\s*[xÃ—]\s*1080\b|\bsquare\b/i.test(lower)) {
+    if (/\b1080\s*[x×]\s*1080\b|\bsquare\b/i.test(lower)) {
       targetSpecs.push({ name: 'Square Post (1080x1080)', width: 1080, height: 1080 });
     }
-    if (/\b1080\s*[xÃ—]\s*1350\b|\b4:5\b/i.test(lower)) {
+    if (/\b1080\s*[x×]\s*1350\b|\b4:5\b/i.test(lower)) {
       targetSpecs.push({ name: 'IG Portrait (1080x1350)', width: 1080, height: 1350 });
     }
     if (targetSpecs.length > 0 && typeof (state as any).addArtboard === 'function') {
@@ -462,18 +462,94 @@ export function tryExecuteDirectCommand(userPrompt: string, spatialPin?: Spatial
     /\b(?:make|create|generate|build|turn\s+this\s+into)\b.*?\b(\d+)\s*[-\s]?slides?\b.*?\b(?:carousel|deck|series)\b|\b(\d+)\s*[-\s]?slides?\s+carousel\b/i
   );
   if (carouselMatch) {
-    const totalSlides = Math.max(2, Math.min(10, parseInt(carouselMatch[1] || carouselMatch[2] || '5', 10)));
+    const totalSlides = Math.max(2, Math.min(12, parseInt(carouselMatch[1] || carouselMatch[2] || '5', 10)));
     const currentArtboards = useStore.getState().artboards;
     const baseAb = currentArtboards.find((a) => a.id === state.activeArtboardId) || currentArtboards[0];
     const lastAb = currentArtboards[currentArtboards.length - 1] || baseAb;
-    let nextX = (lastAb.x || 0) + (lastAb.width || 1080) + 100;
+    const W = baseAb.width || 1080;
+    const H = baseAb.height || 1350;
+    const padX = Math.round(W * 0.075);
+    const padY = Math.round(H * 0.055);
+    const baseHeadlineLayer = (baseAb.layers || []).find(
+      (l: any) => l.type === 'text' && (l.fontSize || 0) >= 36
+    ) as any;
+    const accentColor = baseHeadlineLayer?.color || '#F59E0B';
+    const fontFamily = baseHeadlineLayer?.fontFamily || 'Plus Jakarta Sans';
+    const topicTitle = (baseHeadlineLayer?.text || baseAb.name || 'Editorial Story').trim();
+
+    const makeContinuityChrome = (slideNum: number) => {
+      const chrome: any[] = [
+        {
+          id: generateLayerId('text'),
+          type: 'text',
+          name: 'Slide Counter',
+          text: `${String(slideNum).padStart(2, '0')} / ${String(totalSlides).padStart(2, '0')}`,
+          x: padX,
+          y: padY,
+          width: 150,
+          height: 36,
+          fontSize: 20,
+          fontFamily,
+          fontWeight: '700',
+          fontStyle: 'normal',
+          textDecoration: 'none',
+          textAlign: 'left',
+          letterSpacing: 2,
+          lineHeight: 1.1,
+          textTransform: 'uppercase',
+          color: accentColor,
+          rotation: 0,
+          opacity: 0.85,
+          locked: false,
+          visible: true,
+        },
+      ];
+      if (slideNum < totalSlides) {
+        chrome.push({
+          id: generateLayerId('text'),
+          type: 'text',
+          name: 'Swipe Indicator',
+          text: 'SWIPE ->',
+          x: W - padX - 180,
+          y: H - padY - 34,
+          width: 180,
+          height: 34,
+          fontSize: 18,
+          fontFamily,
+          fontWeight: '700',
+          fontStyle: 'normal',
+          textDecoration: 'none',
+          textAlign: 'right',
+          letterSpacing: 2.5,
+          lineHeight: 1.1,
+          textTransform: 'uppercase',
+          color: accentColor,
+          rotation: 0,
+          opacity: 0.9,
+          locked: false,
+          visible: true,
+        });
+      }
+      return chrome;
+    };
+
+    let nextX = (lastAb.x || 0) + W + 100;
     const newSlides = [];
     for (let s = 2; s <= totalSlides; s++) {
       const slideId = generateLayerId('artboard');
+      const isFinalCta = s === totalSlides;
       const clonedLayers = (baseAb.layers || []).map((l: any) => {
-        const copy = { ...l, id: generateLayerId(l.type || 'layer') };
+        const copy = { ...structuredClone(l), id: generateLayerId(l.type || 'layer') };
         if (copy.type === 'text' && (copy.fontSize || 0) >= 36) {
-          copy.text = `Slide ${s}: ${copy.text}`;
+          if (isFinalCta) {
+            copy.text = `Slide ${s}: SAVE & SHARE`;
+            copy.textAlign = 'center';
+          } else {
+            copy.text = `Slide ${s}: ${topicTitle.slice(0, 32)} — Insight ${s - 1}`;
+            copy.fontSize = Math.max(36, Math.round((copy.fontSize || 56) * 0.88));
+            // Alternate vertical rhythm slightly so slides feel curated, not stamped
+            copy.y = s % 2 === 0 ? Math.max(padY + 72, Math.round(H * 0.16)) : Math.round(H * 0.56);
+          }
         }
         return copy;
       });
@@ -483,18 +559,28 @@ export function tryExecuteDirectCommand(userPrompt: string, spatialPin?: Spatial
         name: `Slide ${s} of ${totalSlides}`,
         x: nextX,
         y: baseAb.y || 0,
-        layers: clonedLayers,
+        layers: [...clonedLayers, ...makeContinuityChrome(s)],
       });
-      nextX += (baseAb.width || 1080) + 100;
+      nextX += W + 100;
     }
+
+    const slide1HasCounter = (baseAb.layers || []).some((l: any) => l.name === 'Slide Counter');
     useStore.setState({
       artboards: [
-        ...currentArtboards.map((a) => (a.id === baseAb.id ? { ...a, name: `Slide 1 of ${totalSlides}` } : a)),
+        ...currentArtboards.map((a) =>
+          a.id === baseAb.id
+            ? {
+                ...a,
+                name: `Slide 1 of ${totalSlides}`,
+                layers: slide1HasCounter ? a.layers : [...(a.layers || []), ...makeContinuityChrome(1)],
+              }
+            : a
+        ),
         ...newSlides,
       ] as any,
     });
     return ok(
-      `Created a ${totalSlides}-slide carousel with locked palette, typography hierarchy, and header/footer continuity across Slides 1-${totalSlides}.`
+      `Created a ${totalSlides}-slide scroll-stopping carousel with locked palette, typography hierarchy, slide counters, varied rhythm, swipe cues, and a conversion CTA outro across Slides 1-${totalSlides}.`
     );
   }
 

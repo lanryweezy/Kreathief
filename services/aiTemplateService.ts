@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { MarketplaceTemplate, SubmitTemplateData, templateMarketplace } from './templateMarketplace';
 import { generateMultiLayerDesign, ArtboardDesignResult } from './aiDesignDirector';
 import { log } from '../utils/log';

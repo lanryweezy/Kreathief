@@ -1,4 +1,3 @@
-import { removeSelfIntersections } from '../utils/geometry/intersections';
 // SVG & Canvas export service
 // Mirrors canvas engine rendering logic exactly — same gradient computation,
 // same path construction, same effect parameters. Both surfaces derive from
@@ -7,7 +6,7 @@ import { log } from '../utils/log';
 import { DesignNode, GradientFill, Effect, VectorPoint } from '../types/design';
 import { canvas as canvasTokens, content, surface } from '../lib/tokens';
 import { hexToRgba } from '../lib/utils';
-import { resolveTextLines } from '../utils/textRendering';
+import { convertTextToOutlines, resolveTextLines } from '../utils/textRendering';
 import {
   getShapeDefinition,
   isRegistryPolygonShape,
@@ -1090,7 +1089,7 @@ function renderNodeToSvg(
         tStroke && tStroke.width > 0
           ? ` stroke="${tStroke.color || '#000000'}" stroke-width="${tStroke.width}" paint-order="stroke"`
           : (node as any).styleType === 'hollow'
-            ? ` stroke="${node.fill && typeof node.fill === 'string' ? node.fill : '#7d2ae8'}" stroke-width="1.5" paint-order="stroke"`
+            ? ` stroke="${node.fill && typeof node.fill === 'string' ? node.fill : '#e4e4e7'}" stroke-width="1.5" paint-order="stroke"`
             : '';
       const fontStyleAttr =
         (node as any).fontStyle && (node as any).fontStyle !== 'normal'
@@ -1124,7 +1123,6 @@ function renderNodeToSvg(
 
       const warpStyle = (node as any).warpStyle;
       if (warpStyle === 'arc' || warpStyle === 'wave') {
-        const textH = Math.max(120, fontSize * 2.5);
         const curve = (node as any).curve ?? 45;
         const pathD =
           warpStyle === 'arc'
@@ -1132,7 +1130,7 @@ function renderNodeToSvg(
             : `M 10 ${Math.max(60, fontSize * 1.25)} Q ${node.width / 4} ${Math.max(60, fontSize * 1.25) - curve * 1.2} ${node.width / 2} ${Math.max(60, fontSize * 1.25)} T ${node.width - 10} ${Math.max(60, fontSize * 1.25)}`;
         return `<g id="${node.id}" transform="translate(${x} ${y})"${opacity}${blendMode}${filterAttr}>
     <defs><path id="path-${node.id}" d="${pathD}" fill="none" /></defs>
-    <text fill="${textFill}" font-size="${fontSize}" font-family="${node.fontFamily || 'system-ui'}" font-weight="${node.fontWeight || 400}"${fontStyleAttr} text-anchor="middle"${ls}${strokeAttr}>
+    <text fill="${textFill}" font-size="${fontSize}" font-family="${escapeXml(node.fontFamily || 'system-ui')}" font-weight="${node.fontWeight || 400}"${fontStyleAttr} text-anchor="middle"${ls}${strokeAttr}>
       <textPath href="#path-${node.id}" startOffset="50%">${escapeXml(node.text || '')}</textPath>
     </text>
   </g>`;
@@ -1146,15 +1144,15 @@ function renderNodeToSvg(
         : '';
       if (isVertical) {
         const vx = x + Math.max(fontSize * 0.6, node.width - fontSize * 0.5);
-        return `<text id="${node.id}" x="${vx}" y="${y}" fill="${textFill}" font-size="${fontSize}" font-family="${node.fontFamily || 'system-ui'}" font-weight="${node.fontWeight || 400}"${fontStyleAttr}${verticalAttr}${ls}${strokeAttr}${opacity}${transform}${blendMode}${filterAttr}>${escapeXml(node.text || '')}</text>`;
+        return `<text id="${node.id}" x="${vx}" y="${y}" fill="${textFill}" font-size="${fontSize}" font-family="${escapeXml(node.fontFamily || 'system-ui')}" font-weight="${node.fontWeight || 400}"${fontStyleAttr}${verticalAttr}${ls}${strokeAttr}${opacity}${transform}${blendMode}${filterAttr}>${escapeXml(node.text || '')}</text>`;
       }
       if (lines.length === 1) {
-        return `<text id="${node.id}" x="${tx}" y="${y + fontSize}" fill="${textFill}" font-size="${fontSize}" font-family="${node.fontFamily || 'system-ui'}" font-weight="${node.fontWeight || 400}"${fontStyleAttr} text-anchor="${textAnchor}"${ls}${strokeAttr}${opacity}${transform}${blendMode}${filterAttr}>${escapeXml(lines[0])}</text>`;
+        return `<text id="${node.id}" x="${tx}" y="${y + fontSize}" fill="${textFill}" font-size="${fontSize}" font-family="${escapeXml(node.fontFamily || 'system-ui')}" font-weight="${node.fontWeight || 400}"${fontStyleAttr} text-anchor="${textAnchor}"${ls}${strokeAttr}${opacity}${transform}${blendMode}${filterAttr}>${escapeXml(lines[0])}</text>`;
       }
       const tspans = lines
         .map((line, i) => `<tspan x="${tx}" dy="${i === 0 ? 0 : yStep}">${escapeXml(line)}</tspan>`)
         .join('');
-      return `<text id="${node.id}" x="${tx}" y="${y + fontSize}" fill="${textFill}" font-size="${fontSize}" font-family="${node.fontFamily || 'system-ui'}" font-weight="${node.fontWeight || 400}"${fontStyleAttr} text-anchor="${textAnchor}"${ls}${strokeAttr}${opacity}${transform}${blendMode}${filterAttr}>${tspans}</text>`;
+      return `<text id="${node.id}" x="${tx}" y="${y + fontSize}" fill="${textFill}" font-size="${fontSize}" font-family="${escapeXml(node.fontFamily || 'system-ui')}" font-weight="${node.fontWeight || 400}"${fontStyleAttr} text-anchor="${textAnchor}"${ls}${strokeAttr}${opacity}${transform}${blendMode}${filterAttr}>${tspans}</text>`;
     }
 
     case 'line':
@@ -1500,7 +1498,6 @@ export async function exportToSvgWithTextOutlines(
       continue;
     }
     try {
-      const { convertTextToOutlines } = await import('../utils/textRendering');
       const { svgToDesignNodes } = await import('../utils/svgIngest');
       const traced = await convertTextToOutlines(n as any, outlineOptions);
       const { nodes: outlineNodes, width: ow, height: oh } = svgToDesignNodes(traced, { clean: true });
@@ -1599,7 +1596,9 @@ export async function exportToCanvas(
   );
 
   // 2. Preload EVERY font family + weight + style used in text nodes (Google Fonts + Kreathief fonts)
-  await preloadDesignFonts(allNodes);
+  if (!options.skipFontPreload) {
+    await preloadDesignFonts(allNodes);
+  }
 
   const scale = options.scale || 1;
   const logicalW = Math.max(1, canvas.width || 1080);
@@ -1631,15 +1630,33 @@ export async function exportToCanvas(
       return;
     }
 
-    const offscreen = document.createElement('canvas');
-    offscreen.width = outW;
-    offscreen.height = outH;
+    const artboardFilters = (options as any).filters;
+    const hasArtboardFilters = Boolean(artboardFilters && !isDefaultImageFilters(artboardFilters));
+    // Fast path for live frame-by-frame video export: draw straight onto caller's canvas
+    // to eliminate an ~8MB offscreen backing store allocation + full-frame copy blit every frame.
+    const canDrawDirectly = Boolean(
+      options.skipBlobEncoding && !hasArtboardFilters && canvas.width === outW && canvas.height === outH
+    );
+
+    const offscreen = canDrawDirectly ? canvas : document.createElement('canvas');
+    if (!canDrawDirectly) {
+      offscreen.width = outW;
+      offscreen.height = outH;
+    }
     const ctx = offscreen.getContext('2d');
     if (!ctx) {
       resolve(null);
       return;
     }
 
+    if (canDrawDirectly) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      // Preserve pre-drawn video backdrop pixels when caller passed background: false
+      if (options.background !== false) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
     ctx.scale(scaleX, scaleY);
 
     if (options.background) {
@@ -1930,7 +1947,12 @@ export async function exportToCanvas(
           const fontSize = node.fontSize || 16;
           const lineHeight = (node as any).lineHeight || 1.2;
           const letterSpacing = (node as any).letterSpacing || 0;
-          ctx.font = `${(node as any).fontStyle || 'normal'} ${node.fontWeight || 400} ${fontSize}px ${node.fontFamily || 'system-ui'}`;
+          const primaryFam =
+            String(node.fontFamily || 'system-ui')
+              .split(',')[0]
+              .replace(/['"]/g, '')
+              .trim() || 'system-ui';
+          ctx.font = `${(node as any).fontStyle || 'normal'} ${node.fontWeight || 400} ${fontSize}px "${primaryFam}", sans-serif`;
           ctx.textAlign = (node.textAlign as CanvasTextAlign) || 'left';
           ctx.textBaseline = 'top';
 
@@ -1991,17 +2013,122 @@ export async function exportToCanvas(
           const isHollow = (node as any).styleType === 'hollow';
           const tStroke =
             (node as any).textStroke ||
-            (isHollow ? { width: 1.5, color: typeof node.fill === 'string' ? node.fill : '#7d2ae8' } : undefined);
+            (isHollow ? { width: 1.5, color: typeof node.fill === 'string' ? node.fill : '#e4e4e7' } : undefined);
 
-          for (let i = 0; i < lines.length; i++) {
-            if (tStroke && tStroke.width > 0) {
-              ctx.strokeStyle = tStroke.color || '#000000';
-              ctx.lineWidth = tStroke.width;
-              ctx.lineJoin = 'round';
-              ctx.strokeText(lines[i], tx, y + i * yStep);
+          const kineticState = (node as any)._kineticTextState as
+            | {
+                mode: string;
+                tokens: Array<{ text: string; opacity: number; dy: number; scale: number; isLineBreak?: boolean }>;
+              }
+            | undefined;
+          const baseAlpha = ctx.globalAlpha;
+
+          if (kineticState && Array.isArray(kineticState.tokens) && kineticState.tokens.length > 0) {
+            const applyTransform = (raw: string): string => {
+              const tt = (node as any).textTransform;
+              if (tt === 'uppercase') {
+                return raw.toUpperCase();
+              }
+              if (tt === 'lowercase') {
+                return raw.toLowerCase();
+              }
+              if (tt === 'capitalize') {
+                return raw.replace(/\b\w/g, (c) => c.toUpperCase());
+              }
+              return raw;
+            };
+
+            if (kineticState.mode === 'mask-rise') {
+              const clipPadX = Math.max(24, fontSize * 0.4);
+              const clipTopPad = fontSize * 0.14;
+              const clipHeight = Math.max(yStep, fontSize * 1.18) + fontSize * 0.18;
+              for (let i = 0; i < lines.length; i++) {
+                const tok = kineticState.tokens[Math.min(i, kineticState.tokens.length - 1)];
+                if (!tok || tok.opacity <= 0.002) {
+                  continue;
+                }
+                const lineY = y + i * yStep;
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(x - clipPadX, lineY - clipTopPad, node.width + clipPadX * 2, clipHeight);
+                ctx.clip();
+                ctx.globalAlpha = baseAlpha * Math.max(0, Math.min(1, tok.opacity));
+                if (tStroke && tStroke.width > 0) {
+                  ctx.strokeStyle = tStroke.color || '#000000';
+                  ctx.lineWidth = tStroke.width;
+                  ctx.lineJoin = 'round';
+                  ctx.strokeText(lines[i], tx, lineY + tok.dy);
+                }
+                if (!isHollow) {
+                  ctx.fillText(lines[i], tx, lineY + tok.dy);
+                }
+                ctx.restore();
+              }
+            } else {
+              // Group per-word ('word-pop') or per-character ('char-wave') tokens into rendered lines
+              const tokenLines: Array<typeof kineticState.tokens> = [[]];
+              for (const tok of kineticState.tokens) {
+                if (tok.isLineBreak) {
+                  tokenLines.push([]);
+                } else {
+                  tokenLines[tokenLines.length - 1].push(tok);
+                }
+              }
+
+              const prevAlign = ctx.textAlign;
+              for (let li = 0; li < tokenLines.length; li++) {
+                const row = tokenLines[li];
+                const widths = row.map((tok) => ctx.measureText(applyTransform(tok.text)).width);
+                const rowWidth = widths.reduce((sum, w) => sum + w, 0);
+                let cursorX =
+                  prevAlign === 'center'
+                    ? x + (node.width - rowWidth) / 2
+                    : prevAlign === 'right'
+                      ? x + node.width - rowWidth
+                      : x;
+                const lineY = y + li * yStep;
+
+                for (let ti = 0; ti < row.length; ti++) {
+                  const tok = row[ti];
+                  const w = widths[ti];
+                  const textOut = applyTransform(tok.text);
+                  if (textOut.trim().length > 0 && tok.opacity > 0.002) {
+                    const tokCx = cursorX + w / 2;
+                    const tokCy = lineY + fontSize * 0.5;
+                    ctx.save();
+                    ctx.textAlign = 'center';
+                    ctx.globalAlpha = baseAlpha * Math.max(0, Math.min(1, tok.opacity));
+                    ctx.translate(tokCx, tokCy + tok.dy);
+                    if (Math.abs(tok.scale - 1) > 0.002) {
+                      ctx.scale(tok.scale, tok.scale);
+                    }
+                    if (tStroke && tStroke.width > 0) {
+                      ctx.strokeStyle = tStroke.color || '#000000';
+                      ctx.lineWidth = tStroke.width;
+                      ctx.lineJoin = 'round';
+                      ctx.strokeText(textOut, 0, -fontSize * 0.5);
+                    }
+                    if (!isHollow) {
+                      ctx.fillText(textOut, 0, -fontSize * 0.5);
+                    }
+                    ctx.restore();
+                  }
+                  cursorX += w;
+                }
+              }
+              ctx.textAlign = prevAlign;
             }
-            if (!isHollow) {
-              ctx.fillText(lines[i], tx, y + i * yStep);
+          } else {
+            for (let i = 0; i < lines.length; i++) {
+              if (tStroke && tStroke.width > 0) {
+                ctx.strokeStyle = tStroke.color || '#000000';
+                ctx.lineWidth = tStroke.width;
+                ctx.lineJoin = 'round';
+                ctx.strokeText(lines[i], tx, y + i * yStep);
+              }
+              if (!isHollow) {
+                ctx.fillText(lines[i], tx, y + i * yStep);
+              }
             }
           }
           break;
@@ -2329,10 +2456,15 @@ export async function exportToCanvas(
       }
     }
 
+    if (canDrawDirectly) {
+      ctx.restore();
+      resolve(null);
+      return;
+    }
+
     // Apply artboard-level color grading / multi-mode blur filters if configured
     let finalSurface: HTMLCanvasElement = offscreen;
-    const artboardFilters = (options as any).filters;
-    if (artboardFilters && !isDefaultImageFilters(artboardFilters)) {
+    if (hasArtboardFilters) {
       const graded = document.createElement('canvas');
       graded.width = outW;
       graded.height = outH;
@@ -2351,9 +2483,16 @@ export async function exportToCanvas(
     if (targetCtx) {
       targetCtx.save();
       targetCtx.setTransform(1, 0, 0, 1, 0, 0);
-      targetCtx.clearRect(0, 0, canvas.width, canvas.height);
+      if (options.background !== false) {
+        targetCtx.clearRect(0, 0, canvas.width, canvas.height);
+      }
       targetCtx.drawImage(finalSurface, 0, 0, canvas.width, canvas.height);
       targetCtx.restore();
+    }
+
+    if (options.skipBlobEncoding) {
+      resolve(null);
+      return;
     }
 
     const format = (options.format || 'png').toLowerCase();
@@ -2431,11 +2570,25 @@ function canvasRoundRect(
   ctx.closePath();
 }
 
+export function sanitizeDownloadFilename(filename: string): string {
+  const withoutControls = Array.from(String(filename || 'kreathief-export'))
+    .filter((ch) => ch.charCodeAt(0) >= 32)
+    .join('');
+  const cleaned = withoutControls
+    .replace(/[<>:"/\\|?*]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/[. ]+$/g, '')
+    .trim();
+  const dedupedExt = cleaned.replace(/(\.[a-z0-9]{2,5})\1+$/i, '$1');
+  return dedupedExt || 'kreathief-export';
+}
+
 export function downloadBlob(blob: Blob, filename: string) {
+  const safeName = sanitizeDownloadFilename(filename);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename;
+  a.download = safeName;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -2997,7 +3150,12 @@ export async function exportToLayeredPSD(
       if (node.type === 'text') {
         ctx.fillStyle = typeof node.fill === 'string' ? node.fill : content.inverse;
         const fontSize = node.fontSize || 24;
-        ctx.font = `${node.fontWeight || 400} ${fontSize}px ${node.fontFamily || 'sans-serif'}`;
+        const primaryFam =
+          String(node.fontFamily || 'sans-serif')
+            .split(',')[0]
+            .replace(/['"]/g, '')
+            .trim() || 'sans-serif';
+        ctx.font = `${node.fontWeight || 400} ${fontSize}px "${primaryFam}", sans-serif`;
         ctx.textBaseline = 'top';
         const lines = resolveTextLines(node as any);
         const lineHeight = fontSize * ((node as any).lineHeight || 1.2);

@@ -5,7 +5,7 @@
  * guest/local projects) so saved Kreathief projects never suffer broken image links.
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { supabase } from '../lib/supabase/client';
 import { log } from '../utils/log';
 
@@ -41,6 +41,53 @@ export interface PersistMediaOptions {
   folder?: string;
   fetchFn?: typeof fetch;
   uploadToStorageFn?: (blob: Blob, ext: string, folder: string) => Promise<string | null>;
+  timeoutMs?: number;
+  allowInlineDataUrl?: boolean;
+}
+
+function inferExtensionFromMimeOrUrl(mime: string, url: string): string {
+  const lowerMime = (mime || '').toLowerCase();
+  if (lowerMime.includes('video/mp4')) {
+    return 'mp4';
+  }
+  if (lowerMime.includes('video/webm')) {
+    return 'webm';
+  }
+  if (lowerMime.includes('video/quicktime')) {
+    return 'mov';
+  }
+  if (lowerMime.includes('audio/mpeg') || lowerMime.includes('audio/mp3')) {
+    return 'mp3';
+  }
+  if (lowerMime.includes('audio/wav') || lowerMime.includes('audio/x-wav')) {
+    return 'wav';
+  }
+  if (lowerMime.includes('model/gltf-binary')) {
+    return 'glb';
+  }
+  if (lowerMime.includes('jpeg') || lowerMime.includes('jpg')) {
+    return 'jpg';
+  }
+  if (lowerMime.includes('webp')) {
+    return 'webp';
+  }
+  const cleanUrl = url.split('?')[0].toLowerCase();
+  if (cleanUrl.endsWith('.mp4')) {
+    return 'mp4';
+  }
+  if (cleanUrl.endsWith('.webm')) {
+    return 'webm';
+  }
+  if (cleanUrl.endsWith('.mp3')) {
+    return 'mp3';
+  }
+  if (cleanUrl.endsWith('.wav')) {
+    return 'wav';
+  }
+  if (cleanUrl.endsWith('.glb')) {
+    return 'glb';
+  }
+  return 'png';
 }
 
 async function defaultUploadToSupabaseStorage(blob: Blob, ext: string, folder: string): Promise<string | null> {
@@ -56,8 +103,20 @@ async function defaultUploadToSupabaseStorage(blob: Blob, ext: string, folder: s
 
     const safeFolder = folder.replace(/[^a-z0-9_-]/gi, '').slice(0, 32) || 'exploded';
     const filePath = `users/${userId}/${safeFolder}/${uuidv4()}.${ext}`;
+    const fallbackMime =
+      ext === 'mp4'
+        ? 'video/mp4'
+        : ext === 'webm'
+          ? 'video/webm'
+          : ext === 'mp3'
+            ? 'audio/mpeg'
+            : ext === 'wav'
+              ? 'audio/wav'
+              : ext === 'glb'
+                ? 'model/gltf-binary'
+                : `image/${ext}`;
     const { error } = await supabase.storage.from('assets').upload(filePath, blob, {
-      contentType: blob.type || `image/${ext}`,
+      contentType: blob.type || fallbackMime,
       upsert: false,
     });
     if (error) {
@@ -85,8 +144,9 @@ export async function persistTemporaryMediaUrl(url: string, options: PersistMedi
     return url;
   }
 
+  const timeoutMs = options.timeoutMs && options.timeoutMs > 0 ? options.timeoutMs : FETCH_TIMEOUT_MS;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
     const response = await fetchImpl(url, controller ? { signal: controller.signal } : undefined);
@@ -95,8 +155,8 @@ export async function persistTemporaryMediaUrl(url: string, options: PersistMedi
     }
 
     const blob = await response.blob();
-    const mime = (blob.type || 'image/png').toLowerCase();
-    const ext = mime.includes('jpeg') || mime.includes('jpg') ? 'jpg' : mime.includes('webp') ? 'webp' : 'png';
+    const mime = (blob.type || '').toLowerCase();
+    const ext = inferExtensionFromMimeOrUrl(mime, url);
 
     const uploader = options.uploadToStorageFn || defaultUploadToSupabaseStorage;
     const permanentUrl = await uploader(blob, ext, folder);
@@ -104,7 +164,13 @@ export async function persistTemporaryMediaUrl(url: string, options: PersistMedi
       return permanentUrl;
     }
 
-    if (blob.size > 0 && blob.size <= MAX_INLINE_FALLBACK_BYTES && typeof FileReader !== 'undefined') {
+    const allowInline =
+      options.allowInlineDataUrl !== false &&
+      !mime.startsWith('video/') &&
+      ext !== 'mp4' &&
+      ext !== 'webm' &&
+      ext !== 'glb';
+    if (allowInline && blob.size > 0 && blob.size <= MAX_INLINE_FALLBACK_BYTES && typeof FileReader !== 'undefined') {
       return await blobToDataUrl(blob);
     }
 

@@ -12,7 +12,7 @@
  * = 23,040 distinct, agency-grade, zero-collision layouts.
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { Layer, Gradient } from '../types';
 import { ArtboardDesignResult } from './aiDesignDirector';
 import { resolveHeroPhoto } from './visualAssetDirector';

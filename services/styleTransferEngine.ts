@@ -5,7 +5,7 @@
  * with typographic re-pairing, 60-30-10 color mapping, shape restyling, and WCAG AAA contrast auto-correction.
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { Artboard, Layer, TextLayer, ShapeLayer } from '../types';
 import { DESIGN_STYLE_DATABASE } from './designStyleDatabase';
 import { classifyLayerRole } from './smartResizeEngine';

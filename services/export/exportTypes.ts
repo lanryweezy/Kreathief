@@ -18,6 +18,10 @@ export interface ExportOptions {
     invert?: boolean;
   } | null;
   preloadedImageCache?: Map<string, HTMLImageElement>;
+  /** Skip PNG/JPEG Blob compression when caller only consumes the drawn canvas buffer (e.g., MP4 frame encoding). */
+  skipBlobEncoding?: boolean;
+  /** Skip redundant document.fonts preload checks when the caller has already preloaded fonts once. */
+  skipFontPreload?: boolean;
 }
 
 export interface ExportLayerShape {

@@ -32,9 +32,29 @@ const FAL_FAST_FAILOVER_ENDPOINT = 'https://fal.run/fal-ai/flux-2-pro';
  */
 const isNonRetryableImageError = (err: unknown): boolean => {
   const msg = (err instanceof Error ? `${err.name} ${err.message}` : String(err ?? '')).toLowerCase();
-  return /\b401\b|\b402\b|\b403\b|\b429\b|unauthorized|authentication required|insufficient credits|out of credits|too many requests|rate limit|content policy|safety|nsfw|moderation|offline/.test(
+  return /\b401\b|\b402\b|\b403\b|\b429\b|unauthorized|forbidden|authentication required|insufficient credits|out of credits|quota|billing|too many requests|rate limit|content policy|safety|nsfw|moderation|offline/.test(
     msg
   );
+};
+
+const IMAGE_PROMPT_BUZZWORDS_RE =
+  /\b(?:8k\s+resolution|8k\s+uhd|8k|4k\s+ultra\s*hd|ultra[\s-]+detailed|hyper[\s-]*realistic|photo[\s-]*realistic|masterpiece|trending\s+on\s+artstation|artstation|award[\s-]+winning|best\s+quality|3d\s+octane\s+render|octane\s+render|unreal\s+engine\s*5?|highly\s+detailed|insane\s+detail)\b/gi;
+
+/** Removes outdated buzzword spam so FLUX / Recraft v4 / Nano Banana 3 follow photographic direction cleanly. */
+export const scrubPromptBuzzwords = (prompt: string): string =>
+  String(prompt || '')
+    .replace(IMAGE_PROMPT_BUZZWORDS_RE, '')
+    .replace(/\s*,\s*,+/g, ', ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s,.;:]+|[\s,;]+$/g, '')
+    .trim();
+
+const ensureSentence = (text: string): string => {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return '';
+  }
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 };
 
 const svgToDataUrl = (svg: string): string => `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
@@ -159,35 +179,63 @@ export const buildStyleReferenceSuffix = (styleReference?: StyleReference | null
 
 /** Folds every conditioning input into the single prompt string a model receives. */
 export const composeGenerationPrompt = (context: GenerationContext): string => {
-  const segments = [context.prompt.trim()];
+  const rawBase = context.prompt.trim();
+  const basePrompt = scrubPromptBuzzwords(rawBase) || rawBase;
+  const extraSegments: string[] = [];
 
   if (context.campaignGoal?.trim()) {
-    segments.push(` The design must serve this goal: ${context.campaignGoal.trim()}.`);
+    extraSegments.push(
+      ensureSentence(`The design must serve this goal: ${context.campaignGoal.trim().replace(/[.]+$/, '')}`)
+    );
   }
-  segments.push(buildBrandStyleSuffix(context.brandKit));
-  segments.push(buildStyleReferenceSuffix(context.styleReference, Boolean(context.assetMode)));
+  const brandSuffix = buildBrandStyleSuffix(context.brandKit).trim();
+  if (brandSuffix) {
+    extraSegments.push(brandSuffix);
+  }
+  const refSuffix = buildStyleReferenceSuffix(context.styleReference, Boolean(context.assetMode)).trim();
+  if (refSuffix) {
+    extraSegments.push(refSuffix);
+  }
 
+  let orientation: 'square' | 'landscape' | 'portrait' | null = null;
   if (context.canvasSize) {
     const { width, height } = context.canvasSize;
-    const orientation = width === height ? 'square' : width > height ? 'landscape' : 'portrait';
-    segments.push(` Composed for a ${width}x${height} ${orientation} canvas.`);
+    orientation = width === height ? 'square' : width > height ? 'landscape' : 'portrait';
+    extraSegments.push(
+      `Composed for a ${width}x${height} ${orientation} canvas. Balanced subject framing with intact edges.`
+    );
   }
 
   if (context.negativePrompt?.trim()) {
-    segments.push(` Avoid the following negative elements: ${context.negativePrompt.trim()}.`);
+    extraSegments.push(
+      ensureSentence(`Avoid the following negative elements: ${context.negativePrompt.trim().replace(/[.]+$/, '')}`)
+    );
   }
 
   if (context.assetMode) {
     // Editable-composition asset (agent path): typography is layered natively
-    // on top, so baked-in text becomes duplicate garbage. State it as a
-    // positive instruction too — models obey "clean negative space for type"
-    // better than a bare "no text" negation.
-    segments.push(
-      ' This artwork is one layer of an editable composition: render NO text, letters, numbers, words, logos or watermarks anywhere in the image; keep deliberate clean space where headlines and labels will be placed later.'
+    // on top, so baked-in text becomes duplicate garbage. Pair the negation with
+    // explicit orientation-aware positive negative-space guidance.
+    const safeSpaceGuide =
+      orientation === 'portrait'
+        ? 'Reserve a calm, uncluttered upper or lower third for headline and CTA typography.'
+        : orientation === 'landscape'
+          ? 'Reserve a calm, uncluttered left or right column for headline and CTA typography.'
+          : 'Keep deliberate clean breathing room around the focal subject where headlines and labels will be placed later.';
+    extraSegments.push(
+      `This artwork is one layer of an editable composition: render NO text, letters, numbers, words, logos, or watermarks anywhere in the image. ${safeSpaceGuide}`
     );
   }
 
-  return segments.filter(Boolean).join('');
+  if (extraSegments.length === 0) {
+    return basePrompt;
+  }
+
+  return [ensureSentence(basePrompt), ...extraSegments]
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 };
 
 export interface GenerateImageOptions {

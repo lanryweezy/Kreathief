@@ -1294,8 +1294,10 @@ export function applyPhase2ArtDirection(params: {
   assetInspection?: VisualAssetInspection;
   allowDepthSandwich?: boolean;
   activeBrandKit?: BrandKit | null;
+  /** When true (LLM-authored blueprints without an opt-in Brand Kit), preserve curated blueprint fonts and palette colors. */
+  preserveBlueprintTokens?: boolean;
 }): Phase2ArtDirectionResult {
-  const { canvasSize, prompt, assetInspection, activeBrandKit } = params;
+  const { canvasSize, prompt, assetInspection, activeBrandKit, preserveBlueprintTokens } = params;
   const mode = params.mode;
   const feedback: string[] = [];
 
@@ -1351,13 +1353,17 @@ export function applyPhase2ArtDirection(params: {
     feedback.push(...subjectAlignment.adjustments);
   }
 
-  // 5. #4 True Optical Typography Hierarchy (1x / 1.2x / 1.8x / 4.5x-6x + optical tracking)
-  const typography = enforceOpticalTypographyHierarchy(layers, canvasSize, pairing);
+  // 5. #4 True Optical Typography Hierarchy (preserve curated LLM blueprint fonts when preserveBlueprintTokens is set)
+  const typography = preserveBlueprintTokens
+    ? { layers, pairing, adjustments: [] as string[] }
+    : enforceOpticalTypographyHierarchy(layers, canvasSize, pairing);
   layers = typography.layers;
   feedback.push(...typography.adjustments);
 
-  // 6. #5 Enforce 60-30-10 Palette Roles across shapes, badges, and text
-  const palettePass = enforcePaletteRoles603010(layers, canvasSize, paletteRoles);
+  // 6. #5 Enforce 60-30-10 Palette Roles (skip overwriting intentional blueprint palette unless Brand Kit is active)
+  const palettePass = preserveBlueprintTokens
+    ? { layers, adjustments: [] as string[] }
+    : enforcePaletteRoles603010(layers, canvasSize, paletteRoles);
   layers = palettePass.layers;
   feedback.push(...palettePass.adjustments);
 
@@ -1385,7 +1391,7 @@ export function applyPhase2ArtDirection(params: {
 
   return {
     layers,
-    backgroundColor: paletteRoles.ground60,
+    backgroundColor: preserveBlueprintTokens && params.backgroundColor ? params.backgroundColor : paletteRoles.ground60,
     paletteRoles,
     typographyPairing: typography.pairing,
     depthSandwich,

@@ -311,29 +311,36 @@ export async function searchIcons(query: string, limit = 20): Promise<LucideIcon
   return icons.slice(0, limit);
 }
 
-export async function downloadIconSVG(name: string): Promise<string | null> {
-  try {
-    const res = await fetch(`https://cdn.jsdelivr.net/npm/lucide-static@latest/icons/${name}.svg`, {
-      signal: AbortSignal.timeout(3000),
-    });
-    if (res.ok) {
-      return await res.text();
-    }
-  } catch (err) {}
-  try {
-    const res = await fetch(`https://unpkg.com/lucide-static@latest/icons/${name}.svg`, {
-      signal: AbortSignal.timeout(3000),
-    });
-    if (res.ok) {
-      return await res.text();
-    }
-  } catch (err) {}
-  try {
-    const res = await fetch(`https://lucide.dev/icons/${name}.svg`, { signal: AbortSignal.timeout(3000) });
-    if (res.ok) {
-      return await res.text();
-    }
-  } catch (err) {}
+const ICON_CDN_URLS = (name: string) => [
+  `https://cdn.jsdelivr.net/npm/lucide-static@latest/icons/${name}.svg`,
+  `https://unpkg.com/lucide-static@latest/icons/${name}.svg`,
+  `https://lucide.dev/icons/${name}.svg`,
+];
 
-  return getFallbackLucideSVG(name);
+export async function downloadIconSVG(name: string): Promise<string | null> {
+  const controllers: AbortController[] = [];
+  const timeoutId = setTimeout(() => {
+    controllers.forEach((c) => c.abort());
+  }, 3000);
+
+  try {
+    const svg = await Promise.any(
+      ICON_CDN_URLS(name).map(async (url) => {
+        const controller = new AbortController();
+        controllers.push(controller);
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return await res.text();
+      })
+    );
+    clearTimeout(timeoutId);
+    // Cancel slower losing CDN fetches immediately
+    controllers.forEach((c) => c.abort());
+    return svg;
+  } catch {
+    clearTimeout(timeoutId);
+    return getFallbackLucideSVG(name);
+  }
 }

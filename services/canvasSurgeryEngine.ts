@@ -14,7 +14,7 @@
  * 10. Failure-Aware Self-Recovery (error classification + graceful fallback routing)
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import type {
   Artboard,
   BrandKit,

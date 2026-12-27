@@ -39,29 +39,29 @@ export const BrushRegistry: Record<string, BrushConfig> = {
   },
   crayon: {
     strokeWidthMultiplier: 1.0,
-    opacity: 0.7,
+    opacity: 0.85,
     lineCap: 'round',
     lineJoin: 'round',
-    dashArray: '2,5',
+    filterId: 'brush-crayon',
     strokeProfile: 'uniform',
     blendMode: 'normal',
   },
   oil: {
-    strokeWidthMultiplier: 1.8,
+    strokeWidthMultiplier: 1.25,
     opacity: 1.0,
     lineCap: 'round',
     lineJoin: 'round',
     filterId: 'brush-oil',
-    strokeProfile: 'taper-both',
+    strokeProfile: 'uniform',
     blendMode: 'normal',
   },
   watercolor: {
-    strokeWidthMultiplier: 2.5,
+    strokeWidthMultiplier: 1.5,
     opacity: 0.55, // Adjusted to balance multiply blend mode
     lineCap: 'round',
     lineJoin: 'round',
     filterId: 'brush-watercolor',
-    strokeProfile: 'taper-both',
+    strokeProfile: 'uniform',
     blendMode: 'multiply', // Pigment blends into paper fiber
   },
   vector_pencil: {
@@ -137,16 +137,60 @@ export const BrushFilters: React.FC = React.memo(() => {
   return (
     <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none', visibility: 'hidden' }}>
       <defs>
-        {/* Pre-seeded oil brush textures (0 to 9) */}
+        {/* Pre-seeded oil brush textures (0 to 9) — userSpaceOnUse prevents clipping horizontal/vertical strokes */}
         {Array.from({ length: 10 }).map((_, idx) => (
-          <filter key={`oil-${idx}`} id={`brush-oil-${idx}`}>
-            <feTurbulence type="fractalNoise" baseFrequency="0.1" numOctaves="3" seed={idx * 149 + 37} result="noise" />
-            <feDisplacementMap in="SourceGraphic" in2="noise" scale="5" />
+          <filter
+            key={`oil-${idx}`}
+            id={`brush-oil-${idx}`}
+            filterUnits="userSpaceOnUse"
+            x="-200"
+            y="-200"
+            width="2000"
+            height="2000"
+          >
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.08"
+              numOctaves="3"
+              seed={idx * 149 + 37}
+              result="noise"
+            />
+            <feDisplacementMap in="SourceGraphic" in2="noise" scale="6" />
+          </filter>
+        ))}
+        {/* Pre-seeded crayon waxy grain filters (0 to 9) */}
+        {Array.from({ length: 10 }).map((_, idx) => (
+          <filter
+            key={`crayon-${idx}`}
+            id={`brush-crayon-${idx}`}
+            filterUnits="userSpaceOnUse"
+            x="-200"
+            y="-200"
+            width="2000"
+            height="2000"
+          >
+            <feTurbulence type="fractalNoise" baseFrequency="0.45" numOctaves="3" seed={idx * 97 + 19} result="grain" />
+            <feDisplacementMap in="SourceGraphic" in2="grain" scale="5" result="rough" />
+            <feColorMatrix
+              in="grain"
+              type="matrix"
+              values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.65 0 0 0 0.55"
+              result="mask"
+            />
+            <feComposite in="rough" in2="mask" operator="in" />
           </filter>
         ))}
         {/* Pre-seeded neon glow filters (0 to 9) */}
         {Array.from({ length: 10 }).map((_, idx) => (
-          <filter key={`neon-${idx}`} id={`brush-neon-${idx}`} x="-50%" y="-50%" width="200%" height="200%">
+          <filter
+            key={`neon-${idx}`}
+            id={`brush-neon-${idx}`}
+            filterUnits="userSpaceOnUse"
+            x="-200"
+            y="-200"
+            width="2000"
+            height="2000"
+          >
             <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur1" />
             <feGaussianBlur in="SourceGraphic" stdDeviation="12" result="blur2" />
             <feMerge>
@@ -158,7 +202,15 @@ export const BrushFilters: React.FC = React.memo(() => {
         ))}
         {/* Pre-seeded watercolor wet-edge filters (0 to 9) */}
         {Array.from({ length: 10 }).map((_, idx) => (
-          <filter key={`watercolor-${idx}`} id={`brush-watercolor-${idx}`}>
+          <filter
+            key={`watercolor-${idx}`}
+            id={`brush-watercolor-${idx}`}
+            filterUnits="userSpaceOnUse"
+            x="-200"
+            y="-200"
+            width="2000"
+            height="2000"
+          >
             {/* Create organic dispersion turbulence */}
             <feTurbulence
               type="fractalNoise"
@@ -237,6 +289,8 @@ export const BrushStrokeRenderer: React.FC<BrushStrokeRendererProps> = ({
     willChange: 'opacity, filter',
   };
 
+  const isSplatterDots = brushType === 'splatter' && /\sA\s/.test(pathData);
+
   return (
     <svg
       width={mode === 'canvas' ? '100%' : width}
@@ -245,7 +299,9 @@ export const BrushStrokeRenderer: React.FC<BrushStrokeRendererProps> = ({
       style={transitionStyle}
       preserveAspectRatio={mode === 'canvas' ? 'none' : 'xMidYMid meet'}
     >
-      {profile !== 'uniform' ? (
+      {isSplatterDots ? (
+        <path d={pathData} fill={color} stroke="none" />
+      ) : profile !== 'uniform' ? (
         (() => {
           // Dynamic variable stroke outline (tapered)
           const widthFn = profileWidthFn(profile, finalStrokeWidth);

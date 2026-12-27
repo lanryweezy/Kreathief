@@ -9,7 +9,7 @@
  * 5. Deterministic offline fallback when cloud providers are unavailable
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { ImageLayer, Layer, ShapeLayer, TextLayer } from '../types';
 import { aiModelsService } from './aiModelsService';
 import { decompileFlatImageWithLLM, DecompiledElement } from './imageDecompilerService';
@@ -94,42 +94,8 @@ export interface HybridExplodeResult {
   stats: HybridExplodeStats;
 }
 
-const STUDIO_FONT_MAP: Array<{ pattern: RegExp; font: string }> = [
-  { pattern: /playfair|didot|bodoni|vogue|caslon|garamond/i, font: 'Playfair Display' },
-  { pattern: /cormorant|editorial\s*serif|times/i, font: 'Cormorant Garamond' },
-  { pattern: /lora|georgia|merriweather/i, font: 'Lora' },
-  { pattern: /bebas|impact|anton|condensed|poster/i, font: 'Bebas Neue' },
-  { pattern: /oswald|din|knockout/i, font: 'Oswald' },
-  { pattern: /syne|extended|wide|streetwear|brutalist/i, font: 'Syne' },
-  { pattern: /space\s*grotesk|grotesk|akzidenz|suisse/i, font: 'Space Grotesk' },
-  { pattern: /montserrat|futura|gotham|avenir|proxima/i, font: 'Montserrat' },
-  { pattern: /poppins|circular|geometric/i, font: 'Poppins' },
-  { pattern: /dm\s*sans|helvetica|arial|sf\s*pro|neue/i, font: 'DM Sans' },
-  { pattern: /roboto|open\s*sans|lato/i, font: 'Roboto' },
-  { pattern: /mono|courier|jetbrains|fira\s*code/i, font: 'JetBrains Mono' },
-];
-
-/**
- * Maps any detected font family string to a reliable Kreathief studio Google Font.
- */
-export function matchBestStudioFont(rawFont?: string): string {
-  if (!rawFont || !rawFont.trim()) {
-    return 'Inter';
-  }
-  const trimmed = rawFont.trim().replace(/^["']|["']$/g, '');
-  // An exact studio font name (e.g. "Cormorant Garamond" from a model's SVG) is kept as-is;
-  // only fuzzy/foreign names go through the pattern table, which would otherwise remap it.
-  const exact = STUDIO_FONT_MAP.find((entry) => entry.font.toLowerCase() === trimmed.toLowerCase());
-  if (exact) {
-    return exact.font;
-  }
-  for (const entry of STUDIO_FONT_MAP) {
-    if (entry.pattern.test(trimmed)) {
-      return entry.font;
-    }
-  }
-  return trimmed;
-}
+import { matchBestStudioFont } from '../utils/fontMatching';
+export { matchBestStudioFont };
 
 /**
  * Computes intersection area between two rectangles.

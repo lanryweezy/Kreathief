@@ -104,12 +104,17 @@ registerSearchProvider({
     try {
       const res = await authFetch(`/api/pexels?action=search&query=${encodeURIComponent(query)}`);
       if (!res.ok) {
-        if (res.status === 429) log.warn('Pexels rate limited, falling back');
-        else log.warn(`Pexels API error: ${res.status}`);
+        if (res.status === 429) {
+          log.warn('Pexels rate limited, falling back');
+        } else {
+          log.warn(`Pexels API error: ${res.status}`);
+        }
         return getFallbackPhotos(query, 'pexels');
       }
       const data = await res.json();
-      if (!data.photos || data.photos.length === 0) return getFallbackPhotos(query, 'pexels');
+      if (!data.photos || data.photos.length === 0) {
+        return getFallbackPhotos(query, 'pexels');
+      }
 
       return data.photos.map((p: any) => ({
         id: `px-${p.id}`,
@@ -135,12 +140,17 @@ registerSearchProvider({
     try {
       const res = await authFetch(`/api/pixabay?action=search&query=${encodeURIComponent(query)}`);
       if (!res.ok) {
-        if (res.status === 429) log.warn('Pixabay rate limited, falling back');
-        else log.warn(`Pixabay API error: ${res.status}`);
+        if (res.status === 429) {
+          log.warn('Pixabay rate limited, falling back');
+        } else {
+          log.warn(`Pixabay API error: ${res.status}`);
+        }
         return getFallbackPhotos(query, 'pixabay');
       }
       const data = await res.json();
-      if (!data.hits) return getFallbackPhotos(query, 'pixabay');
+      if (!data.hits) {
+        return getFallbackPhotos(query, 'pixabay');
+      }
 
       return data.hits.map((p: any) => ({
         id: `pb-${p.id}`,
@@ -198,7 +208,15 @@ export async function searchAllProviders(query: string, providerId?: string): Pr
   }
 
   const results = await Promise.all(promises);
-  const merged = results.flat();
+  const seen = new Set<string>();
+  const merged: NormalizedAsset[] = [];
+  for (const item of results.flat()) {
+    const dedupeKey = item.url || item.thumbnail || item.id;
+    if (!seen.has(dedupeKey)) {
+      seen.add(dedupeKey);
+      merged.push(item);
+    }
+  }
   cache.set(cacheKey, { data: merged, ts: Date.now() });
   return merged;
 }

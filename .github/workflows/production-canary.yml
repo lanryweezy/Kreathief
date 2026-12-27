@@ -2,7 +2,7 @@ name: Production E2E Canary
 
 on:
   schedule:
-    - cron: '0 3 * * *'
+    - cron: '0 */6 * * *'
   workflow_dispatch:
     inputs:
       canary_url:
@@ -13,7 +13,7 @@ on:
 jobs:
   canary:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,7 +26,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -39,3 +39,11 @@ jobs:
         env:
           CANARY_URL: ${{ github.event.inputs.canary_url || 'https://kreathief.com' }}
         run: pnpm exec playwright test tests/e2e/production_canary.spec.ts --project=chromium --reporter=list
+
+      - name: Upload Playwright Report on Failure
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: canary-playwright-report
+          path: playwright-report/
+          retention-days: 14

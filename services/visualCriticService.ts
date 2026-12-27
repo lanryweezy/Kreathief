@@ -74,30 +74,35 @@ export interface CritiqueOptions {
   onPass?: (pass: number, score: number, defects: string[]) => void;
 }
 
-const CRITIC_SYSTEM_INSTRUCTION = `You are a hostile senior art director at a top design agency reviewing a junior's draft. You are shown a RENDERED snapshot of a layered design plus its layer tree and the original brief.
+const CRITIC_SYSTEM_INSTRUCTION = `You are a ruthless Principal Art Director (Pentagram / Vogue / Nike Brand Design) auditing a rendered graphic design before it ships to a paying client. You are shown a RENDERED snapshot plus its layer tree and original brief.
 
-Find the REAL problems, in priority order:
-1. Brief failures — missing/wrong message, wrong tone, ignored constraints.
-2. Hierarchy — is there an unambiguous 1st/2nd/3rd reading order?
-3. Typography — scale coherence, pairing, line-height, cramped or oversized text.
-4. Spacing & alignment — inconsistent gaps, elements drifting off grid, crowding.
-5. Contrast & legibility — any text you can barely read.
-6. Clichés & AI-slop — generic gradients, decoration that adds nothing, clutter.
+Be strict. Average AI-generated layouts score 55-72. Only genuine agency-grade work scores >= 88.
 
-Then return the SMALLEST set of surgical fixes as property patches on existing layer ids.
-Rules:
-- Only patch layers that exist in the layer tree. Never invent ids.
-- Only these fields are allowed per patch: x, y, width, height, opacity, fontSize, fontWeight, fontFamily, textAlign, letterSpacing, lineHeight, rotation, zIndex, color, text, shadow.
-- "color" is the layer's fill (text layers: text color). Use hex values.
-- "fontFamily" must be a real display/editorial/sans/serif font name (e.g., "Playfair Display", "Space Grotesk", "Syne", "Outfit", "Inter", "Montserrat", "Bebas Neue", "Fraunces", "DM Sans").
-- "shadow" is an optional object { color, blur, offsetX, offsetY } for subtle legibility shadows on text over photography or grounded depth under 3D cutouts.
-- If a text layer sits over a busy/high-contrast photo and recoloring text alone cannot guarantee >= 4.5:1 readability, add an entry in "scrims" targeting that text layer's id so a clean soft backdrop scrim is inserted directly behind it.
-- Keep copy edits minimal and faithful to the brief; never change text unless it is wrong, unreadable, or generic filler.
-- Every issue MUST be LOCALIZED: give the canvas-pixel region where it is visible, a severity 0-1,
-  a concrete reason, and a computationally actionable suggested_action (never "improve the composition" —
-  say "increase headline scale 12%" / "move CTA 24px off the product edge").
-- Score the CURRENT render 0-100 for professional shippability BEFORE your fixes (100 = a senior designer ships it untouched).
-- If the design is genuinely strong (score >= 85), return empty issues and patches arrays.
+SCORE 5 RUBRIC DIMENSIONS (0-10 each):
+1. hierarchy: Is the eye led cleanly 1 -> 2 -> 3? Is the headline decisively dominant (>= 3x body)?
+2. contrast: Is EVERY text layer effortlessly readable (WCAG >= 4.5:1 body, >= 3:1 display) without relying on chunky dark boxes?
+3. alignment: Are text edges, columns, and margins locked to a deliberate grid with zero clipping or safe-zone intrusion?
+4. balance: Is 25%-45% of the canvas calm negative space, free of crowded corners or overlapping elements?
+5. visualImpact: Does this look designed by a skilled human art director -- or like generic AI template slop?
+
+MANDATORY DEDUCTIONS (AUTOMATICALLY CAP SCORE <= 72 IF PRESENT):
+- Text overlapping another text layer, clipped off-canvas, or covering a person's face/eyes or product label.
+- Ugly generic dark rounded-rect box slapped behind a headline when repositioning or tightening contrast looks cleaner.
+- Gratuitous AI slop elements: unneeded glow orbs, floating tilted "NEW" badges, redundant divider bars, or extra frames crowding the focal subject (list purely decorative clutter layer ids in "deleteLayerIds").
+- Weak typographic contrast (headline and subtitle too close in size, or > 2 clashing font families).
+- Generic AI buzzword copy ("Elevate your...", "Unleash...", "Experience the future...", "Discover more") or unrendered broken/empty image placeholders (delete broken empty image layers via "deleteLayerIds").
+
+REPAIR RULES (SMALLEST SURGICAL PATCH SET):
+- Prefer SUBTRACTION before addition: put redundant decorative boxes, unneeded glow orbs, ugly auto-scrim boxes, or broken empty layers in "deleteLayerIds" (NEVER delete the main headline, CTA, hero subject, or protected nodes).
+- Only patch or delete layers that exist in the layer tree. Never invent ids.
+- Allowed patch fields: x, y, width, height, opacity, fontSize, fontWeight, fontFamily, textAlign, letterSpacing, lineHeight, rotation, zIndex, color, text, shadow.
+- "color" is the layer fill (for text layers: ink color). Use hex values.
+- "fontFamily" must be a real editorial/display/sans/serif font (e.g., "Cormorant Garamond", "Playfair Display", "Fraunces", "Space Grotesk", "Syne", "Plus Jakarta Sans", "DM Sans", "Outfit", "Bebas Neue", "JetBrains Mono", "Inter", "Montserrat").
+- "shadow" is an optional { color, blur, offsetX, offsetY } for subtle legibility depth on text over photos or grounded contact shadows under cutouts.
+- Emit "scrims" ONLY as a last resort when text sits over a busy photo and cannot move to a clean quadrant or achieve >= 4.5:1 via color/shadow alone.
+- Keep copy edits minimal and faithful to the brief; preserve every user-supplied brand name, date, venue, and price verbatim.
+- Every issue MUST be LOCALIZED with a canvas-pixel region, severity 0-1, concrete reason, and computationally actionable suggested_action.
+- Score the CURRENT render 0-100 BEFORE your fixes. If the design is genuinely ship-ready (score >= 88 and every rubric dimension >= 8), return empty issues, patches, and scrims arrays.
 Return ONLY valid JSON.`;
 
 const CRITIC_RESPONSE_SCHEMA = {
@@ -193,9 +198,83 @@ const CRITIC_RESPONSE_SCHEMA = {
         required: ['targetId'],
       },
     },
+    deleteLayerIds: {
+      type: SchemaType.ARRAY,
+      items: { type: SchemaType.STRING },
+    },
   },
   required: ['score', 'defects', 'patches'],
 };
+
+/**
+ * Safely deletes purely decorative clutter, redundant scrim boxes, or broken empty image layers
+ * requested by the visual critic while strictly protecting primary headlines, hero visuals,
+ * CTAs, locked layers, and full-bleed backgrounds.
+ */
+export function pruneClutterLayers(
+  layers: Layer[],
+  deleteLayerIds: unknown,
+  canvasWidth: number,
+  canvasHeight: number
+): { layers: Layer[]; deletedIds: string[] } {
+  if (!Array.isArray(deleteLayerIds) || deleteLayerIds.length === 0 || layers.length <= 2) {
+    return { layers, deletedIds: [] };
+  }
+  const requested = new Set(
+    deleteLayerIds
+      .slice(0, 4)
+      .map((id) => String(id || '').trim())
+      .filter(Boolean)
+  );
+  if (requested.size === 0) {
+    return { layers, deletedIds: [] };
+  }
+
+  const textLayers = layers.filter((l) => l.type === 'text' && l.visible !== false);
+  const largestTextId = [...textLayers].sort(
+    (a: any, b: any) => (Number(b.fontSize) || 0) - (Number(a.fontSize) || 0)
+  )[0]?.id;
+
+  const deletedIds: string[] = [];
+  const nextLayers = layers.filter((layer: any) => {
+    if (!requested.has(layer.id)) {
+      return true;
+    }
+    if (layer.locked) {
+      return true;
+    }
+    const role = String(layer.aiProvenance?.role || '').toLowerCase();
+    const name = String(layer.name || '').toLowerCase();
+    const isFullCanvas =
+      (Number(layer.width) || 0) >= canvasWidth * 0.9 && (Number(layer.height) || 0) >= canvasHeight * 0.9;
+
+    // Never delete primary headline, CTA layers, background stage, or populated hero images
+    if (layer.id === largestTextId || role === 'cta' || /\bcta\b|button|headline|masthead/.test(name)) {
+      return true;
+    }
+    if (role === 'background' || (isFullCanvas && !/scrim|glow|overlay/.test(name))) {
+      return true;
+    }
+    if (layer.type === 'image') {
+      const hasValidSrc = typeof layer.src === 'string' && layer.src.trim().length > 0;
+      if (hasValidSrc && (role === 'hero-cutout' || !/placeholder|empty|broken/.test(name))) {
+        return true;
+      }
+    }
+    // Never delete non-empty user body text unless explicitly decorative placeholder
+    if (layer.type === 'text') {
+      const txt = String(layer.text || '').trim();
+      if (txt.length > 0 && !/lorem\s+ipsum|placeholder/i.test(txt)) {
+        return true;
+      }
+    }
+
+    deletedIds.push(layer.id);
+    return false;
+  });
+
+  return { layers: nextLayers, deletedIds };
+}
 
 export interface ContrastScrimDirective {
   targetId: string;
@@ -209,9 +288,9 @@ const SAFE_FONT_FAMILY_PATTERN = /^[A-Za-z0-9\s,'"-]{2,64}$/;
 const SAFE_COLOR_PATTERN =
   /^(#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\))$/;
 
-/** Whitelisted merge of one critic patch onto an existing layer. */
+/** Whitelisted merge of one critic patch onto an existing layer (never mutates locked layers). */
 export function applyCriticPatch(layer: Layer, changes: any): Layer {
-  if (!changes || typeof changes !== 'object') {
+  if (layer.locked || !changes || typeof changes !== 'object') {
     return layer;
   }
   const patched: any = { ...layer };
@@ -399,6 +478,47 @@ export async function runVisualCritiqueLoop(
   const allIssues: CritiqueIssue[] = [];
   const history: CritiquePassRecord[] = [];
 
+  const runDeterministicOfflineFallback = (pass: number) => {
+    if (history.length > 0) {
+      return;
+    }
+    const lintReport = lintArtboardDesign({
+      id: 'critic_fallback',
+      name: 'Critic',
+      x: 0,
+      y: 0,
+      width: options.canvasWidth,
+      height: options.canvasHeight,
+      backgroundColor: options.background || '#09090b',
+      layers,
+    });
+    const fixMap = new Map<string, Record<string, any>>();
+    lintReport.issues.forEach((issue) => {
+      if (issue.autoFix?.patch) {
+        fixMap.set(issue.layerId, { ...(fixMap.get(issue.layerId) || {}), ...issue.autoFix.patch });
+      }
+    });
+    if (fixMap.size > 0) {
+      layers = layers.map((l) => (fixMap.has(l.id) ? applyCriticPatch(l, fixMap.get(l.id)!) : l));
+    }
+    const postReport =
+      fixMap.size > 0
+        ? lintArtboardDesign({
+            id: 'critic_fallback',
+            name: 'Critic',
+            x: 0,
+            y: 0,
+            width: options.canvasWidth,
+            height: options.canvasHeight,
+            backgroundColor: options.background || '#09090b',
+            layers,
+          })
+        : lintReport;
+    lastScore = Math.max(1, postReport.score);
+    allDefects.push(...lintReport.issues.slice(0, 5).map((i) => i.message));
+    history.push({ pass, score: lastScore, delta: null, patchesApplied: fixMap.size });
+  };
+
   for (let pass = 1; pass <= dynamicPassCap; pass++) {
     if (options.signal?.aborted) {
       break;
@@ -410,17 +530,19 @@ export async function runVisualCritiqueLoop(
       });
     } catch (err) {
       log.warn(`[VisualCritic] Snapshot render failed (pass ${pass})`, String(err));
+      runDeterministicOfflineFallback(pass);
       break;
     }
     const base64 = dataUrl.split(',')[1];
     if (!base64) {
+      runDeterministicOfflineFallback(pass);
       break;
     }
 
     const passController = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const onAbort = () => passController?.abort();
     options.signal?.addEventListener('abort', onAbort, { once: true });
-    const passTimeout = setTimeout(() => passController?.abort(), 8500);
+    const passTimeout = setTimeout(() => passController?.abort(), 18000);
 
     try {
       const intentBlock = options.intentContext
@@ -452,9 +574,11 @@ export async function runVisualCritiqueLoop(
       clearTimeout(passTimeout);
       options.signal?.removeEventListener('abort', onAbort);
 
-      const raw = await (response as any)?.text;
+      const raw =
+        (await (response as any)?.text) || (response as any)?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       const parsed = safeParseJSON<any | null>(raw || 'null', null);
       if (!parsed || typeof parsed.score !== 'number') {
+        runDeterministicOfflineFallback(pass);
         break;
       }
 
@@ -489,17 +613,31 @@ export async function runVisualCritiqueLoop(
       if ((!anyDimBelowSeven && lastScore >= targetScore) || (delta !== null && delta <= 2 && pass > 1)) {
         break;
       }
+      const hasDeletes = Array.isArray(parsed.deleteLayerIds) && parsed.deleteLayerIds.length > 0;
       const hasPatches = Array.isArray(parsed.patches) && parsed.patches.length > 0;
       const hasScrims = Array.isArray(parsed.scrims) && parsed.scrims.length > 0;
-      if (!hasPatches && !hasScrims) {
+      if (!hasDeletes && !hasPatches && !hasScrims) {
         break;
       }
 
       let appliedCount = 0;
+      if (hasDeletes) {
+        const pruned = pruneClutterLayers(layers, parsed.deleteLayerIds, options.canvasWidth, options.canvasHeight);
+        layers = pruned.layers;
+        appliedCount += pruned.deletedIds.length;
+      }
       if (hasPatches) {
         const byId = new Map(parsed.patches.map((p: any) => [String(p?.id ?? ''), p?.changes]));
-        layers = layers.map((l) => (byId.has(l.id) ? applyCriticPatch(l, byId.get(l.id)) : l));
-        appliedCount += byId.size;
+        layers = layers.map((l) => {
+          if (!byId.has(l.id) || l.locked) {
+            return l;
+          }
+          const next = applyCriticPatch(l, byId.get(l.id));
+          if (next !== l) {
+            appliedCount += 1;
+          }
+          return next;
+        });
       }
       if (hasScrims) {
         const scrimResult = insertContrastScrims(
@@ -519,43 +657,7 @@ export async function runVisualCritiqueLoop(
         break;
       }
       log.warn(`[VisualCritic] Critique pass ${pass} failed`, String(err));
-      if (history.length === 0) {
-        // Deterministic geometry & WCAG contrast fallback when VLM is offline / timed out
-        const lintReport = lintArtboardDesign({
-          id: 'critic_fallback',
-          name: 'Critic',
-          x: 0,
-          y: 0,
-          width: options.canvasWidth,
-          height: options.canvasHeight,
-          backgroundColor: options.background || '#09090b',
-          layers,
-        });
-        const fixMap = new Map<string, Record<string, any>>();
-        lintReport.issues.forEach((issue) => {
-          if (issue.autoFix?.patch) {
-            fixMap.set(issue.layerId, { ...(fixMap.get(issue.layerId) || {}), ...issue.autoFix.patch });
-          }
-        });
-        if (fixMap.size > 0) {
-          layers = layers.map((l) => (fixMap.has(l.id) ? applyCriticPatch(l, fixMap.get(l.id)!) : l));
-        }
-        const postReport =
-          fixMap.size > 0
-            ? lintArtboardDesign({
-                id: 'critic_fallback',
-                name: 'Critic',
-                x: 0,
-                y: 0,
-                width: options.canvasWidth,
-                height: options.canvasHeight,
-                layers,
-              })
-            : lintReport;
-        lastScore = Math.max(1, postReport.score);
-        allDefects.push(...lintReport.issues.slice(0, 5).map((i) => i.message));
-        history.push({ pass, score: lastScore, delta: null, patchesApplied: fixMap.size });
-      }
+      runDeterministicOfflineFallback(pass);
       break;
     }
   }

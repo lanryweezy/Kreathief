@@ -408,10 +408,31 @@ export function fitAndMeasureTypographyLayers(
 
   const layers = inputLayers.map((l) => ({ ...l }) as Layer);
 
-  // Identify CTA button shapes so their paired CTA text stays centered inside the button
-  const ctaShapes = layers.filter(
-    (l) => (l.type === 'rectangle' || l.type === 'group') && /\b(cta|button|btn)\b/i.test(l.name || '')
-  );
+  // Identify CTA button shapes by name OR by structural button geometry (solid accent rect framing short text)
+  const isStructuralButtonShape = (l: Layer): boolean => {
+    if (l.type !== 'rectangle' && l.type !== 'group') {
+      return false;
+    }
+    if (/\b(cta|button|btn)\b/i.test(l.name || '')) {
+      return true;
+    }
+    const bw = l.width || 0;
+    const bh = l.height || 0;
+    if (bw < 110 || bw > Math.min(580, W * 0.65) || bh < 34 || bh > 120) {
+      return false;
+    }
+    return layers.some(
+      (other) =>
+        other.type === 'text' &&
+        (other.text || '').trim().length > 0 &&
+        (other.text || '').trim().length <= 42 &&
+        (other.x || 0) >= (l.x || 0) - 16 &&
+        (other.y || 0) >= (l.y || 0) - 16 &&
+        (other.x || 0) + (other.width || 0) <= (l.x || 0) + bw + 20 &&
+        (other.y || 0) + (other.height || 0) <= (l.y || 0) + bh + 20
+    );
+  };
+  const ctaShapes = layers.filter(isStructuralButtonShape);
 
   for (const layer of layers) {
     if (layer.type !== 'text') {
@@ -420,7 +441,15 @@ export function fitAndMeasureTypographyLayers(
     const tl = layer as TextLayer;
     const nameLower = (tl.name || '').toLowerCase();
 
-    const isCtaText = /\b(cta|button text|action)\b/i.test(nameLower);
+    const isCtaText =
+      /\b(cta|button text|action)\b/i.test(nameLower) ||
+      ctaShapes.some(
+        (s) =>
+          (tl.x || 0) >= (s.x || 0) - 16 &&
+          (tl.y || 0) >= (s.y || 0) - 16 &&
+          (tl.x || 0) + (tl.width || 0) <= (s.x || 0) + (s.width || 0) + 20 &&
+          (tl.y || 0) + (tl.height || 0) <= (s.y || 0) + (s.height || 0) + 20
+      );
     const isBadgeText = /\b(badge|pill text|eyebrow|tag|category)\b/i.test(nameLower);
     const isHeadline =
       !isCtaText && !isBadgeText && (/\b(headline|title|masthead|hero)\b/i.test(nameLower) || (tl.fontSize || 0) >= 36);
@@ -475,7 +504,9 @@ export function fitAndMeasureTypographyLayers(
         }
       }
       btn.width = Math.max(btn.width || 180, measured.maxLineWidth + 48);
+      btn.height = Math.max(btn.height || 48, measured.height + 18);
       btn.x = Math.max(padX, Math.min(btn.x, W - btn.width - padX));
+      btn.y = Math.max(padX, Math.min(btn.y, H - btn.height - padX));
       tl.x = btn.x;
       tl.width = btn.width;
       tl.y = Math.round(btn.y + ((btn.height || 48) - measured.height) / 2);
@@ -840,4 +871,191 @@ export function recomposeLayersAroundAsset(
   }
 
   return { layers, adjustments };
+}
+
+export interface LayoutRectifierOptions {
+  /** Safe margin inset ratio on all four edges (default 0.045 = 4.5%). */
+  safeMarginRatio?: number;
+  /** Minimum vertical breathing gap between stacked foreground text blocks in px (default 14). */
+  minVerticalGapPx?: number;
+  /** Horizontal clustering tolerance for snapping left-aligned rails to a shared column in px (default 20). */
+  railSnapTolerancePx?: number;
+  /** Baseline grid unit in px (default 4). */
+  gridUnitPx?: number;
+}
+
+export interface LayoutRectifierReport {
+  layers: Layer[];
+  railsSnapped: number;
+  collisionsResolved: number;
+  safeZoneClamps: number;
+  adjustments: string[];
+}
+
+function isRectifiableTextLayer(layer: Layer): layer is TextLayer {
+  return layer.type === 'text' && layer.visible !== false && !layer.locked;
+}
+
+function horizontalOverlapPx(a: { x: number; w: number }, b: { x: number; w: number }): number {
+  return Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+}
+
+function snapToGrid(value: number, unit: number): number {
+  return Math.round(value / unit) * unit;
+}
+
+/**
+ * Two-stage mathematical LayoutRectifier (Shen, Shamir & Igarashi, arXiv:2508.11177).
+ *
+ * Stage 1 — Rail & Grid Alignment:
+ *   Clusters foreground text layers whose left edges sit within `railSnapTolerancePx` and snaps
+ *   them to a shared mathematical column rail on a 4px rhythm while clamping inside safe zones.
+ *
+ * Stage 2 — Measured Bounding-Box Collision Resolution:
+ *   Sorts foreground text layers top-to-bottom (excluding text nested inside CTA/badge pills)
+ *   and pushes colliding siblings apart by `minVerticalGapPx` using their actual measured heights,
+ *   then re-clamps overflowing stacks cleanly inside the bottom safe zone.
+ */
+export function rectifyLayoutGrid(
+  rawLayers: Layer[],
+  canvasSize: { width: number; height: number },
+  options: LayoutRectifierOptions = {}
+): LayoutRectifierReport {
+  const W = Math.max(200, canvasSize.width || 1080);
+  const H = Math.max(200, canvasSize.height || 1080);
+  const marginX = Math.max(20, Math.round(W * (options.safeMarginRatio ?? 0.045)));
+  const marginY = Math.max(20, Math.round(H * (options.safeMarginRatio ?? 0.045)));
+  const minGap = Math.max(8, options.minVerticalGapPx ?? 14);
+  const railTol = Math.max(6, options.railSnapTolerancePx ?? 20);
+  const gridUnit = Math.max(1, options.gridUnitPx ?? 4);
+
+  const layers: Layer[] = rawLayers.map((l) => ({ ...l }));
+  const adjustments: string[] = [];
+  let railsSnapped = 0;
+  let collisionsResolved = 0;
+  let safeZoneClamps = 0;
+
+  // Identify button/pill container shapes (by name OR structural button geometry) so nested CTA/badge labels
+  // stay locked inside their container instead of getting snapped onto a left column rail.
+  const pillContainers = layers.filter(
+    (l) =>
+      l.type !== 'text' &&
+      l.type !== 'image' &&
+      l.visible !== false &&
+      (/\b(cta|button|btn|badge|pill|tag|chip)\b/i.test(l.name || '') ||
+        ((l.type === 'rectangle' || l.type === 'group') &&
+          (l.width || 0) >= 100 &&
+          (l.width || 0) <= Math.min(580, W * 0.65) &&
+          (l.height || 0) >= 32 &&
+          (l.height || 0) <= 120))
+  );
+
+  const isInsidePill = (tl: TextLayer): boolean =>
+    pillContainers.some(
+      (c) =>
+        tl.x >= c.x - 16 &&
+        tl.y >= c.y - 16 &&
+        tl.x + (tl.width || 0) <= c.x + (c.width || 0) + 20 &&
+        tl.y + (tl.height || 0) <= c.y + (c.height || 0) + 20
+    );
+
+  const freeTextLayers = layers.filter((l): l is TextLayer => isRectifiableTextLayer(l) && !isInsidePill(l));
+
+  // Stage 1: Safe-zone clamp + left-rail column snapping
+  const leftAligned = freeTextLayers.filter((l) => (l.textAlign || 'left') === 'left');
+  const railClusters: TextLayer[][] = [];
+
+  for (const tl of leftAligned) {
+    let placed = false;
+    for (const cluster of railClusters) {
+      const anchorX = cluster[0].x;
+      if (Math.abs(tl.x - anchorX) <= railTol) {
+        cluster.push(tl);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      railClusters.push([tl]);
+    }
+  }
+
+  for (const cluster of railClusters) {
+    if (cluster.length < 2) {
+      continue;
+    }
+    const meanX = cluster.reduce((sum, item) => sum + item.x, 0) / cluster.length;
+    const targetRail = Math.max(marginX, snapToGrid(meanX, gridUnit));
+    for (const item of cluster) {
+      if (Math.abs(item.x - targetRail) >= 2) {
+        item.x = targetRail;
+        railsSnapped += 1;
+      }
+    }
+  }
+  if (railsSnapped > 0) {
+    adjustments.push(`LayoutRectifier: snapped ${railsSnapped} text layers onto shared column rails`);
+  }
+
+  // Clamp every free text layer into horizontal & vertical safe zones
+  for (const tl of freeTextLayers) {
+    const measuredH = Math.max(16, tl.height || Math.round((tl.fontSize || 24) * (tl.lineHeight || 1.2)));
+    const measuredW = Math.max(40, Math.min(W - marginX * 2, tl.width || 240));
+    const clampedX = Math.max(marginX, Math.min(W - marginX - measuredW, snapToGrid(tl.x, gridUnit)));
+    const clampedY = Math.max(marginY, Math.min(H - marginY - measuredH, snapToGrid(tl.y, gridUnit)));
+    if (Math.abs(clampedX - tl.x) >= 2 || Math.abs(clampedY - tl.y) >= 2 || measuredW !== tl.width) {
+      tl.x = clampedX;
+      tl.y = clampedY;
+      tl.width = measuredW;
+      safeZoneClamps += 1;
+    }
+  }
+
+  // Stage 2: Top-to-bottom measured collision resolution
+  const sorted = [...freeTextLayers].sort((a, b) => a.y - b.y || a.x - b.x);
+  for (let i = 1; i < sorted.length; i += 1) {
+    const curr = sorted[i];
+    const currW = Math.max(40, curr.width || 240);
+    const currH = Math.max(16, curr.height || Math.round((curr.fontSize || 24) * (curr.lineHeight || 1.2)));
+
+    for (let j = 0; j < i; j += 1) {
+      const prev = sorted[j];
+      const prevW = Math.max(40, prev.width || 240);
+      const prevH = Math.max(16, prev.height || Math.round((prev.fontSize || 24) * (prev.lineHeight || 1.2)));
+
+      const horizOverlap = horizontalOverlapPx({ x: prev.x, w: prevW }, { x: curr.x, w: currW });
+      const minSharedWidth = Math.min(prevW, currW) * 0.15;
+      if (horizOverlap < minSharedWidth) {
+        continue;
+      }
+
+      const requiredTop = prev.y + prevH + minGap;
+      if (curr.y < requiredTop) {
+        const nextY = snapToGrid(requiredTop, gridUnit);
+        if (nextY + currH <= H - marginY) {
+          curr.y = nextY;
+          collisionsResolved += 1;
+        } else {
+          // Bottom safe-zone squeeze: compress upward slack or tighten curr height slightly
+          const maxAllowedY = Math.max(marginY, H - marginY - currH);
+          if (maxAllowedY > curr.y) {
+            curr.y = snapToGrid(maxAllowedY, gridUnit);
+            collisionsResolved += 1;
+          }
+        }
+      }
+    }
+  }
+
+  if (collisionsResolved > 0) {
+    adjustments.push(`LayoutRectifier: resolved ${collisionsResolved} measured text-stack collisions`);
+  }
+
+  return {
+    layers,
+    railsSnapped,
+    collisionsResolved,
+    safeZoneClamps,
+    adjustments,
+  };
 }

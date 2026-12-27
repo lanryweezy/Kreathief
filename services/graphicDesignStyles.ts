@@ -11,7 +11,7 @@
 import { Layer, Gradient } from '../types';
 import type { ArtboardDesignResult } from './aiDesignDirector';
 import { resolveHeroPhoto } from './visualAssetDirector';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { createTextureOverlayConfig } from './textureOverlayEngine';
 import { TEXT_EFFECT_PRESETS } from './textEffectPresets';
 import { estimateTextDimensions } from '../utils/designPolish';
