@@ -33,7 +33,7 @@ function safeHexInputValue(raw: unknown, fallback = '#ffffff'): string {
 interface TextEffectsPanelProps {
   effects?: {
     styleType?: 'normal' | 'hollow' | 'lift' | 'echo' | 'emboss' | 'deboss';
-    warpStyle?: 'none' | 'arc' | 'flag' | 'rise' | 'wave' | 'fish' | 'bulge' | 'squeeze' | 'perspective';
+    warpStyle?: 'none' | 'arc' | 'circle' | 'flag' | 'rise' | 'wave' | 'fish' | 'bulge' | 'squeeze' | 'perspective';
     curve?: number;
     depth?: number;
     isWarpEditing?: boolean;
@@ -75,7 +75,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
     effects.styleType || 'normal'
   );
   const [warpStyle, setWarpStyle] = useState<
-    'none' | 'arc' | 'flag' | 'rise' | 'wave' | 'fish' | 'bulge' | 'squeeze' | 'perspective'
+    'none' | 'arc' | 'circle' | 'flag' | 'rise' | 'wave' | 'fish' | 'bulge' | 'squeeze' | 'perspective'
   >(effects.warpStyle || 'none');
   const [curve, setCurve] = useState(effects.curve || 0);
   const [depth, setDepth] = useState(effects.depth || 0);
@@ -846,7 +846,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
         </div>
 
         {/* Curve Control */}
-        {(warpStyle === 'arc' || warpStyle === 'wave') && (
+        {(warpStyle === 'arc' || warpStyle === 'circle' || warpStyle === 'wave') && (
           <div className="space-y-2">
             <div className="flex justify-between items-center">
               <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Curve Intensity</label>

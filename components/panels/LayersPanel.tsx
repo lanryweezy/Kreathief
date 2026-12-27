@@ -21,6 +21,8 @@ interface LayerItemProps {
   onUpdate: (changes: Partial<Layer>) => void;
   onDelete: () => void;
   isGrouped?: boolean;
+  nestingDepth?: number;
+  childCount?: number;
   onDrop: (draggedId: string, targetId: string, position: 'above' | 'below') => void;
   style?: React.CSSProperties;
   tabIndex?: number;
@@ -37,6 +39,8 @@ const areLayerPropsEqual = (prev: LayerItemProps, next: LayerItemProps) => {
   return (
     prev.isSelected === next.isSelected &&
     prev.isGrouped === next.isGrouped &&
+    prev.nestingDepth === next.nestingDepth &&
+    prev.childCount === next.childCount &&
     prev.layer === next.layer &&
     prev.index === next.index &&
     prev.isExpandedSettings === next.isExpandedSettings &&
@@ -72,6 +76,8 @@ const LayerItem = React.memo(
     onUpdate,
     onDelete,
     isGrouped = false,
+    nestingDepth = 0,
+    childCount = 0,
     onDrop,
     style,
     tabIndex = -1,
@@ -86,8 +92,9 @@ const LayerItem = React.memo(
     const layerLocks = useStore((s) => s.layerLocks);
     const remoteLock = isLayerSoftLockedByOther(layerLocks, layer.id, currentUserId);
     const [dragOver, setDragOver] = useState<'top' | 'bottom' | null>(null);
+    const [isDraggingRow, setIsDraggingRow] = useState(false);
     const [isRenaming, setIsRenaming] = useState(false);
-    const [renameText, setRenameText] = useState(layer.name || '');
+    const [renameText, setRenameText] = useState(layer.name || getLayerNameFallback(layer));
 
     useEffect(() => {
       setRenameText(layer.name || '');
@@ -162,16 +169,25 @@ const LayerItem = React.memo(
           aria-label={`Layer: ${String(layer.name || getLayerNameFallback(layer))}${isSelected ? ', selected' : ''}${layer.locked ? ', locked' : ''}`}
           tabIndex={tabIndex}
           onKeyDown={onKeyDown}
-          draggable={!layer.locked}
+          draggable={!layer.locked && !isRenaming}
           onDragStart={(e) => {
+            e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('layerId', layer.id);
+            setIsDraggingRow(true);
+          }}
+          onDragEnd={() => {
+            setIsDraggingRow(false);
+            setDragOver(null);
           }}
           onDragOver={(e) => {
             e.preventDefault();
-            setDragOver(e.clientY < e.currentTarget.getBoundingClientRect().top + 25 ? 'top' : 'bottom');
+            e.dataTransfer.dropEffect = 'move';
+            const rect = e.currentTarget.getBoundingClientRect();
+            setDragOver(e.clientY < rect.top + rect.height / 2 ? 'top' : 'bottom');
           }}
           onDragLeave={() => setDragOver(null)}
           onDrop={(e) => {
+            e.preventDefault();
             const draggedId = e.dataTransfer.getData('layerId');
             if (draggedId && draggedId !== layer.id) {
               onDrop(draggedId, layer.id, dragOver === 'top' ? 'above' : 'below');
@@ -180,8 +196,11 @@ const LayerItem = React.memo(
           }}
           onClick={(e) => {
             if (isGroup) {
-              setLocalExpanded(!localExpanded);
-              onUpdate({ isExpanded: !localExpanded });
+              if (e.shiftKey) {
+                onSelectMultiple(e);
+              } else {
+                onSelect();
+              }
             } else {
               if (e.shiftKey) {
                 onSelectMultiple(e);
@@ -192,15 +211,57 @@ const LayerItem = React.memo(
           }}
           onMouseEnter={() => setHoveredLayerId?.(layer.id)}
           onMouseLeave={() => setHoveredLayerId?.(null)}
-          className={`group relative flex items-center gap-3 px-4 py-3 border-b border-white/[0.03] cursor-pointer transition-all duration-200 ${
+          className={`group relative flex items-center gap-2.5 px-3 py-2.5 border-b border-white/[0.03] cursor-pointer transition-all duration-150 ${
+            isDraggingRow ? 'opacity-40' : ''
+          } ${
             isSelected
-              ? 'bg-white/[0.08] border-l-4 border-l-white shadow-inner'
+              ? 'bg-white/[0.08] border-l-2 border-l-white shadow-inner'
               : isHovered
-                ? 'bg-white/[0.05] border-l-4 border-l-zinc-400'
+                ? 'bg-white/[0.05] border-l-2 border-l-zinc-400'
                 : 'hover:bg-white/[0.03]'
           }`}
-          style={{ paddingLeft: isGrouped && !layer.isGroup ? '42px' : '16px' }}
+          style={{ paddingLeft: `${12 + Math.min(3, nestingDepth || (isGrouped && !isGroup ? 1 : 0)) * 18}px` }}
         >
+          {/* Crisp Drag-and-Drop Insertion Indicator Line */}
+          {dragOver && (
+            <div
+              data-testid="layer-drop-indicator"
+              className={`pointer-events-none absolute left-2 right-2 h-0.5 bg-white z-20 flex items-center ${
+                dragOver === 'top' ? 'top-0' : 'bottom-0'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full bg-white -ml-1 shadow-sm" />
+            </div>
+          )}
+
+          {/* Group Nesting Tree Guide Line */}
+          {(nestingDepth > 0 || (isGrouped && !isGroup)) && (
+            <span
+              aria-hidden="true"
+              data-testid="layer-nesting-guide"
+              className="pointer-events-none absolute top-0 bottom-0 w-px bg-white/15"
+              style={{ left: `${10 + Math.max(0, (nestingDepth || 1) - 1) * 18}px` }}
+            />
+          )}
+
+          {/* Expand / Collapse Chevron for Group Rows */}
+          {isGroup && (
+            <button
+              type="button"
+              data-testid="layer-group-toggle"
+              aria-label={localExpanded ? 'Collapse group' : 'Expand group'}
+              onClick={(e) => {
+                e.stopPropagation();
+                const next = !localExpanded;
+                setLocalExpanded(next);
+                onUpdate({ isExpanded: next });
+              }}
+              className="p-0.5 -ml-1 text-zinc-400 hover:text-white transition-transform shrink-0"
+            >
+              <Icons.ChevronDown className={`w-3 h-3 transition-transform ${localExpanded ? '' : '-rotate-90'}`} />
+            </button>
+          )}
+
           {/* Mask Indicator Logic */}
           <div className="w-8 h-8 rounded bg-surface-dark-2 border border-gray-700 flex items-center justify-center overflow-hidden shrink-0 relative shadow-sm">
             {getThumbnail()}
@@ -215,16 +276,19 @@ const LayerItem = React.memo(
             className="flex-1 min-w-0"
             onDoubleClick={(e) => {
               e.stopPropagation();
+              setRenameText(layer.name || getLayerNameFallback(layer));
               setIsRenaming(true);
             }}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               {layer.maskLayerId && <Icons.ArrowRight className="w-2.5 h-2.5 text-zinc-300 rotate-90" />}
               {isRenaming ? (
                 <input
                   type="text"
+                  data-testid="layer-inline-rename-input"
                   value={renameText}
                   onChange={(e) => setRenameText(e.target.value)}
+                  onFocus={(e) => e.currentTarget.select()}
                   onBlur={() => {
                     setIsRenaming(false);
                     if (renameText.trim()) {
@@ -232,6 +296,7 @@ const LayerItem = React.memo(
                     }
                   }}
                   onKeyDown={(e) => {
+                    e.stopPropagation();
                     if (e.key === 'Enter') {
                       setIsRenaming(false);
                       if (renameText.trim()) {
@@ -240,7 +305,7 @@ const LayerItem = React.memo(
                     }
                     if (e.key === 'Escape') {
                       setIsRenaming(false);
-                      setRenameText(layer.name || '');
+                      setRenameText(layer.name || getLayerNameFallback(layer));
                     }
                   }}
                   autoFocus
@@ -248,23 +313,30 @@ const LayerItem = React.memo(
                   onClick={(e) => e.stopPropagation()}
                 />
               ) : (
-                <span
-                  data-testid="layer-name"
-                  className={`text-xs truncate ${isSelected ? 'text-white font-bold' : 'text-gray-400'}`}
-                >
-                  {(() => {
-                    const genericNames = new Set(['Heading', 'Subheading', 'Body text', 'Body Text', 'Text']);
-                    if (
-                      layer.type === 'text' &&
-                      typeof (layer as any).text === 'string' &&
-                      (layer as any).text.trim().length > 0 &&
-                      (!layer.name || genericNames.has(String(layer.name).trim()))
-                    ) {
-                      return (layer as any).text.trim();
-                    }
-                    return String(layer.name || getLayerNameFallback(layer));
-                  })()}
-                </span>
+                <>
+                  <span
+                    data-testid="layer-name"
+                    className={`text-xs truncate ${isSelected ? 'text-white font-bold' : 'text-gray-400'}`}
+                  >
+                    {(() => {
+                      const genericNames = new Set(['Heading', 'Subheading', 'Body text', 'Body Text', 'Text']);
+                      if (
+                        layer.type === 'text' &&
+                        typeof (layer as any).text === 'string' &&
+                        (layer as any).text.trim().length > 0 &&
+                        (!layer.name || genericNames.has(String(layer.name).trim()))
+                      ) {
+                        return (layer as any).text.trim();
+                      }
+                      return String(layer.name || getLayerNameFallback(layer));
+                    })()}
+                  </span>
+                  {isGroup && childCount > 0 && (
+                    <span className="px-1.5 py-0.2 rounded bg-white/10 text-[9px] font-mono text-zinc-300 shrink-0">
+                      {childCount}
+                    </span>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -443,18 +515,60 @@ export const LayersPanel = () => {
   const reversedLayers = useMemo(() => [...layers].reverse(), [layers]);
 
   const [layerSearch, setLayerSearch] = useState('');
-  const [showOverlapping, setShowOverlapping] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<'all' | 'text' | 'image' | 'vector' | 'overlap'>('all');
   const [confirmClear, setConfirmClear] = useState(false);
   const [expandedLayerId, setExpandedLayerId] = useState<string | null>(null);
 
-  // Compute bounding box intersection for "Overlapping" filter mode
+  const { nestingDepthById, childCountById, hiddenByCollapsedGroupIds } = useMemo(() => {
+    const byId = new Map<string, Layer>();
+    const counts = new Map<string, number>();
+    for (const l of layers) {
+      byId.set(l.id, l);
+      if (l.groupId) {
+        counts.set(l.groupId, (counts.get(l.groupId) || 0) + 1);
+      }
+    }
+    const depths = new Map<string, number>();
+    const hidden = new Set<string>();
+    for (const l of layers) {
+      let depth = 0;
+      let cur = l.groupId;
+      const seen = new Set<string>();
+      while (cur && !seen.has(cur)) {
+        seen.add(cur);
+        depth++;
+        const parent = byId.get(cur);
+        if (parent && parent.isExpanded === false) {
+          hidden.add(l.id);
+        }
+        cur = parent?.groupId;
+      }
+      depths.set(l.id, depth);
+    }
+    return { nestingDepthById: depths, childCountById: counts, hiddenByCollapsedGroupIds: hidden };
+  }, [layers]);
+
+  // Compute filtered layers across search, type filter (Text / Image / Vector / Overlap), and collapsed groups
   const filteredLayers = useMemo(() => {
     const q = layerSearch.trim();
-    let result = reversedLayers;
+    let result = reversedLayers.filter((l) => !hiddenByCollapsedGroupIds.has(l.id));
     if (q) {
-      result = result.filter((l) => fuzzyMatch(q, l.name || l.type));
+      result = result.filter(
+        (l) =>
+          fuzzyMatch(q, l.name || l.type) ||
+          (l.type === 'text' && typeof (l as TextLayer).text === 'string' && fuzzyMatch(q, (l as TextLayer).text))
+      );
     }
-    if (!showOverlapping || selectedLayerIds.length === 0) {
+    if (typeFilter === 'text') {
+      return result.filter((l) => l.type === 'text');
+    }
+    if (typeFilter === 'image') {
+      return result.filter((l) => l.type === 'image');
+    }
+    if (typeFilter === 'vector') {
+      return result.filter((l) => l.type !== 'text' && l.type !== 'image' && l.type !== 'adjustment');
+    }
+    if (typeFilter !== 'overlap' || selectedLayerIds.length === 0) {
       return result;
     }
 
@@ -472,30 +586,37 @@ export const LayersPanel = () => {
     return result.filter((l) => {
       if (l.id === selectedLayer.id) {
         return true;
-      } // always show the selected layer itself
+      }
       const lLeft = l.x;
       const lTop = l.y;
       const lRight = l.x + (l.width || 0);
       const lBottom = l.y + (l.height || 0);
-      // AABB intersection test
       return lLeft < selRight && lRight > selLeft && lTop < selBottom && lBottom > selTop;
     });
-  }, [reversedLayers, layerSearch, showOverlapping, selectedLayerIds, layers]);
+  }, [reversedLayers, layerSearch, typeFilter, selectedLayerIds, layers, hiddenByCollapsedGroupIds]);
 
   const filteredLayersRef = useRef(filteredLayers);
   filteredLayersRef.current = filteredLayers;
 
-  // Read fresh layer order from store at drop time so drag-reorder never uses stale closures
+  // Read fresh layer order from store at drop time so drag-reorder lands in the exact visual slot
   const handleLayerDrop = useCallback(
     (draggedId: string, targetId: string, position: 'above' | 'below') => {
       const state = useStore.getState();
       const board = state.artboards.find((a: Artboard) => a.id === state.activeArtboardId);
       const liveLayers = board?.layers || [];
+      const fromIndex = liveLayers.findIndex((l) => l.id === draggedId);
       const targetIndex = liveLayers.findIndex((l) => l.id === targetId);
-      if (targetIndex === -1) {
+      if (fromIndex === -1 || targetIndex === -1 || fromIndex === targetIndex) {
         return;
       }
-      reorderLayer(draggedId, targetIndex + (position === 'above' ? 1 : 0));
+      // In artboard.layers, higher index = visually higher (top of LayersPanel).
+      // Removing fromIndex shifts indices > fromIndex down by 1 before re-insertion.
+      let destIndex = position === 'above' ? targetIndex + 1 : targetIndex;
+      if (fromIndex < destIndex) {
+        destIndex -= 1;
+      }
+      destIndex = Math.max(0, Math.min(liveLayers.length - 1, destIndex));
+      reorderLayer(draggedId, destIndex);
     },
     [reorderLayer]
   );
@@ -690,21 +811,31 @@ export const LayersPanel = () => {
               </button>
             )}
           </div>
-          {/* All / Overlapping filter toggle */}
-          <div className="flex gap-1 mt-2">
-            <button
-              onClick={() => setShowOverlapping(false)}
-              className={`flex-1 py-1 rounded-md text-micro font-bold transition-all ${!showOverlapping ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'bg-surface-dark-3 text-gray-500 hover:text-gray-300'}`}
-            >
-              All ({layers.length})
-            </button>
-            <button
-              onClick={() => setShowOverlapping(true)}
-              title="Show only layers that overlap with the selected layer"
-              className={`flex-1 py-1 rounded-md text-micro font-bold transition-all ${showOverlapping ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'bg-surface-dark-3 text-gray-500 hover:text-gray-300'}`}
-            >
-              Overlapping{showOverlapping && selectedLayerIds.length > 0 ? ` (${filteredLayers.length})` : ''}
-            </button>
+          {/* Layer Type Filter Pills: All / Text / Image / Vector / Overlap */}
+          <div className="flex gap-1 mt-2" data-testid="layer-type-filters">
+            {(
+              [
+                { id: 'all', label: `All (${layers.length})` },
+                { id: 'text', label: 'Text' },
+                { id: 'image', label: 'Image' },
+                { id: 'vector', label: 'Vector' },
+                { id: 'overlap', label: 'Overlap' },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                data-testid={`layer-filter-${f.id}`}
+                onClick={() => setTypeFilter(f.id)}
+                className={`flex-1 py-1 px-1 rounded-md text-[10px] font-bold transition-all cursor-pointer truncate ${
+                  typeFilter === f.id
+                    ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                    : 'bg-surface-dark-3 text-gray-500 hover:text-gray-200'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -737,12 +868,17 @@ export const LayersPanel = () => {
                 )}
                 {visibleSlice.map((layer, localIdx) => {
                   const index = startIndex + localIdx;
+                  const nestingDepth = nestingDepthById.get(layer.id) || 0;
+                  const childCount = childCountById.get(layer.id) || 0;
                   return (
                     <LayerItem
                       key={layer.id}
                       layer={layer}
                       index={index}
                       isSelected={selectedLayerIds.includes(layer.id)}
+                      isGrouped={nestingDepth > 0}
+                      nestingDepth={nestingDepth}
+                      childCount={childCount}
                       onSelect={() => selectLayer(layer.id)}
                       onSelectMultiple={() => multiSelectLayer(layer.id, true)}
                       onUpdate={(c) => updateLayer(layer.id, c)}

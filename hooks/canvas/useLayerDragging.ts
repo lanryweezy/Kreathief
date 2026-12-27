@@ -78,6 +78,7 @@ export const useLayerDragging = ({
   const bulkDragPreviewRef = useRef<Record<string, Partial<Layer>>>({});
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const wasSnappedToCenterRef = useRef(false);
+  const lastSnapKeyRef = useRef('');
   const activeLockIdsRef = useRef<string[]>([]);
 
   useEffect(() => {
@@ -252,6 +253,8 @@ export const useLayerDragging = ({
         selectedRootIds: selectedIds,
         initialPositions,
       };
+      SnappingOracle.invalidateCache();
+      lastSnapKeyRef.current = '';
       dragStateRef.current = nextDragState;
       setDragState(nextDragState);
     },
@@ -322,7 +325,16 @@ export const useLayerDragging = ({
         guides
       );
 
-      setSnapLines(snap.lines);
+      const snapKey =
+        snap.lines.length === 0
+          ? ''
+          : snap.lines
+              .map((l) => `${l.type[0]}:${Math.round(l.value)}:${Math.round(l.origin)}:${Math.round(l.extent)}`)
+              .join('|');
+      if (snapKey !== lastSnapKeyRef.current) {
+        lastSnapKeyRef.current = snapKey;
+        setSnapLines(snap.lines);
+      }
 
       const isSnappedToCenter = snap.lines.some(
         (line) =>

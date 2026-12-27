@@ -61,8 +61,25 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
   };
 
   const setCurve = (value: number) => {
-    onUpdateLayer(layer.id, { curve: value });
-    setShowEffects(false);
+    const activeWarp =
+      layer.warpStyle === 'arc' || layer.warpStyle === 'circle' || layer.warpStyle === 'wave' ? layer.warpStyle : 'arc';
+    onUpdateLayer(layer.id, {
+      curve: value,
+      warpStyle: value === 0 && layer.warpStyle !== 'circle' ? 'none' : activeWarp,
+    });
+  };
+
+  const setWarpShape = (shape: 'none' | 'arc' | 'circle' | 'wave') => {
+    if (shape === 'none') {
+      onUpdateLayer(layer.id, { warpStyle: 'none', transformType: 'none', curve: 0 });
+      return;
+    }
+    const nextCurve = layer.curve && Math.abs(layer.curve) >= 5 ? layer.curve : shape === 'circle' ? 60 : 45;
+    onUpdateLayer(layer.id, {
+      warpStyle: shape,
+      transformType: shape === 'arc' ? 'arch' : shape,
+      curve: nextCurve,
+    });
   };
 
   const applyQuickEffectColor = (hex: string) => {
@@ -508,17 +525,70 @@ export const QuickTextEffects = React.memo(({ layer, onUpdateLayer }: QuickTextE
                 </div>
               </div>
 
-              {/* Sliders */}
-              <div className="border-t border-white/10 pt-3 mt-3 space-y-3">
+              {/* Curved Text & Arch Warp Controls */}
+              <div className="border-t border-white/10 pt-3 mt-3 space-y-2.5" data-testid="quick-curve-controls">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-gray-400">Curve</span>
-                  <ScrubbableNumberInput
-                    value={layer.curve || 0}
-                    onChange={(val) => setCurve(val)}
+                  <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
+                    Curve &amp; Arch Warp
+                  </span>
+                  {(layer.warpStyle === 'arc' || layer.warpStyle === 'circle' || layer.warpStyle === 'wave') && (
+                    <button
+                      type="button"
+                      onClick={() => setCurve(-(layer.curve || 45))}
+                      title="Flip curve direction (Arch Up / Smile Down)"
+                      className="text-[9px] font-bold text-zinc-300 hover:text-white px-1.5 py-0.5 rounded bg-white/10 cursor-pointer"
+                    >
+                      Flip +/-
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-4 gap-1">
+                  {(
+                    [
+                      { id: 'none', label: 'Flat' },
+                      { id: 'arc', label: 'Arch' },
+                      { id: 'circle', label: 'Circle' },
+                      { id: 'wave', label: 'Wave' },
+                    ] as const
+                  ).map((mode) => {
+                    const isActive =
+                      mode.id === 'none'
+                        ? (!layer.warpStyle || layer.warpStyle === 'none') && !layer.curve
+                        : layer.warpStyle === mode.id;
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        data-testid={`quick-warp-${mode.id}`}
+                        onClick={() => setWarpShape(mode.id)}
+                        className={`py-1.5 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                            : 'bg-white/[0.04] text-zinc-300 border-white/10 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold text-zinc-400 w-9">Bend</span>
+                  <input
+                    type="range"
+                    data-testid="quick-curve-slider"
+                    aria-label="Text curve bend"
                     min={-100}
                     max={100}
-                    snapToZeroRange={5}
+                    value={layer.curve || 0}
+                    onChange={(e) => setCurve(parseInt(e.target.value, 10))}
+                    className="flex-1 h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-white"
                   />
+                  <span className="text-[10px] font-mono text-zinc-200 w-8 text-right tabular-nums">
+                    {layer.curve || 0}
+                  </span>
                 </div>
 
                 {hasTransform && layer.transformType !== 'circle' && (

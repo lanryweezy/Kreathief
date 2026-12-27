@@ -72,6 +72,15 @@ export const CanvasQuickAiBar: React.FC<CanvasQuickAiBarProps> = React.memo(({ o
             : activeBoard?.name || 'Active Artboard';
 
   useEffect(() => {
+    const onOpenQuickAi = () => {
+      setIsOpen(true);
+      setTimeout(() => inputRef.current?.focus(), 40);
+    };
+    window.addEventListener('open-quick-ai-bar', onOpenQuickAi);
+    return () => window.removeEventListener('open-quick-ai-bar', onOpenQuickAi);
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
         e.preventDefault();

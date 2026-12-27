@@ -193,7 +193,7 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
             );
           })}
 
-        {/* Interactive Pixel-Distance Spacing Guides */}
+        {/* Interactive Pixel-Distance Spacing Guides (Figma Vermilion-Red Signal) */}
         {distanceGuides.map((dg) => {
           const isHorizontal = dg.orientation === 'horizontal';
           const len = isHorizontal ? Math.max(0, dg.x2 - dg.x1) : Math.max(0, dg.y2 - dg.y1);
@@ -209,8 +209,8 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
                   top: dg.y1,
                   width: isHorizontal ? len : 1.5,
                   height: isHorizontal ? 1.5 : len,
-                  backgroundColor: '#3b82f6',
-                  boxShadow: '0 0 6px rgba(37, 99, 235, 0.7)',
+                  backgroundColor: '#f43f5e',
+                  boxShadow: '0 0 6px rgba(244, 63, 94, 0.75)',
                   zIndex: 9999,
                 }}
               />
@@ -222,7 +222,7 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
                   top: isHorizontal ? dg.y1 - 3 : dg.y1,
                   width: isHorizontal ? 1.5 : 7,
                   height: isHorizontal ? 7 : 1.5,
-                  backgroundColor: '#3b82f6',
+                  backgroundColor: '#f43f5e',
                   zIndex: 9999,
                 }}
               />
@@ -233,14 +233,14 @@ export const CanvasGuides: React.FC<CanvasGuidesProps> = React.memo(
                   top: isHorizontal ? dg.y2 - 3 : dg.y2,
                   width: isHorizontal ? 1.5 : 7,
                   height: isHorizontal ? 7 : 1.5,
-                  backgroundColor: '#3b82f6',
+                  backgroundColor: '#f43f5e',
                   zIndex: 9999,
                 }}
               />
               {/* Distance badge */}
               <div
                 data-testid="distance-guide-badge"
-                className="absolute pointer-events-none bg-[#2563eb] text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shadow-lg whitespace-nowrap"
+                className="absolute pointer-events-none bg-[#e11d48] text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shadow-lg whitespace-nowrap"
                 style={{
                   left: isHorizontal ? midX : midX + 8 * badgeScale,
                   top: isHorizontal ? midY - 10 * badgeScale : midY,

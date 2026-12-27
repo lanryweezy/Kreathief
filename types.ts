@@ -488,7 +488,7 @@ export interface TextLayer extends LayerBase {
   gradient?: TextGradient;
   // effects...
   curve?: number;
-  warpStyle?: 'none' | 'arc' | 'flag' | 'rise' | 'wave' | 'fish' | 'bulge' | 'squeeze' | 'perspective';
+  warpStyle?: 'none' | 'arc' | 'circle' | 'flag' | 'rise' | 'wave' | 'fish' | 'bulge' | 'squeeze' | 'perspective';
   styleType?: 'normal' | 'hollow' | 'lift' | 'echo' | 'emboss' | 'deboss';
   textPath?: string;
   depth?: number;

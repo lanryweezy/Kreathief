@@ -27,6 +27,7 @@ import { buildVariableStrokeOutline, profileWidthFn } from '../../utils/variable
 import { buildFilterString, getLayerStyle } from '../../utils/layers';
 import { computeImageRenderGeometry } from '../../utils/imageEdgeResize';
 import { isHollowSmartPhotoFrame } from '../../utils/smartPhotoFrameSlots';
+import { buildCurvedTextGeometry, resolveCurvedTextMode } from '../../utils/curvedTextPath';
 import { hexToRgba } from '../../lib/utils';
 import { SelectionHandles } from './SelectionHandles';
 import { SyncedVideoElement } from '../motion/SyncedVideoElement';
@@ -1817,42 +1818,51 @@ export const TextLayerItem = React.memo(
               ),
             }}
           >
-            {!isEditing && (textLayer.warpStyle === 'arc' || textLayer.warpStyle === 'wave') ? (
-              <svg
-                width="100%"
-                height="100%"
-                viewBox={`0 0 ${textLayer.width || 300} ${Math.max(120, (typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 40) * 2.5)}`}
-                className="overflow-visible pointer-events-none"
-              >
-                <defs>
-                  <path
-                    id={`path-${textLayer.id}`}
-                    d={
-                      textLayer.warpStyle === 'arc'
-                        ? `M 10 ${Math.max(60, (typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 40) * 1.25)} Q ${(textLayer.width || 300) / 2} ${Math.max(60, (typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 40) * 1.25) - (textLayer.curve ?? 45) * 1.8} ${(textLayer.width || 300) - 10} ${Math.max(60, (typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 40) * 1.25)}`
-                        : `M 10 ${Math.max(60, (typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 40) * 1.25)} Q ${(textLayer.width || 300) / 4} ${Math.max(60, (typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 40) * 1.25) - (textLayer.curve ?? 45) * 1.2} ${(textLayer.width || 300) / 2} ${Math.max(60, (typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 40) * 1.25)} T ${(textLayer.width || 300) - 10} ${Math.max(60, (typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 40) * 1.25)}`
-                    }
-                    fill="none"
-                  />
-                </defs>
-                <text
-                  fill={safeStr(textLayer.color, '#000000')}
-                  fontSize={typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 40}
-                  fontFamily={formatFontFamilyCss(textLayer.fontFamily)}
-                  fontWeight={textLayer.fontWeight}
-                  fontStyle={textLayer.fontStyle}
-                  textAnchor="middle"
-                  letterSpacing={`${textLayer.letterSpacing || 0}px`}
-                  style={{
-                    ...getTextShadowStyle(textLayer),
-                    ...(fontVariationSettings ? { fontVariationSettings } : {}),
-                  }}
-                >
-                  <textPath href={`#path-${textLayer.id}`} startOffset="50%">
-                    {safeStr(textLayer.text, '')}
-                  </textPath>
-                </text>
-              </svg>
+            {!isEditing && resolveCurvedTextMode(textLayer) ? (
+              (() => {
+                const curvedMode = resolveCurvedTextMode(textLayer)!;
+                const fs = typeof textLayer.fontSize === 'number' ? textLayer.fontSize : 40;
+                const geom = buildCurvedTextGeometry({
+                  width: textLayer.width || 300,
+                  fontSize: fs,
+                  mode: curvedMode,
+                  curve: textLayer.curve ?? 45,
+                });
+                return (
+                  <svg
+                    width="100%"
+                    height="100%"
+                    viewBox={geom.viewBox}
+                    data-testid="curved-text-svg"
+                    data-curve-mode={geom.mode}
+                    className="overflow-visible pointer-events-none"
+                  >
+                    <defs>
+                      <path id={`path-${textLayer.id}`} d={geom.pathD} fill="none" />
+                    </defs>
+                    <text
+                      fill={safeStr(textLayer.color, '#000000')}
+                      stroke={textLayer.textStroke ? textLayer.textStroke.color : undefined}
+                      strokeWidth={textLayer.textStroke ? textLayer.textStroke.width : undefined}
+                      paintOrder="stroke fill"
+                      fontSize={fs}
+                      fontFamily={formatFontFamilyCss(textLayer.fontFamily)}
+                      fontWeight={textLayer.fontWeight}
+                      fontStyle={textLayer.fontStyle}
+                      textAnchor="middle"
+                      letterSpacing={`${textLayer.letterSpacing || 0}px`}
+                      style={{
+                        ...getTextShadowStyle(textLayer),
+                        ...(fontVariationSettings ? { fontVariationSettings } : {}),
+                      }}
+                    >
+                      <textPath href={`#path-${textLayer.id}`} startOffset={geom.startOffset}>
+                        {safeStr(textLayer.text, '')}
+                      </textPath>
+                    </text>
+                  </svg>
+                );
+              })()
             ) : !isEditing && textLayer.animation?.textKinetic && textLayer.animation.textKinetic !== 'none' ? (
               <KineticTextSpanRenderer text={safeStr(textLayer.text, '')} anim={textLayer.animation} />
             ) : (

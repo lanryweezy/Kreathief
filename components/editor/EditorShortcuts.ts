@@ -2,6 +2,7 @@ import { useStore } from '../../store/useStore';
 import { haptics } from '../../utils/haptics';
 import { announceCanvasChange } from '../ui/AriaLiveAnnouncer';
 import { BrushType, type Layer } from '../../types';
+import { buildPasteStylePatch, copyLayerStyle, getCopiedLayerStyle } from '../../utils/styleClipboard';
 
 interface ShortcutDef {
   key: string;
@@ -171,6 +172,37 @@ export function buildEditorShortcuts(
     },
 
     // Clipboard
+    {
+      key: 'c',
+      ctrl: true,
+      alt: true,
+      action: () => {
+        if (selectedLayer) {
+          copyLayerStyle(selectedLayer);
+          useStore.getState().addToast?.('Copied layer style', 'info');
+          haptics.selection();
+        }
+      },
+      description: 'Copy Layer Style',
+    },
+    {
+      key: 'v',
+      ctrl: true,
+      alt: true,
+      action: () => {
+        if (selectedLayer) {
+          const patch = buildPasteStylePatch(selectedLayer, getCopiedLayerStyle());
+          if (patch) {
+            const st = useStore.getState();
+            st.saveToHistory?.();
+            st.updateLayer(selectedLayer.id, patch);
+            st.addToast?.('Pasted layer style', 'success');
+            haptics.medium();
+          }
+        }
+      },
+      description: 'Paste Layer Style',
+    },
     {
       key: 'c',
       ctrl: true,

@@ -6,6 +6,7 @@ import { useStore } from '../store/useStore';
 import { cleanSvgMarkup } from '../utils/svgSanitize';
 import { lintCanvasDesign } from '../services/canvasDesignLinter';
 import { VectorUtils } from '../utils/vectorUtils';
+import { buildPasteStylePatch, copyLayerStyle, getCopiedLayerStyle } from '../utils/styleClipboard';
 import { NavTab } from '../types';
 
 /**
@@ -409,6 +410,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
     danger = false,
     accent = false,
     disabled = false,
+    testId,
   }: {
     onClick: () => void;
     icon: any;
@@ -416,6 +418,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
     danger?: boolean;
     accent?: boolean;
     disabled?: boolean;
+    testId?: string;
   }) => {
     const currentIndex = miIndex++;
     return (
@@ -427,6 +430,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
         }}
         type="button"
         role="menuitem"
+        data-testid={testId}
         tabIndex={currentIndex === activeIndex ? 0 : -1}
         onClick={disabled ? undefined : onClick}
         disabled={disabled}
@@ -564,6 +568,35 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
         Duplicate
         <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+D</span>
       </MI>
+      <MI
+        testId="ctx-copy-style"
+        onClick={() => {
+          copyLayerStyle(layer);
+          addToast?.('Copied layer style', 'info');
+          onClose();
+        }}
+        icon={Icons.Palette}
+      >
+        Copy Style
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+Alt+C</span>
+      </MI>
+      <MI
+        testId="ctx-paste-style"
+        onClick={() => {
+          const patch = buildPasteStylePatch(layer, getCopiedLayerStyle());
+          if (patch) {
+            saveToHistory?.();
+            updateLayer(layerId, patch);
+            addToast?.('Pasted layer style', 'success');
+          }
+          onClose();
+        }}
+        icon={Icons.Brush}
+        disabled={!getCopiedLayerStyle()}
+      >
+        Paste Style
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+Alt+V</span>
+      </MI>
 
       <Div />
 
@@ -665,6 +698,28 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
           <span className="ml-auto text-[10px] text-zinc-500 font-mono">Shift+Ctrl+G</span>
         </MI>
       )}
+      {layer.type === 'image' && (
+        <MI
+          testId="ctx-mask-with-shape"
+          onClick={() => {
+            const cycle: Array<'circle' | 'rounded' | 'arch' | 'none'> = ['circle', 'rounded', 'arch', 'none'];
+            const current = ((layer as any).maskShape || 'none') as 'circle' | 'rounded' | 'arch' | 'none';
+            const next = cycle[(cycle.indexOf(current) + 1) % cycle.length];
+            saveToHistory?.();
+            updateLayer(layerId, {
+              maskShape: next,
+              cornerRadius: next === 'circle' ? 9999 : next === 'rounded' ? 24 : 0,
+            } as any);
+            addToast?.(next === 'none' ? 'Cleared shape mask' : `Masked image with ${next} shape`, 'success');
+            onClose();
+          }}
+          icon={Icons.Shapes}
+        >
+          {(layer as any).maskShape && (layer as any).maskShape !== 'none'
+            ? `Cycle Shape Mask (${(layer as any).maskShape})`
+            : 'Mask with Shape'}
+        </MI>
+      )}
       {layer.isMasking ? (
         <MI
           onClick={() => {
@@ -717,22 +772,31 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, layerId, onClose
       )}
 
       {/* Contextual AI Actions */}
-      {contextualAiActions.length > 0 && (
-        <>
-          <Div />
-          <div className="px-3.5 py-1">
-            <p className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider">AI Tools</p>
-          </div>
-          {contextualAiActions.map((action) => {
-            const AiIcon = (Icons as any)[action.icon] || Icons.Sparkles;
-            return (
-              <MI key={action.id} onClick={() => handleAIAction(action.id)} icon={AiIcon}>
-                <span className="truncate">{action.label}</span>
-              </MI>
-            );
-          })}
-        </>
-      )}
+      <Div />
+      <div className="px-3.5 py-1">
+        <p className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider">AI Tools</p>
+      </div>
+      <MI
+        testId="ctx-ask-ai-layer"
+        onClick={() => {
+          useStore.getState().selectLayer?.(layerId);
+          window.dispatchEvent(new CustomEvent('open-quick-ai-bar', { detail: { layerId } }));
+          onClose();
+        }}
+        icon={Icons.Sparkles}
+        accent
+      >
+        Ask AI to Edit This Layer
+        <span className="ml-auto text-[10px] text-zinc-500 font-mono">Ctrl+J</span>
+      </MI>
+      {contextualAiActions.map((action) => {
+        const AiIcon = (Icons as any)[action.icon] || Icons.Sparkles;
+        return (
+          <MI key={action.id} onClick={() => handleAIAction(action.id)} icon={AiIcon}>
+            <span className="truncate">{action.label}</span>
+          </MI>
+        );
+      })}
 
       <Div />
 

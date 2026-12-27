@@ -1,5 +1,5 @@
 export const GRID_SIZE = 10;
-export const SNAP_THRESHOLD = 5;
+export const SNAP_THRESHOLD = 6;
 export const MIN_LAYER_SIZE = 10;
 export const ROTATION_SNAP_ANGLE = 15;
 export const ROTATION_SNAP_SHIFT_ANGLE = 45;

@@ -17,12 +17,25 @@ interface SortedTarget {
   value: number;
   origin: number;
   extent: number;
+  isArtboard?: boolean;
+}
+
+interface CachedLayerSnapshot {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  visible: boolean;
 }
 
 let cachedArtboardId: string | null = null;
+let cachedArtboardW = -1;
+let cachedArtboardH = -1;
 let cachedLayerCount = -1;
+let cachedMovingFingerprint = '';
 let cachedGuideFingerprint = '';
-let cachedLayerPositions: { id: string; x: number; y: number }[] | null = null;
+let cachedLayerSnapshots: CachedLayerSnapshot[] | null = null;
 let cachedSortedX: SortedTarget[] = [];
 let cachedSortedY: SortedTarget[] = [];
 
@@ -33,28 +46,29 @@ function buildTargets(
   guides: GuideLine[] = []
 ): { sortedX: SortedTarget[]; sortedY: SortedTarget[] } {
   const targetsX: SortedTarget[] = [
-    { value: 0, origin: 0, extent: activeArtboard.height },
-    { value: activeArtboard.width, origin: 0, extent: activeArtboard.height },
-    { value: activeArtboard.width / 2, origin: 0, extent: activeArtboard.height },
+    { value: 0, origin: 0, extent: activeArtboard.height, isArtboard: true },
+    { value: activeArtboard.width, origin: 0, extent: activeArtboard.height, isArtboard: true },
+    { value: activeArtboard.width / 2, origin: 0, extent: activeArtboard.height, isArtboard: true },
   ];
 
   const targetsY: SortedTarget[] = [
-    { value: 0, origin: 0, extent: activeArtboard.width },
-    { value: activeArtboard.height, origin: 0, extent: activeArtboard.width },
-    { value: activeArtboard.height / 2, origin: 0, extent: activeArtboard.width },
+    { value: 0, origin: 0, extent: activeArtboard.width, isArtboard: true },
+    { value: activeArtboard.height, origin: 0, extent: activeArtboard.width, isArtboard: true },
+    { value: activeArtboard.height / 2, origin: 0, extent: activeArtboard.width, isArtboard: true },
   ];
 
   // User Guides
   for (const g of guides) {
     if (g.type === 'vertical') {
-      targetsX.push({ value: g.position, origin: 0, extent: activeArtboard.height });
+      targetsX.push({ value: g.position, origin: 0, extent: activeArtboard.height, isArtboard: true });
     } else {
-      targetsY.push({ value: g.position, origin: 0, extent: activeArtboard.width });
+      targetsY.push({ value: g.position, origin: 0, extent: activeArtboard.width, isArtboard: true });
     }
   }
 
+  // Include locked visible layers as snap targets (designers frequently snap to locked frames/backdrops)
   for (const l of allLayers) {
-    if (movingIds.has(l.id) || l.locked || !l.visible || l.groupId) {
+    if (movingIds.has(l.id) || l.visible === false || l.groupId) {
       continue;
     }
     const w = l.width || 0;
@@ -89,23 +103,43 @@ function binarySearchLower(arr: SortedTarget[], target: number): number {
   return lo;
 }
 
+function binarySearchUpper(arr: SortedTarget[], target: number): number {
+  let lo = 0;
+  let hi = arr.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (arr[mid].value <= target) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  return lo;
+}
+
 function findBestSnap(
   sorted: SortedTarget[],
   edges: number[],
   threshold: number
 ): { bestEdge: number; bestTarget: SortedTarget; bestDiff: number } | null {
-  let bestDiff = threshold;
+  let bestDiff = threshold + 1e-6;
   let bestEdgeIdx = -1;
   let bestTargetIdx = -1;
 
   for (let e = 0; e < edges.length; e++) {
     const edge = edges[e];
     const lo = binarySearchLower(sorted, edge - threshold);
-    const hi = binarySearchLower(sorted, edge + threshold);
+    const hi = binarySearchUpper(sorted, edge + threshold);
 
     for (let i = lo; i < hi; i++) {
       const diff = Math.abs(edge - sorted[i].value);
-      if (diff < bestDiff) {
+      const isBetter =
+        diff < bestDiff - 1e-4 ||
+        (Math.abs(diff - bestDiff) <= 1e-4 &&
+          sorted[i].isArtboard &&
+          bestTargetIdx !== -1 &&
+          !sorted[bestTargetIdx].isArtboard);
+      if (isBetter) {
         bestDiff = diff;
         bestEdgeIdx = e;
         bestTargetIdx = i;
@@ -124,7 +158,7 @@ export class SnappingOracle {
     movingLayers: Layer[],
     allLayers: Layer[],
     activeArtboard: Artboard,
-    threshold: number = 5,
+    threshold: number = 6,
     zoom: number = 1,
     guides: GuideLine[] = []
   ): SnapResult {
@@ -133,11 +167,16 @@ export class SnappingOracle {
       return result;
     }
 
-    let minX = Infinity,
-      minY = Infinity,
-      maxX = -Infinity,
-      maxY = -Infinity;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    const movingIds = new Set<string>();
+    const movingIdList: string[] = [];
+
     for (const l of movingLayers) {
+      movingIds.add(l.id);
+      movingIdList.push(l.id);
       minX = Math.min(minX, l.x);
       minY = Math.min(minY, l.y);
       const w = l.width || 0;
@@ -148,9 +187,9 @@ export class SnappingOracle {
 
     const selectionWidth = maxX - minX;
     const selectionHeight = maxY - minY;
-
-    const movingIds = new Set(movingLayers.map((l) => l.id));
+    const movingFingerprint = movingIdList.join('|');
     const layerCount = allLayers.length;
+
     let guideFingerprint = '';
     for (let i = 0; i < guides.length; i++) {
       const g = guides[i];
@@ -160,16 +199,26 @@ export class SnappingOracle {
     let isCacheValid = false;
     if (
       cachedArtboardId === activeArtboard.id &&
+      cachedArtboardW === activeArtboard.width &&
+      cachedArtboardH === activeArtboard.height &&
       cachedLayerCount === layerCount &&
+      cachedMovingFingerprint === movingFingerprint &&
       cachedGuideFingerprint === guideFingerprint &&
-      cachedLayerPositions !== null &&
-      cachedLayerPositions.length === allLayers.length
+      cachedLayerSnapshots !== null &&
+      cachedLayerSnapshots.length === allLayers.length
     ) {
       isCacheValid = true;
       for (let i = 0; i < allLayers.length; i++) {
-        const cachedLayer = cachedLayerPositions[i];
+        const snap = cachedLayerSnapshots[i];
         const l = allLayers[i];
-        if (cachedLayer.id !== l.id || cachedLayer.x !== l.x || cachedLayer.y !== l.y) {
+        if (
+          snap.id !== l.id ||
+          snap.x !== l.x ||
+          snap.y !== l.y ||
+          snap.width !== (l.width || 0) ||
+          snap.height !== (l.height || 0) ||
+          snap.visible !== (l.visible !== false)
+        ) {
           isCacheValid = false;
           break;
         }
@@ -181,17 +230,26 @@ export class SnappingOracle {
       cachedSortedX = targets.sortedX;
       cachedSortedY = targets.sortedY;
       cachedArtboardId = activeArtboard.id;
+      cachedArtboardW = activeArtboard.width;
+      cachedArtboardH = activeArtboard.height;
       cachedLayerCount = layerCount;
+      cachedMovingFingerprint = movingFingerprint;
       cachedGuideFingerprint = guideFingerprint;
-      // ⚡ Bolt Optimization: Replace map().join() with an imperative array loop check to avoid massive string allocations in hot render loop.
-      cachedLayerPositions = [];
+      cachedLayerSnapshots = [];
       for (let i = 0; i < allLayers.length; i++) {
         const l = allLayers[i];
-        cachedLayerPositions.push({ id: l.id, x: l.x, y: l.y });
+        cachedLayerSnapshots.push({
+          id: l.id,
+          x: l.x,
+          y: l.y,
+          width: l.width || 0,
+          height: l.height || 0,
+          visible: l.visible !== false,
+        });
       }
     }
 
-    const adjustedThreshold = threshold / zoom;
+    const adjustedThreshold = threshold / Math.max(0.1, zoom);
     const selectionXEdges = [minX, maxX, minX + selectionWidth / 2];
     const selectionYEdges = [minY, maxY, minY + selectionHeight / 2];
 
@@ -219,10 +277,10 @@ export class SnappingOracle {
       });
     }
 
-    // Check for equal spacing interval snapping
+    // Check for equal spacing interval snapping between sibling layers
     if (!xSnap && movingLayers.length === 1) {
       const otherLayersX = allLayers
-        .filter((l) => !movingIds.has(l.id) && l.visible && !l.locked)
+        .filter((l) => !movingIds.has(l.id) && l.visible !== false)
         .map((l) => ({ x: l.x, right: l.x + (l.width || 0), y: l.y, height: l.height || 0 }))
         .sort((a, b) => a.x - b.x);
 
@@ -249,7 +307,7 @@ export class SnappingOracle {
 
     if (!ySnap && movingLayers.length === 1) {
       const otherLayersY = allLayers
-        .filter((l) => !movingIds.has(l.id) && l.visible && !l.locked)
+        .filter((l) => !movingIds.has(l.id) && l.visible !== false)
         .map((l) => ({ y: l.y, bottom: l.y + (l.height || 0), x: l.x, width: l.width || 0 }))
         .sort((a, b) => a.y - b.y);
 
@@ -279,6 +337,11 @@ export class SnappingOracle {
 
   static invalidateCache(): void {
     cachedArtboardId = null;
+    cachedArtboardW = -1;
+    cachedArtboardH = -1;
     cachedLayerCount = -1;
+    cachedMovingFingerprint = '';
+    cachedGuideFingerprint = '';
+    cachedLayerSnapshots = null;
   }
 }

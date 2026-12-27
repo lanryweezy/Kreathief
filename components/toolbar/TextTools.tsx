@@ -2,7 +2,8 @@ import React, { useRef, useState } from 'react';
 import { Icons } from '../../constants';
 import { IconButton, Divider, CompactInput } from './ToolbarShared';
 import { ColorPicker } from '../ColorPicker';
-import { FontPicker } from '../FontPicker';
+import { FontPicker, type SmartFontPairing } from '../FontPicker';
+import { useStore } from '../../store/useStore';
 import { MaskTools } from './MaskTools';
 import { Dropdown } from '../Dropdown';
 import { QuickTextEffects } from './QuickTextEffects';
@@ -57,12 +58,59 @@ export const TextTools = React.memo(
         if (!originalFontRef.current) {
           originalFontRef.current = layer.fontFamily;
         }
-        loadFont(font);
+        void loadFont(font);
         onUpdateTextLayer(layer.id, { fontFamily: font });
       } else if (originalFontRef.current) {
         onUpdateTextLayer(layer.id, { fontFamily: originalFontRef.current });
         originalFontRef.current = null;
       }
+    };
+
+    const closeFontPickerSafely = () => {
+      if (originalFontRef.current) {
+        onUpdateTextLayer(layer.id, { fontFamily: originalFontRef.current });
+        originalFontRef.current = null;
+      }
+      setShowFontPicker(false);
+    };
+
+    const handleApplyFontPairing = (pairing: SmartFontPairing) => {
+      void loadFont(pairing.heading);
+      void loadFont(pairing.body);
+      originalFontRef.current = null;
+
+      const st = useStore.getState();
+      const board = st.artboards?.find((a) => a.id === st.activeArtboardId) || st.artboards?.[0];
+      const textLayers = (board?.layers || []).filter((l) => l.type === 'text' && !l.locked) as TextLayer[];
+
+      st.saveToHistory?.();
+      // Apply heading font to selected text layer, and pair body font onto smaller body text layers
+      const updates: Record<string, Partial<TextLayer>> = {
+        [layer.id]: { fontFamily: pairing.heading },
+      };
+      const selectedSize = typeof layer.fontSize === 'number' ? layer.fontSize : 48;
+      let bodyUpdated = 0;
+      for (const tl of textLayers) {
+        if (tl.id === layer.id) {
+          continue;
+        }
+        const tlSize = typeof tl.fontSize === 'number' ? tl.fontSize : 20;
+        if (tlSize < selectedSize * 0.85) {
+          updates[tl.id] = { fontFamily: pairing.body };
+          bodyUpdated++;
+        }
+      }
+      if (bodyUpdated > 0 && st.updateLayers) {
+        st.updateLayers(updates);
+        st.addToast?.(
+          `Applied ${pairing.name} (${pairing.heading} + ${pairing.body} on ${bodyUpdated} body layer${bodyUpdated === 1 ? '' : 's'})`,
+          'success'
+        );
+      } else {
+        onUpdateTextLayer(layer.id, { fontFamily: pairing.heading });
+        st.addToast?.(`Applied ${pairing.name} heading font (${pairing.heading})`, 'success');
+      }
+      setShowFontPicker(false);
     };
 
     return (
@@ -72,36 +120,26 @@ export const TextTools = React.memo(
           <div className="relative">
             <button
               ref={fontButtonRef}
-              onClick={() => setShowFontPicker(!showFontPicker)}
+              onClick={() => (showFontPicker ? closeFontPickerSafely() : setShowFontPicker(true))}
               className="w-24 bg-black/20 border border-white/10 rounded px-2 py-1 text-xs text-white text-left flex justify-between items-center hover:border-white/30 hover:bg-black/30 transition-all group"
               title={`Font Family: ${layer.fontFamily}`}
             >
               <span className="truncate mr-1 font-medium text-[11px]">{layer.fontFamily}</span>
               <Icons.ChevronDown className="w-3 h-3 text-zinc-400 group-hover:text-white transition-colors shrink-0" />
             </button>
-            <Dropdown
-              anchorRef={fontButtonRef}
-              isOpen={showFontPicker}
-              onClose={() => setShowFontPicker(false)}
-              align="left"
-            >
-              <div className="bg-surface-dark-3 border border-gray-700 rounded-xl shadow-2xl p-1 animate-fadeIn min-w-[280px] max-h-[70vh] overflow-y-auto custom-scrollbar">
+            <Dropdown anchorRef={fontButtonRef} isOpen={showFontPicker} onClose={closeFontPickerSafely} align="left">
+              <div className="min-w-[290px]">
                 <FontPicker
                   currentFont={layer.fontFamily}
                   onSelectFont={(font: string) => {
-                    loadFont(font);
+                    void loadFont(font);
                     originalFontRef.current = null;
                     onUpdateTextLayer(layer.id, { fontFamily: font });
                     setShowFontPicker(false);
                   }}
+                  onApplyPairing={handleApplyFontPairing}
                   onHoverFont={handleHoverFont}
-                  onClose={() => {
-                    if (originalFontRef.current) {
-                      onUpdateTextLayer(layer.id, { fontFamily: originalFontRef.current });
-                      originalFontRef.current = null;
-                    }
-                    setShowFontPicker(false);
-                  }}
+                  onClose={closeFontPickerSafely}
                   search={fontSearch}
                   setSearch={setFontSearch}
                 />

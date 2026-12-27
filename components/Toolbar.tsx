@@ -5,6 +5,7 @@ import { NavTab, TextLayer } from '../types';
 import { Icons } from '../constants';
 import * as geminiService from '../services/geminiService';
 import { log } from '../utils/log';
+import { computeTidyUpPositions } from '../utils/tidyUpLayout';
 
 // Modular Sub-components
 import { Divider, IconButton } from './toolbar/ToolbarShared';
@@ -214,6 +215,23 @@ export const Toolbar = React.memo(
                   aria-label="Distribute Vertically"
                 >
                   <Icons.LayoutRow className="w-3.5 h-3.5" />
+                </IconButton>
+                <IconButton
+                  data-testid="multi-select-tidy-up-btn"
+                  onClick={() => {
+                    const plan = computeTidyUpPositions(selectedLayers, 24);
+                    if (!plan) {
+                      return;
+                    }
+                    const st = useStore.getState();
+                    st.saveToHistory?.();
+                    st.updateLayers?.(plan.updates);
+                    st.addToast?.(`Tidied ${plan.count} layers into ${plan.mode} · ${plan.gap}px gap`, 'success');
+                  }}
+                  title="Tidy Up — Align & evenly space selected layers in 1 click"
+                  aria-label="Tidy Up"
+                >
+                  <Icons.Grid className="w-3.5 h-3.5" />
                 </IconButton>
               </div>
               <div className="flex items-center gap-0.5">
