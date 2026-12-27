@@ -62,7 +62,8 @@ export default async function handler(req: Request) {
       status: 429,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
+        ...responseCors,
+        ...noStoreHeaders(),
       },
     });
   }
@@ -74,7 +75,8 @@ export default async function handler(req: Request) {
       status: 500,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
+        ...responseCors,
+        ...noStoreHeaders(),
       },
     });
   }
@@ -94,7 +96,8 @@ export default async function handler(req: Request) {
           status: 400,
           headers: {
             'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': origin,
+            ...responseCors,
+            ...noStoreHeaders(),
           },
         });
       }
@@ -119,24 +122,33 @@ export default async function handler(req: Request) {
             safePayload[key] = payload[key];
           }
         }
-        // Normalize payload fields for upstream Dynamic Mockups API
+        // Validate EVERY image URL field supplied before normalizing (blocks partial SSRF bypass via designUrl)
+        if (safePayload.designUrl !== undefined && !isSafeMockupImageUrl(safePayload.designUrl)) {
+          return new Response(JSON.stringify({ error: 'Invalid or blocked designUrl' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
+          });
+        }
+        if (safePayload.image_url !== undefined && !isSafeMockupImageUrl(safePayload.image_url)) {
+          return new Response(JSON.stringify({ error: 'Invalid or blocked image_url' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
+          });
+        }
+        // Normalize payload fields for upstream Dynamic Mockups API and strip client aliases
         if (safePayload.mockupId && !safePayload.template_id) {
           safePayload.template_id = safePayload.mockupId;
         }
         if (safePayload.designUrl && !safePayload.image_url) {
           safePayload.image_url = safePayload.designUrl;
         }
+        delete safePayload.mockupId;
+        delete safePayload.designUrl;
         if (safePayload.width) {
           safePayload.width = Math.min(4096, Math.max(64, Number(safePayload.width) || 1200));
         }
         if (safePayload.height) {
           safePayload.height = Math.min(4096, Math.max(64, Number(safePayload.height) || 1200));
-        }
-        if (safePayload.image_url !== undefined && !isSafeMockupImageUrl(safePayload.image_url)) {
-          return new Response(JSON.stringify({ error: 'Invalid or blocked image_url' }), {
-            status: 400,
-            headers: { 'Content-Type': 'application/json', ...responseCors },
-          });
         }
       }
 
@@ -146,7 +158,10 @@ export default async function handler(req: Request) {
           status: 402,
           headers: {
             'Content-Type': 'application/json',
+            'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+            'X-Credits-Remaining': String(creditCheck.remaining ?? 0),
             ...responseCors,
+            ...noStoreHeaders(),
           },
         });
       }
@@ -181,6 +196,8 @@ export default async function handler(req: Request) {
         status: 200,
         headers: {
           'Content-Type': 'application/json',
+          'Access-Control-Expose-Headers': 'X-Credits-Remaining',
+          ...(creditCheck.remaining !== null ? { 'X-Credits-Remaining': String(creditCheck.remaining) } : {}),
           ...responseCors,
           ...noStoreHeaders(),
         },

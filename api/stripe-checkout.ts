@@ -1,7 +1,30 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
+import { noStoreHeaders } from '../utils/cacheHeaders.js';
 import { requireAuth } from './_auth.js';
+import { corsHeaders, getOrigin } from './_cors.js';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit.js';
+
+const CHECKOUT_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const CHECKOUT_MAX_REQUESTS = 10;
+
+function applyHeaders(res: VercelResponse, headers: Record<string, string>) {
+  for (const [k, v] of Object.entries(headers)) {
+    res.setHeader(k, v);
+  }
+}
+
+function resolveSafeReturnPath(raw: unknown, fallback = '/dashboard'): string {
+  if (typeof raw !== 'string') {
+    return fallback;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return fallback;
+  }
+  return trimmed.slice(0, 200);
+}
 
 function getStripe() {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -66,12 +89,16 @@ const STRIPE_TIER_CATALOG: StripeTierSpec[] = [
   },
 ];
 
-const LOGICAL_KEY_MAP: Record<string, StripeTierSpec> = Object.fromEntries(
-  STRIPE_TIER_CATALOG.flatMap((spec) => [
-    [spec.type, spec],
-    [`price_${spec.type}`, spec],
-  ])
-);
+const LOGICAL_KEY_MAP: Record<string, StripeTierSpec> = {
+  ...Object.fromEntries(
+    STRIPE_TIER_CATALOG.flatMap((spec) => [
+      [spec.type, spec],
+      [`price_${spec.type}`, spec],
+    ])
+  ),
+  // Backward-compatible alias for cached clients calling 'price_credit_pack_1000'
+  price_credit_pack_1000: STRIPE_TIER_CATALOG.find((s) => s.type === 'credit_pack')!,
+};
 
 type ResolvedStripePrice =
   | {
@@ -135,6 +162,14 @@ function resolveStripePrice(requestedPriceId: string): ResolvedStripePrice {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const origin = getOrigin(req);
+  applyHeaders(res, corsHeaders(origin, 'POST, OPTIONS', 'Content-Type, Authorization'));
+  applyHeaders(res, noStoreHeaders());
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -158,6 +193,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(500).json({ error: 'Internal server error' });
     }
 
+    const clientIp = getTrustedClientIp(req);
+    if (
+      !(await checkRateLimitAsync(
+        `stripe-checkout:${authUser.id}:${clientIp}`,
+        CHECKOUT_MAX_REQUESTS,
+        CHECKOUT_RATE_LIMIT_WINDOW_MS
+      ))
+    ) {
+      return res.status(429).json({ error: 'Too many checkout requests. Please wait a moment.' });
+    }
+
     if (!process.env.STRIPE_SECRET_KEY) {
       console.error('STRIPE_SECRET_KEY is not configured');
       return res.status(503).json({ error: 'Payment provider not configured' });
@@ -166,7 +212,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const stripe = getStripe();
     const supabase = getSupabase();
 
-    const { priceId, userId: requestedUserId, action } = req.body || {};
+    const { priceId, userId: requestedUserId, action, returnPath } = req.body || {};
     const userId = authUser.id;
     if (requestedUserId && requestedUserId !== userId) {
       return res.status(403).json({ error: 'Cannot create checkout for another user' });
@@ -189,9 +235,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(404).json({ error: 'No active Stripe billing profile found for this account.' });
       }
 
+      const safeReturnPath = resolveSafeReturnPath(returnPath, '/dashboard');
       const portalSession = await stripe.billingPortal.sessions.create({
         customer: subRow.stripe_customer_id,
-        return_url: `${frontendUrl}/editor`,
+        return_url: `${frontendUrl}${safeReturnPath}`,
       });
       return res.status(200).json({ url: portalSession.url });
     }
@@ -216,9 +263,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // 3. If they don't have a Stripe Customer ID, create one and ensure user_subscriptions row exists
     if (!customerId) {
-      const customer = await stripe.customers.create({
-        metadata: { supabase_user_id: userId },
-      });
+      const customer = await stripe.customers.create(
+        {
+          metadata: { supabase_user_id: userId },
+        },
+        {
+          idempotencyKey: `stripe_customer_create_${userId}`,
+        }
+      );
       customerId = customer.id;
 
       if (userData?.user_id) {

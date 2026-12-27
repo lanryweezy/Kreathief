@@ -1,7 +1,7 @@
 import { log } from './log';
 
 import { VectorPath, VectorPoint, PointType } from '../types';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from './uuid';
 import { BezierMath, Point } from './bezierMath';
 
 export class VectorUtils {
@@ -513,7 +513,9 @@ export class VectorUtils {
    * Parses a viewBox string to extract width and height.
    */
   static parseViewBox(viewBoxStr?: string): { width: number; height: number } {
-    if (!viewBoxStr) return { width: 100, height: 100 };
+    if (!viewBoxStr) {
+      return { width: 100, height: 100 };
+    }
     const parts = viewBoxStr.trim().split(/\s+/).map(Number);
     if (parts.length === 4 && !parts.some(isNaN)) {
       return { width: parts[2], height: parts[3] };

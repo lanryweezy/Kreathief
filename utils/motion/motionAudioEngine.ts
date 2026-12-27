@@ -1,4 +1,7 @@
 import type { ArtboardAudioTrack } from '../../types';
+import { log } from '../log';
+import { connectAudioMasteringChain, type MasteringChainHandle, type MasteringChainOptions } from './audioMastering';
+import { detectSilenceSegments, type SilenceTrimOptions, type SilenceTrimReport } from './silenceTrimmer';
 
 /**
  * Kreathief Motion Audio & Waveform Engine (Phase 3)
@@ -14,6 +17,24 @@ export interface AudioAnalysisResult {
   peaks: number[];
   transients: number[];
   detectedBpm: number;
+}
+
+/**
+ * Broadcast voiceover ducking multiplier:
+ * When an unmuted voiceover track is active, music ducks cleanly to 0.55x and
+ * synced SFX ducks gently to 0.78x so hits/whooshes stay punchy without drowning speech.
+ */
+export function computeVoiceoverDuckFactor(
+  track: Pick<ArtboardAudioTrack, 'kind'>,
+  hasActiveVoiceover: boolean
+): number {
+  if (!hasActiveVoiceover || track.kind === 'voiceover') {
+    return 1.0;
+  }
+  if (track.kind === 'sfx') {
+    return 0.78;
+  }
+  return 0.55;
 }
 
 /**
@@ -180,7 +201,9 @@ export function extractPeaksAndTransientsFromSamples(
 class MotionAudioEngine {
   private ctx: AudioContext | null = null;
   private bufferCache = new Map<string, AudioBuffer>();
+  private activeSources: Array<{ source: AudioBufferSourceNode; gain: GainNode; trackKind?: string }> = [];
   private activeSource: AudioBufferSourceNode | null = null;
+  private activeMasteringChain: MasteringChainHandle | null = null;
   private activeGain: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private meterBuffer: Uint8Array<ArrayBuffer> | null = null;
@@ -250,9 +273,202 @@ class MotionAudioEngine {
       peaks: analysis.peaks,
       transients: analysis.transients,
       detectedBpm: analysis.detectedBpm,
+      kind: 'music',
     };
 
     return { track, buffer };
+  }
+
+  /**
+   * Decodes and analyzes a remote audio URL (e.g. fal.ai AI Voiceover / Stable Audio)
+   * into an ArtboardAudioTrack with normalized waveform peaks and cached AudioBuffer.
+   * Gracefully falls back to synthetic waveform peaks if Web Audio is unavailable.
+   */
+  async decodeAndAnalyzeUrl(
+    url: string,
+    meta: {
+      name: string;
+      kind?: 'music' | 'voiceover' | 'sfx';
+      scriptText?: string;
+      voiceLabel?: string;
+      providerModel?: string;
+      durationFallbackSec?: number;
+      volume?: number;
+      fadeIn?: number;
+      fadeOut?: number;
+    },
+    barCount = 96
+  ): Promise<ArtboardAudioTrack> {
+    let duration = meta.durationFallbackSec && meta.durationFallbackSec > 0 ? meta.durationFallbackSec : 6;
+    let peaks: number[] = [];
+    let transients: number[] = [];
+    let detectedBpm = 120;
+
+    try {
+      const buffer = await this.loadBuffer(url);
+      if (buffer) {
+        const mono = buffer.getChannelData(0);
+        const analysis = extractPeaksAndTransientsFromSamples(mono, buffer.sampleRate, barCount);
+        duration = analysis.duration || buffer.duration || duration;
+        peaks = analysis.peaks;
+        transients = analysis.transients;
+        detectedBpm = analysis.detectedBpm;
+      }
+    } catch {
+      // Fallback to deterministic speech-like waveform contour when remote decode or Web Audio is unavailable
+    }
+
+    if (peaks.length === 0) {
+      const safeBars = Math.max(16, Math.min(256, Math.round(barCount)));
+      peaks = Array.from({ length: safeBars }, (_, i) => {
+        const env = Math.sin((i / Math.max(1, safeBars - 1)) * Math.PI);
+        const mod = 0.35 + 0.55 * Math.abs(Math.sin(i * 0.63 + 0.4) * Math.cos(i * 0.29));
+        return Number(Math.max(0.08, Math.min(1, env * mod + 0.12)).toFixed(3));
+      });
+    }
+
+    return {
+      id: `${meta.kind || 'audio'}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      name: meta.name,
+      url,
+      duration: Number(duration.toFixed(2)),
+      startOffset: 0,
+      volume: meta.volume ?? (meta.kind === 'voiceover' ? 1.0 : 0.85),
+      muted: false,
+      fadeIn: meta.fadeIn ?? (meta.kind === 'voiceover' ? 0.05 : 0.3),
+      fadeOut: meta.fadeOut ?? (meta.kind === 'voiceover' ? 0.15 : 0.6),
+      peaks,
+      transients,
+      detectedBpm,
+      kind: meta.kind || 'music',
+      scriptText: meta.scriptText,
+      voiceLabel: meta.voiceLabel,
+      providerModel: meta.providerModel,
+    };
+  }
+
+  /**
+   * Starts synchronized multi-track timeline playback (e.g., background music + AI voiceover).
+   * Automatically applies subtle music ducking (0.55x) when an unmuted voiceover track is active.
+   */
+  async startMultiTrackPlayback(
+    tracks: Array<ArtboardAudioTrack | null | undefined>,
+    timelineTimeSec: number,
+    totalDurationSec: number,
+    playbackRate = 1,
+    mastering?: MasteringChainOptions
+  ): Promise<void> {
+    this.stopPlayback();
+    const playable = tracks.filter((t): t is ArtboardAudioTrack => Boolean(t?.url && !t.muted));
+    if (playable.length === 0) {
+      return;
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx) {
+      return;
+    }
+
+    const remainingTimeline = Math.max(0, totalDurationSec - timelineTimeSec);
+    if (remainingTimeline <= 0.02) {
+      return;
+    }
+
+    const hasVoiceover = playable.some((t) => t.kind === 'voiceover');
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.72;
+    if (mastering && typeof ctx.createBiquadFilter === 'function') {
+      const chain = connectAudioMasteringChain(ctx, analyser, mastering);
+      chain.outputNode.connect(ctx.destination);
+      this.activeMasteringChain = chain;
+    } else {
+      analyser.connect(ctx.destination);
+    }
+
+    const loaded = await Promise.all(
+      playable.map(async (track) => {
+        try {
+          const buffer = await this.loadBuffer(track.url);
+          return buffer ? { track, buffer } : null;
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    const valid = loaded.filter((x): x is { track: ArtboardAudioTrack; buffer: AudioBuffer } => Boolean(x));
+    if (valid.length === 0) {
+      return;
+    }
+
+    const now = ctx.currentTime;
+    const rate = Math.max(0.25, Math.min(4, playbackRate || 1));
+
+    for (const { track, buffer } of valid) {
+      const sourceOffset = Math.max(0, (track.startOffset || 0) + timelineTimeSec);
+      if (sourceOffset >= buffer.duration - 0.02) {
+        continue;
+      }
+
+      const playableDur = Math.min(remainingTimeline, buffer.duration - sourceOffset);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.playbackRate.value = rate;
+
+      const gain = ctx.createGain();
+      const duckFactor = computeVoiceoverDuckFactor(track, hasVoiceover);
+      const targetVol = Math.max(0, Math.min(1, (track.volume ?? 0.85) * duckFactor));
+      const fadeIn = Math.max(0, track.fadeIn ?? (track.kind === 'voiceover' ? 0.05 : 0.3));
+      const fadeOut = Math.max(0, track.fadeOut ?? (track.kind === 'voiceover' ? 0.15 : 0.6));
+
+      const initialGain = computeAudioEnvelopeGain(
+        timelineTimeSec,
+        totalDurationSec,
+        targetVol,
+        fadeIn,
+        fadeOut,
+        false
+      );
+      gain.gain.setValueAtTime(Math.max(0.0001, initialGain), now);
+
+      if (fadeIn > 0.01 && timelineTimeSec < fadeIn) {
+        const fadeInRem = (fadeIn - timelineTimeSec) / rate;
+        gain.gain.linearRampToValueAtTime(targetVol, now + Math.max(0.01, fadeInRem));
+      }
+
+      const fadeOutStartTimeline = Math.max(timelineTimeSec, totalDurationSec - fadeOut);
+      if (fadeOut > 0.01 && fadeOutStartTimeline < totalDurationSec) {
+        const delayToFadeOut = Math.max(0, (fadeOutStartTimeline - timelineTimeSec) / rate);
+        const fadeOutDurWall = Math.max(0.02, (totalDurationSec - fadeOutStartTimeline) / rate);
+        gain.gain.setValueAtTime(targetVol, now + delayToFadeOut);
+        gain.gain.linearRampToValueAtTime(0.0001, now + delayToFadeOut + fadeOutDurWall);
+      }
+
+      source.connect(gain);
+      gain.connect(analyser);
+
+      const entry = { source, gain, trackKind: track.kind };
+      source.onended = () => {
+        this.activeSources = this.activeSources.filter((s) => s.source !== source);
+        if (this.activeSources.length === 0) {
+          this.isPlaying = false;
+          this.activeSource = null;
+          this.activeGain = null;
+        }
+      };
+
+      source.start(now, sourceOffset, playableDur);
+      this.activeSources.push(entry);
+    }
+
+    if (this.activeSources.length > 0) {
+      this.activeSource = this.activeSources[0].source;
+      this.activeGain = this.activeSources[0].gain;
+      this.analyser = analyser;
+      this.meterBuffer = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+      this.isPlaying = true;
+    }
   }
 
   async startPlayback(
@@ -346,6 +562,25 @@ class MotionAudioEngine {
 
   stopPlayback(): void {
     this.isPlaying = false;
+    for (const item of this.activeSources) {
+      try {
+        item.source.onended = null;
+        item.source.stop();
+        item.source.disconnect();
+      } catch {
+        // Ignore already-stopped source
+      }
+      try {
+        item.gain.disconnect();
+      } catch {
+        // Ignore
+      }
+    }
+    this.activeSources = [];
+    if (this.activeMasteringChain) {
+      this.activeMasteringChain.dispose();
+      this.activeMasteringChain = null;
+    }
     if (this.activeSource) {
       try {
         this.activeSource.onended = null;
@@ -393,9 +628,22 @@ class MotionAudioEngine {
    * Creates an isolated Web Audio MediaStreamAudioDestinationNode + scheduled AudioBufferSourceNode
    * with exact fade-in/fade-out gain envelopes for muxing into MediaRecorder MP4/WebM exports.
    */
+  async analyzeSilence(url: string, options?: SilenceTrimOptions): Promise<SilenceTrimReport | null> {
+    try {
+      const buffer = await this.loadBuffer(url);
+      if (!buffer || buffer.numberOfChannels === 0) {
+        return null;
+      }
+      return detectSilenceSegments(buffer.getChannelData(0), buffer.sampleRate, options);
+    } catch {
+      return null;
+    }
+  }
+
   async createExportAudioTrack(
     track: ArtboardAudioTrack,
-    durationSec: number
+    durationSec: number,
+    mastering?: MasteringChainOptions
   ): Promise<{
     stream: MediaStream;
     start: () => void;
@@ -434,8 +682,14 @@ class MotionAudioEngine {
       const offset = Math.max(0, Math.min(sourceBuffer.duration - 0.05, track.startOffset || 0));
       const clipPlayable = Math.min(durationSec, Math.max(0.05, sourceBuffer.duration - offset));
 
+      let exportMastering: MasteringChainHandle | null = null;
       source.connect(gain);
-      gain.connect(dest);
+      if (mastering && typeof exportCtx.createBiquadFilter === 'function') {
+        exportMastering = connectAudioMasteringChain(exportCtx, gain, mastering);
+        exportMastering.outputNode.connect(dest);
+      } else {
+        gain.connect(dest);
+      }
 
       let started = false;
       const start = () => {
@@ -468,6 +722,7 @@ class MotionAudioEngine {
         try {
           source.disconnect();
           gain.disconnect();
+          exportMastering?.dispose();
         } catch {
           // Ignore
         }
@@ -479,7 +734,8 @@ class MotionAudioEngine {
       };
 
       return { stream: dest.stream, start, cleanup };
-    } catch {
+    } catch (err) {
+      log.warn('[MotionAudio] Failed to build live export audio track', { error: err });
       if (exportCtx && exportCtx.state !== 'closed') {
         exportCtx.close().catch(() => {});
       }
@@ -544,7 +800,222 @@ class MotionAudioEngine {
       src.start(0, offset, clipPlayable);
 
       return await offline.startRendering();
-    } catch {
+    } catch (err) {
+      log.warn('[MotionAudio] Offline audio buffer render failed', { error: err });
+      return null;
+    }
+  }
+
+  /**
+   * Mixes multiple active audio tracks (e.g., music soundtrack + AI voiceover) into one
+   * deterministic offline stereo AudioBuffer for WebCodecs AAC-LC MP4 export.
+   */
+  async renderExportAudioTracks(
+    tracks: Array<ArtboardAudioTrack | null | undefined>,
+    durationSec: number,
+    targetSampleRate = 48000
+  ): Promise<AudioBuffer | null> {
+    const playable = tracks.filter((t): t is ArtboardAudioTrack => Boolean(t?.url && !t.muted));
+    if (playable.length === 0 || durationSec <= 0) {
+      return null;
+    }
+    if (playable.length === 1) {
+      return this.renderExportAudioBuffer(playable[0], durationSec, targetSampleRate);
+    }
+
+    const OfflineCtx =
+      typeof window !== 'undefined'
+        ? window.OfflineAudioContext ||
+          (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext
+        : undefined;
+    if (!OfflineCtx) {
+      return null;
+    }
+
+    try {
+      const loaded = await Promise.all(
+        playable.map(async (track) => {
+          try {
+            const buffer = await this.loadBuffer(track.url);
+            return buffer ? { track, buffer } : null;
+          } catch {
+            return null;
+          }
+        })
+      );
+      const valid = loaded.filter((x): x is { track: ArtboardAudioTrack; buffer: AudioBuffer } => Boolean(x));
+      if (valid.length === 0) {
+        return null;
+      }
+
+      const sampleRate = Math.max(16000, targetSampleRate || 48000);
+      const totalSamples = Math.max(1024, Math.ceil(durationSec * sampleRate));
+      const offline = new OfflineCtx(2, totalSamples, sampleRate);
+      const hasVoiceover = valid.some((v) => v.track.kind === 'voiceover');
+
+      for (const { track, buffer } of valid) {
+        const src = offline.createBufferSource();
+        src.buffer = buffer;
+
+        const gain = offline.createGain();
+        const duckFactor = computeVoiceoverDuckFactor(track, hasVoiceover);
+        const targetVol = Math.max(0, Math.min(1, (track.volume ?? 0.85) * duckFactor));
+        const fadeIn = Math.max(
+          0,
+          Math.min(track.fadeIn ?? (track.kind === 'voiceover' ? 0.05 : 0.3), durationSec * 0.5)
+        );
+        const fadeOut = Math.max(
+          0,
+          Math.min(track.fadeOut ?? (track.kind === 'voiceover' ? 0.15 : 0.6), durationSec * 0.5)
+        );
+        const offset = Math.max(0, Math.min(buffer.duration - 0.05, track.startOffset || 0));
+        const clipPlayable = Math.min(durationSec, Math.max(0.05, buffer.duration - offset));
+
+        if (fadeIn > 0.01) {
+          gain.gain.setValueAtTime(0.0001, 0);
+          gain.gain.linearRampToValueAtTime(targetVol, fadeIn);
+        } else {
+          gain.gain.setValueAtTime(targetVol, 0);
+        }
+        if (fadeOut > 0.01 && clipPlayable > fadeOut) {
+          gain.gain.setValueAtTime(targetVol, clipPlayable - fadeOut);
+          gain.gain.linearRampToValueAtTime(0.0001, clipPlayable);
+        }
+
+        src.connect(gain);
+        gain.connect(offline.destination);
+        src.start(0, offset, clipPlayable);
+      }
+
+      return await offline.startRendering();
+    } catch (err) {
+      log.warn('[MotionAudio] Offline multi-track audio mix failed', { error: err });
+      return null;
+    }
+  }
+
+  /**
+   * Mixes multiple active audio tracks into a single live MediaStreamAudioDestinationNode
+   * for MediaRecorder WebM/MP4 fallback exports.
+   */
+  async createExportAudioTracks(
+    tracks: Array<ArtboardAudioTrack | null | undefined>,
+    durationSec: number
+  ): Promise<{
+    stream: MediaStream;
+    start: () => void;
+    cleanup: () => void;
+  } | null> {
+    const playable = tracks.filter((t): t is ArtboardAudioTrack => Boolean(t?.url && !t.muted));
+    if (playable.length === 0 || durationSec <= 0) {
+      return null;
+    }
+    if (playable.length === 1) {
+      return this.createExportAudioTrack(playable[0], durationSec);
+    }
+
+    const AudioCtx =
+      typeof window !== 'undefined'
+        ? window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+        : undefined;
+    if (!AudioCtx) {
+      return null;
+    }
+
+    let exportCtx: AudioContext | null = null;
+    try {
+      const loaded = await Promise.all(
+        playable.map(async (track) => {
+          try {
+            const buffer = await this.loadBuffer(track.url);
+            return buffer ? { track, buffer } : null;
+          } catch {
+            return null;
+          }
+        })
+      );
+      const valid = loaded.filter((x): x is { track: ArtboardAudioTrack; buffer: AudioBuffer } => Boolean(x));
+      if (valid.length === 0) {
+        return null;
+      }
+
+      exportCtx = new AudioCtx();
+      if (exportCtx.state === 'suspended') {
+        await exportCtx.resume();
+      }
+      const dest = exportCtx.createMediaStreamDestination();
+      const hasVoiceover = valid.some((v) => v.track.kind === 'voiceover');
+
+      const nodes = valid.map(({ track, buffer }) => {
+        const source = exportCtx!.createBufferSource();
+        source.buffer = buffer;
+        const gain = exportCtx!.createGain();
+        const duckFactor = computeVoiceoverDuckFactor(track, hasVoiceover);
+        const targetVol = Math.max(0, Math.min(1, (track.volume ?? 0.85) * duckFactor));
+        const fadeIn = Math.max(
+          0,
+          Math.min(track.fadeIn ?? (track.kind === 'voiceover' ? 0.05 : 0.3), durationSec * 0.5)
+        );
+        const fadeOut = Math.max(
+          0,
+          Math.min(track.fadeOut ?? (track.kind === 'voiceover' ? 0.15 : 0.6), durationSec * 0.5)
+        );
+        const offset = Math.max(0, Math.min(buffer.duration - 0.05, track.startOffset || 0));
+        const clipPlayable = Math.min(durationSec, Math.max(0.05, buffer.duration - offset));
+        source.connect(gain);
+        gain.connect(dest);
+        return { source, gain, targetVol, fadeIn, fadeOut, offset, clipPlayable };
+      });
+
+      let started = false;
+      const start = () => {
+        if (!exportCtx || started) {
+          return;
+        }
+        started = true;
+        const t0 = exportCtx.currentTime;
+        for (const n of nodes) {
+          if (n.fadeIn > 0.01) {
+            n.gain.gain.setValueAtTime(0.0001, t0);
+            n.gain.gain.linearRampToValueAtTime(n.targetVol, t0 + n.fadeIn);
+          } else {
+            n.gain.gain.setValueAtTime(n.targetVol, t0);
+          }
+          if (n.fadeOut > 0.01 && n.clipPlayable > n.fadeOut) {
+            n.gain.gain.setValueAtTime(n.targetVol, t0 + n.clipPlayable - n.fadeOut);
+            n.gain.gain.linearRampToValueAtTime(0.0001, t0 + n.clipPlayable);
+          }
+          n.source.start(t0, n.offset, n.clipPlayable);
+        }
+      };
+
+      const cleanup = () => {
+        for (const n of nodes) {
+          try {
+            if (started) {
+              n.source.stop();
+            }
+          } catch {
+            // Ignore
+          }
+          try {
+            n.source.disconnect();
+            n.gain.disconnect();
+          } catch {
+            // Ignore
+          }
+        }
+        if (exportCtx && exportCtx.state !== 'closed') {
+          exportCtx.close().catch(() => {});
+        }
+      };
+
+      return { stream: dest.stream, start, cleanup };
+    } catch (err) {
+      log.warn('[MotionAudio] Failed to build live export audio track', { error: err });
+      if (exportCtx && exportCtx.state !== 'closed') {
+        exportCtx.close().catch(() => {});
+      }
       return null;
     }
   }

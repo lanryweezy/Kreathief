@@ -483,6 +483,9 @@ describe('P0/P1 Backend Security, Auth, SSRF, Review & AI Proxy Hardening', () =
         'fetch',
         vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
           const url = String(input);
+          if (url.includes('/rest/v1/user_subscriptions')) {
+            return new Response(JSON.stringify([{ plan_id: 'pro', status: 'active' }]), { status: 200 });
+          }
           if (url.includes('/rpc/deduct_user_credits')) {
             const parsed = JSON.parse(String(init?.body || '{}'));
             deductedCosts.push(parsed.p_cost);
@@ -571,6 +574,9 @@ describe('P0/P1 Backend Security, Auth, SSRF, Review & AI Proxy Hardening', () =
         'fetch',
         vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
           const url = String(input);
+          if (url.includes('/rest/v1/user_subscriptions')) {
+            return new Response(JSON.stringify([{ plan_id: 'pro', status: 'active' }]), { status: 200 });
+          }
           if (url.includes('/rpc/deduct_user_credits')) {
             const parsed = JSON.parse(String(init?.body || '{}'));
             deductedCosts.push(parsed.p_cost);
@@ -674,6 +680,9 @@ describe('P0/P1 Backend Security, Auth, SSRF, Review & AI Proxy Hardening', () =
         vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
           const url = String(input);
           calledUrls.push(url);
+          if (url.includes('/rest/v1/user_subscriptions')) {
+            return new Response(JSON.stringify([{ plan_id: 'pro', status: 'active' }]), { status: 200 });
+          }
           if (url.includes('/rpc/deduct_user_credits')) {
             return new Response(JSON.stringify([{ allowed: true, remaining: 48 }]), { status: 200 });
           }
@@ -747,6 +756,9 @@ describe('P0/P1 Backend Security, Auth, SSRF, Review & AI Proxy Hardening', () =
         'fetch',
         vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
           const url = String(input);
+          if (url.includes('/rest/v1/user_subscriptions')) {
+            return new Response(JSON.stringify([{ plan_id: 'pro', status: 'active' }]), { status: 200 });
+          }
           if (url.includes('/rpc/deduct_user_credits')) {
             return new Response(JSON.stringify([{ allowed: true, remaining: 49 }]), { status: 200 });
           }

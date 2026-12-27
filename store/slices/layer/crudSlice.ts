@@ -5,7 +5,7 @@ import { analyticsService } from '../../../services/analyticsService';
 
 import { StateCreator } from 'zustand';
 import type { StoreState } from '../../useStore';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../../utils/uuid';
 import { Layer, TextLayer, ShapeLayer, Artboard, ImageLayer, AutoLayoutSettings } from '../../../types';
 import { smartResizeArtboard } from '../../../services/smartResizeEngine';
 import { LayerSlice } from './baseSlice';
@@ -22,6 +22,7 @@ import {
   recordDuplicateStep,
 } from '../../../utils/layerClone';
 import { isLayerSoftLockedByOther } from '../collaborationSlice';
+import { hasAiArtboardBaseline, scheduleHumanEditCapture } from '../../../services/aiDirector/evoDesignBrandBrain';
 
 // Constraint-aware layer remap used by Magic Resize (single + all-formats)
 const resizeLayersForSize = (currentArtboard: Artboard, newWidth: number, newHeight: number): Layer[] => {
@@ -511,10 +512,11 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
       autoName = `${autoName} ${exactMatchCount + 1}`;
     }
 
-    // True bounding-box collision detection: intelligently find empty space
+    // True bounding-box collision detection using rendered text line height so sequential additions stack cleanly
+    const tHeight = Math.ceil(fontSize * 1.35);
     let targetX = Math.max(20, artboard.width / 2 - width / 2);
-    let targetY = Math.max(20, artboard.height / 2 - fontSize / 2);
-    const padding = 20;
+    let targetY = Math.max(20, artboard.height / 2 - tHeight / 2);
+    const padding = 28;
 
     let hasCollision = true;
     let attempts = 0;
@@ -523,16 +525,18 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
         if (!l.visible) {
           return false;
         }
+        const lHeight =
+          l.type === 'text' ? Math.max(l.height || 0, Math.ceil((l.fontSize || 40) * 1.35)) : l.height || 50;
         const lRight = l.x + (l.width || 100) + padding;
-        const lBottom = l.y + (l.height || 50) + padding;
+        const lBottom = l.y + lHeight + padding;
         const tRight = targetX + width + padding;
-        const tBottom = targetY + fontSize + padding;
+        const tBottom = targetY + tHeight + padding;
         return !(targetX >= lRight || tRight <= l.x - padding || targetY >= lBottom || tBottom <= l.y - padding);
       });
 
       if (hasCollision) {
-        targetY += fontSize + 24;
-        if (targetY + fontSize > artboard.height - 40) {
+        targetY += tHeight + padding;
+        if (targetY + tHeight > artboard.height - 40) {
           targetY = 40;
           targetX += 40;
         }
@@ -703,7 +707,7 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
     }));
   },
 
-  updateLayer: (id, partial, options) =>
+  updateLayer: (id, partial, options) => {
     set((state) => {
       if (!options?.remoteUserId && isLayerSoftLockedByOther(state.layerLocks, id, state.user?.id)) {
         return state;
@@ -918,13 +922,27 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
           };
         }),
       };
-    }),
+    });
+    const afterUpdate = get();
+    if (!options?.remoteUserId && !afterUpdate.isAnalyzing) {
+      const targetBoard = findLayerById(afterUpdate.artboards, id)?.artboard;
+      if (targetBoard && hasAiArtboardBaseline(targetBoard.id)) {
+        const boardId = targetBoard.id;
+        scheduleHumanEditCapture(
+          boardId,
+          () => get().artboards.find((ab: Artboard) => ab.id === boardId)?.layers || null,
+          { brandKey: afterUpdate.activeBrandKitId || undefined }
+        );
+      }
+    }
+  },
 
   deleteLayer: (id, options) => {
     const currentState = get();
     if (!options?.remoteUserId && isLayerSoftLockedByOther(currentState.layerLocks, id, currentState.user?.id)) {
       return;
     }
+    const deletedBoardId = findLayerById(currentState.artboards, id)?.artboard.id || null;
     get().saveToHistory?.();
     set((state) => ({
       artboards: state.artboards.map((a: Artboard) => {
@@ -955,6 +973,18 @@ export const createCRUDSlice: StateCreator<StoreState, [], [], Partial<LayerSlic
       }),
       selectedLayerIds: state.selectedLayerIds.filter((sid: string) => sid !== id),
     }));
+    if (
+      !options?.remoteUserId &&
+      !currentState.isAnalyzing &&
+      deletedBoardId &&
+      hasAiArtboardBaseline(deletedBoardId)
+    ) {
+      scheduleHumanEditCapture(
+        deletedBoardId,
+        () => get().artboards.find((ab: Artboard) => ab.id === deletedBoardId)?.layers || null,
+        { brandKey: get().activeBrandKitId || undefined }
+      );
+    }
   },
 
   deleteSelected: () => {

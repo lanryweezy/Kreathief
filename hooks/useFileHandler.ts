@@ -207,36 +207,27 @@ export const useFileHandler = () => {
   // reduces store subscriptions from 10 to 1, minimizing CPU overhead during drag/nudge events
   const {
     uploads = [],
-    history = [],
     artboards = [],
     activeArtboardId,
     canvasSize = { width: 1080, height: 1080, name: 'Square' },
     canvasBackgroundColor = '#ffffff',
-    canvasFilters,
     addLayers,
-    setCanvasFilters,
     setIsExporting,
     addToast,
   } = useStore(
     useShallow((state) => ({
       uploads: state.uploads,
-      history: state.history,
       artboards: state.artboards,
       activeArtboardId: state.activeArtboardId,
       canvasSize: state.canvasSize,
       canvasBackgroundColor: state.canvasBackgroundColor,
-      canvasFilters: state.canvasFilters,
       addLayers: state.addLayers,
-      setCanvasFilters: state.setCanvasFilters,
       setIsExporting: state.setIsExporting,
       addToast: state.addToast,
     }))
   );
 
   const activeArtboard = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
-  const layers = activeArtboard ? activeArtboard.layers : [];
-
-  const activeImage = history.length > 0 ? history[history.length - 1] || null : null;
   const uploadedImage = uploads.length > 0 ? uploads[uploads.length - 1] || null : null;
 
   const handleFileUploads = async (files: File[]) => {

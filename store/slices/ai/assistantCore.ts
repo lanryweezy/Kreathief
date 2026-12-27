@@ -13,7 +13,7 @@ import type { DesignCritiqueResult } from '../../../services/designCritiqueEngin
 import { analyticsService } from '../../../services/analyticsService';
 import { getAIErrorMessage } from '../../../utils/errorMessages';
 import { log } from '../../../utils/log';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../../utils/uuid';
 import type { StoreState } from '../../useStore';
 import { revertAgentChangeInArtboards } from '../../../utils/agentChangeSet';
 import {

@@ -145,6 +145,7 @@ export default async function handler(req: any, res: any) {
       'google/gemini-3.1-pro-preview',
       'google/gemini-3-flash-preview',
       'google/gemini-2.5-flash',
+      'google/gemini-2.5-flash-lite',
       'google/gemini-2.5-pro',
       'google/gemini-2.5-pro-preview',
       'openai/gpt-4o',
@@ -152,10 +153,13 @@ export default async function handler(req: any, res: any) {
       'openai/o3',
       'openai/gpt-6-sol',
       'openai/gpt-6.2-astra',
+      'openai/gpt-6.3-astra',
       'anthropic/claude-sonnet-4',
       'anthropic/claude-opus-4',
       'anthropic/claude-sonnet-5.5',
+      'anthropic/claude-sonnet-5.6',
       'anthropic/claude-opus-5.5',
+      'anthropic/claude-opus-5.6',
       'anthropic/claude-haiku-5.5',
       'deepseek/deepseek-v4.1-flash',
       'qwen/qwen-4-max',
@@ -189,17 +193,44 @@ export default async function handler(req: any, res: any) {
 
     const isGemini3 = typeof model === 'string' && model.startsWith('google/gemini-3');
     const isGemini4 = typeof model === 'string' && model.startsWith('google/gemini-4');
+    const isFrontierReasoning = typeof model === 'string' && /claude-(?:opus|sonnet|haiku)-5\.|gpt-6\./i.test(model);
     const resolvedReasoning =
       sanitizeReasoning(reasoning) ??
-      (isGemini3 ? { effort: 'minimal', exclude: true } : isGemini4 ? { effort: 'low', exclude: true } : undefined);
+      (isGemini3
+        ? { effort: 'minimal', exclude: true }
+        : isGemini4 || isFrontierReasoning
+          ? { effort: 'low', exclude: true }
+          : undefined);
     const safeTools = sanitizeTools(tools);
     const safeToolChoice = safeTools ? sanitizeToolChoice(tool_choice) : undefined;
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 55_000);
-    let response: Response;
-    try {
-      response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const VERIFIED_MODEL_FALLBACKS: Record<string, string> = {
+      'anthropic/claude-sonnet-5.6': 'anthropic/claude-sonnet-5.5',
+      'anthropic/claude-opus-5.6': 'anthropic/claude-opus-5.5',
+      'anthropic/claude-sonnet-5.5': 'anthropic/claude-sonnet-4',
+      'anthropic/claude-opus-5.5': 'anthropic/claude-opus-4',
+      'anthropic/claude-haiku-5.5': 'google/gemini-2.5-flash',
+      'google/gemini-4-neon': 'google/gemini-2.5-pro',
+      'google/gemini-4-hydrogen': 'google/gemini-2.5-pro',
+      'google/gemini-4-carbon': 'google/gemini-2.5-flash',
+      'google/gemini-4-argon': 'google/gemini-2.5-flash',
+      'google/gemini-3.8-flash': 'google/gemini-2.5-flash',
+      'google/gemini-3.7-flash': 'google/gemini-2.5-flash',
+      'google/gemini-3.6-flash': 'google/gemini-2.5-flash',
+      'google/gemini-3.5-flash': 'google/gemini-2.5-flash',
+      'google/gemini-3.5-flash-lite': 'google/gemini-2.5-flash-lite',
+      'openai/gpt-6-sol': 'openai/gpt-4o',
+      'openai/gpt-6.2-astra': 'openai/gpt-4o',
+      'openai/gpt-6.3-astra': 'openai/gpt-6.2-astra',
+      'deepseek/deepseek-v4.1-flash': 'google/gemini-2.5-flash',
+      'qwen/qwen-4-max': 'anthropic/claude-sonnet-4',
+    };
+
+    const supportsTemperature = (targetModel: string) =>
+      !/claude-(?:opus|sonnet|haiku)-5\.|gpt-6\.|\/o3\b/i.test(targetModel);
+
+    const callUpstream = (targetModel: string) =>
+      fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -208,11 +239,14 @@ export default async function handler(req: any, res: any) {
           'X-Title': 'Kreathief',
         },
         body: JSON.stringify({
-          model,
+          model: targetModel,
           messages,
           max_tokens,
           ...(stream ? { stream: true } : {}),
-          ...(typeof temperature === 'number' && temperature >= 0 && temperature <= 2 && { temperature }),
+          ...(supportsTemperature(targetModel) &&
+            typeof temperature === 'number' &&
+            temperature >= 0 &&
+            temperature <= 2 && { temperature }),
           ...(body.response_format &&
             typeof body.response_format === 'object' && { response_format: body.response_format }),
           ...(resolvedReasoning && { reasoning: resolvedReasoning }),
@@ -221,6 +255,27 @@ export default async function handler(req: any, res: any) {
         }),
         signal: controller.signal,
       });
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 55_000);
+    let response: Response;
+    try {
+      response = await callUpstream(model);
+      // Automatic 1-hop failover when an upstream OpenRouter model slug is unavailable (400/404)
+      const fallbackModel = VERIFIED_MODEL_FALLBACKS[model];
+      if (
+        !response.ok &&
+        (response.status === 400 || response.status === 404) &&
+        fallbackModel &&
+        fallbackModel !== model
+      ) {
+        console.warn('[OpenRouter API] Retrying with verified fallback model', {
+          requested: model,
+          fallback: fallbackModel,
+          status: response.status,
+        });
+        response = await callUpstream(fallbackModel);
+      }
     } catch (fetchErr) {
       clearTimeout(timeout);
       await refundCredits(authUser?.id, creditCost, 'openrouter_fetch_exception');

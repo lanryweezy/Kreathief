@@ -1,7 +1,7 @@
 import { StateCreator } from 'zustand';
 import { HistoryState, DesignSnapshot, Artboard } from '../../types';
 import { storageService } from '../../services/storageService';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../utils/uuid';
 import { analyticsService } from '../../services/analyticsService';
 import { log } from '../../utils/log';
 import { clearDuplicateStep } from '../../utils/layerClone';
@@ -30,6 +30,7 @@ export interface HistorySlice {
   revertGroupedSnapshot: (groupTag: string) => boolean;
   beginBatch: () => void;
   endBatch: () => void;
+  cancelPendingSessionMirror: () => void;
   fetchSnapshots: () => Promise<void>;
   createSnapshot: (name: string, thumbnail?: string) => Promise<void>;
   restoreSnapshot: (snapshotId: string) => Promise<void>;
@@ -457,6 +458,13 @@ export const createHistorySlice: StateCreator<StoreState, [], [], HistorySlice> 
     deleteSnapshot: async (snapshotId) => {
       await storageService.deleteSnapshot(snapshotId);
       set((state: any) => ({ snapshots: state.snapshots.filter((s: DesignSnapshot) => s.id !== snapshotId) }));
+    },
+
+    cancelPendingSessionMirror: () => {
+      if (mirrorTimer) {
+        clearTimeout(mirrorTimer);
+        mirrorTimer = null;
+      }
     },
   };
 };

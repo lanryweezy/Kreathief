@@ -1,7 +1,7 @@
 import { StateCreator } from 'zustand';
 import { Project, CanvasSize, Artboard } from '../../types';
 import { storageService } from '../../services/storageService';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../utils/uuid';
 import { createNebulaDemoDesign } from './project/demoDesign';
 import { log } from '../../utils/log';
 import { config } from '../../config';
@@ -74,7 +74,7 @@ export function sanitizeLayer(layer: any): any {
     }
     return def;
   };
-  safe.id = str(safe.id, `layer_${Date.now()}`);
+  safe.id = str(safe.id, `layer_${uuidv4().slice(0, 12)}`);
   safe.name = str(safe.name, `${safe.type || 'shape'} Layer`);
   safe.type = str(safe.type, 'shape');
   safe.x = num(safe.x);
@@ -311,8 +311,8 @@ export const createProjectSlice: StateCreator<StoreState, [], [], ProjectSlice> 
         isSaving: false,
         syncStatus: 'synced',
         lastSaved: new Date(),
-        // Only clear the dirty flag if no new edits landed while the save was in flight
-        hasUnsavedChanges: state.past !== pastAtSaveStart,
+        // Only clear the dirty flag if neither canvas history nor title changed while the save was in flight
+        hasUnsavedChanges: state.past !== pastAtSaveStart || state.projectTitle !== projectTitle,
         projects: state.projects.some((p: Project) => p.id === projectId)
           ? state.projects.map((p: Project) => (p.id === projectId ? updatedProject : p))
           : [updatedProject, ...state.projects],
@@ -419,6 +419,7 @@ export const createProjectSlice: StateCreator<StoreState, [], [], ProjectSlice> 
   setProjects: (projects) => set({ projects }),
 
   initializeProject: (project) => {
+    get().cancelPendingSessionMirror?.();
     // Migration: if project has root layers but no artboards, create a default artboard
     let artboards = sanitizeArtboardLayers(project.state.artboards || []);
     let activeArtboardId = project.state.activeArtboardId || (artboards.length > 0 ? artboards[0].id : 'default');
@@ -485,7 +486,7 @@ export const createProjectSlice: StateCreator<StoreState, [], [], ProjectSlice> 
       __lastStateSnapshot: null,
     } as any);
 
-    if (project.state.artboards.length === 0 && project.name === 'Untitled Design') {
+    if (artboards.length === 0 && project.name === 'Untitled Design') {
       const demo = createNebulaDemoDesign();
       set({ artboards: [demo], activeArtboardId: demo.id });
     }

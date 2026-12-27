@@ -14,7 +14,7 @@ import { createCollaborationSlice, CollaborationSlice } from './slices/collabora
 import { createIntentSlice, IntentSlice } from './slices/intentSlice';
 import { DEFAULT_CANVAS_FILTERS, DEFAULT_CANVAS_SIZE } from './slices/canvasSlice';
 import { DEFAULT_BRAND_KITS } from '../config/defaultBrandKits';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import type { Artboard, NavTab } from '../types';
 import { collaborationService } from '../services/collaborationService';
 import { storageService } from '../services/storageService';
@@ -52,6 +52,7 @@ export const useStore = create<StoreState>()((set, get, store) => ({
   // Common action to reset the store completely
   reset: () => {
     get().stopAutoSave?.();
+    get().cancelPendingSessionMirror?.();
     const existingUploads = get().uploads || [];
     for (const url of existingUploads) {
       if (typeof url === 'string' && url.startsWith('blob:')) {

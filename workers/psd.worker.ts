@@ -1,5 +1,5 @@
 import { readPsd, writePsd, initializeCanvas, Psd, Layer as PsdLayer } from 'ag-psd';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../utils/uuid';
 import { getShapeDefinition, parseShapePolygonPoints } from '../utils/layers/shapeRegistry';
 
 // Define simplified layer types for the worker to avoid circular dependencies with main app types

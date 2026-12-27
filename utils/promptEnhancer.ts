@@ -10,9 +10,60 @@ export const STUDIO_SLASH_COMMANDS: StudioSlashCommand[] = [
   {
     command: '/3d',
     label: 'Add 3D Studio Cutout',
-    description: 'Search 754+ pre-rendered Studio 3D transparent cutouts and place on canvas',
+    description: 'Search 6,300+ pre-rendered Studio 3D transparent cutouts and place on canvas',
     prompt: 'Search the Studio 3D cutout library for a matching 3D prop and place it cleanly into the composition: ',
     badge: '3D',
+  },
+  {
+    command: '/matrix',
+    label: 'Explore 2x2 Taste Matrix',
+    description: 'Generate 4 axis-centered art directions (Light/Dark x Swiss/Kinetic) and stage on canvas',
+    prompt: 'Explore directions with a 2x2 Surprise2Refine taste matrix and stage all 4 variants side by side.',
+    badge: '2x2',
+  },
+  {
+    command: '/menu',
+    label: 'Compile Menu (DesignAsCode)',
+    description: 'Compile a crisp, zero-overlap restaurant menu with right-aligned prices and WCAG contrast',
+    prompt: 'Compile a structured restaurant menu layout using DesignAsCode with crisp prices and hierarchy: ',
+    badge: 'GRID',
+  },
+  {
+    command: '/pricing',
+    label: 'Compile Pricing Sheet',
+    description: 'Compile a clean tiered pricing table or rate card directly into editable layers',
+    prompt: 'Compile a structured pricing sheet layout using DesignAsCode with highlighted recommended tier: ',
+    badge: 'GRID',
+  },
+  {
+    command: '/kpi',
+    label: 'Compile KPI Stat Grid',
+    description: 'Compile an executive 2x2 KPI metrics and impact report layout with exact alignment',
+    prompt: 'Compile a structured KPI metric grid using DesignAsCode for this report: ',
+    badge: 'GRID',
+  },
+  {
+    command: '/attention',
+    label: '1.7s Attention Heatmap & Boost',
+    description: 'Audit first-glance visual attention across Headline, Hero, CTA, and Logo and auto-boost',
+    prompt: 'Run a 1.7s attention heatmap audit on this artboard and boost CTA and headline visual clarity.',
+    badge: 'EYE',
+  },
+  {
+    command: '/sync-campaign',
+    label: 'Sync Multi-Artboard Campaign',
+    description: 'Audit and lock facts, CTA, typography, accent color, and logo across all sibling artboards',
+    prompt:
+      'Audit all sibling artboards for campaign drift and sync facts, CTA copy, typography, accent color, and logo to the Hero artboard.',
+    badge: 'SYNC',
+  },
+  {
+    command: '/localize',
+    label: 'Localize & Transcreate Market',
+    description: 'Adapt into Arabic (RTL), French, Spanish, German, Pidgin/Naira, Yoruba, Swahili, or Japanese',
+    prompt:
+      'Localize and transcreate this artboard into the target market locale with currency conversion, text-expansion fit, and RTL mirroring if needed: ',
+    badge: 'INTL',
   },
   {
     command: '/bedazzled',
@@ -175,15 +226,33 @@ export function filterSlashCommands(input: string): StudioSlashCommand[] {
     return [];
   }
   const query = trimmed.toLowerCase();
-  return STUDIO_SLASH_COMMANDS.filter(
-    (cmd) =>
+  const term = query.slice(1);
+  return STUDIO_SLASH_COMMANDS.filter((cmd) => {
+    if (term === 'trend' || term === 'trends') {
+      return cmd.badge === '2027';
+    }
+    return (
       cmd.command.startsWith(query) ||
-      cmd.label.toLowerCase().includes(query.slice(1)) ||
-      cmd.description.toLowerCase().includes(query.slice(1))
-  );
+      cmd.label.toLowerCase().includes(term) ||
+      cmd.description.toLowerCase().includes(term) ||
+      cmd.badge.toLowerCase().includes(term)
+    );
+  });
 }
 
 const DOMAIN_ENHANCEMENTS: Array<{ pattern: RegExp; recipe: string }> = [
+  {
+    pattern:
+      /\b(church|gospel|sunday\s*service|vigil|shiloh|revival|pastor|worship|praise|fellowship|crusade|harvest|anointing)\b/i,
+    recipe:
+      'authoritative royal sapphire or warm alabaster ground, serif display masthead, clean unobstructed minister portrait zone, restrained gold hairline rules, and high-contrast date/time/venue footer',
+  },
+  {
+    pattern:
+      /\b(real\s*estate|property|duplex|villa|apartment|shortlet|land|estate|plot|lekki|ikoyi|banana\s*island)\b/i,
+    recipe:
+      'warm architectural editorial layout, clean travertine or slate ground, refined serif-sans pairing, uncluttered property hero frame, and structured pricing/bedroom spec strip',
+  },
   {
     pattern: /\b(christmas|xmas|holiday|new\s*year|2027|festive|winter|gala)\b/i,
     recipe:
@@ -237,7 +306,7 @@ export function enhanceCreativeBrief(rawPrompt: string, styleName?: string | nul
   const styleClause = styleName ? ` in ${styleName} art direction` : '';
 
   const base = clean.replace(/[.!?]+$/, '');
-  return `${base}${styleClause} — ${craftClause}, keeping every layer cleanly editable.`;
+  return `${base}${styleClause} -- ${craftClause}, zero baked image text, zero cliche filler copy, keeping every layer cleanly editable.`;
 }
 
 export type RichTextSegment =

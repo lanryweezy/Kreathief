@@ -3,6 +3,7 @@ import { log } from '../../utils/log';
 import { getOrigin, corsHeaders as buildCorsHeaders, handleOptions } from '../_cors';
 import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
 import { requireAuth } from '../_auth';
+import { fetchWithTimeout } from '../_fetch';
 import { noStoreHeaders } from '../../utils/cacheHeaders';
 
 const VALID_TYPES = new Set(['bug', 'feature', 'other']);
@@ -133,19 +134,23 @@ export default async function handler(req: Request): Promise<Response> {
   const notifyTo = process.env.FEEDBACK_NOTIFY_EMAIL;
   if (resendApiKey && notifyTo) {
     try {
-      const emailRes = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          'Content-Type': 'application/json',
+      const emailRes = await fetchWithTimeout(
+        'https://api.resend.com/emails',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: process.env.RESEND_FROM_EMAIL || 'Kreathief <notifications@kreathief.com>',
+            to: [notifyTo],
+            subject: `[Kreathief ${type.toUpperCase()}] User feedback (${route})`,
+            text: `ID: ${feedbackId}\nCategory: ${type}\nRoute: ${route}\nUser: ${verifiedUserId || 'guest'} (${userEmail || 'no email'})\n\n${message}`,
+          }),
         },
-        body: JSON.stringify({
-          from: process.env.RESEND_FROM_EMAIL || 'Kreathief <notifications@kreathief.com>',
-          to: [notifyTo],
-          subject: `[Kreathief ${type.toUpperCase()}] User feedback (${route})`,
-          text: `ID: ${feedbackId}\nCategory: ${type}\nRoute: ${route}\nUser: ${verifiedUserId || 'guest'} (${userEmail || 'no email'})\n\n${message}`,
-        }),
-      });
+        4_000
+      );
       if (emailRes.ok) {
         persisted = true;
       }

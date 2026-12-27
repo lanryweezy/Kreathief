@@ -1,6 +1,21 @@
 export type NodeCategory = 'input' | 'ai' | 'edit' | 'layout' | 'mockup' | 'export' | 'composite';
 
-export type PortDataType = 'string' | 'number' | 'image' | 'layer' | 'layers' | 'color' | 'text' | 'any';
+export type PortDataType =
+  | 'string'
+  | 'number'
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'layer'
+  | 'layers'
+  | 'color'
+  | 'text'
+  | 'any';
+
+export interface NodeExecutionContext {
+  signal?: AbortSignal;
+  onProgress?: (percent: number, step: string) => void;
+}
 
 export interface NodePort {
   id: string;
@@ -19,7 +34,11 @@ export interface NodeDefinition {
   inputs: NodePort[];
   outputs: NodePort[];
   defaults: Record<string, any>;
-  execute: (inputs: Record<string, any>, settings: Record<string, any>) => Promise<Record<string, any>>;
+  execute: (
+    inputs: Record<string, any>,
+    settings: Record<string, any>,
+    context?: NodeExecutionContext
+  ) => Promise<Record<string, any>>;
 }
 
 export interface GraphNode {

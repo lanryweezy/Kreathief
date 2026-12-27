@@ -38,7 +38,7 @@ export function getOpenRouterCreditCost(model?: string): number {
     return 1;
   }
   const lower = model.toLowerCase();
-  if (/opus|\/o3\b|gpt-6\.2/i.test(lower)) {
+  if (/opus|\/o3\b|gpt-6\.[23]/i.test(lower)) {
     return 2;
   }
   return 1;

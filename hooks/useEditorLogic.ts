@@ -98,7 +98,7 @@ export const useEditorLogic = (initialProject?: Project) => {
   const selectedLayerIds = _selectedLayerIds || EMPTY_ARRAY;
   const canvasBackgroundColor = _canvasBackgroundColor || '#ffffff';
   const canvasFilters = _canvasFilters || DEFAULT_FILTERS;
-  const brandKits = _brandKits || [];
+  const brandKits = _brandKits || EMPTY_ARRAY;
 
   const canvasSize = useMemo(
     () => (activeArtboard ? { width: activeArtboard.width, height: activeArtboard.height } : DEFAULT_SIZE),

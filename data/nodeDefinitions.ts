@@ -7,6 +7,20 @@ import {
   bakeResizeToDataUrl,
   bakeTextOverlayToDataUrl,
 } from '../utils/nodePixelOps';
+import {
+  generateFrontierVideo,
+  type FrontierVideoModelId,
+  type VideoAspectRatio,
+  type VideoDurationOption,
+} from '../services/falVideoService';
+import {
+  composeCinemaDirectorPrompt,
+  type CinemaCameraRigId,
+  type CinemaOpticalPresetId,
+} from '../constants/cinemaCameraRigs';
+import { generateTalkingAvatar, type AvatarLipSyncModelId } from '../services/falAvatarService';
+import { generateVoiceoverAudio, type VoiceoverModelId } from '../services/falAudioService';
+import { dubVideoToLanguage, type DubTargetLanguageId } from '../services/videoDubService';
 
 function buildNodePreviewSvg(
   label: string,
@@ -472,6 +486,365 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
       }
     },
   },
+  // ═══════════════════════════════════════════════════════════════════
+  // CINEMA VIDEO & MOTION BRIDGE NODES (Task 9 — Higgsfield Killer)
+  // ═══════════════════════════════════════════════════════════════════
+  {
+    id: 'cinema-video',
+    type: 'cinema-video',
+    category: 'ai',
+    label: 'Cinema Video Gen',
+    description:
+      'Frontier AI Video (Kling v3 Pro, Seedance Pro, Veo 3 Fast/3.1) with Cinema Camera Rigs & Native Audio',
+    icon: 'Film',
+    inputs: [
+      { id: 'prompt', label: 'Prompt', dataType: 'text' },
+      { id: 'image', label: 'Start Frame', dataType: 'image' },
+    ],
+    outputs: [{ id: 'video', label: 'Video', dataType: 'video' }],
+    defaults: {
+      model: 'fal-ai/kling-video/v3/pro/image-to-video',
+      rigId: 'dolly-push-in',
+      opticalId: 'none',
+      cameraIntensity: 1.0,
+      duration: '5',
+      aspectRatio: '9:16',
+      generateAudio: false,
+      prompt: '',
+    },
+    execute: async (inputs, settings, context) => {
+      const model = (settings.model || 'fal-ai/kling-video/v3/pro/image-to-video') as FrontierVideoModelId;
+      const imageInput = Array.isArray(inputs.image) ? inputs.image[0] : inputs.image;
+      const imageUrl = typeof imageInput === 'string' ? imageInput : imageInput?.src || settings.imageUrl || '';
+      const rawPrompt =
+        (typeof inputs.prompt === 'string' ? inputs.prompt : inputs.prompt?.prompt) ||
+        settings.prompt ||
+        'Cinematic studio lighting motion reveal';
+
+      const composed = composeCinemaDirectorPrompt({
+        basePrompt: rawPrompt,
+        rigId: (settings.rigId || 'dolly-push-in') as CinemaCameraRigId,
+        opticalId: (settings.opticalId || 'none') as CinemaOpticalPresetId,
+        intensity: Number(settings.cameraIntensity ?? 1.0),
+        preserveTypographySafeZone: true,
+      });
+
+      const res = await generateFrontierVideo({
+        model,
+        prompt: composed.prompt,
+        negativePrompt: composed.negativePrompt,
+        imageUrl: imageUrl || undefined,
+        aspectRatio: (settings.aspectRatio || '9:16') as VideoAspectRatio,
+        duration: (settings.duration || '5') as VideoDurationOption,
+        generateAudio: Boolean(settings.generateAudio),
+        cfgScale: composed.cfgScale,
+        cameraControl: composed.cameraControl,
+        signal: context?.signal,
+        onProgress: (p) => context?.onProgress?.(p.percent, p.message),
+      });
+
+      return {
+        video: {
+          src: res.videoUrl,
+          rawUrl: res.rawProviderUrl,
+          posterSrc: imageUrl || undefined,
+          model: res.model,
+          durationSec: res.durationSec,
+          hasNativeAudio: res.hasNativeAudio,
+          persisted: res.persisted,
+          requestId: res.requestId,
+        },
+      };
+    },
+  },
+  {
+    id: 'start-end-bridge',
+    type: 'start-end-bridge',
+    category: 'ai',
+    label: 'Start / End Frame Bridge',
+    description: 'Morph seamlessly between Start Frame and End Frame with Kling v3 Pro, Seedance Pro, or Veo 3.1',
+    icon: 'Film',
+    inputs: [
+      { id: 'startImage', label: 'Start Frame', dataType: 'image' },
+      { id: 'endImage', label: 'End Frame', dataType: 'image' },
+      { id: 'prompt', label: 'Prompt', dataType: 'text' },
+    ],
+    outputs: [{ id: 'video', label: 'Video', dataType: 'video' }],
+    defaults: {
+      model: 'fal-ai/kling-video/v3/pro/image-to-video',
+      rigId: 'dolly-push-in',
+      opticalId: 'anamorphic-35mm',
+      cameraIntensity: 1.0,
+      duration: '5',
+      aspectRatio: '9:16',
+      generateAudio: false,
+      prompt: 'Seamless cinematic transition morphing smoothly from start keyframe into end keyframe',
+    },
+    execute: async (inputs, settings, context) => {
+      const startInput = Array.isArray(inputs.startImage) ? inputs.startImage[0] : inputs.startImage;
+      const endInput = Array.isArray(inputs.endImage) ? inputs.endImage[0] : inputs.endImage;
+      const startUrl = typeof startInput === 'string' ? startInput : startInput?.src || '';
+      const endUrl = typeof endInput === 'string' ? endInput : endInput?.src || '';
+
+      if (!startUrl || !endUrl) {
+        throw new Error('Start / End Frame Bridge requires both a Start Frame and an End Frame image input.');
+      }
+
+      const rawPrompt =
+        (typeof inputs.prompt === 'string' ? inputs.prompt : inputs.prompt?.prompt) ||
+        settings.prompt ||
+        'Seamless cinematic keyframe morph transition';
+
+      const composed = composeCinemaDirectorPrompt({
+        basePrompt: rawPrompt,
+        rigId: (settings.rigId || 'dolly-push-in') as CinemaCameraRigId,
+        opticalId: (settings.opticalId || 'anamorphic-35mm') as CinemaOpticalPresetId,
+        intensity: Number(settings.cameraIntensity ?? 1.0),
+        preserveTypographySafeZone: true,
+      });
+
+      const res = await generateFrontierVideo({
+        model: (settings.model || 'fal-ai/kling-video/v3/pro/image-to-video') as FrontierVideoModelId,
+        prompt: composed.prompt,
+        negativePrompt: composed.negativePrompt,
+        imageUrl: startUrl,
+        endImageUrl: endUrl,
+        aspectRatio: (settings.aspectRatio || '9:16') as VideoAspectRatio,
+        duration: (settings.duration || '5') as VideoDurationOption,
+        generateAudio: Boolean(settings.generateAudio),
+        cfgScale: composed.cfgScale,
+        cameraControl: composed.cameraControl,
+        signal: context?.signal,
+        onProgress: (p) => context?.onProgress?.(p.percent, p.message),
+      });
+
+      return {
+        video: {
+          src: res.videoUrl,
+          rawUrl: res.rawProviderUrl,
+          posterSrc: startUrl,
+          endPosterSrc: endUrl,
+          model: res.model,
+          durationSec: res.durationSec,
+          hasNativeAudio: res.hasNativeAudio,
+          persisted: res.persisted,
+          requestId: res.requestId,
+        },
+      };
+    },
+  },
+  {
+    id: 'video-edit-o1',
+    type: 'video-edit-o1',
+    category: 'ai',
+    label: 'Kling O1 Video Edit',
+    description: 'Restyle, relight, or transform an existing video clip using Kling O1 Video-to-Video Edit',
+    icon: 'Video',
+    inputs: [
+      { id: 'video', label: 'Source Video', dataType: 'video' },
+      { id: 'prompt', label: 'Edit Prompt', dataType: 'text' },
+    ],
+    outputs: [{ id: 'video', label: 'Edited Video', dataType: 'video' }],
+    defaults: {
+      model: 'fal-ai/kling-video/o1/video-to-video/edit',
+      duration: '5',
+      aspectRatio: '9:16',
+      cfgScale: 0.6,
+      prompt: 'Restyle with dramatic golden-hour cinema lighting and rich film contrast',
+    },
+    execute: async (inputs, settings, context) => {
+      const videoInput = Array.isArray(inputs.video) ? inputs.video[0] : inputs.video;
+      const sourceVideoUrl = typeof videoInput === 'string' ? videoInput : videoInput?.src || settings.videoUrl || '';
+      if (!sourceVideoUrl) {
+        throw new Error('Kling O1 Video Edit requires a connected Source Video input.');
+      }
+
+      const rawPrompt =
+        (typeof inputs.prompt === 'string' ? inputs.prompt : inputs.prompt?.prompt) ||
+        settings.prompt ||
+        'Cinematic relighting and color grade enhancement';
+
+      const res = await generateFrontierVideo({
+        model: 'fal-ai/kling-video/o1/video-to-video/edit',
+        prompt: rawPrompt,
+        videoUrl: sourceVideoUrl,
+        aspectRatio: (settings.aspectRatio || '9:16') as VideoAspectRatio,
+        duration: (settings.duration || '5') as VideoDurationOption,
+        cfgScale: Number(settings.cfgScale ?? 0.6),
+        signal: context?.signal,
+        onProgress: (p) => context?.onProgress?.(p.percent, p.message),
+      });
+
+      return {
+        video: {
+          src: res.videoUrl,
+          rawUrl: res.rawProviderUrl,
+          posterSrc: typeof videoInput === 'object' ? videoInput?.posterSrc : undefined,
+          model: res.model,
+          durationSec: res.durationSec,
+          hasNativeAudio: res.hasNativeAudio,
+          persisted: res.persisted,
+          requestId: res.requestId,
+        },
+      };
+    },
+  },
+  // ═══════════════════════════════════════════════════════════════════
+  // TALKING AVATAR & MULTILINGUAL VIDEO DUBBING NODES (Task 16)
+  // ═══════════════════════════════════════════════════════════════════
+  {
+    id: 'talking-presenter',
+    type: 'talking-presenter',
+    category: 'ai',
+    label: 'Talking Presenter',
+    description:
+      'Portrait + Audio (or Script) -> Expressive Lip-Synced Talking Presenter (OmniHuman) for agency ad pipelines',
+    icon: 'Film',
+    inputs: [
+      { id: 'image', label: 'Portrait', dataType: 'image' },
+      { id: 'audio', label: 'Audio', dataType: 'audio' },
+      { id: 'script', label: 'Script', dataType: 'text' },
+    ],
+    outputs: [
+      { id: 'video', label: 'Video', dataType: 'video' },
+      { id: 'audio', label: 'Audio', dataType: 'audio' },
+    ],
+    defaults: {
+      model: 'fal-ai/bytedance/omnihuman',
+      voiceModel: 'fal-ai/minimax/speech-02-turbo',
+      voicePresetId: 'church-authority',
+      script: '',
+      audioUrl: '',
+    },
+    execute: async (inputs, settings, context) => {
+      const imageInput = Array.isArray(inputs.image) ? inputs.image[0] : inputs.image;
+      const imageUrl = typeof imageInput === 'string' ? imageInput : imageInput?.src || settings.imageUrl || '';
+      if (!imageUrl) {
+        throw new Error('Talking Presenter requires a connected Portrait image input.');
+      }
+
+      const audioInput = Array.isArray(inputs.audio) ? inputs.audio[0] : inputs.audio;
+      let resolvedAudioUrl =
+        typeof audioInput === 'string'
+          ? audioInput
+          : audioInput?.url || audioInput?.src || (typeof settings.audioUrl === 'string' ? settings.audioUrl : '');
+
+      const rawScript =
+        (typeof inputs.script === 'string' ? inputs.script : inputs.script?.text || inputs.script?.prompt) ||
+        (typeof settings.script === 'string' ? settings.script : '');
+
+      if (!resolvedAudioUrl) {
+        if (!rawScript.trim()) {
+          throw new Error('Talking Presenter requires either a connected Audio input or a Voiceover Script.');
+        }
+        context?.onProgress?.(5, 'Synthesizing presenter voiceover...');
+        const vo = await generateVoiceoverAudio({
+          text: rawScript.trim(),
+          model: (settings.voiceModel || 'fal-ai/minimax/speech-02-turbo') as VoiceoverModelId,
+          voicePresetId: typeof settings.voicePresetId === 'string' ? settings.voicePresetId : 'church-authority',
+        });
+        resolvedAudioUrl = vo.audioUrl;
+      }
+
+      const res = await generateTalkingAvatar({
+        model: (settings.model || 'fal-ai/bytedance/omnihuman') as AvatarLipSyncModelId,
+        imageUrl,
+        audioUrl: resolvedAudioUrl,
+        signal: context?.signal,
+        onProgress: (p) => context?.onProgress?.(p.percent, p.message),
+      });
+
+      return {
+        video: {
+          src: res.videoUrl,
+          rawUrl: res.rawProviderUrl,
+          posterSrc: imageUrl,
+          model: res.model,
+          hasNativeAudio: true,
+          persisted: res.persisted,
+          requestId: res.requestId,
+        },
+        audio: {
+          src: resolvedAudioUrl,
+          url: resolvedAudioUrl,
+        },
+      };
+    },
+  },
+  {
+    id: 'video-dub',
+    type: 'video-dub',
+    category: 'ai',
+    label: 'Video Dubbing & Localization',
+    description:
+      'Transcribe (Whisper) -> Translate (English, Pidgin, French, Spanish, Arabic) -> Voiceover -> Lip-Sync (Sync v2)',
+    icon: 'Mic',
+    inputs: [
+      { id: 'video', label: 'Source Video', dataType: 'video' },
+      { id: 'audio', label: 'Audio (Opt)', dataType: 'audio' },
+      { id: 'script', label: 'Script (Opt)', dataType: 'text' },
+    ],
+    outputs: [
+      { id: 'video', label: 'Dubbed Video', dataType: 'video' },
+      { id: 'audio', label: 'Dubbed Audio', dataType: 'audio' },
+      { id: 'text', label: 'Translated Script', dataType: 'text' },
+    ],
+    defaults: {
+      targetLanguage: 'fr',
+      voiceModel: 'fal-ai/elevenlabs/tts/multilingual-v2',
+      voicePresetId: 'luxury-executive',
+      lipSyncModel: 'fal-ai/sync-lipsync/v2',
+      sourceScript: '',
+    },
+    execute: async (inputs, settings, context) => {
+      const videoInput = Array.isArray(inputs.video) ? inputs.video[0] : inputs.video;
+      const sourceVideoUrl = typeof videoInput === 'string' ? videoInput : videoInput?.src || settings.videoUrl || '';
+      if (!sourceVideoUrl) {
+        throw new Error('Video Dubbing node requires a connected Source Video input.');
+      }
+
+      const audioInput = Array.isArray(inputs.audio) ? inputs.audio[0] : inputs.audio;
+      const sourceAudioUrl =
+        typeof audioInput === 'string' ? audioInput : audioInput?.url || audioInput?.src || undefined;
+
+      const scriptInput =
+        (typeof inputs.script === 'string' ? inputs.script : inputs.script?.text || inputs.script?.prompt) ||
+        (typeof settings.sourceScript === 'string' ? settings.sourceScript : '');
+
+      const res = await dubVideoToLanguage({
+        videoUrl: sourceVideoUrl,
+        sourceAudioUrl,
+        transcriptOverride: scriptInput.trim() || undefined,
+        targetLanguage: (settings.targetLanguage || 'fr') as DubTargetLanguageId,
+        voiceModel: (settings.voiceModel || 'fal-ai/elevenlabs/tts/multilingual-v2') as VoiceoverModelId,
+        voicePresetId: typeof settings.voicePresetId === 'string' ? settings.voicePresetId : 'luxury-executive',
+        lipSyncModel: (settings.lipSyncModel || 'fal-ai/sync-lipsync/v2') as
+          | 'fal-ai/sync-lipsync/v2'
+          | 'fal-ai/kling-video/lipsync/audio-to-video',
+        signal: context?.signal,
+        onProgress: (p) => context?.onProgress?.(p.percent, p.message),
+      });
+
+      return {
+        video: {
+          src: res.dubbedVideoUrl,
+          rawUrl: res.rawProviderUrl,
+          posterSrc: typeof videoInput === 'object' ? videoInput?.posterSrc : undefined,
+          model: res.lipSyncModel,
+          targetLanguage: res.targetLanguage,
+          hasNativeAudio: true,
+          persisted: res.persisted,
+          requestId: res.requestId,
+        },
+        audio: {
+          src: res.dubbedAudioUrl,
+          url: res.dubbedAudioUrl,
+          language: res.targetLanguage,
+        },
+        text: res.translatedScript,
+      };
+    },
+  },
   {
     id: 'ai-text-gen',
     type: 'ai-text-gen',
@@ -705,7 +1078,7 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     inputs: [{ id: 'image', label: 'Image', dataType: 'image' }],
     outputs: [{ id: 'image', label: 'SVG', dataType: 'image' }],
     defaults: { detail: 'high', colors: 16 },
-    execute: async (inputs, settings) => {
+    execute: async (inputs, _settings) => {
       try {
         const response = await authFetch('/api/fal', {
           method: 'POST',
@@ -948,7 +1321,7 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
       { id: 'out2', label: 'Output 2', dataType: 'image' },
     ],
     defaults: {},
-    execute: async (inputs, settings) => ({
+    execute: async (inputs, _settings) => ({
       out1: inputs.image,
       out2: inputs.image,
     }),
@@ -962,12 +1335,21 @@ export const NODE_DEFINITIONS: NodeDefinition[] = [
     type: 'export-canvas',
     category: 'export',
     label: 'Export to Canvas',
-    description: 'Send result to the KreaThief canvas',
+    description: 'Send image or AI cinema video backdrop straight to the KreaThief canvas',
     icon: 'Download',
-    inputs: [{ id: 'image', label: 'Image', dataType: 'image' }],
+    inputs: [
+      { id: 'image', label: 'Image', dataType: 'image' },
+      { id: 'video', label: 'Video', dataType: 'video' },
+    ],
     outputs: [],
     defaults: { layerName: 'AI Generated' },
     execute: async (inputs, settings) => {
+      if (inputs.video?.src) {
+        return {
+          video: inputs.video,
+          canvas: { ...inputs.video, isVideo: true, name: settings.layerName || 'AI Cinema Backdrop' },
+        };
+      }
       return {
         image: inputs.image,
         canvas: { ...inputs.image, name: settings.layerName },

@@ -2,7 +2,7 @@ import { StateCreator } from 'zustand';
 import { loadPersistedUserSettings } from '../../services/profileService';
 import type { StoreState } from '../useStore';
 import { NavTab, AppMode, DesignComment, Toast, ToastType, ImageLayer, GeneratedImage, GuideLine } from '../../types';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../utils/uuid';
 import { storageService } from '../../services/storageService';
 import { DEFAULT_MODEL } from '../../config/aiModels';
 import { computeRotatedAppliedCropGeometry } from '../../utils/cropGeometry';
@@ -47,6 +47,8 @@ export interface UISlice {
   lassoPoints: { x: number; y: number }[];
   refineBrushMode: 'none' | 'erase' | 'restore';
   refineBrushSize: number;
+  refineBrushHardness: number;
+  refineBrushOpacity: number;
   showGoldenRatio: boolean;
   favoriteTemplates: string[];
   favoriteProjects: string[];
@@ -153,6 +155,8 @@ export interface UISlice {
   doneLasso: () => void;
   setRefineBrushMode: (mode: 'none' | 'erase' | 'restore') => void;
   setRefineBrushSize: (size: number) => void;
+  setRefineBrushHardness: (hardness: number) => void;
+  setRefineBrushOpacity: (opacity: number) => void;
   fetchComments: () => Promise<void>;
   addComment: (text: string, user: any) => Promise<void>;
   toggleFavoriteTemplate: (id: string) => void;
@@ -208,6 +212,8 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
   lassoPoints: [],
   refineBrushMode: 'none',
   refineBrushSize: 30,
+  refineBrushHardness: 80,
+  refineBrushOpacity: 100,
   isCommandPaletteOpen: false,
   showAIOverlay: false,
   aiOverlayTab: 'generate' as const,
@@ -289,7 +295,8 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
       hydratedUser &&
       !hydratedUser.isGuest &&
       hydratedUser.id !== 'guest' &&
-      !String(hydratedUser.id).startsWith('guest_')
+      !String(hydratedUser.id).startsWith('guest_') &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(hydratedUser.id))
     ) {
       set({ user: hydratedUser });
       import('../../lib/supabase/client')
@@ -418,7 +425,12 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
   },
   syncCreditsFromServer: async () => {
     const user = get().user;
-    if (!user || user.isGuest || user.id === 'guest') {
+    if (
+      !user ||
+      user.isGuest ||
+      user.id === 'guest' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(user.id))
+    ) {
       return;
     }
     try {
@@ -605,7 +617,12 @@ export const createUISlice: StateCreator<StoreState, [], [], UISlice> = (set, ge
   cancelLasso: () => set({ isLassoMode: false, lassoPoints: [], croppingLayerId: null, refineBrushMode: 'none' }),
   doneLasso: () => set({ isLassoMode: false, lassoPoints: [], croppingLayerId: null, refineBrushMode: 'none' }),
   setRefineBrushMode: (refineBrushMode) => set({ refineBrushMode }),
-  setRefineBrushSize: (refineBrushSize) => set({ refineBrushSize }),
+  setRefineBrushSize: (refineBrushSize) =>
+    set({ refineBrushSize: Math.max(2, Math.min(200, Math.round(refineBrushSize))) }),
+  setRefineBrushHardness: (refineBrushHardness) =>
+    set({ refineBrushHardness: Math.max(0, Math.min(100, Math.round(refineBrushHardness))) }),
+  setRefineBrushOpacity: (refineBrushOpacity) =>
+    set({ refineBrushOpacity: Math.max(10, Math.min(100, Math.round(refineBrushOpacity))) }),
 
   fetchComments: async () => {
     const { projectId } = get();

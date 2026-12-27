@@ -309,8 +309,8 @@ export function performBooleanOnLayers(
   };
 }
 
-// Register core implementations
-registerBooleanOperation('union', BooleanOperations.union);
-registerBooleanOperation('subtract', BooleanOperations.subtract);
-registerBooleanOperation('intersect', BooleanOperations.intersect);
-registerBooleanOperation('exclude', BooleanOperations.exclude);
+// Register core implementations (wrap in arrow functions to preserve `this` binding in strict ESM)
+registerBooleanOperation('union', (a, b) => BooleanOperations.union(a, b));
+registerBooleanOperation('subtract', (a, b) => BooleanOperations.subtract(a, b));
+registerBooleanOperation('intersect', (a, b) => BooleanOperations.intersect(a, b));
+registerBooleanOperation('exclude', (a, b) => BooleanOperations.exclude(a, b));

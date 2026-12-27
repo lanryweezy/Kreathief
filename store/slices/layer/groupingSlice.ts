@@ -1,6 +1,6 @@
 import { StateCreator } from 'zustand';
 import type { StoreState } from '../../useStore';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../../utils/uuid';
 import { Layer, Artboard } from '../../../types';
 import { LayerSlice } from './baseSlice';
 import { ungroupLayerWithSceneGraph } from '../../../utils/sceneGraph';

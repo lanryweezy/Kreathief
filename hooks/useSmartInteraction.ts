@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Layer, TextLayer, ShapeLayer, ImageLayer } from '../types';
+import { Layer, ShapeLayer, ImageLayer } from '../types';
 
 export interface SmartSuggestion {
   id: string;
@@ -55,15 +55,9 @@ export function useSmartInteraction(layers: Layer[], selectedIds: string[]) {
         { id: 'component', type: 'multi', label: 'Make component', icon: 'Layers', action: () => {} }
       );
     }
-    const text = selectedLayers.find((l) => l.type === 'text') as TextLayer | undefined;
-    if (text && text.width !== text.height) {
-      s.push({
-        id: 'font-size',
-        type: 'text',
-        label: `Recommended: ${Math.round(text.fontSize / 2) * 2}px`,
-        icon: 'Text',
-        action: () => {},
-      });
+    const txt = selectedLayers.find((l) => l.type === 'text');
+    if (txt && (txt.width || 0) !== (txt.height || 0)) {
+      s.push({ id: 'font-size', type: 'text', label: 'Adjust font size', icon: 'Type', action: () => {} });
     }
     const shape = selectedLayers.find((l) => l.type !== 'text' && l.type !== 'image') as ShapeLayer | undefined;
     if (shape && !shape.lockProportions) {

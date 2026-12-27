@@ -5,7 +5,7 @@ import { requireAuth } from '../_auth';
 import { corsHeaders, getOrigin, handleOptions } from '../_cors';
 import { checkAndDeductCredits, refundCredits } from '../_credits';
 import { fetchWithTimeout } from '../_fetch';
-import { registerJobOwnership, verifyJobOwnership } from '../_jobOwnership';
+import { claimAsyncJobRefund, registerJobOwnership, verifyJobOwnershipWithMeta } from '../_jobOwnership';
 import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -175,7 +175,9 @@ export default async function handler(req: Request) {
         const data = await response.json();
         let ownerToken: string | null = null;
         if (typeof data?.id === 'string' && data.id) {
-          const registered = await registerJobOwnership('replicate', data.id, userId);
+          const registered = await registerJobOwnership('replicate', data.id, userId, {
+            creditCost: REPLICATE_UPSCALE_COST,
+          });
           ownerToken = registered.token;
         }
 
@@ -206,8 +208,8 @@ export default async function handler(req: Request) {
       }
 
       const ownerToken = req.headers.get('x-job-owner-token') || url.searchParams.get('jobOwnerToken');
-      const ownsJob = await verifyJobOwnership('replicate', id, userId, ownerToken);
-      if (!ownsJob) {
+      const ownership = await verifyJobOwnershipWithMeta('replicate', id, userId, ownerToken);
+      if (!ownership.owned) {
         return new Response(JSON.stringify({ error: 'You do not have permission to access this prediction.' }), {
           status: 403,
           headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
@@ -233,14 +235,39 @@ export default async function handler(req: Request) {
       }
 
       const data = await response.json();
-      return new Response(JSON.stringify(data), {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          ...responseCors,
-          ...noStoreHeaders(),
-        },
-      });
+      const predStatus = String(data?.status || '').toLowerCase();
+      let creditsRefunded = 0;
+      let refundedRemaining: number | null = null;
+      if (predStatus === 'failed' || predStatus === 'canceled') {
+        const claimed = await claimAsyncJobRefund('replicate', id);
+        if (claimed) {
+          const refundAmount = ownership.creditCost ?? REPLICATE_UPSCALE_COST;
+          const refundRes = await refundCredits(userId, refundAmount, `replicate_poll_${predStatus}`);
+          if (refundRes.refunded) {
+            creditsRefunded = refundAmount;
+            refundedRemaining = refundRes.remaining;
+          }
+        }
+      }
+
+      return new Response(
+        JSON.stringify(creditsRefunded > 0 && data && typeof data === 'object' ? { ...data, creditsRefunded } : data),
+        {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            ...(creditsRefunded > 0
+              ? {
+                  'Access-Control-Expose-Headers': 'X-Credits-Refunded, X-Credits-Remaining',
+                  'X-Credits-Refunded': String(creditsRefunded),
+                  ...(refundedRemaining !== null ? { 'X-Credits-Remaining': String(refundedRemaining) } : {}),
+                }
+              : {}),
+            ...responseCors,
+            ...noStoreHeaders(),
+          },
+        }
+      );
     }
 
     return new Response(JSON.stringify({ error: 'Unknown action' }), {

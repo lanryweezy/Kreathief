@@ -10,6 +10,31 @@ const MAX_HTML_CHARS = 350_000;
 const FETCH_TIMEOUT_MS = 6000;
 const MAX_REDIRECTS = 3;
 
+async function readTextWithCharLimit(res: Response, maxChars: number): Promise<string> {
+  if (!res.body || typeof res.body.getReader !== 'function') {
+    const text = await res.text();
+    return text.slice(0, maxChars);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: false });
+  let out = '';
+  try {
+    for (let next = await reader.read(); !next.done; next = await reader.read()) {
+      if (next.value && next.value.byteLength > 0) {
+        out += decoder.decode(next.value, { stream: true });
+        if (out.length >= maxChars) {
+          await reader.cancel().catch(() => {});
+          return out.slice(0, maxChars);
+        }
+      }
+    }
+    out += decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+  return out.slice(0, maxChars);
+}
+
 export default async function handler(req: Request) {
   const origin = getOrigin(req);
   const responseCors = corsHeaders(origin, 'POST, OPTIONS', 'Content-Type, Authorization');
@@ -128,8 +153,8 @@ export default async function handler(req: Request) {
         return fail(`Website returned HTTP ${upstream?.status ?? 502}`, 502);
       }
 
-      const rawHtml = await upstream.text();
-      const extracted = parseBrandTokensFromHtml(rawHtml.slice(0, MAX_HTML_CHARS), currentUrl);
+      const rawHtml = await readTextWithCharLimit(upstream, MAX_HTML_CHARS);
+      const extracted = parseBrandTokensFromHtml(rawHtml, currentUrl);
       return new Response(JSON.stringify(extracted), { status: 200, headers: jsonHeaders });
     } catch (fetchErr: any) {
       log.warn('[api/brand-extract] Upstream fetch failed', fetchErr);

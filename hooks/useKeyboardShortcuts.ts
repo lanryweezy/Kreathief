@@ -122,12 +122,13 @@ export const useKeyboardShortcuts = ({ shortcuts, enabled = true, context }: Use
   );
 
   useEffect(() => {
+    const activeKeys = activeKeysRef.current;
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
-      activeKeysRef.current.clear();
+      activeKeys.clear();
     };
   }, [handleKeyDown, handleKeyUp]);
 };

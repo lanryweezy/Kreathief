@@ -49,6 +49,15 @@ export const AI_MODELS: AIModel[] = [
 
   // Quality models — balanced speed and quality
   {
+    id: 'anthropic/claude-sonnet-5.6',
+    name: 'Claude Sonnet 5.6',
+    provider: 'Anthropic',
+    category: 'quality',
+    maxTokens: 32000,
+    supportsImages: true,
+    icon: 'PRO',
+  },
+  {
     id: 'anthropic/claude-sonnet-5.5',
     name: 'Claude Sonnet 5.5',
     provider: 'Anthropic',
@@ -78,6 +87,24 @@ export const AI_MODELS: AIModel[] = [
 
   // Creative models — best for design tasks
   {
+    id: 'anthropic/claude-opus-5.6',
+    name: 'Claude Opus 5.6',
+    provider: 'Anthropic',
+    category: 'creative',
+    maxTokens: 32000,
+    supportsImages: true,
+    icon: 'MAX',
+  },
+  {
+    id: 'openai/gpt-6.3-astra',
+    name: 'GPT-6.3 Astra',
+    provider: 'OpenAI',
+    category: 'creative',
+    maxTokens: 32000,
+    supportsImages: true,
+    icon: 'MAX',
+  },
+  {
     id: 'google/gemini-4-neon',
     name: 'Gemini 4 Neon',
     provider: 'Google',
@@ -106,7 +133,7 @@ export const AI_MODELS: AIModel[] = [
   },
 ];
 
-export const DEFAULT_MODEL = 'anthropic/claude-sonnet-5.5';
+export const DEFAULT_MODEL = 'anthropic/claude-sonnet-5.6';
 
 export const MODEL_CATEGORIES = {
   fast: { label: 'Fast', description: 'Quick generation' },

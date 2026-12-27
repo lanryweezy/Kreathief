@@ -6,6 +6,13 @@ import type {
   KineticTextAnimation,
   Layer,
 } from '../../types';
+import {
+  evaluateKeyframeTracks,
+  getParentLayerChain,
+  hasKeyframeTracks,
+  hasTrimPathMotion,
+  solveCubicBezier,
+} from './keyframeGraph';
 
 /**
  * Unified Deterministic Motion Evaluator
@@ -254,7 +261,7 @@ export function hasAnyMotion(anim?: AnimationSettings): boolean {
   const hasLoop = Boolean(anim.loop && anim.loop.type && anim.loop.type !== 'none');
   const hasExit = Boolean(anim.exit && anim.exit.type && anim.exit.type !== 'none');
   const hasKinetic = Boolean(anim.textKinetic && anim.textKinetic !== 'none');
-  return hasEnter || hasLoop || hasExit || hasKinetic;
+  return hasEnter || hasLoop || hasExit || hasKinetic || hasKeyframeTracks(anim) || hasTrimPathMotion(anim);
 }
 
 export function hasArtboardMotion(settings?: ArtboardMotionSettings): boolean {
@@ -263,7 +270,9 @@ export function hasArtboardMotion(settings?: ArtboardMotionSettings): boolean {
   }
   const hasCam = Boolean(settings.camera && settings.camera !== 'static');
   const hasOverlay = Boolean(settings.overlay && settings.overlay !== 'none');
-  return hasCam || hasOverlay;
+  const hasCaptions = Boolean(settings.captionTrack?.enabled && (settings.captionTrack.words?.length ?? 0) > 0);
+  const hasVideoBackdrop = Boolean(settings.videoBackdrop?.src);
+  return hasCam || hasOverlay || hasCaptions || hasVideoBackdrop;
 }
 
 export interface EvaluatedCameraTransform {
@@ -549,7 +558,9 @@ export function evaluateLayerMotionAtTime(layer: Layer, timeSec: number, totalDu
     } else {
       const isInfinite = anim.iterationCount === 'infinite';
       const rawProgress = isInfinite ? (elapsed % enterDuration) / enterDuration : Math.min(1, elapsed / enterDuration);
-      const p = evaluateEasing(rawProgress, anim.easing);
+      const p = anim.cubicBezier
+        ? solveCubicBezier(rawProgress, anim.cubicBezier)
+        : evaluateEasing(rawProgress, anim.easing);
 
       switch (anim.type) {
         case 'fade': {
@@ -722,6 +733,71 @@ export function evaluateLayerMotionAtTime(layer: Layer, timeSec: number, totalDu
     }
   }
 
+  // Precision per-property keyframe track overrides (cubic-Bezier graph editor curves)
+  if (hasKeyframeTracks(anim)) {
+    const kf = evaluateKeyframeTracks(anim.keyframes, timeSec);
+    if (kf.dx !== undefined) {
+      dx += kf.dx;
+    }
+    if (kf.dy !== undefined) {
+      dy += kf.dy;
+    }
+    if (kf.scaleX !== undefined) {
+      scaleX *= kf.scaleX;
+    }
+    if (kf.scaleY !== undefined) {
+      scaleY *= kf.scaleY;
+    }
+    if (kf.rotationDeg !== undefined) {
+      rotationDeg += kf.rotationDeg;
+    }
+    if (kf.opacity !== undefined) {
+      opacity *= kf.opacity;
+    }
+  }
+
+  return {
+    dx,
+    dy,
+    scaleX,
+    scaleY,
+    rotationDeg,
+    flipRotateYDeg,
+    opacity: Math.max(0, Math.min(1, opacity)),
+    isHidden: isHidden || opacity <= 0.001,
+  };
+}
+
+/**
+ * Evaluates a layer's motion transform including cycle-safe null/layer parenting inheritance.
+ * Walks `parentLayerId` from child to root, composing parent animated deltas onto the child.
+ */
+export function evaluateLayerMotionWithParent(
+  layer: Layer,
+  allLayers: Layer[] | undefined,
+  timeSec: number,
+  totalDuration = 5
+): EvaluatedMotionTransform {
+  const local = evaluateLayerMotionAtTime(layer, timeSec, totalDuration);
+  if (!allLayers || allLayers.length === 0 || !layer.animation?.parentLayerId) {
+    return local;
+  }
+  const chain = getParentLayerChain(layer, allLayers);
+  if (chain.length === 0) {
+    return local;
+  }
+  let { dx, dy, scaleX, scaleY, rotationDeg, flipRotateYDeg, opacity, isHidden } = local;
+  for (const parent of chain) {
+    const pm = evaluateLayerMotionAtTime(parent, timeSec, totalDuration);
+    dx += pm.dx;
+    dy += pm.dy;
+    scaleX *= pm.scaleX;
+    scaleY *= pm.scaleY;
+    rotationDeg += pm.rotationDeg;
+    flipRotateYDeg += pm.flipRotateYDeg;
+    opacity *= pm.opacity;
+    isHidden = isHidden || pm.isHidden;
+  }
   return {
     dx,
     dy,
@@ -750,21 +826,11 @@ export function applyMotionToLayerForCanvas(layer: Layer, timeSec: number, total
         text: kt.plainText,
       } as Layer;
     } else if (kt.tokens.length > 0) {
-      const avgOpacity = kt.tokens.reduce((s, t) => s + t.opacity, 0) / kt.tokens.length;
-      const avgDy = kt.tokens.reduce((s, t) => s + t.dy, 0) / kt.tokens.length;
-      const avgScale = kt.tokens.reduce((s, t) => s + t.scale, 0) / kt.tokens.length;
-      const baseW = nextLayer.width || 100;
-      const baseH = nextLayer.height || 100;
-      const nw = Math.max(1, baseW * avgScale);
-      const nh = Math.max(1, baseH * avgScale);
+      // Preserve true per-line / per-word / per-character kinetic choreography for Canvas & MP4 export
       nextLayer = {
         ...nextLayer,
-        x: nextLayer.x + (baseW - nw) / 2,
-        y: nextLayer.y + avgDy + (baseH - nh) / 2,
-        width: nw,
-        height: nh,
-        opacity: (nextLayer.opacity ?? 1) * avgOpacity,
-      };
+        _kineticTextState: kt,
+      } as unknown as Layer;
     }
   }
 

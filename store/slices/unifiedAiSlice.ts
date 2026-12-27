@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../utils/uuid';
 import { analyticsService } from '../../services/analyticsService';
 import type { StoreState } from '../useStore';
 import type { AgentSlice, ThinkingEvent } from './agentSlice';
@@ -30,6 +30,7 @@ import {
   synthesizeBrandRemixedVariantsFromAST,
 } from '../../services/designReverseEngine';
 import { multiplyHeroToOmnichannelCampaign, type CampaignMultiplierResult } from '../../services/omnichannelMultiplier';
+import { registerAiArtboardBaseline } from '../../services/aiDirector/evoDesignBrandBrain';
 import { detectUserSkillProfile } from '../../services/skillLevelDetector';
 import type { HybridExplodeResult, LayerExplodeMode } from '../../services/hybridLayerExploder';
 
@@ -1630,6 +1631,9 @@ export function createUnifiedAISlice(
         const applied = applyCritiqueFixAll(activeArtboard.layers, report.weaknesses);
         get().saveToHistory?.();
         get().setLayers?.(applied.layers);
+        registerAiArtboardBaseline(activeArtboard.id, applied.layers, {
+          brandKey: get().activeBrandKitId || undefined,
+        });
         const checkpoint = createAtomicTurnCheckpoint({
           artboardId: activeArtboard.id,
           beforeArtboards,
@@ -2032,6 +2036,11 @@ export function createUnifiedAISlice(
                   : '';
                 const brandNote = primaryVariant?.brandKitExplanation ? ` ${primaryVariant.brandKitExplanation}` : '';
                 const afterBoard = (get().artboards || []).find((a: any) => a.id === get().activeArtboardId);
+                if (afterBoard && (afterBoard.layers || []).length > 0) {
+                  registerAiArtboardBaseline(afterBoard.id, afterBoard.layers, {
+                    brandKey: get().activeBrandKitId || undefined,
+                  });
+                }
                 const turnCheckpoint = afterBoard
                   ? createAtomicTurnCheckpoint({
                       artboardId: afterBoard.id,

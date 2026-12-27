@@ -61,6 +61,21 @@ export function computeStepZoom(
 }
 
 /**
+ * Returns consistent horizontal/vertical chrome clearance (floating toolbar + bottom artboard bar)
+ * so portrait (4:5, 9:16) and wide artboards never clip behind studio chrome at fit zoom.
+ */
+export function computeDefaultChromePadding(
+  viewportWidth: number,
+  viewportHeight: number,
+  hasBottomTimeline: boolean = false
+): { padX: number; padY: number } {
+  const padX = Math.round(Math.max(80, Math.min(120, viewportWidth * 0.09)));
+  const basePadY = hasBottomTimeline ? 140 : 128;
+  const padY = Math.round(Math.max(basePadY, Math.min(180, viewportHeight * 0.16)));
+  return { padX, padY };
+}
+
+/**
  * Fits and centers a world-space bounding rect cleanly inside a viewport with padding.
  */
 export function computeFitRectViewport(

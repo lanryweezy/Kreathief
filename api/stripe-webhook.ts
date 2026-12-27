@@ -3,6 +3,7 @@ import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import getRawBody from 'raw-body';
 import { recordWebhookAudit } from './_webhookAudit.js';
+import { sendTransactionalBillingEmail } from './_notifications.js';
 
 // IMPORTANT: Webhooks require the raw body to verify the cryptographic signature
 export const config = {
@@ -31,12 +32,12 @@ interface StripeFulfillmentTier {
   targetPlan: 'pro' | 'team' | null;
 }
 
-const STRIPE_FULFILLMENT_TIERS: Record<string, StripeFulfillmentTier> = {
-  credit_pack: { credits: 1000, targetPlan: null },
-  pro_monthly: { credits: 500, targetPlan: 'pro' },
-  pro_annual: { credits: 6000, targetPlan: 'pro' },
-  team_monthly: { credits: 2000, targetPlan: 'team' },
-  team_annual: { credits: 24000, targetPlan: 'team' },
+const STRIPE_FULFILLMENT_TIERS: Record<string, StripeFulfillmentTier & { label: string }> = {
+  credit_pack: { credits: 1000, targetPlan: null, label: '1,000 AI Credit Pack' },
+  pro_monthly: { credits: 500, targetPlan: 'pro', label: 'Studio Pro (Monthly)' },
+  pro_annual: { credits: 6000, targetPlan: 'pro', label: 'Studio Pro (Annual)' },
+  team_monthly: { credits: 2000, targetPlan: 'team', label: 'Team Studio (Monthly)' },
+  team_annual: { credits: 24000, targetPlan: 'team', label: 'Team Studio (Annual)' },
 };
 
 function resolveTierFromPriceId(priceId: string | null | undefined): {
@@ -222,6 +223,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             } else if (stripeCustomerId) {
               await upsertSubscriptionForUser(supabase, userId, { stripe_customer_id: stripeCustomerId });
             }
+            const customerEmail = session.customer_details?.email || session.customer_email || null;
+            await sendTransactionalBillingEmail({
+              to: customerEmail,
+              subject: `Kreathief Receipt: ${tier.label}`,
+              headline: `Thank you for upgrading to ${tier.label}`,
+              body: `We have added ${tier.credits.toLocaleString()} AI credits to your Kreathief studio account (reference: ${session.id}). You can manage your plan anytime from Profile > Manage Billing.`,
+              ctaLabel: 'Open Kreathief Studio',
+              ctaUrl: 'https://www.kreathief.com/editor',
+            });
             console.log(`Successfully added ${tier.credits} credits (${tierType}) to user ${userId}`);
           } else {
             console.log(`Skipping duplicate Stripe event ${event.id} for user ${userId}`);
@@ -371,6 +381,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             console.error('Stripe renewal subscription upsert failed:', subErr);
           }
           await syncProfilePlan(supabase, { userId }, resolvedTier.targetPlan);
+          const renewalEmail = invoice.customer_email || null;
+          const renewalLabel =
+            resolvedTierType && resolvedTierType in STRIPE_FULFILLMENT_TIERS
+              ? STRIPE_FULFILLMENT_TIERS[resolvedTierType].label
+              : `Kreathief ${resolvedTier.targetPlan.toUpperCase()}`;
+          await sendTransactionalBillingEmail({
+            to: renewalEmail,
+            subject: `Kreathief Renewal Receipt: ${renewalLabel}`,
+            headline: `Your ${renewalLabel} plan has renewed`,
+            body: `We have added ${resolvedTier.credits.toLocaleString()} AI credits to your Kreathief studio account (invoice: ${invoice.id}).`,
+            ctaLabel: 'Open Kreathief Studio',
+            ctaUrl: 'https://www.kreathief.com/editor',
+          });
           console.log(`Renewed ${resolvedTierType} (+${resolvedTier.credits} credits) for user ${userId}`);
         }
         break;
@@ -413,6 +436,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (pastDueErr) {
             console.error('Stripe invoice.payment_failed update failed:', pastDueErr);
           }
+          await sendTransactionalBillingEmail({
+            to: invoice.customer_email || null,
+            subject: 'Action required: Your Kreathief payment failed',
+            headline: 'We could not process your recent Kreathief payment',
+            body: 'Your subscription is currently marked past due. Please update your payment method in Profile > Manage Billing to keep your Pro credits and features active.',
+            ctaLabel: 'Update Payment Method',
+            ctaUrl: 'https://www.kreathief.com/dashboard',
+          });
           await recordWebhookAudit(supabase, {
             provider: 'stripe',
             eventId: event.id,
@@ -465,13 +496,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
 
             let refundErr: { message?: string } | null = null;
+            let isDuplicateRefund = false;
             if (targetUserId) {
-              const nextBalance = Math.max(0, currentBalance - clawbackCredits);
-              const { error } = await supabase
-                .from('user_subscriptions')
-                .update({ ai_credits_balance: nextBalance })
-                .eq('user_id', targetUserId);
-              refundErr = error;
+              // Claim idempotency key first so replayed Stripe refund webhooks never double-clawback credits.
+              const ledgerTable = supabase.from('processed_webhook_events') as any;
+              if (typeof ledgerTable?.insert === 'function') {
+                const { error: claimErr } = await ledgerTable.insert({
+                  idempotency_key: `stripe:charge.refunded:${event.id}`,
+                  provider: 'stripe',
+                  event_type: event.type,
+                  reference_id: charge.id,
+                  user_id: targetUserId,
+                  credits: -clawbackCredits,
+                });
+                if (claimErr) {
+                  if (claimErr.code === '23505' || /duplicate/i.test(String(claimErr.message || ''))) {
+                    isDuplicateRefund = true;
+                  } else {
+                    console.error('Stripe credit-pack refund idempotency insert failed:', claimErr);
+                  }
+                }
+              }
+
+              if (!isDuplicateRefund) {
+                const nextBalance = Math.max(0, currentBalance - clawbackCredits);
+                const { error } = await supabase
+                  .from('user_subscriptions')
+                  .update({ ai_credits_balance: nextBalance })
+                  .eq('user_id', targetUserId);
+                refundErr = error;
+              }
             }
             if (refundErr) {
               console.error('Stripe credit-pack refund credit clawback failed:', refundErr);
@@ -482,8 +536,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               eventType: event.type,
               referenceId: charge.id,
               userId: targetUserId,
-              credits: -clawbackCredits,
-              status: refundErr ? 'failed' : 'received',
+              credits: isDuplicateRefund ? 0 : -clawbackCredits,
+              status: refundErr ? 'failed' : isDuplicateRefund ? 'duplicate' : 'received',
               errorMessage: refundErr?.message || null,
               payload: {
                 stripeCustomerId,

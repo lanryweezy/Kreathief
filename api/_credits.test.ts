@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { checkAndDeductCredits } from './_credits';
+import { checkAndDeductCredits, checkUserPaidPlan, isPaidSubscriptionPlan } from './_credits';
 
 describe('checkAndDeductCredits observability', () => {
   const prevEnv = { ...process.env };
@@ -75,5 +75,33 @@ describe('checkAndDeductCredits observability', () => {
         durationMs: expect.any(Number),
       })
     );
+  });
+
+  it('evaluates paid subscription plans accurately and fails closed in production when unsubscribed', async () => {
+    expect(isPaidSubscriptionPlan('free', 'active')).toBe(false);
+    expect(isPaidSubscriptionPlan('starter', 'active')).toBe(false);
+    expect(isPaidSubscriptionPlan('pro', 'canceled')).toBe(false);
+    expect(isPaidSubscriptionPlan('pro', 'past_due')).toBe(false);
+    expect(isPaidSubscriptionPlan('pro', 'active')).toBe(true);
+    expect(isPaidSubscriptionPlan('team', 'active')).toBe(true);
+    expect(isPaidSubscriptionPlan('pro_monthly', 'trialing')).toBe(true);
+
+    process.env.VERCEL_ENV = 'production';
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'secret-service-key';
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify([{ plan_id: 'free', status: 'active' }]), { status: 200 }))
+    );
+    const freeRes = await checkUserPaidPlan('user-free');
+    expect(freeRes).toEqual({ isPaid: false, plan: 'free', status: 'active' });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify([{ plan_id: 'pro', status: 'active' }]), { status: 200 }))
+    );
+    const proRes = await checkUserPaidPlan('user-pro');
+    expect(proRes).toEqual({ isPaid: true, plan: 'pro', status: 'active' });
   });
 });

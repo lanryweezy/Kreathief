@@ -16,7 +16,7 @@ import {
 } from '../../utils/reviewUtils';
 
 const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const GUEST_MAX_PAYLOAD_BYTES = 1_500_000;
+const GUEST_MAX_PAYLOAD_BYTES = 250_000;
 const AUTH_MAX_PAYLOAD_BYTES = 4_000_000;
 
 function getSupabaseAdminConfig(): { url: string; serviceKey: string } | null {
@@ -105,7 +105,7 @@ async function incrementShareViews(admin: { url: string; serviceKey: string }, s
         },
         body: JSON.stringify({ view_count: Math.max(0, Number(currentCount || 0)) + 1 }),
       },
-      8_000
+      1_500
     );
   } catch {
     // Non-critical view counter update
@@ -172,7 +172,7 @@ export default async function handler(req: Request) {
       );
     }
 
-    void incrementShareViews(admin, slug, row.view_count);
+    await incrementShareViews(admin, slug, row.view_count);
     const reviewToken = await issueReviewAccessToken({ slug: row.slug, passwordHash: null });
 
     return jsonResponse(
@@ -244,7 +244,7 @@ export default async function handler(req: Request) {
       }
     }
 
-    void incrementShareViews(admin, slug, row.view_count);
+    await incrementShareViews(admin, slug, row.view_count);
     const reviewToken = await issueReviewAccessToken({
       slug: row.slug,
       passwordHash: row.password_hash || null,
@@ -279,7 +279,7 @@ export default async function handler(req: Request) {
     authUser = null;
   }
 
-  const limit = authUser ? 30 : 8;
+  const limit = authUser ? 30 : 3;
   const rateKey = authUser ? `share_create_u_${authUser.id}` : `share_create_ip_${clientIp}`;
   if (!(await checkRateLimitAsync(rateKey, limit, 60000))) {
     return jsonResponse({ error: 'Rate limit exceeded for share link creation.' }, 429, origin);

@@ -11,7 +11,7 @@ import type {
 } from '../../services/clarificationEngine';
 import { auditGeometry } from '../../utils/geometryJudge';
 import { Layer, NavTab } from '../../types';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../utils/uuid';
 import { cloneLayersWithFreshIds, placeDesignNonDestructively } from '../../utils/canvasPlacement';
 import { computeFitRectViewport } from '../../utils/viewportZoom';
 import { analyticsService } from '../../services/analyticsService';

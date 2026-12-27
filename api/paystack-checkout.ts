@@ -1,9 +1,30 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
+import { noStoreHeaders } from '../utils/cacheHeaders.js';
 import { requireAuth } from './_auth.js';
+import { corsHeaders, getOrigin } from './_cors.js';
 import { resolvePaystackTier } from './_paystackTiers.js';
+import { checkRateLimitAsync, getTrustedClientIp } from './_rateLimit.js';
 
 const PAYSTACK_TIMEOUT_MS = 15_000;
+const CHECKOUT_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const CHECKOUT_MAX_REQUESTS = 10;
+
+function applyHeaders(res: VercelResponse, headers: Record<string, string>) {
+  for (const [k, v] of Object.entries(headers)) {
+    res.setHeader(k, v);
+  }
+}
+
+async function fetchPaystackWithTimeout(url: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PAYSTACK_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function parsePaystackAuthUrl(payload: unknown): string | null {
   if (!payload || typeof payload !== 'object') {
@@ -22,6 +43,14 @@ function parsePaystackAuthUrl(payload: unknown): string | null {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const origin = getOrigin(req);
+  applyHeaders(res, corsHeaders(origin, 'POST, OPTIONS', 'Content-Type, Authorization'));
+  applyHeaders(res, noStoreHeaders());
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -42,6 +71,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
       }
       return res.status(500).json({ error: 'Internal server error' });
+    }
+
+    const clientIp = getTrustedClientIp(req);
+    if (
+      !(await checkRateLimitAsync(
+        `paystack-checkout:${authUser.id}:${clientIp}`,
+        CHECKOUT_MAX_REQUESTS,
+        CHECKOUT_RATE_LIMIT_WINDOW_MS
+      ))
+    ) {
+      return res.status(429).json({ error: 'Too many checkout requests. Please wait a moment.' });
     }
 
     const { userId: requestedUserId, email, planTier, amount, action } = req.body || {};
@@ -79,10 +119,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
         'Content-Type': 'application/json',
       };
-      const customerRes = await fetch(`https://api.paystack.co/customer/${encodeURIComponent(customerCode)}`, {
-        method: 'GET',
-        headers: authHeaders,
-      });
+      const customerRes = await fetchPaystackWithTimeout(
+        `https://api.paystack.co/customer/${encodeURIComponent(customerCode)}`,
+        {
+          method: 'GET',
+          headers: authHeaders,
+        }
+      );
       const customerData = await customerRes.json().catch(() => null);
       const subscriptions: any[] = Array.isArray(customerData?.data?.subscriptions)
         ? customerData.data.subscriptions
@@ -96,10 +139,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
       }
 
-      const linkRes = await fetch(`https://api.paystack.co/subscription/${encodeURIComponent(subCode)}/manage/link`, {
-        method: 'GET',
-        headers: authHeaders,
-      });
+      const linkRes = await fetchPaystackWithTimeout(
+        `https://api.paystack.co/subscription/${encodeURIComponent(subCode)}/manage/link`,
+        {
+          method: 'GET',
+          headers: authHeaders,
+        }
+      );
       const linkData = await linkRes.json().catch(() => null);
       const manageUrl = typeof linkData?.data?.link === 'string' ? linkData.data.link : null;
       if (!linkRes.ok || !manageUrl || !manageUrl.startsWith('https://')) {

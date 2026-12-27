@@ -231,6 +231,8 @@ export async function bakeCompositeLayersToDataUrl(
   }
 }
 
+import { getFalModelCreditCost } from '../config/creditCosts';
+
 const NODE_CREDIT_COSTS: Record<string, number> = {
   'ai-flux': 2,
   'ai-gemini': 2,
@@ -241,15 +243,66 @@ const NODE_CREDIT_COSTS: Record<string, number> = {
   vectorize: 1,
   'mockup-product': 1,
   'mockup-scene': 2,
+  'cinema-video': 65,
+  'start-end-bridge': 65,
+  'video-edit-o1': 65,
+  'talking-presenter': 65,
+  'video-dub': 57,
 };
 
 /**
  * Estimates total AI credit cost for the active graph, excluding bypassed and 0-credit local nodes.
+ * For dynamic model-backed cinema/avatar/dubbing nodes, resolves exact model-tier credit costs from settings.
  */
-export function estimateNodeGraphCredits(nodes: Array<{ type: string; bypassed?: boolean }>): number {
+export function estimateNodeGraphCredits(
+  nodes: Array<{ type: string; bypassed?: boolean; settings?: Record<string, unknown> }>
+): number {
   let total = 0;
   for (const node of nodes) {
     if (node.bypassed) {
+      continue;
+    }
+    if (
+      (node.type === 'cinema-video' || node.type === 'start-end-bridge' || node.type === 'video-edit-o1') &&
+      typeof node.settings?.model === 'string' &&
+      node.settings.model.trim()
+    ) {
+      total += getFalModelCreditCost(node.settings.model);
+      continue;
+    }
+    if (node.type === 'talking-presenter') {
+      const avatarModel =
+        typeof node.settings?.model === 'string' && node.settings.model.trim()
+          ? node.settings.model
+          : 'fal-ai/bytedance/omnihuman';
+      let cost = getFalModelCreditCost(avatarModel);
+      const hasInlineScript = typeof node.settings?.script === 'string' && node.settings.script.trim().length > 0;
+      const hasInlineAudio = typeof node.settings?.audioUrl === 'string' && node.settings.audioUrl.trim().length > 0;
+      if (hasInlineScript && !hasInlineAudio) {
+        const voiceModel =
+          typeof node.settings?.voiceModel === 'string' && node.settings.voiceModel.trim()
+            ? node.settings.voiceModel
+            : 'fal-ai/minimax/speech-02-turbo';
+        cost += getFalModelCreditCost(voiceModel);
+      }
+      total += cost;
+      continue;
+    }
+    if (node.type === 'video-dub') {
+      const skipWhisper =
+        typeof node.settings?.sourceScript === 'string' && node.settings.sourceScript.trim().length > 0;
+      const voiceModel =
+        typeof node.settings?.voiceModel === 'string' && node.settings.voiceModel.trim()
+          ? node.settings.voiceModel
+          : 'fal-ai/elevenlabs/tts/multilingual-v2';
+      const lipSyncModel =
+        typeof node.settings?.lipSyncModel === 'string' && node.settings.lipSyncModel.trim()
+          ? node.settings.lipSyncModel
+          : 'fal-ai/sync-lipsync/v2';
+      total +=
+        (skipWhisper ? 0 : getFalModelCreditCost('fal-ai/whisper')) +
+        getFalModelCreditCost(voiceModel) +
+        getFalModelCreditCost(lipSyncModel);
       continue;
     }
     total += NODE_CREDIT_COSTS[node.type] ?? 0;

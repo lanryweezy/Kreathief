@@ -72,12 +72,33 @@ describe('CORS Image Proxy (/api/image-proxy) SSRF & Streaming Security', () => 
     );
 
     const res = await imageProxyHandler(
-      new Request('https://kreathief.com/api/image-proxy?url=https://images.unsplash.com/photo-1.png')
+      new Request('https://kreathief.com/api/image-proxy?url=https://images.unsplash.com/photo-1.png', {
+        headers: { origin: 'https://kreathief.com' },
+      })
     );
     expect(res.status).toBe(200);
-    expect(res.headers.get('access-control-allow-origin')).toBe('*');
+    expect(res.headers.get('access-control-allow-origin')).toBe('https://kreathief.com');
     expect(res.headers.get('content-type')).toBe('image/png');
     const out = new Uint8Array(await res.arrayBuffer());
     expect(out.byteLength).toBe(pngBytes.byteLength);
+  });
+
+  it('sandboxes proxied SVG responses with strict CSP to prevent same-origin script execution', async () => {
+    const svgBody = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(svgBody, {
+        status: 200,
+        headers: { 'content-type': 'image/svg+xml' },
+      })
+    );
+
+    const res = await imageProxyHandler(
+      new Request('https://kreathief.com/api/image-proxy?url=https://cdn.example.com/icon.svg', {
+        headers: { origin: 'https://kreathief.com' },
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/svg+xml');
+    expect(res.headers.get('content-security-policy')).toContain('sandbox');
   });
 });

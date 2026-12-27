@@ -13,6 +13,7 @@ export interface DrawingSlice {
   brushSize: number;
   brushOpacity: number;
   brushType: BrushType;
+  eraserMode: 'partial' | 'stroke';
   brushSmoothing: number;
   brushJitter: number;
   textureIntensity: number;
@@ -29,6 +30,7 @@ export interface DrawingSlice {
   setBrushSize: (size: number) => void;
   setBrushOpacity: (opacity: number) => void;
   setBrushType: (type: BrushType) => void;
+  setEraserMode: (mode: 'partial' | 'stroke') => void;
   setBrushSmoothing: (smoothing: number) => void;
   setBrushJitter: (jitter: number) => void;
   setTextureIntensity: (val: number) => void;
@@ -42,6 +44,7 @@ export const createDrawingSlice: StateCreator<DrawingSlice, [], [], DrawingSlice
   brushSize: 5,
   brushOpacity: 1,
   brushType: BrushType.BASIC,
+  eraserMode: 'partial',
   brushSmoothing: 50,
   brushJitter: 0,
   textureIntensity: 0.5,
@@ -66,6 +69,7 @@ export const createDrawingSlice: StateCreator<DrawingSlice, [], [], DrawingSlice
 
   setBrushOpacity: (brushOpacity) => set({ brushOpacity }),
   setBrushType: (brushType) => set({ brushType }),
+  setEraserMode: (eraserMode) => set({ eraserMode }),
 
   // FIX: Clamp smoothing to 0-100
   setBrushSmoothing: (brushSmoothing) => {

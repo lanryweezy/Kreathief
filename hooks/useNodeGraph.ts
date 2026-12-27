@@ -9,8 +9,55 @@ import { log } from '../utils/log';
 let nodeIdCounter = 0;
 let wireIdCounter = 0;
 
-const genNodeId = () => `node-${++nodeIdCounter}`;
-const genWireId = () => `wire-${++wireIdCounter}`;
+function extractTrailingNumber(id: string, prefix: string): number {
+  if (!id || !id.startsWith(prefix)) {
+    return 0;
+  }
+  const n = Number.parseInt(id.slice(prefix.length), 10);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+export function syncNodeGraphIdCounters(graph: Pick<NodeGraph, 'nodes' | 'wires'> | null | undefined): void {
+  if (!graph) {
+    return;
+  }
+  for (const node of graph.nodes || []) {
+    const n = extractTrailingNumber(node.id, 'node-');
+    if (n > nodeIdCounter) {
+      nodeIdCounter = n;
+    }
+  }
+  for (const wire of graph.wires || []) {
+    const n = extractTrailingNumber(wire.id, 'wire-');
+    if (n > wireIdCounter) {
+      wireIdCounter = n;
+    }
+  }
+}
+
+const genNodeId = (existingNodes?: GraphNode[]) => {
+  if (existingNodes && existingNodes.length > 0) {
+    syncNodeGraphIdCounters({ nodes: existingNodes, wires: [] });
+  }
+  const existingIds = new Set((existingNodes || []).map((n) => n.id));
+  let candidate = `node-${++nodeIdCounter}`;
+  while (existingIds.has(candidate)) {
+    candidate = `node-${++nodeIdCounter}`;
+  }
+  return candidate;
+};
+
+const genWireId = (existingWires?: GraphWire[]) => {
+  if (existingWires && existingWires.length > 0) {
+    syncNodeGraphIdCounters({ nodes: [], wires: existingWires });
+  }
+  const existingIds = new Set((existingWires || []).map((w) => w.id));
+  let candidate = `wire-${++wireIdCounter}`;
+  while (existingIds.has(candidate)) {
+    candidate = `wire-${++wireIdCounter}`;
+  }
+  return candidate;
+};
 
 const buildAdjacencyList = (nodes: GraphNode[], wires: GraphWire[]): Map<string, string[]> => {
   const adj = new Map<string, string[]>();
@@ -83,6 +130,7 @@ function loadPersistedGraph(): NodeGraph | null {
     }
     const parsed = JSON.parse(raw) as NodeGraph;
     if (parsed && Array.isArray(parsed.nodes) && Array.isArray(parsed.wires)) {
+      syncNodeGraphIdCounters(parsed);
       return parsed;
     }
     return null;
@@ -200,8 +248,11 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
     };
   };
 
+  const initialPersistedOrDefault = loadPersistedGraph() || initialGraph;
+  syncNodeGraphIdCounters(initialPersistedOrDefault);
+
   return {
-    graph: loadPersistedGraph() || initialGraph,
+    graph: initialPersistedOrDefault,
     past: [],
     future: [],
     canUndo: false,
@@ -237,7 +288,7 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
     nodeDurations: {},
 
     addNode: (type, x = 100, y = 100) => {
-      const id = genNodeId();
+      const id = genNodeId(get().graph.nodes);
       const def = getNodeDefinition(type);
       const newNode: GraphNode = {
         id,
@@ -304,7 +355,7 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
       if (!source) {
         return null;
       }
-      const id = genNodeId();
+      const id = genNodeId(graph.nodes);
       const cloned: GraphNode = {
         ...structuredClone(source),
         id,
@@ -359,7 +410,7 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
       const dominated = graph.wires.some((w) => w.toNode === toNode && w.toPort === toPort);
 
       const newWire: GraphWire = {
-        id: genWireId(),
+        id: genWireId(graph.wires),
         fromNode,
         fromPort,
         toNode,
@@ -597,7 +648,14 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
               result =
                 firstInputVal !== undefined ? { [firstOutId]: firstInputVal, bypassed: true } : { bypassed: true };
             } else {
-              result = await def.execute(inputs, node.settings);
+              result = await def.execute(inputs, node.settings, {
+                onProgress: (percent, step) => {
+                  set((state) => ({
+                    nodeProgress: { ...state.nodeProgress, [nodeId]: percent },
+                    nodeProgressStep: { ...state.nodeProgressStep, [nodeId]: step },
+                  }));
+                },
+              });
             }
             const durationMs = Math.max(
               0,
@@ -753,7 +811,14 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
               result =
                 firstInputVal !== undefined ? { [firstOutId]: firstInputVal, bypassed: true } : { bypassed: true };
             } else {
-              result = await def.execute(inputs, node.settings);
+              result = await def.execute(inputs, node.settings, {
+                onProgress: (percent, step) => {
+                  set((state) => ({
+                    nodeProgress: { ...state.nodeProgress, [nodeId]: percent },
+                    nodeProgressStep: { ...state.nodeProgressStep, [nodeId]: step },
+                  }));
+                },
+              });
             }
             const durationMs = Math.max(
               0,
@@ -885,6 +950,7 @@ export const useNodeGraph = create<NodeGraphStore>((set, get) => {
           createdAt: parsed.createdAt || Date.now(),
           updatedAt: Date.now(),
         };
+        syncNodeGraphIdCounters(nextGraph);
         set({
           ...pushHistory(prev, nextGraph),
           nodeOutputs: {},

@@ -1,6 +1,6 @@
 import { log } from './log';
 import { useStore } from '../store/useStore';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from './uuid';
 import { Layer, ShapeLayer } from '../types';
 
 export function generateStressTestLayers(count: number, canvasWidth: number, canvasHeight: number): Layer[] {

@@ -33,8 +33,15 @@ export async function analyzeAudioBeatSync(audioSource: AudioBuffer | ArrayBuffe
 
   // Compute energy in short window buckets (approx 20ms)
   const windowSize = Math.floor(sampleRate * 0.02);
+  if (windowSize <= 0 || channelData.length < windowSize) {
+    return {
+      bpm: 120,
+      beatIntervalSeconds: 0.5,
+      beatTimestamps: [],
+    };
+  }
   const totalWindows = Math.floor(channelData.length / windowSize);
-  const energyProfile: number[] = new Float32Array(totalWindows) as any;
+  const energyProfile = new Float32Array(totalWindows);
 
   for (let i = 0; i < totalWindows; i++) {
     let sum = 0;
@@ -48,13 +55,13 @@ export async function analyzeAudioBeatSync(audioSource: AudioBuffer | ArrayBuffe
 
   // Peak detection with dynamic threshold
   const beatTimestamps: number[] = [];
-  const minPeakDistanceWindows = Math.floor(0.25 / 0.02); // at most ~240 BPM
+  const initCount = Math.min(50, totalWindows);
 
   let localAvg = 0;
-  for (let i = 0; i < Math.min(50, totalWindows); i++) {
+  for (let i = 0; i < initCount; i++) {
     localAvg += energyProfile[i];
   }
-  localAvg /= Math.min(50, totalWindows);
+  localAvg /= initCount;
 
   for (let i = 1; i < totalWindows - 1; i++) {
     const prev = energyProfile[i - 1];
@@ -65,7 +72,7 @@ export async function analyzeAudioBeatSync(audioSource: AudioBuffer | ArrayBuffe
       const timeInSeconds = (i * windowSize) / sampleRate;
       const lastBeat = beatTimestamps[beatTimestamps.length - 1];
 
-      if (!lastBeat || timeInSeconds - lastBeat > 0.22) {
+      if (lastBeat === undefined || timeInSeconds - lastBeat > 0.22) {
         beatTimestamps.push(timeInSeconds);
       }
     }

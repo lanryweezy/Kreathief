@@ -76,7 +76,6 @@ export const useLayerDragging = ({
   const staticLayersRef = useRef<Layer[]>([]);
   const dragUpdateBuffer = useRef<Record<string, Partial<Layer>>>({});
   const bulkDragPreviewRef = useRef<Record<string, Partial<Layer>>>({});
-  const dragRafIdRef = useRef<number | null>(null);
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const wasSnappedToCenterRef = useRef(false);
   const activeLockIdsRef = useRef<string[]>([]);
@@ -639,14 +638,10 @@ export const useLayerDragging = ({
       }
       bulkDragPreviewRef.current = {};
       // Final positions are broadcast by the store-level collaboration middleware
-      import('../../store/useStore')
-        .then(({ useStore }) => {
-          const st: any = useStore.getState();
-          if (st.smartGrammarLock && typeof st.rebalanceLayoutAfterMove === 'function') {
-            st.rebalanceLayoutAfterMove(movedIds[0]);
-          }
-        })
-        .catch(() => {});
+      const curState: any = useStore.getState();
+      if (curState.smartGrammarLock && typeof curState.rebalanceLayoutAfterMove === 'function') {
+        curState.rebalanceLayoutAfterMove(movedIds[0]);
+      }
     }
     if (activeLockIdsRef.current.length > 0) {
       const st = useStore.getState();

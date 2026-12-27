@@ -255,9 +255,26 @@ export const renderWarpedText = (canvas: HTMLCanvasElement, layer: TextLayer) =>
   ctx.drawImage(tempCanvas, 0, 0);
 };
 
+const MAX_TEXT_LINES_CACHE = 400;
+const textLinesCache = new Map<string, string[]>();
+let sharedMeasureCtx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
+
+function getSharedMeasureContext(): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null {
+  if (sharedMeasureCtx) {
+    return sharedMeasureCtx;
+  }
+  if (typeof document !== 'undefined') {
+    sharedMeasureCtx = document.createElement('canvas').getContext('2d');
+  } else if (typeof OffscreenCanvas !== 'undefined') {
+    sharedMeasureCtx = new OffscreenCanvas(1, 1).getContext('2d');
+  }
+  return sharedMeasureCtx;
+}
+
 /**
  * Resolve exactly how text wraps across lines, to be shared by all renderers (Canvas, PDF, SVG).
- * Accounts for layer.letterSpacing when measuring candidate lines.
+ * Accounts for layer.letterSpacing when measuring candidate lines and reuses a shared scratch context
+ * plus a bounded cache once document fonts are settled.
  */
 export const resolveTextLines = (layer: TextLayer, measureTextFn?: (text: string) => number): string[] => {
   const {
@@ -278,19 +295,24 @@ export const resolveTextLines = (layer: TextLayer, measureTextFn?: (text: string
   }
 
   const tracking = typeof letterSpacing === 'number' && Number.isFinite(letterSpacing) ? letterSpacing : 0;
+  const fontSpec = `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`;
+  const canCache =
+    !measureTextFn && (typeof document === 'undefined' || !document.fonts || document.fonts.status === 'loaded');
+  const cacheKey = canCache ? `${fontSpec}|${width}|${tracking}|${text}` : '';
+  if (cacheKey) {
+    const hit = textLinesCache.get(cacheKey);
+    if (hit) {
+      return hit.slice();
+    }
+  }
 
   let measure = measureTextFn;
   if (!measure) {
-    let tempCtx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
-    if (typeof document !== 'undefined') {
-      tempCtx = document.createElement('canvas').getContext('2d');
-    } else if (typeof OffscreenCanvas !== 'undefined') {
-      tempCtx = new OffscreenCanvas(1, 1).getContext('2d');
-    }
+    const tempCtx = getSharedMeasureContext();
 
     if (tempCtx) {
-      tempCtx.font = `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`;
-      measure = (t: string) => tempCtx!.measureText(t).width;
+      tempCtx.font = fontSpec;
+      measure = (t: string) => tempCtx.measureText(t).width;
     } else {
       measure = (t: string) => t.length * (fontSize * 0.6); // Very rough fallback
     }
@@ -329,6 +351,16 @@ export const resolveTextLines = (layer: TextLayer, measureTextFn?: (text: string
   manualLines.forEach((line) => {
     allLines.push(...wrapText(line, width));
   });
+
+  if (cacheKey) {
+    if (textLinesCache.size >= MAX_TEXT_LINES_CACHE) {
+      const oldestKey = textLinesCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        textLinesCache.delete(oldestKey);
+      }
+    }
+    textLinesCache.set(cacheKey, allLines.slice());
+  }
 
   return allLines;
 };

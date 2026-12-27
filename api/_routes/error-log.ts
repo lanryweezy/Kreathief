@@ -1,5 +1,5 @@
 import { log } from '../../utils/log';
-import { cacheHeaders, noStoreHeaders } from '../../utils/cacheHeaders';
+import { noStoreHeaders } from '../../utils/cacheHeaders';
 import { corsHeaders, getOrigin, handleOptions, isOriginAllowed } from '../_cors';
 import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
 
@@ -64,7 +64,8 @@ export default async function handler(req: Request) {
       status: 429,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
+        ...responseCors,
+        ...noStoreHeaders(),
       },
     });
   }
@@ -75,7 +76,7 @@ export default async function handler(req: Request) {
     if (bodyText.length > 10000) {
       return new Response(JSON.stringify({ error: 'Body too large' }), {
         status: 413,
-        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin },
+        headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
       });
     }
     payload = JSON.parse(bodyText);
@@ -91,7 +92,8 @@ export default async function handler(req: Request) {
       status: 400,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
+        ...responseCors,
+        ...noStoreHeaders(),
       },
     });
   }
@@ -103,7 +105,7 @@ export default async function handler(req: Request) {
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
+        ...responseCors,
         ...noStoreHeaders(),
       },
     });
@@ -113,7 +115,8 @@ export default async function handler(req: Request) {
       status: 500,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': origin,
+        ...responseCors,
+        ...noStoreHeaders(),
       },
     });
   }

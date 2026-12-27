@@ -20,7 +20,7 @@ import { CURATED_STYLE_PRESETS, presetToStyleReference } from '../../config/styl
 import type { VectorizeOptions } from '../../services/vectorizerService';
 import { safeParseJSON } from '../../utils/errorHandling';
 import type { SchemaType } from '@google/generative-ai';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../utils/uuid';
 import { DEFAULT_CORNER_RADIUS } from '../../constants';
 import { getErrorDetails, getAIErrorMessage } from '../../utils/errorMessages';
 import {

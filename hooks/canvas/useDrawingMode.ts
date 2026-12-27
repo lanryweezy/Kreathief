@@ -4,6 +4,7 @@ import { generateLayerId } from '../../utils/layers/layerUtils';
 import { StrokeSmoother } from '../../utils/variableStroke';
 import { recognizeShape } from '../../utils/shapeRecognition';
 import { clientToArtboardCanvasPoint, getLiveBrushStrokeStyle } from '../../utils/drawingGeometry';
+import { computeStrokeErasePlan, doesStrokeHitEraserTrails, expandSymmetryTrail } from '../../utils/eraserEngine';
 
 // Ramer-Douglas-Peucker path simplification
 function rdpSimplify(points: { x: number; y: number }[], epsilon: number): { x: number; y: number }[] {
@@ -207,6 +208,28 @@ export const useDrawingMode = ({ zoom, isDrawing, panOffset }: UseDrawingModePro
       ctx.restore();
     }
 
+    // Live hit highlight preview when swiping with the Eraser tool
+    if (brushType === 'eraser' && pts.length > 0) {
+      const { artboards, activeArtboardId } = useStore.getState();
+      const activeBoard = artboards.find((a) => a.id === activeArtboardId);
+      if (activeBoard && Array.isArray(activeBoard.layers)) {
+        const trails = expandSymmetryTrail(pts, symmetryMode, symmetryCount, centerX, centerY);
+        const eraserRadius = Math.max(2, (brushSize || 20) / 2);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.08)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 4]);
+        for (const l of activeBoard.layers as any[]) {
+          if (doesStrokeHitEraserTrails(l, trails, eraserRadius)) {
+            ctx.strokeRect(l.x, l.y, l.width, l.height);
+            ctx.fillRect(l.x, l.y, l.width, l.height);
+          }
+        }
+        ctx.restore();
+      }
+    }
+
     // Draw anchor points for vector pencil (only on main stroke for clarity)
     if (brushType === 'vector_pencil') {
       ctx.save();
@@ -402,36 +425,48 @@ export const useDrawingMode = ({ zoom, isDrawing, panOffset }: UseDrawingModePro
 
       isDrawingInternalRef.current = false;
 
-      // Eraser: remove brush-stroke path layers the eraser trail passed over (artboard-local coords)
+      // Eraser: precision carve or whole-stroke erase with symmetry, exact z-order, and single atomic undo step
       if (brushType === 'eraser' || currentPathRef.current.length < 2) {
         if (brushType === 'eraser' && currentPathRef.current.length > 0) {
           const erasePoints = currentPathRef.current;
-          const { artboards, activeArtboardId, deleteLayer } = useStore.getState() as any;
-          const artboard = artboards.find((a: any) => a.id === activeArtboardId);
-          const tolerance = brushSize / 2 + 4;
-          const hitIds: string[] = [];
-          for (const l of artboard?.layers || []) {
-            if (l.type !== 'path' || !l.brushType || l.brushType === 'eraser' || !l.pathData || l.locked) {
-              continue;
-            }
-            const coords = (l.pathData.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
-            const strokeTol = tolerance + (l.stroke?.width || 0) / 2;
-            let isHit = false;
-            for (let i = 0; i + 1 < coords.length && !isHit; i += 2) {
-              const px = l.x + coords[i];
-              const py = l.y + coords[i + 1];
-              for (const ep of erasePoints) {
-                if (Math.hypot(px - ep.x, py - ep.y) <= strokeTol) {
-                  isHit = true;
-                  break;
-                }
-              }
-            }
-            if (isHit) {
-              hitIds.push(l.id);
+          const st = useStore.getState();
+          const artboard = st.artboards.find((a) => a.id === st.activeArtboardId);
+          if (artboard) {
+            const centerX = artboard.width / 2;
+            const centerY = artboard.height / 2;
+            const trails = expandSymmetryTrail(
+              erasePoints,
+              st.symmetryMode || 'none',
+              st.symmetryCount || 8,
+              centerX,
+              centerY
+            );
+            const plan = computeStrokeErasePlan(
+              artboard.layers || [],
+              trails,
+              brushSize,
+              st.eraserMode || 'partial',
+              generateLayerId
+            );
+            if (plan.deleteIds.length > 0) {
+              const deleteSet = new Set(plan.deleteIds);
+              st.saveToHistory?.();
+              useStore.setState((prev) => ({
+                artboards: prev.artboards.map((ab) => {
+                  if (ab.id !== artboard.id) {
+                    return ab;
+                  }
+                  const nextLayers = ab.layers.flatMap((layer) => {
+                    if (!deleteSet.has(layer.id)) {
+                      return [layer];
+                    }
+                    return plan.replacementsById[layer.id] || [];
+                  });
+                  return { ...ab, layers: nextLayers };
+                }),
+              }));
             }
           }
-          hitIds.forEach((id) => deleteLayer(id));
         }
 
         clearCanvasSurface(canvasRef.current);
@@ -482,14 +517,32 @@ export const useDrawingMode = ({ zoom, isDrawing, panOffset }: UseDrawingModePro
       let maxX = -Infinity;
       let maxY = -Infinity;
 
-      allPaths.forEach((path) => {
-        path.forEach((p) => {
-          minX = Math.min(minX, p.x);
-          minY = Math.min(minY, p.y);
-          maxX = Math.max(maxX, p.x);
-          maxY = Math.max(maxY, p.y);
+      const hasSplatterDots = brushType === 'splatter' && splatterDotsRef.current.length > 0;
+      if (hasSplatterDots) {
+        for (const dot of splatterDotsRef.current) {
+          minX = Math.min(minX, dot.x - dot.r);
+          minY = Math.min(minY, dot.y - dot.r);
+          maxX = Math.max(maxX, dot.x + dot.r);
+          maxY = Math.max(maxY, dot.y + dot.r);
+        }
+      } else {
+        allPaths.forEach((path) => {
+          path.forEach((p) => {
+            minX = Math.min(minX, p.x);
+            minY = Math.min(minY, p.y);
+            maxX = Math.max(maxX, p.x);
+            maxY = Math.max(maxY, p.y);
+          });
         });
-      });
+      }
+
+      // Pad bounds by rendered stroke half-width so purely horizontal/vertical brush strokes
+      // never have 0px width/height (which clips SVG objectBoundingBox filters to invisible!).
+      const brushWidthPad = hasSplatterDots ? 2 : Math.max(8, Math.ceil(brushSize * 0.9));
+      minX -= brushWidthPad;
+      minY -= brushWidthPad;
+      maxX += brushWidthPad;
+      maxY += brushWidthPad;
 
       const width = Math.max(1, maxX - minX);
       const height = Math.max(1, maxY - minY);
@@ -528,34 +581,54 @@ export const useDrawingMode = ({ zoom, isDrawing, panOffset }: UseDrawingModePro
         return d;
       };
 
+      const formattedBrushLabel = String(brushType || 'brush')
+        .split(/[_-]/)
+        .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1) : ''))
+        .join(' ');
       let pathData = '';
-      let layerName = `${brushType} Stroke`;
+      let layerName = `${formattedBrushLabel} Stroke`;
+      const allowShapeSnap = brushType === 'basic' || brushType === 'pencil';
 
-      allPaths.forEach((pathSegment, index) => {
-        const relativePath = pathSegment.map((p) => ({
-          x: p.x - minX,
-          y: p.y - minY,
-        }));
-
-        const simplified = rdpSimplify(relativePath, 1.5);
-
-        if (index === 0) {
-          const shapeResult = recognizeShape(relativePath, Math.max(width, height) * 0.15);
-          if (shapeResult.type !== 'none' && shapeResult.confidence >= 0.65) {
-            pathData += shapeResult.pathData + ' ';
-            const shapeNames: Record<string, string> = {
-              circle: 'Circle',
-              rectangle: 'Rectangle',
-              triangle: 'Triangle',
-              line: 'Line',
-            };
-            layerName = shapeNames[shapeResult.type] || `${brushType} Stroke`;
-            return;
-          }
+      if (hasSplatterDots) {
+        // Persist the actual live scattered spray droplets (1:1 WYSIWYG parity with preview canvas)
+        const parts: string[] = [];
+        for (const dot of splatterDotsRef.current) {
+          const cx = dot.x - minX;
+          const cy = dot.y - minY;
+          const r = Math.max(0.8, dot.r);
+          parts.push(
+            `M ${(cx - r).toFixed(2)} ${cy.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(cx + r).toFixed(2)} ${cy.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(cx - r).toFixed(2)} ${cy.toFixed(2)} Z`
+          );
         }
+        pathData = parts.join(' ');
+        layerName = 'Splatter Stroke';
+      } else {
+        allPaths.forEach((pathSegment, index) => {
+          const relativePath = pathSegment.map((p) => ({
+            x: p.x - minX,
+            y: p.y - minY,
+          }));
 
-        pathData += simplifyAndSmoothPath(simplified) + ' ';
-      });
+          const simplified = rdpSimplify(relativePath, 1.5);
+
+          if (index === 0 && allowShapeSnap) {
+            const shapeResult = recognizeShape(relativePath, Math.max(width, height) * 0.15);
+            if (shapeResult.type !== 'none' && shapeResult.confidence >= 0.65) {
+              pathData += shapeResult.pathData + ' ';
+              const shapeNames: Record<string, string> = {
+                circle: 'Circle',
+                rectangle: 'Rectangle',
+                triangle: 'Triangle',
+                line: 'Line',
+              };
+              layerName = shapeNames[shapeResult.type] || `${formattedBrushLabel} Stroke`;
+              return;
+            }
+          }
+
+          pathData += simplifyAndSmoothPath(simplified) + ' ';
+        });
+      }
 
       pathData = pathData.trim();
 

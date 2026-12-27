@@ -68,23 +68,27 @@ export function useCollaboration(projectId: string | null, user: User | null) {
     }))
   );
   const joinedRef = useRef(false);
-  const prevUserCountRef = useRef(0);
+  const prevOtherUserIdsRef = useRef<Set<string> | null>(null);
+  const userRef = useRef(user);
+  userRef.current = user;
+  const currentUserId = user?.id ?? null;
 
   useEffect(() => {
-    if (!projectId || !user) {
+    if (!projectId || !currentUserId) {
       return;
     }
     if (joinedRef.current) {
       return;
     }
     joinedRef.current = true;
+    const initialUser = userRef.current;
 
     collaborationService.joinProject(
       projectId,
       {
-        id: user.id,
-        name: user.name || 'Guest Designer',
-        avatar: user.avatar || null,
+        id: currentUserId,
+        name: initialUser?.name || 'Guest Designer',
+        avatar: initialUser?.avatar || null,
       },
       {
         onPresenceChange: (users: PresenceState[]) => {
@@ -117,7 +121,7 @@ export function useCollaboration(projectId: string | null, user: User | null) {
           const skipLayerIds = new Set<string>();
           for (const [layerId, lock] of Object.entries(state.layerLocks || {})) {
             // Never let a remote write clobber a layer this session is actively manipulating
-            if (lock && lock.userId === user.id && lock.expiresAt > now) {
+            if (lock && lock.userId === currentUserId && lock.expiresAt > now) {
               skipLayerIds.add(layerId);
             }
           }
@@ -177,32 +181,52 @@ export function useCollaboration(projectId: string | null, user: User | null) {
       collaborationService.leaveProject();
       clearCollaborationState();
       joinedRef.current = false;
-      prevUserCountRef.current = 0;
+      prevOtherUserIdsRef.current = null;
     };
-  }, [projectId, user?.id]);
+  }, [
+    projectId,
+    currentUserId,
+    setOnlineUsers,
+    setActiveLayerByUser,
+    updateCursor,
+    setRemoteSelection,
+    acquireLayerLock,
+    releaseLayerLock,
+    addToast,
+    addReviewCommentLocal,
+    setReviewApproval,
+    removeCursor,
+    releaseAllLocksForUser,
+    pruneExpiredLayerLocks,
+    clearCollaborationState,
+  ]);
 
-  // Toast notifications for user join/leave
+  // Toast notifications for user join/leave based on actual userId diffing
   useEffect(() => {
     if (onlineUsers.length === 0) {
       return;
     }
 
-    const otherUsers = onlineUsers.filter((u) => u.userId !== user?.id);
-    const prevOtherCount = Math.max(0, prevUserCountRef.current - (user ? 1 : 0));
+    const otherUsers = onlineUsers.filter((u) => u.userId !== currentUserId);
+    const nextIds = new Set(otherUsers.map((u) => u.userId).filter(Boolean));
+    const prevIds = prevOtherUserIdsRef.current;
 
-    if (otherUsers.length > prevOtherCount && prevUserCountRef.current > 0) {
-      const newUser = otherUsers.find(
-        (u) => !onlineUsers.slice(0, prevOtherCount + 1).some((p) => p.userId === u.userId)
-      );
-      if (newUser) {
-        addToast(`${newUser.userName} joined the design`, 'info');
+    if (prevIds !== null) {
+      const joined = otherUsers.find((u) => u.userId && !prevIds.has(u.userId));
+      if (joined) {
+        addToast(`${joined.userName} joined the design`, 'info');
+      } else {
+        for (const prevId of prevIds) {
+          if (!nextIds.has(prevId)) {
+            addToast('Someone left the design', 'info');
+            break;
+          }
+        }
       }
-    } else if (otherUsers.length < prevOtherCount && otherUsers.length >= 0) {
-      addToast('Someone left the design', 'info');
     }
 
-    prevUserCountRef.current = onlineUsers.length;
-  }, [onlineUsers, user?.id]);
+    prevOtherUserIdsRef.current = nextIds;
+  }, [onlineUsers, currentUserId, addToast]);
 
   const broadcastCursor = useCallback((cursor: { x: number; y: number }) => {
     collaborationService.broadcastCursor(cursor);

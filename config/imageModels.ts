@@ -622,7 +622,7 @@ export const buildSizePayload = (
 
 export const IMAGE_MODEL_CATEGORIES: Record<ImageModelCategory, { label: string; description: string }> = {
   google: { label: 'Google', description: 'Nano Banana models' },
-  chinese: { label: 'Chinese', description: 'ByteDance, Alibaba, Ideogram' },
+  chinese: { label: 'Global & Stylized', description: 'ByteDance, Alibaba, Ideogram' },
   fast: { label: 'Fast', description: 'Quick drafts' },
   quality: { label: 'Quality', description: 'Best output' },
   vector: { label: 'Vector', description: 'Editable SVG' },

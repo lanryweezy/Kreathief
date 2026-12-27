@@ -1,5 +1,5 @@
 import { Artboard, TextLayer, ImageLayer } from '../types';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from './uuid';
 import { log } from './log';
 
 type PdfJsModule = typeof import('pdfjs-dist');
@@ -35,6 +35,37 @@ const loadPdfJs = async (): Promise<PdfJsModule> => {
   return pdfjsPromise;
 };
 
+const MAX_PDF_IMPORT_PAGES = 20;
+const PDF_PAGE_GAP_PX = 120;
+
+export function normalizePdfFontFamily(rawFontName?: string): string {
+  if (!rawFontName || typeof rawFontName !== 'string') {
+    return 'Inter';
+  }
+  const trimmed = rawFontName.trim();
+  // PDF.js emits synthetic internal font IDs like "g_d0_f1" or "g_font_1"
+  if (!trimmed || /^g_(d\d+_f\d+|font_\d+)/i.test(trimmed)) {
+    return 'Inter';
+  }
+  // Strip PDF embedded subset prefixes like "ABCDEE+Montserrat-Bold"
+  const withoutSubset = trimmed.replace(/^[A-Z]{6}\+/, '');
+  const baseFamily = withoutSubset.split(/[-_,]/)[0]?.trim();
+  return baseFamily && baseFamily.length >= 2 ? baseFamily : 'Inter';
+}
+
+export function extractPdfFontSize(transform: number[], fallbackHeight?: number): number {
+  if (Array.isArray(transform) && transform.length >= 4) {
+    const scaleX = Math.hypot(Number(transform[0]) || 0, Number(transform[1]) || 0);
+    const scaleY = Math.hypot(Number(transform[2]) || 0, Number(transform[3]) || 0);
+    const computed = scaleY > 0.5 ? scaleY : scaleX;
+    if (Number.isFinite(computed) && computed > 0.5) {
+      return Math.max(8, Math.min(400, Math.round(computed * 10) / 10));
+    }
+  }
+  const h = Number(fallbackHeight) || 16;
+  return Math.max(8, Math.min(400, Math.round(h)));
+}
+
 export const importPdfAsArtboards = async (file: File): Promise<Artboard[]> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -44,21 +75,30 @@ export const importPdfAsArtboards = async (file: File): Promise<Artboard[]> => {
         const typedarray = new Uint8Array(e.target?.result as ArrayBuffer);
         const pdf = await pdfjsLib.getDocument(typedarray).promise;
         const artboards: Artboard[] = [];
+        const totalPages = Math.min(pdf.numPages, MAX_PDF_IMPORT_PAGES);
+        let offsetX = 0;
 
-        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        if (pdf.numPages > MAX_PDF_IMPORT_PAGES) {
+          log.warn(
+            `[pdfImport] PDF has ${pdf.numPages} pages; capping import at ${MAX_PDF_IMPORT_PAGES} pages to protect memory.`
+          );
+        }
+
+        for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
           const page = await pdf.getPage(pageNum);
           const viewport = page.getViewport({ scale: 1.0 });
 
           const artboard: Artboard = {
             id: uuidv4(),
             name: `Page ${pageNum}`,
-            x: 0,
+            x: offsetX,
             y: 0,
             width: viewport.width,
             height: viewport.height,
             backgroundColor: '#ffffff',
             layers: [],
           };
+          offsetX += Math.round(viewport.width) + PDF_PAGE_GAP_PX;
 
           // Render full page to canvas to preserve images, vectors, and layout exactly
           const canvas = document.createElement('canvas');
@@ -98,22 +138,25 @@ export const importPdfAsArtboards = async (file: File): Promise<Artboard[]> => {
               continue;
             }
 
+            const fontSize = extractPdfFontSize(rawItem.transform, rawItem.height);
+            const textHeight = Math.max(fontSize, rawItem.height || fontSize * 1.2);
+
             const textLayer: TextLayer = {
               id: uuidv4(),
               type: 'text',
-              name: rawItem.str.substring(0, 10),
+              name: rawItem.str.substring(0, 18),
               text: rawItem.str,
               x: rawItem.transform[4] || 0,
-              y: viewport.height - (rawItem.transform[5] || 0) - (rawItem.height || 20), // Convert to top-left origin
-              width: rawItem.width || 100,
-              height: rawItem.height || 20,
+              y: viewport.height - (rawItem.transform[5] || 0) - textHeight, // Convert to top-left origin
+              width: Math.max(20, rawItem.width || fontSize * rawItem.str.length * 0.6),
+              height: textHeight,
               rotation: 0,
               opacity: 1,
               visible: true,
               locked: false,
 
-              fontSize: rawItem.transform[0] || 16,
-              fontFamily: rawItem.fontName || 'Inter',
+              fontSize,
+              fontFamily: normalizePdfFontFamily(rawItem.fontName),
               fontWeight: '400',
               fontStyle: 'normal',
               textDecoration: 'none',

@@ -4,7 +4,7 @@ import { isPrivateOrBlockedHostname } from '../../utils/ssrfGuard';
 import { requireAuth } from '../_auth';
 import { corsHeaders, getOrigin, handleOptions } from '../_cors';
 import { checkAndDeductCredits, getFreepikCreditCost, refundCredits } from '../_credits';
-import { registerJobOwnership, verifyJobOwnership } from '../_jobOwnership';
+import { claimAsyncJobRefund, registerJobOwnership, verifyJobOwnershipWithMeta } from '../_jobOwnership';
 import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -408,8 +408,8 @@ export default async function handler(req: Request) {
       }
 
       const ownerToken = req.headers.get('x-job-owner-token') || url.searchParams.get('jobOwnerToken');
-      const isOwner = await verifyJobOwnership('freepik', taskId, authUser.id, ownerToken);
-      if (!isOwner) {
+      const ownership = await verifyJobOwnershipWithMeta('freepik', taskId, authUser.id, ownerToken);
+      if (!ownership.owned) {
         return new Response(JSON.stringify({ error: 'You do not have permission to access this task.' }), {
           status: 403,
           headers: { 'Content-Type': 'application/json', ...responseCors, ...noStoreHeaders() },
@@ -430,6 +430,14 @@ export default async function handler(req: Request) {
       }
 
       const data = await response.json();
+      const rawStatus = String(data?.data?.status || data?.status || '').toUpperCase();
+      if (rawStatus === 'FAILED' || rawStatus === 'ERROR' || rawStatus === 'CANCELED') {
+        const refundAmount = ownership.creditCost && ownership.creditCost > 0 ? ownership.creditCost : 1;
+        const canRefund = await claimAsyncJobRefund('freepik', taskId);
+        if (canRefund) {
+          await refundCredits(authUser.id, refundAmount, `freepik_async_${rawStatus.toLowerCase()}`);
+        }
+      }
       return new Response(JSON.stringify(data), {
         status: 200,
         headers: {
@@ -512,7 +520,7 @@ export default async function handler(req: Request) {
         const taskId = typeof data?.data?.task_id === 'string' ? data.data.task_id : null;
         let ownerToken: string | null = null;
         if (taskId) {
-          const registered = await registerJobOwnership('freepik', taskId, authUser.id);
+          const registered = await registerJobOwnership('freepik', taskId, authUser.id, { creditCost });
           ownerToken = registered.token;
         }
 

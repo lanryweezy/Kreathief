@@ -133,6 +133,33 @@ export function use3DRotation(): Use3DRotationReturn {
     [is3DRotating]
   );
 
+  // Apply the filled image back to the layer
+  const applyTransformedImage = useCallback(
+    (filledCanvas: HTMLCanvasElement) => {
+      if (!layerIdRef.current) {
+        return;
+      }
+
+      const dataUrl = filledCanvas.toDataURL('image/png');
+      updateLayer(layerIdRef.current, {
+        src: dataUrl,
+        width: filledCanvas.width,
+        height: filledCanvas.height,
+      } as any);
+    },
+    [updateLayer]
+  );
+
+  const resetRotationState = useCallback(() => {
+    setIsFilling(false);
+    setFillProgress(0);
+    setIs3DRotating(false);
+    setCurrentResult(null);
+    layerIdRef.current = null;
+    imageRef.current = null;
+    canvasRef.current = null;
+  }, []);
+
   /**
    * Finish rotation — apply AI fill to empty regions and update the layer.
    */
@@ -143,8 +170,9 @@ export function use3DRotation(): Use3DRotationReturn {
 
     // Check if there are significant empty regions
     if (!currentResult.hasEmptyPixels) {
-      // No empty pixels — just apply the transform directly
+      // No empty pixels — apply directly and exit 3D rotation mode cleanly
       applyTransformedImage(currentResult.transformedCanvas);
+      resetRotationState();
       return;
     }
 
@@ -176,40 +204,13 @@ export function use3DRotation(): Use3DRotationReturn {
       log.error('[3DRotation] Fill failed', err);
       addToast('3D rotation fill failed', 'error');
     } finally {
-      setIsFilling(false);
-      setFillProgress(0);
-      setIs3DRotating(false);
-      setCurrentResult(null);
-      layerIdRef.current = null;
-      imageRef.current = null;
-      canvasRef.current = null;
+      resetRotationState();
     }
-  }, [currentResult, addToast]);
+  }, [currentResult, addToast, applyTransformedImage, resetRotationState]);
 
   const cancelRotation = useCallback(() => {
-    setIs3DRotating(false);
-    setCurrentResult(null);
-    layerIdRef.current = null;
-    imageRef.current = null;
-    canvasRef.current = null;
-  }, []);
-
-  // Apply the filled image back to the layer
-  const applyTransformedImage = useCallback(
-    (filledCanvas: HTMLCanvasElement) => {
-      if (!layerIdRef.current) {
-        return;
-      }
-
-      const dataUrl = filledCanvas.toDataURL('image/png');
-      updateLayer(layerIdRef.current, {
-        src: dataUrl,
-        width: filledCanvas.width,
-        height: filledCanvas.height,
-      } as any);
-    },
-    [updateLayer]
-  );
+    resetRotationState();
+  }, [resetRotationState]);
 
   // Keyboard shortcuts for 3D rotation mode
   useEffect(() => {

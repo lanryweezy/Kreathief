@@ -281,5 +281,52 @@ export function solveDesignLayers(
     }
   }
 
+  // 5. Compound CTA button + CTA label centering lock: keep CTA labels centered inside their button rect
+  const ctaButtons = layers.filter((l) => {
+    const anyL = l as any;
+    const role = String(anyL.aiProvenance?.role || l.name || '').toLowerCase();
+    return isShape(l.type) && /\b(cta|button|btn)\b/.test(role) && (anyL.width || 0) >= 100 && (anyL.height || 0) >= 32;
+  });
+  const usedCtaTextIds = new Set<string>();
+  for (const btn of ctaButtons) {
+    const anyBtn = btn as any;
+    const matchedText = layers.find((l) => {
+      if (l.type !== 'text' || usedCtaTextIds.has(l.id)) {
+        return false;
+      }
+      const anyT = l as any;
+      const role = String(anyT.aiProvenance?.role || l.name || '').toLowerCase();
+      const textStr = String(anyT.text || '').trim();
+      const overlapsBtn =
+        anyT.x < anyBtn.x + anyBtn.width + 12 &&
+        anyT.x + anyT.width > anyBtn.x - 12 &&
+        anyT.y < anyBtn.y + anyBtn.height + 12 &&
+        anyT.y + anyT.height > anyBtn.y - 12;
+      return overlapsBtn || (/\b(cta|button|btn)\b/.test(role) && textStr.length > 0 && textStr.length <= 42);
+    }) as any;
+
+    if (matchedText) {
+      usedCtaTextIds.add(matchedText.id);
+      const labelH = Math.max(18, Math.round((matchedText.fontSize || 18) * 1.25));
+      matchedText.x = Math.round(anyBtn.x + 10);
+      matchedText.width = Math.max(40, Math.round(anyBtn.width - 20));
+      matchedText.height = Math.min(anyBtn.height, labelH);
+      matchedText.y = Math.round(anyBtn.y + (anyBtn.height - matchedText.height) / 2);
+      matchedText.textAlign = 'center';
+      const btnBg = parseColor(layerBaseColor(btn));
+      const txtCol = parseColor(matchedText.color);
+      if (btnBg && txtCol && contrastRatio(txtCol, btnBg) < CONTRAST_TARGET) {
+        const best = bestTextColor(btnBg, preferredTextColors);
+        if (best) {
+          matchedText.color = best;
+        }
+      }
+      fixes.push({
+        layerId: matchedText.id,
+        message: `${matchedText.name || 'CTA Label'} centered and contrast-locked inside ${btn.name || 'CTA Button'}`,
+      });
+    }
+  }
+
   return { layers, fixes };
 }

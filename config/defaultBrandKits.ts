@@ -72,7 +72,7 @@ const SEED_BRAND_ENTRIES: SeedBrandEntry[] = [
   {
     id: 'brand-default-mtn',
     name: 'MTN',
-    domain: 'mtn.ng',
+    domain: 'mtn.com',
     category: 'African Leaders',
     colors: ['#FFCC00', '#000000', '#FFFFFF', '#00678F', '#1F2937'],
     fonts: ['Space Grotesk', 'Inter'],

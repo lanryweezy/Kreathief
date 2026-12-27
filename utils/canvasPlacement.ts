@@ -9,7 +9,7 @@
  * Layer ids are re-minted on every placement so applying the same variant twice
  * (or next to its source) never produces colliding ids across artboards.
  */
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from './uuid';
 import type { Artboard, Layer } from '../types';
 
 export const ARTBOARD_GAP = 100;
@@ -57,10 +57,18 @@ export function cloneLayersWithFreshIds(layers: Layer[]): Layer[] {
       continue;
     }
     layer.id = remap(layer.id);
-    if (layer.groupId) layer.groupId = remap(layer.groupId);
-    if (layer.maskLayerId) layer.maskLayerId = remap(layer.maskLayerId);
-    if (layer.motionPathId) layer.motionPathId = remap(layer.motionPathId);
-    if (Array.isArray(layer.children)) layer.children = layer.children.map(remap);
+    if (layer.groupId) {
+      layer.groupId = remap(layer.groupId);
+    }
+    if (layer.maskLayerId) {
+      layer.maskLayerId = remap(layer.maskLayerId);
+    }
+    if (layer.motionPathId) {
+      layer.motionPathId = remap(layer.motionPathId);
+    }
+    if (Array.isArray(layer.children)) {
+      layer.children = layer.children.map(remap);
+    }
   }
   return cloned as Layer[];
 }

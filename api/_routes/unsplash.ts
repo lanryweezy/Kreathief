@@ -1,5 +1,5 @@
 import { log } from '../../utils/log';
-import { cacheHeaders, noStoreHeaders } from '../../utils/cacheHeaders';
+import { cacheHeaders } from '../../utils/cacheHeaders';
 import { requireAuth } from '../_auth';
 import { fetchWithTimeout } from '../_fetch';
 import { checkRateLimitAsync, getTrustedClientIp } from '../_rateLimit';

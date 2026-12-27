@@ -22,7 +22,93 @@ import {
 } from '../../mcp/kreathiefMcpCore';
 
 const MAX_SESSIONS = 200;
+const MCP_SESSION_TTL_SECONDS = 60 * 60 * 2; // 2 hours
 const sessionProjects = new Map<string, McpProjectState>();
+
+function getUpstashSessionConfig(): { url: string; token: string } | null {
+  const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').trim().replace(/\/+$/, '');
+  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '').trim();
+  if (!url || !token) {
+    return null;
+  }
+  return { url, token };
+}
+
+async function readSessionProjectFromRedis(sessionId: string): Promise<McpProjectState | null> {
+  const redis = getUpstashSessionConfig();
+  if (!redis) {
+    return null;
+  }
+  try {
+    const res = await fetchWithTimeout(
+      `${redis.url}/get/${encodeURIComponent(`mcp_sess:${sessionId}`)}`,
+      {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${redis.token}` },
+      },
+      1500
+    );
+    if (!res.ok) {
+      return null;
+    }
+    const payload = (await res.json()) as { result?: unknown };
+    if (typeof payload?.result === 'string' && payload.result) {
+      const parsed = JSON.parse(payload.result) as McpProjectState;
+      if (parsed && Array.isArray(parsed.artboards)) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Non-fatal fallback to local isolate cache
+  }
+  return null;
+}
+
+async function writeSessionProjectToRedis(sessionId: string, project: McpProjectState): Promise<void> {
+  const redis = getUpstashSessionConfig();
+  if (!redis) {
+    return;
+  }
+  try {
+    const serialized = JSON.stringify(project);
+    if (serialized.length > 500_000) {
+      return;
+    }
+    await fetchWithTimeout(
+      `${redis.url}/pipeline`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${redis.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify([['SET', `mcp_sess:${sessionId}`, serialized, 'EX', String(MCP_SESSION_TTL_SECONDS)]]),
+      },
+      1500
+    );
+  } catch {
+    // Non-fatal fallback
+  }
+}
+
+async function deleteSessionProjectFromRedis(sessionId: string): Promise<void> {
+  const redis = getUpstashSessionConfig();
+  if (!redis) {
+    return;
+  }
+  try {
+    await fetchWithTimeout(
+      `${redis.url}/del/${encodeURIComponent(`mcp_sess:${sessionId}`)}`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${redis.token}` },
+      },
+      1500
+    );
+  } catch {
+    // Non-fatal
+  }
+}
 
 function getCorsHeaders(): Record<string, string> {
   return {
@@ -156,16 +242,21 @@ async function listSupabasePacks(): Promise<Array<{ id: string; title: string; c
   }
 }
 
-function getOrCreateSessionProject(sessionId: string): McpProjectState {
+async function getOrCreateSessionProject(sessionId: string): Promise<McpProjectState> {
   let project = sessionProjects.get(sessionId);
   if (!project) {
+    const remote = await readSessionProjectFromRedis(sessionId);
+    if (remote) {
+      project = remote;
+    } else {
+      project = createDefaultMcpProject();
+    }
     if (sessionProjects.size >= MAX_SESSIONS) {
       const oldestKey = sessionProjects.keys().next().value;
       if (oldestKey) {
         sessionProjects.delete(oldestKey);
       }
     }
-    project = createDefaultMcpProject();
     sessionProjects.set(sessionId, project);
   }
   return project;
@@ -220,6 +311,7 @@ export default async function handler(req: Request): Promise<Response> {
 
   if (req.method === 'DELETE') {
     sessionProjects.delete(sessionId);
+    await deleteSessionProjectFromRedis(sessionId);
     return new Response(null, { status: 204, headers: { 'Mcp-Session-Id': sessionId, ...headers } });
   }
 
@@ -272,13 +364,18 @@ export default async function handler(req: Request): Promise<Response> {
     getProject: async () => getOrCreateSessionProject(sessionId),
     saveProject: async (proj) => {
       sessionProjects.set(sessionId, proj);
+      await writeSessionProjectToRedis(sessionId, proj);
     },
     searchCutouts: searchSupabaseCutouts,
     listPacks: listSupabasePacks,
-    ...(supa
+    ...(authUser && supa
       ? {
           broadcastToLiveCanvas: async (roomCode, proj) => {
-            const channel = `kreathief:mcp:${roomCode}`;
+            const cleanRoom = String(roomCode || '').trim();
+            if (!/^[a-zA-Z0-9_-]{8,64}$/.test(cleanRoom)) {
+              throw new Error('Invalid roomCode (expected 8-64 alphanumeric characters)');
+            }
+            const channel = `kreathief:mcp:${cleanRoom}`;
             const res = await fetchWithTimeout(
               `${supa.url}/realtime/v1/api/broadcast`,
               {
@@ -293,7 +390,7 @@ export default async function handler(req: Request): Promise<Response> {
                     {
                       topic: `realtime:${channel}`,
                       event: 'canvas_sync',
-                      payload: { project: proj, sentAt: Date.now() },
+                      payload: { project: proj, sentAt: Date.now(), senderId: authUser.id },
                     },
                   ],
                 }),
@@ -302,12 +399,17 @@ export default async function handler(req: Request): Promise<Response> {
             );
             return { delivered: res.ok, channel };
           },
-        }
-      : {}),
-    ...(authUser && supa
-      ? {
           saveProjectToCloud: async (proj) => {
             const cloudId = proj.id || `proj_${Date.now().toString(36)}`;
+            const firstBoard = Array.isArray(proj.artboards) ? proj.artboards[0] : undefined;
+            const bgColor = firstBoard?.backgroundColor || '#ffffff';
+            const canvasSize = firstBoard
+              ? {
+                  width: firstBoard.width || 1080,
+                  height: firstBoard.height || 1080,
+                  name: firstBoard.name || 'Canvas',
+                }
+              : { width: 1080, height: 1080, name: 'Square' };
             const res = await fetchWithTimeout(
               `${supa.url}/rest/v1/projects`,
               {
@@ -322,7 +424,14 @@ export default async function handler(req: Request): Promise<Response> {
                   id: cloudId,
                   user_id: authUser.id,
                   name: proj.name,
-                  data: proj,
+                  state: {
+                    artboards: proj.artboards || [],
+                    activeArtboardId: proj.activeArtboardId || firstBoard?.id || 'default',
+                    canvasBackgroundColor: bgColor,
+                    canvasSize,
+                  },
+                  canvas_size: canvasSize,
+                  background_color: bgColor,
                   updated_at: new Date().toISOString(),
                 }),
               },
@@ -333,12 +442,12 @@ export default async function handler(req: Request): Promise<Response> {
             }
             return {
               cloudProjectId: cloudId,
-              url: `https://www.kreathief.com/editor?project=${encodeURIComponent(cloudId)}`,
+              url: `https://www.kreathief.com/editor?id=${encodeURIComponent(cloudId)}`,
             };
           },
           loadProjectFromCloud: async (cloudProjectId) => {
             const res = await fetchWithTimeout(
-              `${supa.url}/rest/v1/projects?id=eq.${encodeURIComponent(cloudProjectId)}&user_id=eq.${encodeURIComponent(authUser.id)}&select=id,name,data&limit=1`,
+              `${supa.url}/rest/v1/projects?id=eq.${encodeURIComponent(cloudProjectId)}&user_id=eq.${encodeURIComponent(authUser.id)}&select=id,name,state&limit=1`,
               {
                 method: 'GET',
                 headers: {
@@ -354,10 +463,10 @@ export default async function handler(req: Request): Promise<Response> {
             }
             const rows = (await res.json()) as any[];
             const row = Array.isArray(rows) ? rows[0] : null;
-            if (!row?.data || !Array.isArray(row.data.artboards)) {
+            if (!row?.state || !Array.isArray(row.state.artboards)) {
               return null;
             }
-            return { ...row.data, id: row.id, name: row.name || row.data.name };
+            return { ...row.state, id: row.id, name: row.name || row.state.name || 'Untitled Design' };
           },
         }
       : {}),

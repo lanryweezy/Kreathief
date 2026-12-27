@@ -253,7 +253,12 @@ strokeProfileStrategies.set('taper-end', {
 strokeProfileStrategies.set('taper-both', {
   id: 'taper-both',
   label: 'Taper Both',
-  getWidth: (t, baseWidth) => baseWidth * (0.2 + 0.8 * (1 - Math.abs(0.5 - t) * 2)),
+  // Smooth rounded brush-tip plateau (no harsh diamond spike in the middle)
+  getWidth: (t, baseWidth) => {
+    const clamped = Math.max(0, Math.min(1, t));
+    const envelope = Math.pow(Math.sin(clamped * Math.PI), 0.45);
+    return baseWidth * (0.45 + 0.55 * envelope);
+  },
 });
 
 export function profileWidthFn(profile: string, baseWidth: number) {

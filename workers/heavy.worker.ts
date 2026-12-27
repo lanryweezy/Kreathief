@@ -109,6 +109,7 @@ if (typeof self !== 'undefined' && typeof (self as any).postMessage === 'functio
             const { removeBackground } = await import('@imgly/background-removal');
             let lastPct = 5;
             resultBlob = await removeBackground(payload.imageUrl, {
+              publicPath: 'https://staticimgly.com/@imgly/background-removal-data/1.7.0/dist/',
               progress: (key: string, current: number, total: number) => {
                 const pct = total > 0 ? Math.min(99, Math.max(5, Math.round((current / total) * 100))) : 25;
                 if (pct - lastPct >= 4 || pct >= 99) {

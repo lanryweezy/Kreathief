@@ -183,7 +183,54 @@ export interface ArtboardAudioTrack {
   peaks?: number[]; // normalized 0..1 waveform bars
   transients?: number[]; // detected beat onset timestamps in seconds
   detectedBpm?: number; // auto-detected tempo in BPM
+  kind?: 'music' | 'voiceover' | 'sfx';
+  scriptText?: string;
+  voiceLabel?: string;
+  providerModel?: string;
 }
+
+export interface CaptionWordChunk {
+  text: string;
+  start: number; // seconds
+  end: number; // seconds
+}
+
+export type KaraokeCaptionStyle = 'capcut-pop' | 'hormozi-gold' | 'neon-pill' | 'clean-subtitle';
+
+export interface ArtboardCaptionTrack {
+  id: string;
+  language?: string;
+  fullText: string;
+  words: CaptionWordChunk[];
+  style: KaraokeCaptionStyle;
+  enabled: boolean;
+  positionY?: number; // 0.1..0.92 vertical ratio (default 0.74)
+  fontSize?: number; // base px on 1080w canvas (default 58)
+  wordsPerLine?: number; // default 4
+  highlightColor?: string;
+  textColor?: string;
+  uppercase?: boolean;
+  sourceAudioUrl?: string;
+}
+
+export interface ArtboardVideoBackdrop {
+  id: string;
+  src: string;
+  posterSrc?: string;
+  name?: string;
+  model?: string;
+  duration?: number;
+  startOffset?: number; // trim start in seconds
+  loop?: boolean; // default true
+  muted?: boolean; // default true
+  volume?: number; // 0 to 1
+  opacity?: number; // 0 to 1
+  fit?: 'cover' | 'contain' | 'fill';
+  playbackRate?: number; // default 1
+  vignetteOverlay?: number; // 0 to 0.75 darkening scrim for crisp typography contrast
+}
+
+export type AudioMasteringPresetId = 'flat' | 'broadcast-voice' | 'warm-podcast' | 'club-bass' | 'crisp-social';
 
 export interface ArtboardMotionSettings {
   camera?: ArtboardCameraPreset;
@@ -193,6 +240,37 @@ export interface ArtboardMotionSettings {
   overlayIntensity?: number; // 0.3 to 2.0
   socialSafeZone?: SocialSafeZonePreset;
   audioTrack?: ArtboardAudioTrack | null;
+  sfxTrack?: ArtboardAudioTrack | null;
+  voiceoverTrack?: ArtboardAudioTrack | null;
+  captionTrack?: ArtboardCaptionTrack | null;
+  videoBackdrop?: ArtboardVideoBackdrop | null;
+  duration?: number; // seconds per scene
+  transition?: string; // outgoing scene transition preset id
+  masteringPreset?: AudioMasteringPresetId;
+  limiterEnabled?: boolean;
+  eqGainsDb?: [number, number, number, number, number]; // 80Hz, 250Hz, 1kHz, 4kHz, 12kHz
+}
+
+export type KeyframeProperty = 'x' | 'y' | 'scaleX' | 'scaleY' | 'rotation' | 'opacity' | 'trimStart' | 'trimEnd';
+
+export type CubicBezierTuple = [number, number, number, number];
+
+export interface PropertyKeyframe {
+  time: number; // seconds
+  value: number;
+  cubicBezier?: CubicBezierTuple; // outgoing curve to next keyframe
+}
+
+export interface PropertyKeyframeTrack {
+  property: KeyframeProperty;
+  keyframes: PropertyKeyframe[];
+}
+
+export interface TrimPathAnimation {
+  enabled: boolean;
+  start: number; // 0..100
+  end: number; // 0..100
+  offset?: number; // degrees or percent shift 0..100
 }
 
 export interface AnimationSettings {
@@ -213,6 +291,10 @@ export interface AnimationSettings {
   smartAnimate?: boolean;
   smartAnimateDuration?: number;
   smartAnimateEasing?: 'ease' | 'ease-in-out' | 'ease-out' | 'spring' | 'bounce' | 'linear';
+  cubicBezier?: CubicBezierTuple;
+  keyframes?: PropertyKeyframeTrack[];
+  parentLayerId?: string | null;
+  trimPath?: TrimPathAnimation;
 }
 
 export type BlurMode = 'gaussian' | 'motion' | 'spin' | 'zoom' | 'tilt-shift';
@@ -690,6 +772,7 @@ export interface RelightConfig {
 export interface ImageLayer extends LayerBase {
   type: 'image';
   src: string;
+  originalSrc?: string;
   flipX: boolean;
   flipY: boolean;
   cornerRadius?: number;
@@ -705,6 +788,15 @@ export interface ImageLayer extends LayerBase {
   colorTint?: ColorTint;
   printEffect?: PrintEffectConfig;
   tornEdge?: TornEdgeConfig;
+  // Native AI video layer / backdrop support (frame-synced to Timeline & MP4 export)
+  videoSrc?: string;
+  videoLoop?: boolean;
+  videoMuted?: boolean;
+  videoVolume?: number;
+  videoStartOffset?: number;
+  videoDuration?: number;
+  videoPlaybackRate?: number;
+  isVideoBackdrop?: boolean;
 }
 
 export interface AdjustmentLayer extends LayerBase {
