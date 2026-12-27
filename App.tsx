@@ -50,6 +50,7 @@ const BenchmarksPage = React.lazy(() =>
   import('./components/pages/BenchmarksPage').then((m) => ({ default: m.BenchmarksPage }))
 );
 const McpPage = React.lazy(() => import('./components/pages/McpPage').then((m) => ({ default: m.McpPage })));
+const ArenaPage = React.lazy(() => import('./components/pages/ArenaPage').then((m) => ({ default: m.ArenaPage })));
 const RemixDesignPage = React.lazy(() =>
   import('./components/pages/RemixDesignPage').then((m) => ({ default: m.RemixDesignPage }))
 );
@@ -84,6 +85,9 @@ const PUBLIC_STATIC_PATHS = new Set([
   '/mockup-proof',
   '/benchmarks',
   '/mcp',
+  '/claude',
+  '/chatgpt',
+  '/arena',
   '/demo',
   '/templates',
   '/canvas',
@@ -120,7 +124,10 @@ function isPublicMarketingRoute(pathname: string, search: string): boolean {
     pathname === '/pricing' ||
     pathname === '/mockup-proof' ||
     pathname === '/benchmarks' ||
-    pathname === '/mcp'
+    pathname === '/mcp' ||
+    pathname === '/claude' ||
+    pathname === '/chatgpt' ||
+    pathname === '/arena'
   ) {
     return true;
   }
@@ -211,6 +218,9 @@ const App: React.FC = () => {
             <Route path="/mockup-proof" element={<MockupClientProofView />} />
             <Route path="/benchmarks" element={<BenchmarksPage />} />
             <Route path="/mcp" element={<McpPage />} />
+            <Route path="/claude" element={<McpPage defaultClient="claude-desktop" />} />
+            <Route path="/chatgpt" element={<McpPage defaultClient="chatgpt" />} />
+            <Route path="/arena" element={<ArenaPage />} />
             <Route path="/remix" element={<RemixDesignPage />} />
             <Route path="/remix/:slug" element={<RemixDesignPage />} />
             <Route path="/demo" element={<ShowcasePage />} />

@@ -122,18 +122,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
                   Tools
                   <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-neutral-400 to-white transition-all group-hover:w-full"></span>
                 </Link>
-                <a
-                  href="#templates"
-                  className="text-sm font-bold text-gray-400 hover:text-white transition-colors relative group"
-                >
-                  Templates
-                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-neutral-400 to-white transition-all group-hover:w-full"></span>
-                </a>
                 <Link
-                  to="/compare"
+                  to="/mcp"
                   className="text-sm font-bold text-gray-400 hover:text-white transition-colors relative group"
                 >
-                  Compare
+                  MCP
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-neutral-400 to-white transition-all group-hover:w-full"></span>
+                </Link>
+                <Link
+                  to="/arena"
+                  className="text-sm font-bold text-gray-400 hover:text-white transition-colors relative group"
+                >
+                  Arena
                   <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-neutral-400 to-white transition-all group-hover:w-full"></span>
                 </Link>
                 <a
@@ -199,19 +199,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
                 >
                   Tools
                 </Link>
-                <a
-                  href="#templates"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
-                >
-                  Templates
-                </a>
                 <Link
-                  to="/compare"
+                  to="/mcp"
                   onClick={() => setIsMobileMenuOpen(false)}
                   className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
                 >
-                  Compare
+                  MCP
+                </Link>
+                <Link
+                  to="/arena"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
+                >
+                  Arena
                 </Link>
                 <a
                   href="#pricing"

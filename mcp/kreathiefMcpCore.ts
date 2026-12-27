@@ -1148,6 +1148,89 @@ export const KREATHIEF_MCP_PROMPTS = [
     description: 'Inspect the active canvas, run the 4-axis Critic Panel, auto-fix layout/contrast issues, and export.',
     arguments: [{ name: 'brand_voice', description: 'Optional brand voice to enforce', required: false }],
   },
+  {
+    name: 'headline-multiplier',
+    description:
+      'Create up to 10 editable versions of a static ad changing ONLY the headline layer while keeping product, layout, and brand locked ($0 image regen).',
+    arguments: [
+      { name: 'count', description: 'Number of headline variations (default 10)', required: false },
+      { name: 'offer', description: 'Product or campaign angle to write variations around', required: false },
+    ],
+  },
+  {
+    name: 'ad-resizer',
+    description:
+      'Adapt an editable static ad across 1:1 Feed, 4:5 Portrait, and 9:16 Story placements without clipping copy.',
+    arguments: [
+      { name: 'placements', description: 'Comma-separated placements (default 1:1, 4:5, 9:16)', required: false },
+    ],
+  },
+  {
+    name: 'ad-localizer',
+    description:
+      'Localize editable text layers on a static ad into new languages while preserving layout, brand colors, and offer hierarchy.',
+    arguments: [
+      {
+        name: 'languages',
+        description: 'Target languages (e.g., Spanish, French, German, Nigerian Pidgin)',
+        required: true,
+      },
+    ],
+  },
+  {
+    name: 'url-to-ad',
+    description:
+      'Turn any store or product URL into a brand-locked 4-format editable Meta/IG ad pack plus product mockup.',
+    arguments: [{ name: 'url', description: 'Product or brand website URL', required: true }],
+  },
+  {
+    name: 'research-to-ads',
+    description:
+      'Research a product and competitors, then generate 5 editable static Meta ads with distinct positioning angles.',
+    arguments: [{ name: 'product', description: 'Product name and target audience', required: true }],
+  },
+  {
+    name: 'customer-voice-ads',
+    description: 'Turn real customer reviews or social comments into high-converting square social proof ads.',
+    arguments: [{ name: 'reviews', description: 'Pasted customer quotes or review snippets', required: true }],
+  },
+  {
+    name: 'streetwear-drop',
+    description:
+      'Generate a coordinated streetwear drop: Swiss poster, curved vector seal copy, and 450GSM heavyweight hoodie mockup blueprint.',
+    arguments: [
+      { name: 'brand', description: 'Streetwear brand name', required: true },
+      { name: 'drop_name', description: 'Capsule or drop edition (e.g., DROP 004)', required: false },
+    ],
+  },
+  {
+    name: 'carousel-director',
+    description:
+      'Generate a 5-10 slide monochrome editorial carousel with locked margins, consistent typography, and automatic slide numbers.',
+    arguments: [
+      { name: 'topic', description: 'Carousel topic or thesis', required: true },
+      { name: 'slides', description: 'Slide count (5-10, default 6)', required: false },
+    ],
+  },
+  {
+    name: 'cmyk-preflight',
+    description:
+      'Audit typography contrast, layer overlaps, logo DPI, and 3mm print safe-zones before exporting print-ready CMYK PDF/X.',
+    arguments: [{ name: 'format', description: 'Print format (e.g., A4 flyer, A5, business card)', required: false }],
+  },
+  {
+    name: 'buffer-publish',
+    description:
+      'Design an editable carousel or launch poster in Kreathief MCP, pass automated QA, and prepare exports for Buffer MCP scheduling.',
+    arguments: [
+      { name: 'topic', description: 'Campaign or post topic', required: true },
+      {
+        name: 'channels',
+        description: 'Target social channels (e.g., X, Instagram, LinkedIn, Pinterest)',
+        required: false,
+      },
+    ],
+  },
 ];
 
 export const KREATHIEF_MCP_TOOLS = [
@@ -1603,6 +1686,28 @@ export const KREATHIEF_MCP_TOOLS = [
     },
   },
   {
+    name: 'generate_headline_variants',
+    description:
+      'Deterministically clone the active or target artboard across 2-12 headline strings, mutating ONLY the primary headline text layer while keeping product photos, shapes, brand colors, and margins 100% locked ($0 image regen).',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    inputSchema: {
+      type: 'object',
+      required: ['headlines'],
+      properties: {
+        headlines: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Array of 2 to 12 distinct headline strings to test.',
+        },
+        artboardId: { type: 'string', description: 'Optional source artboard ID (defaults to active artboard).' },
+        headlineLayerId: {
+          type: 'string',
+          description: 'Optional exact text layer ID to vary (defaults to the largest headline text layer).',
+        },
+      },
+    },
+  },
+  {
     name: 'export',
     description:
       'Export the active or target Kreathief artboard to standalone SVG, PNG (local stdio with sharp), or Kreathief project JSON.',
@@ -1625,6 +1730,7 @@ const MUTATING_HISTORY_TOOLS = new Set([
   'manage_artboards',
   'apply_brand_skin',
   'generate_campaign_pack',
+  'generate_headline_variants',
   'auto_fix_layout',
   'reorder_layers',
   'align_layers',
@@ -1759,6 +1865,59 @@ export async function handleKreathiefMcpRequest(
                 },
               },
             ],
+          },
+        };
+      }
+      const skillPromptMap: Record<string, { description: string; text: string }> = {
+        'headline-multiplier': {
+          description: 'Generate multiple headline-only static ad variants with locked layout.',
+          text: `Inspect the active canvas with inspect_canvas. Write ${pArgs.count || '10'} distinct, high-converting headline angles${pArgs.offer ? ` for "${pArgs.offer}"` : ''}, then call generate_headline_variants(headlines=[...]) so ONLY the headline layer changes while product, background, and brand stay untouched. Run critique_design and return open_in_studio.`,
+        },
+        'ad-resizer': {
+          description: 'Resize a static ad cleanly across social placements.',
+          text: `Inspect the active canvas with inspect_canvas, then call generate_campaign_pack to adapt the ad cleanly across ${pArgs.placements || 'instagram-post (1:1), church-flyer (4:5), and whatsapp-status (9:16)'}. Verify zero overlaps with critique_design + auto_fix_layout and return open_in_studio.`,
+        },
+        'ad-localizer': {
+          description: 'Localize editable text layers across languages while keeping design locked.',
+          text: `Call inspect_canvas to read all text layers. Translate only the text layers into ${pArgs.languages || 'Spanish and French'} while keeping brand terms, layout geometry, and visual hierarchy identical across cloned artboards via manage_artboards + update_layers. Run critique_design and return open_in_studio.`,
+        },
+        'url-to-ad': {
+          description: 'Turn a product/website URL into an editable ad pack.',
+          text: `Use product context from "${pArgs.url || 'the provided product URL'}" to call media_designer_generate_poster and generate_campaign_pack across 1:1, 4:5, and 9:16 with strict brand palette matching. Run critique_design + auto_fix_layout and return open_in_studio.`,
+        },
+        'research-to-ads': {
+          description: 'Generate 5 distinct static Meta ad angles from product research.',
+          text: `Identify 5 distinct positioning angles (pain point, social proof, comparison, offer urgency, founder story) for "${pArgs.product || 'the product'}". Build an editable base static ad via media_designer_generate_poster, clone into 5 variants with generate_headline_variants, run critique_design, and return open_in_studio.`,
+        },
+        'customer-voice-ads': {
+          description: 'Turn customer reviews into high-converting square social proof ads.',
+          text: `Pick the sharpest customer hook from "${pArgs.reviews || 'the attached customer feedback'}" and build a crisp 1:1 social proof ad using media_designer_generate_poster with high-contrast quote typography. Run critique_design + auto_fix_layout and return open_in_studio.`,
+        },
+        'streetwear-drop': {
+          description: 'Build a complete streetwear capsule poster + 450GSM mockup blueprint.',
+          text: `Build a Swiss-brutalist launch poster via media_designer_generate_poster for "${pArgs.brand || 'STREET HEART'}" (${pArgs.drop_name || 'DROP 004'}) and produce the 10-piece mockup blueprint via media_designer_brand_kit_mockups (checking 300 DPI print preflight). Run critique_design and return open_in_studio.`,
+        },
+        'carousel-director': {
+          description: 'Generate a cohesive multi-slide editorial carousel.',
+          text: `Call media_designer_generate_carousel(topic="${pArgs.topic || 'Why Editable Layered Design Beats Flat AI PNGs'}", slideCount=${Number(pArgs.slides) || 6}, format="linkedin-4-5"). Polish copy per slide via update_layers, verify contrast with critique_design, and return open_in_studio.`,
+        },
+        'cmyk-preflight': {
+          description: 'Run strict print preflight checks before CMYK PDF/X export.',
+          text: `Call inspect_canvas and critique_design on the ${pArgs.format || 'active print'} layout. Verify safe-zone margins for 3mm bleed, resolve any hard overlap or contrast errors with auto_fix_layout, and return open_in_studio ready for CMYK PDF/X export.`,
+        },
+        'buffer-publish': {
+          description: 'Design in Kreathief MCP, QA automatically, and prepare assets for Buffer MCP scheduling.',
+          text: `Use media_designer_generate_carousel(topic="${pArgs.topic || 'Product Launch Breakdown'}", slideCount=6) to build editable slides, run critique_design + auto_fix_layout, export SVG/PNG outputs, and prepare caption + slide payloads ready for Buffer MCP scheduling across ${pArgs.channels || 'X, Instagram, LinkedIn, and Pinterest'}.`,
+        },
+      };
+      const matchedSkill = skillPromptMap[pName];
+      if (matchedSkill) {
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            description: matchedSkill.description,
+            messages: [{ role: 'user', content: { type: 'text', text: matchedSkill.text } }],
           },
         };
       }
@@ -3208,6 +3367,81 @@ export async function handleKreathiefMcpRequest(
             safeMarginPx: 72,
             format,
             artboardIds: slides.map((s) => s.id),
+          }),
+        };
+      }
+
+      if (toolName === 'generate_headline_variants') {
+        const rawHeadlines = Array.isArray(args.headlines)
+          ? args.headlines.map((h: unknown) => String(h || '').trim()).filter(Boolean)
+          : [];
+        if (rawHeadlines.length === 0) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: toolError('Provide at least 1 non-empty headline string in "headlines".'),
+          };
+        }
+        const headlines = rawHeadlines.slice(0, 12);
+        const project = await adapter.getProject(args.projectId);
+        const sourceBoard = getTargetArtboard(project, args.artboardId);
+        const textLayers = (sourceBoard.layers || []).filter((l) => l.type === 'text') as TextLayer[];
+        const targetHeadline =
+          (args.headlineLayerId ? textLayers.find((l) => l.id === args.headlineLayerId) : null) ||
+          textLayers.slice().sort((a, b) => {
+            const aBoost = /headline|title|hero/i.test(a.name || '') ? 1000 : 0;
+            const bBoost = /headline|title|hero/i.test(b.name || '') ? 1000 : 0;
+            return b.fontSize + bBoost - (a.fontSize + aBoost);
+          })[0];
+
+        if (!targetHeadline) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: toolError('Source artboard has no text layer to vary. Add a headline layer first.'),
+          };
+        }
+
+        const ts = Date.now().toString(36);
+        const baseX = Math.max(0, ...project.artboards.map((a) => (a.x || 0) + (a.width || 1080) + 80));
+        const createdVariants: Array<{ artboardId: string; name: string; headline: string }> = [];
+
+        headlines.forEach((headlineText, idx) => {
+          const variantBoardId = `hv-${idx + 1}-${ts}`;
+          const clonedLayers: Layer[] = (sourceBoard.layers || []).map((layer) => {
+            const cloned = structuredClone(layer);
+            cloned.id = `${layer.id}_v${idx + 1}_${ts}`;
+            if (layer.id === targetHeadline.id && cloned.type === 'text') {
+              (cloned as TextLayer).text = headlineText;
+            }
+            return cloned;
+          });
+          const variantBoard: Artboard = {
+            id: variantBoardId,
+            name: `${sourceBoard.name} — Variant ${idx + 1}`,
+            x: baseX + idx * ((sourceBoard.width || 1080) + 80),
+            y: sourceBoard.y || 0,
+            width: sourceBoard.width || 1080,
+            height: sourceBoard.height || 1080,
+            backgroundColor: sourceBoard.backgroundColor,
+            layers: clonedLayers,
+          };
+          project.artboards.push(variantBoard);
+          createdVariants.push({ artboardId: variantBoardId, name: variantBoard.name, headline: headlineText });
+        });
+
+        project.updatedAt = Date.now();
+        await adapter.saveProject(project);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            sourceArtboardId: sourceBoard.id,
+            headlineLayerName: targetHeadline.name,
+            variantCount: createdVariants.length,
+            lockedNonHeadlineLayers: Math.max(0, (sourceBoard.layers || []).length - 1),
+            imageGenerationCostUsd: 0,
+            variants: createdVariants,
           }),
         };
       }

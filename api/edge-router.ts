@@ -1,3 +1,4 @@
+import arenaHandler from './_routes/arena';
 import assetsHandler from './_routes/assets';
 import brandExtractHandler from './_routes/brand-extract';
 import configHandler from './_routes/config';
@@ -27,6 +28,7 @@ export const config = {
 };
 
 const ROUTE_HANDLERS: Record<string, (req: Request) => Promise<Response>> = {
+  arena: arenaHandler,
   assets: assetsHandler,
   'brand-extract': brandExtractHandler,
   config: configHandler,

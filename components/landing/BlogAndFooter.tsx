@@ -123,6 +123,7 @@ export const Footer: React.FC = () => {
     { label: 'Design Styles (68)', href: '/design-styles' },
     { label: 'Canvas & Print Sizes', href: '/sizes' },
     { label: 'Kreathief vs Canva', href: '/compare/kreathief-vs-canva' },
+    { label: 'Design Arena (Blind Elo)', href: '/arena' },
     { label: 'Kreathief MCP (Claude & ChatGPT)', href: '/mcp' },
     { label: 'Opus 5.6 vs GPT-6.3 Benchmarks', href: '/benchmarks' },
     { label: 'Node', href: '/node' },

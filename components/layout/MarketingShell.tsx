@@ -14,6 +14,8 @@ export type MarketingNavSection =
   | 'blog'
   | 'showcase'
   | 'node'
+  | 'mcp'
+  | 'arena'
   | 'static';
 
 export const MARKETING_PRIMARY_CTA_CLASS =
@@ -86,8 +88,8 @@ interface MarketingShellProps {
 const NAV_ITEMS: Array<{ label: string; to: string; section: MarketingNavSection; isAnchor?: boolean }> = [
   { label: 'Features', to: '/#features', section: 'home', isAnchor: true },
   { label: 'Tools', to: '/tools', section: 'tools' },
-  { label: 'Styles', to: '/design-styles', section: 'styles' },
-  { label: 'Compare', to: '/compare', section: 'compare' },
+  { label: 'MCP', to: '/mcp', section: 'mcp' },
+  { label: 'Arena', to: '/arena', section: 'arena' },
   { label: 'Pricing', to: '/pricing', section: 'pricing' },
   { label: 'Blog', to: '/blog', section: 'blog' },
 ];
