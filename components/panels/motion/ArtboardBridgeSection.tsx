@@ -248,6 +248,7 @@ export const ArtboardBridgeSection: React.FC<ArtboardBridgeSectionProps> = ({ ar
       const result = await animateBetweenArtboards({
         startArtboard: startAb,
         endArtboard: endAb,
+        provider: 'openrouter',
         model,
         prompt: transitionPrompt,
         rigId,
@@ -344,8 +345,8 @@ export const ArtboardBridgeSection: React.FC<ArtboardBridgeSectionProps> = ({ ar
       </div>
 
       <p className="text-[10.5px] text-zinc-400 leading-relaxed">
-        Render Artboard 1 as the Start Frame and Artboard 2 as the End Frame, then bridge them with Kling v3 Pro,
-        Seedance Pro, or Veo 3.1 cinema camera rigs while keeping Kreathief typography editable on top.
+        Render Artboard 1 as the Start Frame and Artboard 2 as the End Frame, then bridge them via OpenRouter (Happy
+        Wan, Seedance 2.6, or Veo 3.1) while keeping Kreathief typography editable on top.
       </p>
 
       {/* Start / End Artboard Keyframe Pickers */}

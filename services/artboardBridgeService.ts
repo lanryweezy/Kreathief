@@ -21,6 +21,11 @@ import {
   type VideoResolutionTier,
 } from './falVideoService';
 import {
+  generateOrEditOpenRouterVideo,
+  mapFalModelToOpenRouterVideoModel,
+  type OpenRouterVideoModelId,
+} from './openrouterVideoService';
+import {
   composeCinemaDirectorPrompt,
   type CinemaCameraRigId,
   type CinemaOpticalPresetId,
@@ -107,7 +112,8 @@ export async function renderArtboardKeyframeDataUrl(
 export interface AnimateBetweenArtboardsParams {
   startArtboard: Artboard;
   endArtboard: Artboard;
-  model?: FrontierVideoModelId;
+  provider?: 'openrouter' | 'fal';
+  model?: FrontierVideoModelId | OpenRouterVideoModelId;
   prompt?: string;
   rigId?: CinemaCameraRigId;
   opticalId?: CinemaOpticalPresetId;
@@ -141,9 +147,12 @@ export async function animateBetweenArtboards(
   params: AnimateBetweenArtboardsParams
 ): Promise<AnimateBetweenArtboardsResult> {
   const startedAt = Date.now();
-  const model: FrontierVideoModelId = params.model || 'fal-ai/kling-video/v3/pro/image-to-video';
+  const model = params.model || 'fal-ai/kling-video/v3/pro/image-to-video';
   const aspectRatio = inferBridgeAspectRatio(params.startArtboard);
   const renderKeyframe = params.renderKeyframeFn || ((ab: Artboard) => renderArtboardKeyframeDataUrl(ab));
+  const useOpenRouter =
+    !params.generateVideoFn &&
+    (params.provider === 'openrouter' || (!String(model).startsWith('fal-ai/') && params.provider !== 'fal'));
   const videoRunner = params.generateVideoFn || generateFrontierVideo;
 
   params.onProgress?.({
@@ -172,21 +181,49 @@ export async function animateBetweenArtboards(
     preserveTypographySafeZone: params.preserveTypographySafeZone ?? true,
   });
 
-  const video = await videoRunner({
-    model,
-    prompt: composed.prompt,
-    negativePrompt: composed.negativePrompt,
-    imageUrl: startFrameDataUrl,
-    endImageUrl: endFrameDataUrl,
-    aspectRatio,
-    resolution: params.resolution || '1080p',
-    duration: params.duration || '5',
-    generateAudio: params.generateAudio ?? false,
-    cfgScale: composed.cfgScale,
-    cameraControl: composed.cameraControl,
-    signal: params.signal,
-    onProgress: params.onProgress,
-  });
+  const video: GeneratedFrontierVideoResult = useOpenRouter
+    ? await (async () => {
+        const orModel = mapFalModelToOpenRouterVideoModel(String(model));
+        const res = await generateOrEditOpenRouterVideo({
+          model: orModel,
+          task: 'generate',
+          prompt: composed.prompt,
+          imageUrl: startFrameDataUrl,
+          endImageUrl: endFrameDataUrl,
+          aspectRatio,
+          resolution: params.resolution || '720p',
+          duration: Number(params.duration || 5) || 5,
+          generateAudio: params.generateAudio ?? false,
+          signal: params.signal,
+          onProgress: params.onProgress,
+        });
+        return {
+          videoUrl: res.videoUrl,
+          rawProviderUrl: res.rawProviderUrl,
+          persisted: res.persisted,
+          requestId: res.jobId,
+          model: res.model as unknown as FrontierVideoModelId,
+          creditsUsed: res.creditsUsed,
+          resolution: res.resolution,
+          durationSec: res.durationSec,
+          hasNativeAudio: res.hasNativeAudio,
+        };
+      })()
+    : await videoRunner({
+        model: model as FrontierVideoModelId,
+        prompt: composed.prompt,
+        negativePrompt: composed.negativePrompt,
+        imageUrl: startFrameDataUrl,
+        endImageUrl: endFrameDataUrl,
+        aspectRatio,
+        resolution: params.resolution || '1080p',
+        duration: params.duration || '5',
+        generateAudio: params.generateAudio ?? false,
+        cfgScale: composed.cfgScale,
+        cameraControl: composed.cameraControl,
+        signal: params.signal,
+        onProgress: params.onProgress,
+      });
 
   const videoBackdrop = createArtboardVideoBackdrop({
     videoUrl: video.videoUrl,

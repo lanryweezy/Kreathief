@@ -4,7 +4,7 @@
  * Prevents polling IDOR where another authenticated user polls a victim's job ID.
  */
 
-export type AsyncJobProvider = 'fal' | 'replicate' | 'freepik';
+export type AsyncJobProvider = 'fal' | 'replicate' | 'freepik' | 'openrouter';
 
 const JOB_TTL_SECONDS = 60 * 60 * 2; // 2 hours
 const MAX_LOCAL_ENTRIES = 2000;

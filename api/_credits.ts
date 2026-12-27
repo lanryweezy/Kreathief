@@ -45,6 +45,73 @@ export function getOpenRouterCreditCost(model?: string): number {
 }
 
 /**
+ * Margin-safe credit cost for OpenRouter `/api/v1/videos` generation, video-to-video editing,
+ * clip extension, and neural video upscaling (zero fal.ai credits required).
+ */
+export function getOpenRouterVideoCreditCost(
+  model?: string,
+  resolution?: string,
+  task?: 'generate' | 'edit' | 'extend' | 'upscale'
+): number {
+  const lower = String(model || '').toLowerCase();
+  const r = String(resolution || '720p')
+    .trim()
+    .toLowerCase();
+  if (task === 'upscale' || lower.includes('video-upscale')) {
+    return 10;
+  }
+  if (lower.includes('flux-video-edit')) {
+    return 6;
+  }
+  if (lower.includes('aleph-2')) {
+    return 28;
+  }
+  if (lower.includes('grok-imagine-video-1.5-lite') || lower.includes('seedance-2.0-mini')) {
+    if (r === '480p' || r === 'draft') {
+      return 4;
+    }
+    if (r === '720p' || r === 'standard') {
+      return 6;
+    }
+    return 14;
+  }
+  if (lower.includes('happywan-prime') || lower.includes('wan-3.0-prime')) {
+    if (r === '480p' || r === 'draft') {
+      return 12;
+    }
+    if (r === '720p' || r === 'standard') {
+      return 20;
+    }
+    return 36;
+  }
+  if (lower.includes('happywan') || lower.includes('wan-3.0') || lower.includes('happyhorse')) {
+    if (r === '480p' || r === 'draft') {
+      return 8;
+    }
+    if (r === '720p' || r === 'standard') {
+      return 14;
+    }
+    return 24;
+  }
+  if (lower.includes('muse-video-2') || lower.includes('seedance-2.5-flash') || lower.includes('seedance-2.0-fast')) {
+    return r === '480p' || r === 'draft' ? 8 : 12;
+  }
+  if (lower.includes('seedance-2.6-flash') || lower.includes('grok-imagine-video')) {
+    return r === '1080p' ? 20 : 12;
+  }
+  if (lower.includes('veo-3.1-lite') || lower.includes('veo-3.1-fast') || lower.includes('gemini-omni')) {
+    if (r === '4k') {
+      return 42;
+    }
+    return r === '1080p' ? 26 : 18;
+  }
+  if (lower.includes('veo-3.1') || lower.includes('seedance-2.6') || lower.includes('flux-3')) {
+    return r === '4k' ? 48 : 36;
+  }
+  return 12;
+}
+
+/**
  * Tiered margin-safe AI credit cost by Fal endpoint/model across all 6 multimodal categories:
  * - Whisper STT: 1 cr
  * - MiniMax / Kokoro TTS: 2 cr

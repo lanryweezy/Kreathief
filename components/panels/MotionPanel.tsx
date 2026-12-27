@@ -13,6 +13,7 @@ import { motionAudioEngine } from '../../utils/motion/motionAudioEngine';
 import { VoiceoverStudioSection } from './motion/VoiceoverStudioSection';
 import { AutoCaptionsAndReelSection } from './motion/AutoCaptionsAndReelSection';
 import { ArtboardBridgeSection } from './motion/ArtboardBridgeSection';
+import { OpenRouterVideoStudioSection } from './motion/OpenRouterVideoStudioSection';
 import { TalkingPresenterSection } from './motion/TalkingPresenterSection';
 import { VideoDubSection } from './motion/VideoDubSection';
 import { SoundtrackAndSfxSection } from './motion/SoundtrackAndSfxSection';
@@ -217,14 +218,17 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
   const [reelStatus, setReelStatus] = React.useState<string>('');
   const [selectedMotionPreset, setSelectedMotionPreset] = React.useState<string>('orbit');
   const [motionStageTab, setMotionStageTab] = React.useState<'enter' | 'loop' | 'exit'>('enter');
-  type MotionStudioTab = 'script' | 'animate' | 'voice' | 'qa';
+  type MotionStudioTab = 'video' | 'script' | 'animate' | 'voice' | 'qa';
   const [studioFocusTab, setStudioFocusTabState] = React.useState<MotionStudioTab>(() => {
     try {
       const saved = localStorage.getItem('kreathief_motion_focus_tab');
-      if (saved === 'script' || saved === 'animate' || saved === 'voice' || saved === 'qa') {
+      if (saved === 'video' || saved === 'script' || saved === 'animate' || saved === 'voice' || saved === 'qa') {
         return saved;
       }
-      if (saved === 'audio' || saved === 'ai-video') {
+      if (saved === 'ai-video') {
+        return 'video';
+      }
+      if (saved === 'audio') {
         return 'voice';
       }
       if (saved === 'data') {
@@ -233,7 +237,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
     } catch {
       // Ignore storage errors
     }
-    return 'script';
+    return 'video';
   });
   const setStudioFocusTab = React.useCallback((tab: MotionStudioTab) => {
     setStudioFocusTabState(tab);
@@ -477,10 +481,11 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
           data-testid="motion-quick-jump-bar"
           role="tablist"
           aria-label="Motion studio sections"
-          className="px-3 py-2 border-b border-white/[0.07] bg-surface-dark-2 shrink-0 grid grid-cols-4 gap-1"
+          className="px-2.5 py-2 border-b border-white/[0.07] bg-surface-dark-2 shrink-0 grid grid-cols-5 gap-1"
         >
           {(
             [
+              { id: 'video', label: 'Video' },
               { id: 'script', label: 'Script' },
               { id: 'animate', label: 'Animate' },
               { id: 'voice', label: 'Audio' },
@@ -494,7 +499,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
               aria-selected={studioFocusTab === item.id}
               data-testid={`motion-studio-tab-${item.id}`}
               onClick={() => setStudioFocusTab(item.id)}
-              className={`py-1.5 px-1 rounded-md border text-[10.5px] font-medium leading-tight whitespace-nowrap transition-colors cursor-pointer ${
+              className={`py-1.5 px-1 rounded-md border text-[10px] font-medium leading-tight whitespace-nowrap transition-colors cursor-pointer ${
                 studioFocusTab === item.id
                   ? 'bg-zinc-100 text-zinc-950 border-white'
                   : 'bg-white/[0.03] hover:bg-white/[0.09] border-white/[0.06] text-zinc-300 hover:text-white'
@@ -506,6 +511,16 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
         </div>
 
         <div className="p-4 flex-1 overflow-y-auto custom-scrollbar space-y-6">
+          {studioFocusTab === 'video' && (
+            <div className="space-y-5">
+              <OpenRouterVideoStudioSection activeArtboard={activeArtboard} />
+
+              <div className="h-px bg-white/10 w-full" />
+
+              <ArtboardBridgeSection artboards={artboards} activeArtboard={activeArtboard} />
+            </div>
+          )}
+
           {/* Keep Campaign Builder mounted so generated QC strip & export buttons persist across tab switches */}
           <div className={studioFocusTab === 'script' ? 'space-y-6' : 'hidden'}>
             <MotionCampaignBuilderSection />
@@ -770,22 +785,44 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                     const activePreset =
                       VIRAL_MOTION_PRESETS.find((p) => p.id === selectedMotionPreset) || VIRAL_MOTION_PRESETS[0];
                     setIsGeneratingReel(true);
-                    setReelStatus(`Submitting ${activePreset.label} Reel...`);
+                    setReelStatus(`Submitting ${activePreset.label} via OpenRouter...`);
                     try {
-                      const { aiModelsService } = await import('../../services/aiModelsService');
-                      const videoUrl = await aiModelsService.generateVideoFromQueue(
-                        'fal-ai/kling-video/v3/pro',
-                        {
-                          prompt: `${activePreset.prompt} on "${heroImg.name || activeArtboard.name || 'hero product'}"`,
-                          aspect_ratio: aspectRatio,
-                          duration: '5',
-                          image_url: heroImg.src,
+                      const [{ generateOrEditOpenRouterVideo }, { createArtboardVideoBackdrop }] = await Promise.all([
+                        import('../../services/openrouterVideoService'),
+                        import('../../utils/motion/videoBackdropSync'),
+                      ]);
+                      const result = await generateOrEditOpenRouterVideo({
+                        model: 'alibaba/happywan',
+                        task: 'generate',
+                        prompt: `${activePreset.prompt} on "${heroImg.name || activeArtboard.name || 'hero product'}"`,
+                        imageUrl: heroImg.src,
+                        aspectRatio,
+                        resolution: '480p',
+                        duration: 5,
+                        generateAudio: true,
+                        onProgress: (p) => setReelStatus(p.message),
+                      });
+                      const backdrop = createArtboardVideoBackdrop({
+                        videoUrl: result.videoUrl,
+                        posterUrl: heroImg.src,
+                        name: `${activePreset.label} AI Reel`,
+                        model: result.model,
+                        duration: result.durationSec,
+                        muted: !result.hasNativeAudio,
+                        vignetteOverlay: 0.1,
+                      });
+                      st.saveToHistory?.();
+                      st.updateArtboard?.(activeArtboard.id, {
+                        motionSettings: {
+                          ...(activeArtboard.motionSettings || {}),
+                          videoBackdrop: backdrop,
                         },
-                        (status) => setReelStatus(status)
-                      );
-                      if (videoUrl && typeof window !== 'undefined') {
+                      });
+                      st.setShowMotionTimeline?.(true);
+                      st.playMotionFromStart?.(result.durationSec);
+                      if (result.videoUrl && typeof window !== 'undefined') {
                         const a = document.createElement('a');
-                        a.href = videoUrl;
+                        a.href = result.videoUrl;
                         a.target = '_blank';
                         a.rel = 'noopener noreferrer';
                         a.download = `${(activeArtboard.name || 'kreathief-reel').replace(/[^a-z0-9-_]/gi, '_')}.mp4`;
@@ -793,9 +830,10 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
                         a.click();
                         document.body.removeChild(a);
                       }
-                      st.addToast?.('AI Video Reel generated successfully.', 'success');
-                    } catch (err: any) {
-                      st.addToast?.(err?.message || 'AI Video Reel generation failed.', 'error');
+                      st.addToast?.('AI Video Reel generated via OpenRouter and attached to canvas.', 'success');
+                    } catch (err: unknown) {
+                      const msg = err instanceof Error ? err.message : 'AI Video Reel generation failed.';
+                      st.addToast?.(msg, 'error');
                     } finally {
                       setIsGeneratingReel(false);
                       setReelStatus('');
@@ -1028,11 +1066,6 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
 
               {/* 1-Click Flyer-to-9:16 Reel & Whisper Word-Level Karaoke Auto-Captions (Task 4) */}
               <AutoCaptionsAndReelSection activeArtboard={activeArtboard} timelineLayers={timelineLayers} bpm={bpm} />
-
-              <div className="h-px bg-white/10 w-full my-4" />
-
-              {/* Start/End Artboard Keyframe Bridging (Task 8: Artboard 1 -> Artboard 2 Cinema Transition) */}
-              <ArtboardBridgeSection artboards={artboards} activeArtboard={activeArtboard} />
 
               <div className="h-px bg-white/10 w-full my-4" />
 
