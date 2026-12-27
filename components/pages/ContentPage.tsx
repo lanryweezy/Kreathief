@@ -1,50 +1,55 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Icons as GlobalIcons } from '../../constants';
-import { Footer } from '../landing/BlogAndFooter';
 import { SEO } from '../SEO';
+import { MarketingShell, MarketingStudioProofStrip } from '../layout/MarketingShell';
 
 interface ContentPageProps {
   title: string;
+  eyebrow?: string;
+  subtitle?: string;
+  heroBackdrop?: string | false;
   children: React.ReactNode;
 }
 
-export const ContentPage: React.FC<ContentPageProps> = ({ title, children }) => {
+export const ContentPage: React.FC<ContentPageProps> = ({
+  title,
+  eyebrow = 'Kreathief Studio',
+  subtitle,
+  heroBackdrop = '/images/hero_slide_3.webp',
+  children,
+}) => {
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, []);
+  }, [title]);
 
   return (
-    <div className="min-h-dvh bg-surface-dark-0 text-white selection:bg-brand-600 selection:text-white font-sans overflow-x-hidden">
-      <SEO title={title} />
-
-      {/* Navigation */}
-      <nav className="py-6 bg-surface-dark-0/90 backdrop-blur-2xl border-b border-white/5 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 group cursor-pointer">
-            <div className="w-10 h-10 bg-purple-600 rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-purple-500/50 transition-all duration-300">
-              <GlobalIcons.Magic className="w-6 h-6 text-white" />
-            </div>
-            <span className="font-black text-2xl tracking-tighter uppercase">Kreathief</span>
+    <MarketingShell activeSection="static" heroBackdrop={heroBackdrop}>
+      <SEO title={title} description={subtitle} />
+      <main className="max-w-5xl mx-auto px-6 pt-10 pb-20 sm:pt-14 sm:pb-24">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-zinc-500 mb-8">
+          <Link to="/" className="hover:text-white transition-colors">
+            Home
           </Link>
-          <div className="flex items-center gap-6">
-            <Link
-              to="/auth"
-              className="bg-white text-black px-6 py-3 rounded-full text-[10px] font-black uppercase tracking-[0.2em] hover:bg-gray-200 transition-all shadow-xl shadow-white/10"
-            >
-              Go to App
-            </Link>
-          </div>
+          <span>/</span>
+          <span className="text-zinc-300">{title}</span>
+        </nav>
+
+        <div className="mb-12 max-w-3xl">
+          <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-200 mb-5">
+            {eyebrow}
+          </span>
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter leading-[0.98] text-transparent bg-clip-text bg-gradient-to-b from-white via-white to-neutral-300 mb-5">
+            {title}
+          </h1>
+          {subtitle && <p className="text-base sm:text-lg text-zinc-300 leading-relaxed font-medium">{subtitle}</p>}
         </div>
-      </nav>
 
-      {/* Main Content */}
-      <main className="max-w-3xl mx-auto px-6 py-32 min-h-[70vh]">
-        <h1 className="text-4xl md:text-6xl font-black mb-12 tracking-tighter">{title}</h1>
-        <div className="space-y-8 text-gray-400 font-medium leading-relaxed">{children}</div>
+        <div className="rounded-[28px] border border-white/12 bg-[#0e0e16]/90 backdrop-blur-2xl p-7 sm:p-11 shadow-[0_30px_90px_rgba(0,0,0,0.6)] space-y-8 text-zinc-300 font-medium leading-relaxed">
+          {children}
+        </div>
+
+        <MarketingStudioProofStrip className="mt-12" />
       </main>
-
-      <Footer />
-    </div>
+    </MarketingShell>
   );
 };

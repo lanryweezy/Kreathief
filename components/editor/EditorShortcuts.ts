@@ -1,7 +1,7 @@
 import { useStore } from '../../store/useStore';
 import { haptics } from '../../utils/haptics';
 import { announceCanvasChange } from '../ui/AriaLiveAnnouncer';
-import type { Layer } from '../../types';
+import { BrushType, type Layer } from '../../types';
 
 interface ShortcutDef {
   key: string;
@@ -274,12 +274,57 @@ export function buildEditorShortcuts(
     {
       key: 'v',
       action: () => {
-        useStore.getState().setSelectedLayerIds([]);
-        useStore.getState().setPenMode(false);
-        useStore.getState().setActiveTab('templates' as any);
+        const st = useStore.getState();
+        st.setSelectedLayerIds([]);
+        st.setPenMode(false);
+        st.setSpatialPinMode?.(false);
+        st.setRefineBrushMode?.('none');
         haptics.light();
       },
       description: 'Select Tool',
+    },
+    {
+      key: 'b',
+      action: () => {
+        const st = useStore.getState();
+        st.setSelectedLayerIds([]);
+        st.setRefineBrushMode?.('none');
+        st.setSpatialPinMode?.(false);
+        if (st.brushType === BrushType.VECTOR_PENCIL || st.brushType === BrushType.ERASER) {
+          st.setBrushType?.(BrushType.BASIC);
+        }
+        st.setPenMode(true);
+        haptics.light();
+      },
+      description: 'Brush Tool',
+    },
+    {
+      key: 'e',
+      action: () => {
+        const st = useStore.getState();
+        if (selectedLayer?.type === 'image') {
+          const nextMode = st.refineBrushMode === 'none' ? 'erase' : 'none';
+          st.setPenMode(false);
+          st.setSpatialPinMode?.(false);
+          st.setRefineBrushMode?.(nextMode);
+        } else {
+          const isEraserOn = st.isPenMode && st.brushType === BrushType.ERASER;
+          if (isEraserOn) {
+            st.setPenMode(false);
+          } else {
+            st.setSelectedLayerIds([]);
+            st.setRefineBrushMode?.('none');
+            st.setSpatialPinMode?.(false);
+            st.setBrushType?.(BrushType.ERASER);
+            if ((st.brushSize || 0) < 10) {
+              st.setBrushSize?.(28);
+            }
+            st.setPenMode(true);
+          }
+        }
+        haptics.light();
+      },
+      description: 'Eraser Tool (Canvas Strokes or Image Pixels)',
     },
     {
       key: 't',
@@ -316,7 +361,17 @@ export function buildEditorShortcuts(
     {
       key: 'p',
       action: () => {
-        useStore.getState().setPenMode(!useStore.getState().isPenMode);
+        const st = useStore.getState();
+        const isVectorPenOn = st.isPenMode && st.brushType === BrushType.VECTOR_PENCIL;
+        if (isVectorPenOn) {
+          st.setPenMode(false);
+        } else {
+          st.setSelectedLayerIds([]);
+          st.setRefineBrushMode?.('none');
+          st.setSpatialPinMode?.(false);
+          st.setBrushType?.(BrushType.VECTOR_PENCIL);
+          st.setPenMode(true);
+        }
         haptics.light();
       },
       description: 'Pen Tool',

@@ -1,10 +1,9 @@
 import React from 'react';
 import { useStore } from '../../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
-import { Icons } from '../../constants';
-import { NavTab, BrushType } from '../../types';
+import { Icons, CANVAS_SIZE_PRESETS } from '../../constants';
+import { BrushType, NavTab } from '../../types';
 import { IconButton, Divider } from './ToolbarShared';
-import { CANVAS_EFFECT_PRESETS } from './ToolbarConstants';
 import { CanvasSizePicker } from '../CanvasSizePicker';
 import { ColorPicker } from '../ColorPicker';
 import { GenerativeRecolorControl } from './GenerativeRecolorControl';
@@ -21,41 +20,35 @@ export const MULTI_FORMAT_CAMPAIGN_PACK: Array<{ name: string; width: number; he
 ];
 
 export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => {
-  // ⚡ Bolt Optimization: Consolidate multiple useStore hooks into a single useShallow call
-  // to reduce subscription overhead and prevent unnecessary re-renders.
   const {
     artboards,
     activeArtboardId,
     canvasBackgroundColor,
     setCanvasBackgroundColor,
-    canvasFilters,
-    setCanvasFilters,
     canvasSize,
     setCanvasSize,
     isPenMode,
-    setPenMode,
     brushType,
-    setBrushType,
-    setActiveTab,
+    brushSize,
+    brushColor,
+    brushOpacity,
+    eraserMode,
     isSpatialPinMode,
-    setSpatialPinMode,
   } = useStore(
     useShallow((state) => ({
       artboards: state.artboards,
       activeArtboardId: state.activeArtboardId,
       canvasBackgroundColor: state.canvasBackgroundColor,
       setCanvasBackgroundColor: state.setCanvasBackgroundColor,
-      canvasFilters: state.canvasFilters,
-      setCanvasFilters: state.setCanvasFilters,
       canvasSize: state.canvasSize,
       setCanvasSize: state.setCanvasSize,
       isPenMode: state.isPenMode,
-      setPenMode: state.setPenMode,
       brushType: state.brushType,
-      setBrushType: state.setBrushType,
-      setActiveTab: state.setActiveTab,
+      brushSize: state.brushSize,
+      brushColor: state.brushColor,
+      brushOpacity: state.brushOpacity,
+      eraserMode: state.eraserMode || 'partial',
       isSpatialPinMode: state.isSpatialPinMode,
-      setSpatialPinMode: state.setSpatialPinMode,
     }))
   );
 
@@ -85,249 +78,425 @@ export const CanvasTools = React.memo(({ documentColors }: CanvasToolsProps) => 
     return () => document.removeEventListener('mousedown', handleClick);
   }, [showResizeMenu]);
 
+  const activeBoard = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
+  const boardLayers = activeBoard?.layers || [];
+  const unlockedStrokeIds = boardLayers
+    .filter(
+      (l: any) =>
+        l.type === 'path' && l.brushType && l.brushType !== BrushType.ERASER && !l.locked && l.visible !== false
+    )
+    .map((l) => l.id);
+  const topUnlockedImage = [...boardLayers]
+    .reverse()
+    .find((l) => l.type === 'image' && !l.locked && l.visible !== false);
+
+  const isVectorPenActive = Boolean(isPenMode && brushType === BrushType.VECTOR_PENCIL);
+  const isCanvasEraserActive = Boolean(isPenMode && brushType === BrushType.ERASER);
+  const isFreehandBrushActive = Boolean(
+    isPenMode && brushType !== BrushType.VECTOR_PENCIL && brushType !== BrushType.ERASER
+  );
+
+  const exitDrawingMode = () => {
+    const st = useStore.getState();
+    st.setPenMode?.(false);
+    st.setSpatialPinMode?.(false);
+  };
+
+  const activateCanvasEraser = () => {
+    const st = useStore.getState();
+    if (!isCanvasEraserActive) {
+      st.setSelectedLayerIds?.([]);
+      st.setSpatialPinMode?.(false);
+      st.setPenMode?.(true);
+      st.setBrushType?.(BrushType.ERASER);
+      if ((st.brushSize || 0) < 10) {
+        st.setBrushSize?.(28);
+      }
+    } else {
+      st.setPenMode?.(false);
+    }
+  };
+
+  const handleClearAllStrokes = () => {
+    if (unlockedStrokeIds.length === 0 || !activeBoard) {
+      return;
+    }
+    const st = useStore.getState();
+    const removeSet = new Set(unlockedStrokeIds);
+    st.saveToHistory?.();
+    useStore.setState((prev) => ({
+      artboards: prev.artboards.map((ab) =>
+        ab.id === activeBoard.id ? { ...ab, layers: ab.layers.filter((l) => !removeSet.has(l.id)) } : ab
+      ),
+    }));
+    st.addToast?.(
+      `Cleared ${unlockedStrokeIds.length} drawing stroke${unlockedStrokeIds.length === 1 ? '' : 's'}`,
+      'info'
+    );
+  };
+
+  const handleSwitchToPhotoEraser = () => {
+    if (!topUnlockedImage) {
+      return;
+    }
+    const st = useStore.getState();
+    st.setPenMode?.(false);
+    st.setSpatialPinMode?.(false);
+    st.setSelectedLayerIds?.([topUnlockedImage.id]);
+    st.setRefineBrushMode?.('erase');
+  };
+
   return (
-    <div className="flex items-center gap-3 flex-nowrap overflow-x-auto no-scrollbar py-1">
-      <IconButton
-        onClick={() => {
-          setPenMode(false);
-          setActiveTab(NavTab.LAYERS);
-        }}
-        active={!isPenMode}
-        title="Select / Move Tool (V) — Pick, move, and edit objects on canvas"
+    <div className="flex items-center gap-1.5 flex-nowrap py-0.5">
+      {/* Canvas-Only 5-Icon Tool Mode Dock: Select / Pen / Brush / Eraser / Pin */}
+      <div
+        className="flex items-center gap-0.5 bg-black/35 border border-white/10 rounded-lg p-0.5 shrink-0"
+        data-testid="canvas-tool-dock"
       >
-        <Icons.MousePointer className="w-4 h-4" />
-      </IconButton>
-
-      <IconButton
-        onClick={() => {
-          if (!isPenMode || brushType === BrushType.VECTOR_PENCIL) {
-            setPenMode(true);
-            setBrushType(BrushType.BASIC);
-            setActiveTab(NavTab.DRAW);
-          } else {
-            setPenMode(false);
-          }
-        }}
-        active={isPenMode && brushType !== BrushType.VECTOR_PENCIL}
-        title="Brush Tool (B) — Freehand brush painting"
-      >
-        <Icons.Brush className="w-4 h-4" />
-      </IconButton>
-
-      <IconButton
-        onClick={() => {
-          if (!isPenMode || brushType !== BrushType.VECTOR_PENCIL) {
-            setPenMode(true);
-            setBrushType(BrushType.VECTOR_PENCIL);
-            setActiveTab(NavTab.DRAW);
-          } else {
-            setPenMode(false);
-          }
-        }}
-        active={isPenMode && brushType === BrushType.VECTOR_PENCIL}
-        title="Vector Pen (P) — Draw custom scalable vector paths"
-      >
-        <Icons.Pen className="w-4 h-4" />
-      </IconButton>
-      <IconButton
-        onClick={() => {
-          const next = !isSpatialPinMode;
-          setSpatialPinMode(next);
-          if (next) {
-            setPenMode(false);
-          }
-        }}
-        active={!!isSpatialPinMode}
-        title="Spatial Agentic Pin (C) — Drop a pin anywhere to surgically prompt or refine local elements"
-      >
-        <Icons.Pin className={`w-4 h-4 ${isSpatialPinMode ? 'text-white animate-pulse' : ''}`} />
-      </IconButton>
-      <Divider />
-
-      <CanvasSizePicker currentSize={canvasSize} onSizeChange={setCanvasSize} />
-
-      {/* Magic Resize Button */}
-      <div className="relative" ref={resizeMenuRef}>
-        <button
-          onClick={() => setShowResizeMenu(!showResizeMenu)}
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-bold transition-all ${
-            showResizeMenu
-              ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-lg'
-              : 'bg-surface-dark-3 border border-white/10 text-zinc-300 hover:border-white/30 hover:text-white'
-          }`}
-          title="Magic Resize — Adapt canvas/design to other formats"
+        <IconButton
+          onClick={exitDrawingMode}
+          active={!isPenMode && !isSpatialPinMode}
+          title="Select / Move Tool (V)"
+          aria-label="Select / Move Tool (V)"
         >
-          <Icons.Maximize className="w-3.5 h-3.5 text-brand-400" />
-          <span>Resize</span>
-        </button>
-
-        {showResizeMenu && (
-          <div className="absolute top-full left-0 mt-2 w-60 bg-surface-dark-3 border border-white/10 rounded-xl shadow-2xl overflow-hidden p-1.5 z-[200]">
-            <div className="px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-gray-500">
-              Magic Resize
-            </div>
-            {RESIZE_FORMATS.map((f) => (
-              <button
-                key={f.name}
-                onClick={() => {
-                  useStore.getState().magicResizeAll([f]);
-                  setShowResizeMenu(false);
-                }}
-                className="w-full flex items-center justify-between px-3 py-2 text-xs font-bold text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-              >
-                <span>{f.name}</span>
-                <span className="text-[10px] text-gray-500 font-medium">
-                  {f.width}×{f.height}
-                </span>
-              </button>
-            ))}
-            <div className="h-px bg-white/5 my-1" />
-            <button
-              data-testid="magic-resize-campaign-pack-btn"
-              onClick={() => {
-                const st = useStore.getState();
-                st.magicResizeAll(MULTI_FORMAT_CAMPAIGN_PACK);
-                st.addToast?.(
-                  'Generated Multi-Format Campaign Pack (9:16 Reel + 16:9 YouTube + A4 Print Flyer)',
-                  'success'
-                );
-                setShowResizeMenu(false);
-              }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/15 rounded-lg transition-colors text-left"
-              title="Convert current poster into 9:16 WhatsApp Status/Reel, 16:9 YouTube Thumbnail, and A4 Print Flyer simultaneously"
-            >
-              <Icons.Sparkles className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-              <span>Multi-Format Pack (9:16 + 16:9 + A4)</span>
-            </button>
-            <button
-              onClick={() => {
-                useStore.getState().recomposeCampaignPack?.();
-                setShowResizeMenu(false);
-              }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-indigo-300 hover:bg-indigo-600/15 rounded-lg transition-colors text-left"
-              title="AI-recompose current artboard into 1:1 Feed, 9:16 Story, and 16:9 Banner"
-            >
-              <Icons.Sparkles className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
-              <span>AI Campaign Recompose</span>
-            </button>
-            <button
-              onClick={() => {
-                useStore.getState().magicResizeAll(RESIZE_FORMATS);
-                setShowResizeMenu(false);
-              }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-brand-400 hover:bg-brand-600/10 rounded-lg transition-colors"
-            >
-              <Icons.Grid className="w-3.5 h-3.5" />
-              Resize for all formats
-            </button>
-          </div>
-        )}
+          <Icons.MousePointer className="w-3.5 h-3.5" />
+        </IconButton>
+        <IconButton
+          onClick={() => {
+            const st = useStore.getState();
+            if (!isVectorPenActive) {
+              st.setSelectedLayerIds?.([]);
+              st.setSpatialPinMode?.(false);
+              st.setPenMode?.(true);
+              st.setBrushType?.(BrushType.VECTOR_PENCIL);
+              st.setActiveTab?.(NavTab.DRAW);
+            } else {
+              st.setPenMode?.(false);
+            }
+          }}
+          active={isVectorPenActive}
+          title="Vector Pen (P)"
+          aria-label="Vector Pen (P)"
+        >
+          <Icons.Pen className="w-3.5 h-3.5" />
+        </IconButton>
+        <IconButton
+          onClick={() => {
+            const st = useStore.getState();
+            if (!isFreehandBrushActive) {
+              st.setSelectedLayerIds?.([]);
+              st.setSpatialPinMode?.(false);
+              st.setPenMode?.(true);
+              if (brushType === BrushType.VECTOR_PENCIL || brushType === BrushType.ERASER) {
+                st.setBrushType?.(BrushType.BASIC);
+              }
+              st.setActiveTab?.(NavTab.DRAW);
+            } else {
+              st.setPenMode?.(false);
+            }
+          }}
+          active={isFreehandBrushActive}
+          title="Brush Tool (B)"
+          aria-label="Brush Tool (B)"
+        >
+          <Icons.Brush className="w-3.5 h-3.5" />
+        </IconButton>
+        <IconButton
+          onClick={activateCanvasEraser}
+          active={isCanvasEraserActive}
+          title="Eraser Tool (E) — Precision carve or whole-stroke erase"
+          aria-label="Eraser Tool (E)"
+        >
+          <Icons.Eraser className="w-3.5 h-3.5" />
+        </IconButton>
+        <IconButton
+          onClick={() => {
+            const st = useStore.getState();
+            const next = !isSpatialPinMode;
+            st.setSpatialPinMode?.(next);
+            if (next) {
+              st.setPenMode?.(false);
+            }
+          }}
+          active={Boolean(isSpatialPinMode)}
+          title="Spatial AI Pin (C) — Drop a pin anywhere for surgical AI edits"
+          aria-label="Spatial AI Pin (C)"
+        >
+          <Icons.Pin className={`w-3.5 h-3.5 ${isSpatialPinMode ? 'animate-pulse' : ''}`} />
+        </IconButton>
       </div>
 
-      <ColorPicker
-        value={artboards.find((a) => a.id === activeArtboardId)?.backgroundColor || canvasBackgroundColor}
-        onChange={(color) => {
-          setCanvasBackgroundColor(color);
-        }}
-        documentColors={documentColors}
-      />
-      <IconButton
-        onClick={() => useStore.getState().shufflePalette?.()}
-        title="1-Click Palette Shuffler — Randomize document colors harmoniously"
-        className="ml-1 !bg-brand-500/20 hover:!bg-brand-500/40 text-brand-400"
-      >
-        <Icons.Shuffle className="w-4 h-4" />
-      </IconButton>
-      <GenerativeRecolorControl />
-      <SeamlessPatternControl />
       <Divider />
 
-      <div className="flex items-center gap-4 px-1">
-        {[
-          {
-            icon: Icons.Sun,
-            val: canvasFilters.brightness,
-            key: 'brightness',
-            max: 200,
-            title: 'Brightness (Double-click to reset)',
-          },
-          {
-            icon: Icons.Contrast,
-            val: canvasFilters.contrast,
-            key: 'contrast',
-            max: 200,
-            title: 'Contrast (Double-click to reset)',
-          },
-          {
-            icon: Icons.Droplet,
-            val: canvasFilters.saturation,
-            key: 'saturation',
-            max: 200,
-            defaultVal: 100,
-            title: 'Saturation (Double-click to reset)',
-          },
-          {
-            icon: Icons.Eye,
-            val: canvasFilters.blur,
-            key: 'blur',
-            max: 40,
-            defaultVal: 0,
-            title: 'Canvas Blur (Double-click to reset)',
-          },
-        ].map((item: any) => (
-          <div key={item.key} className="flex items-center gap-2 group" title={item.title}>
-            <item.icon
-              className="w-3.5 h-3.5 text-gray-500 group-hover:text-white transition-colors cursor-pointer"
-              onDoubleClick={() => setCanvasFilters({ ...canvasFilters, [item.key]: item.defaultVal ?? 100 })}
-            />
-            <label className="sr-only" htmlFor={`filter-${item.key}`}>
-              {item.title}
-            </label>
-            <input
-              id={`filter-${item.key}`}
-              key={item.key}
-              type="range"
-              min="0"
-              max={item.max}
-              aria-label={item.title}
-              value={(canvasFilters as any)[item.key] ?? item.defaultVal ?? 100}
-              onChange={(e) => setCanvasFilters({ ...canvasFilters, [item.key]: parseInt(e.target.value, 10) })}
-              className="w-16 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-brand-600 hover:bg-white/20 transition-colors"
-            />
-          </div>
-        ))}
-      </div>
-      <Divider />
-
-      <div className="flex items-center gap-2">
-        {CANVAS_EFFECT_PRESETS.map((preset) => (
-          <button
-            key={preset.name}
-            title={preset.description}
-            onClick={() => {
-              setCanvasFilters({ ...canvasFilters, ...preset.filters });
-            }}
-            className="group relative w-10 h-8 rounded-lg overflow-hidden border border-white/10 hover:border-brand-600 transition-all bg-surface-dark-1"
+      {/* Active Canvas Eraser Contextual Controls */}
+      {isCanvasEraserActive ? (
+        <div className="flex items-center gap-1.5" data-testid="canvas-eraser-bar">
+          <div
+            className="flex items-center bg-black/35 border border-white/10 rounded-lg p-0.5 gap-0.5"
+            data-testid="eraser-mode-toggle"
           >
-            <div
-              className={`absolute inset-0 opacity-40 group-hover:opacity-60 transition-opacity ${
-                preset.name === 'Vintage'
-                  ? 'bg-amber-900/50'
-                  : preset.name === 'Noir'
-                    ? 'bg-gray-900'
-                    : preset.name === 'Vivid'
-                      ? 'bg-gradient-to-tr from-purple-500 to-blue-500'
-                      : 'bg-gray-800'
+            <button
+              type="button"
+              onClick={() => useStore.getState().setEraserMode?.('partial')}
+              title="Precision Carve — Erase exact portions of brush strokes cleanly"
+              className={`px-2 h-7 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                eraserMode === 'partial' ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'text-zinc-400 hover:text-white'
               }`}
+            >
+              Precision
+            </button>
+            <button
+              type="button"
+              onClick={() => useStore.getState().setEraserMode?.('stroke')}
+              title="Whole Stroke — Delete any brush stroke your eraser touches"
+              className={`px-2 h-7 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                eraserMode === 'stroke' ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              Whole
+            </button>
+          </div>
+
+          <div
+            className="flex items-center gap-1.5 px-2 h-8 bg-black/30 rounded-lg border border-white/10"
+            title="Eraser Size ([ / ] keys)"
+          >
+            <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Size</span>
+            <input
+              type="range"
+              data-testid="eraser-size-slider"
+              aria-label="Eraser size"
+              min="4"
+              max="200"
+              value={Math.min(200, Math.max(4, brushSize || 28))}
+              onChange={(e) => useStore.getState().setBrushSize?.(parseInt(e.target.value, 10))}
+              className="w-20 h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-white"
             />
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-[9px] font-black uppercase text-white tracking-widest drop-shadow-md">
-                {preset.name}
-              </span>
-            </div>
+            <span className="text-[10px] text-zinc-200 font-mono w-7 text-right tabular-nums">
+              {Math.round(brushSize || 28)}
+            </span>
+          </div>
+
+          {topUnlockedImage && (
+            <button
+              type="button"
+              onClick={handleSwitchToPhotoEraser}
+              title="Erase pixels directly on the photo layer with soft feathering"
+              className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[10px] font-bold text-zinc-200 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Icons.Image className="w-3.5 h-3.5" />
+              <span>Erase Photo</span>
+            </button>
+          )}
+
+          <IconButton
+            onClick={handleClearAllStrokes}
+            disabled={unlockedStrokeIds.length === 0}
+            title={
+              unlockedStrokeIds.length > 0
+                ? `Clear all ${unlockedStrokeIds.length} drawing strokes`
+                : 'No drawing strokes on this artboard'
+            }
+            aria-label="Clear All Drawing Strokes"
+          >
+            <Icons.Trash2 className="w-3.5 h-3.5 text-zinc-300" />
+          </IconButton>
+
+          <button
+            type="button"
+            onClick={exitDrawingMode}
+            title="Exit Eraser (Esc / V)"
+            className="h-8 px-2.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+          >
+            <Icons.Check className="w-3.5 h-3.5" />
+            <span>Done</span>
           </button>
-        ))}
-      </div>
+        </div>
+      ) : isFreehandBrushActive ? (
+        /* Active Freehand Brush Controls */
+        <div className="flex items-center gap-1.5" data-testid="canvas-brush-bar">
+          <ColorPicker
+            value={brushColor}
+            onChange={(color) => useStore.getState().setBrushColor?.(color)}
+            documentColors={documentColors}
+            small
+          />
+          <div
+            className="flex items-center gap-1.5 px-2 h-8 bg-black/30 rounded-lg border border-white/10"
+            title="Brush Size ([ / ] keys)"
+          >
+            <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Size</span>
+            <input
+              type="range"
+              aria-label="Brush size"
+              min="1"
+              max="200"
+              value={Math.min(200, Math.max(1, brushSize || 5))}
+              onChange={(e) => useStore.getState().setBrushSize?.(parseInt(e.target.value, 10))}
+              className="w-20 h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-white"
+            />
+            <span className="text-[10px] text-zinc-200 font-mono w-7 text-right tabular-nums">
+              {Math.round(brushSize || 5)}
+            </span>
+          </div>
+          <div
+            className="flex items-center gap-1.5 px-2 h-8 bg-black/30 rounded-lg border border-white/10"
+            title="Brush Opacity"
+          >
+            <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Op</span>
+            <input
+              type="range"
+              aria-label="Brush opacity"
+              min="10"
+              max="100"
+              value={Math.round((brushOpacity ?? 1) * 100)}
+              onChange={(e) => useStore.getState().setBrushOpacity?.(parseInt(e.target.value, 10) / 100)}
+              className="w-14 h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-white"
+            />
+            <span className="text-[10px] text-zinc-200 font-mono w-7 text-right tabular-nums">
+              {Math.round((brushOpacity ?? 1) * 100)}%
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={exitDrawingMode}
+            title="Finish Drawing (Esc / V)"
+            className="h-8 px-2.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+          >
+            <Icons.Check className="w-3.5 h-3.5" />
+            <span>Done</span>
+          </button>
+        </div>
+      ) : isVectorPenActive ? (
+        /* Active Vector Pen Bar */
+        <div className="flex items-center gap-2" data-testid="canvas-pen-bar">
+          <span className="text-[10px] font-medium text-zinc-400 whitespace-nowrap">
+            Click to add nodes · Drag for curves
+          </span>
+          <button
+            type="button"
+            onClick={exitDrawingMode}
+            title="Finish Vector Path (Esc / V)"
+            className="h-8 px-2.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+          >
+            <Icons.Check className="w-3.5 h-3.5" />
+            <span>Done</span>
+          </button>
+        </div>
+      ) : (
+        /* Default Canvas Properties Bar */
+        <>
+          <CanvasSizePicker
+            currentSize={(() => {
+              const w = Math.round(activeBoard?.width || canvasSize?.width || 1080);
+              const h = Math.round(activeBoard?.height || canvasSize?.height || 1080);
+              const matchedPreset = CANVAS_SIZE_PRESETS.find((p) => p.width === w && p.height === h);
+              return {
+                width: w,
+                height: h,
+                name:
+                  matchedPreset?.name ||
+                  (canvasSize?.width === w && canvasSize?.height === h ? canvasSize.name : `${w} x ${h}`),
+              };
+            })()}
+            onSizeChange={setCanvasSize}
+          />
+
+          {/* Magic Resize Icon Trigger */}
+          <div className="relative" ref={resizeMenuRef}>
+            <IconButton
+              onClick={() => setShowResizeMenu(!showResizeMenu)}
+              active={showResizeMenu}
+              title="Magic Resize — Adapt canvas to other formats & multi-format packs"
+              aria-label="Magic Resize"
+            >
+              <Icons.Maximize className="w-3.5 h-3.5" />
+            </IconButton>
+
+            {showResizeMenu && (
+              <div className="absolute top-full left-0 mt-2 w-60 bg-surface-dark-3 border border-white/10 rounded-xl shadow-2xl overflow-hidden p-1.5 z-[200]">
+                <div className="px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-gray-500">
+                  Magic Resize
+                </div>
+                {RESIZE_FORMATS.map((f) => (
+                  <button
+                    key={f.name}
+                    onClick={() => {
+                      useStore.getState().magicResizeAll([f]);
+                      setShowResizeMenu(false);
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2 text-xs font-bold text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                  >
+                    <span>{f.name}</span>
+                    <span className="text-[10px] text-gray-500 font-medium">
+                      {f.width}×{f.height}
+                    </span>
+                  </button>
+                ))}
+                <div className="h-px bg-white/5 my-1" />
+                <button
+                  data-testid="magic-resize-campaign-pack-btn"
+                  onClick={() => {
+                    const st = useStore.getState();
+                    st.magicResizeAll(MULTI_FORMAT_CAMPAIGN_PACK);
+                    st.addToast?.(
+                      'Generated Multi-Format Campaign Pack (9:16 Reel + 16:9 YouTube + A4 Print Flyer)',
+                      'success'
+                    );
+                    setShowResizeMenu(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-zinc-200 hover:text-white hover:bg-white/[0.08] rounded-lg transition-colors text-left"
+                  title="Convert current poster into 9:16 WhatsApp Status/Reel, 16:9 YouTube Thumbnail, and A4 Print Flyer simultaneously"
+                >
+                  <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                  <span>Multi-Format Pack (9:16 + 16:9 + A4)</span>
+                </button>
+                <button
+                  onClick={() => {
+                    useStore.getState().recomposeCampaignPack?.();
+                    setShowResizeMenu(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-zinc-200 hover:text-white hover:bg-white/[0.08] rounded-lg transition-colors text-left"
+                  title="AI-recompose current artboard into 1:1 Feed, 9:16 Story, and 16:9 Banner"
+                >
+                  <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                  <span>AI Campaign Recompose</span>
+                </button>
+                <button
+                  onClick={() => {
+                    useStore.getState().magicResizeAll(RESIZE_FORMATS);
+                    setShowResizeMenu(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-zinc-200 hover:text-white hover:bg-white/[0.08] rounded-lg transition-colors"
+                >
+                  <Icons.Grid className="w-3.5 h-3.5" />
+                  Resize for all formats
+                </button>
+              </div>
+            )}
+          </div>
+
+          <Divider />
+
+          <ColorPicker
+            value={activeBoard?.backgroundColor || canvasBackgroundColor}
+            onChange={(color) => {
+              setCanvasBackgroundColor(color);
+            }}
+            documentColors={documentColors}
+            small
+          />
+          <IconButton
+            onClick={() => useStore.getState().shufflePalette?.()}
+            title="Shuffle Palette — Randomize document colors harmoniously"
+            aria-label="Shuffle Palette"
+          >
+            <Icons.Shuffle className="w-3.5 h-3.5" />
+          </IconButton>
+          <GenerativeRecolorControl iconOnly />
+          <SeamlessPatternControl iconOnly />
+        </>
+      )}
     </div>
   );
 });

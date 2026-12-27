@@ -28,15 +28,16 @@ const AccessibilityPanel = React.lazy(() =>
 const MockupPanel = React.lazy(() => import('./panels/MockupPanel').then((m) => ({ default: m.MockupPanel })));
 const TextAgentPanel = React.lazy(() => import('./panels/TextAgentPanel').then((m) => ({ default: m.TextAgentPanel })));
 
-import { ListSkeleton, GridSkeleton, CardSkeleton } from './Skeleton';
+import { ListSkeleton, GridSkeleton, CardSkeleton, BrandKitSkeleton } from './Skeleton';
 
 const EMPTY_LAYER_IDS: string[] = [];
 const EMPTY_LAYERS: any[] = [];
 
 const PanelLoading = ({ tab }: { tab: NavTab }) => {
   switch (tab) {
-    case NavTab.LAYERS:
     case NavTab.BRAND:
+      return <BrandKitSkeleton items={4} />;
+    case NavTab.LAYERS:
     case NavTab.TEXT:
     case NavTab.MOTION:
       return <ListSkeleton items={8} />;

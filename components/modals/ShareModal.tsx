@@ -271,9 +271,10 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose, designTitle, on
                 loading={isGenerating}
               >
                 {!isGenerating && (
-                  <>
-                    Generate Short Link <Icons.Zap className="w-4 h-4" />
-                  </>
+                  <span className="inline-flex items-center justify-center gap-2">
+                    <span>Generate Short Link</span>
+                    <Icons.Zap className="w-4 h-4 shrink-0" />
+                  </span>
                 )}
               </Button>
             ) : (

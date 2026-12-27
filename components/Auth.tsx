@@ -177,10 +177,10 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
 
           <div className="relative z-10">
             <div className="flex items-center gap-3 mb-12">
-              <div className="w-10 h-10 bg-surface-dark-1 border border-white/10 rounded-xl flex items-center justify-center shadow-lg">
+              <div className="w-10 h-10 aspect-square bg-[#09090b] border border-white/10 rounded-xl flex items-center justify-center shadow-lg overflow-hidden">
                 <img src="/logo.svg" alt="Kreathief" className="w-7 h-7 object-contain" />
               </div>
-              <span className="font-display font-bold text-2xl tracking-tight text-white">Kreathief</span>
+              <span className="font-display font-bold text-xl tracking-tight text-white">Kreathief</span>
             </div>
 
             <h2 className="text-5xl font-black tracking-tighter text-white mb-5 leading-[0.95]">
@@ -218,10 +218,10 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
         <div className="flex-1 flex flex-col items-center justify-center p-8 sm:p-16 relative bg-surface-dark-1">
           <div className="w-full max-w-md">
             <div className="lg:hidden flex flex-col items-center mb-10">
-              <div className="w-12 h-12 bg-surface-dark-2 border border-white/10 rounded-2xl flex items-center justify-center mb-4 shadow-xl overflow-hidden">
-                <img src="/logo.svg" alt="Kreathief" className="w-8 h-8 object-contain" />
+              <div className="w-10 h-10 aspect-square bg-[#09090b] border border-white/10 rounded-xl flex items-center justify-center mb-3 shadow-lg overflow-hidden">
+                <img src="/logo.svg" alt="Kreathief" className="w-7 h-7 object-contain" />
               </div>
-              <h1 className="font-display text-3xl font-bold tracking-tight text-white">Kreathief</h1>
+              <h1 className="font-display text-2xl font-bold tracking-tight text-white">Kreathief</h1>
             </div>
 
             <div className="mb-10">

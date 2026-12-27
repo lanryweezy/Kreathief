@@ -7,7 +7,6 @@ import { STARTER_TEMPLATES, createProjectFromTemplate } from '../data/templates'
 import { ConfirmModal } from './modals/ConfirmModal';
 import { CreateProjectModal } from './modals/CreateProjectModal';
 import { DashboardProjectCard } from './dashboard/DashboardProjectCard';
-import { PricingModal } from './PricingModal';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { DEFAULT_IMAGE_MODEL, IMAGE_GEN_MODELS } from '../config/imageModels';
@@ -19,13 +18,14 @@ import { Button } from './Button';
 import { log } from '../utils/log';
 import { getErrorDetails, getAIErrorMessage, ErrorCode } from '../utils/errorMessages';
 import { fuzzyMatch } from '../utils/search';
-import { NodeGraph } from './nodes/NodeGraph';
-import { importPdfAsArtboards } from '../utils/pdfImport';
+import { buildEditableVideoReelArtboard, extractNodeVideoPayload } from '../services/nodeVideoToCanvasService';
 import { StaticLayerRenderer } from './StaticLayerRenderer';
 import { TemplatePreview } from './TemplatePreview';
 import type { DesignStyleEntry } from '../services/designStyleDatabase';
 
 const StylePicker = lazy(() => import('./panels/StylePicker').then((m) => ({ default: m.StylePicker })));
+const NodeGraph = lazy(() => import('./nodes/NodeGraph').then((m) => ({ default: m.NodeGraph })));
+const PricingModal = lazy(() => import('./PricingModal').then((m) => ({ default: m.PricingModal })));
 
 interface DashboardProps {
   user: User;
@@ -166,6 +166,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
   const [showNodeGraph, setShowNodeGraph] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const aiInputRef = useRef<HTMLTextAreaElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const FORMAT_OPTIONS = DASHBOARD_FORMAT_OPTIONS;
@@ -653,6 +654,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
     }
     try {
       addToast('Importing PDF...', 'info');
+      const { importPdfAsArtboards } = await import('../utils/pdfImport');
       const artboards = await importPdfAsArtboards(file);
       const title = file.name.replace('.pdf', '');
       const initialState = {
@@ -981,19 +983,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                       className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
                       role="menuitem"
                     >
-                      <Icons.User className="w-4 h-4 text-zinc-400" /> Account Hub & Bio
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setProfileDropdownOpen(false);
-                        useStore.getState().setShowProfileModal(true);
-                      }}
-                      className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-white/[0.06] rounded-xl flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:bg-white/[0.06]"
-                      role="menuitem"
-                    >
-                      <Icons.Sliders className="w-4 h-4 text-zinc-400" /> Studio Settings
+                      <Icons.User className="w-4 h-4 text-zinc-400" /> Account &amp; Studio Settings
                     </button>
                     <button
                       type="button"
@@ -1078,10 +1068,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                   </p>
                 </div>
                 <div
+                  ref={composerRef}
                   className="relative group"
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
+                  onBlur={(e) => {
+                    if (
+                      composerRef.current &&
+                      e.relatedTarget instanceof Node &&
+                      composerRef.current.contains(e.relatedTarget)
+                    ) {
+                      return;
+                    }
+                    setShowSuggestions(false);
+                  }}
                 >
                   <div className="absolute -inset-0.5 bg-white/[0.05] rounded-2xl blur-xl opacity-0 group-focus-within:opacity-100 transition-opacity duration-500" />
 
@@ -1194,7 +1195,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                         }
                       }}
                       onFocus={() => setShowSuggestions(true)}
-                      onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
                       placeholder={
                         styleReference
                           ? 'Remixing attached reference... Add custom instructions or click Generate directly...'
@@ -1207,7 +1207,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
 
                     <div className="flex flex-wrap items-center justify-between gap-2.5 mt-3 pt-3 border-t border-white/[0.06]">
                       <div className="flex items-center gap-2 flex-wrap min-w-0">
-                        {/* + Add Visual Reference Button (Only + Sign) */}
+                        {/* + Reference Visual Upload Button */}
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
@@ -1217,13 +1217,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
                               : 'Upload image to extract layout, palette, and style (or paste / drop)'
                           }
                           aria-label="Add visual reference"
-                          className={`flex items-center justify-center w-8 h-8 rounded-lg text-xs font-bold transition-all shrink-0 ${
+                          className={`flex items-center justify-center gap-1.5 px-2.5 min-h-[36px] rounded-lg text-xs font-semibold transition-all shrink-0 ${
                             styleReference
                               ? 'border border-white/40 bg-white/15 text-white shadow-sm'
-                              : 'bg-white/[0.06] text-zinc-300 hover:bg-white/[0.12] border border-white/12 hover:border-white/25 hover:text-white'
+                              : 'bg-white/[0.06] text-zinc-200 hover:bg-white/[0.12] border border-white/12 hover:border-white/25 hover:text-white'
                           }`}
                         >
-                          <Icons.Plus className="w-4 h-4 stroke-[2.25]" />
+                          <Icons.Plus className="w-3.5 h-3.5 stroke-[2.25]" />
+                          <span>{styleReference ? 'Change Ref' : 'Reference'}</span>
                         </button>
 
                         {/* Format / Aspect Ratio Dropdown */}
@@ -1796,77 +1797,111 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, onOpenProject, onCre
 
       {showNodeGraph && (
         <div className="fixed inset-0 z-[100] bg-surface-dark-2">
-          <NodeGraph
-            onClose={() => setShowNodeGraph(false)}
-            onExportToCanvas={async (result) => {
-              setShowNodeGraph(false);
-              const imageUrl = result?.image?.src || result?.image;
-              if (!imageUrl || typeof imageUrl !== 'string') {
-                return;
-              }
-              const size = { width: 1080, height: 1080, name: 'Node Graph Render' };
-              const imageLayer = {
-                id: `node_img_${Date.now()}`,
-                type: 'image' as const,
-                name: 'Node Graph Output',
-                src: imageUrl,
-                x: 0,
-                y: 0,
-                width: size.width,
-                height: size.height,
-                rotation: 0,
-                opacity: 1,
-                locked: false,
-                visible: true,
-                flipX: false,
-                flipY: false,
-                filters: {
-                  brightness: 100,
-                  contrast: 100,
-                  saturation: 100,
-                  grayscale: 0,
-                  sepia: 0,
-                  blur: 0,
-                  hueRotate: 0,
-                  vignette: 0,
+          <Suspense fallback={null}>
+            <NodeGraph
+              onClose={() => setShowNodeGraph(false)}
+              onExportToCanvas={async (result) => {
+                setShowNodeGraph(false);
+                const videoPayload = extractNodeVideoPayload(result);
+                if (videoPayload) {
+                  const st = useStore.getState();
+                  const activeKit = st.brandKits?.[0];
+                  const { artboard, width, height, durationSec } = buildEditableVideoReelArtboard({
+                    ...videoPayload,
+                    brandPrimaryColor: activeKit?.colors?.[0] || '#F59E0B',
+                    brandFontFamily: activeKit?.fonts?.[0] || 'Montserrat',
+                  });
+                  const size = { width, height, name: artboard.name };
+                  const initialState: any = {
+                    artboards: [artboard],
+                    activeArtboardId: artboard.id,
+                    canvasBackgroundColor: '#0A0A0C',
+                    canvasSize: size,
+                  };
+                  const newProjectId = await createProject(artboard.name, size, initialState);
+                  const s = useStore.getState();
+                  const created = s.projects.find((p) => p.id === newProjectId);
+                  if (created) {
+                    loadProject(created.id);
+                    onOpenProject(created);
+                    s.setShowMotionTimeline?.(true);
+                    s.playMotionFromStart?.(durationSec);
+                    s.addToast?.('Video shot loaded on editable canvas with safe-zone Headline & CTA.', 'success');
+                  }
+                  return;
+                }
+                const imageUrl = result?.image?.src || result?.image;
+                if (!imageUrl || typeof imageUrl !== 'string') {
+                  return;
+                }
+                const size = { width: 1080, height: 1080, name: 'Node Graph Render' };
+                const imageLayer = {
+                  id: `node_img_${Date.now()}`,
+                  type: 'image' as const,
+                  name: 'Node Graph Output',
+                  src: imageUrl,
+                  x: 0,
+                  y: 0,
+                  width: size.width,
+                  height: size.height,
+                  rotation: 0,
                   opacity: 1,
-                },
-                blendMode: 'normal' as const,
-                skewX: 0,
-                skewY: 0,
-                perspective: 0,
-                rotateX: 0,
-                rotateY: 0,
-              };
-              const initialState: any = {
-                artboards: [
-                  {
-                    id: 'default',
-                    name: 'Artboard 1',
-                    x: 0,
-                    y: 0,
-                    width: size.width,
-                    height: size.height,
-                    layers: [imageLayer],
+                  locked: false,
+                  visible: true,
+                  flipX: false,
+                  flipY: false,
+                  filters: {
+                    brightness: 100,
+                    contrast: 100,
+                    saturation: 100,
+                    grayscale: 0,
+                    sepia: 0,
+                    blur: 0,
+                    hueRotate: 0,
+                    vignette: 0,
+                    opacity: 1,
                   },
-                ],
-                activeArtboardId: 'default',
-                canvasBackgroundColor: '#ffffff',
-                canvasSize: size,
-              };
-              const newProjectId = await createProject('Node Graph Output', size, initialState);
-              const s = useStore.getState();
-              const created = s.projects.find((p) => p.id === newProjectId);
-              if (created) {
-                loadProject(created.id);
-                onOpenProject(created);
-              }
-            }}
-          />
+                  blendMode: 'normal' as const,
+                  skewX: 0,
+                  skewY: 0,
+                  perspective: 0,
+                  rotateX: 0,
+                  rotateY: 0,
+                };
+                const initialState: any = {
+                  artboards: [
+                    {
+                      id: 'default',
+                      name: 'Artboard 1',
+                      x: 0,
+                      y: 0,
+                      width: size.width,
+                      height: size.height,
+                      layers: [imageLayer],
+                    },
+                  ],
+                  activeArtboardId: 'default',
+                  canvasBackgroundColor: '#ffffff',
+                  canvasSize: size,
+                };
+                const newProjectId = await createProject('Node Graph Output', size, initialState);
+                const s = useStore.getState();
+                const created = s.projects.find((p) => p.id === newProjectId);
+                if (created) {
+                  loadProject(created.id);
+                  onOpenProject(created);
+                }
+              }}
+            />
+          </Suspense>
         </div>
       )}
 
-      {showPricingModal && <PricingModal onClose={() => setShowPricingModal(false)} />}
+      {showPricingModal && (
+        <Suspense fallback={null}>
+          <PricingModal onClose={() => setShowPricingModal(false)} />
+        </Suspense>
+      )}
 
       <CreateProjectModal
         isOpen={showCreateModal}

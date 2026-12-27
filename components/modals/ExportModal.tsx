@@ -15,10 +15,21 @@ import {
   exportDesignToImage,
 } from '../../services/exportService';
 import { exportArtboardToVideo, exportSlideshowToVideo } from '../../services/videoExportService';
+import { ARTBOARD_TRANSITION_OPTIONS, type ArtboardTransitionId } from '../../utils/motion/artboardTransitions';
+import { validateArtboardsForVideoExport } from '../../services/renderParityValidator';
+import { exportSequenceToEdl, exportSequenceToPremiereXml } from '../../utils/motion/smpteAndNleExport';
+import {
+  FalVideoUpscaleError,
+  VIDEO_UPSCALE_OPTIONS,
+  computeVideoUpscaleDimensions,
+  getVideoUpscaleCreditCost,
+  upscaleExportedVideo,
+  type VideoUpscaleTarget,
+} from '../../services/falVideoUpscaleService';
+import { formatCreditCost } from '../../config/creditCosts';
 import { auditArtboardCmykGamut, buildCmykSafeLayerPatches } from '../../utils/cmykSoftProof';
 import { colorManagement, type StandardCmykProfileId } from '../../services/colorManagement';
 import { Button } from '../Button';
-import { Input } from '../Input';
 import { Toggle } from '../Toggle';
 import { StaticLayerRenderer } from '../StaticLayerRenderer';
 import { computeProjectVersionHash, formatShortVersionHash } from '../../utils/reviewUtils';
@@ -38,6 +49,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     selectedLayerIds,
     projectTitle,
     user,
+    credits,
     reviewApproval,
     canvasBackgroundColor,
     canvasFilters,
@@ -49,6 +61,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       selectedLayerIds: state.selectedLayerIds,
       projectTitle: state.projectTitle,
       user: state.user,
+      credits: state.credits,
       reviewApproval: state.reviewApproval,
       canvasBackgroundColor: state.canvasBackgroundColor,
       canvasFilters: state.canvasFilters,
@@ -75,7 +88,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const [format, setFormatState] = useState<ExportFormatType>(() => {
     try {
       const saved = localStorage.getItem('kreathief_export_format');
-      if (saved && ['png', 'jpeg', 'webp', 'svg', 'pdf', 'psd', 'mp4', 'webm'].includes(saved)) {
+      if (
+        saved &&
+        ['png', 'jpeg', 'webp', 'svg', 'pdf', 'psd', 'mp4', 'webm', 'lottie', 'html-embed'].includes(saved)
+      ) {
         return saved as ExportFormatType;
       }
     } catch {}
@@ -89,8 +105,27 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     } catch {}
   };
   const [quality, setQuality] = useState(0.95);
-  const [videoDuration, setVideoDuration] = useState(5); // seconds
+  const [videoDuration, setVideoDuration] = useState(() => {
+    const ab = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
+    const configured = Number(ab?.motionSettings?.duration);
+    if (Number.isFinite(configured) && configured >= 1 && configured <= 15) {
+      return Math.round(configured);
+    }
+    return 5;
+  }); // seconds
+  useEffect(() => {
+    const ab = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
+    const configured = Number(ab?.motionSettings?.duration);
+    if (Number.isFinite(configured) && configured >= 1 && configured <= 15) {
+      setVideoDuration(Math.round(configured));
+    }
+  }, [activeArtboardId, artboards]);
   const [videoFps, setVideoFps] = useState<30 | 60>(30);
+  const [exportSequenceMode, setExportSequenceMode] = useState<boolean>(false);
+  const [sequenceTransition, setSequenceTransition] = useState<ArtboardTransitionId>('crossfade');
+  const [aiVideoUpscale, setAiVideoUpscale] = useState<boolean>(false);
+  const [videoUpscaleTarget, setVideoUpscaleTarget] = useState<VideoUpscaleTarget>('1080p');
+  const videoUpscaleCost = getVideoUpscaleCreditCost();
   const [activePreset, setActivePreset] = useState<string>('current');
   const [isExporting, setIsExporting] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
@@ -104,6 +139,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     name
       .replace(/[^a-zA-Z0-9_\-\s+#&]/g, '')
       .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
       .toLowerCase() || 'design';
 
   const currentArtboardForName = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
@@ -174,6 +211,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
   const [bufferPreviewUrl, setBufferPreviewUrl] = useState<string | null>(null);
   const [isRenderingPreview, setIsRenderingPreview] = useState(false);
 
+  const previewFmt: 'jpeg' | 'webp' | 'png' = format === 'jpeg' ? 'jpeg' : format === 'webp' ? 'webp' : 'png';
+  const previewShowBg = !(transparentBg && format === 'png');
+  const previewQuality = format === 'jpeg' || format === 'webp' ? quality : 0.92;
+
   useEffect(() => {
     if (!activeArtboard || !activeArtboard.layers || activeArtboard.layers.length === 0) {
       setBufferPreviewUrl((prev) => {
@@ -198,8 +239,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
         const previewScale = Math.min(1, maxPreviewEdge / Math.max(baseW, baseH));
         const previewW = Math.max(1, Math.round(baseW * previewScale));
         const previewH = Math.max(1, Math.round(baseH * previewScale));
-        const previewFmt = format === 'jpeg' ? 'jpeg' : format === 'webp' ? 'webp' : 'png';
-        const showBg = !(transparentBg && format === 'png');
 
         const blob = await exportDesignToImage(activeArtboard.layers, {
           width: previewW,
@@ -207,8 +246,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
           baseWidth: baseW,
           baseHeight: baseH,
           format: previewFmt,
-          quality: format === 'jpeg' || format === 'webp' ? quality : 0.92,
-          background: showBg,
+          quality: previewQuality,
+          background: previewShowBg,
           backgroundColor: activeArtboard.backgroundColor || canvasBackgroundColor || '#ffffff',
           textureOverlay: (activeArtboard as any).textureOverlay || null,
           filters: canvasFilters,
@@ -244,9 +283,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     activeArtboard,
     currentSize.width,
     currentSize.height,
-    format,
-    quality,
-    transparentBg,
+    previewFmt,
+    previewQuality,
+    previewShowBg,
     canvasBackgroundColor,
     canvasFilters,
   ]);
@@ -413,6 +452,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     const activeArtboard = artboards.find((a) => a.id === activeArtboardId);
     const layerCount = activeArtboard?.layers?.length || 10;
 
+    const baseW = Math.max(100, preset ? preset.width : currentSize.width || 1080);
+    const baseH = Math.max(100, preset ? preset.height : currentSize.height || 1080);
+    const basePixels = Math.max(100, baseW * baseH) * Math.max(1, exportScale * exportScale);
+
     let bytes = 0;
     if (format === 'png') {
       bytes = pixels * (transparentBg ? 0.7 : 0.55);
@@ -423,18 +466,32 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     } else if (format === 'svg') {
       bytes = Math.max(1200, layerCount * 450);
     } else if (format === 'pdf') {
-      bytes = Math.max(8000, layerCount * 850 + (isPrintMode ? 250000 : 0));
+      // Vector PDFs include subset fonts and compressed image streams (~45 KB floor + image/print overhead)
+      bytes = Math.max(
+        45000,
+        layerCount * 14000 + basePixels * (isPrintMode ? 0.22 : 0.06) + (isPrintMode ? 280000 : 0)
+      );
     } else if (format === 'psd') {
-      bytes = pixels * Math.max(1, layerCount) * 2.8;
+      // Layered PSDs compress empty/solid spans with PackBits RLE at native screen scale (independent of print DPI)
+      bytes = Math.max(250000, basePixels * (1.2 + Math.min(layerCount, 24) * 0.28));
     } else if (format === 'mp4' || format === 'webm') {
-      const resFactor = Math.max(0.4, Math.min(3, pixels / (1080 * 1080)));
+      // Video exports at native preset/artboard resolution (independent of print DPI)
+      const videoW = Math.max(100, preset ? preset.width : currentSize.width || 1080);
+      const videoH = Math.max(100, preset ? preset.height : currentSize.height || 1080);
+      const videoPixels = videoW * videoH;
+      const resFactor = Math.max(0.4, Math.min(2.5, videoPixels / (1080 * 1080)));
       const fpsFactor = videoFps >= 60 ? 1.45 : 1;
       const codecFactor = format === 'webm' ? 0.85 : 1;
-      const bitsPerSecond = 6_000_000 * resFactor * fpsFactor * codecFactor;
-      bytes = (bitsPerSecond / 8) * Math.max(1, videoDuration);
+      // Calibrated against real H.264 1080p MP4 exports (~2.4 Mbps baseline at 1080x1080 @ 30fps)
+      const bitsPerSecond = 2_400_000 * resFactor * fpsFactor * codecFactor;
+      const totalSeqSec =
+        exportSequenceMode && artboards.length >= 2
+          ? Math.max(1, videoDuration) * artboards.length
+          : Math.max(1, videoDuration);
+      bytes = (bitsPerSecond / 8) * totalSeqSec;
     }
 
-    if (batchMode && selectedArtboardIds.length > 0) {
+    if (batchMode && selectedArtboardIds.length > 0 && !(format === 'mp4' || format === 'webm')) {
       bytes *= selectedArtboardIds.length;
     }
 
@@ -460,6 +517,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
     selectedArtboardIds,
     videoDuration,
     videoFps,
+    exportSequenceMode,
   ]);
 
   const handleSnapAllToSafe = useCallback(() => {
@@ -551,24 +609,121 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       // Handle empty filename edge case by providing a safe fallback instead of failing
       const safeCustomFilename = filename.trim() || 'design';
 
-      if (format === 'mp4' || format === 'webm') {
+      if (format === 'lottie' || format === 'html-embed') {
         const activeArtboard = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
         if (!activeArtboard) {
           throw new Error('No active artboard to export');
         }
-        const videoBlob = await exportArtboardToVideo(activeArtboard, {
+        setExportStage(format === 'lottie' ? 'Compiling Lottie JSON...' : 'Building interactive HTML embed...');
+        const { exportArtboardToLottieJson, exportArtboardToLottieEmbedHtml } =
+          await import('../../services/lottieExportService');
+        const blob =
+          format === 'lottie'
+            ? new Blob(
+                [
+                  JSON.stringify(
+                    exportArtboardToLottieJson(activeArtboard, { fps: videoFps, durationSec: videoDuration }),
+                    null,
+                    2
+                  ),
+                ],
+                {
+                  type: 'application/json',
+                }
+              )
+            : new Blob(
+                [exportArtboardToLottieEmbedHtml(activeArtboard, { fps: videoFps, durationSec: videoDuration })],
+                {
+                  type: 'text/html;charset=utf-8',
+                }
+              );
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${safeCustomFilename}.${format === 'lottie' ? 'json' : 'html'}`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        addToast(
+          format === 'lottie' ? 'Exported Lottie JSON animation!' : 'Exported interactive HTML embed!',
+          'success'
+        );
+        setTimeout(() => onClose(), 300);
+        return;
+      } else if (format === 'mp4' || format === 'webm') {
+        const activeArtboard = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
+        if (!activeArtboard) {
+          throw new Error('No active artboard to export');
+        }
+        const targetBoards = exportSequenceMode && artboards.length >= 2 ? artboards : [activeArtboard];
+        const validation = validateArtboardsForVideoExport(targetBoards, videoDuration);
+        if (!validation.valid) {
+          const firstErr =
+            validation.issues.find((i) => i.severity === 'error')?.message || 'Render parity check failed.';
+          throw new Error(firstErr);
+        }
+        const exportOpts = {
           durationSeconds: videoDuration,
           fps: videoFps,
-          scale: exportScale,
+          scale: aiVideoUpscale ? Math.min(1, exportScale) : exportScale,
           format,
           includeAudio: true,
           useFastBitmapCache: true,
+          transition: sequenceTransition,
           backgroundColor: activeArtboard.backgroundColor || canvasBackgroundColor || '#ffffff',
-          onProgress: (progress, stage) => {
-            setExportProgress(Math.round(progress * 100));
+          onProgress: (progress: number, stage: string) => {
+            const pct = aiVideoUpscale ? Math.round(progress * 55) : Math.round(progress * 100);
+            setExportProgress(pct);
             setExportStage(stage);
           },
-        });
+        };
+        const videoBlob =
+          exportSequenceMode && artboards.length >= 2
+            ? await exportSlideshowToVideo(artboards, videoDuration, 0.7, exportOpts)
+            : await exportArtboardToVideo(activeArtboard, exportOpts);
+
+        if (aiVideoUpscale) {
+          try {
+            const upscaled = await upscaleExportedVideo({
+              videoBlob,
+              target: videoUpscaleTarget,
+              onProgress: (p) => {
+                setExportProgress(55 + Math.round((p.percent / 100) * 45));
+                setExportStage(p.message);
+              },
+            });
+            if (upscaled.blob) {
+              downloadBlob(upscaled.blob, `${safeCustomFilename}_${videoUpscaleTarget}.mp4`);
+            } else if (upscaled.upscaledUrl && typeof document !== 'undefined') {
+              const a = document.createElement('a');
+              a.href = upscaled.upscaledUrl;
+              a.download = `${safeCustomFilename}_${videoUpscaleTarget}.mp4`;
+              a.target = '_blank';
+              a.rel = 'noopener noreferrer';
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+            }
+            addToast(
+              `Video exported & AI-upscaled to ${videoUpscaleTarget.toUpperCase()} (${formatCreditCost(upscaled.creditsUsed)})!`,
+              'success'
+            );
+            setTimeout(() => onClose(), 300);
+            return;
+          } catch (upErr: unknown) {
+            if (upErr instanceof FalVideoUpscaleError && upErr.code === 'INSUFFICIENT_CREDITS') {
+              addToast(upErr.message, 'error');
+              return;
+            }
+            const upMsg = upErr instanceof Error ? upErr.message : 'AI video upscaling failed.';
+            downloadBlob(videoBlob, `${safeCustomFilename}.${format}`);
+            addToast(`${upMsg} Downloaded standard ${format.toUpperCase()} export instead.`, 'warning');
+            setTimeout(() => onClose(), 300);
+            return;
+          }
+        }
+
         downloadBlob(videoBlob, `${safeCustomFilename}.${format}`);
         addToast(`Video animation exported as ${format.toUpperCase()}!`, 'success');
         setTimeout(() => onClose(), 300);
@@ -715,7 +870,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
             );
           } else {
             await onExport(
-              format === 'mp4' || format === 'webm' ? 'png' : format,
+              format === 'mp4' || format === 'webm' || format === 'lottie' || format === 'html-embed' ? 'png' : format,
               quality,
               { width: abWidth, height: abHeight },
               transparentBg && format === 'png',
@@ -807,7 +962,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       const selectedLayers = activeArtboard?.layers.filter((l) => idSetLayers.has(l.id)) || [];
 
       await onExport(
-        format === 'mp4' || format === 'webm' ? 'png' : format,
+        format === 'mp4' || format === 'webm' || format === 'lottie' || format === 'html-embed' ? 'png' : format,
         quality,
         { width: currentSize.width, height: currentSize.height },
         transparentBg && format === 'png',
@@ -848,7 +1003,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       const dpiScale = dpi / 72;
       const scale = exportScale * dpiScale;
       await onExport(
-        format === 'mp4' || format === 'webm' ? 'png' : format,
+        format === 'mp4' || format === 'webm' || format === 'lottie' || format === 'html-embed' ? 'png' : format,
         quality,
         { width: Math.round(currentSize.width * scale), height: Math.round(currentSize.height * scale) },
         transparentBg && format === 'png',
@@ -1072,9 +1227,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
       const viewBox = shape.viewBox || `0 0 ${shape.width} ${shape.height}`;
       let svgContent = '';
       if (shape.pathData) {
-        svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${shape.width}" height="${shape.height}"><path d="${shape.pathData}" fill="${shape.color || '#7d2ae8'}"/></svg>`;
+        svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${shape.width}" height="${shape.height}"><path d="${shape.pathData}" fill="${shape.color || '#18181b'}"/></svg>`;
       } else {
-        svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${shape.width} ${shape.height}" width="${shape.width}" height="${shape.height}"><rect x="0" y="0" width="${shape.width}" height="${shape.height}" fill="${shape.color || '#7d2ae8'}" rx="${shape.cornerRadius || 0}"/></svg>`;
+        svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${shape.width} ${shape.height}" width="${shape.width}" height="${shape.height}"><rect x="0" y="0" width="${shape.width}" height="${shape.height}" fill="${shape.color || '#18181b'}" rx="${shape.cornerRadius || 0}"/></svg>`;
       }
       await navigator.clipboard.writeText(cleanSvgMarkup(svgContent));
       addToast('Cleaned SVG copied to clipboard!', 'success');
@@ -1158,7 +1313,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       : 'bg-white/5 border-white/10 text-zinc-400'
                   }`}
                 >
-                  {isRenderingPreview ? 'Rendering...' : bufferPreviewUrl ? 'WYSIWYG Buffer' : 'Live Preview'}
+                  {isRenderingPreview
+                    ? 'Rendering...'
+                    : format === 'mp4' || format === 'webm'
+                      ? bufferPreviewUrl
+                        ? 'Frame 1 (0.0s)'
+                        : 'Frame 1 Preview'
+                      : bufferPreviewUrl
+                        ? 'WYSIWYG Buffer'
+                        : 'Live Preview'}
                 </span>
               </div>
               <div className="rounded-xl border border-white/10 bg-black/30 p-2 checkerboard-bg relative h-[176px] w-full overflow-hidden flex items-center justify-center">
@@ -1196,13 +1359,30 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 )}
               </div>
               {(format === 'mp4' || format === 'webm') &&
-                activeArtboard.motionSettings?.audioTrack &&
-                !activeArtboard.motionSettings.audioTrack.muted && (
-                  <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-400/25 text-[10px] text-cyan-200 flex items-center justify-between gap-2">
-                    <span className="truncate font-semibold">
-                      Audio: {activeArtboard.motionSettings.audioTrack.name}
+                ((activeArtboard.motionSettings?.audioTrack && !activeArtboard.motionSettings.audioTrack.muted) ||
+                  (activeArtboard.motionSettings?.sfxTrack && !activeArtboard.motionSettings.sfxTrack.muted) ||
+                  (activeArtboard.motionSettings?.voiceoverTrack &&
+                    !activeArtboard.motionSettings.voiceoverTrack.muted)) && (
+                  <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.1] text-[10px] text-zinc-200 flex items-center justify-between gap-2">
+                    <span className="truncate font-medium flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                      Audio:{' '}
+                      {[
+                        activeArtboard.motionSettings?.audioTrack && !activeArtboard.motionSettings.audioTrack.muted
+                          ? activeArtboard.motionSettings.audioTrack.name
+                          : null,
+                        activeArtboard.motionSettings?.sfxTrack && !activeArtboard.motionSettings.sfxTrack.muted
+                          ? activeArtboard.motionSettings.sfxTrack.name
+                          : null,
+                        activeArtboard.motionSettings?.voiceoverTrack &&
+                        !activeArtboard.motionSettings.voiceoverTrack.muted
+                          ? activeArtboard.motionSettings.voiceoverTrack.name
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' + ')}
                     </span>
-                    <span className="font-mono text-[9px] text-cyan-300 shrink-0">Muxed</span>
+                    <span className="font-mono text-[9px] text-zinc-400 shrink-0">Muxed</span>
                   </div>
                 )}
             </div>
@@ -1334,20 +1514,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
               <div>
                 <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">Format</label>
                 <div className="grid grid-cols-4 gap-2">
-                  {(['png', 'jpeg', 'webp', 'svg', 'pdf', 'psd', 'mp4', 'webm'] as const).map((f) => (
-                    <button
-                      key={f}
-                      data-testid={`export-${f}-btn`}
-                      onClick={() => setFormat(f)}
-                      className={`py-2 rounded-xl text-xs font-bold transition-all border ${
-                        format === f
-                          ? 'bg-[#FAFAFA] border-white text-[#0A0A0C] shadow-sm'
-                          : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500'
-                      }`}
-                    >
-                      {f.toUpperCase()}
-                    </button>
-                  ))}
+                  {(['png', 'jpeg', 'webp', 'svg', 'pdf', 'psd', 'mp4', 'webm', 'lottie', 'html-embed'] as const).map(
+                    (f) => (
+                      <button
+                        key={f}
+                        data-testid={`export-${f}-btn`}
+                        onClick={() => setFormat(f)}
+                        className={`py-2 rounded-xl text-xs font-bold transition-all border ${
+                          format === f
+                            ? 'bg-[#FAFAFA] border-white text-[#0A0A0C] shadow-sm'
+                            : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500'
+                        }`}
+                      >
+                        {f === 'html-embed' ? 'HTML' : f.toUpperCase()}
+                      </button>
+                    )
+                  )}
                 </div>
               </div>
 
@@ -1368,8 +1550,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
 
                   <div className="space-y-2">
                     <div className="flex justify-between text-xs">
-                      <span className="text-gray-400">Duration</span>
-                      <span className="text-white font-mono">{videoDuration} seconds</span>
+                      <span className="text-gray-400">
+                        {exportSequenceMode && artboards.length >= 2 ? 'Duration per scene' : 'Duration'}
+                      </span>
+                      <span className="text-white font-mono">
+                        {exportSequenceMode && artboards.length >= 2
+                          ? `${videoDuration}s × ${artboards.length} = ${videoDuration * artboards.length}s`
+                          : `${videoDuration} seconds`}
+                      </span>
                     </div>
                     <input
                       type="range"
@@ -1407,6 +1595,177 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       ))}
                     </div>
                   </div>
+
+                  {/* Multi-Artboard Sequence Mode + 19 Transitions + NLE EDL/XML Handoff (TIMEFRAME- Port) */}
+                  {artboards.length >= 2 && (
+                    <div
+                      data-testid="export-sequence-mode-card"
+                      className="p-3 rounded-xl border border-white/10 bg-black/30 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-white">
+                          All Artboards Sequence ({artboards.length} scenes)
+                        </span>
+                        <input
+                          type="checkbox"
+                          aria-label="Export all artboards as multi-scene video sequence"
+                          checked={exportSequenceMode}
+                          onChange={(e) => setExportSequenceMode(e.target.checked)}
+                          className="accent-white cursor-pointer"
+                        />
+                      </div>
+                      {exportSequenceMode && (
+                        <div className="space-y-2">
+                          <select
+                            aria-label="Scene Transition"
+                            value={sequenceTransition}
+                            onChange={(e) => setSequenceTransition(e.target.value as ArtboardTransitionId)}
+                            className="w-full rounded-lg bg-surface-dark-4 border border-white/10 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-white/30 cursor-pointer"
+                          >
+                            {ARTBOARD_TRANSITION_OPTIONS.map((opt) => (
+                              <option key={opt.id} value={opt.id} className="bg-[#111113] text-white">
+                                Transition: {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const edl = exportSequenceToEdl(artboards, {
+                                  title: filename.trim() || 'kreathief-sequence',
+                                  slideDurationSec: videoDuration,
+                                  fps: videoFps,
+                                });
+                                downloadBlob(
+                                  new Blob([edl], { type: 'text/plain;charset=utf-8' }),
+                                  `${filename.trim() || 'kreathief-sequence'}.edl`
+                                );
+                              }}
+                              className="py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] font-medium text-zinc-200 cursor-pointer"
+                            >
+                              Export DaVinci .EDL
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const xml = exportSequenceToPremiereXml(artboards, {
+                                  title: filename.trim() || 'kreathief-sequence',
+                                  slideDurationSec: videoDuration,
+                                  fps: videoFps,
+                                });
+                                downloadBlob(
+                                  new Blob([xml], { type: 'application/xml;charset=utf-8' }),
+                                  `${filename.trim() || 'kreathief-sequence'}.xml`
+                                );
+                              }}
+                              className="py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] font-medium text-zinc-200 cursor-pointer"
+                            >
+                              Export Premiere .XML
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* AI Video Upscaler Toggle (Task 19: fal-ai/video-upscaler, 15 cr) */}
+                  {(() => {
+                    const activeAb = artboards.find((a) => a.id === activeArtboardId) || artboards[0];
+                    const baseW = activeAb?.width || currentSize.width || 1080;
+                    const baseH = activeAb?.height || currentSize.height || 1920;
+                    const targetDims = computeVideoUpscaleDimensions(baseW, baseH, videoUpscaleTarget);
+                    const hasLowCredits = typeof credits === 'number' && credits < videoUpscaleCost;
+                    return (
+                      <div
+                        data-testid="export-ai-video-upscale-card"
+                        className={`p-3 rounded-xl border transition-all space-y-2.5 ${
+                          aiVideoUpscale ? 'bg-white/[0.04] border-white/25' : 'bg-black/30 border-white/10'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-semibold text-white truncate">
+                                  AI Upscale to 1080p / 4K
+                                </span>
+                                <span
+                                  data-testid="export-video-upscale-cost-badge"
+                                  className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-medium border ${
+                                    aiVideoUpscale
+                                      ? 'bg-white/[0.1] border-white/25 text-zinc-100'
+                                      : 'bg-white/5 border-white/15 text-zinc-400'
+                                  }`}
+                                >
+                                  {formatCreditCost(videoUpscaleCost)}
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-gray-400">
+                                Neural video sharpening via fal-ai/video-upscaler after render
+                              </p>
+                            </div>
+                          </div>
+                          <Toggle
+                            checked={aiVideoUpscale}
+                            onChange={setAiVideoUpscale}
+                            ariaLabel="Toggle AI Upscale to 1080p or 4K"
+                          />
+                        </div>
+
+                        {aiVideoUpscale && (
+                          <div className="space-y-2 pt-1 border-t border-white/10">
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {VIDEO_UPSCALE_OPTIONS.map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  data-testid={`export-upscale-target-${opt.id}`}
+                                  onClick={() => setVideoUpscaleTarget(opt.id)}
+                                  className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                                    videoUpscaleTarget === opt.id
+                                      ? 'bg-white border-white text-zinc-950'
+                                      : 'bg-surface-dark-4 border-white/10 text-zinc-300 hover:border-white/30'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+
+                            <div
+                              data-testid="export-video-upscale-preview"
+                              className="px-2.5 py-2 rounded-lg bg-black/40 border border-white/[0.1] text-[10px] space-y-1"
+                            >
+                              <div className="flex items-center justify-between text-zinc-200 font-medium">
+                                <span>Target Output</span>
+                                <span className="font-mono">
+                                  {targetDims.width} x {targetDims.height} ({videoUpscaleTarget.toUpperCase()})
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between text-gray-400">
+                                <span>Estimated Credit Cost</span>
+                                <span className="font-mono text-white font-bold">
+                                  {formatCreditCost(videoUpscaleCost)} (auto-refund on error)
+                                </span>
+                              </div>
+                            </div>
+
+                            {hasLowCredits && (
+                              <div
+                                data-testid="export-upscale-low-credits-warning"
+                                className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-[10px] text-amber-200"
+                              >
+                                Low balance: {credits} cr available ({formatCreditCost(videoUpscaleCost)} required for
+                                AI Video Upscale).
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
@@ -1475,36 +1834,38 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 </div>
               )}
 
-              {/* Print-Ready Preflight Badge */}
-              <div
-                data-testid="export-preflight-badge"
-                className={`p-3 rounded-xl border text-xs flex flex-col gap-1.5 ${
-                  preflightSummary.ready
-                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
-                    : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold uppercase tracking-wider text-[10px]">
-                    {preflightSummary.ready ? 'Print-Ready Preflight: Passed' : 'Print-Ready Preflight: Warnings'}
-                  </span>
-                  <span className="text-[10px] font-mono opacity-80">
-                    {preflightSummary.gamutCount === 0 ? 'CMYK Safe' : `${preflightSummary.gamutCount} RGB Gamut`}
-                  </span>
+              {/* Print-Ready Preflight Badge (images/print only) */}
+              {format !== 'mp4' && format !== 'webm' && (
+                <div
+                  data-testid="export-preflight-badge"
+                  className={`p-3 rounded-xl border text-xs flex flex-col gap-1.5 ${
+                    preflightSummary.ready
+                      ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
+                      : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold uppercase tracking-wider text-[10px]">
+                      {preflightSummary.ready ? 'Print-Ready Preflight: Passed' : 'Print-Ready Preflight: Warnings'}
+                    </span>
+                    <span className="text-[10px] font-mono opacity-80">
+                      {preflightSummary.gamutCount === 0 ? 'CMYK Safe' : `${preflightSummary.gamutCount} RGB Gamut`}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-gray-300">
+                    <span>
+                      {preflightSummary.lowResCount === 0
+                        ? 'Resolution: OK'
+                        : `${preflightSummary.lowResCount} low-res raster image(s)`}
+                    </span>
+                    <span>
+                      {preflightSummary.trimEdgeCount === 0
+                        ? 'Trim Margins: Safe (>=24px)'
+                        : `${preflightSummary.trimEdgeCount} text layer(s) near trim edge`}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-gray-300">
-                  <span>
-                    {preflightSummary.lowResCount === 0
-                      ? 'Resolution: OK'
-                      : `${preflightSummary.lowResCount} low-res raster image(s)`}
-                  </span>
-                  <span>
-                    {preflightSummary.trimEdgeCount === 0
-                      ? 'Trim Margins: Safe (>=24px)'
-                      : `${preflightSummary.trimEdgeCount} text layer(s) near trim edge`}
-                  </span>
-                </div>
-              </div>
+              )}
 
               {/* Print Mode Toggle (PDF only) */}
               {format === 'pdf' && (
@@ -1715,6 +2076,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                     aria-label="Quality"
                   />
                 </div>
+              ) : format === 'mp4' || format === 'webm' ? (
+                <div className="p-3 bg-gray-800/50 rounded-xl border border-gray-700/50 animate-fade-in">
+                  <p className="text-micro text-muted-light flex items-center gap-1.5">
+                    <Icons.Info className="w-3.5 h-3.5 text-blue-400" />
+                    {(() => {
+                      const videoPreset = EXPORT_PRESETS.find((p) => p.id === activePreset && p.id !== 'current');
+                      const vw = videoPreset ? videoPreset.width : currentSize.width || 1080;
+                      const vh = videoPreset ? videoPreset.height : currentSize.height || 1080;
+                      return format === 'mp4'
+                        ? `H.264 MP4 rendered natively at ${vw}x${vh} · ${videoFps} fps.`
+                        : `WebM video rendered natively at ${vw}x${vh} · ${videoFps} fps.`;
+                    })()}
+                  </p>
+                </div>
               ) : (
                 <div className="p-3 bg-gray-800/50 rounded-xl border border-gray-700/50 animate-fade-in">
                   <p className="text-micro text-muted-light flex items-center gap-1.5">
@@ -1761,7 +2136,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                       }
                       setFilename(sanitized);
                     }}
-                    className="flex-1 bg-surface-dark-0/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:border-white/40 outline-none transition-colors"
+                    className="flex-1 bg-surface-dark-0/40 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:border-white/40 outline-none focus:outline-none focus-visible:outline-none transition-colors"
                     placeholder="design-name"
                     autoFocus
                   />
@@ -1772,51 +2147,55 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 )}
               </div>
 
-              {/* Scale Multiplier */}
-              <div>
-                <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">
-                  Export Scale
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {[1, 2, 3, 4].map((scale) => (
-                    <button
-                      key={scale}
-                      onClick={() => setExportScale(scale)}
-                      className={`py-2 rounded-xl text-xs font-bold transition-all border ${exportScale === scale ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white'}`}
-                    >
-                      {scale}x
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {/* Scale Multiplier & DPI (images/print only — irrelevant for video) */}
+              {format !== 'mp4' && format !== 'webm' && (
+                <>
+                  <div>
+                    <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">
+                      Export Scale
+                    </label>
+                    <div className="grid grid-cols-4 gap-2">
+                      {[1, 2, 3, 4].map((scale) => (
+                        <button
+                          key={scale}
+                          onClick={() => setExportScale(scale)}
+                          className={`py-2 rounded-xl text-xs font-bold transition-all border ${exportScale === scale ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white'}`}
+                        >
+                          {scale}x
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-              {/* DPI Selector */}
-              <div>
-                <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">
-                  DPI (Print Resolution)
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {[72, 150, 300, 600].map((d) => (
-                    <button
-                      key={d}
-                      onClick={() => setDpi(d)}
-                      className={`py-2 rounded-xl text-xs font-bold transition-all border ${dpi === d ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white'}`}
-                    >
-                      {d}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-micro text-muted-light mt-2">
-                  {dpi <= 72
-                    ? 'Screen quality'
-                    : dpi <= 150
-                      ? 'Web standard'
-                      : dpi <= 300
-                        ? 'Print quality'
-                        : 'High-res print'}
-                  {format === 'pdf' ? ' — 300 DPI recommended for print' : ''}
-                </p>
-              </div>
+                  {/* DPI Selector */}
+                  <div>
+                    <label className="text-xs font-bold text-muted-light uppercase tracking-wider mb-3 block">
+                      DPI (Print Resolution)
+                    </label>
+                    <div className="grid grid-cols-4 gap-2">
+                      {[72, 150, 300, 600].map((d) => (
+                        <button
+                          key={d}
+                          onClick={() => setDpi(d)}
+                          className={`py-2 rounded-xl text-xs font-bold transition-all border ${dpi === d ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-white'}`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-micro text-muted-light mt-2">
+                      {dpi <= 72
+                        ? 'Screen quality'
+                        : dpi <= 150
+                          ? 'Web standard'
+                          : dpi <= 300
+                            ? 'Print quality'
+                            : 'High-res print'}
+                      {format === 'pdf' ? ' — 300 DPI recommended for print' : ''}
+                    </p>
+                  </div>
+                </>
+              )}
 
               {/* Presets */}
               <div>
@@ -2066,7 +2445,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({ onClose, onExport, onG
                 ) : (
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-[#0A0A0C]">
-                      {batchMode ? `Download All (${selectedArtboardIds.length})` : `Download ${format.toUpperCase()}`}
+                      {batchMode
+                        ? `Download All (${selectedArtboardIds.length})`
+                        : (format === 'mp4' || format === 'webm') && aiVideoUpscale
+                          ? `Download ${videoUpscaleTarget.toUpperCase()} ${format.toUpperCase()} (${formatCreditCost(videoUpscaleCost)})`
+                          : `Download ${format.toUpperCase()}`}
                     </span>
                     <Icons.Download className="w-4 h-4 text-[#0A0A0C]" />
                   </div>

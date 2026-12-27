@@ -30,6 +30,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title
       window.addEventListener('keydown', onKeyDown);
       return () => {
         window.removeEventListener('keydown', onKeyDown);
+        document.body.style.overflow = '';
       };
     } else {
       const timer = setTimeout(() => setMounted(false), 300);
@@ -75,19 +76,6 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ isOpen, onClose, title
     haptics.light();
     onClose();
   };
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
 
   if (!mounted && !isOpen) {
     return null;

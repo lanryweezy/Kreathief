@@ -1,4 +1,4 @@
-import React, { useRef, useCallback, useEffect, useState } from 'react';
+import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react';
 import { ImageLayer } from '../../types';
 import { useStore } from '../../store/useStore';
 import { getRotatedResizeCursor } from '../../utils/transformGeometry';
@@ -158,10 +158,13 @@ export const CropOverlay = React.memo(({ layer, zoom }: CropOverlayProps) => {
     setIsShiftLocking(false);
   }, []);
 
-  const crop: CropRect =
-    cropArea && cropArea.width > 0 && cropArea.height > 0
-      ? cropArea
-      : { x: 0, y: 0, width: naturalWidth, height: naturalHeight };
+  const crop: CropRect = useMemo(
+    () =>
+      cropArea && cropArea.width > 0 && cropArea.height > 0
+        ? cropArea
+        : { x: 0, y: 0, width: naturalWidth, height: naturalHeight },
+    [cropArea, naturalWidth, naturalHeight]
+  );
 
   const handleSelectPreset = useCallback(
     (preset: CropAspectPreset) => {

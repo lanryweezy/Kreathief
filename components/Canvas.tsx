@@ -48,6 +48,7 @@ import { computeFitRectViewport, computeStepZoom, computeZoomAroundPoint } from 
 import { getRotatedResizeCursor } from '../utils/transformGeometry';
 import { isGroupLayer, resolveDoubleClickTarget, getCommonParentGroup } from '../utils/groupSelection';
 import { stepBrushSize } from '../utils/drawingGeometry';
+import { stampFeatheredImageEraserStroke } from '../utils/eraserEngine';
 import {
   buildCommittedVectorLayerPayload,
   extractWorldVectorPathFromShape,
@@ -79,6 +80,7 @@ const identityLayer = (l: Layer) => l;
 const noop = () => {};
 const emptyLassoPoints: { x: number; y: number }[] = [];
 const EMPTY_ARTBOARDS: Artboard[] = [];
+const EMPTY_LAYERS: Layer[] = [];
 const EMPTY_CANVAS_FILTERS: Record<string, any> = {};
 const EMPTY_SELECTED_IDS: string[] = [];
 const EMPTY_GUIDES: any[] = [];
@@ -161,13 +163,17 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
 
   // Phase 3: Scene graph — available for tree-aware operations
   const activeArtboardLayers = useMemo(
-    () => artboards.find((a) => a.id === activeArtboardId)?.layers || [],
+    () => artboards.find((a) => a.id === activeArtboardId)?.layers || EMPTY_LAYERS,
     [artboards, activeArtboardId]
   );
   const sceneGraph = useSceneGraph(activeArtboardLayers);
 
   const [activeVectorPath, setActiveVectorPath] = useState<VectorPath | null>(null);
   const [editingVectorLayerId, setEditingVectorLayerId] = useState<string | null>(null);
+  const activeVectorPathRef = useRef<VectorPath | null>(null);
+  activeVectorPathRef.current = activeVectorPath;
+  const editingVectorLayerIdRef = useRef<string | null>(null);
+  editingVectorLayerIdRef.current = editingVectorLayerId;
   const [selectedVectorPointIndices, setSelectedVectorPointIndices] = useState<number[]>([]);
   const penStyleRef = useRef<PenStyleOptions | null>(null);
   const handlePenStyleChange = useCallback((style: PenStyleOptions) => {
@@ -200,9 +206,9 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       });
       penStyleRef.current = {
         hasFill: Boolean(shape.color && shape.color !== 'transparent'),
-        fillColor: shape.color && shape.color !== 'transparent' ? shape.color : brushColor || '#7d2ae8',
+        fillColor: shape.color && shape.color !== 'transparent' ? shape.color : brushColor || '#3b82f6',
         hasStroke: Boolean(shape.stroke && (shape.stroke.width || 0) > 0),
-        strokeColor: shape.stroke?.color || brushColor || '#7d2ae8',
+        strokeColor: shape.stroke?.color || brushColor || '#3b82f6',
         strokeWidth: shape.stroke?.width || 2,
       };
       setEditingVectorLayerId(shape.id);
@@ -216,38 +222,21 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   }, [brushColor]);
 
   useEffect(() => {
+    const currentPath = activeVectorPathRef.current;
+    const currentEditingId = editingVectorLayerIdRef.current;
     if (isDrawing && brushType === ('vector_pencil' as any)) {
-      if (!activeVectorPath) {
-        const st = useStore.getState();
-        const targetBoard = st.artboards.find((a) => a.id === st.activeArtboardId) || st.artboards[0];
-        const singleSelected =
-          st.selectedLayerIds.length === 1 ? targetBoard?.layers.find((l) => l.id === st.selectedLayerIds[0]) : null;
-        if (singleSelected && singleSelected.type === 'path') {
-          const shape = singleSelected as ShapeLayer;
-          penStyleRef.current = {
-            hasFill: Boolean(shape.color && shape.color !== 'transparent'),
-            fillColor: shape.color && shape.color !== 'transparent' ? shape.color : brushColor || '#7d2ae8',
-            hasStroke: Boolean(shape.stroke && (shape.stroke.width || 0) > 0),
-            strokeColor: shape.stroke?.color || brushColor || '#7d2ae8',
-            strokeWidth: shape.stroke?.width || 2,
-          };
-          setEditingVectorLayerId(shape.id);
-          setActiveVectorPath(
-            extractWorldVectorPathFromShape(shape, {
-              x: targetBoard?.x ?? 0,
-              y: targetBoard?.y ?? 0,
-            })
-          );
-        } else {
-          setEditingVectorLayerId(null);
-          setActiveVectorPath({
-            points: [],
-            isClosed: false,
-          });
-        }
+      if (!currentPath) {
+        // Always start a new path when activating Bezier Pen directly.
+        // Editing an existing path's nodes enters explicitly via `open-vector-node-editor`.
+        penStyleRef.current = null;
+        setEditingVectorLayerId(null);
+        setActiveVectorPath({
+          points: [],
+          isClosed: false,
+        });
       }
     } else if (!isDrawing) {
-      if (activeVectorPath && activeVectorPath.points.length > 1) {
+      if (currentPath && currentPath.points.length > 1) {
         const {
           artboards: currentBoards,
           activeArtboardId: currentAbId,
@@ -257,15 +246,15 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         } = useStore.getState();
         const targetBoard = currentBoards.find((a) => a.id === currentAbId) || currentBoards[0];
         const payload = buildCommittedVectorLayerPayload(
-          activeVectorPath,
+          currentPath,
           { x: targetBoard?.x ?? 0, y: targetBoard?.y ?? 0 },
           penStyleRef.current ?? undefined,
           brushColor
         );
 
-        if (editingVectorLayerId) {
+        if (currentEditingId) {
           saveToHistory?.();
-          updateLayer(editingVectorLayerId, {
+          updateLayer(currentEditingId, {
             type: 'path',
             x: payload.x,
             y: payload.y,
@@ -328,7 +317,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     [artboards, activeArtboardId]
   );
 
-  const layers = useMemo(() => activeArtboard?.layers || [], [activeArtboard]);
+  const layers = useMemo(() => activeArtboard?.layers || EMPTY_LAYERS, [activeArtboard]);
   const allLayersRef = useRef<Layer[]>([]);
   const allLayers = useMemo(() => {
     // ⚡ Bolt Optimization: Replaced artboards.flatMap and .map().join(',')
@@ -377,7 +366,8 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
-    const updateSize = () => {
+    let resizeRafId: number | null = null;
+    const applySize = () => {
       if (viewportRef.current) {
         const nextWidth = viewportRef.current.clientWidth || 0;
         const nextHeight = viewportRef.current.clientHeight || 0;
@@ -386,18 +376,30 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         );
       }
     };
-    updateSize();
+    const scheduleSizeUpdate = () => {
+      if (resizeRafId !== null) {
+        return;
+      }
+      resizeRafId = requestAnimationFrame(() => {
+        resizeRafId = null;
+        applySize();
+      });
+    };
+    applySize();
 
-    // Use ResizeObserver on the viewport element (detects sidebar toggle, panel resize)
-    const observer = new ResizeObserver(updateSize);
+    // Use ResizeObserver on the viewport element (detects sidebar toggle, panel resize, timeline toggle)
+    const observer = new ResizeObserver(scheduleSizeUpdate);
     if (viewportRef.current) {
       observer.observe(viewportRef.current);
     }
     // Fallback for window resize
-    window.addEventListener('resize', updateSize);
+    window.addEventListener('resize', scheduleSizeUpdate);
     return () => {
+      if (resizeRafId !== null) {
+        cancelAnimationFrame(resizeRafId);
+      }
       observer.disconnect();
-      window.removeEventListener('resize', updateSize);
+      window.removeEventListener('resize', scheduleSizeUpdate);
     };
   }, []);
 
@@ -679,6 +681,24 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     },
     [viewportRef, viewportSize.width, viewportSize.height, zoom]
   );
+
+  // Keep viewport centered on the newly active artboard after programmatic or pill-bar switches
+  // (deferred by one rAF so simultaneous layout changes like opening MotionTimelineBar settle first).
+  const prevActiveArtboardIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeArtboard?.id) {
+      return undefined;
+    }
+    const prevId = prevActiveArtboardIdRef.current;
+    prevActiveArtboardIdRef.current = activeArtboard.id;
+    if (prevId !== null && prevId !== activeArtboard.id) {
+      const rafId = requestAnimationFrame(() => {
+        handleFocusArtboard(activeArtboard);
+      });
+      return () => cancelAnimationFrame(rafId);
+    }
+    return undefined;
+  }, [activeArtboard, handleFocusArtboard]);
 
   const [zoomHudLabel, setZoomHudLabel] = useState<string | null>(null);
   const zoomHudTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1104,6 +1124,8 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
 
   const refineBrushMode = useStore((state) => state.refineBrushMode);
   const refineBrushSize = useStore((state) => state.refineBrushSize);
+  const refineBrushHardness = useStore((state) => state.refineBrushHardness ?? 80);
+  const refineBrushOpacity = useStore((state) => state.refineBrushOpacity ?? 100);
   const selectedSingleLayer = useMemo(
     () => (selectedLayerIds.length === 1 ? allLayers.find((l) => l.id === selectedLayerIds[0]) : undefined),
     [selectedLayerIds, allLayers]
@@ -1138,7 +1160,7 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
     };
   }, [showBrushRingMode]);
 
-  // Live [ and ] bracket shortcuts to resize the active brush or refine tool
+  // Live [ / ] size shortcuts + X (Erase/Restore flip) + Enter/Escape exit while erasing/drawing
   useEffect(() => {
     if (!showBrushRingMode) {
       return;
@@ -1161,37 +1183,181 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
       ) {
         return;
       }
+      const st = useStore.getState();
+
+      if (isRefining && (e.key === 'x' || e.key === 'X')) {
+        e.preventDefault();
+        const nextMode = st.refineBrushMode === 'erase' ? 'restore' : 'erase';
+        st.setRefineBrushMode?.(nextMode);
+        flashZoomHud(nextMode === 'erase' ? 'Image Eraser · Erase' : 'Image Eraser · Restore');
+        return;
+      }
+      if (isRefining && (e.key === 'Enter' || e.key === 'Escape')) {
+        e.preventDefault();
+        st.doneLasso?.();
+        return;
+      }
+      if (!isRefining && isDrawing && e.key === 'Escape') {
+        e.preventDefault();
+        st.setPenMode?.(false);
+        return;
+      }
+
       const isDecrease = e.key === '[' || e.code === 'BracketLeft';
       const isIncrease = e.key === ']' || e.code === 'BracketRight';
       if (!isDecrease && !isIncrease) {
         return;
       }
       e.preventDefault();
-      const st = useStore.getState();
       const direction = isIncrease ? 'increase' : 'decrease';
       if (isRefining) {
-        const nextSize = stepBrushSize(st.refineBrushSize || 20, direction, 2, 200);
+        const nextSize = stepBrushSize(st.refineBrushSize || 30, direction, 4, 200);
         st.setRefineBrushSize?.(nextSize);
-        flashZoomHud(`Refine · ${nextSize}px`);
+        flashZoomHud(`${st.refineBrushMode === 'restore' ? 'Restore' : 'Erase'} · ${nextSize}px`);
       } else {
         const nextSize = stepBrushSize(st.brushSize || 5, direction, 1, 300);
         st.setBrushSize(nextSize);
-        flashZoomHud(`Brush · ${nextSize}px`);
+        flashZoomHud(`${st.brushType === 'eraser' ? 'Eraser' : 'Brush'} · ${nextSize}px`);
       }
     };
     window.addEventListener('keydown', onBrushBracketKeyDown);
     return () => window.removeEventListener('keydown', onBrushBracketKeyDown);
-  }, [showBrushRingMode, isRefining, flashZoomHud]);
+  }, [showBrushRingMode, isRefining, isDrawing, flashZoomHud]);
 
-  const refineStateRef = useRef<{
-    active: boolean;
+  const refineSessionRef = useRef<{
     layerId: string;
+    ready: boolean;
+    active: boolean;
     workCanvas: HTMLCanvasElement;
+    scratchCanvas: HTMLCanvasElement;
     origImg: HTMLImageElement;
     originalSrc: string;
+    initialSrc: string;
+    lastSyncedSrc: string;
     lastX: number;
     lastY: number;
+    lastCommittedPoint: { x: number; y: number } | null;
+    lastFlushTs: number;
+    dirty: boolean;
   } | null>(null);
+
+  // Preload image eraser session as soon as refine mode activates (0ms dab latency + seamless undo/reset/cancel)
+  useEffect(() => {
+    if (!isRefining || !selectedSingleLayer || selectedSingleLayer.type !== 'image') {
+      refineSessionRef.current = null;
+      return;
+    }
+    const imgLayer = selectedSingleLayer as any;
+    const currentSrc = imgLayer.src as string;
+    const originalSrc = imgLayer.originalSrc || currentSrc;
+    const existing = refineSessionRef.current;
+
+    // Skip reload when this src change came from our own live commit
+    if (existing && existing.layerId === imgLayer.id && existing.lastSyncedSrc === currentSrc) {
+      return;
+    }
+
+    let cancelled = false;
+    const preservedInitialSrc = existing && existing.layerId === imgLayer.id ? existing.initialSrc : currentSrc;
+    const workCanvas =
+      existing && existing.layerId === imgLayer.id ? existing.workCanvas : document.createElement('canvas');
+    const scratchCanvas =
+      existing && existing.layerId === imgLayer.id ? existing.scratchCanvas : document.createElement('canvas');
+
+    const curImg = new Image();
+    curImg.crossOrigin = 'anonymous';
+    curImg.onload = () => {
+      if (cancelled) {
+        return;
+      }
+      const maxDim = 2048;
+      const rawW = curImg.naturalWidth || imgLayer.width || 512;
+      const rawH = curImg.naturalHeight || imgLayer.height || 512;
+      const scale = Math.min(1, maxDim / Math.max(rawW, rawH));
+      workCanvas.width = Math.max(1, Math.round(rawW * scale));
+      workCanvas.height = Math.max(1, Math.round(rawH * scale));
+      const wctx = workCanvas.getContext('2d');
+      if (!wctx) {
+        return;
+      }
+      wctx.clearRect(0, 0, workCanvas.width, workCanvas.height);
+      wctx.drawImage(curImg, 0, 0, workCanvas.width, workCanvas.height);
+
+      const finishSetup = (loadedOrig: HTMLImageElement) => {
+        if (cancelled) {
+          return;
+        }
+        refineSessionRef.current = {
+          layerId: imgLayer.id,
+          ready: true,
+          active: false,
+          workCanvas,
+          scratchCanvas,
+          origImg: loadedOrig,
+          originalSrc,
+          initialSrc: preservedInitialSrc,
+          lastSyncedSrc: currentSrc,
+          lastX: 0,
+          lastY: 0,
+          lastCommittedPoint: null,
+          lastFlushTs: 0,
+          dirty: false,
+        };
+      };
+
+      if (originalSrc === currentSrc) {
+        finishSetup(curImg);
+      } else {
+        const origImg = new Image();
+        origImg.crossOrigin = 'anonymous';
+        origImg.onload = () => finishSetup(origImg);
+        origImg.onerror = () => finishSetup(curImg);
+        origImg.src = originalSrc;
+      }
+    };
+    curImg.src = currentSrc;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isRefining, selectedSingleLayer]);
+
+  // Handle Reset Original & Cancel Session events from ImageTools eraser bar
+  useEffect(() => {
+    const handleResetRefine = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      const session = refineSessionRef.current;
+      if (!session || (detail?.layerId && detail.layerId !== session.layerId)) {
+        return;
+      }
+      const wctx = session.workCanvas.getContext('2d');
+      if (wctx && session.origImg) {
+        wctx.clearRect(0, 0, session.workCanvas.width, session.workCanvas.height);
+        wctx.drawImage(session.origImg, 0, 0, session.workCanvas.width, session.workCanvas.height);
+        session.lastSyncedSrc = session.originalSrc;
+        session.lastCommittedPoint = null;
+      }
+    };
+    const handleCancelRefine = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      const session = refineSessionRef.current;
+      if (!session || (detail?.layerId && detail.layerId !== session.layerId)) {
+        return;
+      }
+      if (session.initialSrc && session.lastSyncedSrc !== session.initialSrc) {
+        onUpdateLayers?.({
+          [session.layerId]: { src: session.initialSrc, originalSrc: session.originalSrc } as any,
+        });
+      }
+      refineSessionRef.current = null;
+    };
+    window.addEventListener('reset-refine-eraser', handleResetRefine);
+    window.addEventListener('cancel-refine-eraser', handleCancelRefine);
+    return () => {
+      window.removeEventListener('reset-refine-eraser', handleResetRefine);
+      window.removeEventListener('cancel-refine-eraser', handleCancelRefine);
+    };
+  }, [onUpdateLayers]);
 
   const getRefineLayerCoords = useCallback(
     (e: React.PointerEvent | React.MouseEvent, layer: any) => {
@@ -1222,43 +1388,65 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
 
   const stampRefineBrush = useCallback(
     (lx: number, ly: number, fromX: number, fromY: number, layer: any) => {
-      const st = refineStateRef.current;
-      if (!st) {
+      const session = refineSessionRef.current;
+      if (!session || !session.ready) {
         return;
       }
-      const ctx = st.workCanvas.getContext('2d');
-      if (!ctx) {
+      const workCtx = session.workCanvas.getContext('2d');
+      if (!workCtx) {
         return;
       }
-      const scaleX = st.workCanvas.width / Math.max(1, layer.width || 1);
-      const scaleY = st.workCanvas.height / Math.max(1, layer.height || 1);
-      const radius = Math.max(2, (refineBrushSize / 2) * ((scaleX + scaleY) / 2));
+      const scaleX = session.workCanvas.width / Math.max(1, layer.width || 1);
+      const scaleY = session.workCanvas.height / Math.max(1, layer.height || 1);
+      const radiusPx = Math.max(1.5, (refineBrushSize / 2) * ((scaleX + scaleY) / 2));
 
-      const steps = Math.max(1, Math.ceil(Math.hypot(lx - fromX, ly - fromY) / 2));
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const px = (fromX + (lx - fromX) * t) * scaleX;
-        const py = (fromY + (ly - fromY) * t) * scaleY;
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(px, py, radius, 0, Math.PI * 2);
-        if (refineBrushMode === 'erase') {
-          ctx.globalCompositeOperation = 'destination-out';
-          ctx.fillStyle = 'rgba(0,0,0,1)';
-          ctx.fill();
-        } else {
-          ctx.clip();
-          ctx.drawImage(st.origImg, 0, 0, st.workCanvas.width, st.workCanvas.height);
-        }
-        ctx.restore();
-      }
+      stampFeatheredImageEraserStroke({
+        workCtx,
+        workWidth: session.workCanvas.width,
+        workHeight: session.workCanvas.height,
+        origImg: session.origImg,
+        scratchCanvas: session.scratchCanvas,
+        fromX: fromX * scaleX,
+        fromY: fromY * scaleY,
+        toX: lx * scaleX,
+        toY: ly * scaleY,
+        radiusPx,
+        hardnessPct: refineBrushHardness,
+        opacityPct: refineBrushOpacity,
+        mode: refineBrushMode === 'restore' ? 'restore' : 'erase',
+      });
+      session.dirty = true;
     },
-    [refineBrushMode, refineBrushSize]
+    [refineBrushMode, refineBrushSize, refineBrushHardness, refineBrushOpacity]
+  );
+
+  const flushRefineCanvasToLayer = useCallback(
+    (force: boolean = false) => {
+      const session = refineSessionRef.current;
+      if (!session || !session.dirty) {
+        return;
+      }
+      const now = performance.now();
+      if (!force && now - session.lastFlushTs < 45) {
+        return;
+      }
+      session.lastFlushTs = now;
+      session.dirty = false;
+      const nextSrc = session.workCanvas.toDataURL('image/png');
+      session.lastSyncedSrc = nextSrc;
+      onUpdateLayers?.({
+        [session.layerId]: { src: nextSrc, originalSrc: session.originalSrc } as any,
+      });
+    },
+    [onUpdateLayers]
   );
 
   const handleRefineMouseDown = useCallback(
     (e: React.PointerEvent | React.MouseEvent) => {
       if (!isRefining || !selectedSingleLayer || selectedSingleLayer.type !== 'image') {
+        return;
+      }
+      if ('button' in e && e.button !== 0) {
         return;
       }
       e.stopPropagation();
@@ -1268,49 +1456,34 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         return;
       }
 
-      const currentSrc = imgLayer.src as string;
-      const originalSrc = imgLayer.originalSrc || currentSrc;
-
-      const curImg = new Image();
-      curImg.crossOrigin = 'anonymous';
-      curImg.onload = () => {
-        const workCanvas = document.createElement('canvas');
-        workCanvas.width = curImg.naturalWidth || imgLayer.width || 512;
-        workCanvas.height = curImg.naturalHeight || imgLayer.height || 512;
-        const wctx = workCanvas.getContext('2d');
-        if (!wctx) {
-          return;
+      const canvasEl = refineCanvasRef.current;
+      if (canvasEl && (e as React.PointerEvent).pointerId !== undefined) {
+        try {
+          canvasEl.setPointerCapture((e as React.PointerEvent).pointerId);
+        } catch {
+          // Ignore pointer capture errors
         }
-        wctx.drawImage(curImg, 0, 0, workCanvas.width, workCanvas.height);
+      }
 
-        const origImg = new Image();
-        origImg.crossOrigin = 'anonymous';
-        origImg.onload = () => {
-          refineStateRef.current = {
-            active: true,
-            layerId: imgLayer.id,
-            workCanvas,
-            origImg,
-            originalSrc,
-            lastX: coords.lx,
-            lastY: coords.ly,
-          };
-          stampRefineBrush(coords.lx, coords.ly, coords.lx, coords.ly, imgLayer);
-          const previewCtx = refineCanvasRef.current?.getContext('2d');
-          if (previewCtx && refineCanvasRef.current) {
-            previewCtx.clearRect(0, 0, refineCanvasRef.current.width, refineCanvasRef.current.height);
-            previewCtx.beginPath();
-            previewCtx.arc(coords.artboardX, coords.artboardY, refineBrushSize / 2, 0, Math.PI * 2);
-            previewCtx.strokeStyle = refineBrushMode === 'erase' ? '#f43f5e' : '#10b981';
-            previewCtx.lineWidth = 2;
-            previewCtx.stroke();
-          }
-        };
-        origImg.src = originalSrc;
-      };
-      curImg.src = currentSrc;
+      const session = refineSessionRef.current;
+      if (!session || !session.ready || session.layerId !== imgLayer.id) {
+        return;
+      }
+
+      // Save undo snapshot ONCE before modifying this stroke so Ctrl+Z undoes each stroke cleanly
+      useStore.getState().saveToHistory?.();
+
+      const fromX = e.shiftKey && session.lastCommittedPoint ? session.lastCommittedPoint.x : coords.lx;
+      const fromY = e.shiftKey && session.lastCommittedPoint ? session.lastCommittedPoint.y : coords.ly;
+
+      session.active = true;
+      session.lastX = coords.lx;
+      session.lastY = coords.ly;
+
+      stampRefineBrush(coords.lx, coords.ly, fromX, fromY, imgLayer);
+      flushRefineCanvasToLayer(true);
     },
-    [isRefining, selectedSingleLayer, getRefineLayerCoords, stampRefineBrush, refineBrushSize, refineBrushMode]
+    [isRefining, selectedSingleLayer, getRefineLayerCoords, stampRefineBrush, flushRefineCanvasToLayer]
   );
 
   const handleRefineMouseMove = useCallback(
@@ -1319,57 +1492,30 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
         return;
       }
       const imgLayer = selectedSingleLayer as any;
+      const session = refineSessionRef.current;
+      if (!session?.active || session.layerId !== imgLayer.id) {
+        return;
+      }
       const coords = getRefineLayerCoords(e, imgLayer);
       if (!coords) {
         return;
       }
-
-      const previewCtx = refineCanvasRef.current?.getContext('2d');
-      if (previewCtx && refineCanvasRef.current) {
-        previewCtx.clearRect(0, 0, refineCanvasRef.current.width, refineCanvasRef.current.height);
-        previewCtx.beginPath();
-        previewCtx.arc(coords.artboardX, coords.artboardY, refineBrushSize / 2, 0, Math.PI * 2);
-        previewCtx.strokeStyle = refineBrushMode === 'erase' ? '#f43f5e' : '#10b981';
-        previewCtx.lineWidth = 2;
-        previewCtx.stroke();
-      }
-
-      const st = refineStateRef.current;
-      if (st?.active && st.layerId === imgLayer.id) {
-        stampRefineBrush(coords.lx, coords.ly, st.lastX, st.lastY, imgLayer);
-        st.lastX = coords.lx;
-        st.lastY = coords.ly;
-        // Live update preview on the layer
-        onUpdateLayers?.({
-          [imgLayer.id]: { src: st.workCanvas.toDataURL('image/png'), originalSrc: st.originalSrc } as any,
-        });
-      }
+      stampRefineBrush(coords.lx, coords.ly, session.lastX, session.lastY, imgLayer);
+      session.lastX = coords.lx;
+      session.lastY = coords.ly;
+      flushRefineCanvasToLayer(false);
     },
-    [
-      isRefining,
-      selectedSingleLayer,
-      getRefineLayerCoords,
-      stampRefineBrush,
-      refineBrushSize,
-      refineBrushMode,
-      onUpdateLayers,
-    ]
+    [isRefining, selectedSingleLayer, getRefineLayerCoords, stampRefineBrush, flushRefineCanvasToLayer]
   );
 
   const handleRefineMouseUp = useCallback(() => {
-    const st = refineStateRef.current;
-    if (st?.active) {
-      st.active = false;
-      useStore.getState().saveToHistory();
-      onUpdateLayers?.({
-        [st.layerId]: {
-          src: st.workCanvas.toDataURL('image/png'),
-          originalSrc: st.originalSrc,
-        } as any,
-      });
+    const session = refineSessionRef.current;
+    if (session?.active) {
+      session.active = false;
+      session.lastCommittedPoint = { x: session.lastX, y: session.lastY };
+      flushRefineCanvasToLayer(true);
     }
-    refineStateRef.current = null;
-  }, [onUpdateLayers]);
+  }, [flushRefineCanvasToLayer]);
 
   // ⚡ Bolt Optimization: Memoized the layer ref callback instead of re-creating it
   // inline inside the JSX on every render, significantly reducing child re-renders.
@@ -2108,7 +2254,9 @@ const CanvasComponent: React.FC<CanvasProps> = (props) => {
             brushType={brushType || 'basic'}
             brushSize={brushSize || 5}
             isRefining={isRefining}
-            refineBrushSize={refineBrushSize || 20}
+            refineBrushMode={refineBrushMode}
+            refineBrushSize={refineBrushSize || 30}
+            refineBrushHardness={refineBrushHardness}
             zoom={zoom}
             zoomHudLabel={zoomHudLabel}
           />

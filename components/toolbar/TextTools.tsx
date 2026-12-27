@@ -1,9 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Icons } from '../../constants';
-import { IconButton, Divider, CompactInput, NumberInput } from './ToolbarShared';
+import { IconButton, Divider, CompactInput } from './ToolbarShared';
 import { ColorPicker } from '../ColorPicker';
 import { FontPicker } from '../FontPicker';
-import { GlyphPalette } from '../GlyphPalette';
 import { MaskTools } from './MaskTools';
 import { Dropdown } from '../Dropdown';
 import { QuickTextEffects } from './QuickTextEffects';
@@ -49,7 +48,9 @@ export const TextTools = React.memo(
     setShowGlyphs,
   }: Omit<TextToolsProps, 'fontPickerRef' | 'textEffectsRef' | 'showTextEffects' | 'setShowTextEffects'>) => {
     const fontButtonRef = useRef<HTMLButtonElement>(null);
+    const spacingButtonRef = useRef<HTMLButtonElement>(null);
     const originalFontRef = React.useRef<string | null>(null);
+    const [showSpacingMenu, setShowSpacingMenu] = useState(false);
 
     const handleHoverFont = (font: string | null) => {
       if (font) {
@@ -72,11 +73,11 @@ export const TextTools = React.memo(
             <button
               ref={fontButtonRef}
               onClick={() => setShowFontPicker(!showFontPicker)}
-              className="w-28 bg-black/20 border border-white/10 rounded px-2 py-1 text-xs text-white text-left flex justify-between items-center hover:border-brand-600/50 hover:bg-black/30 transition-all group"
-              title="Font Family"
+              className="w-24 bg-black/20 border border-white/10 rounded px-2 py-1 text-xs text-white text-left flex justify-between items-center hover:border-white/30 hover:bg-black/30 transition-all group"
+              title={`Font Family: ${layer.fontFamily}`}
             >
-              <span className="truncate mr-1.5 font-medium text-[11px]">{layer.fontFamily}</span>
-              <Icons.ChevronDown className="w-3 h-3 text-gray-500 group-hover:text-brand-600 transition-colors shrink-0" />
+              <span className="truncate mr-1 font-medium text-[11px]">{layer.fontFamily}</span>
+              <Icons.ChevronDown className="w-3 h-3 text-zinc-400 group-hover:text-white transition-colors shrink-0" />
             </button>
             <Dropdown
               anchorRef={fontButtonRef}
@@ -203,116 +204,146 @@ export const TextTools = React.memo(
           >
             <Icons.Italic className="w-3.5 h-3.5" />
           </IconButton>
-          <div className="w-[1px] h-3 bg-white/10 mx-0.5" />
+          <div className="w-[1px] h-3.5 bg-white/10 mx-0.5" />
+          {/* 1-Click Cycling Alignment Button (Left -> Center -> Right) to save 2 icon slots */}
           <IconButton
-            onClick={() => onUpdateTextLayer(layer.id, { textAlign: 'left' })}
-            active={layer.textAlign === 'left'}
-            title="Align Left"
+            onClick={() => {
+              const order: Array<'left' | 'center' | 'right'> = ['left', 'center', 'right'];
+              const idx = order.indexOf((layer.textAlign as 'left' | 'center' | 'right') || 'left');
+              const next = order[(idx + 1) % order.length];
+              onUpdateTextLayer(layer.id, { textAlign: next });
+            }}
+            title={`Alignment: ${layer.textAlign || 'left'} (click to cycle Left / Center / Right)`}
+            aria-label={`Align text (${layer.textAlign || 'left'})`}
           >
-            <Icons.AlignLeft className="w-3.5 h-3.5" />
-          </IconButton>
-          <IconButton
-            onClick={() => onUpdateTextLayer(layer.id, { textAlign: 'center' })}
-            active={layer.textAlign === 'center'}
-            title="Align Center"
-          >
-            <Icons.AlignCenter className="w-3.5 h-3.5" />
-          </IconButton>
-          <IconButton
-            onClick={() => onUpdateTextLayer(layer.id, { textAlign: 'right' })}
-            active={layer.textAlign === 'right'}
-            title="Align Right"
-          >
-            <Icons.AlignRight className="w-3.5 h-3.5" />
+            {layer.textAlign === 'center' ? (
+              <Icons.AlignCenter className="w-3.5 h-3.5" />
+            ) : layer.textAlign === 'right' ? (
+              <Icons.AlignRight className="w-3.5 h-3.5" />
+            ) : (
+              <Icons.AlignLeft className="w-3.5 h-3.5" />
+            )}
           </IconButton>
         </div>
 
-        {/* Spacing & Typography Segment */}
-        <div className="flex items-center gap-1 bg-white/[0.03] p-0.5 rounded-lg border border-white/5">
-          <CompactInput
-            label="AV"
-            value={typeof layer.letterSpacing === 'number' && !isNaN(layer.letterSpacing) ? layer.letterSpacing : 0}
-            onChange={(e: any) => {
-              const val = typeof e === 'number' ? e : parseFloat(e?.target?.value);
-              if (!isNaN(val)) {
-                onUpdateTextLayer(layer.id, { letterSpacing: val });
-              }
-            }}
-            step={1}
-            width="w-7"
-            title="Tracking"
-          />
-          <CompactInput
-            label="LH"
-            value={typeof layer.lineHeight === 'number' && !isNaN(layer.lineHeight) ? layer.lineHeight : 1.2}
-            onChange={(e: any) => {
-              const val = typeof e === 'number' ? e : parseFloat(e?.target?.value);
-              if (!isNaN(val) && val > 0) {
-                onUpdateTextLayer(layer.id, { lineHeight: Math.max(0.5, Math.min(5, val)) });
-              }
-            }}
-            step={0.1}
-            width="w-7"
-            title="Line Height"
-          />
-          <button
-            type="button"
-            data-testid="text-autofit-toggle"
-            onClick={() => {
-              const nextEnabled = !layer.autoFit;
-              if (nextEnabled) {
-                const fitted = computeAutoFitFontSize(layer.text || '', layer.width || 240, layer.height || 80, {
-                  fontFamily: layer.fontFamily,
-                  fontWeight: layer.fontWeight,
-                  fontStyle: layer.fontStyle,
-                  lineHeight: layer.lineHeight,
-                  letterSpacing: layer.letterSpacing,
-                });
-                onUpdateTextLayer(layer.id, { autoFit: true, fontSize: fitted });
-              } else {
-                onUpdateTextLayer(layer.id, { autoFit: false });
-              }
-            }}
-            className={`px-2 py-1 rounded text-[10px] font-bold transition-colors whitespace-nowrap ${
-              layer.autoFit ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'text-gray-300 hover:text-white hover:bg-white/10'
-            }`}
-            title="Dynamic Auto-Fit Text: automatically scales font size to fill the text box as you resize"
+        {/* Spacing, Auto-Fit & Direction Popover (replaces cryptic inline AV / LH / Horiz controls) */}
+        <div className="relative">
+          <IconButton
+            ref={spacingButtonRef}
+            onClick={() => setShowSpacingMenu((v) => !v)}
+            active={showSpacingMenu || Boolean(layer.autoFit) || layer.writingMode === 'vertical-rl'}
+            title="Spacing, Auto-Fit & Writing Direction"
+            aria-label="Spacing, Auto-Fit and Writing Direction"
           >
-            Auto-Fit
-          </button>
-
-          {/* Vertical Type Toggle */}
-          <button
-            type="button"
-            onClick={() => {
-              const nextMode = layer.writingMode === 'vertical-rl' ? 'horizontal-tb' : 'vertical-rl';
-              const currW = layer.width || 240;
-              const currH = layer.height || 80;
-              const shouldSwapBounds =
-                (nextMode === 'vertical-rl' && currW > currH * 1.2) ||
-                (nextMode === 'horizontal-tb' && currH > currW * 1.2);
-              onUpdateTextLayer(layer.id, {
-                writingMode: nextMode,
-                ...(shouldSwapBounds ? { width: Math.max(60, currH), height: Math.max(60, currW) } : {}),
-              });
-            }}
-            className={`px-2 py-1 rounded text-[10px] font-bold transition-colors whitespace-nowrap ${
-              layer.writingMode === 'vertical-rl'
-                ? 'bg-[#FAFAFA] text-[#0A0A0C]'
-                : 'text-gray-300 hover:text-white hover:bg-white/10'
-            }`}
-            title="Vertical Type Mode: switch between horizontal and vertical editorial column text"
+            <Icons.LetterSpacing className="w-3.5 h-3.5" />
+          </IconButton>
+          <Dropdown
+            anchorRef={spacingButtonRef}
+            isOpen={showSpacingMenu}
+            onClose={() => setShowSpacingMenu(false)}
+            align="left"
           >
-            {layer.writingMode === 'vertical-rl' ? 'Vertical' : 'Horiz'}
-          </button>
+            <div className="w-60 bg-[#101013] border border-white/15 rounded-xl shadow-2xl p-3 space-y-3 backdrop-blur-xl animate-fadeIn">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 block">
+                Spacing &amp; Layout
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <span className="text-[9px] text-zinc-400 uppercase font-semibold block">Letter</span>
+                  <CompactInput
+                    label="px"
+                    value={
+                      typeof layer.letterSpacing === 'number' && !isNaN(layer.letterSpacing) ? layer.letterSpacing : 0
+                    }
+                    onChange={(e: any) => {
+                      const val = typeof e === 'number' ? e : parseFloat(e?.target?.value);
+                      if (!isNaN(val)) {
+                        onUpdateTextLayer(layer.id, { letterSpacing: val });
+                      }
+                    }}
+                    step={1}
+                    width="w-full"
+                    title="Letter Spacing"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[9px] text-zinc-400 uppercase font-semibold block">Line</span>
+                  <CompactInput
+                    label="×"
+                    value={typeof layer.lineHeight === 'number' && !isNaN(layer.lineHeight) ? layer.lineHeight : 1.2}
+                    onChange={(e: any) => {
+                      const val = typeof e === 'number' ? e : parseFloat(e?.target?.value);
+                      if (!isNaN(val) && val > 0) {
+                        onUpdateTextLayer(layer.id, { lineHeight: Math.max(0.5, Math.min(5, val)) });
+                      }
+                    }}
+                    step={0.1}
+                    width="w-full"
+                    title="Line Height"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-white/10">
+                <button
+                  type="button"
+                  data-testid="text-autofit-toggle"
+                  onClick={() => {
+                    const nextEnabled = !layer.autoFit;
+                    if (nextEnabled) {
+                      const fitted = computeAutoFitFontSize(layer.text || '', layer.width || 240, layer.height || 80, {
+                        fontFamily: layer.fontFamily,
+                        fontWeight: layer.fontWeight,
+                        fontStyle: layer.fontStyle,
+                        lineHeight: layer.lineHeight,
+                        letterSpacing: layer.letterSpacing,
+                      });
+                      onUpdateTextLayer(layer.id, { autoFit: true, fontSize: fitted });
+                    } else {
+                      onUpdateTextLayer(layer.id, { autoFit: false });
+                    }
+                  }}
+                  className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border transition-colors ${
+                    layer.autoFit
+                      ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                      : 'bg-white/5 text-zinc-300 border-white/10 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  Auto-Fit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextMode = layer.writingMode === 'vertical-rl' ? 'horizontal-tb' : 'vertical-rl';
+                    const currW = layer.width || 240;
+                    const currH = layer.height || 80;
+                    const shouldSwapBounds =
+                      (nextMode === 'vertical-rl' && currW > currH * 1.2) ||
+                      (nextMode === 'horizontal-tb' && currH > currW * 1.2);
+                    onUpdateTextLayer(layer.id, {
+                      writingMode: nextMode,
+                      ...(shouldSwapBounds ? { width: Math.max(60, currH), height: Math.max(60, currW) } : {}),
+                    });
+                  }}
+                  className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border transition-colors ${
+                    layer.writingMode === 'vertical-rl'
+                      ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                      : 'bg-white/5 text-zinc-300 border-white/10 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  {layer.writingMode === 'vertical-rl' ? 'Vertical' : 'Horizontal'}
+                </button>
+              </div>
+            </div>
+          </Dropdown>
         </div>
 
         <div className="relative">
           <IconButton
             ref={rewriteRef as React.RefObject<HTMLButtonElement>}
-            onClick={() => onMagicWrite(layer.id)}
-            title="Magic Write"
-            className="text-brand-600 hover:text-[#9d4edd] hover:bg-brand-600/10"
+            onClick={() => setShowRewriteTones(!showRewriteTones)}
+            active={showRewriteTones}
+            title="AI Rewrite & Copy Agent"
+            aria-label="AI Rewrite"
           >
             <Icons.Sparkles className="w-3.5 h-3.5" />
           </IconButton>
@@ -323,9 +354,9 @@ export const TextTools = React.memo(
             onClose={() => setShowRewriteTones(false)}
             align="center"
           >
-            <div className="bg-surface-dark-3 border border-gray-700 rounded-xl shadow-2xl p-2 animate-fadeIn w-48 flex flex-col gap-1">
-              <div className="px-2 py-1.5 border-b border-gray-700 mb-1">
-                <span className="text-xs font-semibold text-gray-300 uppercase tracking-wider">Rewrite as...</span>
+            <div className="bg-[#101013] border border-white/15 rounded-xl shadow-2xl p-2 animate-fadeIn w-52 flex flex-col gap-0.5 backdrop-blur-xl">
+              <div className="px-2 py-1 border-b border-white/10 mb-1">
+                <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">AI Rewrite</span>
               </div>
               {[
                 { id: 'professional', label: 'Professional', icon: Icons.Briefcase },
@@ -337,18 +368,32 @@ export const TextTools = React.memo(
               ].map((tone) => (
                 <button
                   key={tone.id}
+                  type="button"
                   onClick={() =>
                     handleToneRewrite(
                       layer.id,
                       `Rewrite the following text to be ${tone.id}. Output only the rewritten text without any quotes or explanations.`
                     )
                   }
-                  className="w-full text-left px-3 py-2 text-sm text-gray-200 hover:text-white hover:bg-brand-600 rounded-lg transition-colors flex items-center gap-2"
+                  className="w-full text-left px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex items-center gap-2"
                 >
-                  {tone.icon && <tone.icon className="w-4 h-4 opacity-70" />}
+                  {tone.icon && <tone.icon className="w-3.5 h-3.5 text-zinc-400" />}
                   {tone.label}
                 </button>
               ))}
+              <div className="pt-1.5 mt-1 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowRewriteTones(false);
+                    onMagicWrite(layer.id);
+                  }}
+                  className="w-full py-1.5 px-2.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <Icons.Sparkles className="w-3 h-3" />
+                  <span>Open Copy Agent</span>
+                </button>
+              </div>
             </div>
           </Dropdown>
         </div>

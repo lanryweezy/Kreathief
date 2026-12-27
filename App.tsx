@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BrandLoader } from './components/BrandLoader';
 
@@ -39,6 +40,12 @@ const ChangelogPage = React.lazy(() =>
   import('./components/pages/StaticPages').then((m) => ({ default: m.ChangelogPage }))
 );
 const APIPage = React.lazy(() => import('./components/pages/StaticPages').then((m) => ({ default: m.APIPage })));
+const ShowcasePage = React.lazy(() =>
+  import('./components/pages/ShowcasePage').then((m) => ({ default: m.ShowcasePage }))
+);
+const PricingPage = React.lazy(() =>
+  import('./components/pages/PricingPage').then((m) => ({ default: m.PricingPage }))
+);
 const PwaInstallBanner = React.lazy(() =>
   import('./components/ui/PwaInstallBanner').then((m) => ({ default: m.PwaInstallBanner }))
 );
@@ -63,6 +70,9 @@ const PUBLIC_STATIC_PATHS = new Set([
   '/changelog',
   '/api',
   '/pricing',
+  '/showcase',
+  '/demo',
+  '/templates',
   '/canvas',
 ]);
 
@@ -86,6 +96,10 @@ function hasPersistedSession(): boolean {
 function isPublicMarketingRoute(pathname: string, search: string): boolean {
   if (search.includes('share=')) {
     return false;
+  }
+  // Always allow visitors (even signed-in users sharing links) to view Showcase & Pricing directly.
+  if (pathname === '/showcase' || pathname === '/demo' || pathname === '/pricing') {
+    return true;
   }
   if (hasPersistedSession()) {
     return false;
@@ -131,65 +145,72 @@ const App: React.FC = () => {
 
   if (!isPublicMarketingRoute(location.pathname, location.search)) {
     return (
-      <ErrorBoundary componentName="Kreathief Studio" variant="fullscreen">
-        <Suspense fallback={<LoadingFallback />}>
-          <StudioShell
-            deferredInstallPrompt={deferredInstallPrompt}
-            onClearInstallPrompt={() => setDeferredInstallPrompt(null)}
-          />
-        </Suspense>
-      </ErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <ErrorBoundary componentName="Kreathief Studio" variant="fullscreen">
+          <Suspense fallback={<LoadingFallback />}>
+            <StudioShell
+              deferredInstallPrompt={deferredInstallPrompt}
+              onClearInstallPrompt={() => setDeferredInstallPrompt(null)}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      </MotionConfig>
     );
   }
 
   return (
-    <ErrorBoundary componentName="Kreathief Studio" variant="fullscreen">
-      <Suspense fallback={<LoadingFallback />}>
-        <Routes>
-          <Route path="/" element={<LandingPage onGetStarted={handleStartAuth} onTryGuest={handleStartAuth} />} />
-          <Route path="/node" element={<NodeWorkspaceLanding />} />
-          <Route path="/blog" element={<BlogList />} />
-          <Route path="/blog/:id" element={<BlogPostView />} />
-          <Route path="/design-styles" element={<ProgrammaticSeoPage section="styles" />} />
-          <Route path="/design-styles/:slug" element={<ProgrammaticSeoPage section="styles" />} />
-          <Route path="/sizes" element={<ProgrammaticSeoPage section="sizes" />} />
-          <Route path="/sizes/:slug" element={<ProgrammaticSeoPage section="sizes" />} />
-          <Route path="/compare" element={<ProgrammaticSeoPage section="compare" />} />
-          <Route path="/compare/:slug" element={<ProgrammaticSeoPage section="compare" />} />
-          <Route path="/tools" element={<ToolsDirectoryPage />} />
-          <Route path="/tools/:slug" element={<FeatureLandingPage />} />
-          <Route path="/for/:slug" element={<FeatureLandingPage />} />
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="/terms" element={<TermsPage />} />
-          <Route path="/security" element={<SecurityPage />} />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="/help" element={<HelpCenterPage />} />
-          <Route path="/changelog" element={<ChangelogPage />} />
-          <Route path="/api" element={<APIPage />} />
-          <Route path="/pricing" element={<Navigate to="/#pricing" replace />} />
-          <Route path="/canvas" element={<Navigate to="/node" replace />} />
-          <Route path="/nodes" element={<Navigate to="/node" replace />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
-      <Suspense fallback={null}>
-        <GoogleOneTap
-          context="use"
-          onSuccess={() => {
-            navigate('/dashboard', { replace: true });
-          }}
-        />
-      </Suspense>
-      {deferredInstallPrompt && (
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary componentName="Kreathief Studio" variant="fullscreen">
+        <Suspense fallback={<LoadingFallback />}>
+          <Routes>
+            <Route path="/" element={<LandingPage onGetStarted={handleStartAuth} onTryGuest={handleStartAuth} />} />
+            <Route path="/node" element={<NodeWorkspaceLanding />} />
+            <Route path="/blog" element={<BlogList />} />
+            <Route path="/blog/:id" element={<BlogPostView />} />
+            <Route path="/design-styles" element={<ProgrammaticSeoPage section="styles" />} />
+            <Route path="/design-styles/:slug" element={<ProgrammaticSeoPage section="styles" />} />
+            <Route path="/sizes" element={<ProgrammaticSeoPage section="sizes" />} />
+            <Route path="/sizes/:slug" element={<ProgrammaticSeoPage section="sizes" />} />
+            <Route path="/compare" element={<ProgrammaticSeoPage section="compare" />} />
+            <Route path="/compare/:slug" element={<ProgrammaticSeoPage section="compare" />} />
+            <Route path="/tools" element={<ToolsDirectoryPage />} />
+            <Route path="/tools/:slug" element={<FeatureLandingPage />} />
+            <Route path="/for/:slug" element={<FeatureLandingPage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/security" element={<SecurityPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/help" element={<HelpCenterPage />} />
+            <Route path="/changelog" element={<ChangelogPage />} />
+            <Route path="/api" element={<APIPage />} />
+            <Route path="/showcase" element={<ShowcasePage />} />
+            <Route path="/demo" element={<ShowcasePage />} />
+            <Route path="/templates" element={<ProgrammaticSeoPage section="styles" />} />
+            <Route path="/pricing" element={<PricingPage />} />
+            <Route path="/canvas" element={<Navigate to="/node" replace />} />
+            <Route path="/nodes" element={<Navigate to="/node" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
         <Suspense fallback={null}>
-          <PwaInstallBanner
-            deferredPrompt={deferredInstallPrompt}
-            onClearPrompt={() => setDeferredInstallPrompt(null)}
+          <GoogleOneTap
+            context="use"
+            onSuccess={() => {
+              navigate('/dashboard', { replace: true });
+            }}
           />
         </Suspense>
-      )}
-    </ErrorBoundary>
+        {deferredInstallPrompt && (
+          <Suspense fallback={null}>
+            <PwaInstallBanner
+              deferredPrompt={deferredInstallPrompt}
+              onClearPrompt={() => setDeferredInstallPrompt(null)}
+            />
+          </Suspense>
+        )}
+      </ErrorBoundary>
+    </MotionConfig>
   );
 };
 

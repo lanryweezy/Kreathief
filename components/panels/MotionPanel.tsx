@@ -10,6 +10,20 @@ import { Icons } from '../../constants';
 import { PanelHeader } from './PanelHeader';
 import { log } from '../../utils/log';
 import { motionAudioEngine } from '../../utils/motion/motionAudioEngine';
+import { VoiceoverStudioSection } from './motion/VoiceoverStudioSection';
+import { AutoCaptionsAndReelSection } from './motion/AutoCaptionsAndReelSection';
+import { ArtboardBridgeSection } from './motion/ArtboardBridgeSection';
+import { TalkingPresenterSection } from './motion/TalkingPresenterSection';
+import { VideoDubSection } from './motion/VideoDubSection';
+import { SoundtrackAndSfxSection } from './motion/SoundtrackAndSfxSection';
+import { ElementAndSeriesLockerSection } from './motion/ElementAndSeriesLockerSection';
+import { KeyframeGraphAndRigSection } from './motion/KeyframeGraphAndRigSection';
+import { DataMotionSection } from './motion/DataMotionSection';
+import { MotionCampaignBuilderSection } from './motion/MotionCampaignBuilderSection';
+import { ReferenceReelExtractorSection } from './motion/ReferenceReelExtractorSection';
+import { RetentionQaSection } from './motion/RetentionQaSection';
+import { MOTION_RECIPES, buildMotionRecipeLayers, type MotionRecipeId } from '../../services/motionRecipes';
+import { ARTBOARD_TRANSITION_OPTIONS } from '../../utils/motion/artboardTransitions';
 
 const ANIMATION_TYPES = [
   { type: 'none', label: 'None', icon: Icons.Slash || Icons.X },
@@ -93,7 +107,6 @@ import { generateBeatSyncedDelays, analyzeAudioBeatSync } from '../../utils/moti
 import { extractPathFromLayer } from '../../utils/motion/motionPath';
 import { getArtboardMotionDuration } from '../../utils/motion/motionEngine';
 import { AI_CREDIT_COSTS, formatCreditCost } from '../../config/creditCosts';
-import { aiModelsService } from '../../services/aiModelsService';
 import {
   buildRoleChoreography,
   classifyLayerRole,
@@ -204,6 +217,32 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
   const [reelStatus, setReelStatus] = React.useState<string>('');
   const [selectedMotionPreset, setSelectedMotionPreset] = React.useState<string>('orbit');
   const [motionStageTab, setMotionStageTab] = React.useState<'enter' | 'loop' | 'exit'>('enter');
+  type MotionStudioTab = 'script' | 'animate' | 'voice' | 'qa';
+  const [studioFocusTab, setStudioFocusTabState] = React.useState<MotionStudioTab>(() => {
+    try {
+      const saved = localStorage.getItem('kreathief_motion_focus_tab');
+      if (saved === 'script' || saved === 'animate' || saved === 'voice' || saved === 'qa') {
+        return saved;
+      }
+      if (saved === 'audio' || saved === 'ai-video') {
+        return 'voice';
+      }
+      if (saved === 'data') {
+        return 'animate';
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return 'script';
+  });
+  const setStudioFocusTab = React.useCallback((tab: MotionStudioTab) => {
+    setStudioFocusTabState(tab);
+    try {
+      localStorage.setItem('kreathief_motion_focus_tab', tab);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
   const audioInputRef = React.useRef<HTMLInputElement>(null);
   const selectedLayerId = selectedLayerIds[selectedLayerIds.length - 1] || null;
   // Imperative loop avoids flatMap intermediate allocations and terminates early on match
@@ -225,6 +264,70 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
   const onUpdateLayer = updateLayer;
 
   const activeArtboard = artboards.find((a) => a.id === activeArtboardId);
+  const handleInsertRecipe = React.useCallback(
+    (recipeId: MotionRecipeId) => {
+      if (!activeArtboard) {
+        return;
+      }
+      const st = useStore.getState();
+      st.saveToHistory?.();
+      const newLayers = buildMotionRecipeLayers(recipeId, activeArtboard.width || 1080, activeArtboard.height || 1350);
+      st.updateArtboard?.(activeArtboard.id, { layers: [...(activeArtboard.layers || []), ...newLayers] });
+      st.playMotionFromStart?.(getArtboardMotionDuration([...(activeArtboard.layers || []), ...newLayers], 5));
+      st.addToast?.(`Added ${MOTION_RECIPES.find((r) => r.id === recipeId)?.name || 'recipe'} layers.`, 'success');
+    },
+    [activeArtboard]
+  );
+  const handleExportHtml = React.useCallback(async () => {
+    const st = useStore.getState();
+    const boards = st.artboards?.length ? st.artboards : activeArtboard ? [activeArtboard] : [];
+    if (boards.length === 0) {
+      return;
+    }
+    try {
+      const [{ exportArtboardsToHtmlMotion }, { downloadBlob }] = await Promise.all([
+        import('../../services/htmlMotionExportService'),
+        import('../../services/exportService'),
+      ]);
+      const baseName = (activeArtboard?.name || 'kreathief-motion').replace(/[^a-z0-9-_]/gi, '_');
+      const { html, sceneCount, totalDurationSec } = exportArtboardsToHtmlMotion(boards, {
+        title: activeArtboard?.name || 'Kreathief Motion',
+        fps: 30,
+      });
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      downloadBlob(blob, `${baseName}.html`);
+      st.addToast?.(
+        `Exported interactive HTML motion bundle (${sceneCount} scene${sceneCount === 1 ? '' : 's'}, ${totalDurationSec.toFixed(1)}s).`,
+        'success'
+      );
+    } catch (err: unknown) {
+      log.warn('[MotionPanel] HTML motion export failed', err);
+      const message = err instanceof Error ? err.message : 'HTML motion export failed.';
+      st.addToast?.(message, 'error');
+    }
+  }, [activeArtboard]);
+  const handleExportLottie = React.useCallback(async () => {
+    if (!activeArtboard) {
+      return;
+    }
+    const st = useStore.getState();
+    try {
+      const [{ exportArtboardToLottieJson }, { downloadBlob }] = await Promise.all([
+        import('../../services/lottieExportService'),
+        import('../../services/exportService'),
+      ]);
+      const json = exportArtboardToLottieJson(activeArtboard, {
+        fps: 30,
+        name: activeArtboard.name || 'kreathief-motion',
+      });
+      const blob = new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, `${(activeArtboard.name || 'kreathief-motion').replace(/[^a-z0-9-_]/gi, '_')}.json`);
+      st.addToast?.('Exported editable Lottie .json animation.', 'success');
+    } catch (err: any) {
+      log.warn('[MotionPanel] Lottie export failed', err);
+      st.addToast?.(err?.message || 'Lottie export failed.', 'error');
+    }
+  }, [activeArtboard]);
   const availablePathLayers = (activeArtboard?.layers || []).filter(
     (l) => l.type === 'path' || (l as any).shapeType === 'path' || !!(l as any).pathData
   );
@@ -345,8 +448,17 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
         }
         st.addToast?.(
           `Applied "${PAGE_ANIMATIONS.find((p) => p.id === type)?.label || type}" 3-plane choreography`,
-          'success'
+          'success',
+          {
+            label: 'Undo (Ctrl+Z)',
+            onClick: () => useStore.getState().undo(),
+          }
         );
+      } else {
+        st.addToast?.('Removed all layer animations on this scene', 'info', {
+          label: 'Undo (Ctrl+Z)',
+          onClick: () => useStore.getState().undo(),
+        });
       }
     };
 
@@ -360,543 +472,596 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
       <div className="flex flex-col h-full bg-surface-dark-2 overflow-hidden">
         <PanelHeader title="Motion" icon={<Icons.Play className="w-5 h-5" />} />
 
-        <div className="p-4 flex-1 overflow-y-auto custom-scrollbar space-y-6">
-          <div className="text-center space-y-2 mb-4">
-            <h3 className="text-sm font-black text-white uppercase tracking-widest">Page Animations</h3>
-            <p className="text-[10px] text-gray-400">
-              1-click preset choreography for all layers on the current artboard.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            {PAGE_ANIMATIONS.map((pa) => (
-              <button
-                key={pa.id}
-                onClick={() => applyPageAnimation(pa.id)}
-                className="w-full flex items-center gap-3 p-2.5 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/5 hover:border-white/25 rounded-xl transition-all group cursor-pointer"
-              >
-                <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-white/15 group-hover:text-white shrink-0">
-                  <pa.icon className="w-4 h-4" />
-                </div>
-                <div className="flex-1 text-left min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-bold text-white truncate">{pa.label}</span>
-                    {pa.badge && (
-                      <span className="px-1.5 py-0.5 text-[8px] font-black uppercase rounded bg-white/10 text-zinc-200 border border-white/15">
-                        {pa.badge}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[10px] text-gray-400 truncate">{pa.desc}</div>
-                </div>
-              </button>
-            ))}
-
-            {/* Interactive Multi-Track Choreography Timeline */}
-            {timelineLayers.length > 0 && (
-              <div className="mt-3 p-3 rounded-xl bg-black/30 border border-white/10 space-y-2">
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-gray-300">
-                    Layer Timeline (0s - {maxTimelineSec.toFixed(1)}s)
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const st = useStore.getState();
-                        st.setShowMotionTimeline?.(!st.showMotionTimeline);
-                      }}
-                      className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[9px] font-bold text-gray-300 hover:text-white border border-white/10 cursor-pointer"
-                    >
-                      Timeline
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const st = useStore.getState();
-                        const naturalDur = getArtboardMotionDuration(timelineLayers, 5);
-                        st.playMotionFromStart?.(naturalDur);
-                        const first = timelineLayers.find((l) => l.animation && l.animation.type !== 'none')?.animation;
-                        if (first) {
-                          onPreviewMotion?.(first);
-                        }
-                      }}
-                      className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[9px] font-bold text-white border border-white/20 cursor-pointer"
-                    >
-                      Play All
-                    </button>
-                  </div>
-                </div>
-                <div className="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar pr-1">
-                  {timelineLayers.slice(0, 10).map((layer) => {
-                    const role = classifyLayerRole(
-                      layer,
-                      activeArtboard?.width || 1080,
-                      activeArtboard?.height || 1080
-                    );
-                    const delay = layer.animation?.delay || 0;
-                    const dur = layer.animation?.duration || 0;
-                    const leftPct = Math.min(92, (delay / maxTimelineSec) * 100);
-                    const widthPct = Math.max(dur > 0 ? 8 : 0, Math.min(100 - leftPct, (dur / maxTimelineSec) * 100));
-                    const barColor =
-                      role === 'hero-image'
-                        ? 'bg-white'
-                        : role === 'cta'
-                          ? 'bg-emerald-400'
-                          : role === 'headline' || role === 'macro-text'
-                            ? 'bg-zinc-300'
-                            : 'bg-zinc-500';
-                    return (
-                      <button
-                        key={layer.id}
-                        type="button"
-                        onClick={() => useStore.getState().setSelectedLayerIds?.([layer.id])}
-                        className="w-full text-left group cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between text-[9px] text-gray-400 group-hover:text-white mb-0.5">
-                          <span className="truncate max-w-[140px] font-medium">{layer.name || layer.type}</span>
-                          <span className="font-mono text-[8px] text-gray-500">
-                            {layer.animation?.type && layer.animation.type !== 'none'
-                              ? `${layer.animation.type} ${delay}s+${dur}s`
-                              : 'static'}
-                          </span>
-                        </div>
-                        <div className="h-2 rounded-full bg-white/5 relative overflow-hidden">
-                          {widthPct > 0 && (
-                            <div
-                              className={`h-full rounded-full ${barColor} transition-all`}
-                              style={{ marginLeft: `${leftPct}%`, width: `${widthPct}%` }}
-                            />
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
+        {/* 4 Calm Studio Tabs: Style & Script | Animate | Voice & Cinema | Retention QA */}
+        <div
+          data-testid="motion-quick-jump-bar"
+          role="tablist"
+          aria-label="Motion studio sections"
+          className="px-3 py-2 border-b border-white/[0.07] bg-surface-dark-2 shrink-0 grid grid-cols-4 gap-1"
+        >
+          {(
+            [
+              { id: 'script', label: 'Script' },
+              { id: 'animate', label: 'Animate' },
+              { id: 'voice', label: 'Audio' },
+              { id: 'qa', label: 'QA' },
+            ] as const
+          ).map((item) => (
             <button
-              onClick={() => applyPageAnimation('none')}
-              className="w-full p-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-xl transition-all text-xs font-bold mt-2"
-            >
-              Remove All Animations
-            </button>
-
-            <button
+              key={item.id}
               type="button"
-              data-testid="motion-export-mp4-btn"
-              aria-label="Export Animated MP4 Video"
-              onClick={() => {
-                try {
-                  localStorage.setItem('kreathief_export_format', 'mp4');
-                } catch {}
-                window.dispatchEvent(new CustomEvent('open-export-modal'));
-              }}
-              className="w-full flex items-center justify-center gap-2 p-3 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded-xl transition-all text-xs font-black uppercase tracking-wider shadow-sm mt-2 cursor-pointer"
+              role="tab"
+              aria-selected={studioFocusTab === item.id}
+              data-testid={`motion-studio-tab-${item.id}`}
+              onClick={() => setStudioFocusTab(item.id)}
+              className={`py-1.5 px-1 rounded-md border text-[10.5px] font-medium leading-tight whitespace-nowrap transition-colors cursor-pointer ${
+                studioFocusTab === item.id
+                  ? 'bg-zinc-100 text-zinc-950 border-white'
+                  : 'bg-white/[0.03] hover:bg-white/[0.09] border-white/[0.06] text-zinc-300 hover:text-white'
+              }`}
             >
-              <Icons.Play className="w-3.5 h-3.5" />
-              <span>Export Animated MP4 Video</span>
-              <span
-                data-testid="credit-cost-badge"
-                aria-hidden="true"
-                className="ml-1 px-1.5 py-0.5 rounded bg-black/10 border border-black/15 text-[9px] font-mono text-[#0A0A0C] normal-case tracking-normal"
-              >
-                {formatCreditCost(AI_CREDIT_COSTS.videoReelLocal)}
-              </span>
+              {item.label}
             </button>
+          ))}
+        </div>
 
-            <div className="mt-2 pt-2 border-t border-white/10">
-              <span className="block text-[9px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                1-Click Camera &amp; Viral FX Presets
-              </span>
-              <div className="grid grid-cols-3 gap-1.5 mb-2">
-                {VIRAL_MOTION_PRESETS.map((preset) => (
+        <div className="p-4 flex-1 overflow-y-auto custom-scrollbar space-y-6">
+          {/* Keep Campaign Builder mounted so generated QC strip & export buttons persist across tab switches */}
+          <div className={studioFocusTab === 'script' ? 'space-y-6' : 'hidden'}>
+            <MotionCampaignBuilderSection />
+
+            <div className="h-px bg-white/10 w-full my-4" />
+
+            <ReferenceReelExtractorSection />
+
+            <div className="h-px bg-white/10 w-full my-4" />
+
+            {/* Named Motion Recipes (0 credits, 100% live editable vector/text layers) */}
+            <div data-testid="motion-recipes-section" className="space-y-2.5">
+              <div className="space-y-0.5">
+                <h3 className="text-xs font-semibold text-zinc-100">Named Motion Recipes</h3>
+                <p className="text-[10.5px] text-zinc-400">
+                  Insert 0-credit editable SaaS &amp; editorial rigs directly onto the active scene.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-2">
+                {MOTION_RECIPES.map((recipe) => (
                   <button
-                    key={preset.id}
+                    key={recipe.id}
                     type="button"
-                    onClick={() => setSelectedMotionPreset(preset.id)}
-                    className={`px-2 py-1.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
-                      selectedMotionPreset === preset.id
-                        ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
-                        : 'bg-surface-dark-3 border-white/10 text-gray-300 hover:border-white/30'
-                    }`}
+                    data-testid={`motion-recipe-${recipe.id}`}
+                    onClick={() => handleInsertRecipe(recipe.id)}
+                    className="w-full text-left p-2.5 rounded-xl bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/[0.08] hover:border-white/25 transition-colors cursor-pointer"
                   >
-                    {preset.label}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-zinc-100">{recipe.name}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white/[0.07] border border-white/10 text-[8px] font-mono text-zinc-300">
+                        {recipe.tag}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-zinc-400 mt-0.5 leading-snug">{recipe.description}</p>
                   </button>
                 ))}
               </div>
             </div>
-
-            <button
-              type="button"
-              data-testid="motion-ai-video-reel-btn"
-              aria-label="AI Video Reel"
-              disabled={isGeneratingReel}
-              onClick={async () => {
-                if (!activeArtboard || isGeneratingReel) {
-                  return;
-                }
-                const st = useStore.getState();
-                const heroImg = (activeArtboard.layers.find(
-                  (l) => l.type === 'image' && l.aiProvenance?.role === 'hero-cutout' && (l as any).src
-                ) ||
-                  activeArtboard.layers.find(
-                    (l) => l.type === 'image' && l.aiProvenance?.role !== 'background' && (l as any).src
-                  ) ||
-                  activeArtboard.layers.find((l) => l.type === 'image' && (l as any).src)) as any;
-                if (!heroImg) {
-                  st.addToast?.('Add an image layer on the canvas first to generate an AI Video Reel.', 'warning');
-                  return;
-                }
-                const w = activeArtboard.width || 1080;
-                const h = activeArtboard.height || 1080;
-                const aspectRatio = h > w * 1.3 ? '9:16' : w > h * 1.3 ? '16:9' : '1:1';
-                const activePreset =
-                  VIRAL_MOTION_PRESETS.find((p) => p.id === selectedMotionPreset) || VIRAL_MOTION_PRESETS[0];
-                setIsGeneratingReel(true);
-                setReelStatus(`Submitting ${activePreset.label} Reel...`);
-                try {
-                  const videoUrl = await aiModelsService.generateVideoFromQueue(
-                    'fal-ai/kling-video/v3/pro',
-                    {
-                      prompt: `${activePreset.prompt} on "${heroImg.name || activeArtboard.name || 'hero product'}"`,
-                      aspect_ratio: aspectRatio,
-                      duration: '5',
-                      image_url: heroImg.src,
-                    },
-                    (status) => setReelStatus(status)
-                  );
-                  if (videoUrl && typeof window !== 'undefined') {
-                    const a = document.createElement('a');
-                    a.href = videoUrl;
-                    a.target = '_blank';
-                    a.rel = 'noopener noreferrer';
-                    a.download = `${(activeArtboard.name || 'kreathief-reel').replace(/[^a-z0-9-_]/gi, '_')}.mp4`;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                  }
-                  st.addToast?.('AI Video Reel generated successfully.', 'success');
-                } catch (err: any) {
-                  st.addToast?.(err?.message || 'AI Video Reel generation failed.', 'error');
-                } finally {
-                  setIsGeneratingReel(false);
-                  setReelStatus('');
-                }
-              }}
-              className="w-full flex items-center justify-center gap-2 p-2.5 bg-white/[0.08] hover:bg-white/[0.14] border border-white/20 text-white rounded-xl transition-all text-xs font-bold uppercase tracking-wider mt-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-200" />
-              <span>{isGeneratingReel ? reelStatus || 'Generating AI Reel...' : 'AI Video Reel'}</span>
-              <span
-                data-testid="credit-cost-badge"
-                aria-hidden="true"
-                className="ml-1 px-1.5 py-0.5 rounded bg-black/40 border border-white/15 text-[9px] font-mono text-zinc-200 normal-case tracking-normal"
-              >
-                {formatCreditCost(AI_CREDIT_COSTS.videoReelAi)}
-              </span>
-            </button>
           </div>
 
-          <div className="h-px bg-white/10 w-full my-4" />
-
-          {/* Virtual Camera & Animated FX Overlays */}
-          <div className="space-y-3 p-4 bg-surface-dark-3/60 rounded-xl border border-white/5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Icons.Sparkles className="w-3.5 h-3.5 text-amber-300" /> Camera &amp; FX Overlays
-              </span>
-            </div>
-            <p className="text-[10px] text-gray-400">
-              Apply live virtual camera motion and deterministic animated particle overlays (preview + MP4 export).
-            </p>
-
-            <div className="space-y-1.5">
-              <label className="text-[10px] text-gray-400 block">Virtual Camera</label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {CAMERA_PRESETS.map((cam) => {
-                  const activeCam = activeArtboard?.motionSettings?.camera || 'static';
-                  return (
-                    <button
-                      key={cam.id}
-                      type="button"
-                      onClick={() => {
-                        if (!activeArtboard) {
-                          return;
-                        }
-                        const st = useStore.getState();
-                        st.saveToHistory?.();
-                        st.updateArtboard?.(activeArtboard.id, {
-                          motionSettings: {
-                            ...(activeArtboard.motionSettings || {}),
-                            camera: cam.id,
-                            bpm,
-                            cameraIntensity: activeArtboard.motionSettings?.cameraIntensity ?? 1,
-                          },
-                        });
-                        if (cam.id !== 'static') {
-                          st.playMotionFromStart?.(getArtboardMotionDuration(timelineLayers, 5));
-                        }
-                      }}
-                      className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
-                        activeCam === cam.id
-                          ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
-                          : 'bg-surface-dark-4 border-white/10 text-gray-300 hover:border-white/30'
-                      }`}
-                    >
-                      {cam.label}
-                    </button>
-                  );
-                })}
+          {studioFocusTab === 'animate' && (
+            <>
+              <div data-testid="motion-presets-section" className="space-y-1 mb-3">
+                <h3 className="text-xs font-semibold text-zinc-100">Page Animations</h3>
+                <p className="text-[10.5px] text-zinc-400">
+                  1-click choreography for all layers on the current artboard.
+                </p>
               </div>
-            </div>
 
-            {activeArtboard?.motionSettings?.camera && activeArtboard.motionSettings.camera !== 'static' && (
-              <div className="space-y-1">
-                <div className="flex justify-between text-[10px]">
-                  <span className="text-gray-400">Camera Intensity</span>
-                  <span className="text-white font-mono">
-                    {(activeArtboard.motionSettings.cameraIntensity ?? 1).toFixed(1)}x
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  aria-label="Camera Intensity"
-                  min="0.3"
-                  max="2"
-                  step="0.1"
-                  value={activeArtboard.motionSettings.cameraIntensity ?? 1}
-                  onChange={(e) => {
-                    useStore.getState().updateArtboard?.(activeArtboard.id, {
-                      motionSettings: {
-                        ...(activeArtboard.motionSettings || {}),
-                        cameraIntensity: parseFloat(e.target.value),
-                      },
-                    });
-                  }}
-                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
-                />
-              </div>
-            )}
-
-            <div className="space-y-1.5 pt-1">
-              <label className="text-[10px] text-gray-400 block">Animated FX Overlay</label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {OVERLAY_PRESETS.map((ov) => {
-                  const activeOv = activeArtboard?.motionSettings?.overlay || 'none';
-                  return (
-                    <button
-                      key={ov.id}
-                      type="button"
-                      onClick={() => {
-                        if (!activeArtboard) {
-                          return;
-                        }
-                        const st = useStore.getState();
-                        st.saveToHistory?.();
-                        st.updateArtboard?.(activeArtboard.id, {
-                          motionSettings: {
-                            ...(activeArtboard.motionSettings || {}),
-                            overlay: ov.id,
-                            bpm,
-                            overlayIntensity: activeArtboard.motionSettings?.overlayIntensity ?? 1,
-                          },
-                        });
-                        if (ov.id !== 'none') {
-                          st.playMotionFromStart?.(getArtboardMotionDuration(timelineLayers, 5));
-                        }
-                      }}
-                      className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
-                        activeOv === ov.id
-                          ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
-                          : 'bg-surface-dark-4 border-white/10 text-gray-300 hover:border-white/30'
-                      }`}
-                    >
-                      {ov.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {activeArtboard?.motionSettings?.overlay && activeArtboard.motionSettings.overlay !== 'none' && (
-              <div className="space-y-1">
-                <div className="flex justify-between text-[10px]">
-                  <span className="text-gray-400">Overlay Intensity</span>
-                  <span className="text-white font-mono">
-                    {(activeArtboard.motionSettings.overlayIntensity ?? 1).toFixed(1)}x
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  aria-label="Overlay Intensity"
-                  min="0.3"
-                  max="2"
-                  step="0.1"
-                  value={activeArtboard.motionSettings.overlayIntensity ?? 1}
-                  onChange={(e) => {
-                    useStore.getState().updateArtboard?.(activeArtboard.id, {
-                      motionSettings: {
-                        ...(activeArtboard.motionSettings || {}),
-                        overlayIntensity: parseFloat(e.target.value),
-                      },
-                    });
-                  }}
-                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="h-px bg-white/10 w-full my-4" />
-
-          {/* Soundtrack & Social Safe Zones (Phase 3) */}
-          <div className="space-y-3 p-4 bg-surface-dark-3/60 rounded-xl border border-white/5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Icons.Activity className="w-3.5 h-3.5 text-cyan-300" /> Soundtrack &amp; Safe Zones
-              </span>
-            </div>
-            <p className="text-[10px] text-gray-400">
-              Attach an MP3/WAV soundtrack for live waveform sync, beat-snapping, and MP4 audio muxing.
-            </p>
-
-            {(() => {
-              const track = activeArtboard?.motionSettings?.audioTrack || null;
-              return (
-                <div className="space-y-2.5">
-                  <label className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-cyan-100 text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors">
-                    <span>{track ? `Replace: ${track.name}` : 'Upload Audio Soundtrack (MP3/WAV)'}</span>
-                    <input
-                      type="file"
-                      accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!file || !activeArtboard) {
-                          return;
-                        }
-                        const st = useStore.getState();
-                        try {
-                          const { track: decoded } = await motionAudioEngine.decodeAndAnalyzeFile(file, 96);
-                          setBpm(decoded.detectedBpm || 124);
-                          st.updateArtboard?.(activeArtboard.id, {
-                            motionSettings: {
-                              ...(activeArtboard.motionSettings || {}),
-                              bpm: decoded.detectedBpm || bpm,
-                              audioTrack: decoded,
-                            },
-                          });
-                          st.setShowMotionTimeline?.(true);
-                          st.addToast?.(
-                            `Audio ready: ${decoded.detectedBpm} BPM (${decoded.transients?.length || 0} beats)`,
-                            'success'
-                          );
-                        } catch {
-                          st.addToast?.('Failed to decode audio file.', 'error');
-                        }
-                      }}
-                    />
-                  </label>
-
-                  {track && (
-                    <div className="space-y-2 p-2.5 rounded-lg bg-black/30 border border-white/10">
-                      <div className="flex items-center justify-between text-[10px]">
-                        <span className="text-cyan-200 font-semibold truncate max-w-[150px]">{track.name}</span>
-                        <span className="text-gray-400 font-mono">{track.detectedBpm || 120} BPM</span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <div className="flex justify-between text-[9px] text-gray-400 mb-0.5">
-                            <span>Fade In</span>
-                            <span className="font-mono text-white">{(track.fadeIn ?? 0.3).toFixed(1)}s</span>
-                          </div>
-                          <input
-                            type="range"
-                            aria-label="Audio Fade In"
-                            min={0}
-                            max={2}
-                            step={0.1}
-                            value={track.fadeIn ?? 0.3}
-                            onChange={(e) => {
-                              if (!activeArtboard) {
-                                return;
-                              }
-                              useStore.getState().updateArtboard?.(activeArtboard.id, {
-                                motionSettings: {
-                                  ...(activeArtboard.motionSettings || {}),
-                                  audioTrack: { ...track, fadeIn: parseFloat(e.target.value) },
-                                },
-                              });
-                            }}
-                            className="w-full h-1 accent-cyan-400 cursor-pointer"
-                          />
-                        </div>
-
-                        <div>
-                          <div className="flex justify-between text-[9px] text-gray-400 mb-0.5">
-                            <span>Fade Out</span>
-                            <span className="font-mono text-white">{(track.fadeOut ?? 0.6).toFixed(1)}s</span>
-                          </div>
-                          <input
-                            type="range"
-                            aria-label="Audio Fade Out"
-                            min={0}
-                            max={2.5}
-                            step={0.1}
-                            value={track.fadeOut ?? 0.6}
-                            onChange={(e) => {
-                              if (!activeArtboard) {
-                                return;
-                              }
-                              useStore.getState().updateArtboard?.(activeArtboard.id, {
-                                motionSettings: {
-                                  ...(activeArtboard.motionSettings || {}),
-                                  audioTrack: { ...track, fadeOut: parseFloat(e.target.value) },
-                                },
-                              });
-                            }}
-                            className="w-full h-1 accent-cyan-400 cursor-pointer"
-                          />
-                        </div>
-                      </div>
-
-                      {track.duration > 3 && (
-                        <div>
-                          <div className="flex justify-between text-[9px] text-gray-400 mb-0.5">
-                            <span>Audio Trim Start</span>
-                            <span className="font-mono text-white">{(track.startOffset ?? 0).toFixed(1)}s</span>
-                          </div>
-                          <input
-                            type="range"
-                            aria-label="Audio Trim Start"
-                            min={0}
-                            max={Math.max(0, Number((track.duration - 1).toFixed(1)))}
-                            step={0.5}
-                            value={track.startOffset ?? 0}
-                            onChange={(e) => {
-                              if (!activeArtboard) {
-                                return;
-                              }
-                              useStore.getState().updateArtboard?.(activeArtboard.id, {
-                                motionSettings: {
-                                  ...(activeArtboard.motionSettings || {}),
-                                  audioTrack: { ...track, startOffset: parseFloat(e.target.value) },
-                                },
-                              });
-                            }}
-                            className="w-full h-1 accent-cyan-400 cursor-pointer"
-                          />
-                        </div>
-                      )}
+              <div className="space-y-2">
+                {PAGE_ANIMATIONS.map((pa) => (
+                  <button
+                    key={pa.id}
+                    onClick={() => applyPageAnimation(pa.id)}
+                    className="w-full flex items-center gap-3 p-2.5 bg-surface-dark-3 hover:bg-surface-dark-4 border border-white/5 hover:border-white/25 rounded-xl transition-all group cursor-pointer"
+                  >
+                    <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-white/15 group-hover:text-white shrink-0">
+                      <pa.icon className="w-4 h-4" />
                     </div>
-                  )}
+                    <div className="flex-1 text-left min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-white truncate">{pa.label}</span>
+                        {pa.badge && (
+                          <span className="px-1.5 py-0.5 text-[8px] font-black uppercase rounded bg-white/10 text-zinc-200 border border-white/15">
+                            {pa.badge}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-gray-400 truncate">{pa.desc}</div>
+                    </div>
+                  </button>
+                ))}
+
+                {/* Interactive Multi-Track Choreography Timeline */}
+                {timelineLayers.length > 0 && (
+                  <div className="mt-3 p-3 rounded-xl bg-black/30 border border-white/10 space-y-2">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-gray-300">
+                        Layer Timeline (0s - {maxTimelineSec.toFixed(1)}s)
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const st = useStore.getState();
+                            st.setShowMotionTimeline?.(!st.showMotionTimeline);
+                          }}
+                          className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[9px] font-bold text-gray-300 hover:text-white border border-white/10 cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          Timeline
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const st = useStore.getState();
+                            const naturalDur = getArtboardMotionDuration(timelineLayers, 5);
+                            st.playMotionFromStart?.(naturalDur);
+                            const first = timelineLayers.find(
+                              (l) => l.animation && l.animation.type !== 'none'
+                            )?.animation;
+                            if (first) {
+                              onPreviewMotion?.(first);
+                            }
+                          }}
+                          className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[9px] font-bold text-white border border-white/20 cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          Play All
+                        </button>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar pr-1">
+                      {timelineLayers.slice(0, 10).map((layer) => {
+                        const role = classifyLayerRole(
+                          layer,
+                          activeArtboard?.width || 1080,
+                          activeArtboard?.height || 1080
+                        );
+                        const delay = layer.animation?.delay || 0;
+                        const dur = layer.animation?.duration || 0;
+                        const leftPct = Math.min(92, (delay / maxTimelineSec) * 100);
+                        const widthPct = Math.max(
+                          dur > 0 ? 8 : 0,
+                          Math.min(100 - leftPct, (dur / maxTimelineSec) * 100)
+                        );
+                        const barColor =
+                          role === 'hero-image'
+                            ? 'bg-white'
+                            : role === 'cta'
+                              ? 'bg-zinc-200'
+                              : role === 'headline' || role === 'macro-text'
+                                ? 'bg-zinc-300'
+                                : 'bg-zinc-500';
+                        return (
+                          <button
+                            key={layer.id}
+                            type="button"
+                            onClick={() => useStore.getState().setSelectedLayerIds?.([layer.id])}
+                            className="w-full text-left group cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between text-[9px] text-gray-400 group-hover:text-white mb-0.5">
+                              <span className="truncate max-w-[140px] font-medium">{layer.name || layer.type}</span>
+                              <span className="font-mono text-[8px] text-gray-500">
+                                {layer.animation?.type && layer.animation.type !== 'none'
+                                  ? `${layer.animation.type} ${delay}s+${dur}s`
+                                  : 'static'}
+                              </span>
+                            </div>
+                            <div className="h-2 rounded-full bg-white/5 relative overflow-hidden">
+                              {widthPct > 0 && (
+                                <div
+                                  className={`h-full rounded-full ${barColor} transition-all`}
+                                  style={{ marginLeft: `${leftPct}%`, width: `${widthPct}%` }}
+                                />
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  onClick={() => applyPageAnimation('none')}
+                  className="w-full p-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-xl transition-all text-xs font-bold mt-2"
+                >
+                  Remove All Animations
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="motion-export-mp4-btn"
+                  aria-label="Export Animated MP4 Video"
+                  onClick={() => {
+                    try {
+                      localStorage.setItem('kreathief_export_format', 'mp4');
+                    } catch {}
+                    window.dispatchEvent(new CustomEvent('open-export-modal'));
+                  }}
+                  className="w-full flex items-center justify-center gap-2 p-2.5 bg-white hover:bg-zinc-200 text-zinc-950 rounded-xl transition-colors text-xs font-semibold mt-2 cursor-pointer"
+                >
+                  <Icons.Play className="w-3.5 h-3.5" />
+                  <span>Export Animated MP4 Video</span>
+                  <span
+                    data-testid="credit-cost-badge"
+                    aria-hidden="true"
+                    className="ml-1 px-1.5 py-0.5 rounded bg-black/10 border border-black/15 text-[9px] font-mono text-[#0A0A0C] normal-case tracking-normal"
+                  >
+                    {formatCreditCost(AI_CREDIT_COSTS.videoReelLocal)}
+                  </span>
+                </button>
+
+                <div className="grid grid-cols-2 gap-1.5 mt-1.5">
+                  <button
+                    type="button"
+                    data-testid="motion-export-lottie-btn"
+                    onClick={handleExportLottie}
+                    title="Export active scene as Lottie .json (0 credits)"
+                    className="flex items-center justify-center gap-1.5 px-2 py-2 bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.12] text-zinc-100 rounded-xl transition-colors text-[11px] font-medium cursor-pointer"
+                  >
+                    <Icons.Download className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Lottie .json</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="motion-export-html-btn"
+                    onClick={handleExportHtml}
+                    title="Export all scenes as a self-contained interactive HTML / HyperFrames bundle (0 credits)"
+                    className="flex items-center justify-center gap-1.5 px-2 py-2 bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.12] text-zinc-100 rounded-xl transition-colors text-[11px] font-medium cursor-pointer"
+                  >
+                    <Icons.Code className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">HTML Embed</span>
+                  </button>
                 </div>
-              );
-            })()}
+
+                <div className="mt-2 pt-2 border-t border-white/10">
+                  <span className="block text-[9px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                    1-Click Camera &amp; Viral FX Presets
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5 mb-2">
+                    {VIRAL_MOTION_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => setSelectedMotionPreset(preset.id)}
+                        className={`px-2 py-1.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                          selectedMotionPreset === preset.id
+                            ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                            : 'bg-surface-dark-3 border-white/10 text-gray-300 hover:border-white/30'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="motion-ai-video-reel-btn"
+                  aria-label="AI Video Reel"
+                  disabled={isGeneratingReel}
+                  onClick={async () => {
+                    if (!activeArtboard || isGeneratingReel) {
+                      return;
+                    }
+                    const st = useStore.getState();
+                    const heroImg = (activeArtboard.layers.find(
+                      (l) => l.type === 'image' && l.aiProvenance?.role === 'hero-cutout' && (l as any).src
+                    ) ||
+                      activeArtboard.layers.find(
+                        (l) => l.type === 'image' && l.aiProvenance?.role !== 'background' && (l as any).src
+                      ) ||
+                      activeArtboard.layers.find((l) => l.type === 'image' && (l as any).src)) as any;
+                    if (!heroImg) {
+                      st.addToast?.('Add an image layer on the canvas first to generate an AI Video Reel.', 'warning');
+                      return;
+                    }
+                    const w = activeArtboard.width || 1080;
+                    const h = activeArtboard.height || 1080;
+                    const aspectRatio = h > w * 1.3 ? '9:16' : w > h * 1.3 ? '16:9' : '1:1';
+                    const activePreset =
+                      VIRAL_MOTION_PRESETS.find((p) => p.id === selectedMotionPreset) || VIRAL_MOTION_PRESETS[0];
+                    setIsGeneratingReel(true);
+                    setReelStatus(`Submitting ${activePreset.label} Reel...`);
+                    try {
+                      const { aiModelsService } = await import('../../services/aiModelsService');
+                      const videoUrl = await aiModelsService.generateVideoFromQueue(
+                        'fal-ai/kling-video/v3/pro',
+                        {
+                          prompt: `${activePreset.prompt} on "${heroImg.name || activeArtboard.name || 'hero product'}"`,
+                          aspect_ratio: aspectRatio,
+                          duration: '5',
+                          image_url: heroImg.src,
+                        },
+                        (status) => setReelStatus(status)
+                      );
+                      if (videoUrl && typeof window !== 'undefined') {
+                        const a = document.createElement('a');
+                        a.href = videoUrl;
+                        a.target = '_blank';
+                        a.rel = 'noopener noreferrer';
+                        a.download = `${(activeArtboard.name || 'kreathief-reel').replace(/[^a-z0-9-_]/gi, '_')}.mp4`;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                      }
+                      st.addToast?.('AI Video Reel generated successfully.', 'success');
+                    } catch (err: any) {
+                      st.addToast?.(err?.message || 'AI Video Reel generation failed.', 'error');
+                    } finally {
+                      setIsGeneratingReel(false);
+                      setReelStatus('');
+                    }
+                  }}
+                  className="w-full flex items-center justify-center gap-2 p-2.5 bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100 rounded-xl transition-colors text-xs font-medium mt-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-200" />
+                  <span>{isGeneratingReel ? reelStatus || 'Generating AI Reel...' : 'AI Video Reel'}</span>
+                  <span
+                    data-testid="credit-cost-badge"
+                    aria-hidden="true"
+                    className="ml-1 px-1.5 py-0.5 rounded bg-black/40 border border-white/15 text-[9px] font-mono text-zinc-200 normal-case tracking-normal"
+                  >
+                    {formatCreditCost(AI_CREDIT_COSTS.videoReelAi)}
+                  </span>
+                </button>
+              </div>
+
+              <div className="h-px bg-white/10 w-full my-4" />
+
+              {/* Virtual Camera & Animated FX Overlays */}
+              <div className="space-y-3 p-4 bg-surface-dark-3/60 rounded-xl border border-white/5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5">
+                    <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-400" /> Camera &amp; FX Overlays
+                  </span>
+                </div>
+                <p className="text-[10px] text-gray-400">
+                  Apply live virtual camera motion and deterministic animated particle overlays (preview + MP4 export).
+                </p>
+
+                <div className="space-y-1.5">
+                  <label className="text-[10px] text-gray-400 block">Virtual Camera</label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {CAMERA_PRESETS.map((cam) => {
+                      const activeCam = activeArtboard?.motionSettings?.camera || 'static';
+                      return (
+                        <button
+                          key={cam.id}
+                          type="button"
+                          onClick={() => {
+                            if (!activeArtboard) {
+                              return;
+                            }
+                            const st = useStore.getState();
+                            st.saveToHistory?.();
+                            st.updateArtboard?.(activeArtboard.id, {
+                              motionSettings: {
+                                ...(activeArtboard.motionSettings || {}),
+                                camera: cam.id,
+                                bpm,
+                                cameraIntensity: activeArtboard.motionSettings?.cameraIntensity ?? 1,
+                              },
+                            });
+                            if (cam.id !== 'static') {
+                              st.playMotionFromStart?.(getArtboardMotionDuration(timelineLayers, 5));
+                            }
+                          }}
+                          className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                            activeCam === cam.id
+                              ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                              : 'bg-surface-dark-4 border-white/10 text-gray-300 hover:border-white/30'
+                          }`}
+                        >
+                          {cam.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {activeArtboard?.motionSettings?.camera && activeArtboard.motionSettings.camera !== 'static' && (
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[10px]">
+                      <span className="text-gray-400">Camera Intensity</span>
+                      <span className="text-white font-mono">
+                        {(activeArtboard.motionSettings.cameraIntensity ?? 1).toFixed(1)}x
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Camera Intensity"
+                      min="0.3"
+                      max="2"
+                      step="0.1"
+                      value={activeArtboard.motionSettings.cameraIntensity ?? 1}
+                      onChange={(e) => {
+                        useStore.getState().updateArtboard?.(activeArtboard.id, {
+                          motionSettings: {
+                            ...(activeArtboard.motionSettings || {}),
+                            cameraIntensity: parseFloat(e.target.value),
+                          },
+                        });
+                      }}
+                      className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1.5 pt-1">
+                  <label className="text-[10px] text-gray-400 block">Animated FX Overlay</label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {OVERLAY_PRESETS.map((ov) => {
+                      const activeOv = activeArtboard?.motionSettings?.overlay || 'none';
+                      return (
+                        <button
+                          key={ov.id}
+                          type="button"
+                          onClick={() => {
+                            if (!activeArtboard) {
+                              return;
+                            }
+                            const st = useStore.getState();
+                            st.saveToHistory?.();
+                            st.updateArtboard?.(activeArtboard.id, {
+                              motionSettings: {
+                                ...(activeArtboard.motionSettings || {}),
+                                overlay: ov.id,
+                                bpm,
+                                overlayIntensity: activeArtboard.motionSettings?.overlayIntensity ?? 1,
+                              },
+                            });
+                            if (ov.id !== 'none') {
+                              st.playMotionFromStart?.(getArtboardMotionDuration(timelineLayers, 5));
+                            }
+                          }}
+                          className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                            activeOv === ov.id
+                              ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                              : 'bg-surface-dark-4 border-white/10 text-gray-300 hover:border-white/30'
+                          }`}
+                        >
+                          {ov.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {activeArtboard?.motionSettings?.overlay && activeArtboard.motionSettings.overlay !== 'none' && (
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[10px]">
+                      <span className="text-gray-400">Overlay Intensity</span>
+                      <span className="text-white font-mono">
+                        {(activeArtboard.motionSettings.overlayIntensity ?? 1).toFixed(1)}x
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Overlay Intensity"
+                      min="0.3"
+                      max="2"
+                      step="0.1"
+                      value={activeArtboard.motionSettings.overlayIntensity ?? 1}
+                      onChange={(e) => {
+                        useStore.getState().updateArtboard?.(activeArtboard.id, {
+                          motionSettings: {
+                            ...(activeArtboard.motionSettings || {}),
+                            overlayIntensity: parseFloat(e.target.value),
+                          },
+                        });
+                      }}
+                      className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="h-px bg-white/10 w-full my-4" />
+
+              {/* 19 Multi-Artboard Scene Transitions */}
+              <div className="space-y-2 p-3.5 bg-surface-dark-3/60 rounded-xl border border-white/5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-zinc-100">Scene Transition (19 Presets)</span>
+                  <span className="text-[9px] font-mono text-zinc-400">MP4 / Preview</span>
+                </div>
+                <select
+                  data-testid="motion-transition-select"
+                  aria-label="Scene transition preset"
+                  value={activeArtboard?.motionSettings?.transition || 'crossfade'}
+                  onChange={(e) => {
+                    if (!activeArtboard) {
+                      return;
+                    }
+                    const st = useStore.getState();
+                    st.saveToHistory?.();
+                    st.updateArtboard?.(activeArtboard.id, {
+                      motionSettings: {
+                        ...(activeArtboard.motionSettings || {}),
+                        transition: e.target.value,
+                      },
+                    });
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-surface-dark-4 border border-white/15 text-[11px] text-zinc-100 focus:outline-none focus:border-white/40"
+                >
+                  {ARTBOARD_TRANSITION_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="h-px bg-white/10 w-full my-4" />
+
+              {/* CSV / JSON Data-Driven Animated Charts */}
+              <DataMotionSection activeArtboard={activeArtboard} />
+
+              <div className="h-px bg-white/10 w-full my-4" />
+            </>
+          )}
+
+          {studioFocusTab === 'voice' && (
+            <>
+              {/* AI Voiceover Studio (Task 3: MiniMax Turbo / ElevenLabs / Kokoro) */}
+              <VoiceoverStudioSection activeArtboard={activeArtboard} timelineLayers={timelineLayers} />
+
+              <div className="h-px bg-white/10 w-full my-4" />
+
+              {/* Soundtrack & Auto-SFX Studio (Task 17: Stable Audio 2.5 + MMAudio v2) */}
+              <SoundtrackAndSfxSection
+                activeArtboard={activeArtboard}
+                timelineLayers={timelineLayers}
+                bpm={bpm}
+                onBpmChange={setBpm}
+              />
+
+              <div className="h-px bg-white/10 w-full my-4" />
+
+              {/* 1-Click Flyer-to-9:16 Reel & Whisper Word-Level Karaoke Auto-Captions (Task 4) */}
+              <AutoCaptionsAndReelSection activeArtboard={activeArtboard} timelineLayers={timelineLayers} bpm={bpm} />
+
+              <div className="h-px bg-white/10 w-full my-4" />
+
+              {/* Start/End Artboard Keyframe Bridging (Task 8: Artboard 1 -> Artboard 2 Cinema Transition) */}
+              <ArtboardBridgeSection artboards={artboards} activeArtboard={activeArtboard} />
+
+              <div className="h-px bg-white/10 w-full my-4" />
+
+              {/* @Element Consistency Locker, Auto-Packed Mega-Sheet & Series Style-Lock */}
+              <ElementAndSeriesLockerSection activeArtboard={activeArtboard} />
+
+              <div className="h-px bg-white/10 w-full my-4" />
+
+              {/* HeyGen-Killer Talking Presenter PiP & Smart 3D Photo Frame Auto-Clip (Task 14) */}
+              <TalkingPresenterSection activeArtboard={activeArtboard} timelineLayers={timelineLayers} />
+
+              <div className="h-px bg-white/10 w-full my-4" />
+
+              {/* 1-Click Video Dubbing & Language Localization (Task 15) */}
+              <VideoDubSection activeArtboard={activeArtboard} />
+
+              <div className="h-px bg-white/10 w-full my-4" />
+            </>
+          )}
+
+          {studioFocusTab === 'qa' && <RetentionQaSection artboards={artboards} />}
+
+          {/* Social Reel Safe Zones */}
+          <div className="space-y-3 p-4 bg-surface-dark-3/60 rounded-xl border border-white/5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5">
+                <Icons.Maximize className="w-3.5 h-3.5 text-zinc-400" /> Social Safe Zones
+              </span>
+            </div>
 
             <div className="space-y-1.5 pt-1">
               <label className="text-[10px] text-gray-400 block">Social Reel Safe-Zone Guide (Preview Only)</label>
@@ -1050,11 +1215,58 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
   return (
     <div className="flex flex-col h-full bg-surface-dark-2 overflow-hidden">
       <PanelHeader title="Motion" icon={<Icons.Play className="w-5 h-5" />} />
-      <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-5 flex flex-col">
+      <div
+        data-testid="motion-quick-jump-bar"
+        role="tablist"
+        aria-label="Motion studio sections"
+        className="px-3 py-2 border-b border-white/[0.07] bg-surface-dark-2 shrink-0 grid grid-cols-4 gap-1"
+      >
+        {(
+          [
+            { id: 'script', label: 'Script' },
+            { id: 'animate', label: 'Animate' },
+            { id: 'voice', label: 'Audio' },
+            { id: 'qa', label: 'QA' },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={false}
+            data-testid={`motion-studio-tab-${item.id}`}
+            onClick={() => {
+              useStore.getState().setSelectedLayerIds?.([]);
+              setStudioFocusTab(item.id);
+            }}
+            className="py-1.5 px-1 rounded-md border text-[10.5px] font-medium leading-tight whitespace-nowrap transition-colors cursor-pointer bg-white/[0.03] hover:bg-white/[0.09] border-white/[0.06] text-zinc-300 hover:text-white"
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-5">
+        <button
+          type="button"
+          data-testid="motion-back-to-page-btn"
+          onClick={() => {
+            useStore.getState().setSelectedLayerIds?.([]);
+            setStudioFocusTab('script');
+          }}
+          className="w-full px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 hover:border-white/25 text-[11px] font-semibold text-zinc-200 hover:text-white flex items-center justify-between transition-colors cursor-pointer"
+        >
+          <span className="flex items-center gap-1.5">
+            <Icons.ChevronLeft className="w-3.5 h-3.5 text-zinc-400" />
+            <span>Film Builder &amp; 4-Scene Export</span>
+          </span>
+          <span className="text-[9px] font-mono text-zinc-400">Scene</span>
+        </button>
         {selectedLayer.type === 'text' && (
           <div className="space-y-2 p-3 rounded-xl bg-black/30 border border-white/10">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">Kinetic Typography</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
+                Kinetic Typography
+              </span>
               <span className="text-[9px] font-mono text-gray-400">
                 {anim.textKinetic && anim.textKinetic !== 'none' ? anim.textKinetic : 'off'}
               </span>
@@ -1466,6 +1678,13 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
             )}
           </>
         )}
+
+        <KeyframeGraphAndRigSection
+          selectedLayer={selectedLayer}
+          allLayers={activeArtboard?.layers || []}
+          anim={anim}
+          onUpdateAnim={updateAnim}
+        />
 
         {motionStageTab !== 'enter' && (
           <div className="pt-2 flex gap-2 mt-auto">

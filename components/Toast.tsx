@@ -1,14 +1,15 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Toast, ToastType } from '../types';
+import { NavTab, Toast, ToastType } from '../types';
 import { Icons } from '../constants';
+import { useStore } from '../store/useStore';
 
 interface ToastItemProps {
   toast: Toast;
   onRemove: (id: string) => void;
 }
 
-const ICONS: Record<ToastType, any> = {
+const ICONS: Record<ToastType, React.ComponentType<{ className?: string }>> = {
   success: Icons.Check,
   error: Icons.XCircle,
   info: Icons.Info,
@@ -43,8 +44,9 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast, onRemove }) => {
           {toast.details && <p className="text-[11px] opacity-70 leading-tight">{String(toast.details)}</p>}
         </div>
         <button
+          type="button"
           onClick={() => onRemove(toast.id)}
-          className="shrink-0 opacity-40 hover:opacity-100 transition-opacity"
+          className="shrink-0 opacity-40 hover:opacity-100 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 rounded"
           aria-label="Dismiss"
         >
           <Icons.X className="w-4 h-4" />
@@ -53,11 +55,13 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast, onRemove }) => {
 
       {toast.action && (
         <button
+          type="button"
+          data-testid="toast-action-btn"
           onClick={() => {
             toast.action?.onClick();
             onRemove(toast.id);
           }}
-          className="mt-1 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-[10px] font-black uppercase tracking-[0.2em] transition-all text-center border border-white/5"
+          className="mt-1 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-[10px] font-black uppercase tracking-[0.2em] transition-all text-center border border-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 cursor-pointer"
         >
           {toast.action.label}
         </button>
@@ -72,13 +76,17 @@ interface ToastContainerProps {
 }
 
 export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onRemove }) => {
+  const activeTab = useStore((s) => s.activeTab);
+  const visibleToasts = toasts.slice(-2);
+  const rightOffsetClass = activeTab === NavTab.MOCKUP ? 'md:right-[320px] md:top-[68px]' : 'md:right-6 md:top-[128px]';
   return (
     <div
-      className="fixed bottom-20 md:bottom-8 inset-x-4 md:inset-x-auto md:right-8 z-toast flex flex-col gap-3 pointer-events-none"
+      data-testid="toast-container"
+      className={`fixed top-[124px] inset-x-4 md:inset-x-auto ${rightOffsetClass} z-toast flex flex-col gap-2 pointer-events-none`}
       aria-live="polite"
     >
       <AnimatePresence mode="popLayout">
-        {toasts.map((toast: Toast) => (
+        {visibleToasts.map((toast: Toast) => (
           <div key={toast.id} className="pointer-events-auto">
             <ToastItem toast={toast} onRemove={onRemove} />
           </div>

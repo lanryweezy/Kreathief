@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Icons } from '../constants';
 import { useStore } from '../store/useStore';
 import { analyticsService } from '../services/analyticsService';
+import { KreathiefLogoLockup, MARKETING_PRIMARY_CTA_CLASS } from './layout/MarketingShell';
 
 export const CheckoutSuccessPage: React.FC = () => {
   const navigate = useNavigate();
@@ -58,54 +59,63 @@ export const CheckoutSuccessPage: React.FC = () => {
   }, [provider, reference, tier]);
 
   return (
-    <div className="min-h-dvh bg-[#08080d] text-white flex items-center justify-center p-4 sm:p-6">
-      <div className="max-w-md w-full rounded-2xl border border-white/15 bg-[#12131c] p-6 sm:p-8 shadow-2xl space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
+    <div className="min-h-dvh bg-[#08080d] text-white flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+      <div className="fixed inset-0 pointer-events-none bg-noise opacity-[0.025] mix-blend-overlay" />
+      <div className="fixed inset-x-0 top-0 h-[500px] pointer-events-none bg-[radial-gradient(ellipse_75%_50%_at_50%_0%,rgba(255,255,255,0.06),transparent)]" />
+
+      <div className="mb-8 relative z-10">
+        <KreathiefLogoLockup />
+      </div>
+
+      <div className="max-w-md w-full rounded-[28px] border border-white/15 bg-[#0e0e16]/95 backdrop-blur-2xl p-7 sm:p-9 shadow-[0_30px_100px_rgba(0,0,0,0.75)] space-y-6 relative z-10">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
             <Icons.Check className="w-5 h-5 text-emerald-300" />
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">Payment Confirmed</p>
+            <p className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-emerald-300">
+              Payment Confirmed
+            </p>
             <h1 className="text-xl font-black text-white tracking-tight">Your Studio Credits Are Updating</h1>
           </div>
         </div>
 
-        <p className="text-xs text-gray-300 leading-relaxed">
+        <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
           Thank you for upgrading on Kreathief via{' '}
-          <span className="font-semibold text-white">{provider === 'stripe' ? 'Stripe' : 'Paystack'}</span>. Your credit
+          <span className="font-bold text-white">{provider === 'stripe' ? 'Stripe' : 'Paystack'}</span>. Your credit
           balance syncs automatically once webhook verification finishes.
         </p>
 
-        <div className="rounded-xl border border-white/10 bg-black/35 p-4 space-y-2.5 text-xs">
+        <div className="rounded-2xl border border-white/10 bg-black/45 p-4 space-y-2.5 text-xs">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-gray-400">Plan / Pack</span>
-            <span className="font-semibold text-white">{tierLabel}</span>
+            <span className="text-zinc-400">Plan / Pack</span>
+            <span className="font-bold text-white">{tierLabel}</span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-gray-400">Account</span>
-            <span className="font-medium text-gray-200 truncate max-w-[200px]">
+            <span className="text-zinc-400">Account</span>
+            <span className="font-medium text-zinc-200 truncate max-w-[200px]">
               {user?.email || 'Authenticated Creator'}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-gray-400">Current Credits</span>
+            <span className="text-zinc-400">Current Credits</span>
             <span className="font-mono font-bold text-emerald-300">
               {isSyncing ? 'Syncing...' : `${credits ?? 0} credits`}
             </span>
           </div>
           {reference && (
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
-              <span className="text-gray-500">Reference</span>
-              <span className="font-mono text-[10px] text-gray-300 truncate max-w-[200px]">{reference}</span>
+            <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/10">
+              <span className="text-zinc-500">Reference</span>
+              <span className="font-mono text-[10px] text-zinc-300 truncate max-w-[200px]">{reference}</span>
             </div>
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <div className="flex flex-col sm:flex-row gap-3 pt-1">
           <button
             type="button"
             onClick={() => navigate('/editor')}
-            className="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+            className={`${MARKETING_PRIMARY_CTA_CLASS} flex-1 py-3 min-h-[42px] text-xs`}
           >
             <span>Back to Studio</span>
             <Icons.ArrowRight className="w-3.5 h-3.5" />
@@ -113,7 +123,7 @@ export const CheckoutSuccessPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
-            className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 text-xs font-semibold transition-colors"
+            className="px-5 py-3 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-zinc-200 text-xs font-bold transition-colors"
           >
             Go to Dashboard
           </button>
@@ -122,3 +132,5 @@ export const CheckoutSuccessPage: React.FC = () => {
     </div>
   );
 };
+
+export default CheckoutSuccessPage;

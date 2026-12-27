@@ -16,7 +16,7 @@ const LOCAL_RESTORE_PREFIX = 'kreathief_restore_points_v1_';
 const MAX_LOCAL_RESTORE_POINTS = 15;
 
 export function readLocalRestorePoints(projectId: string): RestorePointItem[] {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return [];
   }
   try {
@@ -43,13 +43,13 @@ export function saveLocalRestorePoint(
     state: structuredClone(state),
     source: 'local',
   };
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (typeof window !== 'undefined') {
     try {
       const existing = readLocalRestorePoints(projectId);
       const next = [item, ...existing].slice(0, MAX_LOCAL_RESTORE_POINTS);
       window.localStorage.setItem(`${LOCAL_RESTORE_PREFIX}${projectId}`, JSON.stringify(next));
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage quota or sandboxed iframe SecurityError
     }
   }
   return item;

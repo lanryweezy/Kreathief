@@ -14,7 +14,9 @@ export const ComponentPropertiesPanel: React.FC = () => {
 
   // ⚡ Bolt: Replace O(N*M) array.find(includes) with O(N) Set lookup in useMemo
   const selectedLayer = useMemo(() => {
-    if (!activeArtboard?.layers || selectedLayerIds.length === 0) return undefined;
+    if (!activeArtboard?.layers || selectedLayerIds.length === 0) {
+      return undefined;
+    }
     const idSet = new Set(selectedLayerIds);
     for (let i = 0; i < activeArtboard.layers.length; i++) {
       if (idSet.has(activeArtboard.layers[i].id)) {
@@ -38,15 +40,15 @@ export const ComponentPropertiesPanel: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full bg-surface-dark-2 overflow-hidden border-l border-white/5 w-64 absolute right-[280px] top-0 bottom-0 shadow-xl z-20">
-      <PanelHeader title="Component Instance" icon={<Icons.Component className="w-5 h-5 text-purple-400" />} />
+      <PanelHeader title="Component Instance" icon={<Icons.Component className="w-5 h-5 text-zinc-200" />} />
 
       <div className="p-4 space-y-6 overflow-y-auto custom-scrollbar">
         {/* Basic Info */}
         <div className="space-y-1">
           <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Instance of</label>
           <div className="flex items-center gap-2 p-2 bg-surface-dark-3 rounded-lg border border-white/5">
-            <div className="w-6 h-6 rounded bg-purple-500/20 flex items-center justify-center">
-              <Icons.Component className="w-3 h-3 text-purple-400" />
+            <div className="w-6 h-6 rounded bg-white/[0.1] flex items-center justify-center">
+              <Icons.Component className="w-3 h-3 text-zinc-200" />
             </div>
             <span className="text-sm text-gray-200 truncate">{selectedLayer.name || 'Component'}</span>
           </div>
@@ -72,7 +74,7 @@ export const ComponentPropertiesPanel: React.FC = () => {
                 className="w-full bg-surface-dark-3 border border-white/10 rounded-lg p-2 text-sm text-white resize-none"
                 rows={2}
               />
-              {overrides.includes('text') && <span className="text-[10px] text-purple-400">Overridden</span>}
+              {overrides.includes('text') && <span className="text-[10px] text-zinc-300">Overridden</span>}
             </div>
           )}
 
@@ -88,7 +90,7 @@ export const ComponentPropertiesPanel: React.FC = () => {
                 />
                 <span className="text-sm text-gray-300 font-mono">{(selectedLayer as any).color}</span>
               </div>
-              {overrides.includes('color') && <span className="text-[10px] text-purple-400">Overridden</span>}
+              {overrides.includes('color') && <span className="text-[10px] text-zinc-300">Overridden</span>}
             </div>
           )}
         </div>

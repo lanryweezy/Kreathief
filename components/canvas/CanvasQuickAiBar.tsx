@@ -106,21 +106,7 @@ export const CanvasQuickAiBar: React.FC<CanvasQuickAiBarProps> = React.memo(({ o
   };
 
   if (!isOpen) {
-    return (
-      <div className="hidden md:flex fixed bottom-5 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
-        <button
-          type="button"
-          data-testid="canvas-quick-ai-trigger"
-          onClick={() => setIsOpen(true)}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#101013]/95 hover:bg-[#18181D] border border-white/15 hover:border-white/30 text-xs font-medium text-zinc-200 hover:text-white shadow-[0_12px_36px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-all"
-          title="Ask AI directly on canvas (Ctrl+J / Cmd+J)"
-        >
-          {isBusy ? <BrandLoader size="xs" /> : <Icons.Sparkles className="w-3.5 h-3.5 text-white" />}
-          <span>{isBusy ? streamingStepStatus || 'Agent working...' : 'Ask AI'}</span>
-          <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-zinc-400">Ctrl+J</kbd>
-        </button>
-      </div>
-    );
+    return null;
   }
 
   return (

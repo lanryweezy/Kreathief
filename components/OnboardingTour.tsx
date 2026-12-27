@@ -7,6 +7,17 @@ import { useStore } from '../store/useStore';
 
 const STORAGE_KEY = 'kreathief_onboarding_seen_v2';
 const LEGACY_MOBILE_KEY = 'mobile-onboarding-seen';
+const EXTRA_SEEN_KEYS = ['kreathief_onboarding_completed', 'kreathief_tour_completed'] as const;
+
+function hasCompletedOnboarding(): boolean {
+  if (typeof window === 'undefined') {
+    return true;
+  }
+  if (localStorage.getItem(STORAGE_KEY) === 'true' || localStorage.getItem(LEGACY_MOBILE_KEY) === 'true') {
+    return true;
+  }
+  return EXTRA_SEEN_KEYS.some((k) => localStorage.getItem(k) === 'true');
+}
 
 interface OnboardingStep {
   title: string;
@@ -85,12 +96,16 @@ export const OnboardingTour: React.FC = () => {
   const [step, setStep] = useState(0);
   const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 768 : false));
   const location = useLocation();
+  const activeTab = useStore((s) => s.activeTab);
+  const agentStatus = useStore((s) => s.agentStatus);
+  const agentVariantsCount = useStore((s) => s.agentVariants?.length ?? 0);
   const layerCount = useStore((s) => {
     const active = s.artboards?.find((a) => a.id === s.activeArtboardId);
     return active?.layers?.length ?? 0;
   });
 
   const isEditorRoute = location.pathname.startsWith('/editor') || location.pathname.startsWith('/studio');
+  const isBusyOrPopulated = agentStatus !== 'idle' || agentVariantsCount > 0 || layerCount > 0;
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 768);
@@ -99,21 +114,35 @@ export const OnboardingTour: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!isEditorRoute) {
+    if (isBusyOrPopulated && visible) {
+      setVisible(false);
+    }
+  }, [isBusyOrPopulated, visible]);
+
+  useEffect(() => {
+    if (!isEditorRoute || isBusyOrPopulated) {
       return;
     }
     const params = new URLSearchParams(location.search);
     if (params.get('review') === '1' || params.get('mode') === 'comment') {
       return;
     }
-    const alreadySeen =
-      localStorage.getItem(STORAGE_KEY) === 'true' || localStorage.getItem(LEGACY_MOBILE_KEY) === 'true';
-    if (!alreadySeen) {
-      const timer = setTimeout(() => setVisible(true), 900);
+    if (!hasCompletedOnboarding()) {
+      const timer = setTimeout(() => {
+        const state = useStore.getState();
+        const activeArtboard = state.artboards?.find((a) => a.id === state.activeArtboardId);
+        const busyNow =
+          state.agentStatus !== 'idle' ||
+          (state.agentVariants?.length ?? 0) > 0 ||
+          (activeArtboard?.layers?.length ?? 0) > 0;
+        if (!busyNow && !hasCompletedOnboarding()) {
+          setVisible(true);
+        }
+      }, 900);
       return () => clearTimeout(timer);
     }
     return;
-  }, [isEditorRoute, location.search]);
+  }, [isEditorRoute, isBusyOrPopulated, location.search]);
 
   const steps = useMemo(() => {
     const base = isMobile ? MOBILE_STEPS : DESKTOP_STEPS;
@@ -130,6 +159,9 @@ export const OnboardingTour: React.FC = () => {
   const close = () => {
     localStorage.setItem(STORAGE_KEY, 'true');
     localStorage.setItem(LEGACY_MOBILE_KEY, 'true');
+    for (const k of EXTRA_SEEN_KEYS) {
+      localStorage.setItem(k, 'true');
+    }
     setVisible(false);
   };
 
@@ -147,10 +179,14 @@ export const OnboardingTour: React.FC = () => {
     }
   };
 
+  if (activeTab === 'MOCKUP' || isBusyOrPopulated) {
+    return null;
+  }
+
   return (
     <div
       data-testid="unified-onboarding-tour"
-      className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-[200] w-[340px] max-w-[calc(100vw-24px)] pointer-events-none"
+      className="fixed bottom-[116px] md:bottom-5 left-1/2 -translate-x-1/2 z-[200] w-[340px] max-w-[calc(100vw-24px)] pointer-events-none"
     >
       <AnimatePresence>
         {visible && (

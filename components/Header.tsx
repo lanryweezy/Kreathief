@@ -1,17 +1,16 @@
-import React from 'react';
-import { createPortal } from 'react-dom';
+import React, { Suspense } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Icons } from '../constants';
 import { MULTI_FORMAT_CAMPAIGN_PACK } from './toolbar/CanvasTools';
-import { User, Project, AnimationSettings } from '../types';
-import { DropdownMenu } from './DropdownMenu';
+import { User } from '../types';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { PresenceBar } from './collaboration/PresenceBar';
 import { Button } from './Button';
-import { ConnectionStatus } from './ConnectionStatus';
-import { PricingModal } from './PricingModal';
 import { SaveStatusAndHistoryMenu } from './header/SaveStatusAndHistoryMenu';
 import { useI18n, type SupportedLocale } from '../utils/i18n';
+
+const PricingModal = React.lazy(() => import('./PricingModal').then((m) => ({ default: m.PricingModal })));
 
 interface HeaderProps {
   onDownload: () => void;
@@ -54,6 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
   getCanvasSnapshot,
   onStartDesign,
 }) => {
+  const navigate = useNavigate();
   const s = useStore.getState();
   const undo = s.undo;
   const redo = s.redo;
@@ -69,9 +69,11 @@ export const Header: React.FC<HeaderProps> = ({
   const overflowRef = React.useRef<HTMLDivElement>(null);
   const [showFileMenu, setShowFileMenu] = React.useState(false);
   const fileMenuRef = React.useRef<HTMLDivElement>(null);
+  const [showShareMenu, setShowShareMenu] = React.useState(false);
+  const shareMenuRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    if (!showHeaderOverflow && !showFileMenu) {
+    if (!showHeaderOverflow && !showFileMenu && !showShareMenu) {
       return;
     }
     const handleOutside = (e: MouseEvent) => {
@@ -81,10 +83,24 @@ export const Header: React.FC<HeaderProps> = ({
       if (fileMenuRef.current && !fileMenuRef.current.contains(e.target as Node)) {
         setShowFileMenu(false);
       }
+      if (shareMenuRef.current && !shareMenuRef.current.contains(e.target as Node)) {
+        setShowShareMenu(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowHeaderOverflow(false);
+        setShowFileMenu(false);
+        setShowShareMenu(false);
+      }
     };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [showHeaderOverflow, showFileMenu]);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showHeaderOverflow, showFileMenu, showShareMenu]);
   const showReviewPanel = useStore((state) => state.showReviewPanel);
   const setShowReviewPanel = useStore((state) => state.setShowReviewPanel);
   const cmykSoftProof = useStore((state) => state.cmykSoftProof);
@@ -179,31 +195,29 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         {onNew && (
-          <div className="relative flex items-center gap-1" ref={fileMenuRef}>
+          <div className="relative flex items-center gap-0.5" ref={fileMenuRef}>
             <Button
               variant="ghost"
-              size="sm"
+              size="icon"
               data-testid="header-file-menu-btn"
               onClick={() => setShowFileMenu((v) => !v)}
-              title="File menu — New Blank Workspace, Custom Size, Campaign Pack, Export"
+              title="File menu — New Blank Workspace, Custom Size, Campaign Pack, Node Graph, Export"
               aria-label="File menu"
-              className="hidden sm:flex items-center gap-1 px-2.5 rounded-lg text-xs font-semibold text-zinc-200 hover:text-white"
+              className="hidden sm:flex text-zinc-300 hover:text-white"
             >
-              <span>File</span>
-              <Icons.ChevronDown className="w-3 h-3 opacity-70" />
+              <Icons.Folder className="w-4 h-4" />
             </Button>
 
             <Button
-              variant="secondary"
-              size="sm"
+              variant="ghost"
+              size="icon"
               data-testid="header-new-project-btn"
               onClick={onNew}
-              title="Save current design and start a brand-new blank canvas/project"
+              title="New blank project"
               aria-label="New project"
-              className="flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold"
+              className="text-zinc-300 hover:text-white"
             >
-              <Icons.Plus className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">New</span>
+              <Icons.Plus className="w-4 h-4" />
             </Button>
 
             {showFileMenu && (
@@ -234,10 +248,23 @@ export const Header: React.FC<HeaderProps> = ({
                     st.magicResizeAll(MULTI_FORMAT_CAMPAIGN_PACK);
                     st.addToast?.('Created 9:16 Reel, 16:9 YouTube, and A4 Print Flyer pack', 'success');
                   }}
-                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-bold text-emerald-300 hover:bg-emerald-500/15 transition-colors text-left"
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-zinc-100 hover:bg-white/10 transition-colors text-left"
                 >
                   <span>Multi-Format Campaign Pack</span>
-                  <span className="text-[9px] font-mono text-emerald-200">9:16+16:9+A4</span>
+                  <span className="text-[9px] font-mono text-zinc-400">9:16+16:9+A4</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="header-node-graph-btn"
+                  onClick={() => {
+                    setShowFileMenu(false);
+                    void saveProject().catch(() => {});
+                    navigate('/node');
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-zinc-100 hover:bg-white/10 transition-colors text-left"
+                >
+                  <span>Node Graph Studio</span>
+                  <span className="text-[9px] font-mono text-zinc-400">/node</span>
                 </button>
                 <div className="h-px bg-white/10 my-1" />
                 <button
@@ -333,7 +360,7 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
-          <div className="hidden sm:flex items-center">
+          <div className="hidden md:flex items-center shrink-0">
             <SaveStatusAndHistoryMenu
               isSaving={Boolean(isSaving)}
               hasUnsavedChanges={Boolean(hasUnsavedChanges)}
@@ -344,24 +371,8 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-1.5 sm:gap-2 md:gap-4 shrink-0 z-30">
-        {/* Node Graph Switcher — 1-click jump to Visual AI Pipeline Studio */}
-        <Button
-          onClick={() => {
-            window.location.assign('/node');
-          }}
-          aria-label="Open Node Graph Studio"
-          title="Open Node Graph Studio (/node)"
-          data-testid="header-node-graph-btn"
-          variant="secondary"
-          size="sm"
-          className="hidden sm:flex items-center gap-1.5 font-semibold px-2.5 rounded-lg transition-all"
-        >
-          <Icons.Layers className="w-3.5 h-3.5 text-zinc-300" />
-          <span>Nodes</span>
-        </Button>
-
-        {/* AI Button — clean monochrome toggle for whole-canvas direction (mobile uses MobileNavBar thumb trigger) */}
+      <div className="flex items-center justify-end gap-1.5 sm:gap-2 md:gap-3 shrink-0 z-30">
+        {/* AI Button — single clean monochrome toggle for whole-canvas direction */}
         <Button
           onClick={() => setShowAIOverlay(!showAIOverlay)}
           aria-label="Open AI tools"
@@ -377,30 +388,56 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="hidden sm:block h-4 w-px bg-white/10"></div>
 
         <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setShowReviewPanel(!showReviewPanel)}
-            className={`hidden sm:inline-flex ${showReviewPanel ? 'text-white bg-white/12' : 'text-zinc-400 hover:text-white transition-colors'}`}
-            title="Client Review & AI Comments"
-            aria-label="Toggle client review panel"
-          >
-            <Icons.MessageSquare className="w-4 h-4" />
-          </Button>
+          <div className="relative hidden sm:block" ref={shareMenuRef}>
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="header-share-menu-btn"
+              onClick={() => setShowShareMenu((v) => !v)}
+              aria-expanded={showShareMenu}
+              aria-label="Share and review options"
+              title="Share design or open client review"
+              className={`flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold ${
+                showShareMenu || showReviewPanel ? 'text-white bg-white/12' : 'text-zinc-300 hover:text-white'
+              }`}
+            >
+              <Icons.Share className="w-3.5 h-3.5" />
+              <span>Share</span>
+              {showReviewPanel && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+            </Button>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onShare}
-            className="hidden sm:inline-flex text-zinc-400 hover:text-white transition-colors"
-            title="Share Design"
-            aria-label="Share design"
-          >
-            <Icons.Share className="w-4 h-4" />
-          </Button>
+            {showShareMenu && (
+              <div
+                data-testid="header-share-menu-dropdown"
+                className="absolute top-full right-0 mt-2 w-56 bg-surface-dark-3 border border-white/10 rounded-xl shadow-2xl p-1.5 z-[250] space-y-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowShareMenu(false);
+                    onShare();
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold text-white hover:bg-white/10 transition-colors text-left"
+                >
+                  <span>Share Design Link...</span>
+                  <Icons.Share className="w-3.5 h-3.5 text-zinc-400" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowShareMenu(false);
+                    setShowReviewPanel(!showReviewPanel);
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-zinc-200 hover:bg-white/10 transition-colors text-left"
+                >
+                  <span>{showReviewPanel ? 'Hide Client Review' : 'Client Review & Comments'}</span>
+                  <Icons.MessageSquare className="w-3.5 h-3.5 text-zinc-400" />
+                </button>
+              </div>
+            )}
+          </div>
 
           <PresenceBar />
-          <ConnectionStatus />
 
           {/* Overflow Menu: CMYK Soft-Proof, Language, Keyboard Shortcuts */}
           <div className="relative" ref={overflowRef}>
@@ -417,21 +454,43 @@ export const Header: React.FC<HeaderProps> = ({
             </Button>
 
             {showHeaderOverflow && (
-              <div className="absolute right-0 mt-2 w-52 rounded-xl bg-surface-dark-2 border border-white/10 shadow-2xl p-2 z-50 flex flex-col gap-1.5">
-                {onNew && (
-                  <button
-                    type="button"
-                    data-testid="overflow-new-project-btn"
-                    onClick={() => {
-                      setShowHeaderOverflow(false);
-                      onNew();
-                    }}
-                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold text-white bg-white/5 hover:bg-white/10 transition-colors"
-                  >
-                    <span>Save &amp; New Canvas...</span>
-                    <Icons.Plus className="w-3.5 h-3.5 text-zinc-300" />
-                  </button>
-                )}
+              <div className="absolute right-0 mt-2 w-56 rounded-xl bg-surface-dark-2 border border-white/10 shadow-2xl p-2 z-50 flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHeaderOverflow(false);
+                    onShare();
+                  }}
+                  className="sm:hidden w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold text-zinc-200 hover:bg-white/5 hover:text-white transition-colors"
+                >
+                  <span>Share Design Link</span>
+                  <Icons.Share className="w-3.5 h-3.5 text-zinc-400" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHeaderOverflow(false);
+                    setShowReviewPanel(!showReviewPanel);
+                  }}
+                  className="sm:hidden w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold text-zinc-200 hover:bg-white/5 hover:text-white transition-colors"
+                >
+                  <span>Client Review Comments</span>
+                  <Icons.MessageSquare className="w-3.5 h-3.5 text-zinc-400" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHeaderOverflow(false);
+                    const st = useStore.getState();
+                    st.saveToHistory?.();
+                    st.setLayers([]);
+                    st.addToast?.('Canvas cleared (press Undo to restore).', 'info');
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold text-red-400 hover:bg-red-500/10 transition-colors"
+                >
+                  <span>Clear Canvas Layers</span>
+                  <Icons.Trash className="w-3.5 h-3.5" />
+                </button>
                 <button
                   type="button"
                   data-testid="cmyk-soft-proof-toggle"
@@ -499,7 +558,7 @@ export const Header: React.FC<HeaderProps> = ({
         {user && (
           <button
             onClick={() => useStore.getState().setShowProfileModal(true)}
-            className="w-7 h-7 rounded-full border border-surface-dark-5 flex items-center justify-center overflow-hidden shadow-sm hover:border-white/40 transition-colors cursor-pointer relative bg-surface-dark-3 text-micro font-bold text-zinc-200"
+            className="w-9 h-9 rounded-full border border-surface-dark-5 flex items-center justify-center overflow-hidden shadow-sm hover:border-white/40 transition-colors cursor-pointer relative bg-surface-dark-3 text-xs font-bold text-zinc-200"
             title="Click to open Account Hub & Profile"
             aria-label="Open Account Hub"
           >
@@ -517,7 +576,11 @@ export const Header: React.FC<HeaderProps> = ({
         )}
       </div>
 
-      {showPricingModal && <PricingModal onClose={() => setShowPricingModal(false)} />}
+      {showPricingModal && (
+        <Suspense fallback={null}>
+          <PricingModal onClose={() => setShowPricingModal(false)} />
+        </Suspense>
+      )}
     </header>
   );
 };

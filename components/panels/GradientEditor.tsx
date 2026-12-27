@@ -20,8 +20,8 @@ export const GradientEditor = React.memo(({ gradient, onChange }: GradientEditor
   const [angle, setAngle] = useState(gradient?.angle || 90);
   const [stops, setStops] = useState<GradientStop[]>(
     gradient?.stops || [
-      { color: '#7d2ae8', position: 0 },
-      { color: '#00c4cc', position: 100 },
+      { color: '#18181b', position: 0 },
+      { color: '#71717a', position: 100 },
     ]
   );
   const [selectedStop, setSelectedStop] = useState<number | null>(null);

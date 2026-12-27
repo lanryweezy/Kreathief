@@ -17,17 +17,19 @@ import {
 import { getLayerClipPath, getAnimationStyle } from '../../utils/layerRendering';
 import {
   evaluateKineticTextAtTime,
-  evaluateLayerMotionAtTime,
+  evaluateLayerMotionWithParent,
   hasAnyMotion,
   mergeLayerMotionStyle,
   motionStateToCssStyle,
 } from '../../utils/motion/motionEngine';
+import { computeTrimPathDashStyle, evaluateKeyframeTracks, hasTrimPathMotion } from '../../utils/motion/keyframeGraph';
 import { buildVariableStrokeOutline, profileWidthFn } from '../../utils/variableStroke';
 import { buildFilterString, getLayerStyle } from '../../utils/layers';
 import { computeImageRenderGeometry } from '../../utils/imageEdgeResize';
 import { isHollowSmartPhotoFrame } from '../../utils/smartPhotoFrameSlots';
 import { hexToRgba } from '../../lib/utils';
 import { SelectionHandles } from './SelectionHandles';
+import { SyncedVideoElement } from '../motion/SyncedVideoElement';
 
 import { BrushStrokeRenderer } from '../../services/brushEngine';
 import { formatFontVariationSettings, loadFont } from '../../services/FontLoader';
@@ -86,30 +88,44 @@ const GRADIENT_MAP_TABLES: Record<string, { r: string; g: string; b: string }> =
 };
 
 function useLiveLayerMotionStyle(layer: Layer, fallbackAnim?: AnimationSettings): React.CSSProperties {
+  const hasParent = Boolean(layer.animation?.parentLayerId);
+  const isAnimated = hasAnyMotion(layer.animation) || hasParent;
   const isTimelineActive = useStore((s) =>
-    Boolean(s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0)
+    isAnimated ? Boolean(s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0) : false
   );
   const motionTime = useStore((s) =>
-    s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0 ? s.motionCurrentTime : 0
+    isAnimated && (s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0)
+      ? s.motionCurrentTime
+      : 0
   );
-  const motionDuration = useStore((s) => s.motionDuration || 5);
+  const motionDuration = useStore((s) => (isAnimated ? s.motionDuration || 5 : 5));
+  const activeLayers = useStore((s) => {
+    if (!hasParent || !isTimelineActive) {
+      return undefined;
+    }
+    const board = s.artboards?.find((a) => a.id === s.activeArtboardId) || s.artboards?.[0];
+    return board?.layers;
+  });
 
-  if (isTimelineActive && hasAnyMotion(layer.animation)) {
-    const evalState = evaluateLayerMotionAtTime(layer, motionTime, motionDuration);
+  if (isTimelineActive && isAnimated) {
+    const evalState = evaluateLayerMotionWithParent(layer, activeLayers, motionTime, motionDuration);
     return motionStateToCssStyle(evalState);
   }
   return getAnimationStyle(fallbackAnim);
 }
 
 const KineticTextSpanRenderer: React.FC<{ text: string; anim: AnimationSettings }> = React.memo(({ text, anim }) => {
+  const hasKinetic = Boolean(anim.textKinetic && anim.textKinetic !== 'none');
   const motionTime = useStore((s) =>
-    s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0 ? s.motionCurrentTime : 0
+    hasKinetic && (s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0)
+      ? s.motionCurrentTime
+      : 0
   );
   const isTimelineActive = useStore((s) =>
-    Boolean(s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0)
+    hasKinetic ? Boolean(s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0) : false
   );
 
-  if (!isTimelineActive || !anim.textKinetic || anim.textKinetic === 'none') {
+  if (!isTimelineActive || !hasKinetic) {
     return <>{text}</>;
   }
 
@@ -449,7 +465,7 @@ const getTextShadowStyle = (textLayer: TextLayer): React.CSSProperties => {
   if (textLayer.neonGlow?.enabled) {
     const alpha = Math.max(0.15, Math.min(1, (textLayer.neonGlow.intensity ?? 50) / 100));
     const spread = Math.max(1, textLayer.neonGlow.spread ?? 30);
-    const color = safeStr(textLayer.neonGlow.color, '#7d2ae8');
+    const color = safeStr(textLayer.neonGlow.color, '#3b82f6');
     return {
       textShadow: `0 0 ${spread}px ${hexToRgba(color, alpha)}, 0 0 ${spread * 2}px ${hexToRgba(color, alpha * 0.8)}, 0 0 ${spread * 3}px ${hexToRgba(color, alpha * 0.6)}`,
     };
@@ -692,7 +708,7 @@ export const ImageLayerItem = React.memo(
       const fxScope = React.useId().replace(/:/g, '');
       const isSmartFrame = React.useMemo(
         () => isHollowSmartPhotoFrame(imgLayer),
-        [imgLayer.id, imgLayer.name, imgLayer.src]
+        [imgLayer.type, imgLayer.id, imgLayer.name, imgLayer.src, imgLayer.videoSrc]
       );
       const [isFrameDragOver, setIsFrameDragOver] = React.useState(false);
       const scaleX = imgLayer.flipX ? -1 : 1;
@@ -911,13 +927,33 @@ export const ImageLayerItem = React.memo(
               ),
             }}
           >
-            <img
-              src={optimizedSrc || imgLayer.src}
-              className="pointer-events-none block"
-              alt=""
-              style={imgStyle}
-              draggable={false}
-            />
+            {imgLayer.videoSrc ? (
+              <SyncedVideoElement
+                src={imgLayer.videoSrc}
+                poster={optimizedSrc || imgLayer.src || undefined}
+                loop={imgLayer.videoLoop !== false}
+                muted={imgLayer.videoMuted !== false}
+                volume={imgLayer.videoVolume ?? 0.85}
+                startOffset={imgLayer.videoStartOffset ?? 0}
+                playbackRate={imgLayer.videoPlaybackRate ?? 1}
+                fit="cover"
+                className="w-full h-full"
+                style={{
+                  transform: `scale(${scaleX}, ${scaleY})`,
+                  transformOrigin: 'center center',
+                  filter: imgStyle.filter,
+                }}
+                testId={`video-layer-el-${imgLayer.id}`}
+              />
+            ) : (
+              <img
+                src={optimizedSrc || imgLayer.src}
+                className="pointer-events-none block"
+                alt=""
+                style={imgStyle}
+                draggable={false}
+              />
+            )}
             {imgLayer.inpaintNodes
               ?.filter((node) => node.enabled)
               .map((node) => {
@@ -1051,8 +1087,29 @@ export const ShapeLayerItem = React.memo(
       const shapeLayer = layer as ShapeLayer;
       const fxScope = React.useId().replace(/:/g, '');
       const [isDragOver, setIsDragOver] = React.useState(false);
-      const activeGrad =
-        shapeLayer.gradient && shapeLayer.gradient.enabled ? shapeLayer.gradient : parseCssGradient(shapeLayer.color);
+      const trimActive = hasTrimPathMotion(shapeLayer.animation);
+      const trimMotionTime = useStore((s) =>
+        trimActive && (s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0)
+          ? s.motionCurrentTime || 0
+          : 0
+      );
+      const trimDash = React.useMemo(() => {
+        if (!trimActive) {
+          return null;
+        }
+        const kf = evaluateKeyframeTracks(shapeLayer.animation?.keyframes, trimMotionTime);
+        const start = kf.trimStart ?? shapeLayer.animation?.trimPath?.start ?? 0;
+        const end = kf.trimEnd ?? shapeLayer.animation?.trimPath?.end ?? 100;
+        const offset = shapeLayer.animation?.trimPath?.offset ?? 0;
+        return computeTrimPathDashStyle(start, end, offset, 100);
+      }, [trimActive, shapeLayer.animation?.keyframes, shapeLayer.animation?.trimPath, trimMotionTime]);
+      const rawGrad: any = shapeLayer.gradient;
+      const hasShapeGrad =
+        rawGrad &&
+        rawGrad.enabled !== false &&
+        ((Array.isArray(rawGrad.colors) && rawGrad.colors.length > 0) ||
+          (Array.isArray(rawGrad.stops) && rawGrad.stops.length > 0));
+      const activeGrad = hasShapeGrad ? rawGrad : parseCssGradient(shapeLayer.color);
       const clipPath = getLayerClipPath(shapeLayer);
       const animStyle = useLiveLayerMotionStyle(
         shapeLayer,
@@ -1068,7 +1125,7 @@ export const ShapeLayerItem = React.memo(
           transform: `${shapeLayer.perspective ? `perspective(${shapeLayer.perspective}px)` : ''} rotateX(${shapeLayer.rotateX || 0}deg) rotateY(${shapeLayer.rotateY || 0}deg) ${base.transform} scale(${flipX}, ${flipY}) skew(${shapeLayer.skewX || 0}deg, ${shapeLayer.skewY || 0}deg)`,
           willChange: 'transform',
         };
-      }, [shapeLayer, isSelected, isHovered]);
+      }, [shapeLayer]);
 
       const innerStyle = React.useMemo(() => {
         const getRadius = () => {
@@ -1090,18 +1147,24 @@ export const ShapeLayerItem = React.memo(
             return 'none';
           }
           const s = shapeLayer.shadow;
-          const opacity = s.opacity ?? 1;
-          const color = safeStr(s.color, '#000000');
+          const opacity = Math.max(0, Math.min(1, s.opacity ?? 1));
+          const rawColor = safeStr(s.color, '#000000');
+          const color = opacity < 1 && rawColor.startsWith('#') ? hexToRgba(rawColor, opacity) : rawColor;
           const inset = s.inset ? 'inset ' : '';
           return `${inset}${s.offsetX}px ${s.offsetY}px ${s.blur}px ${color}`;
         };
 
         const buildCssGradient = () => {
-          if (!activeGrad || !activeGrad.enabled || !activeGrad.colors?.length) {
+          const gradStops = activeGrad?.colors?.length ? activeGrad.colors : activeGrad?.stops;
+          if (!activeGrad || activeGrad.enabled === false || !gradStops?.length) {
             return 'none';
           }
-          const stops = activeGrad.colors
-            .map((c: any) => `${c.color} ${Math.round((c.position ?? 0) * 100)}%`)
+          const stops = gradStops
+            .map((c: any) => {
+              const rawPos = Number(c.position ?? 0);
+              const pct = rawPos > 1 ? rawPos : rawPos * 100;
+              return `${c.color} ${Math.round(pct)}%`;
+            })
             .join(', ');
           if (activeGrad.type === 'radial') {
             return `radial-gradient(circle, ${stops})`;
@@ -1111,7 +1174,7 @@ export const ShapeLayerItem = React.memo(
 
         return {
           ...animStyle,
-          backgroundColor: shapeLayer.type === 'path' ? 'transparent' : safeStr(shapeLayer.color, '#7d2ae8'),
+          backgroundColor: shapeLayer.type === 'path' ? 'transparent' : safeStr(shapeLayer.color, '#e4e4e7'),
           backgroundImage:
             shapeLayer.type === 'path'
               ? 'none'
@@ -1369,7 +1432,7 @@ export const ShapeLayerItem = React.memo(
                               ? `url(#gradient-${shapeLayer.id})`
                               : shapeLayer.color === 'transparent' || shapeLayer.color === 'none'
                                 ? 'none'
-                                : shapeLayer.color || '#7d2ae8'
+                                : shapeLayer.color || '#e4e4e7'
                       }
                       filter={
                         (shapeLayer.pathEffects?.zigzag?.amplitude ?? 0) > 0
@@ -1434,13 +1497,15 @@ export const ShapeLayerItem = React.memo(
                               fill={
                                 activeGrad && activeGrad.enabled
                                   ? `url(#gradient-${shapeLayer.id})`
-                                  : shapeLayer.color || '#7d2ae8'
+                                  : shapeLayer.color || '#e4e4e7'
                               }
                               stroke={stroke?.color || shapeLayer.color}
                               strokeWidth={w}
                               strokeLinecap={stroke?.cap || 'round'}
                               strokeLinejoin={stroke?.join || 'round'}
-                              strokeDasharray={shapeLayer.strokeDasharray}
+                              pathLength={trimDash ? 100 : undefined}
+                              strokeDasharray={trimDash ? trimDash.strokeDasharray : shapeLayer.strokeDasharray}
+                              strokeDashoffset={trimDash ? trimDash.strokeDashoffset : undefined}
                               paintOrder="stroke fill"
                             />
                           );
@@ -1454,7 +1519,9 @@ export const ShapeLayerItem = React.memo(
                               strokeWidth={w * 2}
                               strokeLinecap={stroke?.cap || 'round'}
                               strokeLinejoin={stroke?.join || 'round'}
-                              strokeDasharray={shapeLayer.strokeDasharray}
+                              pathLength={trimDash ? 100 : undefined}
+                              strokeDasharray={trimDash ? trimDash.strokeDasharray : shapeLayer.strokeDasharray}
+                              strokeDashoffset={trimDash ? trimDash.strokeDashoffset : undefined}
                             />
                           );
                         }
@@ -1466,7 +1533,9 @@ export const ShapeLayerItem = React.memo(
                             strokeWidth={w}
                             strokeLinecap={stroke?.cap || 'round'}
                             strokeLinejoin={stroke?.join || 'round'}
-                            strokeDasharray={shapeLayer.strokeDasharray}
+                            pathLength={trimDash ? 100 : undefined}
+                            strokeDasharray={trimDash ? trimDash.strokeDasharray : shapeLayer.strokeDasharray}
+                            strokeDashoffset={trimDash ? trimDash.strokeDashoffset : undefined}
                           />
                         );
                       } else {
@@ -1706,14 +1775,14 @@ export const TextLayerItem = React.memo(
               ...getTextShadowStyle(textLayer),
               ...(textLayer.textStroke && typeof textLayer.textStroke === 'object'
                 ? {
-                    WebkitTextStroke: `${textLayer.textStroke.width}px ${safeStr(textLayer.textStroke.color, '#7d2ae8')}`,
+                    WebkitTextStroke: `${textLayer.textStroke.width}px ${safeStr(textLayer.textStroke.color, '#e4e4e7')}`,
                   }
                 : textLayer.styleType === 'hollow'
                   ? {
                       WebkitTextStroke: `1.5px ${
                         textLayer.color && textLayer.color !== 'transparent' && !isGradientColor
-                          ? safeStr(textLayer.color, '#7d2ae8')
-                          : '#7d2ae8'
+                          ? safeStr(textLayer.color, '#e4e4e7')
+                          : '#e4e4e7'
                       }`,
                     }
                   : {}),

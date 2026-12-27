@@ -1,19 +1,16 @@
 import React, { useRef } from 'react';
 import { Icons } from '../../constants';
-import { IconButton, Divider, CompactInput } from './ToolbarShared';
-import { FILTER_PRESETS } from './ToolbarConstants';
-import { ImageLayer } from '../../types';
+import { IconButton, Divider } from './ToolbarShared';
+import { ImageLayer, NavTab } from '../../types';
 import { SvgBadgeToolsDropdown } from './image/SvgBadgeToolsDropdown';
 import { ImagePhotoGradeMenus } from './image/ImagePhotoGradeMenus';
 import { Dropdown } from '../Dropdown';
 import { useStore } from '../../store/useStore';
-import { NavTab } from '../../types';
 import { useMagicActions } from '../../hooks/useMagicActions';
 import { regenerateSingleLayerAsset } from '../../services/aiDesignDirector';
-import { explodeImageToEditableLayers, type LayerExplodeMode } from '../../services/hybridLayerExploder';
+import type { LayerExplodeMode } from '../../services/hybridLayerExploder';
 import { prewarmLamaWorker } from '../../services/inpaintService';
 import { AI_CREDIT_COSTS, formatCreditCost } from '../../config/creditCosts';
-import { CollageFxControls } from './CollageFxControls';
 import type { ExpandAspectPreset, ExpandAnchor } from '../../utils/outpaintGeometry';
 import {
   describeLightDirection,
@@ -25,6 +22,7 @@ import {
   type RotateObjectAngleId,
 } from '../../services/nb3StudioFxService';
 import { AiRetypeControl } from './AiRetypeControl';
+import { buildNonDestructiveEditPatch, resolveBaseImageForEdit } from '../../services/nonDestructiveEditGuard';
 
 interface ImageToolsProps {
   layer: ImageLayer;
@@ -56,6 +54,12 @@ interface ImageToolsProps {
   _onVectorize?: (id: string) => void;
 }
 
+type AiStudioTab = 'edit' | 'explode' | 'light3d' | 'expand';
+
+/**
+ * Streamlined, zero-scroll Image Contextual Toolbar:
+ *   Remove BG | AI Studio (Edit / Explode / Light & 3D / Expand) | Retype | Cutout | Crop · Flip | Grade | Mockup
+ */
 export const ImageTools = React.memo(
   ({
     layer,
@@ -74,8 +78,6 @@ export const ImageTools = React.memo(
     onEnhance,
     onRetouch,
     onCrop,
-    showResize,
-    setShowResize,
     setIsLassoMode,
     isLassoMode,
     refineBrushMode,
@@ -86,41 +88,39 @@ export const ImageTools = React.memo(
     _onVectorize,
     cancelLasso,
   }: ImageToolsProps) => {
-    const filtersButtonRef = useRef<HTMLButtonElement>(null);
-    const resizeButtonRef = useRef<HTMLButtonElement>(null);
-    const mockupButtonRef = useRef<HTMLButtonElement>(null);
-    const [showMockupQuickSelect, setShowMockupQuickSelect] = React.useState(false);
-    const [showMagicMenu, setShowMagicMenu] = React.useState(false);
-    const magicButtonRef = useRef<HTMLButtonElement>(null);
+    const aiStudioBtnRef = useRef<HTMLButtonElement>(null);
+    const cutoutBtnRef = useRef<HTMLButtonElement>(null);
+    const mockupBtnRef = useRef<HTMLButtonElement>(null);
+    const patchNodesBtnRef = useRef<HTMLButtonElement>(null);
+    const nb3RefInputRef = useRef<HTMLInputElement>(null);
+
+    const [showAiStudio, setShowAiStudio] = React.useState(false);
+    const [aiTab, setAiTab] = React.useState<AiStudioTab>('edit');
     const [showCutoutMenu, setShowCutoutMenu] = React.useState(false);
+    const [showMockupMenu, setShowMockupMenu] = React.useState(false);
+    const [showPatchNodes, setShowPatchNodes] = React.useState(false);
+
+    // Cutout & Lasso state
     const [cutoutPrompt, setCutoutPrompt] = React.useState('');
     const [isCuttingOut, setIsCuttingOut] = React.useState(false);
-    const cutoutButtonRef = useRef<HTMLButtonElement>(null);
-    const [showPatchNodes, setShowPatchNodes] = React.useState(false);
+    const [lassoFillPrompt, setLassoFillPrompt] = React.useState('');
+
+    // AI Studio sub-states
     const [isRerolling, setIsRerolling] = React.useState(false);
     const [isDecomposing, setIsDecomposing] = React.useState(false);
-    const [showExplodeMenu, setShowExplodeMenu] = React.useState(false);
     const [explodeLayerCount, setExplodeLayerCount] = React.useState<4 | 6 | 8>(4);
     const [explodeProvider, setExplodeProvider] = React.useState<'qwen' | 'nano-banana-3' | 'nb3-svg'>('nb3-svg');
-    const explodeButtonRef = useRef<HTMLButtonElement>(null);
-    const [showNb3EditMenu, setShowNb3EditMenu] = React.useState(false);
+
     const [nb3EditPrompt, setNb3EditPrompt] = React.useState('');
     const [nb3HexColor, setNb3HexColor] = React.useState('#D4AF37');
     const [nb3RefImage, setNb3RefImage] = React.useState<string | null>(null);
     const [isNb3Editing, setIsNb3Editing] = React.useState(false);
-    const [lassoFillPrompt, setLassoFillPrompt] = React.useState('');
-    const nb3EditButtonRef = useRef<HTMLButtonElement>(null);
-    const nb3RefInputRef = useRef<HTMLInputElement>(null);
-    const patchNodesButtonRef = useRef<HTMLButtonElement>(null);
-    const expandButtonRef = useRef<HTMLButtonElement>(null);
-    const [showExpandMenu, setShowExpandMenu] = React.useState(false);
+
     const [expandPreset, setExpandPreset] = React.useState<ExpandAspectPreset>('artboard');
     const [expandAnchor, setExpandAnchor] = React.useState<ExpandAnchor>('center');
     const [expandPrompt, setExpandPrompt] = React.useState('');
-    // NB3 Generative Harmonize, AI Relight & AI 3D Rotate Object state
+
     const [isHarmonizing, setIsHarmonizing] = React.useState(false);
-    const relightButtonRef = useRef<HTMLButtonElement>(null);
-    const [showRelightMenu, setShowRelightMenu] = React.useState(false);
     const [isRelighting, setIsRelighting] = React.useState(false);
     const [relightX, setRelightX] = React.useState<number>(() => layer.relight?.x ?? 0.22);
     const [relightY, setRelightY] = React.useState<number>(() => layer.relight?.y ?? 0.22);
@@ -129,25 +129,31 @@ export const ImageTools = React.memo(
     const [relightTone, setRelightTone] = React.useState<'neutral' | 'warm' | 'cool' | 'dramatic'>(
       () => layer.relight?.ambientTone ?? 'warm'
     );
-    const rotateButtonRef = useRef<HTMLButtonElement>(null);
-    const [showRotateMenu, setShowRotateMenu] = React.useState(false);
     const [isRotatingObject, setIsRotatingObject] = React.useState(false);
     const [rotateKeepAlpha, setRotateKeepAlpha] = React.useState(true);
+
     const setActiveTab = useStore((state) => state.setActiveTab);
     const addToast = useStore((state) => state.addToast);
+    const refineBrushHardness = useStore((state) => state.refineBrushHardness ?? 80);
+    const refineBrushOpacity = useStore((state) => state.refineBrushOpacity ?? 100);
+    const setRefineBrushHardness = useStore((state) => state.setRefineBrushHardness);
+    const setRefineBrushOpacity = useStore((state) => state.setRefineBrushOpacity);
     const { isProcessing, handleEraseObject, handleMagicExtract, handleGenerativeFill } = useMagicActions();
 
-    // Idle pre-warm local LaMa ONNX worker as soon as any image layer is selected (0ms cold start)
     React.useEffect(() => {
       prewarmLamaWorker();
     }, []);
+
+    const isAnyAiBusy =
+      isNb3Editing || isDecomposing || isHarmonizing || isRelighting || isRotatingObject || isRerolling || isExpanding;
+    const isAnyCutoutActive = isSmartMaskMode || isLassoMode || refineBrushMode !== 'none';
 
     const handleNb3SmartEdit = async (instructionRaw?: string) => {
       const instruction = (instructionRaw ?? nb3EditPrompt).trim();
       if (isNb3Editing || !instruction || !layer.src) {
         return;
       }
-      setShowNb3EditMenu(false);
+      setShowAiStudio(false);
       setIsNb3Editing(true);
       addToast('Editing image with AI...', 'info');
       try {
@@ -160,9 +166,7 @@ export const ImageTools = React.memo(
         if (!editedUrl) {
           throw new Error('AI image edit returned no image');
         }
-        const persisted = await persistTemporaryMediaUrl(editedUrl, {
-          folder: 'nb3-edits',
-        }).catch(() => editedUrl);
+        const persisted = await persistTemporaryMediaUrl(editedUrl, { folder: 'nb3-edits' }).catch(() => editedUrl);
         useStore.getState().saveToHistory?.();
         handleUpdateLayer({ src: persisted });
         setNb3EditPrompt('');
@@ -178,18 +182,21 @@ export const ImageTools = React.memo(
       if (isHarmonizing || !layer.src) {
         return;
       }
+      setShowAiStudio(false);
       setIsHarmonizing(true);
       addToast('Harmonizing subject lighting and shadows to scene...', 'info');
       try {
         const state = useStore.getState();
         const activeBoard = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0] || null;
+        const baseCheck = resolveBaseImageForEdit(layer, true);
+        const editLayer = baseCheck.sourceUrl ? ({ ...layer, src: baseCheck.sourceUrl } as ImageLayer) : layer;
         const { src, usedBackdropReference } = await harmonizeLayerWithScene(
-          layer,
+          editLayer,
           activeBoard,
           state.canvasBackgroundColor || '#0E1015'
         );
         state.saveToHistory?.();
-        handleUpdateLayer({ src });
+        handleUpdateLayer(buildNonDestructiveEditPatch(layer, src, 'Harmonize Scene'));
         addToast(
           usedBackdropReference
             ? 'Harmonized lighting, shadows, and color grade to background scene.'
@@ -243,11 +250,12 @@ export const ImageTools = React.memo(
       if (isRelighting || !layer.src) {
         return;
       }
-      setShowRelightMenu(false);
+      setShowAiStudio(false);
       setIsRelighting(true);
       addToast('Applying AI studio relighting...', 'info');
       try {
-        const relitUrl = await relightImageWithNB3(layer.src, {
+        const baseCheck = resolveBaseImageForEdit(layer, true);
+        const relitUrl = await relightImageWithNB3(baseCheck.sourceUrl || layer.src, {
           enabled: true,
           x: relightX,
           y: relightY,
@@ -256,7 +264,10 @@ export const ImageTools = React.memo(
           ambientTone: relightTone,
         });
         useStore.getState().saveToHistory?.();
-        handleUpdateLayer({ src: relitUrl, relight: undefined });
+        handleUpdateLayer({
+          ...buildNonDestructiveEditPatch(layer, relitUrl, 'AI Studio Relight'),
+          relight: undefined,
+        });
         addToast('Applied AI studio relighting.', 'success');
       } catch (err: any) {
         addToast(err?.message || 'AI Relight failed.', 'error');
@@ -269,7 +280,7 @@ export const ImageTools = React.memo(
       if (isRotatingObject || !layer.src) {
         return;
       }
-      setShowRotateMenu(false);
+      setShowAiStudio(false);
       setIsRotatingObject(true);
       const preset = ROTATE_OBJECT_PRESETS.find((p) => p.id === angleId);
       addToast(`Turning subject to ${preset?.label || angleId}...`, 'info');
@@ -300,101 +311,8 @@ export const ImageTools = React.memo(
       reader.readAsDataURL(file);
     };
 
-    const handleDecomposeLayers = async (mode: LayerExplodeMode = 'full', count: number = explodeLayerCount) => {
-      if (isDecomposing || !layer.src) {
-        return;
-      }
-      if (explodeProvider === 'nb3-svg') {
-        await handleExplodeViaLayeredSvg();
-        return;
-      }
-      setShowExplodeMenu(false);
-      setIsDecomposing(true);
-      try {
-        const result = await explodeImageToEditableLayers(layer, {
-          mode,
-          decomposeProvider: explodeProvider,
-          numLayers: count,
-          trimTransparentBounds: true,
-          deduplicateRasterText: true,
-        });
-
-        const addedLayers = [...result.objectLayers, ...result.shapeLayers, ...result.textLayers];
-        if (result.stats.usedQwen || result.stats.backgroundTextCleaned || addedLayers.length > 0) {
-          const store = useStore.getState();
-          if (store.beginBatch) {
-            store.beginBatch();
-          }
-
-          if (result.stats.usedQwen || result.stats.backgroundTextCleaned || result.stats.animated) {
-            handleUpdateLayer({
-              name: result.backgroundLayer.name,
-              src: result.backgroundLayer.src,
-              aiProvenance: result.backgroundLayer.aiProvenance,
-              ...(result.backgroundLayer.animation ? { animation: result.backgroundLayer.animation } : {}),
-            });
-          }
-
-          if (addedLayers.length > 0) {
-            const activeBoardId = store.activeArtboardId;
-            const updatedArtboards = store.artboards.map((board: any) => {
-              if (board.id !== activeBoardId) {
-                return board;
-              }
-              const origIdx = board.layers.findIndex((l: any) => l.id === layer.id);
-              if (origIdx === -1) {
-                return { ...board, layers: [...board.layers, ...addedLayers] };
-              }
-              const nextLayers = [...board.layers];
-              nextLayers.splice(origIdx + 1, 0, ...addedLayers);
-              return { ...board, layers: nextLayers };
-            });
-
-            // Auto-select the first live TextLayer (or first movable RGBA object) for instant typing/dragging
-            const firstInteractiveId = result.textLayers[0]?.id || result.objectLayers[0]?.id;
-            useStore.setState({
-              artboards: updatedArtboards,
-              ...(firstInteractiveId ? { selectedLayerIds: [firstInteractiveId] } : {}),
-            } as any);
-          }
-
-          if (store.endBatch) {
-            store.endBatch();
-          }
-
-          const parts: string[] = [];
-          if (result.stats.usedQwen) {
-            parts.push(`${result.stats.rgbaCount} RGBA layers`);
-          }
-          if (result.stats.shapeCount > 0) {
-            parts.push(`${result.stats.shapeCount} vector shapes`);
-          }
-          if (result.stats.textCount > 0) {
-            parts.push(`${result.stats.textCount} live text layers`);
-          }
-          const summary = parts.length > 0 ? parts.join(' + ') : 'editable layers';
-          const extras: string[] = [];
-          if (result.stats.trimmedCount > 0) {
-            extras.push(`${result.stats.trimmedCount} auto-trimmed`);
-          }
-          if (result.stats.backgroundTextCleaned) {
-            extras.push('background text erased');
-          }
-          const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
-          addToast?.(`Exploded image into ${summary}${suffix}.`, 'success');
-          useStore.getState().emitPostExplodeA2UISurface?.(result, layer.name || 'Image', true);
-        } else {
-          addToast?.('Could not extract separate layers from this image.', 'error');
-        }
-      } catch {
-        addToast?.('Failed to explode image into editable layers.', 'error');
-      } finally {
-        setIsDecomposing(false);
-      }
-    };
-
     const handleExplodeViaLayeredSvg = async () => {
-      setShowExplodeMenu(false);
+      setShowAiStudio(false);
       setIsDecomposing(true);
       try {
         const [{ aiModelsService }, { svgToCreativeIR, projectIRToArtboard }] = await Promise.all([
@@ -411,7 +329,6 @@ export const ImageTools = React.memo(
           addToast?.('AI layer decomposition returned no editable vector layers.', 'error');
           return;
         }
-        // Compiled coordinates are local to the source image; shift them onto the artboard.
         const placed = projected.layers.map((l) => ({ ...l, x: l.x + layer.x, y: l.y + layer.y }));
         const store = useStore.getState();
         store.beginBatch?.();
@@ -425,7 +342,6 @@ export const ImageTools = React.memo(
           if (origIdx === -1) {
             nextLayers.push(...placed);
           } else {
-            // Hide (not delete) the flat source so the user can compare or restore it.
             nextLayers[origIdx] = { ...nextLayers[origIdx], visible: false };
             nextLayers.splice(origIdx + 1, 0, ...placed);
           }
@@ -454,10 +370,90 @@ export const ImageTools = React.memo(
       }
     };
 
+    const handleDecomposeLayers = async (mode: LayerExplodeMode = 'full', count: number = explodeLayerCount) => {
+      if (isDecomposing || !layer.src) {
+        return;
+      }
+      if (explodeProvider === 'nb3-svg') {
+        await handleExplodeViaLayeredSvg();
+        return;
+      }
+      setShowAiStudio(false);
+      setIsDecomposing(true);
+      try {
+        const { explodeImageToEditableLayers } = await import('../../services/hybridLayerExploder');
+        const result = await explodeImageToEditableLayers(layer, {
+          mode,
+          decomposeProvider: explodeProvider,
+          numLayers: count,
+          trimTransparentBounds: true,
+          deduplicateRasterText: true,
+        });
+
+        const addedLayers = [...result.objectLayers, ...result.shapeLayers, ...result.textLayers];
+        if (result.stats.usedQwen || result.stats.backgroundTextCleaned || addedLayers.length > 0) {
+          const store = useStore.getState();
+          store.beginBatch?.();
+
+          if (result.stats.usedQwen || result.stats.backgroundTextCleaned || result.stats.animated) {
+            handleUpdateLayer({
+              name: result.backgroundLayer.name,
+              src: result.backgroundLayer.src,
+              aiProvenance: result.backgroundLayer.aiProvenance,
+              ...(result.backgroundLayer.animation ? { animation: result.backgroundLayer.animation } : {}),
+            });
+          }
+
+          if (addedLayers.length > 0) {
+            const activeBoardId = store.activeArtboardId;
+            const updatedArtboards = store.artboards.map((board: any) => {
+              if (board.id !== activeBoardId) {
+                return board;
+              }
+              const origIdx = board.layers.findIndex((l: any) => l.id === layer.id);
+              if (origIdx === -1) {
+                return { ...board, layers: [...board.layers, ...addedLayers] };
+              }
+              const nextLayers = [...board.layers];
+              nextLayers.splice(origIdx + 1, 0, ...addedLayers);
+              return { ...board, layers: nextLayers };
+            });
+            const firstInteractiveId = result.textLayers[0]?.id || result.objectLayers[0]?.id;
+            useStore.setState({
+              artboards: updatedArtboards,
+              ...(firstInteractiveId ? { selectedLayerIds: [firstInteractiveId] } : {}),
+            } as any);
+          }
+
+          store.endBatch?.();
+
+          const parts: string[] = [];
+          if (result.stats.usedQwen) {
+            parts.push(`${result.stats.rgbaCount} RGBA layers`);
+          }
+          if (result.stats.shapeCount > 0) {
+            parts.push(`${result.stats.shapeCount} vector shapes`);
+          }
+          if (result.stats.textCount > 0) {
+            parts.push(`${result.stats.textCount} live text layers`);
+          }
+          addToast?.(`Exploded image into ${parts.join(' + ') || 'editable layers'}.`, 'success');
+          useStore.getState().emitPostExplodeA2UISurface?.(result, layer.name || 'Image', true);
+        } else {
+          addToast?.('Could not extract separate layers from this image.', 'error');
+        }
+      } catch {
+        addToast?.('Failed to explode image into editable layers.', 'error');
+      } finally {
+        setIsDecomposing(false);
+      }
+    };
+
     const handleRerollAsset = async () => {
       if (isRerolling) {
         return;
       }
+      setShowAiStudio(false);
       setIsRerolling(true);
       try {
         const newUrl = await regenerateSingleLayerAsset(layer);
@@ -470,7 +466,7 @@ export const ImageTools = React.memo(
               prompt: layer.aiProvenance?.prompt || layer.name,
             },
           });
-          addToast?.('AI layer asset re-rolled with a fresh variation!', 'success');
+          addToast?.('AI layer asset re-rolled with a fresh variation.', 'success');
         } else {
           addToast?.('Could not generate a new variation right now.', 'error');
         }
@@ -482,1085 +478,697 @@ export const ImageTools = React.memo(
     };
 
     const handleApplyMockup = () => {
-      // Select the current image layer before opening mockup panel
       useStore.getState().selectLayer(layer.id);
       setActiveTab(NavTab.MOCKUP);
-      setShowMockupQuickSelect(false);
+      setShowMockupMenu(false);
     };
 
     const pillBase =
-      'relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap';
+      'relative flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap cursor-pointer';
     const pillIdle =
       'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-white/[0.06] hover:text-white';
     const pillActive = 'bg-[#FAFAFA] border-white text-[#0A0A0C] shadow-sm';
 
-    return (
-      <div className="flex items-center gap-2 flex-nowrap">
-        <div className="flex items-center gap-1.5">
-          <SvgBadgeToolsDropdown
-            layer={layer}
-            handleUpdateLayer={handleUpdateLayer}
-            pillBase={pillBase}
-            pillActive={pillActive}
-            pillIdle={pillIdle}
-          />
-
-          <button
-            type="button"
-            onClick={handleRemoveBackground}
-            disabled={isRemovingBg}
-            title="Remove Background (AI)"
-            className={`${pillBase} ${pillIdle} disabled:opacity-50`}
-          >
-            {isRemovingBg ? (
-              <Icons.RefreshCw className="w-3.5 h-3.5 animate-spin text-zinc-200" />
-            ) : (
-              <Icons.Scissors className="w-3.5 h-3.5 text-zinc-300" />
-            )}
-            <span>Remove BG</span>
-            {!isPro && <Icons.Lock className="w-2.5 h-2.5 text-amber-400 ml-0.5" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void (useStore.getState() as any).stealAndRemixFromImageLayer?.(layer.id)}
-            title="Steal Like an Artist: Extract editable typography & clipping frame into 3 Brand Kit drafts"
-            className={`${pillBase} ${pillIdle}`}
-          >
-            <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-200" />
-            <span>Brand Remix (3x)</span>
-          </button>
-
-          <div className="relative">
+    // Focused Pro Image Eraser Bar when erasing/restoring pixels on this image
+    if (refineBrushMode !== 'none') {
+      const canResetOriginal = Boolean(layer.originalSrc && layer.originalSrc !== layer.src);
+      return (
+        <div className="flex items-center gap-1.5 flex-nowrap" data-testid="image-eraser-bar">
+          <div className="flex items-center bg-black/35 border border-white/10 rounded-lg p-0.5 gap-0.5">
             <button
-              ref={cutoutButtonRef}
               type="button"
-              onClick={() => setShowCutoutMenu(!showCutoutMenu)}
-              aria-expanded={showCutoutMenu}
-              title="Match an object by description and cut it out as a transparent layer"
-              className={`${pillBase} ${showCutoutMenu ? pillActive : pillIdle}`}
+              data-testid="image-eraser-mode-erase"
+              onClick={() => setRefineBrushMode('erase')}
+              title="Erase Pixels (X to swap)"
+              className={`h-7 px-2.5 rounded-md text-[10px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                refineBrushMode === 'erase' ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'text-zinc-400 hover:text-white'
+              }`}
             >
-              <Icons.Target className={`w-3.5 h-3.5 ${showCutoutMenu ? 'text-[#0A0A0C]' : 'text-zinc-300'}`} />
-              <span>Object Cutout</span>
-              <Icons.ChevronDown className="w-3 h-3 opacity-60" />
+              <Icons.Eraser className="w-3.5 h-3.5" />
+              <span>Erase</span>
             </button>
-            <Dropdown
-              anchorRef={cutoutButtonRef}
-              isOpen={showCutoutMenu}
-              onClose={() => setShowCutoutMenu(false)}
-              align="left"
+            <button
+              type="button"
+              data-testid="image-eraser-mode-restore"
+              onClick={() => setRefineBrushMode('restore')}
+              title="Restore Original Pixels (X to swap)"
+              className={`h-7 px-2.5 rounded-md text-[10px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                refineBrushMode === 'restore' ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'text-zinc-400 hover:text-white'
+              }`}
             >
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!cutoutPrompt.trim() || isCuttingOut) {
-                    return;
-                  }
-                  setIsCuttingOut(true);
-                  try {
-                    await useStore.getState().cutoutObject(layer.id, cutoutPrompt.trim());
-                    setCutoutPrompt('');
-                    setShowCutoutMenu(false);
-                  } finally {
-                    setIsCuttingOut(false);
-                  }
-                }}
-                className="w-64 p-3 bg-[#101013] border border-white/10 rounded-xl shadow-2xl space-y-2"
-              >
-                <span className="text-[10px] font-black text-zinc-400 uppercase tracking-widest block">
-                  Match & Cut Out Object
-                </span>
-                <p className="text-[10px] text-zinc-400 leading-relaxed">
-                  Describe the object to extract (e.g. "red sneaker", "sunglasses", "person on the left").
-                </p>
-                <input
-                  type="text"
-                  value={cutoutPrompt}
-                  onChange={(e) => setCutoutPrompt(e.target.value)}
-                  placeholder="Object to match & cut out..."
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/10 focus:border-white/40 text-xs text-white placeholder-zinc-500 outline-none"
-                  autoFocus
-                />
-                <button
-                  type="submit"
-                  disabled={!cutoutPrompt.trim() || isCuttingOut}
-                  className="w-full py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[11px] font-bold disabled:opacity-40 transition-colors"
-                >
-                  {isCuttingOut ? 'Cutting out...' : 'Match & Cut Out'}
-                </button>
-              </form>
-            </Dropdown>
+              <Icons.Brush className="w-3.5 h-3.5" />
+              <span>Restore</span>
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={handleRerollAsset}
-            disabled={isRerolling}
-            title={
-              layer.aiProvenance?.prompt
-                ? `Re-Roll AI Layer (${layer.aiProvenance.role || 'asset'}): "${layer.aiProvenance.prompt.slice(0, 60)}"`
-                : 'Re-Roll AI Layer Variation'
-            }
-            className={`${pillBase} ${pillIdle} disabled:opacity-50`}
+          <Divider />
+
+          <div
+            className="flex items-center gap-1.5 px-2 h-8 bg-black/30 rounded-lg border border-white/10"
+            title="Brush Size ([ / ] keys · Hold Shift to erase straight lines)"
           >
-            <Icons.RefreshCw className={`w-3.5 h-3.5 text-zinc-300 ${isRerolling ? 'animate-spin' : ''}`} />
-            <span>{isRerolling ? 'Re-Rolling...' : 'Re-Roll AI'}</span>
-          </button>
-
-          <div className="relative">
-            <button
-              ref={explodeButtonRef}
-              type="button"
-              onClick={() => setShowExplodeMenu(!showExplodeMenu)}
-              disabled={isDecomposing}
-              aria-expanded={showExplodeMenu}
-              title="AI Layer Exploder: split flat images into movable transparent cutouts, vectors, and live editable text layers"
-              className={`${pillBase} ${showExplodeMenu ? pillActive : pillIdle} disabled:opacity-50`}
-            >
-              {isDecomposing ? (
-                <Icons.RefreshCw className="w-3.5 h-3.5 text-zinc-200 animate-spin" />
-              ) : (
-                <Icons.Layers className={`w-3.5 h-3.5 ${showExplodeMenu ? 'text-[#0A0A0C]' : 'text-zinc-200'}`} />
-              )}
-              <span>{isDecomposing ? 'Exploding...' : 'Explode Layers'}</span>
-              <span
-                data-testid="credit-cost-badge"
-                aria-hidden="true"
-                className={`ml-1 px-1.5 py-0.5 rounded text-[9px] font-mono ${
-                  showExplodeMenu ? 'bg-black/15 text-[#0A0A0C]' : 'bg-white/10 border border-white/15 text-zinc-200'
-                }`}
-              >
-                {formatCreditCost(AI_CREDIT_COSTS.explodeFull)}
-              </span>
-            </button>
-
-            <Dropdown
-              isOpen={showExplodeMenu}
-              onClose={() => setShowExplodeMenu(false)}
-              anchorRef={explodeButtonRef}
-              className="w-72 p-2.5 space-y-2.5"
-            >
-              <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                <span className="text-[11px] font-semibold text-white">Image to Editable Layers</span>
-                <div className="flex items-center gap-1">
-                  {([4, 6, 8] as const).map((cnt) => (
-                    <button
-                      key={cnt}
-                      type="button"
-                      onClick={() => setExplodeLayerCount(cnt)}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors ${
-                        explodeLayerCount === cnt
-                          ? 'bg-[#FAFAFA] text-[#0A0A0C] border border-white'
-                          : 'bg-white/5 text-zinc-400 hover:text-white border border-white/10'
-                      }`}
-                    >
-                      {cnt}L
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-1.5 text-[10px]">
-                <span className="text-zinc-400">Split Mode</span>
-                <div className="flex items-center gap-1">
-                  {(
-                    [
-                      { id: 'qwen', label: 'Photo' },
-                      { id: 'nano-banana-3', label: 'Studio Cutout' },
-                      { id: 'nb3-svg', label: 'Vectors' },
-                    ] as const
-                  ).map((eng) => (
-                    <button
-                      key={eng.id}
-                      type="button"
-                      onClick={() => setExplodeProvider(eng.id)}
-                      className={`px-1.5 py-0.5 rounded font-semibold transition-colors ${
-                        explodeProvider === eng.id
-                          ? 'bg-[#FAFAFA] text-[#0A0A0C] border border-white'
-                          : 'bg-white/5 text-zinc-400 hover:text-white border border-white/10'
-                      }`}
-                    >
-                      {eng.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleDecomposeLayers('full', explodeLayerCount)}
-                  className="w-full text-left p-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 transition-colors"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-white">Explode Objects + Live Text</span>
-                    <span
-                      data-testid="credit-cost-badge"
-                      aria-hidden="true"
-                      className="px-1.5 py-0.5 rounded bg-black/40 text-[9px] font-mono text-zinc-200"
-                    >
-                      {formatCreditCost(AI_CREDIT_COSTS.explodeFull)}
-                    </span>
-                  </div>
-                  <div className="text-[10px] text-zinc-400 mt-0.5">
-                    Split {explodeLayerCount} RGBA objects + editable typography, then reveal tailored studio actions
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDecomposeLayers('text_only', explodeLayerCount)}
-                  className="w-full text-left p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-zinc-100">Grab Editable Text Only</span>
-                    <span
-                      data-testid="credit-cost-badge"
-                      aria-hidden="true"
-                      className="px-1.5 py-0.5 rounded bg-black/40 text-[9px] font-mono text-zinc-300"
-                    >
-                      {formatCreditCost(AI_CREDIT_COSTS.explodeTextOnly)}
-                    </span>
-                  </div>
-                  <div className="text-[10px] text-zinc-400 mt-0.5">
-                    Extract embedded typography into live editable TextLayers with matched studio fonts
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDecomposeLayers('rgba_only', explodeLayerCount)}
-                  className="w-full text-left p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-zinc-100">
-                      Split Visual Layers (
-                      {explodeProvider === 'nano-banana-3'
-                        ? 'Studio'
-                        : explodeProvider === 'nb3-svg'
-                          ? 'Vector'
-                          : 'Photo'}{' '}
-                      {explodeLayerCount}L)
-                    </span>
-                    <span
-                      data-testid="credit-cost-badge"
-                      aria-hidden="true"
-                      className="px-1.5 py-0.5 rounded bg-black/40 text-[9px] font-mono text-zinc-300"
-                    >
-                      {formatCreditCost(AI_CREDIT_COSTS.explodeRgbaOnly)}
-                    </span>
-                  </div>
-                  <div className="text-[10px] text-zinc-400 mt-0.5">
-                    Split foreground, midground, and inpainted background. Run again on any layer to split deeper.
-                  </div>
-                </button>
-              </div>
-            </Dropdown>
-          </div>
-
-          <div className="relative">
-            <button
-              ref={nb3EditButtonRef}
-              type="button"
-              data-testid="image-nb3-edit-btn"
-              onClick={() => setShowNb3EditMenu((prev) => !prev)}
-              disabled={isNb3Editing}
-              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1.5 ${
-                showNb3EditMenu
-                  ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
-                  : 'bg-white/[0.06] hover:bg-white/12 text-zinc-100 border-white/15'
-              } disabled:opacity-50`}
-              title="Prompt-driven AI color, lighting, and scene editing"
-            >
-              <Icons.Sparkles className="w-3.5 h-3.5" />
-              <span>{isNb3Editing ? 'Editing...' : 'AI Edit'}</span>
-            </button>
-            <Dropdown
-              isOpen={showNb3EditMenu}
-              onClose={() => setShowNb3EditMenu(false)}
-              anchorRef={nb3EditButtonRef}
-              className="w-80 p-3 bg-[#101013] border border-white/15 rounded-xl shadow-2xl space-y-2.5"
-            >
-              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-300">
-                <span>AI Studio Edit</span>
-                <span className="font-mono text-zinc-500">Multi-Ref &amp; Hex</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  {
-                    label: 'Studio Relight',
-                    prompt:
-                      'Relight with crisp editorial studio key light and soft rim highlight, preserve exact subject and labels',
-                  },
-                  {
-                    label: 'Swap Backdrop',
-                    prompt:
-                      'Place subject on a minimal dark obsidian studio seamless backdrop with realistic soft contact shadow, preserve exact subject and packaging labels',
-                  },
-                  {
-                    label: 'Warm Luxury',
-                    prompt:
-                      'Color grade to warm champagne gold editorial studio lighting while preserving product label fidelity',
-                  },
-                  {
-                    label: 'Remove Clutter',
-                    prompt:
-                      'Remove background distractions and dust spots cleanly while keeping the hero subject untouched',
-                  },
-                  {
-                    label: 'Edit Text in Photo',
-                    presetInput:
-                      'Replace the text "..." in the image with "..." in matching font, lighting, and perspective',
-                  },
-                ].map((chip) => (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    onClick={() => {
-                      if ('presetInput' in chip && chip.presetInput) {
-                        setNb3EditPrompt(chip.presetInput);
-                      } else if ('prompt' in chip && chip.prompt) {
-                        void handleNb3SmartEdit(chip.prompt);
-                      }
-                    }}
-                    className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-medium text-zinc-200 hover:text-white transition-colors"
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="color"
-                    value={nb3HexColor}
-                    onChange={(e) => setNb3HexColor(e.target.value.toUpperCase())}
-                    aria-label="Pick exact hex color for AI edit"
-                    className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setNb3EditPrompt(
-                        `Recolor the main subject/garment to exact hex ${nb3HexColor} while preserving realistic texture, shadows, and logos`
-                      )
-                    }
-                    className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-mono text-zinc-200 hover:text-white transition-colors"
-                    title="Insert hex-exact recolor instruction"
-                  >
-                    Hex {nb3HexColor}
-                  </button>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    ref={nb3RefInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) {
-                        handleNb3RefFile(f);
-                      }
-                      e.target.value = '';
-                    }}
-                  />
-                  {nb3RefImage ? (
-                    <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/10 border border-white/20">
-                      <img src={nb3RefImage} alt="Style ref" className="w-4 h-4 rounded object-cover" />
-                      <span className="text-[9px] text-zinc-200 font-semibold">Ref</span>
-                      <button
-                        type="button"
-                        onClick={() => setNb3RefImage(null)}
-                        aria-label="Remove reference image"
-                        className="text-zinc-400 hover:text-white text-[10px] px-0.5"
-                      >
-                        x
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => nb3RefInputRef.current?.click()}
-                      className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-medium text-zinc-300 hover:text-white transition-colors"
-                      title="Attach a 2nd image for AI lighting, material, or style transfer"
-                    >
-                      + Style Ref
-                    </button>
-                  )}
-                </div>
-              </div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void handleNb3SmartEdit();
-                }}
-                className="flex items-center gap-1.5"
-              >
-                <input
-                  type="text"
-                  value={nb3EditPrompt}
-                  onChange={(e) => setNb3EditPrompt(e.target.value)}
-                  placeholder={
-                    nb3RefImage
-                      ? 'Transfer lighting/material from reference image...'
-                      : 'e.g. Recolor jacket to #D4AF37 or edit text...'
-                  }
-                  className="flex-1 min-w-0 bg-[#0A0A0C] border border-white/15 focus:border-white/35 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-500 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={!nb3EditPrompt.trim() || isNb3Editing}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-white disabled:opacity-35 text-[#0A0A0C] text-[10px] font-bold transition-colors shrink-0"
-                >
-                  Apply
-                </button>
-              </form>
-            </Dropdown>
-          </div>
-
-          {/* 1-Click Generative Harmonize (NB3 Scene Match) */}
-          <button
-            type="button"
-            data-testid="image-harmonize-btn"
-            onClick={() => void handleHarmonizeWithScene()}
-            disabled={isHarmonizing}
-            className="px-2 py-1.5 rounded-lg text-[11px] font-semibold border border-white/15 bg-white/[0.06] hover:bg-white/12 text-zinc-100 transition-all flex items-center gap-1.5 disabled:opacity-50"
-            title="Generative Harmonize: Match lighting, rim highlights, shadows, and color grade to the background scene"
-          >
-            <Icons.Wand className="w-3.5 h-3.5" />
-            <span>{isHarmonizing ? 'Matching...' : 'Harmonize'}</span>
-          </button>
-
-          {/* Interactive AI Relight (Draggable 2D Light Source + Color + Intensity + NB3 Physical Relight) */}
-          <div className="relative">
-            <button
-              ref={relightButtonRef}
-              type="button"
-              data-testid="image-relight-btn"
-              onClick={() => {
-                setShowRelightMenu((prev) => !prev);
-                setShowRotateMenu(false);
-                setShowNb3EditMenu(false);
-              }}
-              disabled={isRelighting}
-              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1.5 ${
-                showRelightMenu || layer.relight?.enabled
-                  ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
-                  : 'bg-white/[0.06] hover:bg-white/12 text-zinc-100 border-white/15'
-              } disabled:opacity-50`}
-              title="AI Relight: Drag light direction, choose color tint and intensity, and apply realistic studio relighting"
-            >
-              <Icons.Sun className="w-3.5 h-3.5" />
-              <span>{isRelighting ? 'Relighting...' : 'Relight'}</span>
-            </button>
-            <Dropdown
-              isOpen={showRelightMenu}
-              onClose={() => setShowRelightMenu(false)}
-              anchorRef={relightButtonRef}
-              className="w-72 p-3 bg-[#101013] border border-white/15 rounded-xl shadow-2xl space-y-3"
-            >
-              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-300">
-                <span>AI Relight Studio</span>
-                {layer.relight?.enabled && (
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateLayer({ relight: undefined })}
-                    className="text-zinc-400 hover:text-white underline underline-offset-2 normal-case font-medium"
-                  >
-                    Clear Preview
-                  </button>
-                )}
-              </div>
-
-              {/* Interactive 2D Draggable Light Position Pad */}
-              <div className="space-y-1">
-                <div
-                  data-testid="relight-pad"
-                  role="slider"
-                  tabIndex={0}
-                  aria-label="Light source position pad"
-                  aria-valuetext={describeLightDirection(relightX, relightY)}
-                  onPointerDown={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    const updateFromEvent = (ev: PointerEvent | React.PointerEvent) => {
-                      const nx = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-                      const ny = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
-                      updateLiveRelightPreview({ x: Number(nx.toFixed(2)), y: Number(ny.toFixed(2)), enabled: true });
-                    };
-                    updateFromEvent(e);
-                    const onMove = (ev: PointerEvent) => updateFromEvent(ev);
-                    const onUp = () => {
-                      window.removeEventListener('pointermove', onMove);
-                      window.removeEventListener('pointerup', onUp);
-                    };
-                    window.addEventListener('pointermove', onMove);
-                    window.addEventListener('pointerup', onUp);
-                  }}
-                  className="relative w-full h-28 rounded-xl border border-white/15 bg-[#09090c] overflow-hidden cursor-crosshair select-none"
-                  style={{
-                    backgroundImage: `radial-gradient(circle at ${Math.round(relightX * 100)}% ${Math.round(relightY * 100)}%, ${relightColor}66 0%, transparent 70%)`,
-                  }}
-                >
-                  <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none opacity-15">
-                    {Array.from({ length: 9 }).map((_, idx) => (
-                      <div key={idx} className="border border-white/20" />
-                    ))}
-                  </div>
-                  <div
-                    className="absolute w-4 h-4 -ml-2 -mt-2 rounded-full border-2 border-white shadow-[0_0_16px_rgba(255,255,255,0.8)] pointer-events-none"
-                    style={{
-                      left: `${Math.round(relightX * 100)}%`,
-                      top: `${Math.round(relightY * 100)}%`,
-                      backgroundColor: relightColor,
-                    }}
-                  />
-                </div>
-                <p className="text-[10px] text-zinc-400 truncate">{describeLightDirection(relightX, relightY)}</p>
-              </div>
-
-              {/* Color Swatches + Custom Color */}
-              <div className="flex items-center justify-between gap-1.5">
-                <div className="flex items-center gap-1.5">
-                  {RELIGHT_COLOR_PRESETS.map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() =>
-                        updateLiveRelightPreview({ color: preset.color, ambientTone: preset.tone, enabled: true })
-                      }
-                      className={`w-5 h-5 rounded-full border transition-transform hover:scale-110 ${
-                        relightColor.toUpperCase() === preset.color.toUpperCase()
-                          ? 'border-white scale-110'
-                          : 'border-white/25'
-                      }`}
-                      style={{ backgroundColor: preset.color }}
-                      title={preset.label}
-                      aria-label={preset.label}
-                    />
-                  ))}
-                </div>
-                <input
-                  type="color"
-                  value={relightColor}
-                  onChange={(e) => updateLiveRelightPreview({ color: e.target.value.toUpperCase(), enabled: true })}
-                  aria-label="Custom relight color"
-                  className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
-                />
-              </div>
-
-              {/* Intensity Slider */}
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-[10px]">
-                  <span className="text-zinc-400 font-medium">Light Intensity</span>
-                  <span className="font-mono text-zinc-200">{relightIntensity}%</span>
-                </div>
-                <input
-                  type="range"
-                  aria-label="Relight intensity"
-                  min={15}
-                  max={100}
-                  value={relightIntensity}
-                  onChange={(e) => updateLiveRelightPreview({ intensity: Number(e.target.value), enabled: true })}
-                  className="w-full h-1.5 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-white"
-                />
-              </div>
-
-              <button
-                type="button"
-                data-testid="apply-nb3-relight-btn"
-                onClick={() => void handleApplyPhysicalRelight()}
-                disabled={isRelighting}
-                className="w-full py-2 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[11px] font-bold transition-colors disabled:opacity-40"
-              >
-                {isRelighting ? 'Relighting...' : 'Apply AI Relight'}
-              </button>
-            </Dropdown>
-          </div>
-
-          {/* True 3D Angle Turn (AI Rotate Object via NB3) */}
-          <div className="relative">
-            <button
-              ref={rotateButtonRef}
-              type="button"
-              data-testid="image-rotate-object-btn"
-              onClick={() => {
-                setShowRotateMenu((prev) => !prev);
-                setShowRelightMenu(false);
-                setShowNb3EditMenu(false);
-              }}
-              disabled={isRotatingObject}
-              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1.5 ${
-                showRotateMenu
-                  ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
-                  : 'bg-white/[0.06] hover:bg-white/12 text-zinc-100 border-white/15'
-              } disabled:opacity-50`}
-              title="AI 3D Turn: Rotate product or subject to a new 3D camera angle"
-            >
-              <Icons.RotateCw className="w-3.5 h-3.5" />
-              <span>{isRotatingObject ? 'Turning...' : '3D Turn'}</span>
-            </button>
-            <Dropdown
-              isOpen={showRotateMenu}
-              onClose={() => setShowRotateMenu(false)}
-              anchorRef={rotateButtonRef}
-              className="w-64 p-3 bg-[#101013] border border-white/15 rounded-xl shadow-2xl space-y-2.5"
-            >
-              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-300">
-                <span>AI 3D Turn</span>
-                <span className="font-mono text-zinc-500">True 3D</span>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {ROTATE_OBJECT_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => void handleRotateObjectAngle(preset.id)}
-                    disabled={isRotatingObject}
-                    className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/12 border border-white/10 text-[10px] font-semibold text-zinc-200 hover:text-white transition-colors text-left truncate disabled:opacity-40"
-                    title={preset.label}
-                  >
-                    {preset.shortLabel}
-                  </button>
-                ))}
-              </div>
-              <label className="flex items-center justify-between pt-1.5 border-t border-white/10 text-[10px] text-zinc-300 cursor-pointer">
-                <span>Keep Transparent Cutout</span>
-                <input
-                  type="checkbox"
-                  checked={rotateKeepAlpha}
-                  onChange={(e) => setRotateKeepAlpha(e.target.checked)}
-                  className="w-3.5 h-3.5 accent-white rounded cursor-pointer"
-                />
-              </label>
-            </Dropdown>
-          </div>
-
-          <AiRetypeControl layer={layer} onUpdateImageSrc={(newSrc) => handleUpdateLayer({ src: newSrc })} />
-
-          <div className="relative">
-            <button
-              ref={magicButtonRef}
-              type="button"
-              onClick={() => setShowMagicMenu(!showMagicMenu)}
-              aria-expanded={showMagicMenu}
-              title="Image AI Tools (Upscale, Expand, Edit with Agent)"
-              className={`${pillBase} ${showMagicMenu ? pillActive : pillIdle}`}
-            >
-              <Icons.Sparkles className={`w-3.5 h-3.5 ${showMagicMenu ? 'text-[#0A0A0C]' : 'text-zinc-200'}`} />
-              <span>Magic AI</span>
-              <Icons.ChevronDown className="w-3 h-3 opacity-60" />
-            </button>
-            <Dropdown
-              anchorRef={magicButtonRef}
-              isOpen={showMagicMenu}
-              onClose={() => setShowMagicMenu(false)}
-              align="left"
-            >
-              <div className="w-64 p-3 bg-[#101013] border border-white/10 rounded-xl shadow-2xl space-y-2.5">
-                <span className="text-[10px] font-black text-zinc-400 uppercase tracking-widest block">
-                  Image AI Actions
-                </span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMagicMenu(false);
-                      setShowNb3EditMenu(true);
-                    }}
-                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
-                  >
-                    <span className="text-[11px] font-bold text-white block">AI Edit</span>
-                    <span className="text-[9px] text-zinc-400">Prompt &amp; hex recolor</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMagicMenu(false);
-                      void handleHarmonizeWithScene();
-                    }}
-                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
-                  >
-                    <span className="text-[11px] font-bold text-white block">Harmonize</span>
-                    <span className="text-[9px] text-zinc-400">Match scene light</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMagicMenu(false);
-                      setShowRelightMenu(true);
-                    }}
-                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
-                  >
-                    <span className="text-[11px] font-bold text-white block">AI Relight</span>
-                    <span className="text-[9px] text-zinc-400">2D light direction</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMagicMenu(false);
-                      setShowRotateMenu(true);
-                    }}
-                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
-                  >
-                    <span className="text-[11px] font-bold text-white block">3D Turn</span>
-                    <span className="text-[9px] text-zinc-400">Rotate camera angle</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      useStore.getState().onUpscale(layer.id);
-                      setShowMagicMenu(false);
-                    }}
-                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
-                  >
-                    <span className="text-[11px] font-bold text-white block">Upscale 4x</span>
-                    <span className="text-[9px] text-zinc-400">Crisp high-res</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMagicMenu(false);
-                      setShowExpandMenu(true);
-                    }}
-                    className="px-2.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/25 text-left transition-all"
-                  >
-                    <span className="text-[11px] font-bold text-white block">AI Expand</span>
-                    <span className="text-[9px] text-zinc-400">Pick ratio &amp; outpaint</span>
-                  </button>
-                </div>
-                <div className="pt-2 border-t border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(NavTab.ASSISTANT);
-                      setShowMagicMenu(false);
-                    }}
-                    className="w-full py-1.5 px-2.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5"
-                  >
-                    <Icons.Sparkles className="w-3.5 h-3.5" />
-                    <span>Edit or Remix with Agent</span>
-                  </button>
-                </div>
-              </div>
-            </Dropdown>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsSmartMaskMode(!isSmartMaskMode)}
-            aria-pressed={isSmartMaskMode}
-            title="Smart Mask (Hover & Click)"
-            className={`${pillBase} ${isSmartMaskMode ? pillActive : pillIdle}`}
-          >
-            <Icons.Target className={`w-3.5 h-3.5 ${isSmartMaskMode ? 'text-[#0A0A0C]' : 'text-zinc-300'}`} />
-            <span>Smart Mask</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsLassoMode(!isLassoMode)}
-            aria-pressed={isLassoMode}
-            title="Lasso Cut Out"
-            className={`${pillBase} ${isLassoMode ? pillActive : pillIdle}`}
-          >
-            <Icons.Brush className={`w-3.5 h-3.5 ${isLassoMode ? 'text-[#0A0A0C]' : 'text-zinc-400'}`} />
-            <span>Lasso</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setRefineBrushMode(refineBrushMode === 'none' ? 'erase' : 'none')}
-            aria-pressed={refineBrushMode !== 'none'}
-            title="Manual Cleanup Brush (Erase / Restore parts of image)"
-            className={`${pillBase} ${refineBrushMode !== 'none' ? pillActive : pillIdle}`}
-          >
-            <Icons.Eraser
-              className={`w-3.5 h-3.5 ${refineBrushMode !== 'none' ? 'text-[#0A0A0C]' : 'text-zinc-300'}`}
+            <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Size</span>
+            <input
+              type="range"
+              data-testid="image-eraser-size"
+              min="4"
+              max="200"
+              value={refineBrushSize}
+              aria-label="Eraser size"
+              onChange={(e) => setRefineBrushSize(parseInt(e.target.value, 10))}
+              className="w-16 h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-white"
             />
-            <span>Clean Up</span>
-          </button>
+            <span className="text-[10px] text-zinc-200 font-mono w-6 text-right tabular-nums">{refineBrushSize}</span>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => _onVectorize && _onVectorize(layer.id)}
-            title="Vectorize Image (AI)"
-            className={`${pillBase} ${pillIdle}`}
+          <div
+            className="flex items-center gap-1.5 px-2 h-8 bg-black/30 rounded-lg border border-white/10"
+            title="Edge Hardness (0% soft airbrush feather — 100% crisp cutout edge)"
           >
-            <Icons.Zap className="w-3.5 h-3.5 text-zinc-300" />
-            <span>Vectorize</span>
-          </button>
-        </div>
+            <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Hard</span>
+            <input
+              type="range"
+              data-testid="image-eraser-hardness"
+              min="0"
+              max="100"
+              value={refineBrushHardness}
+              aria-label="Eraser hardness"
+              onChange={(e) => setRefineBrushHardness?.(parseInt(e.target.value, 10))}
+              className="w-14 h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-white"
+            />
+            <span className="text-[10px] text-zinc-200 font-mono w-7 text-right tabular-nums">
+              {refineBrushHardness}%
+            </span>
+          </div>
 
-        {layer.maskPath && (
-          <>
-            <Divider />
-            <div className="flex bg-[#16161A] rounded-lg border border-white/25 p-0.5 shadow-lg animate-slideIn gap-1">
-              <IconButton
-                onClick={() => handleEraseObject(layer, layer.maskPath!)}
-                loading={isProcessing}
-                title="Erase Object (AI)"
-                className="px-3"
-              >
-                <div className="flex items-center gap-1.5">
-                  <Icons.Trash2 className="w-4 h-4 text-zinc-200" />
-                  <span className="text-[10px] font-bold text-white uppercase tracking-wider">Erase</span>
-                </div>
-              </IconButton>
-              <IconButton
-                onClick={() => handleMagicExtract(layer, layer.maskPath!)}
-                loading={isProcessing}
-                title="Magic Extract (Separate Layer)"
-                className="px-3"
-              >
-                <div className="flex items-center gap-1.5">
-                  <Icons.Layers className="w-4 h-4 text-zinc-200" />
-                  <span className="text-[10px] font-bold text-white uppercase tracking-wider">Extract</span>
-                </div>
-              </IconButton>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (lassoFillPrompt.trim() && layer.maskPath) {
-                    void handleGenerativeFill(layer, layer.maskPath, lassoFillPrompt.trim(), nb3RefImage || undefined);
-                    setLassoFillPrompt('');
-                  }
-                }}
-                className="flex items-center gap-1 pl-1 border-l border-white/15"
-              >
-                <input
-                  type="text"
-                  value={lassoFillPrompt}
-                  onChange={(e) => setLassoFillPrompt(e.target.value)}
-                  placeholder="AI Fill selection..."
-                  className="w-36 bg-[#0A0A0C] border border-white/15 focus:border-white/35 rounded-md px-2 py-1 text-[10px] text-white placeholder-zinc-500 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={isProcessing || !lassoFillPrompt.trim()}
-                  className="px-2 py-1 rounded-md bg-[#FAFAFA] hover:bg-white disabled:opacity-35 text-[#0A0A0C] text-[10px] font-bold uppercase tracking-wider transition-colors"
-                  title="Non-destructive AI Generative Fill inside selection"
-                >
-                  Fill
-                </button>
-              </form>
-            </div>
-          </>
-        )}
+          <div
+            className="flex items-center gap-1.5 px-2 h-8 bg-black/30 rounded-lg border border-white/10"
+            title="Eraser Strength / Opacity"
+          >
+            <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Flow</span>
+            <input
+              type="range"
+              data-testid="image-eraser-opacity"
+              min="10"
+              max="100"
+              value={refineBrushOpacity}
+              aria-label="Eraser opacity"
+              onChange={(e) => setRefineBrushOpacity?.(parseInt(e.target.value, 10))}
+              className="w-12 h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-white"
+            />
+            <span className="text-[10px] text-zinc-200 font-mono w-7 text-right tabular-nums">
+              {refineBrushOpacity}%
+            </span>
+          </div>
 
-        {layer.inpaintNodes && layer.inpaintNodes.length > 0 && (
-          <>
-            <Divider />
-            <div className="relative">
-              <button
-                ref={patchNodesButtonRef}
-                onClick={() => setShowPatchNodes(!showPatchNodes)}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${showPatchNodes ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-white/[0.06]'}`}
-              >
-                <Icons.Layers className="w-3.5 h-3.5" /> Patches ({layer.inpaintNodes.length})
-              </button>
-              <Dropdown
-                anchorRef={patchNodesButtonRef}
-                isOpen={showPatchNodes}
-                onClose={() => setShowPatchNodes(false)}
-                align="left"
-              >
-                <div className="w-56 bg-surface-dark-3 rounded-xl shadow-2xl border border-white/10 p-3 animate-fadeIn space-y-2 backdrop-blur-xl">
-                  <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block text-center mb-2">
-                    Inpaint Nodes
-                  </span>
-                  {layer.inpaintNodes.map((node, i) => (
-                    <div
-                      key={node.id}
-                      className="flex items-center justify-between bg-surface-dark-4 border border-white/5 rounded-lg p-2 hover:border-white/10"
-                    >
-                      <span className="text-[10px] text-gray-300 font-bold truncate flex-1">Patch {i + 1}</span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => {
-                            const newNodes = [...layer.inpaintNodes!];
-                            newNodes[i] = { ...node, enabled: !node.enabled };
-                            handleUpdateLayer({ inpaintNodes: newNodes });
-                          }}
-                          className="text-gray-400 hover:text-white"
-                          title="Toggle Visibility"
-                          aria-pressed={node.enabled}
-                        >
-                          {node.enabled ? (
-                            <Icons.Eye className="w-3.5 h-3.5" />
-                          ) : (
-                            <Icons.EyeOff className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                        <button
-                          onClick={() => {
-                            const newNodes = layer.inpaintNodes!.filter((_, index) => index !== i);
-                            handleUpdateLayer({ inpaintNodes: newNodes.length > 0 ? newNodes : undefined });
-                          }}
-                          className="text-red-400 hover:text-red-300"
-                          title="Delete Patch"
-                        >
-                          <Icons.Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </Dropdown>
-            </div>
-          </>
-        )}
+          <Divider />
 
-        {(isLassoMode || refineBrushMode !== 'none') && (
-          <>
-            <Divider />
-            <div className="flex bg-[#16161A] rounded-lg border border-white/25 p-0.5 gap-0.5 shadow-lg animate-slideIn">
-              <IconButton
-                onClick={() => setRefineBrushMode(refineBrushMode === 'erase' ? 'none' : 'erase')}
-                active={refineBrushMode === 'erase'}
-                title="Erase (Subtraction)"
-                className="px-2"
-              >
-                <div className="relative">
-                  <Icons.Eraser className={`w-4 h-4 ${refineBrushMode === 'erase' ? 'text-white' : 'text-red-400'}`} />
-                  <div className="absolute -bottom-1 -right-1 bg-red-500 rounded-full border border-[#101013]">
-                    <Icons.Minus className="w-1.5 h-1.5 text-white" />
-                  </div>
-                </div>
-              </IconButton>
-              <IconButton
-                onClick={() => setRefineBrushMode(refineBrushMode === 'restore' ? 'none' : 'restore')}
-                active={refineBrushMode === 'restore'}
-                title="Restore (Addition)"
-                className="px-2"
-              >
-                <div className="relative">
-                  <Icons.Brush
-                    className={`w-4 h-4 ${refineBrushMode === 'restore' ? 'text-white' : 'text-emerald-400'}`}
-                  />
-                  <div className="absolute -bottom-1 -right-1 bg-emerald-500 rounded-full border border-[#101013]">
-                    <Icons.Plus className="w-1.5 h-1.5 text-white" />
-                  </div>
-                </div>
-              </IconButton>
-            </div>
-
-            <div className="flex items-center gap-2 px-3 h-8 bg-black/25 rounded-lg border border-white/10 animate-fadeIn">
-              <span className="text-[9px] text-zinc-500 uppercase font-black">Size</span>
-              <input
-                type="range"
-                min="5"
-                max="150"
-                value={refineBrushSize}
-                aria-label="Refine brush size"
-                onChange={(e) => setRefineBrushSize(parseInt(e.target.value))}
-                className="w-20 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
-              />
-              <span className="text-[9px] text-zinc-300 font-mono w-6">{refineBrushSize}</span>
-              {refineBrushMode !== 'none' && (
-                <button
-                  type="button"
-                  onClick={() => setRefineBrushMode('none')}
-                  className="ml-1 px-2 py-0.5 rounded bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold transition-colors"
-                >
-                  Done
-                </button>
-              )}
-            </div>
-
-            <Divider />
-
-            <div className="flex bg-[#16161A] rounded-lg border border-white/10 p-0.5 gap-0.5 animate-fadeIn">
-              <IconButton
-                onClick={() => handleUpdateLayer({ rotation: (layer.rotation + 90) % 360 })}
-                title="Rotate 90°"
-              >
-                <Icons.RotateCw className="w-4 h-4 text-zinc-300" />
-              </IconButton>
-              <IconButton
-                onClick={() => handleUpdateLayer({ flipX: !layer.flipX })}
-                active={layer.flipX}
-                title="Flip Horizontal"
-              >
-                <Icons.FlipHorizontal className="w-4 h-4 text-zinc-300" />
-              </IconButton>
-              <IconButton
-                onClick={() => handleUpdateLayer({ flipY: !layer.flipY })}
-                active={layer.flipY}
-                title="Flip Vertical"
-              >
-                <Icons.FlipVertical className="w-4 h-4 text-zinc-300" />
-              </IconButton>
-            </div>
-
-            <div className="flex bg-[#16161A] rounded-lg border border-white/10 p-0.5 gap-1 animate-fadeIn">
-              <button
-                onClick={doneLasso}
-                className="px-3 h-8 flex items-center gap-1.5 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[11px] font-bold rounded-md transition-all active:scale-95"
-              >
-                <Icons.Check className="w-3.5 h-3.5" />
-                Done
-              </button>
-              <button
-                onClick={cancelLasso}
-                className="px-3 h-8 flex items-center gap-1.5 bg-white/5 hover:bg-white/10 text-zinc-300 text-[11px] font-bold rounded-md transition-all active:scale-95"
-              >
-                <Icons.X className="w-3.5 h-3.5 text-zinc-400" />
-                Cancel
-              </button>
-            </div>
-          </>
-        )}
-        <div className="relative">
-          <button
-            ref={expandButtonRef}
-            type="button"
-            disabled={isExpanding}
-            aria-expanded={showExpandMenu}
+          <IconButton
             onClick={() => {
-              if (!isPro) {
-                handleMagicExpand();
+              if (!layer.originalSrc) {
                 return;
               }
-              setShowExpandMenu((prev) => !prev);
+              useStore.getState().saveToHistory?.();
+              handleUpdateLayer({ src: layer.originalSrc });
+              window.dispatchEvent(new CustomEvent('reset-refine-eraser', { detail: { layerId: layer.id } }));
+              addToast?.('Restored original image pixels', 'info');
             }}
-            title="AI Magic Expand (Outpaint)"
-            className={`relative p-2 rounded-lg transition-all flex items-center justify-center ${
-              showExpandMenu || isExpanding ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'hover:bg-white/10 text-zinc-300'
-            }`}
+            disabled={!canResetOriginal}
+            title={canResetOriginal ? 'Reset to Original Image' : 'Image has no erased edits to reset'}
+            aria-label="Reset to Original Image"
           >
-            {isExpanding ? (
-              <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <Icons.Maximize className="w-4 h-4" />
-            )}
-            {!isPro && (
-              <div className="absolute -top-1 -right-1 bg-amber-500 rounded-full p-0.5">
-                <Icons.Lock className="w-2 h-2 text-white" />
-              </div>
-            )}
-          </button>
-          <Dropdown
-            anchorRef={expandButtonRef}
-            isOpen={showExpandMenu}
-            onClose={() => setShowExpandMenu(false)}
-            align="left"
-          >
-            <div className="w-72 p-3 bg-[#101013] border border-white/10 rounded-xl shadow-2xl space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-bold text-white">AI Magic Expand</span>
-                  <span className="px-1.5 py-0.5 rounded bg-white/10 text-[9px] font-mono text-zinc-300">Outpaint</span>
-                </div>
-                <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-mono text-zinc-300">
-                  {formatCreditCost(AI_CREDIT_COSTS.magicExpand)}
-                </span>
-              </div>
+            <Icons.Undo className="w-3.5 h-3.5" />
+          </IconButton>
 
-              <div className="space-y-1.5">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400 block">
-                  Target Aspect Ratio
-                </span>
+          <IconButton
+            onClick={() => {
+              setRefineBrushMode('none');
+              setIsLassoMode(true);
+            }}
+            title="Switch to AI Magic Erase (Lasso an object to remove & fill with AI)"
+            aria-label="AI Magic Erase"
+          >
+            <Icons.Sparkles className="w-3.5 h-3.5" />
+          </IconButton>
+
+          <button
+            type="button"
+            data-testid="image-eraser-done-btn"
+            onClick={doneLasso}
+            title="Apply & Exit Eraser (Enter / Esc)"
+            className="px-2.5 h-8 flex items-center gap-1 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold rounded-lg transition-colors cursor-pointer"
+          >
+            <Icons.Check className="w-3.5 h-3.5" />
+            <span>Done</span>
+          </button>
+          <button
+            type="button"
+            data-testid="image-eraser-cancel-btn"
+            onClick={() => {
+              window.dispatchEvent(new CustomEvent('cancel-refine-eraser', { detail: { layerId: layer.id } }));
+              cancelLasso();
+            }}
+            className="w-8 h-8 flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white rounded-lg transition-colors cursor-pointer"
+            title="Cancel & Revert Erase Session"
+            aria-label="Cancel Eraser"
+          >
+            <Icons.X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex items-center gap-1.5 flex-nowrap">
+        {/* Conditional SVG Inline Text/Color Badge Editor */}
+        <SvgBadgeToolsDropdown
+          layer={layer}
+          handleUpdateLayer={handleUpdateLayer}
+          pillBase={pillBase}
+          pillActive={pillActive}
+          pillIdle={pillIdle}
+        />
+
+        {/* 1. Primary 1-Click Hero Action: Remove BG (icon + concise BG label) */}
+        <button
+          type="button"
+          onClick={handleRemoveBackground}
+          disabled={isRemovingBg}
+          title="Remove Background (AI)"
+          aria-label="Remove Background"
+          className={`${pillBase} ${pillIdle} px-2 disabled:opacity-50`}
+        >
+          {isRemovingBg ? (
+            <Icons.RefreshCw className="w-3.5 h-3.5 animate-spin text-zinc-200" />
+          ) : (
+            <Icons.Scissors className="w-3.5 h-3.5 text-zinc-200" />
+          )}
+          <span className="hidden 2xl:inline">Remove BG</span>
+          <span className="2xl:hidden">BG</span>
+          {!isPro && <Icons.Lock className="w-2.5 h-2.5 text-amber-400 ml-0.5" />}
+        </button>
+
+        {/* 2. Unified AI Image Studio Dropdown (Edit / Explode / Light & 3D / Expand / Enhance & Remix) */}
+        <div className="relative">
+          <button
+            ref={aiStudioBtnRef}
+            type="button"
+            data-testid="image-nb3-edit-btn"
+            onClick={() => setShowAiStudio((v) => !v)}
+            disabled={isAnyAiBusy}
+            aria-expanded={showAiStudio}
+            title="AI Image Studio — Edit, Explode Layers, Harmonize, Relight, 3D Turn, Expand & Upscale"
+            className={`${pillBase} px-2 ${showAiStudio ? pillActive : 'bg-white/[0.08] border-white/20 text-white hover:bg-white/15'} disabled:opacity-50`}
+          >
+            {isAnyAiBusy ? (
+              <Icons.RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Icons.Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>{isAnyAiBusy ? 'Working...' : 'AI'}</span>
+            <Icons.ChevronDown className="w-3 h-3 opacity-60" />
+          </button>
+
+          <Dropdown
+            anchorRef={aiStudioBtnRef}
+            isOpen={showAiStudio}
+            onClose={() => setShowAiStudio(false)}
+            align="left"
+            className="w-80 p-3 bg-[#101013] border border-white/15 rounded-xl shadow-2xl space-y-3"
+          >
+            {/* Studio Tab Switcher */}
+            <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-black/40 border border-white/10">
+              {(
+                [
+                  { id: 'edit', label: 'Edit' },
+                  { id: 'explode', label: 'Explode' },
+                  { id: 'light3d', label: 'Light & 3D' },
+                  { id: 'expand', label: 'Expand' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setAiTab(tab.id)}
+                  className={`py-1 rounded-md text-[10px] font-bold transition-colors ${
+                    aiTab === tab.id ? 'bg-[#FAFAFA] text-[#0A0A0C]' : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* TAB 1: AI Edit + Quick 1-Click AI Actions */}
+            {aiTab === 'edit' && (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    {
+                      label: 'Studio Relight',
+                      prompt:
+                        'Relight with crisp editorial studio key light and soft rim highlight, preserve exact subject and labels',
+                    },
+                    {
+                      label: 'Swap Backdrop',
+                      prompt:
+                        'Place subject on a minimal dark obsidian studio seamless backdrop with realistic soft contact shadow, preserve exact subject and packaging labels',
+                    },
+                    {
+                      label: 'Warm Luxury',
+                      prompt:
+                        'Color grade to warm champagne gold editorial studio lighting while preserving product label fidelity',
+                    },
+                    {
+                      label: 'Remove Clutter',
+                      prompt:
+                        'Remove background distractions and dust spots cleanly while keeping the hero subject untouched',
+                    },
+                  ].map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => void handleNb3SmartEdit(chip.prompt)}
+                      className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-medium text-zinc-200 hover:text-white transition-colors"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={nb3HexColor}
+                      onChange={(e) => setNb3HexColor(e.target.value.toUpperCase())}
+                      aria-label="Pick exact hex color for AI edit"
+                      className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNb3EditPrompt(
+                          `Recolor the main subject/garment to exact hex ${nb3HexColor} while preserving realistic texture, shadows, and logos`
+                        )
+                      }
+                      className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-mono text-zinc-200 hover:text-white transition-colors"
+                      title="Insert hex-exact recolor instruction"
+                    >
+                      Hex {nb3HexColor}
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      ref={nb3RefInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) {
+                          handleNb3RefFile(f);
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                    {nb3RefImage ? (
+                      <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/10 border border-white/20">
+                        <img src={nb3RefImage} alt="Style ref" className="w-4 h-4 rounded object-cover" />
+                        <span className="text-[9px] text-zinc-200 font-semibold">Ref</span>
+                        <button
+                          type="button"
+                          onClick={() => setNb3RefImage(null)}
+                          aria-label="Remove reference image"
+                          className="text-zinc-400 hover:text-white text-[10px] px-0.5"
+                        >
+                          x
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => nb3RefInputRef.current?.click()}
+                        className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/12 border border-white/10 text-[10px] font-medium text-zinc-300 hover:text-white transition-colors"
+                        title="Attach a 2nd image for AI lighting, material, or style transfer"
+                      >
+                        + Style Ref
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleNb3SmartEdit();
+                  }}
+                  className="flex items-center gap-1.5"
+                >
+                  <input
+                    type="text"
+                    value={nb3EditPrompt}
+                    onChange={(e) => setNb3EditPrompt(e.target.value)}
+                    placeholder="Describe edit or recolor..."
+                    className="flex-1 min-w-0 bg-[#0A0A0C] border border-white/15 focus:border-white/35 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-500 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!nb3EditPrompt.trim() || isNb3Editing}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-white disabled:opacity-35 text-[#0A0A0C] text-[10px] font-bold transition-colors shrink-0"
+                  >
+                    Apply
+                  </button>
+                </form>
+
+                {/* Consolidated 1-Click AI Actions (previously 9 separate top-bar buttons!) */}
+                <div className="pt-2 border-t border-white/10 space-y-1.5">
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-zinc-500 block">
+                    1-Click Studio Actions
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="image-harmonize-btn"
+                      onClick={() => void handleHarmonizeWithScene()}
+                      className="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/12 border border-white/10 text-left text-[10px] font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5"
+                    >
+                      <Icons.Wand className="w-3 h-3 shrink-0" />
+                      <span>Harmonize</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAiStudio(false);
+                        onUpscale?.(layer.id);
+                      }}
+                      className="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/12 border border-white/10 text-left text-[10px] font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5"
+                    >
+                      <Icons.TrendingUp className="w-3 h-3 shrink-0" />
+                      <span>Upscale 2x</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAiStudio(false);
+                        onEnhance?.(layer.id);
+                      }}
+                      className="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/12 border border-white/10 text-left text-[10px] font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5"
+                    >
+                      <Icons.Sparkles className="w-3 h-3 shrink-0" />
+                      <span>Auto Enhance</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAiStudio(false);
+                        onRetouch?.(layer.id);
+                      }}
+                      className="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/12 border border-white/10 text-left text-[10px] font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5"
+                    >
+                      <Icons.User className="w-3 h-3 shrink-0" />
+                      <span>Face Retouch</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAiStudio(false);
+                        _onVectorize?.(layer.id);
+                      }}
+                      className="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/12 border border-white/10 text-left text-[10px] font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5"
+                    >
+                      <Icons.Zap className="w-3 h-3 shrink-0" />
+                      <span>Vectorize</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRerollAsset()}
+                      className="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/12 border border-white/10 text-left text-[10px] font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5"
+                    >
+                      <Icons.RefreshCw className="w-3 h-3 shrink-0" />
+                      <span>Re-Roll AI</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAiStudio(false);
+                        void (useStore.getState() as any).stealAndRemixFromImageLayer?.(layer.id);
+                      }}
+                      className="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/12 border border-white/10 text-left text-[10px] font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5"
+                    >
+                      <Icons.Layers className="w-3 h-3 shrink-0" />
+                      <span>Brand Remix 3x</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAiStudio(false);
+                        onRemix ? onRemix(layer.id) : setActiveTab(NavTab.ASSISTANT);
+                      }}
+                      className="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/12 border border-white/10 text-left text-[10px] font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5"
+                    >
+                      <Icons.Sparkles className="w-3 h-3 shrink-0" />
+                      <span>Remix with Agent</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: Explode Layers */}
+            {aiTab === 'explode' && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-white">Image to Editable Layers</span>
+                  <div className="flex items-center gap-1">
+                    {([4, 6, 8] as const).map((cnt) => (
+                      <button
+                        key={cnt}
+                        type="button"
+                        onClick={() => setExplodeLayerCount(cnt)}
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors ${
+                          explodeLayerCount === cnt
+                            ? 'bg-[#FAFAFA] text-[#0A0A0C] border border-white'
+                            : 'bg-white/5 text-zinc-400 hover:text-white border border-white/10'
+                        }`}
+                      >
+                        {cnt}L
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-1.5 text-[10px]">
+                  <span className="text-zinc-400">Mode</span>
+                  <div className="flex items-center gap-1">
+                    {(
+                      [
+                        { id: 'qwen', label: 'Photo' },
+                        { id: 'nano-banana-3', label: 'Cutout' },
+                        { id: 'nb3-svg', label: 'Vectors' },
+                      ] as const
+                    ).map((eng) => (
+                      <button
+                        key={eng.id}
+                        type="button"
+                        onClick={() => setExplodeProvider(eng.id)}
+                        className={`px-1.5 py-0.5 rounded font-semibold transition-colors ${
+                          explodeProvider === eng.id
+                            ? 'bg-[#FAFAFA] text-[#0A0A0C] border border-white'
+                            : 'bg-white/5 text-zinc-400 hover:text-white border border-white/10'
+                        }`}
+                      >
+                        {eng.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleDecomposeLayers('full', explodeLayerCount)}
+                    className="w-full text-left p-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-white">Explode Objects + Live Text</span>
+                      <span
+                        data-testid="credit-cost-badge"
+                        className="px-1.5 py-0.5 rounded bg-black/40 text-[9px] font-mono text-zinc-200"
+                      >
+                        {formatCreditCost(AI_CREDIT_COSTS.explodeFull)}
+                      </span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDecomposeLayers('text_only', explodeLayerCount)}
+                    className="w-full text-left p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-zinc-100">Grab Editable Text Only</span>
+                      <span
+                        data-testid="credit-cost-badge"
+                        className="px-1.5 py-0.5 rounded bg-black/40 text-[9px] font-mono text-zinc-300"
+                      >
+                        {formatCreditCost(AI_CREDIT_COSTS.explodeTextOnly)}
+                      </span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDecomposeLayers('rgba_only', explodeLayerCount)}
+                    className="w-full text-left p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-zinc-100">
+                        Split Visual Layers ({explodeLayerCount}L)
+                      </span>
+                      <span
+                        data-testid="credit-cost-badge"
+                        className="px-1.5 py-0.5 rounded bg-black/40 text-[9px] font-mono text-zinc-300"
+                      >
+                        {formatCreditCost(AI_CREDIT_COSTS.explodeRgbaOnly)}
+                      </span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: AI Relight & 3D Camera Turn */}
+            {aiTab === 'light3d' && (
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+                    <span>AI Relight</span>
+                    {layer.relight?.enabled && (
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateLayer({ relight: undefined })}
+                        className="text-zinc-400 hover:text-white underline normal-case font-medium"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <div
+                    data-testid="relight-pad"
+                    role="slider"
+                    tabIndex={0}
+                    aria-label="Light source position pad"
+                    aria-valuetext={describeLightDirection(relightX, relightY)}
+                    onPointerDown={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const updateFromEvent = (ev: PointerEvent | React.PointerEvent) => {
+                        const nx = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+                        const ny = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+                        updateLiveRelightPreview({ x: Number(nx.toFixed(2)), y: Number(ny.toFixed(2)), enabled: true });
+                      };
+                      updateFromEvent(e);
+                      const onMove = (ev: PointerEvent) => updateFromEvent(ev);
+                      const onUp = () => {
+                        window.removeEventListener('pointermove', onMove);
+                        window.removeEventListener('pointerup', onUp);
+                      };
+                      window.addEventListener('pointermove', onMove);
+                      window.addEventListener('pointerup', onUp);
+                    }}
+                    className="relative w-full h-24 rounded-xl border border-white/15 bg-[#09090c] overflow-hidden cursor-crosshair select-none"
+                    style={{
+                      backgroundImage: `radial-gradient(circle at ${Math.round(relightX * 100)}% ${Math.round(relightY * 100)}%, ${relightColor}66 0%, transparent 70%)`,
+                    }}
+                  >
+                    <div
+                      className="absolute w-3.5 h-3.5 -ml-1.5 -mt-1.5 rounded-full border-2 border-white shadow-[0_0_14px_rgba(255,255,255,0.8)] pointer-events-none"
+                      style={{
+                        left: `${Math.round(relightX * 100)}%`,
+                        top: `${Math.round(relightY * 100)}%`,
+                        backgroundColor: relightColor,
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-1.5">
+                      {RELIGHT_COLOR_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() =>
+                            updateLiveRelightPreview({ color: preset.color, ambientTone: preset.tone, enabled: true })
+                          }
+                          className={`w-4 h-4 rounded-full border ${
+                            relightColor.toUpperCase() === preset.color.toUpperCase()
+                              ? 'border-white scale-110'
+                              : 'border-white/25'
+                          }`}
+                          style={{ backgroundColor: preset.color }}
+                          title={preset.label}
+                          aria-label={preset.label}
+                        />
+                      ))}
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Relight intensity"
+                      min={15}
+                      max={100}
+                      value={relightIntensity}
+                      onChange={(e) => updateLiveRelightPreview({ intensity: Number(e.target.value), enabled: true })}
+                      className="w-24 h-1 bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-white"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="apply-nb3-relight-btn"
+                    onClick={() => void handleApplyPhysicalRelight()}
+                    disabled={isRelighting}
+                    className="w-full py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold transition-colors disabled:opacity-40"
+                  >
+                    {isRelighting ? 'Relighting...' : 'Apply AI Relight'}
+                  </button>
+                </div>
+
+                <div className="pt-2.5 border-t border-white/10 space-y-2">
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+                    <span>AI 3D Turn</span>
+                    <label className="flex items-center gap-1.5 text-[9px] text-zinc-400 normal-case font-medium cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={rotateKeepAlpha}
+                        onChange={(e) => setRotateKeepAlpha(e.target.checked)}
+                        className="w-3 h-3 accent-white rounded"
+                      />
+                      Keep Alpha
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {ROTATE_OBJECT_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => void handleRotateObjectAngle(preset.id)}
+                        disabled={isRotatingObject}
+                        className="px-2 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/12 border border-white/10 text-[10px] font-semibold text-zinc-200 hover:text-white text-left truncate disabled:opacity-40"
+                        title={preset.label}
+                      >
+                        {preset.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: AI Magic Expand (Outpaint) */}
+            {aiTab === 'expand' && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-white">AI Magic Expand</span>
+                  <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-mono text-zinc-300">
+                    {formatCreditCost(AI_CREDIT_COSTS.magicExpand)}
+                  </span>
+                </div>
                 <div className="grid grid-cols-4 gap-1">
                   {(
                     [
@@ -1578,7 +1186,7 @@ export const ImageTools = React.memo(
                       key={opt.id}
                       type="button"
                       onClick={() => setExpandPreset(opt.id)}
-                      className={`px-1.5 py-1.5 rounded-lg text-[10px] font-semibold border transition-all truncate ${
+                      className={`px-1.5 py-1 rounded-lg text-[10px] font-semibold border transition-all truncate ${
                         expandPreset === opt.id
                           ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
                           : 'bg-white/5 hover:bg-white/10 text-zinc-300 border-white/10'
@@ -1588,15 +1196,6 @@ export const ImageTools = React.memo(
                     </button>
                   ))}
                 </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">Subject Anchor</span>
-                  {expandPreset === 'artboard' && (
-                    <span className="text-[9px] text-zinc-500">Locked to canvas placement</span>
-                  )}
-                </div>
                 <div className="grid grid-cols-5 gap-1">
                   {(['center', 'left', 'right', 'top', 'bottom'] as const).map((anchorOpt) => (
                     <button
@@ -1604,7 +1203,7 @@ export const ImageTools = React.memo(
                       type="button"
                       disabled={expandPreset === 'artboard'}
                       onClick={() => setExpandAnchor(anchorOpt)}
-                      className={`py-1 rounded-md text-[9px] font-semibold capitalize border transition-all disabled:opacity-35 disabled:cursor-not-allowed ${
+                      className={`py-1 rounded-md text-[9px] font-semibold capitalize border transition-all disabled:opacity-35 ${
                         expandAnchor === anchorOpt && expandPreset !== 'artboard'
                           ? 'bg-white/20 text-white border-white/35'
                           : 'bg-white/5 hover:bg-white/10 text-zinc-400 border-white/10'
@@ -1614,247 +1213,392 @@ export const ImageTools = React.memo(
                     </button>
                   ))}
                 </div>
-              </div>
-
-              <div className="space-y-1">
                 <input
                   type="text"
                   value={expandPrompt}
                   onChange={(e) => setExpandPrompt(e.target.value)}
-                  placeholder="Optional: continue studio backdrop, soft shadows..."
+                  placeholder="Optional: continue studio backdrop..."
                   aria-label="Outpaint scene continuation prompt"
                   className="w-full bg-[#0A0A0C] border border-white/15 focus:border-white/35 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-500 focus:outline-none"
                 />
+                <button
+                  type="button"
+                  disabled={isExpanding}
+                  onClick={() => {
+                    if (!isPro) {
+                      handleMagicExpand();
+                      return;
+                    }
+                    const hint = expandPrompt.trim() || undefined;
+                    setShowAiStudio(false);
+                    void useStore.getState().onMagicExpand(layer.id, expandPreset, hint, expandAnchor);
+                  }}
+                  className="w-full py-1.5 px-3 rounded-lg bg-[#FAFAFA] hover:bg-white disabled:opacity-40 text-[#0A0A0C] text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <Icons.Maximize className="w-3.5 h-3.5" />
+                  <span>{isExpanding ? 'Expanding...' : 'Expand Image'}</span>
+                </button>
+              </div>
+            )}
+          </Dropdown>
+        </div>
+
+        {/* 3. Direct 1-Click Image Pixel Eraser Icon */}
+        <IconButton
+          data-testid="image-eraser-btn"
+          onClick={() => setRefineBrushMode('erase')}
+          title="Image Eraser (E) — Soft-feathered pixel erase & restore"
+          aria-label="Image Eraser"
+        >
+          <Icons.Eraser className="w-3.5 h-3.5" />
+        </IconButton>
+
+        {/* 4. AI Retype Icon (Font Finder & Editable Text Extractor) */}
+        <AiRetypeControl layer={layer} onUpdateImageSrc={(newSrc) => handleUpdateLayer({ src: newSrc })} iconOnly />
+
+        {/* 4. Unified Cutout & Mask Tools Icon Dropdown (Smart Mask, Lasso, Clean Up Brush, Object Cutout) */}
+        <div className="relative">
+          <button
+            ref={cutoutBtnRef}
+            type="button"
+            onClick={() => setShowCutoutMenu((v) => !v)}
+            aria-expanded={showCutoutMenu}
+            aria-label="Cutout and Mask Tools"
+            title="Cutout & Mask — Smart Mask, Lasso, Clean Up Brush & Object Cutout"
+            className={`relative flex items-center justify-center w-8 h-8 rounded-lg border transition-all cursor-pointer ${
+              showCutoutMenu || isAnyCutoutActive
+                ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:text-white hover:bg-white/[0.06]'
+            }`}
+          >
+            <Icons.Target className="w-3.5 h-3.5" />
+            {isAnyCutoutActive && !showCutoutMenu && (
+              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            )}
+          </button>
+
+          <Dropdown
+            anchorRef={cutoutBtnRef}
+            isOpen={showCutoutMenu}
+            onClose={() => setShowCutoutMenu(false)}
+            align="left"
+          >
+            <div className="w-64 p-3 bg-[#101013] border border-white/15 rounded-xl shadow-2xl space-y-2.5">
+              <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
+                Cutout &amp; Mask
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSmartMaskMode(!isSmartMaskMode);
+                    setShowCutoutMenu(false);
+                  }}
+                  className={`py-2 px-1.5 rounded-lg border text-[10px] font-bold flex flex-col items-center gap-1 transition-colors ${
+                    isSmartMaskMode
+                      ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                      : 'bg-white/5 text-zinc-300 border-white/10 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Icons.Target className="w-3.5 h-3.5" />
+                  <span>Smart</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsLassoMode(!isLassoMode);
+                    setShowCutoutMenu(false);
+                  }}
+                  className={`py-2 px-1.5 rounded-lg border text-[10px] font-bold flex flex-col items-center gap-1 transition-colors ${
+                    isLassoMode
+                      ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                      : 'bg-white/5 text-zinc-300 border-white/10 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Icons.Brush className="w-3.5 h-3.5" />
+                  <span>Lasso</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRefineBrushMode(refineBrushMode === 'none' ? 'erase' : 'none');
+                    setShowCutoutMenu(false);
+                  }}
+                  className={`py-2 px-1.5 rounded-lg border text-[10px] font-bold flex flex-col items-center gap-1 transition-colors ${
+                    refineBrushMode !== 'none'
+                      ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                      : 'bg-white/5 text-zinc-300 border-white/10 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Icons.Eraser className="w-3.5 h-3.5" />
+                  <span>Clean Up</span>
+                </button>
               </div>
 
-              <button
-                type="button"
-                disabled={isExpanding}
-                onClick={() => {
-                  const hint = expandPrompt.trim() || undefined;
-                  setShowExpandMenu(false);
-                  void useStore.getState().onMagicExpand(layer.id, expandPreset, hint, expandAnchor);
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!cutoutPrompt.trim() || isCuttingOut) {
+                    return;
+                  }
+                  setIsCuttingOut(true);
+                  try {
+                    await useStore.getState().cutoutObject(layer.id, cutoutPrompt.trim());
+                    setCutoutPrompt('');
+                    setShowCutoutMenu(false);
+                  } finally {
+                    setIsCuttingOut(false);
+                  }
                 }}
-                className="w-full py-2 px-3 rounded-lg bg-[#FAFAFA] hover:bg-white disabled:opacity-40 text-[#0A0A0C] text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5"
+                className="pt-2 border-t border-white/10 space-y-1.5"
               >
-                <Icons.Maximize className="w-3.5 h-3.5" />
-                <span>{isExpanding ? 'Expanding...' : 'Expand Image'}</span>
-              </button>
+                <span className="text-[9px] font-bold uppercase tracking-widest text-zinc-500 block">
+                  Cut Out by Description
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={cutoutPrompt}
+                    onChange={(e) => setCutoutPrompt(e.target.value)}
+                    placeholder='e.g. "red sneaker"...'
+                    className="flex-1 min-w-0 px-2 py-1.5 rounded-lg bg-black/40 border border-white/10 focus:border-white/35 text-[11px] text-white placeholder-zinc-500 outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!cutoutPrompt.trim() || isCuttingOut}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold disabled:opacity-40"
+                  >
+                    {isCuttingOut ? '...' : 'Cut'}
+                  </button>
+                </div>
+              </form>
             </div>
           </Dropdown>
         </div>
-        <IconButton onClick={() => onRemix && onRemix(layer.id)} title="Remix">
-          <Icons.RefreshCw className="w-4 h-4 text-zinc-300" />
-        </IconButton>
 
         <Divider />
 
-        {/* Apply Mockup - Contextual Button */}
-        <div className="relative">
-          <button
-            ref={mockupButtonRef}
-            onClick={() => setShowMockupQuickSelect(!showMockupQuickSelect)}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${
-              showMockupQuickSelect
-                ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
-                : 'border-white/15 bg-white/[0.06] text-white hover:border-white/30 hover:bg-white/10'
-            }`}
-            title="Apply Mockup"
+        {/* 5. Essential Direct Photo Manipulation Icons: Crop + Flip H/V */}
+        <div className="flex items-center gap-0.5">
+          <IconButton onClick={onCrop} title="Crop Image" aria-label="Crop Image">
+            <Icons.Crop className="w-3.5 h-3.5" />
+          </IconButton>
+          <IconButton
+            onClick={() => handleUpdateLayer({ flipX: !layer.flipX })}
+            active={Boolean(layer.flipX)}
+            title="Flip Horizontal"
+            aria-label="Flip Horizontal"
           >
-            <Icons.Image className={`w-4 h-4 ${showMockupQuickSelect ? 'text-[#0A0A0C]' : 'text-zinc-200'}`} />
-            <span className="uppercase tracking-wider">Mockup</span>
-          </button>
+            <Icons.FlipHorizontal className="w-3.5 h-3.5" />
+          </IconButton>
+          <IconButton
+            onClick={() => handleUpdateLayer({ flipY: !layer.flipY })}
+            active={Boolean(layer.flipY)}
+            title="Flip Vertical"
+            aria-label="Flip Vertical"
+          >
+            <Icons.FlipVertical className="w-3.5 h-3.5" />
+          </IconButton>
+        </div>
+
+        {/* 6. Unified Filters, Adjust, Blur & Tint Popover (single icon!) */}
+        <ImagePhotoGradeMenus
+          layer={layer}
+          handleUpdateLayer={handleUpdateLayer}
+          externalOpen={showFilters}
+          onExternalOpenChange={setShowFilters}
+        />
+
+        {/* 7. Quick Mockup Icon */}
+        <div className="relative">
+          <IconButton
+            ref={mockupBtnRef}
+            onClick={() => setShowMockupMenu((v) => !v)}
+            active={showMockupMenu}
+            title="Apply to 3D Mockup"
+            aria-label="Apply to 3D Mockup"
+          >
+            <Icons.Shirt className="w-3.5 h-3.5" />
+          </IconButton>
           <Dropdown
-            anchorRef={mockupButtonRef}
-            isOpen={showMockupQuickSelect}
-            onClose={() => setShowMockupQuickSelect(false)}
+            anchorRef={mockupBtnRef}
+            isOpen={showMockupMenu}
+            onClose={() => setShowMockupMenu(false)}
             align="left"
           >
-            <div className="w-64 bg-[#101013] rounded-xl shadow-2xl border border-white/10 p-4 animate-fadeIn backdrop-blur-xl">
-              <h4 className="text-[11px] font-bold text-white uppercase tracking-widest mb-3 flex items-center gap-2">
-                <Icons.Image className="w-4 h-4 text-zinc-200" />
+            <div className="w-60 bg-[#101013] rounded-xl shadow-2xl border border-white/15 p-3 animate-fadeIn backdrop-blur-xl">
+              <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2.5 block">
                 Quick Mockups
-              </h4>
-              <div className="grid grid-cols-2 gap-2 mb-3">
+              </span>
+              <div className="grid grid-cols-2 gap-1.5 mb-2.5">
                 {[
-                  { id: 'tshirt_flat', name: 'T-Shirt', icon: <Icons.Shirt className="w-4 h-4" /> },
-                  { id: 'mug', name: 'Coffee Mug', icon: <Icons.Coffee className="w-4 h-4" /> },
-                  { id: 'iphone_mockup', name: 'iPhone', icon: <Icons.Smartphone className="w-4 h-4" /> },
-                  { id: 'macbook', name: 'MacBook', icon: <Icons.Monitor className="w-4 h-4" /> },
-                  { id: 'tote_bag', name: 'Tote Bag', icon: <Icons.ShoppingBag className="w-4 h-4" /> },
-                  { id: 'poster_wall', name: 'Poster', icon: <Icons.FileImage className="w-4 h-4" /> },
+                  { id: 'tshirt_flat', name: 'T-Shirt', icon: <Icons.Shirt className="w-3.5 h-3.5" /> },
+                  { id: 'mug', name: 'Mug', icon: <Icons.Coffee className="w-3.5 h-3.5" /> },
+                  { id: 'iphone_mockup', name: 'iPhone', icon: <Icons.Smartphone className="w-3.5 h-3.5" /> },
+                  { id: 'macbook', name: 'MacBook', icon: <Icons.Monitor className="w-3.5 h-3.5" /> },
+                  { id: 'tote_bag', name: 'Tote Bag', icon: <Icons.ShoppingBag className="w-3.5 h-3.5" /> },
+                  { id: 'poster_wall', name: 'Poster', icon: <Icons.FileImage className="w-3.5 h-3.5" /> },
                 ].map((mockup) => (
                   <button
                     key={mockup.id}
+                    type="button"
                     onClick={handleApplyMockup}
-                    className="p-2 bg-white/[0.04] hover:bg-white/10 border border-white/10 hover:border-white/25 rounded-lg transition-all text-left"
+                    className="p-2 bg-white/[0.04] hover:bg-white/10 border border-white/10 hover:border-white/25 rounded-lg transition-all flex items-center gap-2 text-left text-zinc-200 hover:text-white"
                   >
-                    <span className="text-lg block mb-1 text-zinc-200">{mockup.icon}</span>
-                    <span className="text-[9px] font-bold text-zinc-300">{mockup.name}</span>
+                    {mockup.icon}
+                    <span className="text-[10px] font-semibold">{mockup.name}</span>
                   </button>
                 ))}
               </div>
               <button
+                type="button"
                 onClick={handleApplyMockup}
-                className="w-full py-2 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold rounded-lg transition-all flex items-center justify-center gap-2"
+                className="w-full py-1.5 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold rounded-lg transition-all flex items-center justify-center gap-1.5"
               >
-                <Icons.Grid className="w-3.5 h-3.5" />
-                View All 50+ Mockups
+                <Icons.Grid className="w-3 h-3" />
+                <span>All Mockups</span>
               </button>
             </div>
           </Dropdown>
         </div>
 
-        <Divider />
+        {/* Conditional Active Mask / Selection Actions */}
+        {layer.maskPath && (
+          <>
+            <Divider />
+            <div className="flex bg-[#16161A] rounded-lg border border-white/25 p-0.5 shadow-lg gap-1">
+              <IconButton
+                onClick={() => handleEraseObject(layer, layer.maskPath!)}
+                loading={isProcessing}
+                title="Erase Object (AI)"
+              >
+                <Icons.Trash2 className="w-3.5 h-3.5" />
+              </IconButton>
+              <IconButton
+                onClick={() => handleMagicExtract(layer, layer.maskPath!)}
+                loading={isProcessing}
+                title="Magic Extract (Separate Layer)"
+              >
+                <Icons.Layers className="w-3.5 h-3.5" />
+              </IconButton>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (lassoFillPrompt.trim() && layer.maskPath) {
+                    void handleGenerativeFill(layer, layer.maskPath, lassoFillPrompt.trim(), nb3RefImage || undefined);
+                    setLassoFillPrompt('');
+                  }
+                }}
+                className="flex items-center gap-1 pl-1 border-l border-white/15"
+              >
+                <input
+                  type="text"
+                  value={lassoFillPrompt}
+                  onChange={(e) => setLassoFillPrompt(e.target.value)}
+                  placeholder="AI Fill..."
+                  className="w-28 bg-[#0A0A0C] border border-white/15 focus:border-white/35 rounded-md px-2 py-1 text-[10px] text-white placeholder-zinc-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={isProcessing || !lassoFillPrompt.trim()}
+                  className="px-2 py-1 rounded-md bg-[#FAFAFA] hover:bg-white disabled:opacity-35 text-[#0A0A0C] text-[10px] font-bold"
+                >
+                  Fill
+                </button>
+              </form>
+            </div>
+          </>
+        )}
 
-        <IconButton onClick={() => onEnhance?.(layer.id)} title="Auto Enhance">
-          <Icons.Sparkles className="w-4 h-4 text-zinc-300" />
-        </IconButton>
-        <IconButton onClick={() => onUpscale?.(layer.id)} title="Upscale 2x">
-          <Icons.TrendingUp className="w-4 h-4 text-zinc-300" />
-        </IconButton>
-        <IconButton onClick={() => onRetouch?.(layer.id)} title="Face Retouch">
-          <Icons.User className="w-4 h-4 text-zinc-300" />
-        </IconButton>
-
-        <Divider />
-
-        <div className="flex items-center gap-2">
+        {/* Conditional Inpaint Patches List */}
+        {layer.inpaintNodes && layer.inpaintNodes.length > 0 && (
           <div className="relative">
             <button
-              ref={filtersButtonRef}
-              onClick={() => setShowFilters(!showFilters)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${showFilters ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:bg-white/[0.06]'}`}
+              ref={patchNodesBtnRef}
+              type="button"
+              onClick={() => setShowPatchNodes((v) => !v)}
+              className={`${pillBase} ${showPatchNodes ? pillActive : pillIdle}`}
+              title="Inpaint Patches"
             >
-              <Icons.Filter className="w-3.5 h-3.5" /> Presets
+              <Icons.Layers className="w-3.5 h-3.5" />
+              <span>{layer.inpaintNodes.length}</span>
             </button>
             <Dropdown
-              anchorRef={filtersButtonRef}
-              isOpen={showFilters}
-              onClose={() => setShowFilters(false)}
+              anchorRef={patchNodesBtnRef}
+              isOpen={showPatchNodes}
+              onClose={() => setShowPatchNodes(false)}
               align="left"
             >
-              <div className="w-80 bg-[#101013] rounded-xl shadow-2xl border border-white/10 p-3 animate-fadeIn backdrop-blur-xl max-h-[60vh] overflow-y-auto custom-scrollbar">
-                <div className="mb-4">
-                  <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">Standard</h4>
-                  <div className="grid grid-cols-3 gap-2">
-                    {FILTER_PRESETS.map((preset) => (
+              <div className="w-52 bg-[#101013] rounded-xl shadow-2xl border border-white/15 p-3 space-y-2 backdrop-blur-xl">
+                <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
+                  Inpaint Patches
+                </span>
+                {layer.inpaintNodes.map((node, i) => (
+                  <div
+                    key={node.id}
+                    className="flex items-center justify-between bg-white/5 border border-white/10 rounded-lg p-2"
+                  >
+                    <span className="text-[10px] text-zinc-200 font-semibold truncate flex-1">Patch {i + 1}</span>
+                    <div className="flex items-center gap-1.5">
                       <button
-                        key={preset.name}
+                        type="button"
                         onClick={() => {
-                          handleUpdateLayer({
-                            filters: { ...layer.filters, ...preset.filters, artisticFilter: undefined },
-                          });
+                          const newNodes = [...layer.inpaintNodes!];
+                          newNodes[i] = { ...node, enabled: !node.enabled };
+                          handleUpdateLayer({ inpaintNodes: newNodes });
                         }}
-                        className={`aspect-video rounded-lg border flex items-center justify-center text-[10px] transition-all font-bold uppercase tracking-tighter ${
-                          !layer.filters?.artisticFilter &&
-                          Object.keys(preset.filters || {}).every(
-                            (k) => (layer.filters as any)?.[k] === (preset.filters as any)[k]
-                          )
-                            ? 'border-white bg-white/15 text-white'
-                            : 'border-white/10 hover:border-white/25 bg-black/30 text-zinc-400 hover:text-white'
-                        }`}
+                        className="text-zinc-400 hover:text-white"
+                        title="Toggle Visibility"
+                        aria-pressed={node.enabled}
                       >
-                        {preset.name}
+                        {node.enabled ? (
+                          <Icons.Eye className="w-3.5 h-3.5" />
+                        ) : (
+                          <Icons.EyeOff className="w-3.5 h-3.5" />
+                        )}
                       </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">
-                    Artistic Effects
-                  </h4>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { id: 'artistic-watercolor', name: 'Watercolor' },
-                      { id: 'artistic-sketch', name: 'Pencil Sketch' },
-                      { id: 'artistic-cartoon', name: 'Cartoon / Halftone' },
-                      { id: 'artistic-glitch', name: 'Vintage Glitch' },
-                    ].map((effect) => (
                       <button
-                        key={effect.id}
+                        type="button"
                         onClick={() => {
-                          handleUpdateLayer({ filters: { ...layer.filters, artisticFilter: effect.id } });
+                          const newNodes = layer.inpaintNodes!.filter((_, index) => index !== i);
+                          handleUpdateLayer({ inpaintNodes: newNodes.length > 0 ? newNodes : undefined });
                         }}
-                        className={`py-3 rounded-lg border flex items-center justify-center text-[11px] transition-all font-bold tracking-tight ${
-                          layer.filters?.artisticFilter === effect.id
-                            ? 'border-white bg-[#FAFAFA] text-[#0A0A0C]'
-                            : 'border-white/10 hover:border-white/25 bg-black/30 text-zinc-300 hover:text-white hover:bg-white/[0.06]'
-                        }`}
+                        className="text-red-400 hover:text-red-300"
+                        title="Delete Patch"
                       >
-                        <span className="flex items-center gap-1.5">
-                          <Icons.Sparkles className="w-3.5 h-3.5" />
-                          {effect.name}
-                        </span>
+                        <Icons.Trash2 className="w-3.5 h-3.5" />
                       </button>
-                    ))}
+                    </div>
                   </div>
-                </div>
-
-                <div className="mt-4 pt-4 border-t border-white/10">
-                  <CollageFxControls layer={layer} handleUpdateLayer={handleUpdateLayer} />
-                </div>
+                ))}
               </div>
             </Dropdown>
           </div>
+        )}
 
-          <ImagePhotoGradeMenus layer={layer} handleUpdateLayer={handleUpdateLayer} />
-        </div>
-        <Divider />
-
-        <IconButton onClick={onCrop} title="Crop Image">
-          <Icons.Crop className="w-4 h-4 text-zinc-300" />
-        </IconButton>
-        <div className="relative">
-          <IconButton
-            ref={resizeButtonRef}
-            onClick={() => setShowResize(!showResize)}
-            active={showResize}
-            title="Resize Image"
-          >
-            <Icons.Maximize className="w-4 h-4 text-zinc-300" />
-          </IconButton>
-          <Dropdown anchorRef={resizeButtonRef} isOpen={showResize} onClose={() => setShowResize(false)} align="left">
-            <div className="w-48 bg-[#101013] rounded-xl shadow-2xl border border-white/10 p-3 animate-fadeIn space-y-3 backdrop-blur-xl">
-              <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block text-center">
-                Dimensions
-              </span>
-              <div className="flex gap-2 items-center">
-                <CompactInput
-                  value={layer.width}
-                  onChange={(e: any) => {
-                    const w = parseInt(e.target.value, 10);
-                    if (Number.isFinite(w)) {
-                      handleUpdateLayer({ width: w });
-                    }
-                  }}
-                  min={1}
-                  width="w-full"
-                  label="W"
-                />
-                <CompactInput
-                  value={layer.height}
-                  onChange={(e: any) => {
-                    const h = parseInt(e.target.value, 10);
-                    if (Number.isFinite(h)) {
-                      handleUpdateLayer({ height: h });
-                    }
-                  }}
-                  min={1}
-                  width="w-full"
-                  label="H"
-                />
-              </div>
-              <button
-                onClick={() => setShowResize(false)}
-                className="w-full py-1.5 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold rounded-lg transition-colors"
-              >
-                Done
-              </button>
-            </div>
-          </Dropdown>
-        </div>
+        {/* Conditional Active Lasso Selection Controls */}
+        {isLassoMode && (
+          <>
+            <Divider />
+            <button
+              type="button"
+              onClick={doneLasso}
+              className="px-2.5 h-8 flex items-center gap-1 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] text-[10px] font-bold rounded-lg"
+            >
+              <Icons.Check className="w-3.5 h-3.5" />
+              Done
+            </button>
+            <button
+              type="button"
+              onClick={cancelLasso}
+              className="w-8 h-8 flex items-center justify-center bg-white/5 hover:bg-white/10 text-zinc-300 rounded-lg"
+              title="Cancel"
+              aria-label="Cancel"
+            >
+              <Icons.X className="w-3.5 h-3.5" />
+            </button>
+          </>
+        )}
       </div>
     );
   }

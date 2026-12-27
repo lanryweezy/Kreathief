@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, MotionConfig } from 'framer-motion';
 import { Hero } from './landing/Hero';
 import { LogoTicker } from './landing/LogoTicker';
@@ -107,16 +108,48 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
               </div>
 
               <div className="hidden md:flex items-center gap-8">
-                {['Features', 'Templates', 'Pricing', 'Blog'].map((item) => (
-                  <a
-                    key={item}
-                    href={`#${item.toLowerCase()}`}
-                    className="text-sm font-bold text-gray-400 hover:text-white transition-colors relative group"
-                  >
-                    {item}
-                    <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-neutral-400 to-white transition-all group-hover:w-full"></span>
-                  </a>
-                ))}
+                <a
+                  href="#features"
+                  className="text-sm font-bold text-gray-400 hover:text-white transition-colors relative group"
+                >
+                  Features
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-neutral-400 to-white transition-all group-hover:w-full"></span>
+                </a>
+                <Link
+                  to="/tools"
+                  className="text-sm font-bold text-gray-400 hover:text-white transition-colors relative group"
+                >
+                  Tools
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-neutral-400 to-white transition-all group-hover:w-full"></span>
+                </Link>
+                <a
+                  href="#templates"
+                  className="text-sm font-bold text-gray-400 hover:text-white transition-colors relative group"
+                >
+                  Templates
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-neutral-400 to-white transition-all group-hover:w-full"></span>
+                </a>
+                <Link
+                  to="/compare"
+                  className="text-sm font-bold text-gray-400 hover:text-white transition-colors relative group"
+                >
+                  Compare
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-neutral-400 to-white transition-all group-hover:w-full"></span>
+                </Link>
+                <a
+                  href="#pricing"
+                  className="text-sm font-bold text-gray-400 hover:text-white transition-colors relative group"
+                >
+                  Pricing
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-neutral-400 to-white transition-all group-hover:w-full"></span>
+                </a>
+                <Link
+                  to="/blog"
+                  className="text-sm font-bold text-gray-400 hover:text-white transition-colors relative group"
+                >
+                  Blog
+                  <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-neutral-400 to-white transition-all group-hover:w-full"></span>
+                </Link>
               </div>
 
               <div className="flex items-center gap-2 sm:gap-4 shrink-0">
@@ -151,17 +184,49 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onGetStarted, onTryGue
               animate={isMobileMenuOpen ? { height: 'auto', opacity: 1 } : { height: 0, opacity: 0 }}
               className="md:hidden overflow-hidden bg-surface-dark-0 border-b border-white/5 px-6"
             >
-              <div className="flex flex-col py-8 gap-6">
-                {['Features', 'Templates', 'Pricing', 'Blog'].map((item) => (
-                  <a
-                    key={item}
-                    href={`#${item.toLowerCase()}`}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
-                  >
-                    {item}
-                  </a>
-                ))}
+              <div className="flex flex-col py-8 gap-5">
+                <a
+                  href="#features"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
+                >
+                  Features
+                </a>
+                <Link
+                  to="/tools"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
+                >
+                  Tools
+                </Link>
+                <a
+                  href="#templates"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
+                >
+                  Templates
+                </a>
+                <Link
+                  to="/compare"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
+                >
+                  Compare
+                </Link>
+                <a
+                  href="#pricing"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
+                >
+                  Pricing
+                </a>
+                <Link
+                  to="/blog"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="text-base font-bold tracking-wide text-gray-300 hover:text-white transition-colors"
+                >
+                  Blog
+                </Link>
                 <a
                   href="/auth?mode=signin"
                   className="w-full py-3.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold tracking-wider text-white text-center block"

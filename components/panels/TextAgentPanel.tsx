@@ -57,7 +57,7 @@ export const TextAgentPanel = React.memo(({ selectedLayer }: TextAgentPanelProps
     return (
       <div className="bg-surface-dark-3 rounded-xl border border-gray-700 p-4">
         <div className="flex items-center gap-2 mb-2">
-          <Icons.Wand className="w-4 h-4 text-purple-400" />
+          <Icons.Wand className="w-4 h-4 text-zinc-300" />
           <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Text AI Agent</h3>
         </div>
         <p className="text-[10px] text-gray-500 text-center py-4">
@@ -93,7 +93,7 @@ export const TextAgentPanel = React.memo(({ selectedLayer }: TextAgentPanelProps
                   title={`${m.name} (${m.provider})`}
                   className={`w-full text-[9px] px-1.5 py-1.5 rounded-lg border transition-all text-left truncate ${
                     selectedAiModel === m.id
-                      ? 'border-purple-500 bg-purple-500/20 text-purple-200'
+                      ? 'border-white/40 bg-white/[0.12] text-white'
                       : 'border-gray-600 bg-surface-dark-4 text-gray-400 hover:border-gray-400 hover:text-gray-200'
                   }`}
                 >
@@ -106,7 +106,7 @@ export const TextAgentPanel = React.memo(({ selectedLayer }: TextAgentPanelProps
         </div>
         <p className="text-[9px] text-gray-600 text-center">
           Active:{' '}
-          <span className="text-purple-400 font-mono">
+          <span className="text-zinc-200 font-mono">
             {AI_MODELS.find((m) => m.id === selectedAiModel)?.name ?? selectedAiModel}
           </span>
         </p>
@@ -160,7 +160,7 @@ export const TextAgentPanel = React.memo(({ selectedLayer }: TextAgentPanelProps
             onClick={() => handleToneRewrite(selectedLayer.id, 'Make it Gen-Z and social media ready')}
             disabled={disableTools}
           >
-            <Icons.Smartphone className="w-3 h-3 text-pink-400" />
+            <Icons.Smartphone className="w-3 h-3 text-zinc-300" />
             Gen-Z Social
           </Button>
         </div>
@@ -227,7 +227,7 @@ export const TextAgentPanel = React.memo(({ selectedLayer }: TextAgentPanelProps
           <button
             type="button"
             onClick={() => refFileInputRef.current?.click()}
-            className="p-1.5 bg-surface-dark-4 hover:bg-purple-500/20 rounded-lg border border-gray-600 hover:border-purple-500/50 text-gray-400 hover:text-purple-400 transition-colors flex items-center justify-center shrink-0"
+            className="p-1.5 bg-surface-dark-4 hover:bg-white/[0.1] rounded-lg border border-gray-600 hover:border-white/30 text-gray-400 hover:text-white transition-colors flex items-center justify-center shrink-0"
             title="Upload Reference Copy (.txt / .md)"
             aria-label="Upload reference copy"
           >
@@ -239,7 +239,7 @@ export const TextAgentPanel = React.memo(({ selectedLayer }: TextAgentPanelProps
             value={customPrompt}
             onChange={(e) => setCustomPrompt(e.target.value)}
             disabled={disableTools}
-            className="flex-1 bg-surface-dark-4 border border-gray-600 rounded-lg px-2 py-1.5 text-[10px] text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+            className="flex-1 bg-surface-dark-4 border border-gray-600 rounded-lg px-2 py-1.5 text-[10px] text-white placeholder-gray-500 focus:outline-none focus:border-white/40 focus:ring-1 focus:ring-white/20"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && customPrompt.trim()) {
                 handleToneRewrite(selectedLayer.id, customPrompt);

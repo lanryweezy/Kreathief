@@ -75,7 +75,7 @@ export const MobileTransformController: React.FC = React.memo(() => {
               aria-label="Opacity"
               value={selectedLayer.opacity ?? 1}
               onChange={(e) => updateLayer(selectedLayer.id, { opacity: parseFloat(e.target.value) })}
-              className="w-full accent-purple-500 h-2 bg-white/5 rounded-full appearance-none touch-none"
+              className="w-full accent-white h-2 bg-white/5 rounded-full appearance-none touch-none"
             />
           </div>
 
@@ -93,7 +93,7 @@ export const MobileTransformController: React.FC = React.memo(() => {
                 aria-label="Font Size"
                 value={(selectedLayer as any).fontSize}
                 onChange={(e) => updateLayer(selectedLayer.id, { fontSize: parseInt(e.target.value) })}
-                className="w-full accent-blue-500 h-2 bg-white/5 rounded-full appearance-none touch-none"
+                className="w-full accent-white h-2 bg-white/5 rounded-full appearance-none touch-none"
               />
             </div>
           )}
@@ -107,7 +107,7 @@ export const MobileTransformController: React.FC = React.memo(() => {
               <button
                 aria-label="Nudge up"
                 onClick={() => handleNudge(0, -1)}
-                className="w-11 h-11 flex items-center justify-center bg-white/5 rounded-lg active:bg-purple-500 transition-colors"
+                className="w-11 h-11 flex items-center justify-center bg-white/5 rounded-lg active:bg-white/25 transition-colors"
               >
                 <Icons.ChevronUp className="w-5 h-5 text-white" />
               </button>
@@ -116,21 +116,21 @@ export const MobileTransformController: React.FC = React.memo(() => {
               <button
                 aria-label="Nudge left"
                 onClick={() => handleNudge(-1, 0)}
-                className="w-11 h-11 flex items-center justify-center bg-white/5 rounded-lg active:bg-purple-500 transition-colors"
+                className="w-11 h-11 flex items-center justify-center bg-white/5 rounded-lg active:bg-white/25 transition-colors"
               >
                 <Icons.ChevronLeft className="w-5 h-5 text-white" />
               </button>
               <button
                 aria-label="Nudge down"
                 onClick={() => handleNudge(0, 1)}
-                className="w-11 h-11 flex items-center justify-center bg-white/5 rounded-lg active:bg-purple-500 transition-colors"
+                className="w-11 h-11 flex items-center justify-center bg-white/5 rounded-lg active:bg-white/25 transition-colors"
               >
                 <Icons.ChevronDown className="w-5 h-5 text-white" />
               </button>
               <button
                 aria-label="Nudge right"
                 onClick={() => handleNudge(1, 0)}
-                className="w-11 h-11 flex items-center justify-center bg-white/5 rounded-lg active:bg-purple-500 transition-colors"
+                className="w-11 h-11 flex items-center justify-center bg-white/5 rounded-lg active:bg-white/25 transition-colors"
               >
                 <Icons.ChevronRight className="w-5 h-5 text-white" />
               </button>

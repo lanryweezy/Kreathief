@@ -2,8 +2,6 @@ import { Icons } from '../../constants';
 import React, { useState, useCallback, useEffect } from 'react';
 import { PanelHeader } from './PanelHeader';
 import {
-  TEXT_EFFECT_PRESETS,
-  TEXT_EFFECT_PRESET_LIST,
   TEXT_EFFECT_STUDIO_CATEGORIES,
   getPresetsByCategory,
   applyTextEffectPreset,
@@ -82,7 +80,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
   const [curve, setCurve] = useState(effects.curve || 0);
   const [depth, setDepth] = useState(effects.depth || 0);
   const [neonEnabled, setNeonEnabled] = useState(effects.neonGlow?.enabled || false);
-  const [neonColor, setNeonColor] = useState(effects.neonGlow?.color || '#7d2ae8');
+  const [neonColor, setNeonColor] = useState(effects.neonGlow?.color || '#3b82f6');
   const [neonIntensity, setNeonIntensity] = useState(effects.neonGlow?.intensity || 50);
   const [neonSpread, setNeonSpread] = useState(effects.neonGlow?.spread || 30);
   const [neonFlicker, setNeonFlicker] = useState(effects.neonGlow?.flicker || false);
@@ -132,7 +130,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
     setCurve(effects.curve || 0);
     setDepth(effects.depth || 0);
     setNeonEnabled(Boolean(effects.neonGlow?.enabled));
-    setNeonColor(safeHexInputValue(effects.neonGlow?.color, '#7d2ae8'));
+    setNeonColor(safeHexInputValue(effects.neonGlow?.color, '#3b82f6'));
     setNeonIntensity(effects.neonGlow?.intensity ?? 50);
     setNeonSpread(effects.neonGlow?.spread ?? 30);
     setNeonFlicker(Boolean(effects.neonGlow?.flicker));
@@ -437,7 +435,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
       }
       onChange({ ...effects, warpParams: newParams });
     },
-    [effects, warpRotateX, warpRotateY, warpPerspective]
+    [effects, onChange, warpRotateX, warpRotateY, warpPerspective]
   );
 
   const handleExtrusionChange = useCallback(
@@ -1270,7 +1268,7 @@ export const TextEffectsPanel: React.FC<TextEffectsPanelProps> = ({ effects = {}
                 WebkitTextStroke: strokeEnabled
                   ? `${strokeWidth}px ${strokeColor}`
                   : styleType === 'hollow'
-                    ? '1px #7d2ae8'
+                    ? '1px #e4e4e7'
                     : 'none',
                 opacity: styleType === 'hollow' ? 0.8 : 1,
                 transform:

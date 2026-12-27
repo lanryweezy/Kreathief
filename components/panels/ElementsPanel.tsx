@@ -12,7 +12,6 @@ import { searchBrandLogos } from '../../services/logoDevService';
 import { generateImageWithModel } from '../../services/imageGenService';
 import { getAIErrorMessage, getErrorDetails, ErrorCode } from '../../utils/errorMessages';
 import { AIGenerateAssetView } from './elements/AIGenerateAssetView';
-import { aiModelsService } from '../../services/aiModelsService';
 import { removeBackground } from '../../utils/imageProcessor';
 import DOMPurify from 'dompurify';
 import { SHAPE_LIBRARY } from '../../constants/shapeLibrary';
@@ -37,6 +36,7 @@ import {
   PremiumGraphicPack,
 } from '../../constants/coreVectorGraphicPacks';
 import { loadNb3Catalog, getCachedNb3Catalog } from '../../services/nb3PackCatalogLoader';
+import { loadHolidayVectorPacks, getCachedHolidayVectorPacks } from '../../services/holidayVectorVaultLoader';
 import type { Studio3DProp } from '../../constants/studioAssetsLibrary';
 import { packMatchesCategory, PackCategory } from '../../constants/massiveAssetCatalog';
 import {
@@ -57,8 +57,8 @@ import {
   searchFluent3D,
   Fluent3DCategory,
   ICONIFY_CURATED_PACKS,
-  buildIconifySvgUrl,
 } from '../../services/scalableAssetsService';
+import { IconifyPackCard } from './elements/IconifyPackCard';
 import { PromoBadgeStudioView, QrCodeStudioView, VectorChartStudioView } from './elements/VectorStudiosPanel';
 import { AtmosphereFxView } from './elements/AtmosphereFxView';
 import { ElementSkeleton } from '../Skeleton';
@@ -139,6 +139,9 @@ export const ElementsPanel = () => {
   const [visiblePacksLimit, setVisiblePacksLimit] = useState(16);
   const [cloudPacks, setCloudPacks] = useState<PremiumGraphicPack[]>([]);
   const [nb3Packs, setNb3Packs] = useState<PremiumGraphicPack[]>(() => getCachedNb3Catalog()?.packs || []);
+  const [holidayVectorPacks, setHolidayVectorPacks] = useState<PremiumGraphicPack[]>(
+    () => getCachedHolidayVectorPacks() || []
+  );
   const [nb3ChristmasAssets, setNb3ChristmasAssets] = useState<PremiumGraphicAsset[]>(
     () => getCachedNb3Catalog()?.christmasAssets || []
   );
@@ -194,10 +197,24 @@ export const ElementsPanel = () => {
         }
       })
       .catch(() => {});
+    loadHolidayVectorPacks()
+      .then((packs) => {
+        if (isMounted && packs.length > 0) {
+          setHolidayVectorPacks(packs);
+        }
+      })
+      .catch(() => {});
     fetchCloudStudioPacks()
       .then((packs) => {
         if (isMounted && packs.length > 0) {
           setCloudPacks(packs);
+        }
+      })
+      .catch(() => {});
+    loadHolidayVectorPacks()
+      .then((packs) => {
+        if (isMounted && packs.length > 0) {
+          setHolidayVectorPacks(packs);
         }
       })
       .catch(() => {});
@@ -308,7 +325,7 @@ export const ElementsPanel = () => {
       flipX: false,
       flipY: false,
       blendMode: 'normal',
-      color: '#7c3aed',
+      color: '#18181b',
       cornerRadius: 0,
       ...style,
       filters: {
@@ -784,6 +801,7 @@ export const ElementsPanel = () => {
 
       let isolatedSrc = generatedUrl;
       try {
+        const { aiModelsService } = await import('../../services/aiModelsService');
         if (typeof aiModelsService?.isConfigured === 'function' && aiModelsService.isConfigured()) {
           isolatedSrc = (await aiModelsService.removeBackgroundBria(generatedUrl)) || generatedUrl;
         }
@@ -864,7 +882,7 @@ export const ElementsPanel = () => {
                         : shape.category === 'badges'
                           ? '#f43f5e'
                           : shape.category === 'geometric'
-                            ? '#7c3aed'
+                            ? '#18181b'
                             : shape.category === 'stars'
                               ? '#f59e0b'
                               : shape.category === 'decorative'
@@ -876,7 +894,7 @@ export const ElementsPanel = () => {
             : shape.type === 'rectangle'
               ? { width: 100, height: 100, color: '#00c4cc' }
               : shape.type === 'circle'
-                ? { width: 100, height: 100, color: '#7c3aed' }
+                ? { width: 100, height: 100, color: '#18181b' }
                 : { width: 100, height: 100, color: '#ff00ff' },
         category: shape.category as ShapeCategory,
         keywords: [shape.name.toLowerCase()],
@@ -940,7 +958,7 @@ export const ElementsPanel = () => {
   const mergedStudio3DProps = useMemo(() => [...nb3StudioProps, ...STUDIO_3D_PROPS], [nb3StudioProps]);
 
   const allGraphicPacks = useMemo(() => {
-    const basePacks = [...CORE_VECTOR_GRAPHIC_PACKS, ...nb3Packs];
+    const basePacks = [...CORE_VECTOR_GRAPHIC_PACKS, ...nb3Packs, ...holidayVectorPacks];
     if (cloudPacks.length === 0) {
       return basePacks;
     }
@@ -964,7 +982,7 @@ export const ElementsPanel = () => {
       };
     });
     return [...uniqueCloud, ...mergedLocal];
-  }, [cloudPacks, nb3Packs]);
+  }, [cloudPacks, nb3Packs, holidayVectorPacks]);
 
   const handleToggleStar = useCallback((e: React.MouseEvent, asset: DiscoverableAsset) => {
     e.stopPropagation();
@@ -978,24 +996,24 @@ export const ElementsPanel = () => {
 
   const filterPills: { id: FilterCategory; label: string; icon: any }[] = [
     { id: 'all', label: 'All', icon: Icons.Grid },
-    { id: 'atmosphere-fx', label: 'Church & Club FX', icon: Icons.Sparkles },
+    { id: 'shapes', label: 'Shapes', icon: Icons.Shapes },
+    { id: 'frames', label: 'Frames', icon: Icons.Image },
     { id: 'packs', label: 'Studio Packs', icon: Icons.Layers },
+    { id: 'icons', label: 'Icons', icon: Icons.Star },
+    { id: 'fluent-3d', label: '3D Vault', icon: Icons.Box },
+    { id: 'stickers', label: 'Stickers', icon: Icons.Sticker },
+    { id: 'promo-badges', label: 'Badges', icon: Icons.Zap },
+    { id: 'charts', label: 'Charts', icon: Icons.Layout },
+    { id: 'qr-codes', label: 'QR Codes', icon: Icons.Grid },
+    { id: 'atmosphere-fx', label: 'Church & Club FX', icon: Icons.Sparkles },
     { id: 'christmas', label: 'Christmas', icon: Icons.Sparkles },
     { id: 'danfo', label: 'Lagos Danfo', icon: Icons.Globe },
-    { id: 'fluent-3d', label: '3D Vault', icon: Icons.Box },
-    { id: 'promo-badges', label: 'Badges', icon: Icons.Zap },
-    { id: 'qr-codes', label: 'QR Codes', icon: Icons.Grid },
-    { id: 'charts', label: 'Charts', icon: Icons.Layout },
-    { id: 'frames', label: 'Frames', icon: Icons.Image },
     { id: '3d-type', label: '3D Type', icon: Icons.Type },
     { id: '3d', label: '3D Search', icon: Icons.Box },
     { id: 'illustrations', label: 'Graphics', icon: Icons.Sparkles },
     { id: 'gradients', label: 'Gradients', icon: Icons.Palette },
-    { id: 'ai-generate', label: 'AI Asset', icon: Icons.Magic },
-    { id: 'shapes', label: 'Shapes', icon: Icons.Shapes },
     { id: 'logos', label: 'Logos', icon: Icons.Globe },
-    { id: 'stickers', label: 'Stickers', icon: Icons.Sticker },
-    { id: 'icons', label: 'Icons', icon: Icons.Star },
+    { id: 'ai-generate', label: 'AI Asset', icon: Icons.Magic },
   ];
 
   const handleAssetClick = (asset: RemoteAsset) => {
@@ -1063,20 +1081,22 @@ export const ElementsPanel = () => {
           ))}
         </div>
 
-        {/* Style / Color / Angle Discovery Chips & Starred Filter */}
-        <DiscoveryFilterChipsBar
-          activeFilter={discoveryFilter}
-          onChangeFilter={(nextFilter) => {
-            setDiscoveryFilter(nextFilter);
-            if (nextFilter !== 'all' && activeFilter !== 'packs') {
-              setActiveFilter('packs');
-              setExpandedCategory('packs');
-            }
-          }}
-          starredCount={starredAssets.length}
-          showStarredOnly={showStarredOnly}
-          onToggleStarredOnly={() => setShowStarredOnly((prev) => !prev)}
-        />
+        {/* Show secondary style/angle filter bar only inside Studio Packs (keeps default view to Search + 1 pill row) */}
+        {(activeFilter === 'packs' || showStarredOnly) && (
+          <DiscoveryFilterChipsBar
+            activeFilter={discoveryFilter}
+            onChangeFilter={(nextFilter) => {
+              setDiscoveryFilter(nextFilter);
+              if (nextFilter !== 'all' && activeFilter !== 'packs') {
+                setActiveFilter('packs');
+                setExpandedCategory('packs');
+              }
+            }}
+            starredCount={starredAssets.length}
+            showStarredOnly={showStarredOnly}
+            onToggleStarredOnly={() => setShowStarredOnly((prev) => !prev)}
+          />
+        )}
 
         {/* Recently Used Strip */}
         <RecentAssetsStrip
@@ -1880,9 +1900,61 @@ export const ElementsPanel = () => {
             )}
           </div>
         ) : (
-          /* DEFAULT CANVAS-STYLE HORIZONTAL CAROUSELS */
+          /* DEFAULT CANVAS-STYLE HORIZONTAL CAROUSELS — Standard Shapes FIRST */
           <div className="flex flex-col gap-6">
-            {/* Lane 0: Featured Studio Graphic Packs (2-Column Dark Pack Cards) */}
+            {/* Lane 1: Shapes & Primitives (First for instant access) */}
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
+                  <Icons.Shapes className="w-3.5 h-3.5 text-accent" />
+                  Shapes & Primitives
+                </span>
+                <button
+                  onClick={() => {
+                    setSelectedCategory('basic');
+                    handleFilterClick('shapes');
+                  }}
+                  className="text-[10px] font-bold text-accent hover:underline cursor-pointer flex items-center gap-1"
+                >
+                  See all <Icons.ChevronRight className="w-3 h-3" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
+                {categorizedPresets.basic.slice(0, 10).map((item, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => internalAddShape(item.type, { ...item.props, name: item.name }, item.name)}
+                    className="w-16 h-16 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-accent rounded-xl flex flex-col items-center justify-center gap-1 transition-all hover:scale-[1.05] cursor-pointer"
+                    title={item.name}
+                  >
+                    <div className="w-8 h-8 flex items-center justify-center">
+                      {item.type === 'path' ? (
+                        <svg
+                          viewBox={(item.props as any).viewBox || '0 0 100 100'}
+                          width="100%"
+                          height="100%"
+                          className="w-full h-full"
+                        >
+                          <path d={(item.props as any).pathData} fill={(item.props as any).color} />
+                        </svg>
+                      ) : (
+                        <div
+                          style={{
+                            width: '24px',
+                            height: '24px',
+                            backgroundColor: item.props.color || '#00c4cc',
+                            borderRadius: item.type === 'circle' ? '50%' : '3px',
+                          }}
+                        />
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Lane 2: Featured Studio Graphic Packs (2-Column Dark Pack Cards) */}
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
@@ -1931,7 +2003,7 @@ export const ElementsPanel = () => {
               </div>
             </div>
 
-            {/* Lane 0B: Microsoft Fluent 3D Render Vault */}
+            {/* Lane 3: Microsoft Fluent 3D Render Vault */}
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
@@ -1960,7 +2032,7 @@ export const ElementsPanel = () => {
               </div>
             </div>
 
-            {/* Lane 0C: Iconify Open-Source Vector Packs (200k+ SVGs) */}
+            {/* Lane 4: Iconify Open-Source Vector Packs (300K+ SVGs) */}
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
@@ -1976,92 +2048,20 @@ export const ElementsPanel = () => {
               </div>
               <div className="flex flex-col gap-2">
                 {ICONIFY_CURATED_PACKS.map((pack) => (
-                  <div key={pack.prefix} className="p-2.5 rounded-xl bg-surface-dark-3 border border-white/10">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-[10px] font-bold" style={{ color: pack.accentColor }}>
-                        {pack.name}
-                      </span>
-                      <span className="text-[8px] font-mono text-gray-500 uppercase">{pack.prefix}</span>
-                    </div>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {pack.sampleIcons.map((iconName) => {
-                        const url = buildIconifySvgUrl(
+                  <IconifyPackCard
+                    key={pack.prefix}
+                    pack={pack}
+                    onSelectIcon={async (inlineDataUrl, iconName) => {
+                      const finalUrl =
+                        inlineDataUrl ||
+                        (await iconifyService.fetchIconifyInlineDataUrl(
                           pack.prefix,
                           iconName,
                           pack.isMultiColor ? undefined : '#ffffff'
-                        );
-                        return (
-                          <button
-                            key={`${pack.prefix}:${iconName}`}
-                            onClick={async () => {
-                              const inlineUrl = await iconifyService.fetchIconifyInlineDataUrl(
-                                pack.prefix,
-                                iconName,
-                                pack.isMultiColor ? undefined : '#ffffff'
-                              );
-                              internalAddImageLayer(inlineUrl, `${pack.name} ${iconName}`, 200, 200);
-                            }}
-                            className="aspect-square rounded-lg bg-black/30 hover:bg-white/10 border border-white/5 hover:border-accent flex items-center justify-center p-2 transition-all hover:scale-105 cursor-pointer"
-                            title={`${pack.prefix}:${iconName}`}
-                          >
-                            <img src={url} alt={iconName} className="w-6 h-6 object-contain" loading="lazy" />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Lane 1: Shapes & Primitives */}
-            <div className="flex flex-col gap-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
-                  <Icons.Shapes className="w-3.5 h-3.5 text-accent" />
-                  Shapes & Primitives
-                </span>
-                <button
-                  onClick={() => {
-                    setSelectedCategory('basic');
-                    handleFilterClick('shapes');
-                  }}
-                  className="text-[10px] font-bold text-accent hover:underline cursor-pointer flex items-center gap-1"
-                >
-                  See all <Icons.ChevronRight className="w-3 h-3" />
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
-                {categorizedPresets.basic.slice(0, 10).map((item, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => internalAddShape(item.type, { ...item.props, name: item.name }, item.name)}
-                    className="w-16 h-16 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-accent rounded-xl flex flex-col items-center justify-center gap-1 transition-all hover:scale-[1.05] cursor-pointer"
-                    title={item.name}
-                  >
-                    <div className="w-8 h-8 flex items-center justify-center">
-                      {item.type === 'path' ? (
-                        <svg
-                          viewBox={(item.props as any).viewBox || '0 0 100 100'}
-                          width="100%"
-                          height="100%"
-                          className="w-full h-full"
-                        >
-                          <path d={(item.props as any).pathData} fill={(item.props as any).color} />
-                        </svg>
-                      ) : (
-                        <div
-                          style={{
-                            width: '24px',
-                            height: '24px',
-                            backgroundColor: item.props.color || '#00c4cc',
-                            borderRadius: item.type === 'circle' ? '50%' : '3px',
-                          }}
-                        />
-                      )}
-                    </div>
-                  </button>
+                        ));
+                      internalAddImageLayer(finalUrl, `${pack.name} ${iconName}`, 200, 200);
+                    }}
+                  />
                 ))}
               </div>
             </div>

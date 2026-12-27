@@ -171,7 +171,7 @@ export const CollageFxControls: React.FC<CollageFxControlsProps> = ({ layer, han
             type="button"
             data-testid="bedazzled-add-sparkle"
             onClick={addSparkleFlare}
-            className="px-2 py-0.5 rounded-md border border-fuchsia-400/35 bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-[9.5px] font-bold text-fuchsia-200 transition-all"
+            className="px-2 py-0.5 rounded-md border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.12] text-[9.5px] font-medium text-zinc-200 transition-all"
             title="Drop an optical chrome-diamond sparkle flare on this layer"
           >
             + Sparkle Flare

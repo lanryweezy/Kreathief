@@ -13,11 +13,13 @@ interface GenerativeRecolorControlProps {
   /** When provided, allows scoping the recolor to only the selected layer IDs or whole artboard. */
   selectedLayerIds?: string[];
   compact?: boolean;
+  iconOnly?: boolean;
 }
 
 export const GenerativeRecolorControl: React.FC<GenerativeRecolorControlProps> = ({
   selectedLayerIds = [],
   compact = false,
+  iconOnly = false,
 }) => {
   const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState('');
@@ -79,17 +81,18 @@ export const GenerativeRecolorControl: React.FC<GenerativeRecolorControlProps> =
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${
-          compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
+        aria-label="Generative Recolor"
+        className={`flex items-center justify-center gap-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${
+          iconOnly ? 'w-8 h-8 p-0' : compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
         } ${
           open
             ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white shadow-lg'
-            : 'bg-black/25 border-white/10 text-gray-200 hover:border-white/30 hover:bg-black/40'
+            : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/30 hover:text-white hover:bg-white/[0.06]'
         }`}
-        title="Generative Recolor: remap artboard or selection colors from any mood prompt with automatic WCAG AA contrast"
+        title="Generative Recolor — Remap colors from any mood with WCAG AA contrast"
       >
-        <Icons.Palette className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-        <span>Recolor</span>
+        <Icons.Palette className={`w-3.5 h-3.5 shrink-0 ${open ? 'text-zinc-950' : 'text-zinc-300'}`} />
+        {!iconOnly && <span>Recolor</span>}
       </button>
 
       <Dropdown anchorRef={buttonRef} isOpen={open} onClose={() => setOpen(false)} align="left">
@@ -139,13 +142,13 @@ export const GenerativeRecolorControl: React.FC<GenerativeRecolorControlProps> =
                 }
               }}
               placeholder="e.g. Lagos sunset warm terracotta..."
-              className="flex-1 min-w-0 bg-black/40 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-gray-500 focus:outline-none focus:border-brand-500"
+              className="flex-1 min-w-0 bg-black/40 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-500 focus:outline-none focus:border-white/35"
             />
             <button
               type="button"
               disabled={isGenerating || !prompt.trim()}
               onClick={() => void handlePromptRecolor()}
-              className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-[10px] font-bold text-white transition-colors shrink-0"
+              className="px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-200 disabled:opacity-40 text-[10px] font-semibold text-zinc-950 transition-colors shrink-0"
             >
               {isGenerating ? 'Mapping...' : 'Apply'}
             </button>

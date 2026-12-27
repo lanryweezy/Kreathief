@@ -51,7 +51,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
     zoom,
     panOffset = { x: 0, y: 0 },
     isSpacePanning = false,
-    initialStrokeColor = '#7d2ae8',
+    initialStrokeColor = '#18181b',
     onStyleChange,
     onUpdate,
     onSelectPoint,
@@ -66,7 +66,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
       null
     );
     const [isDragging, setIsDragging] = useState(false);
-    const [activeTool, setActiveTool] = useState<EditorTool>('select');
+    const [activeTool, setActiveTool] = useState<EditorTool>(() => (path.points.length === 0 ? 'pen' : 'select'));
     const [penPreviewPoint, setPenPreviewPoint] = useState<{ x: number; y: number } | null>(null);
     const [isHoveringCloseTarget, setIsHoveringCloseTarget] = useState(false);
     const [previewAngleDeg, setPreviewAngleDeg] = useState<number | null>(null);
@@ -79,8 +79,8 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
       hasFill: false,
       hasStroke: true,
       strokeWidth: 2,
-      strokeColor: initialStrokeColor || '#7d2ae8',
-      fillColor: initialStrokeColor || '#7d2ae8',
+      strokeColor: initialStrokeColor || '#18181b',
+      fillColor: initialStrokeColor || '#18181b',
       snapToGrid: false,
       showPreview: true,
       convertAnchorMode: false,
@@ -218,13 +218,6 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
       return endpoints;
     }, [layerId]);
 
-    // Default to pen tool if path is empty
-    useEffect(() => {
-      if (path.points.length === 0) {
-        setActiveTool('pen');
-      }
-    }, []);
-
     // Scale factor for crisp visuals at any zoom
     const s = 1 / Math.max(0.08, zoom || 1);
     const pointRadius = 5 * s;
@@ -302,7 +295,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
 
         if (e.key === 'Escape') {
           e.preventDefault();
-          if (activeTool !== 'select') {
+          if (activeTool !== 'select' && path.points.length > 0) {
             setActiveTool('select');
             setPenPreviewPoint(null);
             setIsHoveringCloseTarget(false);
@@ -1170,8 +1163,10 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
     const handlePenToolbarUpdate = useCallback(
       (opts: Partial<PenToolOptions>) => {
         setPenOptions((prev) => ({ ...prev, ...opts }));
-        if (typeof opts.isClosed === 'boolean' && opts.isClosed !== path.isClosed && path.points.length >= 2) {
-          pushHistorySnapshot(path);
+        if (typeof opts.isClosed === 'boolean' && opts.isClosed !== path.isClosed) {
+          if (path.points.length >= 2) {
+            pushHistorySnapshot(path);
+          }
           onUpdate({ ...path, isClosed: opts.isClosed });
         }
       },
@@ -1290,16 +1285,16 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
           >
             <defs>
               <linearGradient id="handleGrad" x1="0%" y1="0%" x2="100%">
-                <stop offset="0%" stopColor="#a855f7" />
+                <stop offset="0%" stopColor="#3b82f6" />
                 <stop offset="100%" stopColor="#3b82f6" />
               </linearGradient>
               <linearGradient id="penPreviewGrad" x1="0%" y1="0%" x2="100%">
                 <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.9" />
-                <stop offset="100%" stopColor="#a855f7" stopOpacity="0.45" />
+                <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.45" />
               </linearGradient>
               <filter id="pointGlow" x="-50%" y="-50%" width="200%" height="200%">
                 <feGaussianBlur in="SourceAlpha" stdDeviation={2 * s} result="blur" />
-                <feFlood floodColor="#a855f7" floodOpacity="0.6" result="color" />
+                <feFlood floodColor="#3b82f6" floodOpacity="0.6" result="color" />
                 <feComposite in="color" in2="blur" operator="in" result="glow" />
                 <feMerge>
                   <feMergeNode in="glow" />
@@ -1336,7 +1331,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
             <path
               d={pathD}
               fill="none"
-              stroke="#a855f7"
+              stroke="#3b82f6"
               strokeWidth={strokeW}
               strokeDasharray={`${4 * s} ${3 * s}`}
               opacity={0.75}
@@ -1460,7 +1455,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                     <path
                       d={segD}
                       fill="none"
-                      stroke="#a855f7"
+                      stroke="#3b82f6"
                       strokeWidth={3 * s}
                       opacity={0.4}
                       style={{ pointerEvents: 'none' }}
@@ -1488,7 +1483,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                       cx={hoveredSegment.point.x}
                       cy={hoveredSegment.point.y}
                       r={handleRadius}
-                      fill="#a855f7"
+                      fill="#3b82f6"
                       stroke="white"
                       strokeWidth={s}
                       opacity={0.9}
@@ -1553,7 +1548,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                         cx={pt.x + pt.handleOut.x}
                         cy={pt.y + pt.handleOut.y}
                         r={handleRadius}
-                        fill="#a855f7"
+                        fill="#3b82f6"
                         stroke="white"
                         strokeWidth={s}
                         style={{ pointerEvents: passThroughForPan ? 'none' : 'all', cursor: 'grab' }}
@@ -1580,7 +1575,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                       cy={pt.y}
                       r={pointRadius * 1.8}
                       fill="none"
-                      stroke="#a855f7"
+                      stroke="#3b82f6"
                       strokeWidth={s * 0.5}
                       opacity={0.4}
                       style={{ pointerEvents: 'none' }}
@@ -1609,8 +1604,8 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                       width={pointRadius * 1.6}
                       height={pointRadius * 1.6}
                       rx={s}
-                      fill={isSelected ? '#a855f7' : isHovered ? '#c084fc' : '#1e1e2e'}
-                      stroke={isSelected ? 'white' : activeTool === 'remove' ? '#ef4444' : '#a855f7'}
+                      fill={isSelected ? '#3b82f6' : isHovered ? '#93c5fd' : '#1e1e2e'}
+                      stroke={isSelected ? 'white' : activeTool === 'remove' ? '#ef4444' : '#3b82f6'}
                       strokeWidth={strokeW}
                       filter={isSelected ? 'url(#pointGlow)' : undefined}
                       style={{
@@ -1639,8 +1634,8 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                       cx={pt.x}
                       cy={pt.y}
                       r={pointRadius}
-                      fill={isSelected ? '#a855f7' : isHovered ? '#c084fc' : '#1e1e2e'}
-                      stroke={isSelected ? 'white' : activeTool === 'remove' ? '#ef4444' : '#a855f7'}
+                      fill={isSelected ? '#3b82f6' : isHovered ? '#93c5fd' : '#1e1e2e'}
+                      stroke={isSelected ? 'white' : activeTool === 'remove' ? '#ef4444' : '#3b82f6'}
                       strokeWidth={strokeW}
                       filter={isSelected ? 'url(#pointGlow)' : undefined}
                       style={{
@@ -1671,7 +1666,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
                       y={pt.y - pointRadius * 2.5}
                       textAnchor="middle"
                       fontSize={9 * s}
-                      fill="#c084fc"
+                      fill="#93c5fd"
                       fontFamily="Inter, sans-serif"
                       fontWeight={600}
                       style={{ pointerEvents: 'none' }}
@@ -1691,7 +1686,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
             data-testid="pen-mini-toolbar"
             className="absolute z-[100] path-editor-overlay left-1/2 -translate-x-1/2"
             style={{
-              bottom: '24px',
+              bottom: '68px',
               pointerEvents: 'auto',
             }}
           >
@@ -1801,7 +1796,7 @@ export const PathEditorOverlay: React.FC<PathEditorOverlayProps> = React.memo(
               <ToolbarBtn icon={<Icons.Check className="w-4 h-4" />} label="Done" onClick={() => onClose?.()} accent />
 
               <div
-                className="ml-1 px-2 py-0.5 rounded-md text-[8px] font-bold"
+                className="ml-1 px-2 py-0.5 rounded-md text-[9px] font-bold whitespace-nowrap shrink-0"
                 style={{
                   background: activeTool === 'pen' ? 'rgba(34,211,238,0.15)' : 'rgba(168,85,247,0.1)',
                   color: activeTool === 'pen' ? '#22d3ee' : '#9ca3af',
@@ -1865,36 +1860,32 @@ const ToolbarBtn: React.FC<ToolbarBtnProps> = ({
       fontWeight: 600,
       transition: 'all 0.15s ease',
       background: accent
-        ? 'linear-gradient(135deg, #a855f7, #6366f1)'
+        ? '#f4f4f5'
         : active
-          ? 'rgba(168, 85, 247, 0.25)'
+          ? 'rgba(255, 255, 255, 0.14)'
           : danger && active
             ? 'rgba(239, 68, 68, 0.2)'
             : 'transparent',
-      color: disabled ? '#555' : danger ? '#ef4444' : accent ? 'white' : active ? '#c084fc' : '#9ca3af',
+      color: disabled ? '#52525b' : danger ? '#ef4444' : accent ? '#09090b' : active ? '#ffffff' : '#a1a1aa',
       opacity: disabled ? 0.4 : 1,
     }}
     onMouseEnter={(e) => {
       if (!disabled) {
-        (e.target as HTMLElement).style.background = accent
-          ? 'linear-gradient(135deg, #b973f8, #818cf8)'
+        e.currentTarget.style.background = accent
+          ? '#e4e4e7'
           : danger
             ? 'rgba(239, 68, 68, 0.15)'
-            : 'rgba(168, 85, 247, 0.15)';
+            : 'rgba(255, 255, 255, 0.1)';
       }
     }}
     onMouseLeave={(e) => {
-      (e.target as HTMLElement).style.background = accent
-        ? 'linear-gradient(135deg, #a855f7, #6366f1)'
-        : active
-          ? 'rgba(168, 85, 247, 0.25)'
-          : 'transparent';
+      e.currentTarget.style.background = accent ? '#f4f4f5' : active ? 'rgba(255, 255, 255, 0.14)' : 'transparent';
     }}
   >
     {icon}
     <span
       className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs text-white px-2 py-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
-      style={{ background: '#1a1a2e', border: '1px solid #333', fontSize: '10px' }}
+      style={{ background: '#111113', border: '1px solid rgba(255,255,255,0.12)', fontSize: '10px' }}
     >
       {label}
     </span>

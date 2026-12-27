@@ -1,7 +1,17 @@
 import type { Layer } from '../../../types';
 import type { ColorProfile, PrintPDFExportResult } from '../../../services/exportService';
 
-export type ExportFormatType = 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf' | 'psd' | 'mp4' | 'webm';
+export type ExportFormatType =
+  | 'png'
+  | 'jpeg'
+  | 'webp'
+  | 'svg'
+  | 'pdf'
+  | 'psd'
+  | 'mp4'
+  | 'webm'
+  | 'lottie'
+  | 'html-embed';
 
 export interface ExportPrintOptions {
   colorProfile: ColorProfile;

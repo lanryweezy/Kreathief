@@ -3,7 +3,6 @@ import { useShallow } from 'zustand/react/shallow';
 import { Icons } from '../../constants';
 import { IconButton, Divider } from './ToolbarShared';
 import { ColorPicker } from '../ColorPicker';
-import { MaskTools } from './MaskTools';
 import { Dropdown } from '../Dropdown';
 import { Layer, ShapeLayer } from '../../types';
 import { performBooleanOnLayers } from '../../utils/booleanOperations';
@@ -208,11 +207,13 @@ export const ShapeTools = React.memo(
     };
 
     return (
-      <div className="flex items-center gap-2 flex-nowrap">
+      <div className="flex items-center gap-1.5 flex-nowrap">
         {/* Hidden file input for image fill */}
         <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
 
+        {/* Single unified Fill Color Picker */}
         <ColorPicker
+          small
           value={(layer as any).color}
           onChange={(color, gradient) =>
             handleUpdateLayer({
@@ -224,120 +225,8 @@ export const ShapeTools = React.memo(
           documentColors={documentColors}
         />
 
-        {/* Image Fill / Replace Photo for Shapes & Layout Cells */}
-        {(layer as ShapeLayer).imageFill?.src || (layer as ShapeLayer).backgroundImage ? (
-          <div className="flex items-center gap-1 bg-white/5 p-1 rounded-lg border border-white/5">
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1 px-2 py-1 bg-brand-600/20 hover:bg-brand-600/30 text-brand-400 rounded text-[10px] font-bold transition-all"
-              title="Replace Image"
-            >
-              <Icons.Image className="w-3.5 h-3.5" />
-              <span>Replace Photo</span>
-            </button>
-            <button
-              onClick={() =>
-                handleUpdateLayer({
-                  imageFill: {
-                    src: (layer as ShapeLayer).imageFill?.src || (layer as ShapeLayer).backgroundImage!,
-                    fit: (layer as ShapeLayer).imageFill?.fit === 'contain' ? 'cover' : 'contain',
-                  },
-                })
-              }
-              className="px-2 py-1 bg-white/5 hover:bg-white/10 text-gray-300 rounded text-[10px] font-mono"
-              title="Toggle Cover / Contain"
-            >
-              {(layer as ShapeLayer).imageFill?.fit === 'contain' ? 'Fit' : 'Fill'}
-            </button>
-            <button
-              onClick={() =>
-                handleUpdateLayer({
-                  imageFill: undefined,
-                  backgroundImage: undefined,
-                  color: '#7d2ae8',
-                })
-              }
-              className="p-1 hover:bg-red-500/20 text-gray-400 hover:text-red-400 rounded transition-colors"
-              title="Remove Image Fill"
-            >
-              <Icons.X className="w-3 h-3" />
-            </button>
-          </div>
-        ) : (
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1 px-2.5 py-1 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-brand-600/50 rounded-lg text-[10px] font-bold text-gray-300 hover:text-white transition-all"
-            title="Fill Shape / Cell with Image"
-          >
-            <Icons.Image className="w-3.5 h-3.5 text-brand-400" />
-            <span>Image Fill</span>
-          </button>
-        )}
-
-        <MaskTools
-          layer={layer}
-          onUpdateLayer={handleUpdateLayer}
-          isPro={isPro}
-          onOpenPricing={onOpenPricing}
-          documentColors={documentColors}
-        />
-        <Divider />
-
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Opacity</span>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            value={layer.opacity ?? 1}
-            onChange={(e) => {
-              const val = parseFloat(e.target.value);
-              handleUpdateLayer({ opacity: isNaN(val) ? 1 : Math.max(0, Math.min(1, val)) });
-            }}
-            className="w-16 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-accent"
-            title={`Opacity: ${Math.round((layer.opacity ?? 1) * 100)}%`}
-          />
-        </div>
-
-        <Divider />
-
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">R</span>
-          <input
-            type="number"
-            min="0"
-            max="500"
-            value={(layer as any).cornerRadius || 0}
-            onChange={(e) => handleUpdateLayer({ cornerRadius: Math.max(0, parseInt(e.target.value || '0')) })}
-            className="w-12 bg-black/40 border border-white/10 rounded text-center text-[10px] text-white p-1"
-            title="Corner Radius"
-          />
-        </div>
-
-        <Divider />
-
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Fill</span>
-          <ColorPicker
-            small
-            value={(layer as any).color}
-            onChange={(color, gradient) =>
-              handleUpdateLayer({
-                color: gradient ? 'none' : color,
-                gradient: gradient || {
-                  ...((layer as any).gradient || { type: 'linear', colors: [] }),
-                  enabled: false,
-                },
-                backgroundImage: undefined,
-              })
-            }
-            documentColors={documentColors}
-          />
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Stroke</span>
+        {/* Stroke Swatch + Compact Width */}
+        <div className="flex items-center gap-1 bg-white/[0.03] px-1.5 py-0.5 rounded-lg border border-white/10">
           <ColorPicker
             small
             value={(layer as any).stroke?.color || '#ffffff'}
@@ -352,6 +241,7 @@ export const ShapeTools = React.memo(
             type="number"
             min="0"
             max="100"
+            aria-label="Stroke width"
             value={(layer as any).stroke?.width ?? 0}
             onChange={(e) =>
               handleUpdateLayer({
@@ -362,75 +252,113 @@ export const ShapeTools = React.memo(
                 },
               })
             }
-            className="w-12 bg-black/40 border border-white/10 rounded text-center text-[10px] text-white p-1"
+            className="w-9 bg-black/40 border border-white/10 rounded text-center text-[10px] font-mono text-white py-0.5 outline-none"
             title="Stroke Width (0-100)"
+          />
+        </div>
+
+        {/* Corner Radius */}
+        <div className="flex items-center gap-1 bg-white/[0.03] px-1.5 py-0.5 rounded-lg border border-white/10">
+          <span className="text-[9px] text-zinc-400 font-bold">R</span>
+          <input
+            type="number"
+            min="0"
+            max="500"
+            aria-label="Corner radius"
+            value={(layer as any).cornerRadius || 0}
+            onChange={(e) => handleUpdateLayer({ cornerRadius: Math.max(0, parseInt(e.target.value || '0')) })}
+            className="w-9 bg-black/40 border border-white/10 rounded text-center text-[10px] font-mono text-white py-0.5 outline-none"
+            title="Corner Radius"
           />
         </div>
 
         <Divider />
 
+        {/* Flip Icons */}
         <div className="flex items-center gap-0.5">
           <IconButton
             onClick={() => handleUpdateLayer({ flipX: !(layer as ShapeLayer).flipX })}
             active={!!(layer as ShapeLayer).flipX}
             title="Flip Horizontal"
+            aria-label="Flip Horizontal"
           >
-            <Icons.FlipHorizontal
-              className={`w-4 h-4 ${(layer as ShapeLayer).flipX ? 'text-cyan-400' : 'text-gray-400'}`}
-            />
+            <Icons.FlipHorizontal className="w-3.5 h-3.5" />
           </IconButton>
           <IconButton
             onClick={() => handleUpdateLayer({ flipY: !(layer as ShapeLayer).flipY })}
             active={!!(layer as ShapeLayer).flipY}
             title="Flip Vertical"
+            aria-label="Flip Vertical"
           >
-            <Icons.FlipVertical
-              className={`w-4 h-4 ${(layer as ShapeLayer).flipY ? 'text-cyan-400' : 'text-gray-400'}`}
-            />
+            <Icons.FlipVertical className="w-3.5 h-3.5" />
           </IconButton>
         </div>
 
-        <Divider />
-
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Skew</span>
-          <div className="flex items-center gap-1">
-            <span className="text-[8px] text-gray-500">X</span>
-            <input
-              type="range"
-              min="-45"
-              max="45"
-              step="1"
-              value={(layer as any).skewX ?? 0}
-              onChange={(e) => handleUpdateLayer({ skewX: parseInt(e.target.value) })}
-              className="w-14 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-accent"
-              title={`Skew X: ${(layer as any).skewX ?? 0}°`}
-            />
+        {/* Image Fill (single control — replaces duplicate Image Fill + MaskTools) */}
+        {(layer as ShapeLayer).imageFill?.src || (layer as ShapeLayer).backgroundImage ? (
+          <div className="flex items-center gap-0.5 bg-white/[0.06] p-0.5 rounded-lg border border-white/15">
+            <IconButton onClick={() => fileInputRef.current?.click()} title="Replace Image Fill">
+              <Icons.Image className="w-3.5 h-3.5" />
+            </IconButton>
+            <button
+              type="button"
+              onClick={() =>
+                handleUpdateLayer({
+                  imageFill: {
+                    src: (layer as ShapeLayer).imageFill?.src || (layer as ShapeLayer).backgroundImage!,
+                    fit: (layer as ShapeLayer).imageFill?.fit === 'contain' ? 'cover' : 'contain',
+                  },
+                })
+              }
+              className="px-1.5 py-1 hover:bg-white/10 text-zinc-200 rounded text-[10px] font-mono"
+              title="Toggle Cover / Contain"
+            >
+              {(layer as ShapeLayer).imageFill?.fit === 'contain' ? 'Fit' : 'Fill'}
+            </button>
+            <IconButton
+              onClick={() =>
+                handleUpdateLayer({
+                  imageFill: undefined,
+                  backgroundImage: undefined,
+                  color: '#3f3f46',
+                })
+              }
+              title="Remove Image Fill"
+            >
+              <Icons.X className="w-3 h-3 text-red-400" />
+            </IconButton>
           </div>
-          <div className="flex items-center gap-1">
-            <span className="text-[8px] text-gray-500">Y</span>
-            <input
-              type="range"
-              min="-45"
-              max="45"
-              step="1"
-              value={(layer as any).skewY ?? 0}
-              onChange={(e) => handleUpdateLayer({ skewY: parseInt(e.target.value) })}
-              className="w-14 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-accent"
-              title={`Skew Y: ${(layer as any).skewY ?? 0}°`}
-            />
-          </div>
-        </div>
+        ) : (
+          <IconButton
+            onClick={() => fileInputRef.current?.click()}
+            title="Fill Shape with Image"
+            aria-label="Fill Shape with Image"
+          >
+            <Icons.Image className="w-3.5 h-3.5" />
+          </IconButton>
+        )}
 
-        <Divider />
+        <SeamlessPatternControl
+          targetShape={layer as ShapeLayer}
+          onUpdateShape={(changes) => handleUpdateLayer(changes)}
+          iconOnly
+        />
+        <GenerativeRecolorControl selectedLayerIds={selectedLayers.map((l) => l.id)} iconOnly />
 
         <div className="relative">
           <button
             ref={effectsButtonRef}
+            type="button"
             onClick={() => setShowEffects(!showEffects)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${showEffects ? 'bg-accent border-accent text-white shadow-lg shadow-accent/30' : 'bg-black/20 border-white/10 text-gray-300 hover:border-white/20 hover:bg-black/30'}`}
+            aria-label="Shape Effects, Shadow, Filters and Skew"
+            title="Effects — Shadow, Filters, Corner Radius, Stroke & Skew"
+            className={`flex items-center justify-center w-8 h-8 rounded-lg border transition-all cursor-pointer ${
+              showEffects || Boolean(layer.shadow)
+                ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]'
+                : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:text-white hover:bg-white/[0.06]'
+            }`}
           >
-            <Icons.Sliders className="w-3.5 h-3.5" /> Effects
+            <Icons.Sliders className="w-3.5 h-3.5" />
           </button>
           <Dropdown
             anchorRef={effectsButtonRef}
@@ -438,8 +366,43 @@ export const ShapeTools = React.memo(
             onClose={() => setShowEffects(false)}
             align="left"
           >
-            <div className="w-64 bg-surface-dark-3 rounded-xl shadow-2xl border border-white/10 p-4 animate-fadeIn space-y-4 backdrop-blur-xl">
+            <div className="w-64 bg-[#101013] rounded-xl shadow-2xl border border-white/15 p-3.5 animate-fadeIn space-y-3.5 backdrop-blur-xl max-h-[65vh] overflow-y-auto custom-scrollbar">
               <ShadowControls layer={layer} documentColors={documentColors} onUpdate={handleUpdateLayer} />
+
+              {/* Skew moved cleanly inside Effects popover */}
+              <div className="bg-white/5 rounded-lg p-3 border border-white/5 space-y-2">
+                <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">Skew</span>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[9px] text-zinc-400">
+                    <span>Skew X</span>
+                    <span className="font-mono text-white">{(layer as any).skewX ?? 0}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="-45"
+                    max="45"
+                    step="1"
+                    value={(layer as any).skewX ?? 0}
+                    onChange={(e) => handleUpdateLayer({ skewX: parseInt(e.target.value) })}
+                    className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[9px] text-zinc-400">
+                    <span>Skew Y</span>
+                    <span className="font-mono text-white">{(layer as any).skewY ?? 0}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="-45"
+                    max="45"
+                    step="1"
+                    value={(layer as any).skewY ?? 0}
+                    onChange={(e) => handleUpdateLayer({ skewY: parseInt(e.target.value) })}
+                    className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
+                  />
+                </div>
+              </div>
 
               {/* Filters Section */}
               <div className="bg-white/5 rounded-lg p-3 border border-white/5">
@@ -706,16 +669,9 @@ export const ShapeTools = React.memo(
 
         {onConvertToPath && layer.type !== 'path' && (
           <IconButton onClick={() => onConvertToPath(layer.id)} title="Convert to Path">
-            <Icons.ExternalLink className="w-4 h-4" />
+            <Icons.ExternalLink className="w-3.5 h-3.5" />
           </IconButton>
         )}
-
-        <SeamlessPatternControl
-          targetShape={layer as ShapeLayer}
-          onUpdateShape={(changes) => handleUpdateLayer(changes)}
-          compact
-        />
-        <GenerativeRecolorControl selectedLayerIds={selectedLayers.map((l) => l.id)} compact />
 
         {/* Boolean Operations - Show when 2+ layers selected */}
         {selectedLayers.length >= 2 && (
@@ -723,7 +679,7 @@ export const ShapeTools = React.memo(
             <button
               ref={booleanOpsRef}
               onClick={() => setShowBooleanOps(!showBooleanOps)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${showBooleanOps ? 'bg-brand-600 border-brand-600 text-white shadow-lg shadow-purple-900/30' : 'bg-black/20 border-white/10 text-gray-300 hover:border-white/20 hover:bg-black/30'}`}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all ${showBooleanOps ? 'bg-white border-white text-zinc-950 shadow-lg shadow-black/30' : 'bg-black/20 border-white/10 text-gray-300 hover:border-white/20 hover:bg-black/30'}`}
             >
               <Icons.Scissors className="w-3.5 h-3.5" /> Boolean
             </button>

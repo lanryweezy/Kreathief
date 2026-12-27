@@ -40,9 +40,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       className="flex flex-col items-center justify-center py-12 px-6 text-center h-full w-full max-w-2xl mx-auto overflow-hidden relative"
     >
       <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-brand-600/5 blur-[120px] rounded-full motion-safe:animate-pulse" />
-        <div className="absolute top-1/4 left-1/4 w-[300px] h-[300px] bg-cyan-500/5 blur-[80px] rounded-full" />
-        <div className="absolute bottom-1/4 right-1/4 w-[200px] h-[200px] bg-purple-600/5 blur-[60px] rounded-full" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] bg-white/[0.025] blur-[100px] rounded-full" />
       </div>
 
       {Icon && (
@@ -54,7 +52,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         >
           <div className="absolute inset-0 bg-brand-600/20 blur-[40px] rounded-full" />
           <div className="relative w-20 h-20 rounded-[28px] bg-gradient-to-br from-surface-dark-3 to-[#0a0a0c] border border-white/10 flex items-center justify-center shadow-2xl transform rotate-6 hover:rotate-0 transition-transform duration-700 group">
-            <Icon className="w-9 h-9 text-brand-600 group-hover:scale-110 group-hover:text-white transition-all duration-500" />
+            <Icon className="w-9 h-9 text-zinc-200 group-hover:scale-110 group-hover:text-white transition-all duration-500" />
           </div>
         </motion.div>
       )}
@@ -76,7 +74,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           <button
             type="button"
             onClick={action.onClick}
-            className="min-h-[44px] px-8 py-3 bg-white text-black font-black uppercase tracking-[0.18em] text-[11px] rounded-2xl hover:bg-accent hover:text-white hover:shadow-[0_0_30px_rgba(0,196,204,0.3)] transition-all transform hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap"
+            className="min-h-[44px] px-8 py-3 bg-white text-black font-black uppercase tracking-[0.18em] text-[11px] rounded-2xl hover:bg-zinc-200 hover:shadow-[0_0_24px_rgba(255,255,255,0.2)] transition-all transform hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap"
           >
             {action.label}
           </button>

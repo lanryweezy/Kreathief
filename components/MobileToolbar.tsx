@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Icons } from '../constants';
 import { haptics } from '../utils/haptics';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,13 +13,27 @@ interface MobileToolbarProps {
 
 export const MobileToolbar: React.FC<MobileToolbarProps> = ({ onAddText, onAddShape, onAddImage, onDraw }) => {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [showClearDialog, setShowClearDialog] = useState(false);
   const setCommandPaletteOpen = useStore((state) => state.setCommandPaletteOpen);
   const selectedLayerIds = useStore((state) => state.selectedLayerIds) || [];
   const moveLayer = useStore((state) => state.moveLayer);
   const isPenMode = useStore((state) => state.isPenMode);
+  const canUndo = useStore((state) => state.past.length > 0);
+  const undo = useStore((state) => state.undo);
 
   const hasSelection = selectedLayerIds.length > 0;
+
+  useEffect(() => {
+    if (!activeCategory) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveCategory(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeCategory]);
 
   const handleToolClick = (action: () => void, category?: string) => {
     haptics.selection();
@@ -37,35 +51,30 @@ export const MobileToolbar: React.FC<MobileToolbarProps> = ({ onAddText, onAddSh
       icon: Icons.Search,
       label: 'Search',
       action: () => setCommandPaletteOpen(true),
-      gradient: 'from-purple-600 to-indigo-600',
     },
     {
       id: 'text',
       icon: Icons.Text,
       label: 'Text',
       action: onAddText,
-      gradient: 'from-blue-500 to-cyan-500',
     },
     {
       id: 'shapes',
       icon: Icons.Shapes,
       label: 'Shapes',
       category: 'shapes',
-      gradient: 'from-orange-500 to-red-500',
     },
     {
       id: 'image',
       icon: Icons.Image,
       label: 'Image',
       action: onAddImage,
-      gradient: 'from-green-500 to-emerald-500',
     },
     {
       id: 'draw',
       icon: Icons.Brush,
       label: 'Draw',
       action: onDraw,
-      gradient: 'from-pink-500 to-rose-500',
     },
   ];
 
@@ -81,126 +90,82 @@ export const MobileToolbar: React.FC<MobileToolbarProps> = ({ onAddText, onAddSh
   return (
     <div className="fixed top-[60px] left-0 right-0 z-30 md:hidden px-3">
       {/* Main Toolbar Container */}
-      <div className="bg-[#0A0A0C]/90 backdrop-blur-2xl border border-white/10 rounded-xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden">
-        <div className="flex items-center p-1 overflow-x-auto no-scrollbar">
+      <div className="bg-[#0A0A0C]/92 backdrop-blur-2xl border border-white/10 rounded-xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden">
+        <div className="flex items-center p-1 gap-1 overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            disabled={!canUndo}
+            onClick={() => {
+              haptics.light();
+              undo();
+            }}
+            aria-label="Undo"
+            title="Undo"
+            className="flex items-center justify-center shrink-0 w-10 h-10 rounded-lg text-zinc-300 hover:text-white hover:bg-white/5 disabled:opacity-30 active:scale-95 transition-all"
+          >
+            <Icons.Undo className="w-4 h-4" />
+          </button>
+
+          <div className="w-px h-6 bg-white/10 mx-0.5 shrink-0" />
+
           {tools.map((tool) => {
             const isActive = activeToolId === tool.id || activeToolId === tool.category;
             return (
               <button
                 key={tool.label}
+                type="button"
                 onClick={() => handleToolClick(tool.action || (() => {}), tool.category)}
                 aria-label={tool.label}
+                aria-pressed={isActive}
+                title={tool.label}
                 className={`
-                  flex items-center justify-center gap-1.5 shrink-0
-                  px-3 h-10 rounded-lg
-                  transition-all duration-300
-                  active:scale-90
+                  flex items-center justify-center shrink-0
+                  w-10 h-10 rounded-lg
+                  transition-all duration-150
+                  active:scale-95
                   ${
                     isActive
-                      ? `bg-gradient-to-br ${tool.gradient} text-white shadow-lg ring-2 ring-white/30`
-                      : 'text-gray-400 hover:text-white'
+                      ? 'bg-white text-black shadow-sm font-bold'
+                      : 'text-zinc-300 hover:text-white hover:bg-white/5'
                   }
                 `}
               >
-                <tool.icon className="w-5 h-5" />
-                <span className="text-[9px] font-black uppercase tracking-tighter">{tool.label}</span>
+                <tool.icon className="w-4 h-4" />
               </button>
             );
           })}
 
-          <div className="w-px h-8 bg-white/5 mx-1" />
-
           {hasSelection && (
             <>
+              <div className="w-px h-6 bg-white/10 mx-0.5 shrink-0" />
               <button
+                type="button"
                 onClick={() => {
                   haptics.light();
                   moveLayer(selectedLayerIds[0], 'front');
                 }}
                 aria-label="Bring to front"
-                className="flex flex-col items-center justify-center gap-1 min-w-[52px] h-14 text-emerald-400/70 active:text-emerald-400 transition-colors"
+                title="Bring to front"
+                className="flex items-center justify-center shrink-0 w-10 h-10 rounded-lg text-zinc-200 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
               >
-                <Icons.ArrowUp className="w-5 h-5" />
-                <span className="text-[9px] font-black uppercase tracking-tighter">Front</span>
+                <Icons.ArrowUp className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={() => {
                   haptics.light();
                   moveLayer(selectedLayerIds[0], 'back');
                 }}
                 aria-label="Send to back"
-                className="flex flex-col items-center justify-center gap-1 min-w-[52px] h-14 text-emerald-400/70 active:text-emerald-400 transition-colors"
+                title="Send to back"
+                className="flex items-center justify-center shrink-0 w-10 h-10 rounded-lg text-zinc-200 hover:text-white hover:bg-white/10 active:scale-95 transition-all"
               >
-                <Icons.ArrowDown className="w-5 h-5" />
-                <span className="text-[9px] font-black uppercase tracking-tighter">Back</span>
+                <Icons.ArrowDown className="w-4 h-4" />
               </button>
-              <div className="w-px h-8 bg-white/5 mx-1" />
             </>
           )}
-
-          <button
-            onClick={() => {
-              haptics.heavy();
-              setShowClearDialog(true);
-            }}
-            aria-label="Clear all layers"
-            className="flex flex-col items-center justify-center gap-1 min-w-[64px] h-14 text-red-500/50 active:text-red-500 transition-colors"
-          >
-            <Icons.Trash className="w-5 h-5" />
-            <span className="text-[9px] font-black uppercase tracking-tighter">Clear</span>
-          </button>
         </div>
       </div>
-
-      {/* Clear All Confirmation Dialog */}
-      <AnimatePresence>
-        {showClearDialog && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-modal flex items-center justify-center p-6"
-            onClick={() => setShowClearDialog(false)}
-          >
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              className="relative bg-surface-dark-2 border border-white/10 rounded-2xl p-6 w-full max-w-[280px] shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center">
-                  <Icons.Trash className="w-5 h-5 text-red-500" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-white">Clear All Layers?</h4>
-                  <p className="text-[11px] text-gray-400">This cannot be undone.</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setShowClearDialog(false)}
-                  className="flex-1 min-h-[44px] py-2.5 text-xs font-bold text-gray-400 hover:text-white hover:bg-white/5 rounded-xl transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={() => {
-                    haptics.success();
-                    useStore.getState().setLayers([]);
-                    setShowClearDialog(false);
-                  }}
-                  className="flex-1 min-h-[44px] py-2.5 text-xs font-bold text-white bg-red-500 hover:bg-red-400 rounded-xl transition-all"
-                >
-                  Clear All
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Expanded Category Submenu */}
       <AnimatePresence>
@@ -215,15 +180,16 @@ export const MobileToolbar: React.FC<MobileToolbarProps> = ({ onAddText, onAddSh
               {shapes.map((shape) => (
                 <button
                   key={shape.type}
+                  type="button"
                   onClick={() => {
                     haptics.success();
                     onAddShape(shape.type);
                     setActiveCategory(null);
                   }}
-                  className="flex flex-col items-center justify-center gap-2 w-16 h-16 rounded-xl bg-white/5 border border-white/5 active:bg-brand-600 active:border-brand-600 transition-all group"
+                  className="flex flex-col items-center justify-center gap-1.5 h-16 rounded-xl bg-white/5 border border-white/10 active:bg-white active:text-black transition-all group"
                 >
-                  <shape.icon className="w-6 h-6 text-gray-400 group-active:text-white transition-colors" />
-                  <span className="text-[9px] font-bold text-gray-500 group-active:text-white uppercase">
+                  <shape.icon className="w-5 h-5 text-zinc-300 group-active:text-black transition-colors" />
+                  <span className="text-[9px] font-bold text-zinc-400 group-active:text-black uppercase">
                     {shape.label}
                   </span>
                 </button>

@@ -169,16 +169,16 @@ export const UploadsPanel: React.FC<UploadsPanelProps> = () => {
           <button
             onClick={() => psdInputRef.current?.click()}
             disabled={isParsingPsd}
-            className="flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-blue-600/20 to-purple-600/20 border border-blue-500/30 rounded-lg hover:from-blue-600/30 hover:to-purple-600/30 transition-all group disabled:opacity-50"
+            className="flex items-center justify-center gap-2 py-3 bg-white/[0.06] border border-white/15 rounded-lg hover:bg-white/[0.1] hover:border-white/25 transition-all group disabled:opacity-50"
           >
             {isParsingPsd ? (
-              <div className="animate-spin w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full" />
+              <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
             ) : (
-              <Icons.Layout className="w-4 h-4 text-blue-400 group-hover:scale-110 transition-transform" />
+              <Icons.Layout className="w-4 h-4 text-zinc-200 group-hover:scale-110 transition-transform" />
             )}
             <div className="flex flex-col items-start">
               <span className="text-[11px] font-bold text-white leading-none">Import PSD Template</span>
-              <span className="text-[9px] text-blue-300 opacity-60">Layers, Text & Images</span>
+              <span className="text-[9px] text-zinc-400">Layers, Text & Images</span>
             </div>
             <input
               type="file"

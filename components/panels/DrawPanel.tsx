@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../utils/uuid';
 import { Icons } from '../../constants';
 import { BrushType, BrandKit } from '../../types';
 import { useStore } from '../../store/useStore';
@@ -194,7 +194,15 @@ const DynamicBrushPreview = React.memo<DynamicBrushPreviewProps>(({ type, brushC
       </g>
     ),
     [BrushType.TEXTURE]: (
-      <rect x="0" y="0" width={w} height={h} fill={brushColor} fillOpacity={opacity * 0.2} filter="url(#oilFilter)" />
+      <path
+        d="M5 25 Q 50 5 95 25"
+        stroke={brushColor}
+        strokeWidth={sw * 1.4}
+        strokeLinecap="round"
+        strokeOpacity={opacity * 0.75}
+        fill="none"
+        filter="url(#oilFilter)"
+      />
     ),
     [BrushType.NEON]: (
       <path
@@ -203,7 +211,18 @@ const DynamicBrushPreview = React.memo<DynamicBrushPreviewProps>(({ type, brushC
         strokeWidth={sw}
         fill="none"
         opacity={opacity}
-        filter="url(#brush-neon-0)"
+        filter="url(#previewNeonFilter)"
+      />
+    ),
+    [BrushType.ERASER]: (
+      <path
+        d="M5 25 Q 50 5 95 25"
+        stroke="#f43f5e"
+        strokeWidth={Math.max(2, sw)}
+        strokeDasharray="4 4"
+        strokeLinecap="round"
+        fill="none"
+        opacity={0.85}
       />
     ),
   };
@@ -267,6 +286,8 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
     selectedLayerIds,
     isShapeBuilderActive,
     setIsShapeBuilderActive,
+    eraserMode,
+    setEraserMode,
     brandKits,
     activeBrandKitId,
   } = useStore(
@@ -286,6 +307,8 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
       selectedLayerIds: Array.isArray(state.selectedLayerIds) ? state.selectedLayerIds : EMPTY_DRAW_SELECTED_IDS,
       isShapeBuilderActive: state.isShapeBuilderActive,
       setIsShapeBuilderActive: state.setIsShapeBuilderActive,
+      eraserMode: state.eraserMode || 'partial',
+      setEraserMode: state.setEraserMode,
       brandKits: Array.isArray(state.brandKits) ? state.brandKits : EMPTY_DRAW_BRAND_KITS,
       activeBrandKitId: state.activeBrandKitId,
     }))
@@ -421,18 +444,19 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
   return (
     <div className="flex flex-col h-full bg-surface-dark-2 overflow-hidden">
       <PanelHeader title="Creative Drawing" icon={<Icons.Brush className="w-5 h-5" />} />
-      <div className="flex-1 overflow-y-auto p-4 custom-scrollbar pb-10 flex flex-col">
+      <div className="flex-1 overflow-y-auto p-4 custom-scrollbar pb-10">
         <svg width="0" height="0" className="absolute pointer-events-none">
           <defs>
-            <filter id="oilFilter">
+            <filter id="oilFilter" filterUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="90">
               <feTurbulence type="fractalNoise" baseFrequency="0.1" numOctaves="3" result="noise" />
               <feDisplacementMap in="SourceGraphic" in2="noise" scale="5" />
             </filter>
-            <filter id="watercolorFilter">
-              <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="5" />
-              <feGaussianBlur stdDeviation="2" />
+            <filter id="watercolorFilter" filterUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="90">
+              <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" result="noise" />
+              <feDisplacementMap in="SourceGraphic" in2="noise" scale="4" result="dispersed" />
+              <feGaussianBlur in="dispersed" stdDeviation="1" />
             </filter>
-            <filter id="brush-neon-0" x="-50%" y="-50%" width="200%" height="200%">
+            <filter id="previewNeonFilter" filterUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="90">
               <feGaussianBlur stdDeviation="2.5" result="neonBlur" />
               <feMerge>
                 <feMergeNode in="neonBlur" />
@@ -443,20 +467,22 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
         </svg>
 
         {/* Drawing Status Card */}
-        <div className="mb-6 p-4 bg-surface-dark-4 rounded-lg border border-gray-700 relative overflow-hidden">
-          <div
-            className={`absolute top-0 right-0 p-2 rounded-bl-lg text-[10px] font-bold ${isDrawing ? 'bg-green-500/20 text-green-400' : 'bg-gray-700 text-gray-400'}`}
-          >
-            {isDrawing ? 'ACTIVE' : 'INACTIVE'}
+        <div className="mb-6 p-4 bg-surface-dark-4 rounded-lg border border-gray-700 relative shrink-0">
+          <div className="flex items-start justify-between gap-2 mb-3">
+            <p className="text-[11px] text-gray-400 leading-snug">
+              Activating drawing mode locks other layers. Click &quot;Done&quot; to finalize.
+            </p>
+            <span
+              className={`shrink-0 px-2 py-0.5 rounded text-[9px] font-bold tracking-wider ${isDrawing ? 'bg-green-500/20 text-green-400' : 'bg-gray-700 text-gray-300'}`}
+            >
+              {isDrawing ? 'ACTIVE' : 'INACTIVE'}
+            </span>
           </div>
-          <p className="text-[11px] text-gray-400 leading-tight mb-4 pr-10">
-            Activating drawing mode locks other layers. Click &quot;Done&quot; to finalize.
-          </p>
           <div className="flex gap-2">
             {!isDrawing ? (
               <button
                 onClick={() => setIsDrawing(true)}
-                className="flex-1 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold py-3 rounded-lg transition-all hover:scale-[1.02] shadow-lg shadow-purple-900/20"
+                className="flex-1 bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold py-2.5 rounded-lg transition-colors"
               >
                 Start Drawing
               </button>
@@ -466,7 +492,7 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
                   setIsDrawing(false);
                   onFinishDrawing();
                 }}
-                className="flex-1 bg-green-600 hover:bg-green-500 text-white text-xs font-bold py-3 rounded-lg transition-all hover:scale-[1.02] shadow-lg shadow-green-900/20"
+                className="flex-1 bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold py-2.5 rounded-lg transition-colors"
               >
                 Done & Add Layer
               </button>
@@ -511,20 +537,26 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
           </label>
           <div className="grid grid-cols-2 gap-2 mb-6">
             {[
-              { id: BrushType.BASIC, name: 'Basic', color: 'text-blue-400' },
-              { id: BrushType.CALLIGRAPHY, name: 'Calligraphy', color: 'text-purple-400' },
-              { id: BrushType.OIL, name: 'Oil Brush', color: 'text-orange-400' },
-              { id: BrushType.CRAYON, name: 'Crayon', color: 'text-yellow-400' },
-              { id: BrushType.PENCIL, name: 'Pencil', color: 'text-gray-300' },
-              { id: BrushType.WATERCOLOR, name: 'Watercolor', color: 'text-cyan-400' },
-              { id: BrushType.SPLATTER, name: 'Splatter', color: 'text-pink-400' },
-              { id: BrushType.TEXTURE, name: 'Texture', color: 'text-emerald-400' },
-              { id: BrushType.NEON, name: 'Neon Glow', color: 'text-fuchsia-400' },
+              { id: BrushType.BASIC, name: 'Basic' },
+              { id: BrushType.CALLIGRAPHY, name: 'Calligraphy' },
+              { id: BrushType.OIL, name: 'Oil Brush' },
+              { id: BrushType.CRAYON, name: 'Crayon' },
+              { id: BrushType.PENCIL, name: 'Pencil' },
+              { id: BrushType.WATERCOLOR, name: 'Watercolor' },
+              { id: BrushType.SPLATTER, name: 'Splatter' },
+              { id: BrushType.TEXTURE, name: 'Texture' },
+              { id: BrushType.NEON, name: 'Neon Glow' },
+              { id: BrushType.ERASER, name: 'Eraser (E)' },
             ].map((type) => (
               <button
                 key={type.id}
-                onClick={() => activateBrushTool(type.id)}
-                className={`relative min-h-[44px] p-2 rounded-lg border transition-all overflow-hidden flex flex-col justify-end items-start cursor-pointer ${brushType === type.id && !selectedCustomBrushId ? 'bg-brand-600/20 border-brand-600 text-white ring-1 ring-brand-600' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:bg-[#2a2b2c]'}`}
+                onClick={() => {
+                  if (type.id === BrushType.ERASER && brushSize < 10) {
+                    setBrushSize(28);
+                  }
+                  activateBrushTool(type.id);
+                }}
+                className={`relative min-h-[44px] p-2 rounded-lg border transition-colors overflow-hidden flex flex-col justify-end items-start cursor-pointer ${brushType === type.id && !selectedCustomBrushId ? 'bg-white/[0.12] border-white/35 text-white' : 'bg-surface-dark-4 border-white/[0.08] text-zinc-400 hover:border-white/25 hover:text-zinc-200'}`}
               >
                 <DynamicBrushPreview
                   type={type.id}
@@ -532,10 +564,46 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
                   brushSize={brushSize}
                   brushOpacity={brushOpacity}
                 />
-                <span className="text-[10px] font-bold relative z-10">{type.name}</span>
+                <span className="text-[10px] font-bold relative z-10 flex items-center gap-1">
+                  {type.id === BrushType.ERASER && <Icons.Eraser className="w-3 h-3 text-rose-400" />}
+                  {type.name}
+                </span>
               </button>
             ))}
           </div>
+
+          {brushType === BrushType.ERASER && (
+            <div className="mb-5 p-2.5 rounded-xl bg-black/25 border border-white/10 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[9px] font-black uppercase tracking-wider text-zinc-400">Eraser Mode</span>
+                <span className="text-[9px] font-mono text-zinc-500">Hotkey: E</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setEraserMode?.('partial')}
+                  className={`py-1.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                    eraserMode === 'partial'
+                      ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                      : 'bg-surface-dark-3 text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Precision Carve
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEraserMode?.('stroke')}
+                  className={`py-1.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                    eraserMode === 'stroke'
+                      ? 'bg-[#FAFAFA] text-[#0A0A0C]'
+                      : 'bg-surface-dark-3 text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Whole Stroke
+                </button>
+              </div>
+            </div>
+          )}
 
           <label className="text-xs font-bold text-gray-400 mb-2.5 block uppercase tracking-wider">
             Vector Pen &amp; Path Studio
@@ -543,7 +611,13 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
           <div className="grid grid-cols-2 gap-2 mb-3">
             <button
               type="button"
-              onClick={() => activateBrushTool(BrushType.VECTOR_PENCIL)}
+              onClick={() => {
+                // Start a fresh vector path instead of silently re-opening node-edit on the last drawn path
+                if (useStore.getState().selectedLayerIds.length > 0) {
+                  useStore.getState().setSelectedLayerIds([]);
+                }
+                activateBrushTool(BrushType.VECTOR_PENCIL);
+              }}
               className={`relative min-h-[44px] p-2 rounded-lg border transition-all overflow-hidden flex flex-col justify-end items-start cursor-pointer ${brushType === BrushType.VECTOR_PENCIL && !selectedCustomBrushId ? 'bg-brand-600/20 border-brand-600 text-white ring-1 ring-brand-600' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500 hover:bg-[#2a2b2c]'}`}
             >
               <DynamicBrushPreview
@@ -573,7 +647,7 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
               className={`min-h-[44px] p-2 rounded-lg border transition-all flex flex-col justify-end items-start cursor-pointer ${isShapeBuilderActive ? 'bg-brand-600/25 border-brand-500 text-white ring-1 ring-brand-500' : 'bg-surface-dark-4 border-gray-700 text-gray-400 hover:border-gray-500'}`}
             >
               <div className="flex items-center gap-1.5">
-                <Icons.Shapes className="w-3 h-3 text-emerald-400" />
+                <Icons.Shapes className="w-3 h-3 text-zinc-400" />
                 <span className="text-[10px] font-bold">Shape Builder</span>
               </div>
             </button>
@@ -772,7 +846,7 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
             <div>
               <div className="flex justify-between mb-1.5">
                 <div className="flex items-center gap-1">
-                  <Icons.Activity className="w-3 h-3 text-blue-400" />
+                  <Icons.Activity className="w-3 h-3 text-zinc-400" />
                   <label className="text-[10px] font-bold text-gray-400">Stabilizer</label>
                 </div>
                 <span className="text-[10px] text-gray-500">{brushSmoothing}%</span>
@@ -791,7 +865,7 @@ export const DrawPanel: React.FC<DrawPanelProps> = ({
             <div>
               <div className="flex justify-between mb-1.5">
                 <div className="flex items-center gap-1">
-                  <Icons.Zap className="w-3 h-3 text-orange-400" />
+                  <Icons.Zap className="w-3 h-3 text-zinc-400" />
                   <label className="text-[10px] font-bold text-gray-400">Jitter</label>
                 </div>
                 <span className="text-[10px] text-gray-500">{brushJitter}%</span>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, useScroll, useTransform, useMotionValue, useSpring } from 'framer-motion';
 import { Icons } from '../../constants';
 import { MagneticButton } from './LandingUtils';
@@ -8,61 +9,20 @@ interface HeroProps {
   onGetStarted: () => void;
 }
 
-type StudioMode = 'diffusion' | 'vector' | 'spatial' | 'director';
-
 interface HeroSlide {
   image: string;
-  tag: string;
   title: string;
-  prompt: string;
-  palette: string[];
-  vectorNodes: number;
 }
 
 const HERO_SLIDES: HeroSlide[] = [
-  {
-    image: '/images/hero_slide_1.webp',
-    tag: 'FASHION & EDITORIAL',
-    title: 'Cybernetic Avant-Garde',
-    prompt:
-      'avant-garde fashion portrait, chrome liquid jewelry, hyper-detailed chiaroscuro, high-gloss studio lighting, 8k resolution',
-    palette: ['#0A0A0F', '#8B5CF6', '#EC4899', '#E0E7FF'],
-    vectorNodes: 184,
-  },
-  {
-    image: '/images/hero_slide_6.webp',
-    tag: 'CINEMATOGRAPHY',
-    title: 'Kinetic Pyrotechnics',
-    prompt:
-      'kinetic dynamic motion blur, high-velocity sparks, neon ember trails, cinematic anamorphic widescreen bokeh',
-    palette: ['#07070B', '#F59E0B', '#EF4444', '#FDE68A'],
-    vectorNodes: 242,
-  },
-  {
-    image: '/images/hero_ai_cinematic.webp',
-    tag: 'CREATIVE DIRECTION',
-    title: 'Chiaroscuro Arena Synthesis',
-    prompt:
-      'cinematic gladiatorial arena, dramatic baroque lighting, sculptural silhouette, gold Leaf embroidery, architectural tension',
-    palette: ['#09090E', '#6366F1', '#A855F7', '#C7D2FE'],
-    vectorNodes: 156,
-  },
-  {
-    image: '/images/hero_slide_3.webp',
-    tag: 'SPATIAL SURREALISM',
-    title: 'Open Field Narrative Architecture',
-    prompt:
-      'surrealist brutalist monolith in open misty grassland, atmospheric fog, photorealistic natural materials, dawn ambient glow',
-    palette: ['#060609', '#10B981', '#06B6D4', '#A7F3D0'],
-    vectorNodes: 198,
-  },
+  { image: '/images/hero_slide_1.webp', title: 'Cybernetic Avant-Garde' },
+  { image: '/images/hero_slide_6.webp', title: 'Kinetic Pyrotechnics' },
+  { image: '/images/hero_ai_cinematic.webp', title: 'Chiaroscuro Arena Synthesis' },
+  { image: '/images/hero_slide_3.webp', title: 'Open Field Narrative Architecture' },
 ];
 
 export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
   const [activeSlide, setActiveSlide] = useState(0);
-  const [activeMode, setActiveMode] = useState<StudioMode>('diffusion');
-  const [isSynthesizing, setIsSynthesizing] = useState(false);
-  const [seed, setSeed] = useState(8492041);
   const { scrollY } = useScroll();
 
   // 3D Parallax Tilt for product canvas preview
@@ -70,7 +30,6 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
   const springX = useSpring(mouseX, { stiffness: 120, damping: 20 });
-  const springY = useSpring(mouseY, { stiffness: 120, damping: 20 });
 
   const handleFrameMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!frameRef.current) {
@@ -95,14 +54,6 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
     return () => clearInterval(timer);
   }, []);
 
-  const triggerSynthesisSimulation = () => {
-    setIsSynthesizing(true);
-    setSeed(Math.floor(Math.random() * 9000000) + 1000000);
-    setTimeout(() => {
-      setIsSynthesizing(false);
-    }, 1200);
-  };
-
   const bgY = useTransform(scrollY, [0, 800], [0, 80]);
   const previewRotateX = useTransform(scrollY, [0, 600], [4, 0]);
   const previewScale = useTransform(scrollY, [0, 600], [0.97, 1.07]);
@@ -110,7 +61,7 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
   const currentSlide = HERO_SLIDES[activeSlide];
 
   return (
-    <section className="relative pt-32 pb-20 sm:pt-48 md:pt-80 md:pb-36 overflow-hidden min-h-[100vh] md:min-h-[120vh] flex flex-col items-center justify-start bg-[#08080d]">
+    <section className="relative pt-28 pb-16 sm:pt-36 md:pt-44 md:pb-28 overflow-hidden min-h-[100vh] flex flex-col items-center justify-start bg-[#08080d]">
       {/* Background Rotating Cinematic Imagery */}
       <div className="absolute top-0 inset-x-0 h-[85vh] pointer-events-none overflow-hidden select-none">
         <AnimatePresence mode="wait">
@@ -134,25 +85,25 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
           </motion.div>
         </AnimatePresence>
 
-        {/* Cinematic Vignette & Grain */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#08080d]/25 via-transparent via-80% to-[#08080d]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_20%,rgba(255,255,255,0.02),transparent)]" />
+        {/* High-contrast cinematic scrim for readable above-the-fold typography */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#08080d]/75 via-[#08080d]/45 to-[#08080d]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_20%,rgba(255,255,255,0.03),transparent)]" />
         <div className="absolute inset-0 bg-dot-pattern opacity-[0.03] mix-blend-overlay" />
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-6 mt-10 md:mt-16 relative z-10 w-full flex flex-col items-center">
-        {/* Main Headline */}
-        <div className="text-center w-full max-w-6xl mb-8 relative flex flex-col items-center">
+      <div className="max-w-[1400px] mx-auto px-6 mt-6 md:mt-10 relative z-10 w-full flex flex-col items-center">
+        {/* Main Headline & Visible Value Proposition */}
+        <div className="text-center w-full max-w-5xl mb-8 relative flex flex-col items-center">
           <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-[80px] font-black tracking-tighter leading-[0.95] text-white select-none text-balance">
             Design at the <br className="hidden md:block" />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-white to-neutral-200 drop-shadow-[0_4px_24px_rgba(0,0,0,0.75)]">
               speed of thought.
             </span>
-            <span className="sr-only">
-              {' '}
-              — AI Creative Studio for Vector Graphics, Brand Campaigns, and Print Design
-            </span>
           </h1>
+          <p className="mt-5 text-base sm:text-lg md:text-xl text-zinc-200 max-w-2xl leading-relaxed font-medium drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]">
+            Editable AI layouts, precision vector tools, 3D mockups, online PSD editing, and 300 DPI CMYK print PDFs in
+            one browser studio. Free to start with full commercial rights.
+          </p>
         </div>
 
         {/* Action Controls */}
@@ -160,17 +111,23 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.3 }}
-          className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-8 z-20"
+          className="flex flex-col sm:flex-row items-center justify-center gap-3.5 mb-8 z-20"
         >
           <MagneticButton strength={25}>
             <button
               onClick={onGetStarted}
-              className="px-9 py-4 border border-white/20 bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black hover:bg-neutral-100 rounded-full font-black text-sm tracking-wide uppercase transition-all transform active:scale-95 flex items-center justify-center gap-3 shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_4px_20px_rgba(255,255,255,0.15)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_8px_30px_rgba(255,255,255,0.3)] group"
+              className="px-9 py-4 min-h-[48px] border border-white/20 bg-gradient-to-b from-white via-neutral-200 to-neutral-400 text-black hover:bg-neutral-100 rounded-full font-black text-sm tracking-wide uppercase transition-all transform active:scale-95 flex items-center justify-center gap-3 shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_4px_20px_rgba(255,255,255,0.15)] hover:shadow-[inset_0_2px_4px_rgba(255,255,255,1),0_8px_30px_rgba(255,255,255,0.3)] group"
             >
               <span>Launch Studio</span>
               <Icons.ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform duration-300" />
             </button>
           </MagneticButton>
+          <Link
+            to="/tools"
+            className="px-7 py-4 min-h-[48px] rounded-full border border-white/20 bg-black/50 backdrop-blur-md text-zinc-100 hover:text-white hover:bg-white/10 hover:border-white/35 font-bold text-sm tracking-wide transition-all flex items-center justify-center"
+          >
+            Explore All Tools
+          </Link>
         </motion.div>
 
         {/* 3D PRODUCT CANVAS PREVIEW */}
@@ -180,18 +137,8 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
           onMouseLeave={handleFrameMouseLeave}
           className="relative w-full max-w-[1320px] perspective-[2000px] mt-8"
         >
-          {/* Ambient Subtle Glow based on active mode */}
-          <div
-            className={`absolute -top-12 left-1/2 -translate-x-1/2 w-3/4 h-32 blur-[110px] rounded-full pointer-events-none transition-colors duration-700 ${
-              activeMode === 'diffusion'
-                ? 'bg-purple-600/15'
-                : activeMode === 'vector'
-                  ? 'bg-emerald-600/15'
-                  : activeMode === 'spatial'
-                    ? 'bg-cyan-600/15'
-                    : 'bg-pink-600/15'
-            }`}
-          />
+          {/* Ambient Subtle Glow */}
+          <div className="absolute -top-12 left-1/2 -translate-x-1/2 w-3/4 h-32 blur-[110px] rounded-full pointer-events-none bg-white/10" />
           <div className="absolute top-1/3 -left-20 w-72 h-72 bg-amber-600/5 blur-[100px] rounded-full pointer-events-none" />
           <div className="absolute top-1/3 -right-20 w-72 h-72 bg-neutral-600/5 blur-[100px] rounded-full pointer-events-none" />
 

@@ -182,7 +182,7 @@ export const TexturesPanel: React.FC = () => {
       <PanelHeader
         title="Vector Textures"
         action={
-          <span className="px-2 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-[8px] font-black text-purple-400 uppercase tracking-widest">
+          <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/15 text-[8px] font-black text-zinc-300 uppercase tracking-widest">
             SVG
           </span>
         }
@@ -200,7 +200,7 @@ export const TexturesPanel: React.FC = () => {
               data-testid="texture-target-new-layer"
               onClick={() => setTarget('new-layer')}
               className={`py-1.5 px-1.5 rounded-lg text-[10px] font-bold transition-all ${
-                target === 'new-layer' ? 'bg-purple-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'
+                target === 'new-layer' ? 'bg-white text-zinc-950 shadow-sm' : 'text-gray-400 hover:text-white'
               }`}
             >
               Single Layer
@@ -210,7 +210,7 @@ export const TexturesPanel: React.FC = () => {
               data-testid="texture-target-artboard"
               onClick={() => setTarget('artboard')}
               className={`py-1.5 px-1.5 rounded-lg text-[10px] font-bold transition-all ${
-                target === 'artboard' ? 'bg-purple-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'
+                target === 'artboard' ? 'bg-white text-zinc-950 shadow-sm' : 'text-gray-400 hover:text-white'
               }`}
             >
               Full Overlay
@@ -220,7 +220,7 @@ export const TexturesPanel: React.FC = () => {
               data-testid="texture-target-layer"
               onClick={() => setTarget('layer')}
               className={`py-1.5 px-1.5 rounded-lg text-[10px] font-bold transition-all ${
-                target === 'layer' ? 'bg-purple-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'
+                target === 'layer' ? 'bg-white text-zinc-950 shadow-sm' : 'text-gray-400 hover:text-white'
               }`}
             >
               Clip Layer
@@ -237,9 +237,7 @@ export const TexturesPanel: React.FC = () => {
         {(selectedTextureId || isAppliedToArtboard) && target === 'artboard' && (
           <div className="space-y-3 bg-white/5 p-3 rounded-xl border border-white/10">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black text-purple-400 uppercase tracking-wider">
-                Overlay Adjustments
-              </span>
+              <span className="text-[10px] font-black text-zinc-200 uppercase tracking-wider">Overlay Adjustments</span>
               <button
                 type="button"
                 onClick={handleRemoveTexture}
@@ -261,7 +259,7 @@ export const TexturesPanel: React.FC = () => {
                     onClick={() => handleUpdateControls({ blendMode: bm })}
                     className={`py-1 px-1.5 text-[8px] font-bold uppercase rounded border transition-all truncate ${
                       blendMode === bm
-                        ? 'bg-purple-600 text-white border-purple-400'
+                        ? 'bg-white text-zinc-950 border-white'
                         : 'bg-black/30 border-white/5 text-gray-400 hover:text-gray-200'
                     }`}
                   >
@@ -285,7 +283,7 @@ export const TexturesPanel: React.FC = () => {
                 step="0.05"
                 value={opacity}
                 onChange={(e) => handleUpdateControls({ opacity: parseFloat(e.target.value) })}
-                className="w-full accent-purple-500"
+                className="w-full accent-white"
               />
             </div>
 
@@ -296,7 +294,7 @@ export const TexturesPanel: React.FC = () => {
                 type="checkbox"
                 checked={invert}
                 onChange={(e) => handleUpdateControls({ invert: e.target.checked })}
-                className="rounded accent-purple-500"
+                className="rounded accent-white"
               />
             </div>
           </div>
@@ -309,7 +307,7 @@ export const TexturesPanel: React.FC = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search paper, grain, light leak, liquid..."
-            className="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+            className="w-full px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-white/40"
           />
 
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 shrink-0 min-h-[30px] custom-scrollbar no-scrollbar">
@@ -321,7 +319,7 @@ export const TexturesPanel: React.FC = () => {
                 onClick={() => setActiveCategory(cat.id)}
                 className={`px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 transition-all cursor-pointer flex items-center gap-1 ${
                   activeCategory === cat.id
-                    ? 'bg-purple-600 text-white shadow-sm'
+                    ? 'bg-white text-zinc-950 shadow-sm'
                     : 'bg-white/5 text-gray-400 hover:text-white hover:bg-white/10'
                 }`}
               >
@@ -338,7 +336,7 @@ export const TexturesPanel: React.FC = () => {
             <label className="text-[9px] font-black text-gray-500 uppercase tracking-widest block">
               {filteredTextures.length} Vector Textures
             </label>
-            <span className="text-[9px] font-mono text-purple-400">100% SVG Vector</span>
+            <span className="text-[9px] font-mono text-zinc-400">100% SVG Vector</span>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -356,8 +354,8 @@ export const TexturesPanel: React.FC = () => {
                   onClick={() => handleApplyTexture(texture)}
                   className={`group relative flex flex-col p-2 rounded-xl border text-left transition-all duration-200 ${
                     isSelected
-                      ? 'bg-purple-600/20 border-purple-500 ring-2 ring-purple-500/30'
-                      : 'bg-black/30 border-white/10 hover:border-purple-500/40 hover:bg-white/5'
+                      ? 'bg-white/[0.1] border-white/40 ring-1 ring-white/25'
+                      : 'bg-black/30 border-white/10 hover:border-white/30 hover:bg-white/5'
                   }`}
                 >
                   {/* Visual SVG Pattern Swatch */}
@@ -373,7 +371,7 @@ export const TexturesPanel: React.FC = () => {
 
                   <div className="flex items-center justify-between w-full">
                     <span className="text-[10px] font-black text-white flex items-center gap-1.5 truncate">
-                      <span className="px-1 py-0.5 rounded bg-white/10 text-[9px] font-mono text-purple-300 shrink-0">
+                      <span className="px-1 py-0.5 rounded bg-white/10 text-[9px] font-mono text-zinc-200 shrink-0">
                         {texture.icon}
                       </span>
                       <span className="truncate">{texture.name}</span>

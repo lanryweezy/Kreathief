@@ -104,9 +104,9 @@ export const MaskTools = React.memo(
               }}
             />
             <div
-              className={`p-1.5 rounded-lg border border-dashed transition-all ${hasImageFill ? 'bg-brand-600 border-brand-600 text-white shadow-lg shadow-brand-600/30' : 'bg-black/20 border-white/20 text-gray-400 hover:border-brand-600/50 hover:text-white'}`}
+              className={`w-8 h-8 flex items-center justify-center rounded-lg border transition-all ${hasImageFill ? 'bg-[#FAFAFA] border-white text-[#0A0A0C]' : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/25 hover:text-white hover:bg-white/[0.06]'}`}
             >
-              <Icons.Image className="w-4 h-4" />
+              <Icons.Image className="w-3.5 h-3.5" />
             </div>
           </label>
 

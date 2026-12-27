@@ -5,6 +5,13 @@ import { SEO } from '../SEO';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
 import { ViralFreeToolsStrip } from './ViralFreeToolsStrip';
+import {
+  MarketingShell,
+  MarketingStudioProofStrip,
+  MARKETING_CARD_CLASS,
+  MARKETING_PRIMARY_CTA_CLASS,
+  MARKETING_SECONDARY_CTA_CLASS,
+} from '../layout/MarketingShell';
 
 export const ToolsDirectoryPage: React.FC = () => {
   const navigate = useNavigate();
@@ -22,51 +29,40 @@ export const ToolsDirectoryPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh bg-surface-dark-1 text-white selection:bg-brand-500 selection:text-white">
+    <MarketingShell activeSection="tools" ctaLabel="Launch Studio" onCtaClick={handleOpenEditor}>
       <SEO
         title="Free AI Creative Tools & Utilities Directory | Kreathief"
         description="Explore Kreathief's suite of free AI design tools: Magic Object Eraser, Background Remover, 3D Mockup Generator, SVG Vectorizer, Smart Resize, and 60+ Style Presets."
         url="https://www.kreathief.com/tools"
       />
 
-      {/* Header */}
-      <header className="h-16 border-b border-white/10 px-6 sm:px-12 flex items-center justify-between bg-surface-dark-2/80 backdrop-blur-md sticky top-0 z-50">
-        <Link to="/" className="flex items-center gap-2.5 group">
-          <div className="w-8 h-8 rounded-lg bg-surface-dark-3 border border-white/10 flex items-center justify-center p-1.5 shadow-sm group-hover:border-brand-500/50 transition-colors">
-            <img src="/logo.svg" alt="Kreathief" className="w-full h-full object-contain" />
-          </div>
-          <span className="font-extrabold tracking-tight text-lg text-white">Kreathief</span>
-          <span className="text-gray-500 text-sm hidden sm:inline">/</span>
-          <span className="text-gray-400 text-xs font-semibold uppercase tracking-wider hidden sm:inline">
-            Tools Directory
-          </span>
-        </Link>
-
-        <button
-          onClick={handleOpenEditor}
-          className="px-4 py-2 text-xs font-bold bg-brand-600 hover:bg-brand-500 text-white rounded-lg shadow-glow-brand transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5"
-        >
-          <span>Open Full Editor</span>
-          <Icons.ArrowRight className="w-3.5 h-3.5" />
-        </button>
-      </header>
-
-      {/* Hero */}
-      <main className="max-w-6xl mx-auto px-6 pt-16 pb-24 sm:pt-24 sm:pb-32">
+      <main className="max-w-7xl mx-auto px-6 pt-10 pb-24 sm:pt-14 sm:pb-32">
+        {/* Hero */}
         <div className="text-center max-w-3xl mx-auto mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-500/10 border border-brand-500/30 text-brand-300 text-xs font-bold uppercase tracking-wider mb-6">
-            <Icons.Sparkles className="w-3.5 h-3.5 text-brand-400" />
-            <span>Creative Utilities & Studio Workflows</span>
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-zinc-200 text-[11px] font-bold uppercase tracking-[0.18em] mb-6">
+            <Icons.Sparkles className="w-3.5 h-3.5 text-white" />
+            <span>Creative Utilities &amp; Studio Workflows</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight mb-4 text-transparent bg-clip-text bg-gradient-to-b from-white via-gray-100 to-gray-400">
-            Professional AI Design Tools, 100% Free
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter leading-[0.98] mb-5 text-transparent bg-clip-text bg-gradient-to-b from-white via-white to-neutral-300">
+            Professional AI Design Tools, Built for Precision
           </h1>
 
-          <p className="text-gray-400 text-base sm:text-lg leading-relaxed">
-            Specialized micro-tools and tailored studio workflows powered by physical mockup compositing, neural
-            inpainting, and vector intelligence.
+          <p className="text-zinc-300 text-base sm:text-lg leading-relaxed mb-8">
+            Specialized browser utilities and tailored studio workflows powered by physical mockup compositing, neural
+            inpainting, and vector intelligence — free to start with full commercial rights.
           </p>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
+            <button type="button" onClick={handleOpenEditor} className={MARKETING_PRIMARY_CTA_CLASS}>
+              <span>Launch Full Studio</span>
+              <Icons.ArrowRight className="w-4 h-4" />
+            </button>
+            <Link to="/design-styles" className={MARKETING_SECONDARY_CTA_CLASS}>
+              Browse 68 Design Styles
+            </Link>
+          </div>
+          <MarketingStudioProofStrip className="mt-8" />
         </div>
 
         {/* Interactive Viral Free Tools & No-Login Safe-Zone Checker */}
@@ -74,16 +70,19 @@ export const ToolsDirectoryPage: React.FC = () => {
 
         {/* Tailored Studio & Industry Solutions */}
         {segmentSolutions.length > 0 && (
-          <section className="mb-16">
-            <div className="flex items-baseline justify-between mb-6">
+          <section className="mb-20">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-2">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-widest text-brand-400">
+                <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">
                   Tailored Studio Workflows
                 </span>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-white mt-1">
-                  Built for Brands, Studios & Growth Teams
+                <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1">
+                  Built for Brands, Studios &amp; Growth Teams
                 </h2>
               </div>
+              <Link to="/showcase" className="text-xs font-bold text-zinc-300 hover:text-white transition-colors">
+                Watch Live Product Proof -&gt;
+              </Link>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {segmentSolutions.map((solution) => {
@@ -92,23 +91,21 @@ export const ToolsDirectoryPage: React.FC = () => {
                   <Link
                     key={solution.slug}
                     to={href}
-                    className="p-6 rounded-2xl bg-gradient-to-b from-brand-950/40 to-surface-dark-2 border border-brand-500/20 hover:border-brand-500/60 transition-all hover:translate-y-[-4px] group flex flex-col justify-between"
+                    className={`${MARKETING_CARD_CLASS} p-7 hover:-translate-y-1 group flex flex-col justify-between bg-gradient-to-b from-[#151521] to-[#0c0c14]`}
                   >
                     <div>
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-brand-300 bg-brand-500/15 px-2.5 py-1 rounded">
+                      <div className="flex items-center justify-between mb-5">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-white bg-white/10 border border-white/15 px-3 py-1 rounded-full">
                           {solution.badge}
                         </span>
-                        <Icons.ArrowRight className="w-4 h-4 text-brand-400 group-hover:translate-x-1 transition-all" />
+                        <Icons.ArrowRight className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-1 transition-all" />
                       </div>
-                      <h3 className="text-lg font-bold text-white group-hover:text-brand-200 transition-colors mb-2">
-                        {solution.title}
-                      </h3>
-                      <p className="text-gray-400 text-xs sm:text-sm leading-relaxed mb-6">{solution.subheadline}</p>
+                      <h3 className="text-xl font-bold tracking-tight text-white mb-2.5">{solution.title}</h3>
+                      <p className="text-zinc-400 text-xs sm:text-sm leading-relaxed mb-6">{solution.subheadline}</p>
                     </div>
-                    <div className="pt-4 border-t border-white/10 flex items-center justify-between text-xs font-semibold text-brand-300">
+                    <div className="pt-4 border-t border-white/10 flex items-center justify-between text-xs font-bold text-white">
                       <span>{solution.heroCta}</span>
-                      <span>-&gt;</span>
+                      <Icons.ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                     </div>
                   </Link>
                 );
@@ -117,9 +114,11 @@ export const ToolsDirectoryPage: React.FC = () => {
           </section>
         )}
 
-        <div className="mb-6">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-gray-400">Micro-Tools</span>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-white mt-1">All Free Creative Utilities</h2>
+        <div className="mb-8">
+          <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">Micro-Tools</span>
+          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1">
+            All Free Creative Utilities
+          </h2>
         </div>
 
         {/* Tools Directory Cards */}
@@ -128,50 +127,29 @@ export const ToolsDirectoryPage: React.FC = () => {
             <Link
               key={tool.slug}
               to={`/tools/${tool.slug}`}
-              className="p-6 rounded-2xl bg-surface-dark-2 border border-white/5 hover:border-brand-500/50 hover:bg-surface-dark-3/80 transition-all hover:translate-y-[-4px] group flex flex-col justify-between"
+              className={`${MARKETING_CARD_CLASS} p-7 hover:-translate-y-1 group flex flex-col justify-between`}
             >
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-brand-400 bg-brand-500/10 px-2 py-0.5 rounded">
+                <div className="flex items-center justify-between mb-5">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-zinc-200 bg-white/[0.07] border border-white/10 px-2.5 py-1 rounded-full">
                     {tool.badge}
                   </span>
-                  <Icons.ArrowRight className="w-4 h-4 text-gray-500 group-hover:text-brand-400 group-hover:translate-x-1 transition-all" />
+                  <Icons.ArrowRight className="w-4 h-4 text-zinc-500 group-hover:text-white group-hover:translate-x-1 transition-all" />
                 </div>
 
-                <h2 className="text-xl font-bold text-white group-hover:text-brand-200 transition-colors mb-2">
-                  {tool.title}
-                </h2>
+                <h3 className="text-xl font-bold tracking-tight text-white mb-2.5">{tool.title}</h3>
 
-                <p className="text-gray-400 text-xs sm:text-sm leading-relaxed mb-6">{tool.subheadline}</p>
+                <p className="text-zinc-400 text-xs sm:text-sm leading-relaxed mb-6">{tool.subheadline}</p>
               </div>
 
-              <div className="pt-4 border-t border-white/5 flex items-center justify-between text-xs font-semibold text-brand-400">
+              <div className="pt-4 border-t border-white/10 flex items-center justify-between text-xs font-bold text-zinc-200 group-hover:text-white">
                 <span>Try Online Free</span>
-                <span>→</span>
+                <Icons.ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
               </div>
             </Link>
           ))}
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="border-t border-white/10 py-10 px-6 sm:px-12 bg-surface-dark-2 text-xs text-gray-500 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div>© {new Date().getFullYear()} Kreathief AI Inc. All rights reserved.</div>
-        <div className="flex items-center gap-6">
-          <Link to="/" className="hover:text-gray-300">
-            Home
-          </Link>
-          <Link to="/blog" className="hover:text-gray-300">
-            Blog
-          </Link>
-          <Link to="/privacy" className="hover:text-gray-300">
-            Privacy
-          </Link>
-          <Link to="/terms" className="hover:text-gray-300">
-            Terms
-          </Link>
-        </div>
-      </footer>
-    </div>
+    </MarketingShell>
   );
 };

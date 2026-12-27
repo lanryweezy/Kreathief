@@ -4,6 +4,11 @@ import { getNodeDefinition } from '../../data/nodeDefinitions';
 import { useNodeGraph } from '../../hooks/useNodeGraph';
 import NodePort from './NodePort';
 import * as Icons from '../icons';
+import { CINEMA_CAMERA_RIG_SELECT_OPTIONS, CINEMA_OPTICAL_SELECT_OPTIONS } from '../../constants/cinemaCameraRigs';
+import { FRONTIER_VIDEO_MODELS } from '../../services/falVideoService';
+import { BRIDGE_CAPABLE_VIDEO_MODELS } from '../../services/artboardBridgeService';
+import { VOICEOVER_MODELS, VOICEOVER_VOICE_PRESETS } from '../../services/falAudioService';
+import { DUB_TARGET_LANGUAGES } from '../../services/videoDubService';
 
 interface NodeProps {
   node: GraphNode;
@@ -16,36 +21,37 @@ interface NodeProps {
   onDelete?: () => void;
   onSettingsChange?: (key: string, value: any) => void;
   onInspect?: (nodeId: string) => void;
+  onCompositeVideoToCanvas?: (videoOutput: Record<string, any>, node: GraphNode) => void;
 }
 
-const CATEGORY_COLORS: Record<string, string> = {
-  input: 'from-blue-600 to-blue-500',
-  ai: 'from-purple-600 to-purple-500',
-  edit: 'from-green-600 to-green-500',
-  layout: 'from-orange-600 to-orange-500',
-  mockup: 'from-pink-600 to-pink-500',
-  composite: 'from-cyan-600 to-cyan-500',
-  export: 'from-red-600 to-red-500',
+const CATEGORY_ICON_STYLE: Record<string, string> = {
+  input: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
+  ai: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
+  edit: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
+  layout: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
+  mockup: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
+  composite: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
+  export: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
 };
 
-const CATEGORY_BORDER_COLORS: Record<string, string> = {
-  input: 'border-blue-500/50',
-  ai: 'border-purple-500/50',
-  edit: 'border-green-500/50',
-  layout: 'border-orange-500/50',
-  mockup: 'border-pink-500/50',
-  composite: 'border-cyan-500/50',
-  export: 'border-red-500/50',
+const CATEGORY_PORT_FALLBACK: Record<string, string> = {
+  input: 'bg-zinc-300',
+  ai: 'bg-zinc-300',
+  edit: 'bg-zinc-300',
+  layout: 'bg-zinc-300',
+  mockup: 'bg-zinc-300',
+  composite: 'bg-zinc-300',
+  export: 'bg-zinc-300',
 };
 
-const CATEGORY_GLOWS: Record<string, string> = {
-  input: 'shadow-blue-500/20',
-  ai: 'shadow-purple-500/20',
-  edit: 'shadow-green-500/20',
-  layout: 'shadow-orange-500/20',
-  mockup: 'shadow-pink-500/20',
-  composite: 'shadow-cyan-500/20',
-  export: 'shadow-red-500/20',
+const CATEGORY_ACCENT_HEX: Record<string, string> = {
+  input: 'rgba(255,255,255,0.34)',
+  ai: 'rgba(255,255,255,0.34)',
+  edit: 'rgba(255,255,255,0.34)',
+  layout: 'rgba(255,255,255,0.34)',
+  mockup: 'rgba(255,255,255,0.34)',
+  composite: 'rgba(255,255,255,0.34)',
+  export: 'rgba(255,255,255,0.34)',
 };
 
 /**
@@ -62,6 +68,7 @@ export function Node({
   onPortMouseUp,
   onSettingsChange,
   onInspect,
+  onCompositeVideoToCanvas,
 }: NodeProps) {
   const [activeScenicId, setActiveScenicId] = useState<string>('tshirt');
   const removeNode = useNodeGraph((s) => s.removeNode);
@@ -112,81 +119,94 @@ export function Node({
   const hasOutput = outputs && Object.keys(outputs).length > 0;
   const imageOutput = outputs?.image as { src?: string } | undefined;
 
-  const headerGradient = CATEGORY_COLORS[def.category] || 'from-gray-600 to-gray-500';
-  const borderColor = CATEGORY_BORDER_COLORS[def.category] || 'border-white/10';
-  const glowColor = CATEGORY_GLOWS[def.category] || 'shadow-white/5';
-  const defaultNodeWidth = 220;
+  const iconChipStyle = CATEGORY_ICON_STYLE[def.category] || 'bg-white/10 text-zinc-200 border-white/15';
+  const portFallback = CATEGORY_PORT_FALLBACK[def.category] || 'bg-zinc-400';
+  const accentHex = CATEGORY_ACCENT_HEX[def.category] || 'rgba(255,255,255,0.28)';
+  const defaultNodeWidth = 240;
 
   const isExecutingNode = node.id === executingNodeId;
 
   return (
     <div
-      className={`absolute select-none cursor-grab active:cursor-grabbing transition-all duration-200 ${
-        isSelected ? `ring-2 ring-brand-500 shadow-2xl ${glowColor}` : 'shadow-xl'
-      } ${isExecutingNode ? 'ring-2 ring-green-500 shadow-2xl shadow-green-500/30 animate-pulse scale-[1.01]' : ''} ${
-        node.bypassed ? 'opacity-55 saturate-50' : ''
+      className={`group/node absolute select-none cursor-grab active:cursor-grabbing rounded-xl transition-shadow duration-150 ${
+        node.bypassed ? 'opacity-50 saturate-50' : ''
       }`}
-      style={{ left: node.x, top: node.y, width: node.width || defaultNodeWidth }}
+      style={{
+        left: node.x,
+        top: node.y,
+        width: node.width || defaultNodeWidth,
+        boxShadow: isExecutingNode
+          ? '0 0 0 1.5px rgba(52,211,153,0.9), 0 16px 40px rgba(0,0,0,0.65), 0 0 28px rgba(52,211,153,0.22)'
+          : isSelected
+            ? `0 0 0 1.5px ${accentHex}, 0 18px 42px rgba(0,0,0,0.68)`
+            : '0 12px 32px rgba(0,0,0,0.52)',
+      }}
       onMouseDown={handleMouseDown}
       onDoubleClick={handleDoubleClick}
     >
       <div
-        className={`bg-surface-dark-3/90 backdrop-blur-md rounded-xl border ${borderColor} overflow-hidden flex flex-col`}
+        className={`bg-[#131419]/96 backdrop-blur-xl rounded-xl border flex flex-col transition-colors ${
+          isSelected ? 'border-white/25' : 'border-white/[0.08] hover:border-white/[0.16]'
+        }`}
       >
-        {/* Header */}
-        <div
-          className={`bg-gradient-to-r ${headerGradient} px-3 py-2 flex items-center gap-2 border-b border-white/10`}
-        >
-          {(() => {
-            const NodeIcon = (Icons as any)[def.icon] || Icons.Box;
-            return <NodeIcon className="w-3.5 h-3.5 text-white/90" />;
-          })()}
-          <span className="text-xs font-medium text-white truncate flex-1">{def.label}</span>
+        {/* Studio Header */}
+        <div className="h-9 px-2.5 flex items-center gap-2 border-b border-white/[0.06] bg-white/[0.02] rounded-t-xl">
+          <div className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${iconChipStyle}`}>
+            {(() => {
+              const NodeIcon = (Icons as any)[def.icon] || Icons.Box;
+              return <NodeIcon className="w-3 h-3" />;
+            })()}
+          </div>
+          <span className="text-[11.5px] font-medium text-zinc-100 truncate flex-1 tracking-[-0.01em]">
+            {def.label}
+          </span>
           {node.bypassed && (
-            <span className="px-1.5 py-0.5 rounded bg-black/40 text-amber-300 text-[8px] font-black uppercase tracking-wider">
+            <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[8.5px] font-semibold">
               Muted
             </span>
           )}
           {!node.bypassed && !isExecutingNode && nodeProgressStep?.[node.id] === 'Cached' && (
-            <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[8px] font-black uppercase tracking-wider">
-              Cached
-            </span>
+            <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-400 text-[8.5px] font-medium">Cached</span>
           )}
           {!node.bypassed &&
             !isExecutingNode &&
             nodeProgressStep?.[node.id] !== 'Cached' &&
             nodeDurations?.[node.id] !== undefined && (
-              <span className="px-1.5 py-0.5 rounded bg-black/30 text-white/80 text-[8px] font-mono font-bold">
+              <span className="px-1.5 py-0.5 rounded bg-white/[0.05] text-zinc-400 text-[8.5px] font-mono">
                 {nodeDurations[node.id]}ms
               </span>
             )}
           {isExecutingNode && (
-            <div className="flex items-center gap-1 bg-white/20 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider">
+            <div className="flex items-center gap-1 bg-emerald-500/15 text-emerald-300 px-1.5 py-0.5 rounded text-[8.5px] font-semibold">
               <Icons.Loader className="w-2.5 h-2.5 animate-spin" />
-              <span>Running</span>
+              <span>Run</span>
             </div>
           )}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleCollapseNode(node.id);
-            }}
-            aria-label={node.collapsed ? 'Expand node' : 'Collapse node'}
-            title={node.collapsed ? 'Expand node (H)' : 'Collapse node (H)'}
-            className="w-4 h-4 rounded bg-white/15 hover:bg-white/30 flex items-center justify-center text-white/80 text-[9px] font-bold"
-          >
-            {node.collapsed ? '+' : '-'}
-          </button>
-          {isSelected && !isExecutingNode && (
+          <div className="flex items-center gap-0.5 opacity-60 group-hover/node:opacity-100 transition-opacity">
             <button
-              onClick={handleDelete}
-              aria-label="Delete node"
-              className="w-4 h-4 rounded-full bg-white/20 hover:bg-white/40 flex items-center justify-center text-white/70 hover:text-white text-xs"
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleCollapseNode(node.id);
+              }}
+              aria-label={node.collapsed ? 'Expand node' : 'Collapse node'}
+              title={node.collapsed ? 'Expand node (H)' : 'Collapse node (H)'}
+              className="w-5 h-5 rounded-md hover:bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white text-[11px] font-medium transition-colors"
             >
-              ×
+              {node.collapsed ? '+' : '-'}
             </button>
-          )}
+            {isSelected && !isExecutingNode && (
+              <button
+                type="button"
+                onClick={handleDelete}
+                aria-label="Delete node"
+                title="Delete node"
+                className="w-5 h-5 rounded-md hover:bg-rose-500/20 flex items-center justify-center text-zinc-400 hover:text-rose-300 transition-colors"
+              >
+                <Icons.X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Progress Bar Loader */}
@@ -194,50 +214,51 @@ export function Node({
           nodeProgress?.[node.id] !== undefined &&
           nodeProgress[node.id] > 0 &&
           nodeProgress[node.id] < 100 && (
-            <div className="bg-surface-dark-2 px-3 py-1.5 border-b border-white/5 space-y-1">
-              <div className="flex justify-between text-[8px] font-mono font-bold text-zinc-400">
-                <span className="uppercase tracking-wider">{nodeProgressStep?.[node.id] || 'Generating'}</span>
-                <span className="text-brand-400">{nodeProgress[node.id]}%</span>
+            <div className="bg-[#0e0f14] px-3 py-1.5 border-b border-white/[0.06] space-y-1">
+              <div className="flex justify-between text-[8.5px] font-mono text-zinc-400">
+                <span>{nodeProgressStep?.[node.id] || 'Generating'}</span>
+                <span className="text-emerald-400">{nodeProgress[node.id]}%</span>
               </div>
-              <div className="w-full bg-white/10 h-1 rounded-full overflow-hidden">
+              <div className="w-full bg-white/[0.07] h-1 rounded-full overflow-hidden">
                 <div
-                  className="bg-gradient-to-r from-brand-500 to-purple-500 h-full transition-all duration-300"
+                  className="bg-emerald-400 h-full transition-all duration-300"
                   style={{ width: `${nodeProgress[node.id]}%` }}
                 />
               </div>
             </div>
           )}
 
-        {/* Ports Container */}
-        <div className="relative px-3 py-2">
-          <div className="space-y-2">
-            {def.inputs.map((port) => (
-              <NodePort
-                key={port.id}
-                port={port}
-                side="input"
-                nodeId={node.id}
-                color={headerGradient.split(' ')[0].replace('from-', 'bg-')}
-                onMouseDown={onPortMouseDown}
-                onMouseUp={onPortMouseUp}
-              />
-            ))}
+        {/* Ports Container — Clean 2-column row so inputs/outputs never overlap settings */}
+        {(def.inputs.length > 0 || def.outputs.length > 0) && (
+          <div className="flex items-start justify-between gap-2 px-3 py-2">
+            <div className="space-y-1 min-w-0 flex-1">
+              {def.inputs.map((port) => (
+                <NodePort
+                  key={port.id}
+                  port={port}
+                  side="input"
+                  nodeId={node.id}
+                  color={portFallback}
+                  onMouseDown={onPortMouseDown}
+                  onMouseUp={onPortMouseUp}
+                />
+              ))}
+            </div>
+            <div className="space-y-1 min-w-0 flex-1 flex flex-col items-end">
+              {def.outputs.map((port) => (
+                <NodePort
+                  key={port.id}
+                  port={port}
+                  side="output"
+                  nodeId={node.id}
+                  color={portFallback}
+                  onMouseDown={onPortMouseDown}
+                  onMouseUp={onPortMouseUp}
+                />
+              ))}
+            </div>
           </div>
-
-          <div className="space-y-2 absolute right-3 top-2">
-            {def.outputs.map((port) => (
-              <NodePort
-                key={port.id}
-                port={port}
-                side="output"
-                nodeId={node.id}
-                color={headerGradient.split(' ')[0].replace('from-', 'bg-')}
-                onMouseDown={onPortMouseDown}
-                onMouseUp={onPortMouseUp}
-              />
-            ))}
-          </div>
-        </div>
+        )}
 
         {/* Custom Interactive Settings Inputs */}
         {isVisible && !node.collapsed && (
@@ -251,7 +272,7 @@ export function Node({
                   value={node.settings.title || ''}
                   onChange={(e) => onSettingsChange?.('title', e.target.value)}
                   placeholder="Section title..."
-                  className="w-full bg-amber-500/10 border border-amber-400/30 rounded-lg px-2 py-1 text-[10px] font-bold text-amber-200 focus:outline-none focus:border-amber-400"
+                  className="w-full bg-white/[0.05] border border-white/[0.12] rounded-lg px-2 py-1 text-[10px] font-semibold text-zinc-100 focus:outline-none focus:border-white/30"
                 />
                 <textarea
                   aria-label="Sticky note body"
@@ -259,7 +280,7 @@ export function Node({
                   value={node.settings.note || ''}
                   onChange={(e) => onSettingsChange?.('note', e.target.value)}
                   placeholder="Write pipeline notes..."
-                  className="w-full bg-black/30 border border-white/10 rounded-lg px-2 py-1.5 text-[10px] text-zinc-200 focus:outline-none focus:border-amber-400 resize-none"
+                  className="w-full bg-black/30 border border-white/10 rounded-lg px-2 py-1.5 text-[10px] text-zinc-200 focus:outline-none focus:border-white/30 resize-none"
                 />
               </div>
             )}
@@ -369,13 +390,13 @@ export function Node({
             {/* NB3 3D CUTOUT LIBRARY NODE */}
             {node.type === 'nb3-cutout' && (
               <div className="space-y-1.5 pt-1 border-t border-white/5" onMouseDown={(e) => e.stopPropagation()}>
-                <label className="text-[9px] text-amber-300/80 uppercase font-black tracking-wider block">
+                <label className="text-[9px] text-zinc-400 uppercase font-medium tracking-wider block">
                   3D Cutout Search (0 Credits)
                 </label>
                 <input
                   aria-label="NB3 3D cutout query"
                   type="text"
-                  className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-2 py-1 text-[10px] text-white focus:outline-none focus:border-amber-400"
+                  className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-2 py-1 text-[10px] text-white focus:outline-none focus:border-white/30"
                   placeholder="e.g. gold crown, dj turntable, mango..."
                   value={node.settings.query || ''}
                   onChange={(e) => onSettingsChange?.('query', e.target.value)}
@@ -554,7 +575,7 @@ export function Node({
                     await executeGraph();
                   }}
                   disabled={isExecuting}
-                  className="w-full mt-2 py-1.5 px-3 text-[9px] font-black uppercase tracking-wider bg-gradient-to-r from-brand-600 to-purple-600 hover:from-brand-500 hover:to-purple-500 text-white rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-md shadow-brand-500/10 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full mt-2 py-1.5 px-3 text-[10px] font-semibold bg-white hover:bg-zinc-200 text-zinc-950 rounded-lg transition-colors flex items-center justify-center gap-1.5 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isExecuting ? (
                     <>
@@ -606,14 +627,14 @@ export function Node({
             {/* COMPOSITE MERGE LAYERS NODE */}
             {node.type === 'merge-layers' && (
               <div className="space-y-1.5 pt-1 border-t border-white/5" onMouseDown={(e) => e.stopPropagation()}>
-                <label className="text-[9px] text-cyan-300/80 uppercase font-black tracking-wider block">
+                <label className="text-[9px] text-zinc-400 uppercase font-medium tracking-wider block">
                   Blend Mode & Opacity
                 </label>
                 <select
                   aria-label="Merge blend mode"
                   value={node.settings.blendMode || 'normal'}
                   onChange={(e) => onSettingsChange?.('blendMode', e.target.value)}
-                  className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-2 py-1 text-[10px] text-white focus:outline-none focus:border-cyan-400"
+                  className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-2 py-1 text-[10px] text-white focus:outline-none focus:border-white/30"
                 >
                   <option value="normal">Normal</option>
                   <option value="multiply">Multiply</option>
@@ -634,7 +655,7 @@ export function Node({
                   step="0.05"
                   value={node.settings.opacity ?? 1}
                   onChange={(e) => onSettingsChange?.('opacity', parseFloat(e.target.value))}
-                  className="w-full h-1 bg-surface-dark-1 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                  className="w-full h-1 bg-surface-dark-1 rounded-lg appearance-none cursor-pointer accent-white"
                 />
               </div>
             )}
@@ -642,7 +663,7 @@ export function Node({
             {/* COMPOSITE A/B SPLIT COMPARE NODE */}
             {node.type === 'compare-ab' && (
               <div className="space-y-1.5 pt-1 border-t border-white/5" onMouseDown={(e) => e.stopPropagation()}>
-                <div className="flex justify-between text-[8px] text-cyan-300 uppercase font-black tracking-wider">
+                <div className="flex justify-between text-[8px] text-zinc-400 uppercase font-medium tracking-wider">
                   <span>Before (A)</span>
                   <span>{node.settings.split ?? 50}%</span>
                   <span>After (B)</span>
@@ -661,7 +682,7 @@ export function Node({
                       <img src={outputs.before.src} alt="Before" className="w-full h-full object-contain" />
                     </div>
                     <div
-                      className="absolute top-0 bottom-0 w-0.5 bg-cyan-400 shadow-[0_0_6px_#22d3ee]"
+                      className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_6px_rgba(255,255,255,0.6)]"
                       style={{ left: `${node.settings.split ?? 50}%` }}
                     />
                   </div>
@@ -677,7 +698,7 @@ export function Node({
                   max="100"
                   value={node.settings.split ?? 50}
                   onChange={(e) => onSettingsChange?.('split', parseInt(e.target.value, 10))}
-                  className="w-full h-1 bg-surface-dark-1 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                  className="w-full h-1 bg-surface-dark-1 rounded-lg appearance-none cursor-pointer accent-white"
                 />
               </div>
             )}
@@ -753,7 +774,7 @@ export function Node({
                     const label = key.replace('Color', '');
                     const color =
                       node.settings[key] ||
-                      (key === 'primaryColor' ? '#7D2AE8' : key === 'secondaryColor' ? '#00C4CC' : '#FFFFFF');
+                      (key === 'primaryColor' ? '#18181B' : key === 'secondaryColor' ? '#71717A' : '#FFFFFF');
                     return (
                       <div
                         key={key}
@@ -796,7 +817,7 @@ export function Node({
                   }}
                   className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-2 py-1 text-[10px] text-white focus:outline-none focus:border-brand-500 font-bold"
                 >
-                  <option value="layer_1 font-bold">Vector Path 1 (Pen Tool)</option>
+                  <option value="layer_1">Vector Path 1 (Pen Tool)</option>
                   <option value="layer_2">Headline Brand Text (Text Tool)</option>
                   <option value="layer_3">Product Cutout Mask (Mask Tool)</option>
                 </select>
@@ -844,13 +865,13 @@ export function Node({
                       <input
                         aria-label="Style text color"
                         type="color"
-                        value={node.settings.color || '#7D2AE8'}
+                        value={node.settings.color || '#E4E4E7'}
                         onChange={(e) => onSettingsChange?.('color', e.target.value)}
                         className="w-5 h-5 rounded cursor-pointer border border-white/10 bg-transparent overflow-hidden"
                         style={{ padding: 0 }}
                       />
                       <span className="text-[8px] font-mono font-bold text-zinc-400">
-                        {node.settings.color || '#7D2A'}
+                        {String(node.settings.color || '#E4E4E7').toUpperCase()}
                       </span>
                     </div>
                   </div>
@@ -870,6 +891,270 @@ export function Node({
                     onChange={(e) => onSettingsChange?.('curvature', parseInt(e.target.value))}
                   />
                 </div>
+              </div>
+            )}
+
+            {/* CINEMA VIDEO, START/END BRIDGE & KLING O1 V2V NODES (Task 9) */}
+            {(node.type === 'cinema-video' || node.type === 'start-end-bridge' || node.type === 'video-edit-o1') && (
+              <div className="space-y-2 pt-1 border-t border-white/5" onMouseDown={(e) => e.stopPropagation()}>
+                {node.type !== 'video-edit-o1' && (
+                  <div>
+                    <label className="text-[8px] text-white/40 uppercase font-black tracking-wider block mb-0.5">
+                      Cinema Model
+                    </label>
+                    <select
+                      aria-label="Cinema Video Model"
+                      value={node.settings.model || 'fal-ai/happy-wan/image-to-video'}
+                      onChange={(e) => onSettingsChange?.('model', e.target.value)}
+                      className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-1.5 py-1 text-[9px] text-white focus:outline-none focus:border-white/30"
+                    >
+                      {(node.type === 'start-end-bridge'
+                        ? BRIDGE_CAPABLE_VIDEO_MODELS
+                        : FRONTIER_VIDEO_MODELS.filter((m) => m.mode !== 'v2v')
+                      ).map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.shortLabel} ({m.credits} cr)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label className="text-[8px] text-white/40 uppercase font-black tracking-wider block mb-0.5">
+                    Render Tier (Draft -&gt; Final)
+                  </label>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: '480p', label: '480p Draft' },
+                        { id: '720p', label: '720p' },
+                        { id: '1080p', label: '1080p Final' },
+                      ] as const
+                    ).map((tier) => (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        onClick={() => onSettingsChange?.('resolution', tier.id)}
+                        className={`py-0.5 px-1 rounded text-[8px] font-medium border cursor-pointer transition-colors ${
+                          (node.settings.resolution || '480p') === tier.id
+                            ? 'bg-white text-zinc-950 border-white font-semibold'
+                            : 'bg-surface-dark-1 text-zinc-400 border-white/10 hover:text-white'
+                        }`}
+                      >
+                        {tier.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {node.type !== 'video-edit-o1' && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div>
+                      <label className="text-[8px] text-white/40 uppercase font-black tracking-wider block mb-0.5">
+                        Camera Rig
+                      </label>
+                      <select
+                        aria-label="Camera Rig"
+                        value={node.settings.rigId || 'dolly-push-in'}
+                        onChange={(e) => onSettingsChange?.('rigId', e.target.value)}
+                        className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-1.5 py-1 text-[9px] text-white focus:outline-none"
+                      >
+                        {CINEMA_CAMERA_RIG_SELECT_OPTIONS.map((r) => (
+                          <option key={r.value} value={r.value}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[8px] text-white/40 uppercase font-black tracking-wider block mb-0.5">
+                        Optical Lens
+                      </label>
+                      <select
+                        aria-label="Optical Lens"
+                        value={node.settings.opticalId || 'none'}
+                        onChange={(e) => onSettingsChange?.('opticalId', e.target.value)}
+                        className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-1.5 py-1 text-[9px] text-white focus:outline-none"
+                      >
+                        {CINEMA_OPTICAL_SELECT_OPTIONS.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="text-[8px] text-white/40 uppercase font-black tracking-wider block mb-0.5">
+                      Ratio
+                    </label>
+                    <select
+                      aria-label="Video Aspect Ratio"
+                      value={node.settings.aspectRatio || '9:16'}
+                      onChange={(e) => onSettingsChange?.('aspectRatio', e.target.value)}
+                      className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-1.5 py-1 text-[9px] text-white focus:outline-none"
+                    >
+                      <option value="9:16">9:16 Reel</option>
+                      <option value="16:9">16:9 Cinema</option>
+                      <option value="1:1">1:1 Square</option>
+                      <option value="4:5">4:5 Feed</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[8px] text-white/40 uppercase font-black tracking-wider block mb-0.5">
+                      Length
+                    </label>
+                    <select
+                      aria-label="Video Duration"
+                      value={node.settings.duration || '5'}
+                      onChange={(e) => onSettingsChange?.('duration', e.target.value)}
+                      className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-1.5 py-1 text-[9px] text-white focus:outline-none"
+                    >
+                      <option value="5">5s</option>
+                      <option value="8">8s</option>
+                      <option value="10">10s</option>
+                    </select>
+                  </div>
+                </div>
+
+                <input
+                  aria-label="Cinema motion prompt"
+                  type="text"
+                  value={node.settings.prompt || ''}
+                  onChange={(e) => onSettingsChange?.('prompt', e.target.value)}
+                  placeholder={node.type === 'video-edit-o1' ? 'Edit lighting or style...' : 'Motion direction...'}
+                  className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-2 py-1 text-[9px] text-white placeholder-white/30 focus:outline-none focus:border-white/30"
+                />
+
+                {node.type !== 'video-edit-o1' && (
+                  <label className="flex items-center gap-1.5 text-[9px] text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(node.settings.generateAudio)}
+                      onChange={(e) => onSettingsChange?.('generateAudio', e.target.checked)}
+                      className="accent-white cursor-pointer"
+                    />
+                    <span>Native Cinema Audio</span>
+                  </label>
+                )}
+              </div>
+            )}
+
+            {/* TALKING PRESENTER NODE (Task 16) */}
+            {node.type === 'talking-presenter' && (
+              <div className="space-y-2 pt-1 border-t border-white/5" onMouseDown={(e) => e.stopPropagation()}>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="text-[8px] text-white/40 uppercase font-black tracking-wider block mb-0.5">
+                      Voice Engine
+                    </label>
+                    <select
+                      aria-label="Talking Presenter Voice Engine"
+                      value={node.settings.voiceModel || 'fal-ai/minimax/speech-02-turbo'}
+                      onChange={(e) => onSettingsChange?.('voiceModel', e.target.value)}
+                      className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-1.5 py-1 text-[9px] text-white focus:outline-none focus:border-white/30"
+                    >
+                      {VOICEOVER_MODELS.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.shortLabel} ({m.credits} cr)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[8px] text-white/40 uppercase font-black tracking-wider block mb-0.5">
+                      Voice Preset
+                    </label>
+                    <select
+                      aria-label="Talking Presenter Voice Preset"
+                      value={node.settings.voicePresetId || 'church-authority'}
+                      onChange={(e) => onSettingsChange?.('voicePresetId', e.target.value)}
+                      className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-1.5 py-1 text-[9px] text-white focus:outline-none focus:border-white/30"
+                    >
+                      {VOICEOVER_VOICE_PRESETS.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <textarea
+                  aria-label="Talking Presenter Script"
+                  rows={2}
+                  value={node.settings.script || ''}
+                  onChange={(e) => onSettingsChange?.('script', e.target.value)}
+                  placeholder="Optional script (if Audio port not wired)..."
+                  className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-2 py-1 text-[9px] text-white placeholder-white/30 focus:outline-none focus:border-white/30 resize-none"
+                />
+              </div>
+            )}
+
+            {/* VIDEO DUBBING & LOCALIZATION NODE (Task 16) */}
+            {node.type === 'video-dub' && (
+              <div className="space-y-2 pt-1 border-t border-white/5" onMouseDown={(e) => e.stopPropagation()}>
+                <div>
+                  <label className="text-[8px] text-white/40 uppercase font-black tracking-wider block mb-0.5">
+                    Target Language
+                  </label>
+                  <select
+                    aria-label="Dub Target Language"
+                    value={node.settings.targetLanguage || 'fr'}
+                    onChange={(e) => onSettingsChange?.('targetLanguage', e.target.value)}
+                    className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-1.5 py-1 text-[9px] text-white focus:outline-none focus:border-white/30"
+                  >
+                    {DUB_TARGET_LANGUAGES.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="text-[8px] text-white/40 uppercase font-black tracking-wider block mb-0.5">
+                      Voice TTS
+                    </label>
+                    <select
+                      aria-label="Dub Voice Engine"
+                      value={node.settings.voiceModel || 'fal-ai/elevenlabs/tts/multilingual-v2'}
+                      onChange={(e) => onSettingsChange?.('voiceModel', e.target.value)}
+                      className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-1.5 py-1 text-[9px] text-white focus:outline-none"
+                    >
+                      {VOICEOVER_MODELS.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.shortLabel}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[8px] text-white/40 uppercase font-black tracking-wider block mb-0.5">
+                      Lip-Sync
+                    </label>
+                    <select
+                      aria-label="Dub LipSync Engine"
+                      value={node.settings.lipSyncModel || 'fal-ai/sync-lipsync/v2'}
+                      onChange={(e) => onSettingsChange?.('lipSyncModel', e.target.value)}
+                      className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-1.5 py-1 text-[9px] text-white focus:outline-none"
+                    >
+                      <option value="fal-ai/sync-lipsync/v2">Sync v2 (50 cr)</option>
+                      <option value="fal-ai/kling-video/lipsync/audio-to-video">Kling (50 cr)</option>
+                    </select>
+                  </div>
+                </div>
+                <input
+                  aria-label="Optional Source Script"
+                  type="text"
+                  value={node.settings.sourceScript || ''}
+                  onChange={(e) => onSettingsChange?.('sourceScript', e.target.value)}
+                  placeholder="Optional script override (skips Whisper)..."
+                  className="w-full bg-surface-dark-1 border border-white/10 rounded-lg px-2 py-1 text-[9px] text-white placeholder-white/30 focus:outline-none focus:border-white/30"
+                />
               </div>
             )}
 
@@ -928,7 +1213,37 @@ export function Node({
         )}
 
         {/* Output Previews */}
-        {isVisible && node.type !== 'mockup-scenic-preset' && hasOutput && imageOutput?.src && (
+        {isVisible && hasOutput && outputs?.video?.src && (
+          <div className="px-3 pb-3 space-y-2" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="w-full rounded-lg bg-surface-dark-2 border border-white/[0.12] overflow-hidden">
+              <video
+                src={outputs.video.src}
+                poster={outputs.video.posterSrc}
+                controls
+                muted
+                loop
+                playsInline
+                className="w-full h-28 object-cover bg-black"
+              />
+            </div>
+            {onCompositeVideoToCanvas && (
+              <button
+                type="button"
+                data-testid="node-composite-video-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCompositeVideoToCanvas(outputs.video, node);
+                }}
+                className="w-full py-1.5 px-2.5 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-[9.5px] font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Icons.Sparkles className="w-3 h-3" />
+                <span>Composite on Editable Canvas</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {isVisible && node.type !== 'mockup-scenic-preset' && hasOutput && !outputs?.video?.src && imageOutput?.src && (
           <div className="px-3 pb-3">
             <div className="w-full h-24 rounded-lg bg-surface-dark-2 border border-white/5 overflow-hidden flex items-center justify-center">
               <img src={imageOutput.src} alt="" className="w-full h-full object-cover opacity-70" />
@@ -936,7 +1251,7 @@ export function Node({
           </div>
         )}
 
-        {isVisible && hasOutput && !imageOutput?.src && (
+        {isVisible && hasOutput && !imageOutput?.src && !outputs?.video?.src && (
           <div className="px-3 pb-2">
             <div className="text-[10px] text-white/40 truncate">
               {Object.keys(outputs)

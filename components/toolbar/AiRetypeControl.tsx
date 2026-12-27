@@ -13,9 +13,10 @@ import {
 interface AiRetypeControlProps {
   layer: ImageLayer;
   onUpdateImageSrc: (newSrc: string) => void;
+  iconOnly?: boolean;
 }
 
-export const AiRetypeControl: React.FC<AiRetypeControlProps> = ({ layer, onUpdateImageSrc }) => {
+export const AiRetypeControl: React.FC<AiRetypeControlProps> = ({ layer, onUpdateImageSrc, iconOnly = false }) => {
   const [open, setOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [isReplacing, setIsReplacing] = useState(false);
@@ -114,15 +115,16 @@ export const AiRetypeControl: React.FC<AiRetypeControlProps> = ({ layer, onUpdat
           }
         }}
         disabled={isScanning || isReplacing}
-        className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1.5 whitespace-nowrap ${
+        className={`${iconOnly ? 'w-8 h-8 justify-center p-0' : 'px-2 py-1.5'} rounded-lg text-[11px] font-semibold border transition-all flex items-center gap-1.5 whitespace-nowrap ${
           open
             ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
-            : 'bg-white/[0.06] hover:bg-white/12 text-zinc-100 border-white/15'
+            : 'bg-black/25 hover:bg-white/[0.06] text-zinc-300 hover:text-white border-white/10 hover:border-white/25'
         } disabled:opacity-50`}
-        title="AI Retype: Identify fonts inside any uploaded flyer or logo and turn raster text into live editable text layers"
+        aria-label="AI Retype — Identify fonts and convert raster text to editable layers"
+        title="AI Retype — Identify fonts & convert raster text into live editable text layers"
       >
-        <Icons.Type className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-        <span>{isScanning ? 'Scanning...' : isReplacing ? 'Retyping...' : 'Retype'}</span>
+        <Icons.Type className={`w-3.5 h-3.5 shrink-0 ${isScanning || isReplacing ? 'animate-pulse' : ''}`} />
+        {!iconOnly && <span>{isScanning ? 'Scanning...' : isReplacing ? 'Retyping...' : 'Retype'}</span>}
       </button>
 
       <Dropdown

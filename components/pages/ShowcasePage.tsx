@@ -1,0 +1,403 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { SEO } from '../SEO';
+import { Icons } from '../../constants';
+import { MarketingShell, MARKETING_PRIMARY_CTA_CLASS, MARKETING_SECONDARY_CTA_CLASS } from '../layout/MarketingShell';
+
+interface ChapterItem {
+  id: string;
+  number: string;
+  title: string;
+  format: string;
+  goal: string;
+  duration: string;
+  summary: string;
+  src: string;
+  poster: string;
+}
+
+const CHAPTERS: ChapterItem[] = [
+  {
+    id: '01',
+    number: '01 / 05',
+    title: 'The Product',
+    format: 'Cinematic product film',
+    goal: 'Brand awareness',
+    duration: '52s',
+    summary:
+      'From the landing hero to the dashboard, canvas size picker, live editor, 4-scene campaign, and exported contact sheet.',
+    src: '/showcase/videos/01-the-product.mp4',
+    poster: '/showcase/thumbs/01.png',
+  },
+  {
+    id: '02',
+    number: '02 / 05',
+    title: 'The Creation',
+    format: 'Creative case study',
+    goal: 'Product discovery',
+    duration: '68s',
+    summary:
+      'One real brief ("THE FUTURE IS EDITABLE.") built inside Kreathief and finished by playing the actual exported 12s MP4.',
+    src: '/showcase/videos/02-the-creation.mp4',
+    poster: '/showcase/thumbs/02.png',
+  },
+  {
+    id: '03',
+    number: '03 / 05',
+    title: 'The Control',
+    format: 'Uninterrupted product demo',
+    goal: 'Differentiation',
+    duration: '52s',
+    summary:
+      'One continuous take with zero jump cuts: live layer toggles, typography styles, undo/redo, transitions, and grayscale contrast QA.',
+    src: '/showcase/videos/03-the-control.mp4',
+    poster: '/showcase/thumbs/03.png',
+  },
+  {
+    id: '04',
+    number: '04 / 05',
+    title: 'The Production',
+    format: 'Creative case study',
+    goal: 'Customer acquisition',
+    duration: '66s',
+    summary:
+      'Adapt one campaign across 4:5, 16:9, 9:16, and 1:1, apply Brand Kits, review CMYK preflight, and open Node Graph Studio.',
+    src: '/showcase/videos/04-the-production.mp4',
+    poster: '/showcase/thumbs/04.png',
+  },
+  {
+    id: '05',
+    number: '05 / 05',
+    title: 'The Difference',
+    format: 'Cinematic product film',
+    goal: 'Conversion',
+    duration: '52s',
+    summary:
+      "The strongest real moments compressed into one launch film, ending with Kreathief's own exported MP4 proof.",
+    src: '/showcase/videos/05-the-difference.mp4',
+    poster: '/showcase/thumbs/05.png',
+  },
+];
+
+const EXPORT_PROOF = [
+  {
+    label: '12s Motion Film (MP4)',
+    spec: '1080 x 1350  |  H.264  |  24 fps  |  2.88 MB',
+    desc: 'Exported straight from Kreathief with zero external video editors.',
+    href: '/showcase/exports/future-is-editable-12s.mp4',
+    filename: 'kreathief-future-is-editable-film-4x5-12s.mp4',
+    type: 'video' as const,
+  },
+  {
+    label: 'Obsidian 4:5 Storyboard',
+    spec: '4 scenes  |  PNG  |  WCAG 18.21:1  |  108 KB',
+    desc: 'Zero-watermark contact sheet ready for review, social, or deck.',
+    href: '/showcase/exports/storyboard-obsidian-4x5.png',
+    filename: 'kreathief-storyboard-obsidian-4x5.png',
+    type: 'image' as const,
+  },
+  {
+    label: 'Paper 16:9 Storyboard',
+    spec: '4 scenes  |  PNG  |  WCAG 17.16:1  |  51 KB',
+    desc: 'Same engine switched to editorial Paper palette for decks and web.',
+    href: '/showcase/exports/storyboard-paper-16x9.png',
+    filename: 'kreathief-storyboard-paper-16x9.png',
+    type: 'image' as const,
+  },
+  {
+    label: 'Interactive Lottie JSON',
+    spec: '1080 x 1350  |  30 fps  |  10 layers  |  19 KB',
+    desc: 'Lightweight vector runtime JSON for web, React, iOS, and Android.',
+    href: '/showcase/exports/scene1-lottie.json',
+    filename: 'kreathief-scene1-lottie.json',
+    type: 'json' as const,
+  },
+];
+
+const PROOF_SHOTS = [
+  {
+    src: '/showcase/shots/dashboard.png',
+    title: 'Studio Dashboard',
+    caption: 'Start from a prompt, a template, or a custom print/social canvas.',
+  },
+  {
+    src: '/showcase/shots/new-design-modal.png',
+    title: 'Print & Social Presets',
+    caption: 'PX, MM, CM, and IN sizing for A4, A3, Reels, Presentations, and Roll-up Banners.',
+  },
+  {
+    src: '/showcase/shots/motion-campaign.png',
+    title: '4-Scene Brief to Motion',
+    caption: 'Turn a post or brief into 4 editable artboards with WCAG contrast readouts.',
+  },
+  {
+    src: '/showcase/shots/editable-layers.png',
+    title: 'Editable Layer Stack',
+    caption: 'Every headline, mark, card, and shape stays live and synchronized to the timeline.',
+  },
+  {
+    src: '/showcase/shots/export-cmyk-pdf.png',
+    title: 'CMYK Preflight Export',
+    caption: 'PNG, SVG, PDF (CMYK with bleed & crop marks), PSD, MP4, WebM, Lottie, and HTML.',
+  },
+  {
+    src: '/showcase/shots/node-graph.png',
+    title: 'Node Workflow Studio',
+    caption: '40 creative nodes and 32 repeatable studio workflow templates on one canvas.',
+  },
+];
+
+export const ShowcasePage: React.FC = () => {
+  const [activeId, setActiveId] = useState<string>('05');
+  const [splitPct, setSplitPct] = useState<number>(50);
+  const active = CHAPTERS.find((c) => c.id === activeId) || CHAPTERS[0];
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
+  return (
+    <MarketingShell
+      activeSection="showcase"
+      ctaLabel="Start Free"
+      heroBackdrop="/images/hero_slide_6.webp"
+      finalCtaTitle="Stop paying for four tools"
+      finalCtaAccent="to ship one campaign."
+      finalCtaSubtitle="Unlimited canvas projects, 50 AI credits per month, transparent PNG, SVG, layered PSD, and 300 DPI CMYK PDF exports. Zero watermarks."
+      finalCtaLabel="Launch Kreathief Free"
+    >
+      <SEO
+        title="Product Showcase & Five-Chapter Film Demo | Kreathief"
+        description="Watch Kreathief build real campaigns live across 5 chapter films, an uninterrupted single-take demo, and downloadable MP4, PNG, and Lottie JSON exports."
+        url="https://www.kreathief.com/showcase"
+      />
+
+      <main className="max-w-7xl mx-auto px-6 pt-10 pb-24 sm:pt-14 sm:pb-32 space-y-24">
+        {/* Hero */}
+        <section className="max-w-3xl space-y-6">
+          <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15">
+            <span className="w-2 h-2 rounded-full bg-emerald-400" aria-hidden="true" />
+            <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-zinc-200">
+              Real Interface. Real Exports. Zero Paid Credits Spent.
+            </span>
+          </div>
+          <h1 className="text-4xl sm:text-6xl font-black tracking-tighter leading-[0.98] text-transparent bg-clip-text bg-gradient-to-b from-white via-white to-neutral-300">
+            Watch Kreathief build the proof.
+          </h1>
+          <p className="text-zinc-300 text-lg leading-relaxed max-w-2xl">
+            Every video, screenshot, storyboard, MP4, and Lottie file on this page was produced inside the real
+            Kreathief application. Compare cinematic launch films with an uninterrupted single-take editing demo, then
+            download the actual exported files.
+          </p>
+          <div className="flex flex-wrap items-center gap-3.5 pt-2">
+            <Link to="/auth?mode=signup&redirect=/editor" className={MARKETING_PRIMARY_CTA_CLASS}>
+              <span>Start Free — No Credit Card</span>
+              <Icons.ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link to="/pricing" className={MARKETING_SECONDARY_CTA_CLASS}>
+              View Plans &amp; Pricing
+            </Link>
+          </div>
+        </section>
+
+        {/* Five-Chapter Story Player */}
+        <section id="films" className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-5">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-widest text-emerald-400 mb-2">Five-Chapter Series</p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                {active.number} — {active.title}
+              </h2>
+            </div>
+            <div className="flex items-center gap-3 text-xs font-mono text-zinc-400">
+              <span className="px-2.5 py-1 rounded border border-white/10 bg-zinc-900">{active.format}</span>
+              <span>{active.duration}</span>
+              <span>1920x1080</span>
+            </div>
+          </div>
+
+          <div className="rounded-2xl overflow-hidden border border-white/10 bg-black">
+            <video
+              key={active.src}
+              src={active.src}
+              poster={active.poster}
+              controls
+              playsInline
+              preload="metadata"
+              className="w-full aspect-video bg-black"
+            />
+          </div>
+          <p className="text-zinc-400 text-sm max-w-3xl">{active.summary}</p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2">
+            {CHAPTERS.map((ch) => {
+              const selected = ch.id === active.id;
+              return (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => setActiveId(ch.id)}
+                  className={`text-left p-4 rounded-xl border transition-colors ${
+                    selected
+                      ? 'border-emerald-500/70 bg-zinc-900 text-white'
+                      : 'border-white/10 bg-zinc-950/60 text-zinc-400 hover:border-white/25 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-[11px] font-mono mb-2">
+                    <span className={selected ? 'text-emerald-400' : 'text-zinc-500'}>{ch.number}</span>
+                    <span className="text-zinc-500">{ch.duration}</span>
+                  </div>
+                  <div className="font-semibold text-sm text-white">{ch.title}</div>
+                  <div className="text-xs text-zinc-400 mt-1">{ch.format}</div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Downloadable Real Export Proof */}
+        <section id="exports" className="space-y-8">
+          <div className="max-w-2xl">
+            <p className="font-mono text-xs uppercase tracking-widest text-emerald-400 mb-2">Download The Proof</p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              Real files exported directly from the canvas
+            </h2>
+            <p className="text-zinc-400 text-sm mt-2">
+              Inspect resolution, frame rate, layer count, and zero-watermark output yourself before creating an
+              account.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {EXPORT_PROOF.map((item) => (
+              <div
+                key={item.href}
+                className="rounded-2xl border border-white/10 bg-zinc-950 overflow-hidden flex flex-col justify-between"
+              >
+                <div>
+                  <div className="bg-black border-b border-white/10 aspect-[16/9] flex items-center justify-center overflow-hidden p-3">
+                    {item.type === 'video' ? (
+                      <video
+                        src={item.href}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="h-full max-h-72 rounded-lg"
+                      />
+                    ) : item.type === 'image' ? (
+                      <img src={item.href} alt={item.label} loading="lazy" className="w-full h-full object-contain" />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 font-mono text-xs text-zinc-300 space-y-2">
+                        <span className="text-emerald-400 uppercase tracking-widest">Lottie Runtime JSON</span>
+                        <span className="text-lg font-bold text-white">10 Editable Animated Layers</span>
+                        <span className="text-zinc-500">w=1080 h=1350 fr=30 op=90 19 KB</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-6 space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="font-semibold text-white">{item.label}</h3>
+                    </div>
+                    <p className="font-mono text-[11px] text-emerald-400">{item.spec}</p>
+                    <p className="text-sm text-zinc-400">{item.desc}</p>
+                  </div>
+                </div>
+                <div className="px-6 pb-6">
+                  <a
+                    href={item.href}
+                    download={item.filename}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-white/15 text-xs font-medium text-white hover:border-emerald-500/60 hover:text-emerald-300 transition-colors"
+                  >
+                    Download {item.type.toUpperCase()}
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Interactive Grayscale Contrast Audit Slider */}
+        <section id="contrast-audit" className="space-y-6">
+          <div className="max-w-2xl">
+            <p className="font-mono text-xs uppercase tracking-widest text-emerald-400 mb-2">Built-In Quality Gate</p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">Interactive Grayscale Contrast Audit</h2>
+            <p className="text-zinc-400 text-sm mt-2">
+              Drag the slider to compare the live campaign canvas in full color versus Kreathief&apos;s one-click
+              monochrome luminance audit.
+            </p>
+          </div>
+
+          <div className="relative rounded-2xl overflow-hidden border border-white/10 bg-black aspect-[16/9]">
+            <img
+              src="/showcase/shots/qa-color.png"
+              alt="Kreathief campaign in full color"
+              loading="lazy"
+              className="absolute inset-0 w-full h-full object-cover select-none pointer-events-none"
+            />
+            <div
+              className="absolute inset-0 overflow-hidden select-none pointer-events-none"
+              style={{ width: `${splitPct}%` }}
+            >
+              <img
+                src="/showcase/shots/qa-grayscale.png"
+                alt="Kreathief campaign under live grayscale contrast audit"
+                loading="lazy"
+                className="absolute inset-0 w-full h-full max-w-none object-cover"
+                style={{ width: splitPct > 0 ? `${(100 / splitPct) * 100}%` : '100%' }}
+              />
+            </div>
+            <div
+              className="absolute top-0 bottom-0 w-[2px] bg-emerald-400 pointer-events-none"
+              style={{ left: `${splitPct}%` }}
+            />
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={splitPct}
+              onChange={(e) => setSplitPct(Number(e.target.value))}
+              aria-label="Compare color campaign and grayscale contrast audit"
+              className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
+            />
+            <div className="absolute top-4 left-4 px-2.5 py-1 rounded bg-[#09090B]/85 border border-white/10 font-mono text-[11px] text-emerald-400 pointer-events-none">
+              GRAYSCALE AUDIT
+            </div>
+            <div className="absolute top-4 right-4 px-2.5 py-1 rounded bg-[#09090B]/85 border border-white/10 font-mono text-[11px] text-zinc-200 pointer-events-none">
+              FULL COLOR
+            </div>
+          </div>
+        </section>
+
+        {/* Studio Screenshot Gallery */}
+        <section id="workspace" className="space-y-8">
+          <div className="max-w-2xl">
+            <p className="font-mono text-xs uppercase tracking-widest text-emerald-400 mb-2">Inside The Studio</p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              One browser workspace from brief to final delivery
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {PROOF_SHOTS.map((shot) => (
+              <figure
+                key={shot.src}
+                className="rounded-[22px] overflow-hidden border border-white/10 hover:border-white/25 transition-colors bg-[#0e0e16]/90 shadow-[0_20px_50px_rgba(0,0,0,0.45)]"
+              >
+                <img
+                  src={shot.src}
+                  alt={shot.title}
+                  loading="lazy"
+                  className="w-full aspect-video object-cover border-b border-white/10"
+                />
+                <figcaption className="p-5 space-y-1.5">
+                  <div className="font-bold text-sm text-white">{shot.title}</div>
+                  <div className="text-xs text-zinc-400 leading-relaxed">{shot.caption}</div>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      </main>
+    </MarketingShell>
+  );
+};

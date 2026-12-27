@@ -59,6 +59,7 @@ const APIPage = React.lazy(() => import('./components/pages/StaticPages').then((
 const NodeWorkspaceLanding = React.lazy(() =>
   import('./components/pages/NodeWorkspaceLanding').then((m) => ({ default: m.NodeWorkspaceLanding }))
 );
+const NodeGraph = React.lazy(() => import('./components/nodes/NodeGraph').then((m) => ({ default: m.NodeGraph })));
 
 const ToolsDirectoryPage = React.lazy(() =>
   import('./components/pages/ToolsDirectoryPage').then((m) => ({ default: m.ToolsDirectoryPage }))
@@ -254,7 +255,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
   }, [setUser]); // Only run on mount (setUser is stable)
 
   useEffect(() => {
-    // Listen for auth state changes
+    // Listen for auth state changes once on mount (never re-subscribe on route transitions)
     const unsubscribe = authService.onAuthChange((updatedUser) => {
       setUser(updatedUser);
       storageService.invalidateProjectsCache();
@@ -293,42 +294,45 @@ export const StudioShell: React.FC<StudioShellProps> = ({
       }
     });
 
-    if (window.location.search.includes('share=')) {
-      const incomingParams = new URLSearchParams(window.location.search);
-      const isReviewMode =
-        incomingParams.get('review') === '1' || incomingParams.get('mode')?.toLowerCase() === 'comment';
-
-      const handleShare = async () => {
-        try {
-          const { parseShareLink } = await import('./utils/shareUtils');
-          const sharedProject = await parseShareLink(window.location.href);
-          if (sharedProject) {
-            setCurrentProject(sharedProject);
-            if (!useStore.getState().user) {
-              setUser({
-                id: 'guest',
-                name: 'Client Reviewer',
-                email: 'guest@kreathief.app',
-                plan: 'free',
-                isGuest: true,
-              });
-            }
-            if (isReviewMode) {
-              useStore.getState().setShowReviewPanel(true);
-            }
-            navigate(isReviewMode ? '/editor?review=1&mode=comment' : '/editor', { replace: true });
-          }
-        } catch (shareErr) {
-          log.error('Failed to parse share link:', shareErr);
-        }
-      };
-      handleShare();
-    }
-
     return () => {
       unsubscribe();
     };
-  }, [location.pathname, navigate, setUser]);
+  }, [navigate, setUser]);
+
+  useEffect(() => {
+    if (!location.search.includes('share=')) {
+      return;
+    }
+    const incomingParams = new URLSearchParams(location.search);
+    const isReviewMode =
+      incomingParams.get('review') === '1' || incomingParams.get('mode')?.toLowerCase() === 'comment';
+
+    const handleShare = async () => {
+      try {
+        const { parseShareLink } = await import('./utils/shareUtils');
+        const sharedProject = await parseShareLink(window.location.href);
+        if (sharedProject) {
+          setCurrentProject(sharedProject);
+          if (!useStore.getState().user) {
+            setUser({
+              id: 'guest',
+              name: 'Client Reviewer',
+              email: 'guest@kreathief.app',
+              plan: 'free',
+              isGuest: true,
+            });
+          }
+          if (isReviewMode) {
+            useStore.getState().setShowReviewPanel(true);
+          }
+          navigate(isReviewMode ? '/editor?review=1&mode=comment' : '/editor', { replace: true });
+        }
+      } catch (shareErr) {
+        log.error('Failed to parse share link:', shareErr);
+      }
+    };
+    handleShare();
+  }, [location.search, navigate, setUser]);
 
   // Local-First: Background Persistence
   useEffect(() => {
@@ -479,7 +483,24 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             path="/node"
             element={
               <Suspense fallback={<LoadingFallback />}>
-                <NodeWorkspaceLanding />
+                {user ? (
+                  <div className="fixed inset-0 z-[100] bg-surface-dark-2">
+                    <NodeGraph
+                      onClose={() => navigate('/editor')}
+                      onExportToCanvas={async (result) => {
+                        const { extractNodeVideoPayload, stageVideoShotForEditor } =
+                          await import('./services/nodeVideoToCanvasService');
+                        const videoPayload = extractNodeVideoPayload(result);
+                        if (videoPayload) {
+                          stageVideoShotForEditor(videoPayload);
+                        }
+                        navigate('/editor');
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <NodeWorkspaceLanding />
+                )}
               </Suspense>
             }
           />
@@ -720,6 +741,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
           />
           <Route path="/pricing" element={<Navigate to="/#pricing" replace />} />
           <Route path="/canvas" element={<Navigate to="/node" replace />} />
+          <Route path="/nodes" element={<Navigate to="/node" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

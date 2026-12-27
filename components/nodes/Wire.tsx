@@ -5,6 +5,7 @@ interface WireProps {
   fromY: number;
   toX: number;
   toY: number;
+  color?: string;
   isActive: boolean;
   isSelected?: boolean;
   onMouseEnter: () => void;
@@ -18,6 +19,7 @@ export function Wire({
   fromY,
   toX,
   toY,
+  color = '#71717a',
   isActive,
   isSelected = false,
   onMouseEnter,
@@ -27,11 +29,13 @@ export function Wire({
 }: WireProps) {
   const [isHovered, setIsHovered] = useState(false);
 
-  const dx = Math.abs(toX - fromX) * 0.5;
-  const path = `M ${fromX},${fromY} C ${fromX + dx},${fromY} ${toX - dx},${toY} ${toX},${toY}`;
+  // Smooth studio bezier tension (handles short and loopback wires gracefully)
+  const rawDx = toX - fromX;
+  const curveOffset = Math.max(52, Math.abs(rawDx) * 0.52);
+  const path = `M ${fromX},${fromY} C ${fromX + curveOffset},${fromY} ${toX - curveOffset},${toY} ${toX},${toY}`;
   const midX = (fromX + toX) / 2;
   const midY = (fromY + toY) / 2;
-  const pathId = `${fromX}-${fromY}-${toX}-${toY}`.replace(/\./g, '-');
+  const pathId = `wire-${Math.round(fromX)}-${Math.round(fromY)}-${Math.round(toX)}-${Math.round(toY)}`;
 
   const handleMouseEnter = useCallback(() => {
     setIsHovered(true);
@@ -43,16 +47,18 @@ export function Wire({
     onMouseLeave();
   }, [onMouseLeave]);
 
-  const strokeColor = isHovered ? '#ef4444' : isSelected ? '#f59e0b' : isActive ? '#7D2AE8' : 'rgba(255,255,255,0.28)';
+  const strokeColor = isHovered ? '#f87171' : isSelected ? '#ffffff' : isActive ? '#e4e4e7' : color;
+  const baseOpacity = isHovered || isSelected ? 1 : isActive ? 0.95 : 0.55;
 
   return (
     <g>
+      {/* Wide invisible hit target for easy hover/selection */}
       <path
-        id={`path-${pathId}`}
+        id={pathId}
         d={path}
         fill="none"
         stroke="transparent"
-        strokeWidth={14}
+        strokeWidth={16}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         onClick={(e) => {
@@ -65,33 +71,47 @@ export function Wire({
         }}
         style={{ cursor: 'pointer', pointerEvents: 'stroke' }}
       />
+      {/* Subtle outer halo on active, selected, or hovered wires */}
+      {(isActive || isSelected || isHovered) && (
+        <path
+          d={path}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={isSelected || isHovered ? 7 : 5}
+          strokeLinecap="round"
+          style={{ pointerEvents: 'none', opacity: isHovered ? 0.22 : 0.16 }}
+        />
+      )}
+      {/* Primary crisp bezier stroke */}
       <path
         d={path}
         fill="none"
         stroke={strokeColor}
-        strokeWidth={isSelected || isHovered ? 3 : 2}
-        className="transition-all duration-200"
-        style={{ pointerEvents: 'none' }}
+        strokeWidth={isSelected || isHovered ? 2.5 : 2}
+        strokeLinecap="round"
+        className="transition-all duration-150"
+        style={{ pointerEvents: 'none', opacity: baseOpacity }}
       />
+      {/* Flowing dashed highlight during execution */}
       {isActive && (
         <path
           d={path}
           fill="none"
-          stroke="#7D2AE8"
-          strokeWidth={2}
-          strokeDasharray="4,12"
+          stroke="#ffffff"
+          strokeWidth={1.5}
+          strokeDasharray="4 14"
           className="animate-[dash_1s_linear_infinite]"
-          style={{ pointerEvents: 'none', opacity: 0.5 }}
+          style={{ pointerEvents: 'none', opacity: 0.45 }}
         />
       )}
-      {/* Animated Flowing Neon Particle */}
       {isActive && (
-        <circle r="3.5" fill="#00C4CC" style={{ filter: 'drop-shadow(0 0 3px #00C4CC)' }}>
-          <animateMotion dur="1.8s" repeatCount="indefinite">
-            <mpath href={`#path-${pathId}`} />
+        <circle r="3" fill={color} style={{ filter: `drop-shadow(0 0 4px ${color})` }}>
+          <animateMotion dur="1.6s" repeatCount="indefinite">
+            <mpath href={`#${pathId}`} />
           </animateMotion>
         </circle>
       )}
+      {/* Midpoint quick-disconnect control */}
       {(isHovered || isSelected) && (
         <g
           transform={`translate(${midX}, ${midY})`}
@@ -101,7 +121,7 @@ export function Wire({
           }}
           style={{ cursor: 'pointer', pointerEvents: 'all' }}
         >
-          <circle r={9} fill="#18181b" stroke={isHovered ? '#ef4444' : '#f59e0b'} strokeWidth={1.5} />
+          <circle r={10} fill="#111113" stroke={isHovered ? '#f87171' : '#ffffff'} strokeWidth={1.5} />
           <line x1={-3} y1={-3} x2={3} y2={3} stroke="#ffffff" strokeWidth={1.5} strokeLinecap="round" />
           <line x1={3} y1={-3} x2={-3} y2={3} stroke="#ffffff" strokeWidth={1.5} strokeLinecap="round" />
         </g>

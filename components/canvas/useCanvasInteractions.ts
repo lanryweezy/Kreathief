@@ -88,8 +88,8 @@ export const useCanvasInteractions = ({
   onSelectLayer,
   onMultiSelectLayer,
   setSelectedLayerIds,
-  onBeginBatch,
-  onEndBatch,
+  onBeginBatch: _onBeginBatch,
+  onEndBatch: _onEndBatch,
   onInteractionStart,
   onContextMenu,
   isDrawing,
@@ -98,7 +98,6 @@ export const useCanvasInteractions = ({
   setIsInteracting: _setIsInteracting,
 }: UseCanvasInteractionsProps) => {
   const layerRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const lastPinchDistanceRef = useRef<number | null>(null);
   const selectedLayerIdsRef = useRef(selectedLayerIds);
   selectedLayerIdsRef.current = selectedLayerIds;
   const layersRef = useRef(layers);
@@ -143,6 +142,15 @@ export const useCanvasInteractions = ({
       viewportRef,
     });
 
+  // Stabilize commit handler so dragging and transformation hooks do not re-bind on every render
+  const handleCommitLayers = useCallback(
+    (updates: Record<string, Partial<Layer>>) => {
+      setInteractionPreviewUpdates({});
+      onUpdateLayers(updates);
+    },
+    [onUpdateLayers]
+  );
+
   // 3. Dragging Hook
   const {
     dragState: _dragState,
@@ -159,10 +167,7 @@ export const useCanvasInteractions = ({
     selectedLayerIds,
     activeArtboard,
     zoom,
-    onUpdateLayers: (updates) => {
-      setInteractionPreviewUpdates({});
-      onUpdateLayers(updates);
-    },
+    onUpdateLayers: handleCommitLayers,
     onPreviewLayers: setInteractionPreviewUpdates,
     onSelectLayer,
     onMultiSelectLayer,
@@ -184,10 +189,7 @@ export const useCanvasInteractions = ({
     layers,
     selectedLayerIds,
     zoom,
-    onUpdateLayers: (updates) => {
-      setInteractionPreviewUpdates({});
-      onUpdateLayers(updates);
-    },
+    onUpdateLayers: handleCommitLayers,
     onPreviewLayers: setInteractionPreviewUpdates,
     panOffset,
     viewportRef,

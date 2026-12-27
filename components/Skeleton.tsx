@@ -74,6 +74,33 @@ export const GridSkeleton = ({ items = 6 }: { items?: number }) => (
   </div>
 );
 
+// Brand Kit card skeleton — matches BrandPanel search, category pills, and kit swatch cards
+export const BrandKitSkeleton = ({ items = 3 }: { items?: number }) => (
+  <div className="p-4 space-y-3" role="status" aria-label="Loading brand kits..." aria-busy="true">
+    <Skeleton className="h-9 w-full rounded-lg" />
+    <div className="flex gap-1.5">
+      <Skeleton className="h-6 w-12 rounded-md" />
+      <Skeleton className="h-6 w-16 rounded-md" />
+      <Skeleton className="h-6 w-20 rounded-md" />
+    </div>
+    <div className="space-y-3 pt-1">
+      {Array.from({ length: items }).map((_, i) => (
+        <div key={i} className="rounded-xl bg-surface-dark-3 border border-white/5 p-3 space-y-2.5">
+          <div className="space-y-1.5">
+            <Skeleton className="h-3.5 w-2/3 rounded" />
+            <Skeleton className="h-4 w-20 rounded-full opacity-70" />
+          </div>
+          <div className="grid grid-cols-5 gap-1.5">
+            {Array.from({ length: 5 }).map((__, s) => (
+              <Skeleton key={s} className="h-7 rounded-lg" />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
 // Card skeleton — single project/design card
 export const CardSkeleton = () => (
   <div

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
@@ -22,6 +22,24 @@ export const ContextSmartPropertiesRail: React.FC<ContextSmartPropertiesRailProp
   ({ onOpenNewCustomSize }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [showAdvanced, setShowAdvanced] = useState(false);
+
+    useEffect(() => {
+      const handleToggle = () => setIsOpen((prev) => !prev);
+      const handleClose = () => setIsOpen(false);
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && isOpen) {
+          setIsOpen(false);
+        }
+      };
+      window.addEventListener('toggle-context-inspector', handleToggle);
+      window.addEventListener('close-context-inspector', handleClose);
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        window.removeEventListener('toggle-context-inspector', handleToggle);
+        window.removeEventListener('close-context-inspector', handleClose);
+        window.removeEventListener('keydown', handleKeyDown);
+      };
+    }, [isOpen]);
 
     const selectedLayer = useStore(selectedLayerSelector);
     const {
@@ -62,21 +80,7 @@ export const ContextSmartPropertiesRail: React.FC<ContextSmartPropertiesRailProp
     );
 
     if (!isOpen) {
-      return (
-        <div className="hidden xl:flex flex-col items-center py-3 px-1 bg-surface-dark-2/90 border-l border-white/10 shrink-0 z-30">
-          <button
-            type="button"
-            data-testid="context-properties-rail-toggle"
-            onClick={() => setIsOpen(true)}
-            title="Open Context-Smart Properties Rail"
-            aria-label="Open Context-Smart Properties Rail"
-            className="p-2 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-300 hover:text-white border border-white/10 transition-colors flex flex-col items-center gap-1.5 cursor-pointer"
-          >
-            <Icons.Sliders className="w-4 h-4" />
-            <span className="text-[9px] font-bold uppercase tracking-widest [writing-mode:vertical-rl]">Inspect</span>
-          </button>
-        </div>
-      );
+      return null;
     }
 
     const contextLabel =
@@ -94,7 +98,7 @@ export const ContextSmartPropertiesRail: React.FC<ContextSmartPropertiesRailProp
       <aside
         data-testid="context-properties-rail"
         aria-label="Context-Smart Properties Rail"
-        className="hidden xl:flex flex-col w-64 shrink-0 bg-surface-dark-2/95 border-l border-white/10 z-30 overflow-hidden select-none"
+        className="hidden lg:flex flex-col w-64 shrink-0 bg-surface-dark-2/95 border-l border-white/10 z-30 overflow-hidden select-none"
       >
         <div className="h-11 px-3.5 border-b border-white/10 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 min-w-0">

@@ -15,6 +15,13 @@ import {
   DesignStylesDemo,
 } from './featureDemos/FeatureDemos';
 import { ToolWorkbench } from './ToolWorkbench';
+import {
+  MarketingShell,
+  MarketingStudioProofStrip,
+  MARKETING_CARD_CLASS,
+  MARKETING_PRIMARY_CTA_CLASS,
+  MARKETING_SECONDARY_CTA_CLASS,
+} from '../layout/MarketingShell';
 
 export const FeatureLandingPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -24,22 +31,25 @@ export const FeatureLandingPage: React.FC = () => {
   const feature: FeaturePageData | undefined = resolveFeaturePage(slug);
 
   React.useEffect(() => {
+    window.scrollTo(0, 0);
     if (feature) {
       analyticsService.trackFunnelStep('landing_view', { slug: feature.slug });
     }
-  }, [feature?.slug]);
+  }, [feature]);
 
   if (!feature) {
     return (
-      <div className="min-h-dvh bg-surface-dark-1 text-white flex flex-col items-center justify-center p-6 text-center">
-        <h1 className="text-3xl font-extrabold mb-4">Creative Tool Not Found</h1>
-        <p className="text-gray-400 mb-8 max-w-md">
-          Explore our suite of agentic creative tools or head back to the editor.
-        </p>
-        <Link to="/tools" className="px-6 py-3 bg-brand-600 hover:bg-brand-500 rounded-xl font-bold transition-all">
-          View All Creative Tools
-        </Link>
-      </div>
+      <MarketingShell activeSection="tools">
+        <div className="max-w-3xl mx-auto px-6 py-28 text-center">
+          <h1 className="text-3xl sm:text-5xl font-black tracking-tight mb-4">Creative Tool Not Found</h1>
+          <p className="text-zinc-400 mb-8 max-w-md mx-auto">
+            Explore our suite of browser-native creative tools or head straight into the studio.
+          </p>
+          <Link to="/tools" className={MARKETING_PRIMARY_CTA_CLASS}>
+            View All Creative Tools
+          </Link>
+        </div>
+      </MarketingShell>
     );
   }
 
@@ -71,8 +81,16 @@ export const FeatureLandingPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-dvh bg-surface-dark-1 text-white selection:bg-brand-500 selection:text-white">
-      {/* Dynamic SEO Meta & Microdata */}
+    <MarketingShell
+      activeSection="tools"
+      ctaLabel="Launch Studio"
+      onCtaClick={() => handleLaunchEditor()}
+      heroBackdrop="/images/hero_slide_1.webp"
+      finalCtaTitle={`Master ${feature.title}`}
+      finalCtaAccent="inside Kreathief."
+      finalCtaSubtitle={feature.subheadline}
+      finalCtaLabel={feature.heroCta}
+    >
       <SEO
         title={feature.metaTitle}
         description={feature.metaDescription}
@@ -83,152 +101,128 @@ export const FeatureLandingPage: React.FC = () => {
         <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       </Helmet>
 
-      {/* Global Minimal Header */}
-      <header className="h-16 border-b border-white/10 px-6 sm:px-12 flex items-center justify-between bg-surface-dark-2/80 backdrop-blur-md sticky top-0 z-50">
-        <Link to="/" className="flex items-center gap-2.5 group">
-          <div className="w-8 h-8 rounded-lg bg-surface-dark-3 border border-white/10 flex items-center justify-center p-1.5 shadow-sm group-hover:border-brand-500/50 transition-colors">
-            <img src="/logo.svg" alt="Kreathief" className="w-full h-full object-contain" />
-          </div>
-          <span className="font-extrabold tracking-tight text-lg text-white">Kreathief</span>
-          <span className="text-gray-500 text-sm hidden sm:inline">/</span>
-          <span className="text-gray-400 text-xs font-semibold uppercase tracking-wider hidden sm:inline">
-            {isSegmentPage ? 'Solutions' : 'Tools'}
-          </span>
-        </Link>
-
-        <div className="flex items-center gap-4">
-          <Link
-            to="/tools"
-            className="text-xs text-gray-300 hover:text-white font-medium transition-colors hidden md:block"
-          >
-            All Creative Tools
+      <main className="max-w-6xl mx-auto px-6 pt-8 pb-24 sm:pt-12 sm:pb-32">
+        {/* Breadcrumb */}
+        <nav aria-label="Breadcrumb" className="flex items-center justify-center gap-2 text-xs text-zinc-500 mb-8">
+          <Link to="/" className="hover:text-white transition-colors">
+            Home
           </Link>
-          <button
-            onClick={() => handleLaunchEditor()}
-            className="px-4 py-2 text-xs font-bold bg-brand-600 hover:bg-brand-500 text-white rounded-lg shadow-glow-brand transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5"
-          >
-            <span>Open Canvas</span>
-            <Icons.ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </header>
+          <span>/</span>
+          <Link to="/tools" className="hover:text-white transition-colors">
+            {isSegmentPage ? 'Solutions' : 'Tools'}
+          </Link>
+          <span>/</span>
+          <span className="text-zinc-300">{feature.title}</span>
+        </nav>
 
-      {/* Hero Section */}
-      <main className="max-w-6xl mx-auto px-6 pt-12 pb-20 sm:pt-20 sm:pb-28">
-        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-500/10 border border-brand-500/30 text-brand-300 text-xs font-bold uppercase tracking-wider mb-6">
-            <Icons.Sparkles className="w-3.5 h-3.5 text-brand-400" />
+        {/* Hero Section */}
+        <div className="text-center max-w-4xl mx-auto mb-14 sm:mb-16">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-zinc-200 text-[11px] font-bold uppercase tracking-[0.18em] mb-6">
+            <Icons.Sparkles className="w-3.5 h-3.5 text-white" />
             <span>{feature.badge}</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight leading-[1.1] mb-6 text-transparent bg-clip-text bg-gradient-to-b from-white via-gray-100 to-gray-400">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-[68px] font-black tracking-tighter leading-[0.98] mb-6 text-transparent bg-clip-text bg-gradient-to-b from-white via-white to-neutral-300">
             {feature.headline}
           </h1>
 
-          <p className="text-base sm:text-lg text-gray-400 leading-relaxed mb-8">{feature.subheadline}</p>
+          <p className="text-base sm:text-lg md:text-xl text-zinc-300 max-w-2xl mx-auto leading-relaxed mb-9 font-medium">
+            {feature.subheadline}
+          </p>
 
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
             <button
+              type="button"
               onClick={() => handleLaunchEditor()}
-              className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-extrabold rounded-xl shadow-lg shadow-purple-950/50 hover:scale-105 transition-all text-sm flex items-center justify-center gap-2"
+              className={`${MARKETING_PRIMARY_CTA_CLASS} w-full sm:w-auto px-9 py-4`}
             >
               <span>{feature.heroCta}</span>
               <Icons.ArrowRight className="w-4 h-4" />
             </button>
-            <Link
-              to="/tools"
-              className="w-full sm:w-auto px-6 py-4 bg-surface-dark-2 hover:bg-surface-dark-3 text-gray-300 hover:text-white font-semibold rounded-xl border border-white/10 transition-colors text-sm text-center"
-            >
-              Explore 6+ Free Tools
+            <Link to="/tools" className={`${MARKETING_SECONDARY_CTA_CLASS} w-full sm:w-auto`}>
+              Explore All Free Tools
             </Link>
           </div>
-          <p className="text-[11px] text-gray-500 mt-3">
-            Free to use in browser • No credit card required • Instant high-res export
-          </p>
+          <MarketingStudioProofStrip className="mt-7" />
         </div>
 
-        {/* Interactive Feature Demo Sandbox */}
-        <div className="relative rounded-2xl overflow-hidden border border-hairline bg-surface-dark-2 shadow-elevated p-4 sm:p-8 max-w-4xl mx-auto mb-24">
-          <div className="flex items-center justify-between border-b border-hairline pb-4 mb-6">
+        {/* Interactive Feature Demo Sandbox (matches Home Page 3D Product Frame) */}
+        <div className="relative rounded-[28px] overflow-hidden border border-white/15 bg-[#0e0e16]/95 backdrop-blur-3xl shadow-[0_40px_100px_rgba(0,0,0,0.8)] p-4 sm:p-8 max-w-5xl mx-auto mb-24">
+          <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
             <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-red-500/80" />
-              <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
-              <div className="w-3 h-3 rounded-full bg-green-500/80" />
-              <span className="text-xs text-content-secondary font-mono ml-2">
+              <div className="w-3 h-3 rounded-full bg-white/15" />
+              <div className="w-3 h-3 rounded-full bg-white/15" />
+              <div className="w-3 h-3 rounded-full bg-white/15" />
+              <span className="text-xs text-zinc-400 font-mono ml-2">
                 kreathief.com/editor?tool={feature.editorToolParam || feature.slug}
               </span>
             </div>
-            <span className="text-micro bg-brand-500/15 text-brand-400 font-semibold px-2 py-0.5 rounded border border-brand-500/30">
+            <span className="text-[10px] bg-white/[0.08] text-zinc-200 font-bold uppercase tracking-widest px-2.5 py-1 rounded-full border border-white/15">
               Interactive Workbench
             </span>
           </div>
 
           <ToolWorkbench feature={feature} onLaunchEditor={handleLaunchEditor} />
 
-          {/* Deeply Interactive Custom Feature Demos */}
           {feature.demoType === 'eraser' && <EraserDemo onLaunchEditor={handleLaunchEditor} />}
-
           {feature.demoType === 'bg_remove' && <BgRemoveDemo onLaunchEditor={handleLaunchEditor} />}
-
           {feature.demoType === 'mockup' && <MockupDemo onLaunchEditor={handleLaunchEditor} />}
-
           {feature.demoType === 'vector' && <VectorizerDemo onLaunchEditor={handleLaunchEditor} />}
-
           {feature.demoType === 'resize' && <SmartResizeDemo onLaunchEditor={handleLaunchEditor} />}
-
           {feature.demoType === 'styles' && <DesignStylesDemo onLaunchEditor={handleLaunchEditor} />}
         </div>
 
         {/* Core Value Proposition Grid */}
         <section className="mb-24">
           <div className="text-center mb-12">
-            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight mb-3">
+            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">Studio Precision</span>
+            <h2 className="text-3xl sm:text-4xl font-black tracking-tight mt-2 mb-3 text-white">
               Why creators love our {feature.title.toLowerCase()}
             </h2>
-            <p className="text-gray-400 text-sm max-w-xl mx-auto">
-              Engineered with modern browser technologies and production AI models for speed and privacy.
+            <p className="text-zinc-400 text-sm sm:text-base max-w-xl mx-auto">
+              Engineered with modern browser technologies and production AI models for speed, layer control, and
+              privacy.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {feature.benefits.map((benefit, idx) => (
-              <div
-                key={idx}
-                className="p-6 rounded-2xl bg-surface-dark-2 border border-white/5 hover:border-brand-500/30 transition-all hover:translate-y-[-2px] group"
-              >
-                <div className="w-10 h-10 rounded-xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400 mb-4 group-hover:scale-110 transition-transform">
-                  <Icons.Check className="w-5 h-5 text-brand-400" />
+              <div key={idx} className={`${MARKETING_CARD_CLASS} p-7 hover:-translate-y-0.5 group`}>
+                <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/15 flex items-center justify-center text-white mb-5 group-hover:scale-105 transition-transform">
+                  <Icons.Check className="w-5 h-5 text-white" />
                 </div>
-                <h3 className="text-lg font-bold text-white mb-2">{benefit.title}</h3>
-                <p className="text-gray-400 text-sm leading-relaxed">{benefit.description}</p>
+                <h3 className="text-lg font-bold tracking-tight text-white mb-2">{benefit.title}</h3>
+                <p className="text-zinc-400 text-sm leading-relaxed">{benefit.description}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* 3-Step Walkthrough */}
-        <section className="mb-24 bg-surface-dark-2/40 border border-white/5 rounded-3xl p-8 sm:p-12">
+        <section className="mb-24 rounded-[32px] border border-white/10 bg-[#0e0e16]/85 p-8 sm:p-12 shadow-[0_24px_70px_rgba(0,0,0,0.45)]">
           <div className="text-center mb-12">
-            <span className="text-xs font-bold text-brand-400 uppercase tracking-widest">Simple 3-Step Process</span>
-            <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight mt-2">How to use the {feature.title}</h2>
+            <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-[0.18em]">Simple 3-Step Flow</span>
+            <h2 className="text-3xl sm:text-4xl font-black tracking-tight mt-2 text-white">
+              How to use the {feature.title}
+            </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {feature.steps.map((st, idx) => (
-              <div key={idx} className="flex flex-col relative">
-                <span className="text-4xl font-black text-white/10 mb-2 font-mono">{st.step}</span>
+              <div key={idx} className="flex flex-col p-6 rounded-2xl bg-white/[0.02] border border-white/[0.07]">
+                <span className="text-3xl font-black text-white/25 mb-3 font-mono">{st.step}</span>
                 <h3 className="text-lg font-bold text-white mb-2">{st.title}</h3>
-                <p className="text-gray-400 text-sm leading-relaxed">{st.description}</p>
+                <p className="text-zinc-400 text-sm leading-relaxed">{st.description}</p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* Long-form overview: plain-text substance for readers and search engines */}
+        {/* Long-form overview */}
         {feature.overview && feature.overview.length > 0 && (
           <section className="max-w-3xl mx-auto mb-24" data-testid="feature-overview">
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-6">About {feature.title}</h2>
-            <div className="space-y-4 text-gray-300 text-sm sm:text-base leading-relaxed">
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight mb-6 text-white">About {feature.title}</h2>
+            <div className="space-y-4 text-zinc-300 text-sm sm:text-base leading-relaxed">
               {feature.overview.map((paragraph, idx) => (
                 <p key={idx}>{paragraph}</p>
               ))}
@@ -236,33 +230,35 @@ export const FeatureLandingPage: React.FC = () => {
           </section>
         )}
 
-        {/* FAQ Accordion Section (Schema.org Microdata Backed) */}
+        {/* FAQ Accordion Section */}
         <section className="max-w-3xl mx-auto mb-24">
           <div className="text-center mb-12">
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">Frequently Asked Questions</h2>
-            <p className="text-gray-400 text-sm">Everything you need to know about {feature.title}.</p>
+            <h2 className="text-2xl sm:text-4xl font-black tracking-tight mb-2 text-white">
+              Frequently Asked Questions
+            </h2>
+            <p className="text-zinc-400 text-sm">Everything you need to know about {feature.title}.</p>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             {feature.faqs.map((faq, i) => {
               const isOpen = openFaq === i;
               return (
                 <div
                   key={i}
-                  className="rounded-xl border border-white/10 bg-surface-dark-2 overflow-hidden transition-colors"
+                  className="rounded-2xl border border-white/10 bg-[#0e0e16]/90 overflow-hidden transition-colors hover:border-white/20"
                 >
                   <button
+                    type="button"
                     onClick={() => setOpenFaq(isOpen ? null : i)}
                     aria-expanded={isOpen}
-                    className="w-full text-left px-6 py-4 flex items-center justify-between font-bold text-sm text-gray-200 hover:text-white"
+                    className="w-full text-left px-6 py-4 flex items-center justify-between font-bold text-sm text-zinc-100 hover:text-white"
                   >
                     <span>{faq.question}</span>
-                    <span className="text-brand-400 text-lg ml-4">{isOpen ? '−' : '+'}</span>
+                    <span className="text-white text-lg ml-4 font-mono">{isOpen ? '-' : '+'}</span>
                   </button>
-                  {/* Answers stay in the DOM (hidden when collapsed) so search engines can read every one */}
                   <div
                     hidden={!isOpen}
-                    className="px-6 pb-5 text-gray-400 text-xs sm:text-sm leading-relaxed border-t border-white/5 pt-3"
+                    className="px-6 pb-5 text-zinc-400 text-xs sm:text-sm leading-relaxed border-t border-white/[0.07] pt-3"
                   >
                     {faq.answer}
                   </div>
@@ -276,11 +272,11 @@ export const FeatureLandingPage: React.FC = () => {
         <section className="border-t border-white/10 pt-16">
           <div className="flex flex-col sm:flex-row items-baseline justify-between mb-8 gap-2">
             <div>
-              <h2 className="text-xl font-bold">Related Creative Tools</h2>
-              <p className="text-gray-400 text-xs mt-1">Supercharge your designs with our companion utilities.</p>
+              <h2 className="text-2xl font-black tracking-tight text-white">Related Creative Tools</h2>
+              <p className="text-zinc-400 text-xs mt-1">Continue your workflow with companion studio utilities.</p>
             </div>
-            <Link to="/tools" className="text-xs text-brand-400 hover:underline font-semibold">
-              View All Tools →
+            <Link to="/tools" className="text-xs text-white hover:underline font-bold">
+              View All Tools -&gt;
             </Link>
           </div>
 
@@ -294,43 +290,19 @@ export const FeatureLandingPage: React.FC = () => {
                 <Link
                   key={relSlug}
                   to={`/tools/${relSlug}`}
-                  className="p-5 rounded-xl bg-surface-dark-2 border border-white/5 hover:border-brand-500/40 hover:bg-surface-dark-3 transition-all group"
+                  className={`${MARKETING_CARD_CLASS} p-6 hover:-translate-y-0.5 group`}
                 >
-                  <span className="text-[10px] text-brand-400 uppercase font-black tracking-widest block mb-2">
+                  <span className="text-[10px] text-zinc-300 uppercase font-black tracking-widest block mb-2">
                     {rel.badge}
                   </span>
-                  <h3 className="font-bold text-white group-hover:text-brand-300 transition-colors mb-1.5 text-sm">
-                    {rel.title}
-                  </h3>
-                  <p className="text-gray-400 text-xs line-clamp-2 leading-relaxed">{rel.headline}</p>
+                  <h3 className="text-base font-bold text-white mb-1.5">{rel.title}</h3>
+                  <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">{rel.subheadline}</p>
                 </Link>
               );
             })}
           </div>
         </section>
       </main>
-
-      {/* Global Minimal Footer */}
-      <footer className="border-t border-white/10 py-10 px-6 sm:px-12 bg-surface-dark-2 text-xs text-gray-500 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div>© {new Date().getFullYear()} Street Heart Technologies (Kreathief). All rights reserved.</div>
-        <div className="flex items-center gap-6">
-          <Link to="/" className="hover:text-gray-300">
-            Home
-          </Link>
-          <Link to="/tools" className="hover:text-gray-300">
-            Creative Tools
-          </Link>
-          <Link to="/blog" className="hover:text-gray-300">
-            Blog & Insights
-          </Link>
-          <Link to="/privacy" className="hover:text-gray-300">
-            Privacy Policy
-          </Link>
-          <Link to="/terms" className="hover:text-gray-300">
-            Terms of Service
-          </Link>
-        </div>
-      </footer>
-    </div>
+    </MarketingShell>
   );
 };

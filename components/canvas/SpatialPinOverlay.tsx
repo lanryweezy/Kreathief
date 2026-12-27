@@ -2,12 +2,21 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useStore } from '../../store/useStore';
 import { Icons } from '../../constants';
 import { suggestSpatialActions } from '../../services/spatialContextEngine';
+import { applyCanvasMarkupAnnotation } from '../../services/aiDirector/canvasMarkupRefinement';
 import { Artboard } from '../../types';
 
 interface SpatialPinOverlayProps {
   artboard: Artboard;
   zoom: number;
 }
+
+const INSTANT_MARKUP_CHIPS = [
+  { id: 'mk_bigger', label: 'Bigger', note: 'bigger' },
+  { id: 'mk_smaller', label: 'Smaller', note: 'smaller' },
+  { id: 'mk_center', label: 'Center', note: 'center' },
+  { id: 'mk_gold', label: 'Gold', note: 'make gold' },
+  { id: 'mk_hide', label: 'Hide', note: 'hide' },
+];
 
 export const SpatialPinOverlay: React.FC<SpatialPinOverlayProps> = ({ artboard, zoom }) => {
   const spatialPin = useStore((state) => state.spatialPin);
@@ -45,9 +54,28 @@ export const SpatialPinOverlay: React.FC<SpatialPinOverlayProps> = ({ artboard, 
         return;
       }
       setPromptInput('');
-      await submitUnifiedPrompt(textToRun, { overridePin: spatialPin });
+
+      // Fast-path: Direct Canvas Markup deterministic $0 execution for spatial/style notes
+      const markupResult = applyCanvasMarkupAnnotation(artboard, {
+        id: `pin_${Date.now()}`,
+        kind: 'pin',
+        x: spatialPin.x,
+        y: spatialPin.y,
+        note: textToRun,
+      });
+
+      if (markupResult.mode === 'deterministic' && markupResult.applied) {
+        const st = useStore.getState();
+        st.saveToHistory?.();
+        st.updateArtboard?.(artboard.id, { layers: markupResult.layers });
+        st.addToast?.(`${markupResult.summary} (Ctrl+Z to undo)`, 'success');
+        return;
+      }
+
+      const groundedPrompt = markupResult.generativeDirective?.prompt || textToRun;
+      await submitUnifiedPrompt(groundedPrompt, { overridePin: spatialPin });
     },
-    [promptInput, isAnalyzing, submitUnifiedPrompt, spatialPin]
+    [promptInput, isAnalyzing, submitUnifiedPrompt, spatialPin, artboard]
   );
 
   if (!spatialPin || spatialPin.artboardId !== artboard.id) {
@@ -126,6 +154,28 @@ export const SpatialPinOverlay: React.FC<SpatialPinOverlayProps> = ({ artboard, 
             <div className="mb-2.5 px-2.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/15 flex items-center gap-2 text-[11px] text-zinc-200">
               <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin shrink-0" />
               <span className="truncate">{streamingStepStatus}</span>
+            </div>
+          )}
+
+          {!isAnalyzing && spatialPin.targetLayerId && (
+            <div className="mb-2.5" data-testid="instant-markup-chips">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-medium text-zinc-500 uppercase tracking-wider">Instant Markup</span>
+                <span className="text-[9px] font-mono text-emerald-400">0 credits</span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {INSTANT_MARKUP_CHIPS.map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    data-testid={chip.id}
+                    onClick={() => void handleExecutePrompt(chip.note)}
+                    className="text-[10.5px] px-2 py-0.5 rounded-md bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 border border-emerald-500/25 transition-colors"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

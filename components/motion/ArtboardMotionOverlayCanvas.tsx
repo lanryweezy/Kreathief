@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useStore } from '../../store/useStore';
 import type { ArtboardMotionSettings } from '../../types';
 import { renderMotionOverlayToCanvas } from '../../utils/motion/motionOverlays';
+import { renderKaraokeCaptionsToCanvas } from '../../utils/motion/karaokeCaptions';
 
 interface ArtboardMotionOverlayCanvasProps {
   width: number;
@@ -11,7 +12,8 @@ interface ArtboardMotionOverlayCanvasProps {
 
 /**
  * Live 60fps transparent Canvas2D overlay for procedural motion FX (gold dust,
- * falling confetti, club laser sweep, cinematic light leak) synchronized to the timeline playhead.
+ * falling confetti, club laser sweep, cinematic light leak) and CapCut-style
+ * Whisper karaoke word-highlight captions synchronized to the timeline playhead.
  */
 export const ArtboardMotionOverlayCanvas: React.FC<ArtboardMotionOverlayCanvasProps> = React.memo(
   ({ width, height, motionSettings }) => {
@@ -19,6 +21,9 @@ export const ArtboardMotionOverlayCanvas: React.FC<ArtboardMotionOverlayCanvasPr
     const overlay = motionSettings?.overlay;
     const overlayIntensity = motionSettings?.overlayIntensity ?? 1;
     const bpm = motionSettings?.bpm ?? 124;
+    const captionTrack = motionSettings?.captionTrack || null;
+    const hasOverlay = Boolean(overlay && overlay !== 'none');
+    const hasCaptions = Boolean(captionTrack?.enabled && (captionTrack.words?.length ?? 0) > 0);
 
     const isTimelineActive = useStore((s) =>
       Boolean(s.motionIsPlaying || s.showMotionTimeline || (s.motionCurrentTime ?? 0) > 0)
@@ -29,7 +34,7 @@ export const ArtboardMotionOverlayCanvas: React.FC<ArtboardMotionOverlayCanvasPr
 
     useEffect(() => {
       const canvas = canvasRef.current;
-      if (!canvas || !overlay || overlay === 'none') {
+      if (!canvas || (!hasOverlay && !hasCaptions)) {
         return;
       }
       const ctx = canvas.getContext('2d');
@@ -37,18 +42,41 @@ export const ArtboardMotionOverlayCanvas: React.FC<ArtboardMotionOverlayCanvasPr
         return;
       }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      renderMotionOverlayToCanvas(
-        ctx,
-        canvas.width,
-        canvas.height,
-        overlay,
-        isTimelineActive ? motionTime : 0.6,
-        overlayIntensity,
-        bpm
-      );
-    }, [overlay, overlayIntensity, bpm, isTimelineActive, motionTime, width, height]);
 
-    if (!overlay || overlay === 'none') {
+      if (hasOverlay && overlay && overlay !== 'none') {
+        renderMotionOverlayToCanvas(
+          ctx,
+          canvas.width,
+          canvas.height,
+          overlay,
+          isTimelineActive ? motionTime : 0.6,
+          overlayIntensity,
+          bpm
+        );
+      }
+
+      if (hasCaptions && captionTrack) {
+        const previewTime = isTimelineActive
+          ? motionTime
+          : captionTrack.words[0]
+            ? captionTrack.words[0].start + 0.05
+            : 0.2;
+        renderKaraokeCaptionsToCanvas(ctx, canvas.width, canvas.height, captionTrack, previewTime);
+      }
+    }, [
+      hasOverlay,
+      hasCaptions,
+      overlay,
+      overlayIntensity,
+      bpm,
+      captionTrack,
+      isTimelineActive,
+      motionTime,
+      width,
+      height,
+    ]);
+
+    if (!hasOverlay && !hasCaptions) {
       return null;
     }
 
@@ -62,7 +90,7 @@ export const ArtboardMotionOverlayCanvas: React.FC<ArtboardMotionOverlayCanvasPr
         ref={canvasRef}
         width={bufW}
         height={bufH}
-        data-testid={`artboard-motion-overlay-${overlay}`}
+        data-testid={hasOverlay ? `artboard-motion-overlay-${overlay}` : 'artboard-karaoke-captions-canvas'}
         className="absolute inset-0 w-full h-full pointer-events-none z-[1000]"
       />
     );

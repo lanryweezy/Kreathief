@@ -97,9 +97,7 @@ export const safeEvaluate = (expr: string): number => {
   }
 };
 
-export const Divider = React.memo(() => (
-  <div className="h-6 w-px bg-gray-700/50 mx-1 sm:mx-2 shrink-0 hidden sm:block"></div>
-));
+export const Divider = React.memo(() => <div className="h-5 w-px bg-white/10 mx-0.5 shrink-0 hidden sm:block"></div>);
 
 /**
  * Shared hook to handle math evaluation and nudging logic for input fields
@@ -117,23 +115,15 @@ function useMathInputHandlers({
   min?: number;
   max?: number;
 }) {
-  const sanitize = (val: number): number => {
-    if (isNaN(val)) {
-      return 16;
-    }
-    let v = val;
-    if (typeof min === 'number') {
-      v = Math.max(min, v);
-    }
-    if (typeof max === 'number') {
-      v = Math.min(max, v);
-    }
-    return v;
-  };
-
   const notify = React.useCallback(
     (val: number) => {
-      const sanitized = sanitize(val);
+      let sanitized = isNaN(val) ? 16 : val;
+      if (typeof min === 'number') {
+        sanitized = Math.max(min, sanitized);
+      }
+      if (typeof max === 'number') {
+        sanitized = Math.min(max, sanitized);
+      }
       if (typeof onChange === 'function') {
         onChange({ target: { value: sanitized } } as any);
       }
@@ -188,81 +178,44 @@ function useMathInputHandlers({
 export const IconButton = React.memo(
   React.forwardRef(
     (
-      { onClick, active, title, children, disabled, loading, shortcut, className = '', 'aria-label': ariaLabel }: any,
+      {
+        onClick,
+        active,
+        title,
+        children,
+        disabled,
+        loading,
+        shortcut,
+        className = '',
+        'aria-label': ariaLabel,
+        'data-testid': dataTestId,
+      }: any,
       ref: React.ForwardedRef<HTMLButtonElement>
     ) => {
-      const [showTooltip, setShowTooltip] = React.useState(false);
-      const timeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-
-      React.useEffect(() => {
-        return () => {
-          if (timeoutRef.current) {
-            clearTimeout(timeoutRef.current);
-          }
-        };
-      }, []);
-
-      const handleMouseEnter = () => {
-        timeoutRef.current = setTimeout(() => setShowTooltip(true), 300);
-      };
-
-      const handleMouseLeave = () => {
-        if (timeoutRef.current) {
-          clearTimeout(timeoutRef.current);
-        }
-        setShowTooltip(false);
-      };
-
+      const resolvedTitle = shortcut && title && !String(title).includes(shortcut) ? `${title} (${shortcut})` : title;
       return (
         <button
           ref={ref}
+          type="button"
           onClick={onClick}
           disabled={disabled || loading}
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
+          title={resolvedTitle}
           data-testid={
-            ariaLabel
+            dataTestId ||
+            (ariaLabel
               ? `icon-button-${ariaLabel.toLowerCase().replace(/\s+/g, '-')}`
               : title
                 ? `icon-button-${title.toLowerCase().replace(/\s+/g, '-')}`
-                : undefined
+                : undefined)
           }
           aria-label={ariaLabel || title}
           aria-pressed={active}
           aria-busy={loading}
-          className={`p-2 min-w-[44px] min-h-[44px] rounded-lg transition-all flex items-center justify-center relative group/btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-1 focus-visible:ring-offset-[#12121c] ${
-            active
-              ? 'bg-brand-600 text-white shadow-glow-brand scale-[0.98]'
-              : 'text-gray-400 hover:bg-white/15 hover:text-white hover:shadow-md'
+          className={`min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 md:w-8 md:h-8 p-1.5 md:p-0 rounded-lg transition-all flex items-center justify-center relative group/btn focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
+            active ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm' : 'text-zinc-400 hover:bg-white/10 hover:text-white'
           } ${disabled || loading ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer active:scale-[0.96]'} ${className}`}
         >
-          {loading ? <Icons.RotateCw className="w-3.5 h-3.5 animate-spin text-purple-400" /> : children}
-
-          {title && (
-            <div
-              className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-[#12121c] text-white rounded-xl border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.8)] z-[200] opacity-0 group-hover/btn:opacity-100 transition-opacity duration-150 flex flex-col items-center gap-0.5 min-w-[130px] max-w-[200px] text-center pointer-events-none"
-              aria-hidden="true"
-            >
-              {(() => {
-                const parts = title.split('—');
-                const mainName = parts[0]?.trim() || title;
-                const desc = parts[1]?.trim();
-                return (
-                  <>
-                    <span className="font-bold text-[11px] text-white leading-tight">
-                      {loading ? 'Processing...' : mainName}
-                    </span>
-                    {desc && <span className="text-[9.5px] text-gray-400 font-medium leading-normal">{desc}</span>}
-                    {shortcut && !loading && (
-                      <span className="mt-0.5 text-[8px] text-brand-400 font-mono tracking-widest px-1.5 py-0.5 bg-brand-500/10 rounded border border-brand-500/20 lowercase">
-                        {shortcut}
-                      </span>
-                    )}
-                  </>
-                );
-              })()}
-            </div>
-          )}
+          {loading ? <Icons.RotateCw className="w-3.5 h-3.5 animate-spin text-zinc-200" /> : children}
         </button>
       );
     }
@@ -351,13 +304,16 @@ export const NumberInput = React.memo(({ value, onChange, title, icon: Icon, uni
 });
 
 export const CompactInput = React.memo(
-  ({ value, onChange, min, max, label, width = 'w-12', step = 1, onFocus }: any) => {
+  ({ value, onChange, min, max, label, title, width = 'w-12', step = 1, onFocus }: any) => {
     const id = React.useMemo(() => `compact-input-${crypto.randomUUID().substring(0, 9)}`, []);
 
     const { onKeyDown, onBlur } = useMathInputHandlers({ value, onChange, step, min, max });
 
     return (
-      <div className="flex items-center gap-1.5 bg-black/20 border border-white/10 rounded-lg px-2 py-1 hover:border-brand-500/50 hover:bg-black/30 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500/50 focus-within:bg-black/40 transition-all group">
+      <div
+        title={title}
+        className="flex items-center gap-1.5 bg-black/20 border border-white/10 rounded-lg px-2 py-1 hover:border-brand-500/50 hover:bg-black/30 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500/50 focus-within:bg-black/40 transition-all group"
+      >
         {label && (
           <label
             htmlFor={id}
@@ -374,7 +330,7 @@ export const CompactInput = React.memo(
           max={max}
           step={step}
           data-testid={`compact-input-${label ? label.toLowerCase() : 'field'}`}
-          aria-label={label}
+          aria-label={title || label}
           className={`bg-transparent text-[11px] text-white outline-none font-mono text-center no-spinner ${width}`}
           defaultValue={Math.round(value)}
           key={value}

@@ -360,6 +360,9 @@ export const FontPreviewItem = ({
   );
 };
 
+const EMPTY_IDS: string[] = [];
+const EMPTY_ARTBOARDS: never[] = [];
+
 export const TextPanel: React.FC = () => {
   const addTextLayer = useStore((state) => state.addTextLayer);
   const addLayer = useStore((state) => state.addLayer);
@@ -368,8 +371,8 @@ export const TextPanel: React.FC = () => {
   const setPreviewFontFamily = useStore((state) => state.setPreviewFontFamily);
   const customFonts = useStore((state) => state.customFonts);
   const addCustomFont = useStore((state) => state.addCustomFont);
-  const selectedLayerIds = useStore((state) => state.selectedLayerIds) || [];
-  const artboards = useStore((state) => state.artboards) || [];
+  const selectedLayerIds = useStore((state) => state.selectedLayerIds) || EMPTY_IDS;
+  const artboards = useStore((state) => state.artboards) || EMPTY_ARTBOARDS;
   const addToast = useStore((state) => state.addToast);
 
   const [fontSearch, setFontSearch] = useState('');
@@ -396,7 +399,32 @@ export const TextPanel: React.FC = () => {
   const [selectedFontWeight, setSelectedFontWeight] = useState<string>('400');
   const [pairingFont, setPairingFont] = useState<string | null>(null);
   const [showPairings, setShowPairings] = useState(false);
+  const [showMoreTextTabs, setShowMoreTextTabs] = useState(false);
+  const [showVariableAxes, setShowVariableAxes] = useState(false);
+  const moreTabsRef = useRef<HTMLDivElement>(null);
   const fontInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!showMoreTextTabs) {
+      return;
+    }
+    const handleOutside = (e: MouseEvent) => {
+      if (moreTabsRef.current && !moreTabsRef.current.contains(e.target as Node)) {
+        setShowMoreTextTabs(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowMoreTextTabs(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [showMoreTextTabs]);
 
   const selectedLayerId =
     selectedLayerIds && selectedLayerIds.length > 0 ? selectedLayerIds[selectedLayerIds.length - 1] : null;
@@ -580,71 +608,43 @@ export const TextPanel: React.FC = () => {
     <div data-testid="text-panel" className="flex flex-col h-full bg-surface-dark-2 overflow-hidden">
       <PanelHeader title="Typography" icon={<Icons.Text className="w-5 h-5" />} />
       <div className="flex-1 overflow-y-auto p-4 custom-scrollbar flex flex-col">
-        {/* Font Weight Selector - shown when a text layer is selected */}
+        {/* Quick Text Styling — shown only when a text layer is selected */}
         {selectedTextLayer && (
-          <>
-            <div className="mb-4">
-              <button
-                onClick={() => {
-                  useStore.getState().syncTextStyleAcrossProject(selectedTextLayer.id);
-                  useStore
-                    .getState()
-                    .addToast(
-                      'Synced text style to all matching elements across project! (Canva cannot do this)',
-                      'success'
-                    );
-                }}
-                className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-300 transition-colors"
-                title="Apply this text style to all other text layers using the same font across the project"
-              >
-                <Icons.Layers className="w-4 h-4" />
-                <span className="text-xs font-bold">Sync Style to All Matching</span>
-              </button>
-            </div>
-            <div className="mb-4 p-3 rounded-xl bg-surface-dark-3 border border-white/10 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <label className="text-micro font-bold text-gray-300 uppercase tracking-wider">Text Color</label>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono text-gray-400 uppercase">
-                    {normalizeHexColor(selectedTextLayer.color) || 'CUSTOM'}
-                  </span>
-                  <input
-                    type="color"
-                    aria-label="Selected text color"
-                    data-testid="text-panel-color-input"
-                    value={normalizeHexColor(selectedTextLayer.color) || '#ffffff'}
-                    onChange={(e) => {
-                      const nextColor = e.target.value;
-                      updateLayer(selectedTextLayer.id, {
-                        color: nextColor,
-                        gradient: {
-                          ...(selectedTextLayer.gradient || { startColor: nextColor, endColor: nextColor, angle: 90 }),
-                          enabled: false,
-                        },
-                        ...(selectedTextLayer.surfaceEffect?.enabled
-                          ? { surfaceEffect: { ...selectedTextLayer.surfaceEffect, tintColor: nextColor } }
-                          : {}),
-                        ...(selectedTextLayer.styleType === 'hollow' && selectedTextLayer.color === 'transparent'
-                          ? { textStroke: { width: selectedTextLayer.textStroke?.width || 1.5, color: nextColor } }
-                          : {}),
-                      });
-                    }}
-                    className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
-                  />
-                </div>
+          <div className="mb-4 p-3 rounded-xl bg-surface-dark-3 border border-white/10 space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="text-micro font-bold text-gray-300 uppercase tracking-wider">Text Color</label>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono text-gray-400 uppercase">
+                  {normalizeHexColor(selectedTextLayer.color) || 'CUSTOM'}
+                </span>
+                <input
+                  type="color"
+                  aria-label="Selected text color"
+                  data-testid="text-panel-color-input"
+                  value={normalizeHexColor(selectedTextLayer.color) || '#ffffff'}
+                  onChange={(e) => {
+                    const nextColor = e.target.value;
+                    updateLayer(selectedTextLayer.id, {
+                      color: nextColor,
+                      gradient: {
+                        ...(selectedTextLayer.gradient || { startColor: nextColor, endColor: nextColor, angle: 90 }),
+                        enabled: false,
+                      },
+                      ...(selectedTextLayer.surfaceEffect?.enabled
+                        ? { surfaceEffect: { ...selectedTextLayer.surfaceEffect, tintColor: nextColor } }
+                        : {}),
+                      ...(selectedTextLayer.styleType === 'hollow' && selectedTextLayer.color === 'transparent'
+                        ? { textStroke: { width: selectedTextLayer.textStroke?.width || 1.5, color: nextColor } }
+                        : {}),
+                    });
+                  }}
+                  className="w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer"
+                />
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  '#FFFFFF',
-                  '#000000',
-                  '#EF4444',
-                  '#F59E0B',
-                  '#10B981',
-                  '#2563EB',
-                  '#8B5CF6',
-                  '#EC4899',
-                  '#D4AF37',
-                ].map((swatch) => (
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {['#FFFFFF', '#000000', '#EF4444', '#F59E0B', '#10B981', '#2563EB', '#8B5CF6', '#EC4899', '#D4AF37'].map(
+                (swatch) => (
                   <button
                     key={swatch}
                     type="button"
@@ -667,12 +667,12 @@ export const TextPanel: React.FC = () => {
                     className="w-5 h-5 rounded-full border border-white/25 hover:scale-110 hover:border-white transition-transform cursor-pointer"
                     style={{ backgroundColor: swatch }}
                   />
-                ))}
-              </div>
+                )
+              )}
             </div>
 
-            <div className="mb-4">
-              <label className="text-micro font-bold text-gray-400 uppercase tracking-wider mb-2 block">Weight</label>
+            <div>
+              <label className="text-micro font-bold text-gray-400 uppercase tracking-wider mb-1.5 block">Weight</label>
               <div className="flex flex-wrap gap-1.5">
                 {['300', '400', '500', '600', '700', '900'].map((weight) => (
                   <button
@@ -681,10 +681,10 @@ export const TextPanel: React.FC = () => {
                       setSelectedFontWeight(weight);
                       updateLayer(selectedTextLayer.id, { fontWeight: weight });
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg text-micro font-bold transition-all ${
+                    className={`px-2.5 py-1 rounded-lg text-micro font-bold transition-all ${
                       (selectedTextLayer.fontWeight || '400') === weight
                         ? 'bg-[#FAFAFA] text-[#0A0A0C]'
-                        : 'bg-surface-dark-3 text-gray-400 hover:text-white hover:bg-surface-dark-4'
+                        : 'bg-surface-dark-2 text-gray-400 hover:text-white hover:bg-surface-dark-4'
                     }`}
                   >
                     {weight}
@@ -693,75 +693,105 @@ export const TextPanel: React.FC = () => {
               </div>
             </div>
 
-            {/* Live Variable Font Axes */}
-            <div
-              data-testid="variable-font-axes"
-              className="mb-4 p-3 rounded-xl bg-surface-dark-2 border border-white/5 space-y-2.5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-micro font-bold text-gray-400 uppercase tracking-wider">Variable Axes</span>
-                {selectedTextLayer.variableAxes && (
-                  <button
-                    type="button"
-                    onClick={() => updateLayer(selectedTextLayer.id, { variableAxes: undefined, fontWeight: '400' })}
-                    className="text-micro font-semibold text-gray-400 hover:text-white transition-colors"
-                  >
-                    Reset
-                  </button>
-                )}
+            {/* Progressive disclosure for Variable Axes & Sync */}
+            <div className="pt-2 border-t border-white/10 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  data-testid="toggle-variable-axes-btn"
+                  onClick={() => setShowVariableAxes((v) => !v)}
+                  aria-expanded={showVariableAxes}
+                  className="text-micro font-semibold text-zinc-400 hover:text-white transition-colors"
+                >
+                  Variable Axes {showVariableAxes ? '-' : '+'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    useStore.getState().syncTextStyleAcrossProject(selectedTextLayer.id);
+                    useStore.getState().addToast('Synced text style to matching layers across the project.', 'success');
+                  }}
+                  className="text-micro font-semibold text-zinc-300 hover:text-white transition-colors"
+                  title="Apply this text style to all other text layers using the same font across the project"
+                >
+                  Sync matching
+                </button>
               </div>
-              {getVariableFontAxisSpecs(selectedTextLayer.fontFamily).map((axis) => {
-                const rawVal =
-                  selectedTextLayer.variableAxes?.[axis.tag] ??
-                  (axis.tag === 'wght'
-                    ? parseInt(selectedTextLayer.fontWeight || '400', 10) || axis.defaultValue
-                    : axis.defaultValue);
-                return (
-                  <div key={axis.tag} className="space-y-1">
-                    <div className="flex items-center justify-between text-micro">
-                      <span className="text-gray-300 font-medium">
-                        {axis.label} <span className="font-mono text-gray-500 uppercase">({axis.tag})</span>
-                      </span>
-                      <span className="font-mono text-gray-300">{rawVal}</span>
-                    </div>
-                    <input
-                      type="range"
-                      aria-label={`Variable font axis ${axis.label}`}
-                      min={axis.min}
-                      max={axis.max}
-                      step={axis.step}
-                      value={rawVal}
-                      onChange={(e) => {
-                        const nextVal = parseFloat(e.target.value);
-                        const nextAxes = {
-                          ...(selectedTextLayer.variableAxes || {}),
-                          [axis.tag]: nextVal,
-                        };
-                        updateLayer(selectedTextLayer.id, {
-                          variableAxes: nextAxes,
-                          ...(axis.tag === 'wght' ? { fontWeight: String(Math.round(nextVal)) } : {}),
-                        });
-                      }}
-                      className="w-full accent-white h-1.5 cursor-pointer"
-                    />
+
+              {showVariableAxes && (
+                <div data-testid="variable-font-axes" className="pt-2 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono text-zinc-500 uppercase">Live font axes</span>
+                    {selectedTextLayer.variableAxes && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateLayer(selectedTextLayer.id, { variableAxes: undefined, fontWeight: '400' })
+                        }
+                        className="text-micro font-semibold text-gray-400 hover:text-white transition-colors"
+                      >
+                        Reset
+                      </button>
+                    )}
                   </div>
-                );
-              })}
+                  {getVariableFontAxisSpecs(selectedTextLayer.fontFamily).map((axis) => {
+                    const rawVal =
+                      selectedTextLayer.variableAxes?.[axis.tag] ??
+                      (axis.tag === 'wght'
+                        ? parseInt(selectedTextLayer.fontWeight || '400', 10) || axis.defaultValue
+                        : axis.defaultValue);
+                    return (
+                      <div key={axis.tag} className="space-y-1">
+                        <div className="flex items-center justify-between text-micro">
+                          <span className="text-gray-300 font-medium">
+                            {axis.label} <span className="font-mono text-gray-500 uppercase">({axis.tag})</span>
+                          </span>
+                          <span className="font-mono text-gray-300">{rawVal}</span>
+                        </div>
+                        <input
+                          type="range"
+                          aria-label={`Variable font axis ${axis.label}`}
+                          min={axis.min}
+                          max={axis.max}
+                          step={axis.step}
+                          value={rawVal}
+                          onChange={(e) => {
+                            const nextVal = parseFloat(e.target.value);
+                            const nextAxes = {
+                              ...(selectedTextLayer.variableAxes || {}),
+                              [axis.tag]: nextVal,
+                            };
+                            updateLayer(selectedTextLayer.id, {
+                              variableAxes: nextAxes,
+                              ...(axis.tag === 'wght' ? { fontWeight: String(Math.round(nextVal)) } : {}),
+                            });
+                          }}
+                          className="w-full accent-white h-1.5 cursor-pointer"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          </>
+          </div>
         )}
 
-        <div
-          className="grid grid-cols-3 gap-1 mb-4 bg-surface-dark-3 p-1.5 rounded-xl border border-white/10"
-          role="tablist"
-        >
-          {(['add', 'styles', 'effects', 'pairings', 'badges', 'gradient', 'path', 'spacing', 'find'] as const).map(
-            (tab) => (
+        {/* Calm 3-tab bar + More popover for secondary tools */}
+        <div className="relative mb-4" ref={moreTabsRef}>
+          <div
+            className="grid grid-cols-4 gap-1 bg-surface-dark-3 p-1 rounded-xl border border-white/10"
+            role="tablist"
+          >
+            {(['add', 'styles', 'effects'] as const).map((tab) => (
               <button
                 key={tab}
                 role="tab"
                 aria-selected={activeTextTab === tab}
-                onClick={() => setActiveTextTab(tab)}
+                onClick={() => {
+                  setActiveTextTab(tab);
+                  setShowMoreTextTabs(false);
+                }}
                 className={`px-2 py-1.5 rounded-lg text-[10px] font-bold capitalize transition-all duration-150 cursor-pointer ${
                   activeTextTab === tab
                     ? 'bg-[#FAFAFA] text-[#0A0A0C] border border-white'
@@ -770,7 +800,47 @@ export const TextPanel: React.FC = () => {
               >
                 {tab}
               </button>
-            )
+            ))}
+            <button
+              type="button"
+              data-testid="text-more-tabs-btn"
+              onClick={() => setShowMoreTextTabs((v) => !v)}
+              aria-expanded={showMoreTextTabs}
+              className={`px-2 py-1.5 rounded-lg text-[10px] font-bold capitalize transition-all duration-150 cursor-pointer ${
+                !(['add', 'styles', 'effects'] as const).includes(activeTextTab as any) || showMoreTextTabs
+                  ? 'bg-white/15 text-white border border-white/20'
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              {!(['add', 'styles', 'effects'] as const).includes(activeTextTab as any) ? activeTextTab : 'More'}
+            </button>
+          </div>
+
+          {showMoreTextTabs && (
+            <div
+              data-testid="text-more-tabs-menu"
+              className="absolute right-0 top-full mt-1.5 w-44 rounded-xl bg-[#141418] border border-white/15 shadow-2xl p-1.5 z-50 space-y-0.5"
+            >
+              {(['pairings', 'badges', 'gradient', 'path', 'spacing', 'find'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTextTab === tab}
+                  onClick={() => {
+                    setActiveTextTab(tab);
+                    setShowMoreTextTabs(false);
+                  }}
+                  className={`w-full text-left px-2.5 py-2 rounded-lg text-[11px] font-semibold capitalize transition-colors cursor-pointer ${
+                    activeTextTab === tab
+                      ? 'bg-white text-zinc-950'
+                      : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
           )}
         </div>
 
@@ -1176,7 +1246,7 @@ export const TextPanel: React.FC = () => {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <span className="text-amber-400 text-xs">🏵️</span>
+                <Icons.Award className="w-3.5 h-3.5 text-zinc-200" />
                 <label className="text-micro font-black text-white uppercase tracking-widest">
                   Badge & Stamp Generator
                 </label>
@@ -1198,7 +1268,17 @@ export const TextPanel: React.FC = () => {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="text-base">{badge.icon}</span>
+                      <div className="w-7 h-7 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0 text-zinc-200">
+                        {badge.id === 'classicStamp' ? (
+                          <Icons.Award className="w-3.5 h-3.5" />
+                        ) : badge.id === 'retroDiner' ? (
+                          <Icons.Star className="w-3.5 h-3.5" />
+                        ) : badge.id === 'athleticCrest' ? (
+                          <Icons.Shield className="w-3.5 h-3.5" />
+                        ) : (
+                          <Icons.Sparkles className="w-3.5 h-3.5" />
+                        )}
+                      </div>
                       <div>
                         <h4 className="text-xs font-bold text-white">{badge.name}</h4>
                         <span className="text-micro font-bold text-gray-500 uppercase tracking-wider">

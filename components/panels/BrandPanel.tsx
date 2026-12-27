@@ -7,10 +7,11 @@ import { buildCompanyBrandAssets } from '../../config/defaultBrandKits';
 import { extractBrandKitFromPdf, extractBrandKitFromUrl } from '../../services/brandExtractorService';
 import { auditArtboardAgainstBrandKit, enforceBrandKitGuardrails } from '../../services/brandGuardrailsEngine';
 import { autoSkinProjectWithBrandKit } from '../../services/brandAutoSkinEngine';
+import { getActiveBrandBrainRules, resetBrandBrainMemory } from '../../services/aiDirector/evoDesignBrandBrain';
 
 import { useStore } from '../../store/useStore';
 import { getErrorDetails } from '../../utils/errorMessages';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../utils/uuid';
 import { log } from '../../utils/log';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { Input } from '../Input';
@@ -72,7 +73,13 @@ export const BrandPanel = () => {
   const [isExtractingPdf, setIsExtractingPdf] = useState(false);
   const [showDomainImport, setShowDomainImport] = useState(false);
   const [formDomainLogo, setFormDomainLogo] = useState('');
+  const [brainRefreshTick, setBrainRefreshTick] = useState(0);
   const pdfInputRef = useRef<HTMLInputElement>(null);
+  const learnedBrandRules = React.useMemo(
+    () => getActiveBrandBrainRules(activeKit?.id || activeKit?.name),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeKit?.id, activeKit?.name, brainRefreshTick]
+  );
 
   const onAddLogoToCanvas = (url: string, meta?: { label?: string }) => {
     const width = 200;
@@ -807,8 +814,8 @@ export const BrandPanel = () => {
                   className="bg-surface-dark-3 border border-gray-700 rounded-xl p-3 group relative hover:border-gray-600 transition-colors"
                 >
                   <div className="flex justify-between items-start mb-3 gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <h4 className="font-bold text-sm text-white truncate">{kit.name}</h4>
+                    <div className="flex flex-col items-start gap-1 min-w-0 flex-1">
+                      <h4 className="font-bold text-sm text-white leading-tight break-words w-full">{kit.name}</h4>
                       {kit.category && (
                         <span className="text-micro font-bold px-1.5 py-0.5 rounded bg-white/5 text-gray-400 border border-white/10 shrink-0">
                           {kit.category}
@@ -1525,6 +1532,50 @@ export const BrandPanel = () => {
                   <p className="text-micro text-gray-500">
                     Select any RGBA cutout or product photo on canvas and click Save Selected Image.
                   </p>
+                )}
+              </div>
+
+              {/* EvoDesign 3-Tier Brand Brain Memory */}
+              <div
+                data-testid="brand-brain-card"
+                className="p-3 rounded-xl bg-surface-dark-3/70 border border-white/10 space-y-2 mt-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-semibold text-zinc-100">EvoDesign Brand Brain</div>
+                    <div className="text-[10px] text-zinc-400">
+                      {learnedBrandRules.length === 0
+                        ? 'Learns your typography, alignment, and palette preferences after 3+ edits.'
+                        : `${learnedBrandRules.length} learned rule(s) active for future AI generations.`}
+                    </div>
+                  </div>
+                  {learnedBrandRules.length > 0 && (
+                    <button
+                      type="button"
+                      data-testid="reset-brand-brain-btn"
+                      onClick={() => {
+                        resetBrandBrainMemory(activeKit?.id || activeKit?.name);
+                        setBrainRefreshTick((t) => t + 1);
+                        addToast?.('Brand Brain memory reset for a fresh creative start.', 'info');
+                      }}
+                      className="px-2 py-1 rounded-lg text-[10px] font-medium bg-white/[0.05] text-zinc-200 border border-white/15 hover:bg-white/10 cursor-pointer shrink-0"
+                    >
+                      Fresh Reset
+                    </button>
+                  )}
+                </div>
+                {learnedBrandRules.length > 0 && (
+                  <div className="space-y-1">
+                    {learnedBrandRules.slice(0, 4).map((rule) => (
+                      <div
+                        key={rule.id}
+                        className="text-[10px] text-zinc-200 px-2 py-1.5 rounded-lg bg-black/30 border border-white/10 flex items-center justify-between gap-2"
+                      >
+                        <span className="truncate">{rule.summary}</span>
+                        <span className="font-mono text-[9.5px] text-emerald-300 shrink-0">{rule.confirmations}x</span>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             </div>

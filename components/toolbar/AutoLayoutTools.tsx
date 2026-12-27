@@ -3,7 +3,6 @@ import { Icons } from '../../constants';
 import { IconButton, Divider } from './ToolbarShared';
 import { Dropdown } from '../Dropdown';
 import { Layer } from '../../types';
-import { useStore } from '../../store/useStore';
 
 interface AutoLayoutToolsProps {
   selectedLayer: Layer;
@@ -13,28 +12,12 @@ interface AutoLayoutToolsProps {
 export const AutoLayoutTools = React.memo(({ selectedLayer, handleUpdateLayer }: AutoLayoutToolsProps) => {
   const [showDropdown, setShowDropdown] = React.useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const smartGrammarLock = useStore((s) => Boolean((s as any).smartGrammarLock));
-  const setSmartGrammarLock = useStore((s) => (s as any).setSmartGrammarLock);
 
   const isGroup = selectedLayer.type === 'group' || Boolean(selectedLayer.isGroup);
   const isAutoLayout = !!selectedLayer.autoLayout;
 
   if (!isGroup) {
-    return (
-      <div className="flex items-center gap-1">
-        <IconButton
-          onClick={() => setSmartGrammarLock?.(!smartGrammarLock)}
-          active={smartGrammarLock}
-          title={
-            smartGrammarLock
-              ? 'Smart Grammar Lock ON: Dragging hero elements auto-rebalances overlapping headlines & pinned badges'
-              : 'Enable Smart Grammar Lock'
-          }
-        >
-          <Icons.Sparkles className="w-3.5 h-3.5" />
-        </IconButton>
-      </div>
-    );
+    return null;
   }
 
   const toggleAutoLayout = () => {
@@ -80,13 +63,13 @@ export const AutoLayoutTools = React.memo(({ selectedLayer, handleUpdateLayer }:
                 <div className="flex bg-black/40 rounded-lg p-1">
                   <button
                     onClick={() => updateSetting('direction', 'row')}
-                    className={`flex-1 py-1.5 rounded-md text-[10px] flex justify-center ${selectedLayer.autoLayout?.direction === 'row' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-white'}`}
+                    className={`flex-1 py-1.5 rounded-md text-[10px] font-medium flex justify-center transition-colors ${selectedLayer.autoLayout?.direction === 'row' ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'}`}
                   >
                     Row
                   </button>
                   <button
                     onClick={() => updateSetting('direction', 'col')}
-                    className={`flex-1 py-1.5 rounded-md text-[10px] flex justify-center ${selectedLayer.autoLayout?.direction === 'col' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-white'}`}
+                    className={`flex-1 py-1.5 rounded-md text-[10px] font-medium flex justify-center transition-colors ${selectedLayer.autoLayout?.direction === 'col' ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'}`}
                   >
                     Column
                   </button>
@@ -100,7 +83,7 @@ export const AutoLayoutTools = React.memo(({ selectedLayer, handleUpdateLayer }:
                     type="number"
                     value={typeof selectedLayer.autoLayout?.padding === 'number' ? selectedLayer.autoLayout.padding : 0}
                     onChange={(e) => updateSetting('padding', parseInt(e.target.value) || 0)}
-                    className="w-full bg-black/40 border border-white/10 rounded-lg text-xs text-white p-2 outline-none focus:border-indigo-500/50"
+                    className="w-full bg-black/40 border border-white/10 rounded-lg text-xs text-white p-2 outline-none focus:border-white/35"
                   />
                 </div>
                 <div className="space-y-2 flex-1">
@@ -109,7 +92,7 @@ export const AutoLayoutTools = React.memo(({ selectedLayer, handleUpdateLayer }:
                     type="number"
                     value={selectedLayer.autoLayout?.spacing || 0}
                     onChange={(e) => updateSetting('spacing', parseInt(e.target.value) || 0)}
-                    className="w-full bg-black/40 border border-white/10 rounded-lg text-xs text-white p-2 outline-none focus:border-indigo-500/50"
+                    className="w-full bg-black/40 border border-white/10 rounded-lg text-xs text-white p-2 outline-none focus:border-white/35"
                   />
                 </div>
               </div>
@@ -119,7 +102,7 @@ export const AutoLayoutTools = React.memo(({ selectedLayer, handleUpdateLayer }:
                 <select
                   value={selectedLayer.autoLayout?.alignment || 'center'}
                   onChange={(e) => updateSetting('alignment', e.target.value)}
-                  className="w-full bg-black/40 border border-white/10 rounded-lg text-xs text-white p-2 outline-none focus:border-indigo-500/50"
+                  className="w-full bg-black/40 border border-white/10 rounded-lg text-xs text-white p-2 outline-none focus:border-white/35"
                 >
                   <option value="start">Start</option>
                   <option value="center">Center</option>
@@ -138,7 +121,7 @@ export const AutoLayoutTools = React.memo(({ selectedLayer, handleUpdateLayer }:
                     onChange={(e) =>
                       updateSetting('sizing', { ...selectedLayer.autoLayout?.sizing, width: e.target.value })
                     }
-                    className="w-full bg-black/40 border border-white/10 rounded-lg text-xs text-white p-2 outline-none focus:border-indigo-500/50"
+                    className="w-full bg-black/40 border border-white/10 rounded-lg text-xs text-white p-2 outline-none focus:border-white/35"
                   >
                     <option value="fixed">Fixed</option>
                     <option value="hug">Hug</option>
@@ -152,7 +135,7 @@ export const AutoLayoutTools = React.memo(({ selectedLayer, handleUpdateLayer }:
                     onChange={(e) =>
                       updateSetting('sizing', { ...selectedLayer.autoLayout?.sizing, height: e.target.value })
                     }
-                    className="w-full bg-black/40 border border-white/10 rounded-lg text-xs text-white p-2 outline-none focus:border-indigo-500/50"
+                    className="w-full bg-black/40 border border-white/10 rounded-lg text-xs text-white p-2 outline-none focus:border-white/35"
                   >
                     <option value="fixed">Fixed</option>
                     <option value="hug">Hug</option>

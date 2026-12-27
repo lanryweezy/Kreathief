@@ -181,7 +181,7 @@ export const AccessibilityPanel: React.FC = () => {
             <div>
               <span className="block text-[8px] font-black text-gray-500 uppercase">Hierarchy</span>
               <span
-                className={`text-[11px] font-black ${metrics.hierarchyIssues > 0 ? 'text-purple-400' : 'text-gray-300'}`}
+                className={`text-[11px] font-black ${metrics.hierarchyIssues > 0 ? 'text-amber-400' : 'text-gray-300'}`}
               >
                 {metrics.hierarchyIssues}
               </span>

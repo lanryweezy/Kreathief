@@ -156,9 +156,9 @@ export const AppIconWorkbench: React.FC<AppIconWorkbenchProps> = ({ onLaunchEdit
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="w-full py-3 px-4 rounded-xl border border-dashed border-white/20 hover:border-brand-400/70 bg-white/[0.03] hover:bg-white/[0.06] text-xs font-semibold text-gray-200 transition-all flex items-center justify-center gap-2"
+              className="w-full py-3 px-4 rounded-xl border border-dashed border-white/20 hover:border-white/50 bg-white/[0.03] hover:bg-white/[0.07] text-xs font-semibold text-zinc-200 transition-all flex items-center justify-center gap-2"
             >
-              <Icons.Upload className="w-4 h-4 text-brand-400" />
+              <Icons.Upload className="w-4 h-4 text-white" />
               <span>Upload Logo or Square Icon (PNG, SVG, WebP)</span>
             </button>
           </div>
@@ -177,7 +177,7 @@ export const AppIconWorkbench: React.FC<AppIconWorkbenchProps> = ({ onLaunchEdit
                   value={appName}
                   onChange={(e) => setAppName(e.target.value)}
                   maxLength={32}
-                  className="w-full px-3 py-2 rounded-lg bg-black/50 border border-white/10 text-xs text-white focus:outline-none focus:border-brand-500"
+                  className="w-full px-3 py-2 rounded-lg bg-black/50 border border-white/10 text-xs text-white focus:outline-none focus:border-white/40"
                   placeholder="My App"
                 />
               </div>
@@ -190,7 +190,7 @@ export const AppIconWorkbench: React.FC<AppIconWorkbenchProps> = ({ onLaunchEdit
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
                   maxLength={60}
-                  className="w-full px-3 py-2 rounded-lg bg-black/50 border border-white/10 text-xs text-white focus:outline-none focus:border-brand-500"
+                  className="w-full px-3 py-2 rounded-lg bg-black/50 border border-white/10 text-xs text-white focus:outline-none focus:border-white/40"
                   placeholder="iOS, Android & Web"
                 />
               </div>
@@ -244,7 +244,7 @@ export const AppIconWorkbench: React.FC<AppIconWorkbenchProps> = ({ onLaunchEdit
                 type="button"
                 onClick={() => setUseGradient((g) => !g)}
                 className={`ml-auto px-2.5 py-1 rounded-md border text-[10px] font-bold transition-all ${
-                  useGradient ? 'border-brand-400/60 bg-brand-500/15 text-brand-200' : 'border-white/10 text-gray-400'
+                  useGradient ? 'border-white/45 bg-white/15 text-white' : 'border-white/10 text-zinc-400'
                 }`}
               >
                 {useGradient ? 'Gradient On' : 'Solid Fill'}
@@ -263,7 +263,7 @@ export const AppIconWorkbench: React.FC<AppIconWorkbenchProps> = ({ onLaunchEdit
                 step={1}
                 value={paddingPercent}
                 onChange={(e) => setPaddingPercent(Number(e.target.value))}
-                className="w-full accent-brand-500"
+                className="w-full accent-white"
               />
             </div>
           </div>
@@ -284,9 +284,7 @@ export const AppIconWorkbench: React.FC<AppIconWorkbenchProps> = ({ onLaunchEdit
                   type="button"
                   onClick={b.toggle}
                   className={`px-2.5 py-2 rounded-lg border text-left text-[11px] font-semibold transition-all ${
-                    b.checked
-                      ? 'border-brand-400/50 bg-brand-500/15 text-white'
-                      : 'border-white/10 bg-black/30 text-gray-400'
+                    b.checked ? 'border-white/40 bg-white/12 text-white' : 'border-white/10 bg-black/30 text-zinc-400'
                   }`}
                 >
                   {b.label}
@@ -423,7 +421,7 @@ export const AppIconWorkbench: React.FC<AppIconWorkbenchProps> = ({ onLaunchEdit
             {isExporting && (
               <div className="space-y-1">
                 <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-                  <div className="h-full bg-brand-500 transition-all duration-200" style={{ width: `${progress}%` }} />
+                  <div className="h-full bg-white transition-all duration-200" style={{ width: `${progress}%` }} />
                 </div>
                 <p className="text-[11px] text-gray-400 font-mono truncate">{stage}</p>
               </div>

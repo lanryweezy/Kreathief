@@ -28,8 +28,8 @@ export const PenToolbar = React.memo(({ options, onUpdateOptions, onClose }: Pen
           onClick={() => onUpdateOptions({ isClosed: false })}
           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
             !options.isClosed
-              ? 'bg-brand-600 text-white shadow-lg shadow-purple-900/20'
-              : 'bg-surface-dark-4 text-gray-400 hover:text-white hover:bg-gray-700'
+              ? 'bg-white text-zinc-950'
+              : 'bg-surface-dark-4 text-zinc-400 hover:text-white hover:bg-white/10'
           }`}
           title="Open Path"
           aria-label="Open Path"
@@ -40,8 +40,8 @@ export const PenToolbar = React.memo(({ options, onUpdateOptions, onClose }: Pen
           onClick={() => onUpdateOptions({ isClosed: true })}
           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
             options.isClosed
-              ? 'bg-brand-600 text-white shadow-lg shadow-purple-900/20'
-              : 'bg-surface-dark-4 text-gray-400 hover:text-white hover:bg-gray-700'
+              ? 'bg-white text-zinc-950'
+              : 'bg-surface-dark-4 text-zinc-400 hover:text-white hover:bg-white/10'
           }`}
           title="Closed Path"
           aria-label="Closed Path"
@@ -55,9 +55,7 @@ export const PenToolbar = React.memo(({ options, onUpdateOptions, onClose }: Pen
         <button
           onClick={() => onUpdateOptions({ hasFill: !options.hasFill })}
           className={`w-8 h-8 rounded-lg border-2 transition-all flex items-center justify-center ${
-            options.hasFill
-              ? 'border-brand-600 bg-brand-600/20'
-              : 'border-gray-600 bg-surface-dark-4 hover:border-gray-500'
+            options.hasFill ? 'border-white/50 bg-white/10' : 'border-white/15 bg-surface-dark-4 hover:border-white/30'
           }`}
           title="Toggle Fill"
           aria-label="Toggle Fill"
@@ -88,8 +86,8 @@ export const PenToolbar = React.memo(({ options, onUpdateOptions, onClose }: Pen
           onClick={() => onUpdateOptions({ hasStroke: !options.hasStroke })}
           className={`w-8 h-8 rounded-lg border-2 transition-all flex items-center justify-center ${
             options.hasStroke
-              ? 'border-brand-600 bg-brand-600/20'
-              : 'border-gray-600 bg-surface-dark-4 hover:border-gray-500'
+              ? 'border-white/50 bg-white/10'
+              : 'border-white/15 bg-surface-dark-4 hover:border-white/30'
           }`}
           title="Toggle Stroke"
           aria-label="Toggle Stroke"
@@ -119,7 +117,7 @@ export const PenToolbar = React.memo(({ options, onUpdateOptions, onClose }: Pen
               max="200"
               value={options.strokeWidth}
               onChange={(e) => onUpdateOptions({ strokeWidth: parseInt(e.target.value) })}
-              className="w-16 h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-brand-600"
+              className="w-16 h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-white"
               title="Stroke Width"
             />
           </>
@@ -132,8 +130,8 @@ export const PenToolbar = React.memo(({ options, onUpdateOptions, onClose }: Pen
           onClick={() => onUpdateOptions({ snapToGrid: !options.snapToGrid })}
           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
             options.snapToGrid
-              ? 'bg-brand-600 text-white shadow-lg shadow-purple-900/20'
-              : 'bg-surface-dark-4 text-gray-400 hover:text-white hover:bg-gray-700'
+              ? 'bg-white text-zinc-950'
+              : 'bg-surface-dark-4 text-zinc-400 hover:text-white hover:bg-white/10'
           }`}
           title="Snap to Grid"
           aria-label="Snap to Grid"
@@ -149,8 +147,8 @@ export const PenToolbar = React.memo(({ options, onUpdateOptions, onClose }: Pen
           onClick={() => onUpdateOptions({ convertAnchorMode: !options.convertAnchorMode })}
           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
             options.convertAnchorMode
-              ? 'bg-accent text-white shadow-lg shadow-cyan-900/20'
-              : 'bg-surface-dark-4 text-gray-400 hover:text-white hover:bg-gray-700'
+              ? 'bg-white text-zinc-950'
+              : 'bg-surface-dark-4 text-zinc-400 hover:text-white hover:bg-white/10'
           }`}
           title="Convert Anchor Points (Click to toggle smooth/corner)"
           aria-label="Convert Anchor Points"
@@ -166,8 +164,8 @@ export const PenToolbar = React.memo(({ options, onUpdateOptions, onClose }: Pen
           onClick={() => onUpdateOptions({ showPreview: !options.showPreview })}
           className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
             options.showPreview
-              ? 'bg-accent text-white shadow-lg shadow-cyan-900/20'
-              : 'bg-surface-dark-4 text-gray-400 hover:text-white hover:bg-gray-700'
+              ? 'bg-white text-zinc-950'
+              : 'bg-surface-dark-4 text-zinc-400 hover:text-white hover:bg-white/10'
           }`}
           title="Show Preview"
           aria-label="Show Preview"
@@ -188,5 +186,6 @@ export const PenToolbar = React.memo(({ options, onUpdateOptions, onClose }: Pen
       </button>
     </div>
   );
-  PenToolbar.displayName = 'PenToolbar';
 });
+
+PenToolbar.displayName = 'PenToolbar';

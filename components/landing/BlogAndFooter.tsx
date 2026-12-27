@@ -144,10 +144,10 @@ export const Footer: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between pb-16 mb-16 border-b border-white/5 gap-8">
           <div className="max-w-md">
             <Link to="/" className="flex items-center gap-3 mb-4 group inline-flex">
-              <div className="w-9 h-9 rounded-xl bg-surface-dark-2 border border-white/10 flex items-center justify-center p-1.5 shadow-lg group-hover:border-brand-500/50 transition-colors">
-                <img src="/logo.svg" alt="Kreathief" className="w-full h-full object-contain" />
+              <div className="w-10 h-10 aspect-square rounded-xl bg-[#09090b] border border-white/10 flex items-center justify-center shadow-lg group-hover:border-white/25 transition-colors overflow-hidden">
+                <img src="/logo.svg" alt="Kreathief" className="w-7 h-7 object-contain" />
               </div>
-              <span className="font-black text-2xl tracking-tighter text-white">Kreathief</span>
+              <span className="font-display font-bold text-xl tracking-tight text-white">Kreathief</span>
             </Link>
             <p className="text-gray-400 text-sm leading-relaxed">
               The browser-first creative studio combining multi-agent generative intelligence with precision vector
@@ -198,9 +198,7 @@ export const Footer: React.FC = () => {
                   <Link
                     to={item.href}
                     className={`transition-colors ${
-                      item.highlight
-                        ? 'text-brand-400 font-bold hover:text-brand-300'
-                        : 'text-gray-400 hover:text-white'
+                      item.highlight ? 'text-white font-bold hover:text-zinc-300' : 'text-gray-400 hover:text-white'
                     }`}
                   >
                     {item.label}

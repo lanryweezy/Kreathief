@@ -13,7 +13,6 @@ import { createProjectFromTemplate, STARTER_TEMPLATES } from '../../data/templat
 
 import * as freepikService from '../../services/freepikService';
 import { communityService, CommunityTemplate } from '../../services/communityService';
-import { Button } from '../Button';
 
 export const CommandPalette: React.FC = () => {
   const {
@@ -755,7 +754,7 @@ export const CommandPalette: React.FC = () => {
             aria-autocomplete="list"
             aria-controls="command-palette-listbox"
             data-command-palette-focusable
-            className="flex-1 bg-transparent text-white text-lg outline-none placeholder-muted-light font-medium"
+            className="flex-1 bg-transparent text-white text-lg outline-none focus:outline-none focus-visible:outline-none placeholder-muted-light font-medium"
             placeholder="Type a command or search assets..."
             aria-label="Search commands and assets"
             value={query}

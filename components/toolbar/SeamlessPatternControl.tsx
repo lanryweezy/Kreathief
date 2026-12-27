@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../utils/uuid';
 import { Icons } from '../../constants';
 import { Dropdown } from '../Dropdown';
 import { useStore } from '../../store/useStore';
@@ -18,12 +18,14 @@ interface SeamlessPatternControlProps {
   targetShape?: ShapeLayer | null;
   onUpdateShape?: (changes: Partial<ShapeLayer>) => void;
   compact?: boolean;
+  iconOnly?: boolean;
 }
 
 export const SeamlessPatternControl: React.FC<SeamlessPatternControlProps> = ({
   targetShape,
   onUpdateShape,
   compact = false,
+  iconOnly = false,
 }) => {
   const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState(targetShape?.patternFill?.prompt || '');
@@ -118,21 +120,24 @@ export const SeamlessPatternControl: React.FC<SeamlessPatternControlProps> = ({
       <button
         ref={buttonRef}
         type="button"
+        aria-label="Seamless Pattern Fill"
         onClick={() => {
           setSwatches(loadSavedPatternSwatches());
           setOpen((v) => !v);
         }}
-        className={`flex items-center gap-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${
-          compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
+        className={`flex items-center justify-center gap-1.5 rounded-lg text-[10px] font-bold border transition-all whitespace-nowrap ${
+          iconOnly ? 'w-8 h-8 p-0' : compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
         } ${
           open || currentPattern?.enabled
             ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white shadow-lg'
-            : 'bg-black/25 border-white/10 text-gray-200 hover:border-white/30 hover:bg-black/40'
+            : 'bg-black/25 border-white/10 text-zinc-300 hover:border-white/30 hover:text-white hover:bg-white/[0.06]'
         }`}
-        title="Text to Seamless Pattern: generate tileable AI patterns, scale, rotate, and save to your swatch library"
+        title="Seamless Pattern — Generate tileable AI fills & swatches"
       >
-        <Icons.Grid className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-        <span>Pattern</span>
+        <Icons.Grid
+          className={`w-3.5 h-3.5 shrink-0 ${open || currentPattern?.enabled ? 'text-zinc-950' : 'text-zinc-300'}`}
+        />
+        {!iconOnly && <span>Pattern</span>}
       </button>
 
       <Dropdown anchorRef={buttonRef} isOpen={open} onClose={() => setOpen(false)} align="left">
@@ -165,13 +170,13 @@ export const SeamlessPatternControl: React.FC<SeamlessPatternControlProps> = ({
                 }
               }}
               placeholder="e.g. Afrofuturist gold geometric motif..."
-              className="flex-1 min-w-0 bg-black/40 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-gray-500 focus:outline-none focus:border-brand-500"
+              className="flex-1 min-w-0 bg-black/40 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-500 focus:outline-none focus:border-white/35"
             />
             <button
               type="button"
               disabled={isGenerating || !prompt.trim()}
               onClick={() => void handleGenerate()}
-              className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-[10px] font-bold text-white transition-colors shrink-0"
+              className="px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-200 disabled:opacity-40 text-[10px] font-semibold text-zinc-950 transition-colors shrink-0"
             >
               {isGenerating ? 'Tiling...' : 'Create'}
             </button>
@@ -207,7 +212,7 @@ export const SeamlessPatternControl: React.FC<SeamlessPatternControlProps> = ({
                   max={300}
                   value={currentPattern.scale}
                   onChange={(e) => handlePatchPattern({ scale: Number(e.target.value) })}
-                  className="w-full h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-brand-500"
+                  className="w-full h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-white"
                 />
               </div>
 
@@ -222,7 +227,7 @@ export const SeamlessPatternControl: React.FC<SeamlessPatternControlProps> = ({
                   max={180}
                   value={currentPattern.rotation}
                   onChange={(e) => handlePatchPattern({ rotation: Number(e.target.value) })}
-                  className="w-full h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-brand-500"
+                  className="w-full h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-white"
                 />
               </div>
 
@@ -238,7 +243,7 @@ export const SeamlessPatternControl: React.FC<SeamlessPatternControlProps> = ({
                   step={0.05}
                   value={currentPattern.opacity}
                   onChange={(e) => handlePatchPattern({ opacity: Number(e.target.value) })}
-                  className="w-full h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-brand-500"
+                  className="w-full h-1 bg-white/15 rounded-lg appearance-none cursor-pointer accent-white"
                 />
               </div>
             </div>

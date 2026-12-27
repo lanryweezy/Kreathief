@@ -437,7 +437,7 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
                       aria-label="Perspective Warp X"
                       value={perspectiveWarp.rotateX}
                       onChange={(e) => setPerspectiveWarp({ ...perspectiveWarp, rotateX: parseInt(e.target.value) })}
-                      className="flex-1 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-purple-500"
+                      className="flex-1 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
                     />
                     <span className="text-[10px] font-mono text-gray-500 w-8 text-right">
                       {perspectiveWarp.rotateX}°
@@ -453,7 +453,7 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
                       aria-label="Perspective Warp Y"
                       value={perspectiveWarp.rotateY}
                       onChange={(e) => setPerspectiveWarp({ ...perspectiveWarp, rotateY: parseInt(e.target.value) })}
-                      className="flex-1 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-purple-500"
+                      className="flex-1 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-white"
                     />
                     <span className="text-[10px] font-mono text-gray-500 w-8 text-right">
                       {perspectiveWarp.rotateY}°
@@ -525,10 +525,10 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
               <button
                 onClick={() => handleExport('download')}
                 disabled={isExporting}
-                className="px-6 h-10 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 shadow-xl disabled:opacity-50 min-w-[160px] justify-center"
+                className="px-6 h-10 bg-white hover:bg-zinc-200 text-zinc-950 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 shadow-xl disabled:opacity-50 min-w-[160px] justify-center"
               >
                 {isExporting ? (
-                  <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <div className="w-3.5 h-3.5 border-2 border-zinc-950/30 border-t-zinc-950 rounded-full animate-spin" />
                 ) : (
                   <>
                     <Icons.Download className="w-3.5 h-3.5" /> Download HD
@@ -583,7 +583,7 @@ export const MockupModal: React.FC<MockupModalProps> = ({ designImage, onClose }
                   {/* Design Overlay */}
                   {bgLoaded && designImage && (
                     <div
-                      className={`absolute cursor-move group/overlay ${isDraggingOverlay ? 'ring-2 ring-purple-500' : ''}`}
+                      className={`absolute cursor-move group/overlay ${isDraggingOverlay ? 'ring-2 ring-white/80' : ''}`}
                       onPointerDown={(e) => {
                         e.stopPropagation();
                         setIsDraggingOverlay(true);

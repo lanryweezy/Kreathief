@@ -16,6 +16,7 @@ import { auditArtboardCmykGamut } from '../../utils/cmykSoftProof';
 import { colorManagement } from '../../services/colorManagement';
 import { ArtboardMotionOverlayCanvas } from '../motion/ArtboardMotionOverlayCanvas';
 import { SocialSafeZonesOverlay } from '../motion/SocialSafeZonesOverlay';
+import { SyncedVideoElement } from '../motion/SyncedVideoElement';
 import { evaluateCameraAtTime } from '../../utils/motion/motionEngine';
 import type { ArtboardMotionSettings } from '../../types';
 
@@ -337,8 +338,18 @@ const ArtboardItem = React.memo(
         }}
         onClick={handleArtboardClick}
       >
-        {/* Artboard Header */}
-        <div className="absolute bottom-full mb-2.5 left-0 flex items-center gap-3 pointer-events-auto">
+        {/* Artboard Header — inverse-scale below 70% zoom so labels stay legible at overview framing */}
+        <div
+          className="absolute bottom-full mb-2.5 left-0 flex items-center gap-3 pointer-events-auto"
+          style={
+            zoom < 0.7
+              ? {
+                  transform: `scale(${Math.min(2.6, 0.7 / Math.max(zoom, 0.12)).toFixed(3)})`,
+                  transformOrigin: 'left bottom',
+                }
+              : undefined
+          }
+        >
           <div className="flex flex-col shadow-lg">
             <span className="text-[16px] font-black text-white uppercase tracking-wider whitespace-nowrap bg-surface-dark-3 px-3.5 py-2 rounded-t-xl border-x border-t border-white/15 flex items-center gap-2.5">
               <span className="text-gray-400 font-mono">{String(artboardIndex + 1).padStart(2, '0')}</span>
@@ -463,6 +474,35 @@ const ArtboardItem = React.memo(
                 );
               })()}
 
+            {artboard.motionSettings?.videoBackdrop?.src && (
+              <div
+                data-testid={`artboard-video-backdrop-${artboard.id}`}
+                className="absolute inset-0 w-full h-full pointer-events-none z-0 overflow-hidden"
+                style={{ opacity: artboard.motionSettings.videoBackdrop.opacity ?? 1 }}
+              >
+                <SyncedVideoElement
+                  src={artboard.motionSettings.videoBackdrop.src}
+                  poster={artboard.motionSettings.videoBackdrop.posterSrc}
+                  loop={artboard.motionSettings.videoBackdrop.loop !== false}
+                  muted={artboard.motionSettings.videoBackdrop.muted !== false}
+                  volume={artboard.motionSettings.videoBackdrop.volume ?? 0.85}
+                  startOffset={artboard.motionSettings.videoBackdrop.startOffset ?? 0}
+                  playbackRate={artboard.motionSettings.videoBackdrop.playbackRate ?? 1}
+                  fit={artboard.motionSettings.videoBackdrop.fit || 'cover'}
+                  className="w-full h-full"
+                  testId={`artboard-video-backdrop-el-${artboard.id}`}
+                />
+                {(artboard.motionSettings.videoBackdrop.vignetteOverlay ?? 0) > 0.01 && (
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      backgroundColor: `rgba(0, 0, 0, ${Math.min(0.75, artboard.motionSettings.videoBackdrop.vignetteOverlay ?? 0)})`,
+                    }}
+                  />
+                )}
+              </div>
+            )}
+
             {isOffscreen ? (
               <div
                 data-testid={`virtualized-artboard-${artboard.id}`}
@@ -569,8 +609,8 @@ const ArtboardItem = React.memo(
                   {localLassoPoints.length > 1 && (
                     <polyline
                       points={localLassoPoints.map((p) => `${p.x},${p.y}`).join(' ')}
-                      fill="rgba(125, 42, 232, 0.2)"
-                      stroke="#7d2ae8"
+                      fill="rgba(59, 130, 246, 0.16)"
+                      stroke="#3b82f6"
                       strokeWidth={2 / zoom}
                       strokeDasharray="5,5"
                     />
@@ -582,8 +622,8 @@ const ArtboardItem = React.memo(
                 <svg className="absolute inset-0 z-[75] pointer-events-none w-full h-full">
                   <path
                     d={booleanPreview.path}
-                    fill="rgba(168, 85, 247, 0.15)"
-                    stroke="#a855f7"
+                    fill="rgba(59, 130, 246, 0.14)"
+                    stroke="#3b82f6"
                     strokeWidth={3 / zoom}
                     strokeDasharray={`${6 / zoom},${4 / zoom}`}
                     className="animate-pulse"

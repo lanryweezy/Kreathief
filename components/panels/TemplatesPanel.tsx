@@ -1,11 +1,10 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AppMode, AspectRatio, ShapeLayer } from '../../types';
 import { useStore } from '../../store/useStore';
 import { fuzzyMatch } from '../../utils/search';
 import { Icons } from '../../constants';
 import { STARTER_TEMPLATES } from '../../data/templates';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
-import { WeeklyChurchPackModal } from '../modals/WeeklyChurchPackModal';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { Input } from '../Input';
 import { PanelHeader } from './PanelHeader';
@@ -21,7 +20,6 @@ import {
   getAllStyles,
   getStylesByCategory,
   searchStyles,
-  type DesignStyleEntry,
   type StyleCategory,
 } from '../../services/designStyleDatabase';
 
@@ -40,20 +38,20 @@ const DESIGN_CATEGORIES = [
     id: 'Studio Masterpieces',
     label: 'Studio Masterpieces',
     icon: Icons.Magic,
-    color: 'from-purple-600 to-fuchsia-600',
+    color: 'bg-white/[0.1]',
   },
-  { id: 'African Market', label: 'African Market', icon: Icons.Globe, color: 'from-amber-500 to-orange-600' },
-  { id: 'Church & Gospel', label: 'Church & Gospel', icon: Icons.Sparkles, color: 'from-amber-500 to-purple-700' },
-  { id: 'Club & Nightlife', label: 'Club & Nightlife', icon: Icons.Sparkles, color: 'from-fuchsia-600 to-cyan-600' },
-  { id: 'Food & QSR', label: 'Food & QSR', icon: Icons.Star, color: 'from-red-600 to-amber-500' },
-  { id: 'Streetwear', label: 'Streetwear', icon: Icons.Zap, color: 'from-zinc-700 to-lime-600' },
-  { id: 'Real Estate', label: 'Real Estate', icon: Icons.Home, color: 'from-slate-600 to-amber-600' },
-  { id: 'Fintech & Crypto', label: 'Fintech & Crypto', icon: Icons.TrendingUp, color: 'from-emerald-600 to-cyan-700' },
-  { id: 'Christmas', label: 'Christmas & Holiday', icon: Icons.Sparkles, color: 'from-red-600 to-emerald-700' },
-  { id: 'Social', label: 'Social Media', icon: Icons.Image, color: 'from-pink-500 to-rose-600' },
-  { id: 'Business', label: 'Business', icon: Icons.Briefcase, color: 'from-blue-600 to-indigo-700' },
-  { id: 'Video', label: 'Video & Thumbnails', icon: Icons.Monitor, color: 'from-red-500 to-orange-600' },
-  { id: 'Personal', label: 'Personal', icon: Icons.User, color: 'from-green-500 to-emerald-600' },
+  { id: 'African Market', label: 'African Market', icon: Icons.Globe, color: 'bg-white/[0.1]' },
+  { id: 'Church & Gospel', label: 'Church & Gospel', icon: Icons.Sparkles, color: 'bg-white/[0.1]' },
+  { id: 'Club & Nightlife', label: 'Club & Nightlife', icon: Icons.Sparkles, color: 'bg-white/[0.1]' },
+  { id: 'Food & QSR', label: 'Food & QSR', icon: Icons.Star, color: 'bg-white/[0.1]' },
+  { id: 'Streetwear', label: 'Streetwear', icon: Icons.Zap, color: 'bg-white/[0.1]' },
+  { id: 'Real Estate', label: 'Real Estate', icon: Icons.Home, color: 'bg-white/[0.1]' },
+  { id: 'Fintech & Crypto', label: 'Fintech & Crypto', icon: Icons.TrendingUp, color: 'bg-white/[0.1]' },
+  { id: 'Christmas', label: 'Christmas & Holiday', icon: Icons.Sparkles, color: 'bg-white/[0.1]' },
+  { id: 'Social', label: 'Social Media', icon: Icons.Image, color: 'bg-white/[0.1]' },
+  { id: 'Business', label: 'Business', icon: Icons.Briefcase, color: 'bg-white/[0.1]' },
+  { id: 'Video', label: 'Video & Thumbnails', icon: Icons.Monitor, color: 'bg-white/[0.1]' },
+  { id: 'Personal', label: 'Personal', icon: Icons.User, color: 'bg-white/[0.1]' },
 ];
 
 export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
@@ -65,7 +63,6 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
   onApplyTheme,
 }) => {
   const [category, setCategory] = useState('All');
-  const [showWeeklyChurchPack, setShowWeeklyChurchPack] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showReplaceWarning, setShowReplaceWarning] = useState(true);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
@@ -208,9 +205,9 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
         { type: 'rectangle', x: 266, y: 266, width: 226, height: 226, color: '#2a2a2a' },
       ],
     },
-    { name: 'Golden Vertical', icon: Icons.LayoutCol, layout: 'golden_v' },
-    { name: 'Golden Horizontal', icon: Icons.LayoutRow, layout: 'golden_h' },
-    { name: 'Golden Grid', icon: Icons.Grid, layout: 'golden_grid' },
+    { name: 'Golden Vertical', shortLabel: 'Golden V', icon: Icons.LayoutCol, layout: 'golden_v' },
+    { name: 'Golden Horizontal', shortLabel: 'Golden H', icon: Icons.LayoutRow, layout: 'golden_h' },
+    { name: 'Golden Grid', shortLabel: 'Golden 3x', icon: Icons.Grid, layout: 'golden_grid' },
   ];
 
   const starterTemplates = useMemo(() => {
@@ -251,112 +248,71 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
         }
       />
       <div className="flex-1 overflow-y-auto custom-scrollbar flex flex-col">
-        {/* Header with Categories & Search */}
-        <div className="p-4 border-b border-gray-700 bg-surface-dark-2 sticky top-0 z-10">
-          {activeTab === 'starter' && category === 'All' && (
-            <div className="mb-2">
-              <div data-testid="template-panel-category-filters" className="flex flex-wrap gap-1.5">
-                {DESIGN_CATEGORIES.filter((c) => c.id !== 'All').map((c) => (
-                  <button
-                    key={c.id}
-                    data-testid={`template-panel-category-btn-${c.id.toLowerCase()}`}
-                    onClick={() => setCategory(c.id)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-dark-3 border border-white/10 hover:border-white/30 text-gray-300 hover:text-white transition-colors"
-                  >
-                    <c.icon className="w-3 h-3 text-gray-400" />
-                    <span className="text-[10px] font-semibold tracking-wide">{c.label}</span>
-                  </button>
-                ))}
-              </div>
+        {/* Header: Search + 1 scrollable category pill row (keeps Color Themes & Quick Layouts below) */}
+        <div className="p-4 border-b border-white/10 bg-surface-dark-2 sticky top-0 z-10 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Icons.Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400 z-10" />
+              <Input
+                data-testid="template-panel-search-input"
+                type="text"
+                placeholder="Search templates..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 pr-8 text-sm"
+              />
+              {searchQuery && (
+                <button
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-2.5 text-gray-500 hover:text-white z-10"
+                >
+                  <Icons.X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
-          )}
-
-          <div className="relative mt-2">
-            <Icons.Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400 z-10" />
-            <Input
-              data-testid="template-panel-search-input"
-              type="text"
-              placeholder="Search templates..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-9 text-sm"
-            />
-            {searchQuery && (
-              <button
-                aria-label="Clear search"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-2.5 text-gray-500 hover:text-white z-10"
-              >
-                <Icons.X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 mt-3">
             <button
+              type="button"
               onClick={() => setShowFavoritesOnly(!showFavoritesOnly)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border w-full justify-center ${
+              title="Favorites Only"
+              aria-label="Toggle favorites only"
+              aria-pressed={showFavoritesOnly}
+              className={`h-9 w-9 shrink-0 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
                 showFavoritesOnly
-                  ? 'bg-red-500/10 border-red-500/50 text-red-400'
-                  : 'bg-surface-dark-3 border-gray-700 text-gray-400 hover:text-white hover:border-gray-500'
+                  ? 'bg-red-500/15 border-red-500/50 text-red-400'
+                  : 'bg-surface-dark-3 border-white/10 text-gray-400 hover:text-white hover:border-white/25'
               }`}
             >
               <Icons.Heart className={`w-3.5 h-3.5 ${showFavoritesOnly ? 'fill-current' : ''}`} />
-              Favorites Only
             </button>
           </div>
 
-          <button
-            type="button"
-            data-testid="weekly-church-pack-launcher-btn"
-            onClick={() => setShowWeeklyChurchPack(true)}
-            className="mt-2.5 w-full px-3 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500/20 to-purple-600/20 hover:from-amber-500/30 hover:to-purple-600/30 border border-amber-500/40 text-amber-200 transition-all flex items-center justify-between"
+          <div
+            data-testid="template-panel-category-filters"
+            className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar custom-scrollbar"
           >
-            <span className="flex items-center gap-1.5">
-              <Icons.Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              Weekly Church Pack (9 Flyers)
-            </span>
-            <span className="text-[10px] uppercase tracking-wider text-amber-300/90">Batch</span>
-          </button>
-
-          {/* Template Tabs */}
-          <div className="flex gap-1 mt-4 p-0.5 bg-black/20 rounded-lg border border-white/5">
-            <button
-              data-testid="template-tab-starter"
-              onClick={() => setActiveTab('starter')}
-              className={`flex-1 py-1.5 rounded-md text-micro font-bold transition-all ${
-                activeTab === 'starter' ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm' : 'text-gray-500 hover:text-gray-300'
-              }`}
-            >
-              Starter
-            </button>
-            <button
-              data-testid="template-tab-styles"
-              onClick={() => setActiveTab('styles')}
-              className={`flex-1 py-1.5 rounded-md text-micro font-bold transition-all ${
-                activeTab === 'styles' ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm' : 'text-gray-500 hover:text-gray-300'
-              }`}
-            >
-              Styles (195)
-            </button>
-            <button
-              data-testid="template-tab-smart"
-              onClick={() => setActiveTab('smart')}
-              className={`flex-1 py-1.5 rounded-md text-micro font-bold transition-all ${
-                activeTab === 'smart' ? 'bg-[#FAFAFA] text-[#0A0A0C] shadow-sm' : 'text-gray-500 hover:text-gray-300'
-              }`}
-            >
-              Smart AI
-            </button>
-            <button
-              type="button"
-              data-testid="template-tab-ai-generate"
-              onClick={() => setShowAiGenerator(true)}
-              className="px-2 py-1.5 rounded-md text-micro font-bold text-zinc-300 hover:text-white hover:bg-white/10 transition-all"
-              title="Generate custom template with AI"
-            >
-              + AI
-            </button>
+            {DESIGN_CATEGORIES.map((c) => {
+              const active = activeTab === 'starter' && category === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  data-testid={`template-panel-category-btn-${c.id.toLowerCase()}`}
+                  onClick={() => {
+                    setActiveTab('starter');
+                    setCategory(c.id);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[10px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#FAFAFA] text-[#0A0A0C] border-white'
+                      : 'bg-surface-dark-3 border-white/10 hover:border-white/30 text-gray-300 hover:text-white'
+                  }`}
+                >
+                  <c.icon className="w-3 h-3 opacity-80" />
+                  <span>{c.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -442,7 +398,7 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                     >
                       <g.icon className="w-5 h-5" />
                       <span className="text-micro font-medium hidden sm:block truncate w-full text-center px-1">
-                        {g.name.split(' ')[0]}
+                        {'shortLabel' in g && g.shortLabel ? g.shortLabel : g.name.split(' ')[0]}
                       </span>
                     </button>
                   ))}
@@ -830,8 +786,6 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
             setShowAiGenerator(false);
           }}
         />
-
-        <WeeklyChurchPackModal isOpen={showWeeklyChurchPack} onClose={() => setShowWeeklyChurchPack(false)} />
       </div>
     </div>
   );

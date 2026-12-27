@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Icons } from '../../constants';
 import { useStore } from '../../store/useStore';
-import { Layer, ImageLayer, TextLayer } from '../../types';
+import { Layer, ImageLayer, TextLayer, NavTab } from '../../types';
 import { GeometryOracle } from '../../utils/geometryOracle';
 import { extractSvgTextToEditableLayers, parseEditableSvg, updateEditableSvg } from '../../utils/editableSvgElement';
 import { isHollowSmartPhotoFrame, slotPhotoIntoHollowFrameLayers } from '../../utils/smartPhotoFrameSlots';
@@ -300,7 +300,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
                 onClick={() =>
                   window.dispatchEvent(new CustomEvent('open-vector-node-editor', { detail: { layerId: primary.id } }))
                 }
-                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[10px] font-bold transition-colors cursor-pointer"
+                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.14] text-zinc-100 text-[10px] font-medium transition-colors cursor-pointer"
                 title="Edit vector anchor points and Bezier curve handles on canvas"
               >
                 <Icons.Pen className="w-3 h-3" />
@@ -314,7 +314,7 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
           <>
             <label
               data-testid="flt-smart-frame-upload-btn"
-              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-[10px] font-bold transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.14] text-zinc-100 text-[10px] font-medium transition-colors cursor-pointer"
               title="Drop or pick a portrait photo to auto-clip inside this hollow 3D frame"
             >
               <Icons.Image className="w-3 h-3" />
@@ -361,6 +361,23 @@ export const FloatingLayerToolbar: React.FC<FloatingLayerToolbarProps> = React.m
                 }}
               />
             </label>
+            <button
+              type="button"
+              data-testid="flt-smart-frame-talking-pip-btn"
+              onClick={() => {
+                const st = useStore.getState();
+                st.setSelectedLayerIds?.([]);
+                st.setActiveTab?.(NavTab.MOTION);
+                setTimeout(() => {
+                  window.dispatchEvent(new CustomEvent('focus-talking-presenter', { detail: { frameId: primary.id } }));
+                }, 60);
+              }}
+              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.14] text-zinc-100 text-[10px] font-medium transition-colors cursor-pointer"
+              title="Generate an AI Talking Presenter video auto-clipped inside this hollow 3D frame"
+            >
+              <Icons.Film className="w-3 h-3" />
+              <span>Talking PiP</span>
+            </button>
             <div className="w-px h-4 bg-white/10" />
           </>
         )}

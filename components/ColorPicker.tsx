@@ -92,25 +92,32 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
       () => activeArtboardLayers.filter((l: any) => l?.type === 'image' && l.visible && l.src) as ImageLayer[],
       [activeArtboardLayers]
     );
+    const imageSourcesKey = useMemo(
+      () =>
+        imageLayers
+          .slice(-3)
+          .map((l) => l.src)
+          .join('\0'),
+      [imageLayers]
+    );
 
     const hasEyeDropper = typeof window !== 'undefined' && 'EyeDropper' in window;
 
-    // Extract dominant colors from image layers when picker opens
+    // Extract dominant colors from image layers when picker opens or image sources change
     useEffect(() => {
-      if (!isOpen || imageLayers.length === 0) {
-        if (imageLayers.length === 0) {
+      if (!isOpen || !imageSourcesKey) {
+        if (!imageSourcesKey) {
           setPhotoColors((prev) => (prev.length === 0 ? prev : []));
         }
         return;
       }
       let cancelled = false;
+      const sourcesToProcess = imageSourcesKey.split('\0').filter(Boolean);
       const extractColors = async () => {
         const allColors: string[] = [];
-        // Extract from up to 3 most recent image layers to keep it fast
-        const layersToProcess = imageLayers.slice(-3);
-        for (const layer of layersToProcess) {
+        for (const src of sourcesToProcess) {
           try {
-            const colors = await extractDominantColors(layer.src, 5);
+            const colors = await extractDominantColors(src, 5);
             allColors.push(...colors);
           } catch {
             // Silently skip failed extractions (CORS, invalid src)
@@ -128,7 +135,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
       return () => {
         cancelled = true;
       };
-    }, [isOpen, imageLayers.length]);
+    }, [isOpen, imageSourcesKey]);
 
     // Subscribe to LittleCMS2 WASM engine updates while picker is open
     useEffect(() => {
@@ -731,7 +738,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
 
             {activeTab === 'harmony' && (
               <ColorHarmonyGenerator
-                baseColor={value === 'transparent' ? '#7d2ae8' : value}
+                baseColor={value === 'transparent' ? '#18181b' : value}
                 onColorSelect={(color) => {
                   onChange(color);
                   setHexInput(color);
@@ -768,7 +775,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = React.memo(
 
             {activeTab === 'contrast' && (
               <ContrastChecker
-                backgroundColor={value === 'transparent' ? '#7d2ae8' : value}
+                backgroundColor={value === 'transparent' ? '#18181b' : value}
                 onBackgroundChange={(color) => {
                   onChange(color);
                   setHexInput(color);

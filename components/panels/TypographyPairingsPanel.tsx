@@ -72,7 +72,9 @@ export const TypographyPairingsPanel: React.FC = () => {
   }, [allPairings, selectedCategory, searchQuery]);
 
   const handleApplyToSelected = async (fontName: string) => {
-    if (!selectedTextLayerId) return;
+    if (!selectedTextLayerId) {
+      return;
+    }
     saveToHistory?.();
     await loadFont(fontName);
     updateLayer(selectedTextLayerId, { fontFamily: fontName });
@@ -86,15 +88,15 @@ export const TypographyPairingsPanel: React.FC = () => {
   return (
     <div className="flex flex-col gap-4 text-white">
       {/* Harmonize Hero Banner */}
-      <div className="p-3.5 bg-gradient-to-br from-indigo-950/60 to-purple-950/40 border border-indigo-500/30 rounded-xl relative overflow-hidden shadow-lg">
+      <div className="p-3.5 bg-white/[0.03] border border-white/10 rounded-xl relative overflow-hidden shadow-lg">
         <div className="flex items-start justify-between gap-3 mb-2.5">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center">
-              <Icons.Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+            <div className="w-7 h-7 rounded-lg bg-white/[0.08] border border-white/15 flex items-center justify-center">
+              <Icons.Sparkles className="w-3.5 h-3.5 text-zinc-200" />
             </div>
             <div>
               <h4 className="text-xs font-black tracking-wide text-white">Artboard Harmonizer</h4>
-              <p className="text-[10px] text-indigo-200/70 font-medium">
+              <p className="text-[10px] text-zinc-400 font-medium">
                 {textLayers.length} text layer{textLayers.length === 1 ? '' : 's'} detected on active canvas
               </p>
             </div>

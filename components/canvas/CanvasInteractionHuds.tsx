@@ -27,7 +27,9 @@ interface CanvasInteractionHudsProps {
   brushType: string;
   brushSize: number;
   isRefining: boolean;
+  refineBrushMode?: 'none' | 'erase' | 'restore';
   refineBrushSize: number;
+  refineBrushHardness?: number;
   zoom: number;
   zoomHudLabel: string | null;
 }
@@ -49,7 +51,9 @@ export const CanvasInteractionHuds: React.FC<CanvasInteractionHudsProps> = React
     brushType,
     brushSize,
     isRefining,
+    refineBrushMode = 'none',
     refineBrushSize,
+    refineBrushHardness = 80,
     zoom,
     zoomHudLabel,
   }) => {
@@ -128,7 +132,26 @@ export const CanvasInteractionHuds: React.FC<CanvasInteractionHudsProps> = React
               ? refineBrushSize || 20
               : Math.max(1, (brushSize || 5) * cfg.strokeWidthMultiplier);
             const diameter = Math.max(6, Math.round(activeBaseSize * zoom));
-            const isEraserRing = !isRefining && brushType === 'eraser';
+            const isRestoreRing = isRefining && refineBrushMode === 'restore';
+            const isEraserRing = (!isRefining && brushType === 'eraser') || (isRefining && refineBrushMode === 'erase');
+            const featherInnerDiameter =
+              isRefining && refineBrushHardness < 95
+                ? Math.max(2, Math.round(diameter * (refineBrushHardness / 100)))
+                : 0;
+            const ringBorder = isRestoreRing
+              ? '1.5px solid rgba(16, 185, 129, 0.95)'
+              : isEraserRing
+                ? '1.5px dashed rgba(244, 63, 94, 0.92)'
+                : '1px solid rgba(0, 0, 0, 0.72)';
+            const ringShadow =
+              isRestoreRing || isEraserRing
+                ? '0 0 0 1px rgba(255, 255, 255, 0.85)'
+                : 'inset 0 0 0 1px rgba(255, 255, 255, 0.92)';
+            const centerDotColor = isRestoreRing
+              ? 'rgba(16, 185, 129, 0.95)'
+              : isEraserRing
+                ? 'rgba(244, 63, 94, 0.95)'
+                : 'rgba(255, 255, 255, 0.95)';
             return (
               <div
                 data-testid="brush-size-ring"
@@ -139,17 +162,27 @@ export const CanvasInteractionHuds: React.FC<CanvasInteractionHudsProps> = React
                   width: diameter,
                   height: diameter,
                   transform: 'translate(-50%, -50%)',
-                  border: isEraserRing ? '1.5px dashed rgba(244, 63, 94, 0.9)' : '1px solid rgba(0, 0, 0, 0.72)',
-                  boxShadow: isEraserRing
-                    ? '0 0 0 1px rgba(255, 255, 255, 0.85)'
-                    : 'inset 0 0 0 1px rgba(255, 255, 255, 0.92)',
+                  border: ringBorder,
+                  boxShadow: ringShadow,
                 }}
               >
+                {featherInnerDiameter >= 6 && featherInnerDiameter < diameter - 4 && (
+                  <span
+                    className="absolute rounded-full pointer-events-none"
+                    style={{
+                      width: featherInnerDiameter,
+                      height: featherInnerDiameter,
+                      border: isRestoreRing
+                        ? '1px dotted rgba(16, 185, 129, 0.55)'
+                        : '1px dotted rgba(244, 63, 94, 0.55)',
+                    }}
+                  />
+                )}
                 {diameter >= 14 && (
                   <span
                     className="w-[2px] h-[2px] rounded-full"
                     style={{
-                      backgroundColor: isEraserRing ? 'rgba(244, 63, 94, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+                      backgroundColor: centerDotColor,
                       boxShadow: '0 0 0 1px rgba(0, 0, 0, 0.7)',
                     }}
                   />

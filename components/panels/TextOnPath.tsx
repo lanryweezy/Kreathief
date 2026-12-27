@@ -99,7 +99,7 @@ export const TextOnPath: React.FC<TextOnPathProps> = ({ text = 'Curved Text', cu
       <div className="w-full h-40 bg-black/30 rounded-lg overflow-hidden">
         <svg width="100%" height="100%" viewBox="0 0 300 150">
           {/* Path guide */}
-          <path d={svgPath} fill="none" stroke="#7d2ae8" strokeWidth="1" strokeDasharray="4,4" opacity="0.5" />
+          <path d={svgPath} fill="none" stroke="#3b82f6" strokeWidth="1" strokeDasharray="4,4" opacity="0.6" />
           {/* Curved text */}
           {pathType === 'arc' ? (
             curvedTextPreview
@@ -211,8 +211,7 @@ export const TextOnPath: React.FC<TextOnPathProps> = ({ text = 'Curved Text', cu
       {/* Usage Tips */}
       <div className="pt-3 border-t border-gray-700">
         <p className="text-[9px] text-gray-500">
-          💡 <strong>Tip:</strong> Perfect for logos, badges, and circular designs. Adjust curvature to match your
-          shape.
+          <strong>Tip:</strong> Perfect for logos, badges, and circular designs. Adjust curvature to match your shape.
         </p>
       </div>
     </div>

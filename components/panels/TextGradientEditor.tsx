@@ -22,8 +22,8 @@ export const TextGradientEditor: React.FC<TextGradientEditorProps> = ({ gradient
   const [angle, setAngle] = useState(gradient?.angle || 90);
   const [colors, setColors] = useState<GradientStop[]>(
     gradient?.colors || [
-      { color: '#7d2ae8', position: 0 },
-      { color: '#00c4cc', position: 100 },
+      { color: '#3b82f6', position: 0 },
+      { color: '#e4e4e7', position: 100 },
     ]
   );
 

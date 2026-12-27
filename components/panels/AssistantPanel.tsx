@@ -6,8 +6,7 @@ import { VariantCard } from '../agent/VariantCard';
 import { ClarificationCard } from '../agent/ClarificationCard';
 import { A2UISurfaceRenderer } from '../agent/A2UISurfaceRenderer';
 import { Icons as AgentIcons } from '../../constants';
-import { AgentMatchedAsset, AgentToolStep, ChatQuickReply } from '../../types';
-import { generateLayerId } from '../../utils/layers/layerUtils';
+import { AgentMatchedAsset, AgentToolStep } from '../../types';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { classifyUserIntentFast } from '../../services/systemOneDecisionEngine';
 import { resolveUnifiedExecutionRoute } from '../../store/slices/unifiedAiSlice';
@@ -16,13 +15,12 @@ import { getAIErrorMessage } from '../../utils/errorMessages';
 import { BrandLoader } from '../BrandLoader';
 import { getStyleById, getStylesByCategory } from '../../services/designStyleDatabase';
 import { AI_MODELS, DEFAULT_MODEL } from '../../config/aiModels';
+import { enhanceCreativeBrief, filterSlashCommands, type StudioSlashCommand } from '../../utils/promptEnhancer';
 import {
-  enhanceCreativeBrief,
-  filterSlashCommands,
-  parseRichAgentSegments,
-  type StudioSlashCommand,
-} from '../../utils/promptEnhancer';
-import { build2027TrendWorkflowPlan, type TrendWorkflow2027Id } from '../../services/trendWorkflows2027';
+  TREND_WORKFLOWS_2027,
+  build2027TrendWorkflowPlan,
+  type TrendWorkflow2027Id,
+} from '../../services/trendWorkflows2027';
 import { AssistantIdleSplash } from './assistant/AssistantIdleSplash';
 import {
   ClarificationPicker,
@@ -217,6 +215,47 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   }, [slashCandidates.length]);
 
   const applySlashCommand = (cmd: StudioSlashCommand) => {
+    const state = useStore.getState();
+    const board = state.artboards.find((a) => a.id === state.activeArtboardId) || state.artboards[0];
+
+    // Instant $0 deterministic frontier slash actions
+    if (cmd.command === '/matrix' && board && board.layers.length > 0) {
+      void import('../../services/studioToolRegistry').then(async ({ executeStudioTool }) => {
+        const res = await executeStudioTool('explore_2d_taste_matrix', { anchorMode: 'none', stageOnCanvas: true });
+        state.addToast?.(res.summary, res.success ? 'success' : 'error');
+      });
+      setInput('');
+      textareaRef.current?.focus();
+      return;
+    }
+    if (cmd.command === '/attention' && board && board.layers.length > 0) {
+      void import('../../services/studioToolRegistry').then(async ({ executeStudioTool }) => {
+        const res = await executeStudioTool('audit_and_boost_attention', { autoBoost: true });
+        state.addToast?.(res.summary, res.success ? 'success' : 'error');
+      });
+      setInput('');
+      textareaRef.current?.focus();
+      return;
+    }
+    if (cmd.command === '/sync-campaign' && state.artboards.length > 1) {
+      void import('../../services/studioToolRegistry').then(async ({ executeStudioTool }) => {
+        const res = await executeStudioTool('audit_and_sync_campaign_consistency', { autoSync: true });
+        state.addToast?.(res.summary, res.success ? 'success' : 'error');
+      });
+      setInput('');
+      textareaRef.current?.focus();
+      return;
+    }
+
+    const trendMatch = TREND_WORKFLOWS_2027.find((wf) => wf.slashCommand === cmd.command);
+    if (trendMatch) {
+      if (board && board.layers.length > 0) {
+        handleApply2027Trend(trendMatch.id, trendMatch.slashCommand);
+        setInput('');
+        textareaRef.current?.focus();
+        return;
+      }
+    }
     setInput(cmd.prompt);
     textareaRef.current?.focus();
   };
@@ -337,6 +376,46 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
   const [showStudioRulesModal, setShowStudioRulesModal] = useState(false);
   const [showOnlineEvalsModal, setShowOnlineEvalsModal] = useState(false);
   const [showMcpModal, setShowMcpModal] = useState(false);
+  const [showAdvancedMenu, setShowAdvancedMenu] = useState(false);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('close-context-inspector'));
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') {
+        return;
+      }
+      if (showAdvancedMenu) {
+        setShowAdvancedMenu(false);
+        return;
+      }
+      if (showStudioRulesModal || showOnlineEvalsModal || showMcpModal) {
+        return;
+      }
+      if (showModelPicker) {
+        setShowModelPicker(false);
+        return;
+      }
+      if (showStudioTools || showStylePicker) {
+        setShowStudioTools(false);
+        setShowStylePicker(false);
+        return;
+      }
+      onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    showAdvancedMenu,
+    showStudioRulesModal,
+    showOnlineEvalsModal,
+    showMcpModal,
+    showModelPicker,
+    showStudioTools,
+    showStylePicker,
+    onClose,
+  ]);
   const studioRulesActive = useMemo(
     () => hasActiveStudioRules(mergeStudioRules(workspaceStudioRules, projectStudioRules)),
     [workspaceStudioRules, projectStudioRules]
@@ -602,11 +681,14 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
     for (const added of plan.addedLayers) {
       state.addLayer(added);
     }
-    state.addToast?.(`${plan.workflow.name} applied (undoable with Ctrl+Z)`, 'success');
+    state.addToast?.(`${plan.workflow.name} applied`, 'success', {
+      label: 'Undo (Ctrl+Z)',
+      onClick: () => useStore.getState().undo(),
+    });
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#0A0A0C] z-[110]">
+    <div className="flex flex-col h-full bg-[#0A0A0C] z-panel">
       {/* Header */}
       <div className="px-4 py-3 border-b border-white/10 bg-[#101013]/95 backdrop-blur-xl flex items-center justify-between">
         <div className="flex items-center gap-2.5">
@@ -625,57 +707,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-1 sm:gap-1.5 relative shrink-0">
-          <button
-            type="button"
-            data-testid="mcp-connect-open"
-            onClick={() => setShowMcpModal(true)}
-            className="hidden sm:inline-flex items-center px-2 py-1 rounded-lg border bg-white/[0.04] border-white/10 text-zinc-400 hover:text-white text-[10px] font-semibold transition-colors"
-            title="Connect Kreathief MCP Server to Claude Code, Cursor, ChatGPT, or Antigravity"
-          >
-            MCP
-          </button>
-          <button
-            type="button"
-            data-testid="online-evals-open"
-            onClick={() => setShowOnlineEvalsModal(true)}
-            className="hidden sm:inline-flex items-center px-2 py-1 rounded-lg border bg-white/[0.04] border-white/10 text-zinc-400 hover:text-emerald-300 text-[10px] font-semibold transition-colors"
-            title="Online Agent Evals Dashboard (Admin / Dev): rejection rate, undo rate, lint failures & Golden Eval export"
-          >
-            Evals
-          </button>
-          <button
-            type="button"
-            data-testid="studio-rules-open"
-            onClick={() => setShowStudioRulesModal(true)}
-            className={`inline-flex items-center px-2 py-1 rounded-lg border text-[10px] font-semibold transition-colors ${
-              studioRulesActive
-                ? 'bg-amber-500/20 border-amber-400/40 text-amber-200'
-                : 'bg-white/[0.04] border-white/10 text-zinc-400 hover:text-zinc-200'
-            }`}
-            title="Studio Rules (AGENTS.md): configure brand voice, preferred fonts, forbidden words & colors"
-          >
-            Rules{studioRulesActive ? ' *' : ''}
-          </button>
-          <button
-            type="button"
-            data-testid="agent-plan-mode-toggle"
-            onClick={() => setAgentPlanModeEnabled?.(!agentPlanModeEnabled)}
-            aria-pressed={agentPlanModeEnabled}
-            className={`hidden sm:inline-flex items-center px-2 py-1 rounded-lg border text-[10px] font-semibold transition-colors ${
-              agentPlanModeEnabled
-                ? 'bg-white/12 border-white/25 text-white'
-                : 'bg-white/[0.04] border-white/10 text-zinc-500 hover:text-zinc-200'
-            }`}
-            title="Plan first: big requests show a step-by-step plan for approval before the agent edits your canvas"
-          >
-            {agentPlanModeEnabled ? 'Plan first' : 'Plan off'}
-          </button>
+        <div className="flex items-center gap-1.5 relative shrink-0">
           <button
             type="button"
             data-testid="agent-model-switcher"
-            onClick={() => setShowModelPicker((prev) => !prev)}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-zinc-200 hover:text-white transition-colors max-w-[82px] sm:max-w-[120px]"
+            onClick={() => {
+              setShowModelPicker((prev) => !prev);
+              setShowAdvancedMenu(false);
+            }}
+            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-zinc-200 hover:text-white transition-colors max-w-[128px]"
             title={`Active AI model: ${activeModelObj?.name || 'Claude Sonnet 5.5'} — click to switch`}
             aria-expanded={showModelPicker}
           >
@@ -684,6 +724,80 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </span>
             <span className="truncate">{activeModelObj?.name?.split(' ').slice(0, 2).join(' ') || 'Model'}</span>
           </button>
+
+          <button
+            type="button"
+            data-testid="agent-advanced-menu-toggle"
+            onClick={() => {
+              setShowAdvancedMenu((prev) => !prev);
+              setShowModelPicker(false);
+            }}
+            aria-label="Agent options"
+            aria-expanded={showAdvancedMenu}
+            title="Agent options: Plan mode, Studio Rules, MCP, Evals"
+            className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border text-xs font-semibold transition-colors ${
+              showAdvancedMenu || studioRulesActive
+                ? 'bg-white/12 border-white/25 text-white'
+                : 'bg-white/[0.04] border-white/10 text-zinc-400 hover:text-white'
+            }`}
+          >
+            ...
+          </button>
+
+          {showAdvancedMenu && (
+            <div
+              data-testid="agent-advanced-menu"
+              className="absolute right-0 top-9 w-48 rounded-xl bg-[#141418] border border-white/15 shadow-2xl p-1.5 z-50 space-y-0.5"
+            >
+              <button
+                type="button"
+                data-testid="agent-plan-mode-toggle"
+                onClick={() => {
+                  setAgentPlanModeEnabled?.(!agentPlanModeEnabled);
+                  setShowAdvancedMenu(false);
+                }}
+                aria-pressed={agentPlanModeEnabled}
+                className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-[11px] font-medium text-zinc-200 hover:bg-white/10 transition-colors"
+              >
+                <span>Plan first</span>
+                <span className="font-mono text-[10px] text-zinc-400">{agentPlanModeEnabled ? 'ON' : 'OFF'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="studio-rules-open"
+                onClick={() => {
+                  setShowStudioRulesModal(true);
+                  setShowAdvancedMenu(false);
+                }}
+                className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left text-[11px] font-medium text-zinc-200 hover:bg-white/10 transition-colors"
+              >
+                <span>Studio Rules</span>
+                {studioRulesActive && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+              </button>
+              <button
+                type="button"
+                data-testid="mcp-connect-open"
+                onClick={() => {
+                  setShowMcpModal(true);
+                  setShowAdvancedMenu(false);
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                MCP Server
+              </button>
+              <button
+                type="button"
+                data-testid="online-evals-open"
+                onClick={() => {
+                  setShowOnlineEvalsModal(true);
+                  setShowAdvancedMenu(false);
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-emerald-300 hover:bg-white/10 transition-colors"
+              >
+                Online Evals
+              </button>
+            </div>
+          )}
 
           {showModelPicker && (
             <div
@@ -761,8 +875,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           <AssistantIdleSplash
             hasLayers={hasLayers}
             isRefining={isRefining}
-            onSelectPrompt={setInput}
-            onApply2027Trend={handleApply2027Trend}
+            onSelectPrompt={(prompt) => {
+              setInput(prompt);
+              textareaRef.current?.focus();
+            }}
             onRunRestyle={(prompt, isMotion) => {
               if (isMotion) {
                 void runMotionDirector(prompt);
@@ -774,7 +890,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
               void runAgenticRefine(
                 prompt,
                 activeArtboard.layers.map((l: any) => l.id)
-              );
+              ).then(() => {
+                useStore.getState().addToast?.('AI restyle applied', 'success', {
+                  label: 'Undo (Ctrl+Z)',
+                  onClick: () => useStore.getState().undo(),
+                });
+              });
             }}
           />
         )}
@@ -1764,8 +1885,8 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
             </div>
           )}
 
-          <div className="flex items-center justify-between mt-1 pt-2 border-t border-white/5 px-1.5 pb-1 gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between mt-1 pt-2 border-t border-white/5 px-1.5 pb-1 gap-x-2 gap-y-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1831,7 +1952,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                     </span>
                   )}
                   <span className="truncate">
-                    {useBrandInPrompts && activeBrandKit ? activeBrandKit.name : 'Brand: Off'}
+                    {useBrandInPrompts && activeBrandKit ? activeBrandKit.name : 'Brand'}
                   </span>
                 </button>
               )}

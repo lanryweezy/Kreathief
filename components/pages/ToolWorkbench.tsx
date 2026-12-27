@@ -419,12 +419,12 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
   return (
     <div
       data-testid="tool-workbench"
-      className="mb-6 rounded-xl bg-surface-dark-1 border border-hairline p-4 sm:p-5 flex flex-col gap-4"
+      className="mb-6 rounded-2xl bg-black/45 border border-white/10 p-4 sm:p-5 flex flex-col gap-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-bold text-content-primary">Live Assignment Workbench</p>
-          <p className="text-micro text-content-secondary">
+          <p className="text-xs font-bold text-white">Live Assignment Workbench</p>
+          <p className="text-micro text-zinc-400">
             {isPsdTool
               ? 'Drop a .psd file to inspect and edit its layers locally in your browser.'
               : isCmykTool
@@ -436,7 +436,7 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
                     : 'Upload your own image to start immediately inside this tool.'}
           </p>
         </div>
-        <span className="px-2.5 py-1 rounded-md bg-surface-dark-3 border border-hairline text-micro font-medium text-brand-400">
+        <span className="px-3 py-1 rounded-full bg-white/[0.08] border border-white/15 text-micro font-bold text-zinc-200">
           Runs in Browser
         </span>
       </div>
@@ -506,8 +506,8 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
                   onClick={() => setSelectedPrintId(fmt.id)}
                   className={`text-left px-3 py-2 rounded-lg border text-xs transition-colors ${
                     selectedPrintId === fmt.id
-                      ? 'bg-brand-600/20 border-brand-500 text-content-primary font-semibold'
-                      : 'bg-surface-dark-2 border-hairline text-content-secondary hover:border-hairline-strong'
+                      ? 'bg-white/15 border-white/45 text-white font-semibold'
+                      : 'bg-black/40 border-white/10 text-zinc-400 hover:border-white/25 hover:text-white'
                   }`}
                 >
                   {fmt.label}
@@ -526,7 +526,7 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
                   aria-label="Test CMYK ICC profile"
                   value={cmykProfile}
                   onChange={(e) => setCmykProfile(e.target.value as StandardCmykProfileId)}
-                  className="px-2 py-0.5 rounded bg-surface-dark-3 border border-hairline text-[10px] font-semibold text-content-primary outline-none focus:border-brand-500"
+                  className="px-2 py-0.5 rounded bg-black/60 border border-white/15 text-[10px] font-semibold text-white outline-none focus:border-white/45"
                 >
                   <option value="FOGRA39">FOGRA39</option>
                   <option value="SWOP">SWOP</option>
@@ -663,8 +663,8 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
                         onClick={() => setCmykPreviewMode(mode.id)}
                         className={`px-2.5 py-1 rounded-md text-micro font-semibold border transition-colors ${
                           cmykPreviewMode === mode.id
-                            ? 'bg-brand-600/25 border-brand-500 text-content-primary'
-                            : 'bg-surface-dark-3 border-hairline text-content-secondary hover:text-content-primary'
+                            ? 'bg-white/15 border-white/45 text-white'
+                            : 'bg-black/40 border-white/10 text-zinc-400 hover:text-white'
                         }`}
                       >
                         {mode.label}
@@ -711,8 +711,8 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
                     onClick={() => setSafePlatform(pid)}
                     className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                       safePlatform === pid
-                        ? 'bg-brand-600/25 border-brand-500 text-content-primary'
-                        : 'bg-surface-dark-2 border-hairline text-content-secondary hover:text-content-primary'
+                        ? 'bg-white/15 border-white/45 text-white'
+                        : 'bg-black/40 border-white/10 text-zinc-400 hover:text-white'
                     }`}
                   >
                     {SAFE_ZONE_SPECS[pid].label}
@@ -762,7 +762,7 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
               value={brandUrl}
               onChange={(e) => setBrandUrl(e.target.value)}
               placeholder="https://yourbrand.com"
-              className="w-full px-3 py-2 rounded-xl bg-surface-dark-2 border border-hairline text-xs text-content-primary placeholder:text-content-tertiary focus:outline-none focus:border-brand-500"
+              className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/45"
             />
           </div>
           <div>
@@ -779,7 +779,7 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
               value={briefPrompt}
               onChange={(e) => setBriefPrompt(e.target.value)}
               placeholder="e.g. Summer sneaker drop poster, bold headline"
-              className="w-full px-3 py-2 rounded-xl bg-surface-dark-2 border border-hairline text-xs text-content-primary placeholder:text-content-tertiary focus:outline-none focus:border-brand-500"
+              className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/45"
             />
           </div>
           <Button

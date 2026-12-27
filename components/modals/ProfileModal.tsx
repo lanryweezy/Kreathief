@@ -806,7 +806,7 @@ export const ProfileModal: React.FC = () => {
                     </div>
                     <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
                       <div
-                        className="h-full bg-gradient-to-r from-brand-500 to-purple-400 rounded-full transition-all"
+                        className="h-full bg-white rounded-full transition-all"
                         style={{ width: `${creditPercent}%` }}
                       />
                     </div>
@@ -832,13 +832,13 @@ export const ProfileModal: React.FC = () => {
                       <span className="text-white">
                         Cloud Asset Storage ({projects.length} {projects.length === 1 ? 'project' : 'projects'})
                       </span>
-                      <span className="text-purple-400" data-testid="profile-storage-usage">
+                      <span className="text-zinc-200 tabular-nums" data-testid="profile-storage-usage">
                         {formattedUsedStorage} / {activePlanConfig.storageGb.toFixed(1)} GB
                       </span>
                     </div>
                     <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
                       <div
-                        className="h-full bg-gradient-to-r from-purple-500 to-pink-400 rounded-full transition-all"
+                        className="h-full bg-zinc-300 rounded-full transition-all"
                         style={{ width: `${storagePercent}%` }}
                       />
                     </div>

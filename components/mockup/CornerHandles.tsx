@@ -160,8 +160,8 @@ export const CornerHandles: React.FC<CornerHandlesProps> = ({
           <div
             className={`relative w-6 h-6 rounded-full border-2 shadow-lg ${
               draggingCorner === handle.corner
-                ? 'bg-purple-500 border-purple-300 shadow-purple-500/50'
-                : 'bg-brand-600 border-white/80 shadow-black/30 hover:bg-purple-400'
+                ? 'bg-white border-zinc-300 shadow-black/40'
+                : 'bg-zinc-900 border-white/80 shadow-black/30 hover:bg-zinc-700'
             }`}
           >
             {/* Inner glow */}
@@ -182,7 +182,7 @@ export const CornerHandles: React.FC<CornerHandlesProps> = ({
 
           {/* Ripple effect when dragging */}
           {draggingCorner === handle.corner && (
-            <div className="absolute inset-0 rounded-full animate-ping bg-purple-500/30" />
+            <div className="absolute inset-0 rounded-full animate-ping bg-white/30" />
           )}
         </div>
       ))}
@@ -196,7 +196,7 @@ export const CornerHandles: React.FC<CornerHandlesProps> = ({
           transform: 'translate(-50%, -50%)',
         }}
       >
-        <div className="w-2 h-2 rounded-full bg-purple-400/50" />
+        <div className="w-2 h-2 rounded-full bg-white/50" />
       </div>
     </div>
   );

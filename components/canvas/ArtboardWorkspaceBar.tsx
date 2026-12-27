@@ -13,7 +13,14 @@ interface ArtboardWorkspaceBarProps {
 export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.memo(
   ({ artboards, activeArtboardId, onFocusArtboard, onFitAllArtboards }) => {
     const [packsOpen, setPacksOpen] = useState(false);
+    const showMotionTimeline = useStore((s) => s.showMotionTimeline);
     const menuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+      if (showMotionTimeline && packsOpen) {
+        setPacksOpen(false);
+      }
+    }, [showMotionTimeline, packsOpen]);
 
     useEffect(() => {
       if (!packsOpen) {
@@ -27,6 +34,14 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
       document.addEventListener('mousedown', onDown);
       return () => document.removeEventListener('mousedown', onDown);
     }, [packsOpen]);
+
+    useEffect(() => {
+      const handleFitAll = () => {
+        setTimeout(() => onFitAllArtboards(), 60);
+      };
+      window.addEventListener('kreathief-fit-all-artboards', handleFitAll);
+      return () => window.removeEventListener('kreathief-fit-all-artboards', handleFitAll);
+    }, [onFitAllArtboards]);
 
     if (!artboards || artboards.length === 0) {
       return null;
@@ -47,9 +62,9 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
       <div
         ref={menuRef}
         data-testid="artboard-workspace-bar"
-        className="absolute bottom-16 md:bottom-4 left-1/2 -translate-x-1/2 md:left-4 md:translate-x-0 z-[85] max-w-[calc(100vw-24px)] md:max-w-[calc(100%-260px)] flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-surface-dark-2/92 backdrop-blur-xl border border-white/15 shadow-2xl"
+        className="absolute bottom-16 md:bottom-4 left-1/2 -translate-x-1/2 md:left-4 md:translate-x-0 z-floating-bar max-w-[calc(100vw-24px)] md:max-w-[calc(100%-336px)] xl:max-w-[calc(100%-360px)] flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-[#121215]/95 backdrop-blur-xl border border-white/15 shadow-2xl"
       >
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-[220px] sm:max-w-[380px]">
+        <div className="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto no-scrollbar pr-1">
           {artboards.map((ab, idx) => {
             const isActive = ab.id === activeArtboardId;
             return (
@@ -60,11 +75,11 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
                 title={`${ab.name || 'Page'} (${ab.width}x${ab.height})`}
                 className={`px-2.5 py-1 rounded-xl text-[10px] font-bold whitespace-nowrap transition-all flex items-center gap-1.5 shrink-0 ${
                   isActive
-                    ? 'bg-brand-600 text-white border border-white/20 shadow-glow-brand'
-                    : 'bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white'
+                    ? 'bg-zinc-100 text-zinc-950 border border-white/40 shadow-sm'
+                    : 'bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white border border-transparent'
                 }`}
               >
-                <span className="font-mono text-[9px] opacity-75">{String(idx + 1).padStart(2, '0')}</span>
+                <span className="font-mono text-[9px] opacity-70">{String(idx + 1).padStart(2, '0')}</span>
                 <span className="max-w-[96px] truncate">{ab.name || `Page ${idx + 1}`}</span>
               </button>
             );
@@ -73,85 +88,115 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
 
         <div className="h-4 w-px bg-white/10 shrink-0" />
 
-        <button
-          type="button"
-          onClick={() => useStore.getState().addArtboard()}
-          className="px-2 py-1 rounded-xl bg-white/5 hover:bg-white/15 text-gray-200 hover:text-white text-[10px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
-          title="Add New Page"
-        >
-          <Icons.Plus className="w-3 h-3" />
-          <span>Page</span>
-        </button>
-
-        {artboards.length > 1 && (
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={onFitAllArtboards}
-            className="px-2 py-1 rounded-xl bg-white/5 hover:bg-white/15 text-zinc-200 hover:text-white text-[10px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
-            title="Zoom & pan to view all pages side-by-side"
+            onClick={() => useStore.getState().addArtboard()}
+            className="w-7 h-7 rounded-xl bg-white/5 hover:bg-white/15 text-zinc-200 hover:text-white flex items-center justify-center shrink-0 transition-colors"
+            title="Add New Page"
+            aria-label="Add New Page"
           >
-            <Icons.Maximize2 className="w-3 h-3" />
-            <span>Fit All ({artboards.length})</span>
-          </button>
-        )}
-
-        <div className="relative shrink-0">
-          <button
-            type="button"
-            onClick={() => setPacksOpen((prev) => !prev)}
-            aria-expanded={packsOpen}
-            className={`px-2 py-1 rounded-xl text-[10px] font-bold flex items-center gap-1 whitespace-nowrap transition-colors ${
-              packsOpen
-                ? 'bg-brand-600/30 text-brand-200 border border-brand-500/40'
-                : 'bg-white/5 text-gray-300 hover:bg-white/15 hover:text-white'
-            }`}
-            title="Create multi-page sets side-by-side"
-          >
-            <Icons.Layers className="w-3 h-3" />
-            <span>Packs</span>
+            <Icons.Plus className="w-3.5 h-3.5" />
           </button>
 
-          {packsOpen && (
-            <div className="absolute bottom-full right-0 mb-2 w-56 rounded-2xl bg-surface-dark-2/98 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl space-y-0.5">
-              <button
-                type="button"
-                onClick={() => handlePack('ig-carousel')}
-                className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-gray-200 hover:bg-white/10 hover:text-white transition-colors flex items-center justify-between"
-              >
-                <span>5-Slide IG Carousel</span>
-                <span className="text-[9px] font-mono text-gray-400">4:5</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePack('pitch-deck')}
-                className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-gray-200 hover:bg-white/10 hover:text-white transition-colors flex items-center justify-between"
-              >
-                <span>5-Slide Pitch Deck</span>
-                <span className="text-[9px] font-mono text-gray-400">16:9</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePack('campaign-6')}
-                className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-gray-200 hover:bg-white/10 hover:text-white transition-colors flex items-center justify-between"
-              >
-                <span>6-Format Campaign Pack</span>
-                <span className="text-[9px] font-mono text-gray-400">6x</span>
-              </button>
-              {artboards.length > 1 && (
+          {artboards.length > 1 && (
+            <button
+              type="button"
+              onClick={onFitAllArtboards}
+              className="px-2 h-7 rounded-xl bg-white/5 hover:bg-white/15 text-zinc-200 hover:text-white text-[10px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+              title="Zoom & pan to view all pages side-by-side"
+              aria-label={`Fit all ${artboards.length} pages`}
+            >
+              <Icons.Maximize2 className="w-3 h-3" />
+              <span>{artboards.length}</span>
+            </button>
+          )}
+
+          {!showMotionTimeline && (
+            <button
+              type="button"
+              data-testid="artboard-carousel-studio-btn"
+              onClick={() => window.dispatchEvent(new CustomEvent('open-carousel-studio'))}
+              className="w-7 h-7 rounded-xl bg-white/[0.06] hover:bg-white/[0.15] border border-white/[0.12] text-zinc-200 hover:text-white flex items-center justify-center shrink-0 transition-colors"
+              title="AI Carousel Studio"
+              aria-label="AI Carousel Studio"
+            >
+              <Icons.Sparkles className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {!showMotionTimeline && (
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              data-testid="artboard-packs-btn"
+              onClick={() => setPacksOpen((prev) => !prev)}
+              aria-expanded={packsOpen}
+              className={`px-2 py-1 rounded-xl text-[10px] font-bold flex items-center gap-1 whitespace-nowrap transition-colors ${
+                packsOpen
+                  ? 'bg-zinc-200 text-zinc-950 border border-white/40'
+                  : 'bg-white/5 text-zinc-300 hover:bg-white/15 hover:text-white'
+              }`}
+              title="Create multi-page sets side-by-side"
+            >
+              <Icons.Layers className="w-3 h-3" />
+              <span>Packs</span>
+            </button>
+
+            {packsOpen && (
+              <div className="absolute bottom-full right-0 mb-2 w-56 rounded-2xl bg-surface-dark-2/98 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl space-y-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     setPacksOpen(false);
-                    useStore.getState().arrangeArtboardsSideBySide(96);
+                    window.dispatchEvent(new CustomEvent('open-carousel-studio'));
                   }}
-                  className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-zinc-200 hover:bg-white/10 hover:text-white transition-colors border-t border-white/10 mt-1 pt-2"
+                  className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-medium text-zinc-100 bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] transition-colors flex items-center justify-between mb-1"
                 >
-                  Arrange Side-by-Side
+                  <span>AI Carousel Studio</span>
+                  <span className="text-[9px] font-mono text-zinc-400">Pro</span>
                 </button>
-              )}
-            </div>
-          )}
-        </div>
+                <button
+                  type="button"
+                  onClick={() => handlePack('ig-carousel')}
+                  className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-gray-200 hover:bg-white/10 hover:text-white transition-colors flex items-center justify-between"
+                >
+                  <span>5-Slide IG Carousel</span>
+                  <span className="text-[9px] font-mono text-gray-400">4:5</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePack('pitch-deck')}
+                  className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-gray-200 hover:bg-white/10 hover:text-white transition-colors flex items-center justify-between"
+                >
+                  <span>5-Slide Pitch Deck</span>
+                  <span className="text-[9px] font-mono text-gray-400">16:9</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePack('campaign-6')}
+                  className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-gray-200 hover:bg-white/10 hover:text-white transition-colors flex items-center justify-between"
+                >
+                  <span>6-Format Campaign Pack</span>
+                  <span className="text-[9px] font-mono text-gray-400">6x</span>
+                </button>
+                {artboards.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPacksOpen(false);
+                      useStore.getState().arrangeArtboardsSideBySide(96);
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-zinc-200 hover:bg-white/10 hover:text-white transition-colors border-t border-white/10 mt-1 pt-2"
+                  >
+                    Arrange Side-by-Side
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     );
   }

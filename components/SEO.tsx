@@ -64,6 +64,21 @@ export const SEO: React.FC<SEOProps> = ({ title, description, image, url, type =
         description: resolvedDescription,
         isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
       },
+      {
+        '@type': 'SoftwareApplication',
+        '@id': `${SITE_ORIGIN}/#software`,
+        name: SITE_NAME,
+        applicationCategory: 'DesignApplication',
+        operatingSystem: 'Web',
+        url: `${SITE_ORIGIN}/`,
+        description: FALLBACK_DESCRIPTION,
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+        },
+        publisher: { '@id': `${SITE_ORIGIN}/#organization` },
+      },
     ],
   };
 

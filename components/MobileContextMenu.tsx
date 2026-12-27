@@ -60,7 +60,7 @@ export const MobileContextMenu: React.FC<MobileContextMenuProps> = ({
             icon: Icons.Lock,
             label: 'Lock',
             action: onLock,
-            color: 'from-purple-500 to-pink-500',
+            color: 'from-zinc-700 to-zinc-800',
           },
         ]
       : []),

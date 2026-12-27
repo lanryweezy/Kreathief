@@ -7,6 +7,8 @@ import { Wire } from './Wire';
 import { NodeSidebar } from './NodeSidebar';
 import { WorkflowPresets } from './WorkflowPresets';
 import { NodeMinimap } from './NodeMinimap';
+import { PORT_TYPE_HEX } from './NodePort';
+import { WORKFLOW_PRESETS } from '../../data/workflowPresets';
 import { estimateNodeGraphCredits } from '../../utils/nodePixelOps';
 import { validateNodeGraph } from '../../utils/nodeGraphValidator';
 import { Icons } from '../../constants';
@@ -208,6 +210,8 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
     };
   }, [handlers.onKeyDown, handlers.onKeyUp]);
 
+  const { onWheel: handleGraphWheel, startWireDraw, onCanvasMouseDown } = handlers;
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) {
@@ -216,30 +220,14 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
-      handlers.onWheel(e);
+      handleGraphWheel(e);
     };
 
     canvas.addEventListener('wheel', handleWheel, { passive: false });
     return () => {
       canvas.removeEventListener('wheel', handleWheel);
     };
-  }, [handlers.onWheel]);
-
-  const findFinalOutput = useCallback(() => {
-    const exportNodes = graph.nodes.filter((n) => {
-      const def = getNodeDefinition(n.type);
-      return def && (def.category === 'export' || n.type === 'export-canvas');
-    });
-    if (exportNodes.length > 0) {
-      const lastExport = exportNodes[exportNodes.length - 1];
-      return nodeOutputs[lastExport.id];
-    }
-    const allOutputs = Object.values(nodeOutputs);
-    if (allOutputs.length > 0) {
-      return allOutputs[allOutputs.length - 1];
-    }
-    return null;
-  }, [graph.nodes, nodeOutputs]);
+  }, [handleGraphWheel]);
 
   const handleRunGraph = useCallback(
     async (force = false) => {
@@ -370,10 +358,10 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
   const handlePortMouseDown = useCallback(
     (_e: React.MouseEvent, nodeId: string, portId: string, side: 'input' | 'output') => {
       if (side === 'output') {
-        handlers.startWireDraw(nodeId, portId, _e);
+        startWireDraw(nodeId, portId, _e);
       }
     },
-    [handlers.startWireDraw]
+    [startWireDraw]
   );
 
   const getPortPosition = (nodeId: string, portId: string, side: 'input' | 'output') => {
@@ -386,43 +374,207 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
       return { x: node.x, y: node.y };
     }
     const ports = side === 'input' ? def.inputs : def.outputs;
-    const index = ports.findIndex((p) => p.id === portId);
-    const portSpacing = 28;
-    const headerHeight = 40;
-    const nodeWidth = node.width || 220;
+    const index = Math.max(
+      0,
+      ports.findIndex((p) => p.id === portId)
+    );
+    // Locked to Node.tsx header (37px) + container py-2 (8px) + row stride (28px) + half row (12px)
+    const nodeWidth = node.width || 240;
     return {
       x: side === 'input' ? node.x : node.x + nodeWidth,
-      y: node.y + headerHeight + (index + 0.5) * portSpacing,
+      y: node.y + 57 + index * 28,
     };
+  };
+
+  const getWireColor = (fromNodeId: string, fromPortId: string): string => {
+    const fromNode = graph.nodes.find((n) => n.id === fromNodeId);
+    const fromPort = fromNode ? getNodeDefinition(fromNode.type)?.outputs.find((p) => p.id === fromPortId) : undefined;
+    return (fromPort && PORT_TYPE_HEX[fromPort.dataType]) || '#71717a';
   };
 
   const handleCanvasClick = useCallback(
     (e: React.MouseEvent) => {
       if (e.target === canvasRef.current || (e.target as HTMLElement).classList.contains('node-graph-bg')) {
-        handlers.onCanvasMouseDown(e);
+        onCanvasMouseDown(e);
       }
     },
-    [handlers.onCanvasMouseDown]
+    [onCanvasMouseDown]
   );
   const inspectedNode = inspectingNodeId ? graph.nodes.find((n) => n.id === inspectingNodeId) : null;
   const inspectedOutputs = inspectingNodeId ? nodeOutputs[inspectingNodeId] : null;
   const inspectedImage = inspectedOutputs?.image?.src || inspectedOutputs?.image || inspectedOutputs?.imageUrl;
 
+  const starterPresets = useMemo(() => WORKFLOW_PRESETS.slice(0, 3), []);
+
   return (
-    <div className="fixed inset-0 z-[200] bg-surface-dark-0 flex flex-col">
-      <div className="h-14 bg-surface-dark-1 border-b border-white/10 flex items-center justify-between px-6 shrink-0">
-        <div className="flex items-center gap-4">
-          <div className="p-2 bg-purple-500/10 rounded-lg">
-            <Icons.Magic className="w-5 h-5 text-purple-400" />
+    <div className="fixed inset-0 z-[200] bg-[#0a0b0e] flex flex-col">
+      {/* Studio Top Bar */}
+      <header className="h-[52px] bg-[#0e0f13]/95 backdrop-blur-xl border-b border-white/[0.07] flex items-center justify-between px-3 gap-2 shrink-0">
+        {/* Left: Brand + Panel Toggles */}
+        <div className="flex items-center gap-2 min-w-0 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Back to Editor"
+            title="Back to Studio Editor"
+            className="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.06] flex items-center justify-center text-zinc-400 hover:text-white transition-colors shrink-0"
+          >
+            <Icons.ChevronLeft className="w-4 h-4" />
+          </button>
+          <div className="flex items-center gap-2 pr-2 border-r border-white/[0.07]">
+            <div className="w-7 h-7 rounded-lg bg-white/[0.06] border border-white/[0.1] flex items-center justify-center shrink-0">
+              <Icons.Layers className="w-3.5 h-3.5 text-zinc-200" />
+            </div>
+            <div className="hidden sm:block leading-none">
+              <h2 className="text-[12.5px] font-semibold text-white tracking-[-0.01em]">Workflow Studio</h2>
+              <p className="text-[9.5px] text-zinc-500 mt-0.5">Visual AI pipelines</p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-sm font-black uppercase tracking-widest text-white">Node Workflow</h2>
-            <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-tighter">
-              Build AI pipelines visually
-            </p>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setShowSidebar(!showSidebar)}
+              title="Toggle nodes library"
+              className={`px-2.5 h-7 text-[11px] font-medium rounded-lg border transition-colors flex items-center gap-1.5 ${
+                showSidebar
+                  ? 'bg-white/[0.09] text-white border-white/[0.14]'
+                  : 'bg-transparent text-zinc-400 border-transparent hover:text-white hover:bg-white/[0.05]'
+              }`}
+            >
+              <Icons.Box className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Nodes</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPresets(!showPresets)}
+              title="Toggle workflow templates"
+              className={`px-2.5 h-7 text-[11px] font-medium rounded-lg border transition-colors flex items-center gap-1.5 ${
+                showPresets
+                  ? 'bg-white/[0.09] text-white border-white/[0.14]'
+                  : 'bg-transparent text-zinc-400 border-transparent hover:text-white hover:bg-white/[0.05]'
+              }`}
+            >
+              <Icons.Layout className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Templates</span>
+            </button>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+
+        {/* Center: Clean Segmented Canvas Controls */}
+        <div className="hidden lg:flex items-center gap-1 bg-[#14161c] border border-white/[0.07] rounded-xl p-1">
+          <button
+            type="button"
+            onClick={() => setShowQuickAdd((prev) => !prev)}
+            title="Quick Add Node (Shift+A)"
+            className="px-2.5 h-7 text-[11px] font-medium rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-100 transition-colors flex items-center gap-1"
+          >
+            <Icons.Plus className="w-3.5 h-3.5" />
+            <span>Add</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAiFlowBuilder((prev) => !prev)}
+            title="Describe a workflow in plain English to auto-build connected nodes"
+            className={`px-2.5 h-7 text-[11px] font-medium rounded-lg transition-colors flex items-center gap-1 ${
+              showAiFlowBuilder ? 'bg-white text-zinc-950' : 'text-zinc-300 hover:text-white hover:bg-white/[0.06]'
+            }`}
+          >
+            <Icons.Sparkles className="w-3.5 h-3.5" />
+            <span>AI Flow</span>
+          </button>
+          <div className="w-px h-4 bg-white/[0.08] mx-0.5" />
+          <button
+            type="button"
+            onClick={undo}
+            disabled={!canUndo}
+            title="Undo (Ctrl+Z)"
+            aria-label="Undo"
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06] disabled:opacity-25 transition-colors"
+          >
+            <Icons.Undo className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={redo}
+            disabled={!canRedo}
+            title="Redo (Ctrl+Shift+Z)"
+            aria-label="Redo"
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06] disabled:opacity-25 transition-colors"
+          >
+            <Icons.Redo className="w-3.5 h-3.5" />
+          </button>
+          <div className="w-px h-4 bg-white/[0.08] mx-0.5" />
+          <button
+            type="button"
+            onClick={() => {
+              autoArrange();
+              setTimeout(() => handleFitToView(), 30);
+            }}
+            disabled={graph.nodes.length === 0}
+            title="Auto-arrange nodes left to right"
+            className="px-2 h-7 text-[11px] font-medium rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] disabled:opacity-25 transition-colors"
+          >
+            Arrange
+          </button>
+          <button
+            type="button"
+            onClick={handleFitToView}
+            disabled={graph.nodes.length === 0}
+            title="Fit all nodes into view"
+            className="px-2 h-7 text-[11px] font-medium rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] disabled:opacity-25 transition-colors"
+          >
+            Fit
+          </button>
+          <button
+            type="button"
+            onClick={toggleSnapToGrid}
+            title={snapToGrid ? 'Disable grid snap' : 'Enable grid snap'}
+            aria-label="Snap to Grid"
+            className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
+              snapToGrid ? 'bg-white/[0.14] text-white' : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
+            }`}
+          >
+            <Icons.Grid className="w-3.5 h-3.5" />
+          </button>
+          {selectedNodeId && (
+            <>
+              <div className="w-px h-4 bg-white/[0.08] mx-0.5" />
+              <button
+                type="button"
+                onClick={() => duplicateNode(selectedNodeId)}
+                title="Duplicate selected node (Ctrl+D)"
+                aria-label="Duplicate node"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+              >
+                <Icons.Copy className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleBypassNode(selectedNodeId)}
+                title="Bypass / Mute selected node (M)"
+                className={`px-2 h-7 text-[11px] font-medium rounded-lg transition-colors ${
+                  graph.nodes.find((n) => n.id === selectedNodeId)?.bypassed
+                    ? 'bg-amber-500/20 text-amber-300'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                {graph.nodes.find((n) => n.id === selectedNodeId)?.bypassed ? 'Unmute' : 'Mute'}
+              </button>
+              <button
+                type="button"
+                onClick={handleRunSelectedNode}
+                disabled={isExecuting}
+                title="Run only selected node and its upstream dependencies"
+                className="px-2 h-7 text-[11px] font-medium rounded-lg text-zinc-200 hover:bg-white/[0.08] disabled:opacity-35 transition-colors"
+              >
+                Run Node
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* Right: Diagnostics + File Actions + Primary Run CTA */}
+        <div className="flex items-center gap-1.5 shrink-0">
           {diagnostics.length > 0 && (
             <button
               type="button"
@@ -434,105 +586,42 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                 }
               }}
               title={diagnostics.map((d) => d.message).join('\n')}
-              className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/35 hover:bg-rose-500/25 transition-colors"
+              className="px-2 h-7 text-[10.5px] font-medium rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 transition-colors"
             >
-              {diagnostics.length} {diagnostics.length === 1 ? 'Check' : 'Checks'}
+              {diagnostics.length} {diagnostics.length === 1 ? 'Issue' : 'Issues'}
             </button>
           )}
-          <button
-            onClick={() => setShowAiFlowBuilder((prev) => !prev)}
-            title="Describe a workflow in plain English to auto-build connected nodes"
-            className={`px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg border transition-colors ${
-              showAiFlowBuilder
-                ? 'bg-amber-500 text-zinc-950 border-amber-400'
-                : 'bg-amber-500/15 text-amber-300 border-amber-500/30 hover:bg-amber-500/25'
-            }`}
-          >
-            AI Flow
-          </button>
-          <button
-            onClick={() => setShowQuickAdd((prev) => !prev)}
-            title="Quick Add Node (Shift+A)"
-            className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg bg-purple-600/20 text-purple-300 border border-purple-500/30 hover:bg-purple-600/30 transition-colors"
-          >
-            + Add
-          </button>
-          <button
-            onClick={undo}
-            disabled={!canUndo}
-            title="Undo (Ctrl+Z)"
-            className="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-white/5 text-gray-300 hover:text-white disabled:opacity-30 transition-colors"
-          >
-            Undo
-          </button>
-          <button
-            onClick={redo}
-            disabled={!canRedo}
-            title="Redo (Ctrl+Shift+Z)"
-            className="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-white/5 text-gray-300 hover:text-white disabled:opacity-30 transition-colors"
-          >
-            Redo
-          </button>
-          <button
-            onClick={() => {
-              autoArrange();
-              setTimeout(() => handleFitToView(), 30);
-            }}
-            disabled={graph.nodes.length === 0}
-            title="Auto-Arrange nodes cleanly left to right"
-            className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-white/5 text-gray-300 hover:text-white disabled:opacity-30 transition-colors"
-          >
-            Arrange
-          </button>
-          <button
-            onClick={handleFitToView}
-            disabled={graph.nodes.length === 0}
-            title="Fit all nodes into view"
-            className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-white/5 text-gray-300 hover:text-white disabled:opacity-30 transition-colors"
-          >
-            Fit
-          </button>
-          {selectedNodeId && (
-            <>
-              <button
-                onClick={() => duplicateNode(selectedNodeId)}
-                title="Duplicate selected node (Ctrl+D)"
-                className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-white/5 text-gray-300 hover:text-white transition-colors"
-              >
-                Duplicate
-              </button>
-              <button
-                onClick={() => toggleBypassNode(selectedNodeId)}
-                title="Bypass / Mute selected node (M)"
-                className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors"
-              >
-                {graph.nodes.find((n) => n.id === selectedNodeId)?.bypassed ? 'Unbypass' : 'Bypass'}
-              </button>
-              <button
-                onClick={handleRunSelectedNode}
-                disabled={isExecuting}
-                title="Run only selected node and its upstream dependencies"
-                className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg bg-sky-600/20 text-sky-300 border border-sky-500/30 hover:bg-sky-600/30 disabled:opacity-40 transition-colors"
-              >
-                Run Node
-              </button>
-            </>
-          )}
-          <button
-            onClick={handleExportWorkflowJson}
-            disabled={graph.nodes.length === 0}
-            title="Save workflow as JSON"
-            className="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-white/5 text-gray-400 hover:text-white disabled:opacity-30 transition-colors"
-          >
-            Save
-          </button>
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            title="Import workflow JSON"
-            className="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-white/5 text-gray-400 hover:text-white transition-colors"
-          >
-            Load
-          </button>
+          <div className="hidden sm:flex items-center gap-0.5 pr-1 border-r border-white/[0.07]">
+            <button
+              type="button"
+              onClick={handleExportWorkflowJson}
+              disabled={graph.nodes.length === 0}
+              title="Save workflow JSON"
+              aria-label="Save workflow"
+              className="px-2 h-7 text-[11px] font-medium rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.05] disabled:opacity-25 transition-colors"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              title="Import workflow JSON"
+              aria-label="Load workflow"
+              className="px-2 h-7 text-[11px] font-medium rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.05] transition-colors"
+            >
+              Load
+            </button>
+            <button
+              type="button"
+              onClick={clearGraph}
+              disabled={graph.nodes.length === 0}
+              title="Clear workflow canvas"
+              aria-label="Clear workflow"
+              className="px-2 h-7 text-[11px] font-medium rounded-lg text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 disabled:opacity-25 transition-colors"
+            >
+              Clear
+            </button>
+          </div>
           <input
             ref={fileInputRef}
             type="file"
@@ -540,77 +629,55 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
             onChange={handleImportWorkflowJson}
             className="hidden"
           />
-          <button
-            onClick={() => setShowPresets(!showPresets)}
-            className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-colors ${showPresets ? 'bg-brand-600 text-white' : 'bg-white/5 text-gray-400 hover:text-white'}`}
-          >
-            Presets
-          </button>
-          <button
-            onClick={() => setShowSidebar(!showSidebar)}
-            className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-colors ${showSidebar ? 'bg-brand-600 text-white' : 'bg-white/5 text-gray-400 hover:text-white'}`}
-          >
-            Nodes
-          </button>
-          <button
-            onClick={toggleSnapToGrid}
-            title={snapToGrid ? 'Disable grid alignment' : 'Enable grid alignment'}
-            className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg border transition-all flex items-center gap-1.5 ${
-              snapToGrid
-                ? 'bg-purple-600/20 text-purple-400 border-purple-500/30'
-                : 'bg-white/5 text-gray-400 hover:text-white border-transparent'
-            }`}
-          >
-            <Icons.Grid className="w-3.5 h-3.5" />
-            <span>Snap to Grid</span>
-          </button>
-          <button
-            onClick={() => handleRunGraph(false)}
-            disabled={isExecuting || graph.nodes.length === 0}
-            className={`px-4 py-1.5 text-[10px] font-black uppercase tracking-wider flex items-center gap-2 transition-all ${
-              isExecuting
-                ? 'bg-green-600/50 text-white/50 cursor-not-allowed'
-                : 'bg-green-600 text-white hover:bg-green-500 hover:scale-105 active:scale-95 shadow-lg shadow-green-600/20'
-            } rounded-lg`}
-          >
-            {isExecuting ? (
-              <Icons.Loader className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Icons.Play className="w-3.5 h-3.5 fill-current" />
-            )}
-            {isExecuting ? 'Running...' : 'Run Graph'}
-          </button>
-          <button
-            onClick={() => handleRunGraph(true)}
-            disabled={isExecuting || graph.nodes.length === 0}
-            title="Force fresh execution of all nodes (ignore output cache)"
-            className="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-white/5 text-gray-400 hover:text-white disabled:opacity-30 transition-colors"
-          >
-            Re-Run All
-          </button>
           {lastResult && (
             <button
+              type="button"
               onClick={handleSendToCanvas}
-              className="px-4 py-1.5 text-[10px] font-black uppercase tracking-wider bg-brand-600 text-white rounded-lg hover:bg-brand-500 transition-colors animate-pulse"
+              className="px-3 h-8 text-[11px] font-semibold bg-white/[0.08] text-zinc-100 border border-white/[0.14] rounded-lg hover:bg-white/[0.14] transition-colors"
             >
               Send to Canvas
             </button>
           )}
           <button
-            onClick={clearGraph}
-            className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider bg-white/5 text-gray-400 rounded-lg hover:text-white transition-colors"
+            type="button"
+            onClick={() => handleRunGraph(true)}
+            disabled={isExecuting || graph.nodes.length === 0}
+            title="Force fresh run (ignore cached outputs)"
+            aria-label="Re-run all nodes"
+            className="hidden md:flex w-8 h-8 rounded-lg items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06] disabled:opacity-25 transition-colors"
           >
-            Clear
+            <Icons.RefreshCw className="w-3.5 h-3.5" />
           </button>
           <button
+            type="button"
+            onClick={() => handleRunGraph(false)}
+            disabled={isExecuting || graph.nodes.length === 0}
+            className={`px-3.5 h-8 text-[11.5px] font-semibold rounded-lg flex items-center gap-1.5 transition-all ${
+              isExecuting
+                ? 'bg-emerald-500/30 text-emerald-100 cursor-not-allowed'
+                : graph.nodes.length === 0
+                  ? 'bg-white/[0.06] text-zinc-500 cursor-not-allowed'
+                  : 'bg-white text-zinc-950 hover:bg-zinc-200 active:scale-[0.98] shadow-sm'
+            }`}
+          >
+            {isExecuting ? (
+              <Icons.Loader className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Icons.Play className="w-3 h-3 fill-current" />
+            )}
+            <span>{isExecuting ? 'Running...' : 'Run'}</span>
+          </button>
+          <button
+            type="button"
             onClick={onClose}
             aria-label="Close node graph"
-            className="text-zinc-500 hover:text-white transition-colors"
+            title="Close Workflow Studio"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-500 hover:text-white hover:bg-white/[0.06] transition-colors"
           >
-            <Icons.X className="w-5 h-5" />
+            <Icons.X className="w-4 h-4" />
           </button>
         </div>
-      </div>
+      </header>
 
       <div className="flex-1 flex overflow-hidden">
         {showSidebar && (
@@ -631,11 +698,71 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
           <div
             className="node-graph-bg absolute inset-0"
             style={{
-              backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.03) 1px, transparent 1px)',
-              backgroundSize: `${20 * viewport.zoom}px ${20 * viewport.zoom}px`,
+              backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.085) 1px, transparent 1px)',
+              backgroundSize: `${22 * viewport.zoom}px ${22 * viewport.zoom}px`,
               backgroundPosition: `${viewport.x}px ${viewport.y}px`,
             }}
           />
+
+          {/* Welcoming Studio Empty State */}
+          {graph.nodes.length === 0 && !showAiFlowBuilder && !showQuickAdd && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 z-10">
+              <div
+                className="pointer-events-auto w-full max-w-[460px] rounded-2xl bg-[#111217]/92 border border-white/[0.09] backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.65)] p-6 text-center"
+                onMouseDown={(e) => e.stopPropagation()}
+              >
+                <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/[0.09] flex items-center justify-center mx-auto mb-3.5">
+                  <Icons.Sparkles className="w-5 h-5 text-zinc-200" />
+                </div>
+                <h3 className="text-[16px] font-semibold text-white tracking-[-0.02em]">Start a creative pipeline</h3>
+                <p className="text-[12px] text-zinc-400 mt-1.5 leading-relaxed max-w-[360px] mx-auto">
+                  Connect AI models, 3D cutouts, cinema video, and export straight to your editable canvas.
+                </p>
+                <div className="flex items-center justify-center gap-2 mt-5">
+                  <button
+                    type="button"
+                    onClick={() => setShowAiFlowBuilder(true)}
+                    className="px-4 h-9 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-[12px] font-semibold flex items-center gap-1.5 transition-colors"
+                  >
+                    <Icons.Sparkles className="w-3.5 h-3.5" />
+                    <span>Build with AI Flow</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickAdd(true)}
+                    className="px-4 h-9 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.09] text-zinc-100 text-[12px] font-medium flex items-center gap-1.5 transition-colors"
+                  >
+                    <Icons.Plus className="w-3.5 h-3.5" />
+                    <span>Add Node</span>
+                  </button>
+                </div>
+                {starterPresets.length > 0 && (
+                  <div className="mt-5 pt-4 border-t border-white/[0.06] text-left">
+                    <p className="text-[10px] font-medium text-zinc-500 mb-2">Or start from a template</p>
+                    <div className="space-y-1">
+                      {starterPresets.map((preset) => {
+                        const PresetIcon = (Icons as any)[preset.icon] || Icons.Box;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => handleLoadPreset(preset.id)}
+                            className="w-full px-3 py-2 rounded-lg bg-white/[0.025] hover:bg-white/[0.06] border border-white/[0.05] hover:border-white/[0.12] flex items-center gap-2.5 text-left transition-colors group"
+                          >
+                            <PresetIcon className="w-3.5 h-3.5 text-zinc-400 group-hover:text-white shrink-0" />
+                            <span className="text-[11.5px] font-medium text-zinc-200 truncate flex-1">
+                              {preset.name}
+                            </span>
+                            <Icons.ChevronRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-300 shrink-0" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 1 }}>
             {graph.wires.map((wire) => {
@@ -648,6 +775,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                     fromY={from.y}
                     toX={to.x}
                     toY={to.y}
+                    color={getWireColor(wire.fromNode, wire.fromPort)}
                     isActive={isExecuting}
                     isSelected={selectedWireId === wire.id}
                     onMouseEnter={() => {}}
@@ -660,15 +788,23 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
             })}
             {wireState.isDrawing && wireState.fromNode && wireState.fromPort && (
               <g transform={`translate(${viewport.x}, ${viewport.y}) scale(${viewport.zoom})`}>
-                <line
-                  x1={getPortPosition(wireState.fromNode, wireState.fromPort, 'output').x}
-                  y1={getPortPosition(wireState.fromNode, wireState.fromPort, 'output').y}
-                  x2={(wireState.mousePos.x - viewport.x) / viewport.zoom}
-                  y2={(wireState.mousePos.y - viewport.y) / viewport.zoom}
-                  stroke="#7D2AE8"
-                  strokeWidth={2}
-                  strokeDasharray="5,5"
-                />
+                {(() => {
+                  const start = getPortPosition(wireState.fromNode, wireState.fromPort, 'output');
+                  const endX = (wireState.mousePos.x - viewport.x) / viewport.zoom;
+                  const endY = (wireState.mousePos.y - viewport.y) / viewport.zoom;
+                  const curve = Math.max(52, Math.abs(endX - start.x) * 0.52);
+                  const liveColor = getWireColor(wireState.fromNode, wireState.fromPort);
+                  return (
+                    <path
+                      d={`M ${start.x},${start.y} C ${start.x + curve},${start.y} ${endX - curve},${endY} ${endX},${endY}`}
+                      fill="none"
+                      stroke={liveColor}
+                      strokeWidth={2}
+                      strokeDasharray="6 5"
+                      strokeLinecap="round"
+                    />
+                  );
+                })()}
               </g>
             )}
           </svg>
@@ -682,7 +818,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
             }}
           >
             {graph.nodes.map((node) => {
-              const nodeWidth = node.width || 220;
+              const nodeWidth = node.width || 240;
               const nodeHeight = 250;
               const margin = 300;
 
@@ -707,46 +843,68 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                   onDelete={() => removeNode(node.id)}
                   onSettingsChange={(key, value) => updateNodeSettings(node.id, { [key]: value })}
                   onInspect={(nodeId) => setInspectingNodeId(nodeId)}
+                  onCompositeVideoToCanvas={(videoOut, sourceNode) => {
+                    const sourceDef = getNodeDefinition(sourceNode.type);
+                    onExportToCanvas({
+                      video: {
+                        ...videoOut,
+                        aspectRatio: sourceNode.settings?.aspectRatio || '9:16',
+                        prompt: sourceNode.settings?.prompt || '',
+                        name: sourceNode.settings?.layerName || sourceDef?.label || 'Cinema Video Shot',
+                      },
+                    });
+                  }}
                 />
               );
             })}
           </div>
 
-          <div className="absolute bottom-4 left-4 z-40 flex items-center gap-4 bg-surface-dark-3/80 border border-white/10 p-2 rounded-xl backdrop-blur-md shadow-lg select-none ring-1 ring-white/5">
-            <div className="text-[10px] text-zinc-400 font-mono font-bold">
-              {graph.nodes.length} nodes · {graph.wires.length} connections ·{' '}
-              <span className="text-emerald-400">Est. {estimateNodeGraphCredits(graph.nodes)} cr</span>
+          <div className="absolute bottom-4 left-4 z-40 flex items-center gap-3 bg-[#101116]/92 border border-white/[0.08] px-3 py-1.5 rounded-xl backdrop-blur-xl shadow-[0_12px_32px_rgba(0,0,0,0.5)] select-none">
+            <div className="text-[10.5px] text-zinc-400 font-medium flex items-center gap-2">
+              <span className="font-mono text-zinc-300">{graph.nodes.length} nodes</span>
+              <span className="text-zinc-600">·</span>
+              <span className="font-mono text-zinc-300">{graph.wires.length} links</span>
+              <span className="text-zinc-600">·</span>
+              <span className="font-mono text-emerald-400">Est. {estimateNodeGraphCredits(graph.nodes)} cr</span>
             </div>
-            <div className="hidden xl:block text-[9px] text-zinc-500 font-mono">
-              Shift+A Add · M Mute · Ctrl+D Dup · Ctrl+Z Undo
+            <div className="hidden xl:flex items-center gap-1.5 text-[9.5px] text-zinc-500 border-l border-white/[0.08] pl-3">
+              <kbd className="px-1 py-0.5 rounded bg-white/[0.06] font-mono text-[9px] text-zinc-400">Shift+A</kbd>
+              <span>Add</span>
+              <kbd className="px-1 py-0.5 rounded bg-white/[0.06] font-mono text-[9px] text-zinc-400 ml-1">M</kbd>
+              <span>Mute</span>
+              <kbd className="px-1 py-0.5 rounded bg-white/[0.06] font-mono text-[9px] text-zinc-400 ml-1">Ctrl+Z</kbd>
+              <span>Undo</span>
             </div>
-            <div className="w-[1px] h-3.5 bg-white/10" />
-            <div className="flex items-center gap-1.5">
+            <div className="w-px h-3.5 bg-white/[0.08]" />
+            <div className="flex items-center gap-1">
               <button
+                type="button"
                 onClick={handleZoomOut}
                 title="Zoom Out"
                 aria-label="Zoom out"
-                className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5 transition-colors"
+                className="w-6 h-6 rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.07] transition-colors"
               >
-                <Icons.Minus className="w-3.5 h-3.5" />
+                <Icons.Minus className="w-3 h-3" />
               </button>
-              <span className="text-[9.5px] font-black font-mono text-brand-400 min-w-[36px] text-center">
+              <span className="text-[10px] font-mono font-semibold text-zinc-200 min-w-[36px] text-center">
                 {Math.round(viewport.zoom * 100)}%
               </span>
               <button
+                type="button"
                 onClick={handleZoomIn}
                 title="Zoom In"
                 aria-label="Zoom in"
-                className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5 transition-colors"
+                className="w-6 h-6 rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.07] transition-colors"
               >
-                <Icons.Plus className="w-3.5 h-3.5" />
+                <Icons.Plus className="w-3 h-3" />
               </button>
               <button
+                type="button"
                 onClick={handleZoomReset}
                 title="Reset Workspace (100%)"
-                className="p-1 rounded-lg text-zinc-500 hover:text-white transition-colors text-[8px] font-black uppercase tracking-wider ml-1"
+                className="px-1.5 h-6 rounded-md text-zinc-500 hover:text-white hover:bg-white/[0.07] transition-colors text-[10px] font-medium ml-0.5"
               >
-                Reset
+                100%
               </button>
             </div>
           </div>
@@ -760,15 +918,17 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
           {showAiFlowBuilder && (
             <div
               data-testid="ai-flow-builder-bar"
-              className="absolute top-4 left-1/2 -translate-x-1/2 z-50 w-[520px] max-w-[92vw] rounded-2xl bg-[#111216]/95 border border-amber-500/35 shadow-2xl backdrop-blur-xl p-3.5 space-y-2.5"
+              className="absolute top-4 left-1/2 -translate-x-1/2 z-50 w-[520px] max-w-[92vw] rounded-2xl bg-[#111113]/95 border border-white/[0.12] shadow-2xl backdrop-blur-xl p-3.5 space-y-2.5"
               onMouseDown={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-                  AI Prompt-to-Pipeline Builder (0 Credits)
+                <span className="text-[10.5px] font-semibold text-zinc-200">
+                  AI Prompt-to-Pipeline Builder · 0 Credits
                 </span>
                 <button
                   type="button"
+                  data-testid="ai-flow-close-btn"
+                  aria-label="Close AI Flow builder"
                   onClick={() => setShowAiFlowBuilder(false)}
                   className="text-zinc-400 hover:text-white text-xs"
                 >
@@ -790,7 +950,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                     }
                   }}
                   placeholder="e.g. Church flyer with gold crown 3D cutout, warm filter, headline, 4:5, A/B compare"
-                  className="flex-1 px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
+                  className="flex-1 px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus-visible:outline-none focus:border-white/35"
                 />
                 <button
                   type="button"
@@ -804,7 +964,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                     setShowPresets(false);
                     setTimeout(() => handleFitToView(), 40);
                   }}
-                  className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black uppercase tracking-wider disabled:opacity-40 transition-colors shrink-0"
+                  className="px-4 py-2 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold disabled:opacity-40 transition-colors shrink-0"
                 >
                   Build Flow
                 </button>
@@ -819,9 +979,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
               onMouseDown={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-wider text-purple-300">
-                  Quick Add Node (Shift+A)
-                </span>
+                <span className="text-[10.5px] font-semibold text-zinc-200">Quick Add Node · Shift+A</span>
                 <button
                   type="button"
                   onClick={() => setShowQuickAdd(false)}
@@ -836,7 +994,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                 value={quickAddQuery}
                 onChange={(e) => setQuickAddQuery(e.target.value)}
                 placeholder="Search nodes (e.g. NB3, FLUX, Filter, Export)..."
-                className="w-full px-2.5 py-1.5 rounded-lg bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus:border-purple-400"
+                className="w-full px-2.5 py-1.5 rounded-lg bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus-visible:outline-none focus:border-white/35"
               />
               <div className="max-h-56 overflow-y-auto space-y-1 custom-scrollbar">
                 {NODE_DEFINITIONS.filter((def) => {
@@ -909,7 +1067,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                       (e.target as HTMLImageElement).src =
                         'data:image/svg+xml;utf8,' +
                         encodeURIComponent(
-                          '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" fill="#09090b"/><rect x="12" y="12" width="104" height="104" rx="12" fill="#18181b" stroke="#7c3aed" stroke-opacity="0.4"/><text x="64" y="68" text-anchor="middle" fill="#a1a1aa" font-family="Inter, sans-serif" font-size="11" font-weight="600">Preview</text></svg>'
+                          '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" fill="#09090b"/><rect x="12" y="12" width="104" height="104" rx="12" fill="#18181b" stroke="#52525b" stroke-opacity="0.4"/><text x="64" y="68" text-anchor="middle" fill="#a1a1aa" font-family="Inter, sans-serif" font-size="11" font-weight="600">Preview</text></svg>'
                         );
                     }}
                   />
@@ -929,7 +1087,7 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
         </div>
 
         {showPresets && (
-          <div className="w-72 border-l border-white/10 bg-surface-dark-1 overflow-y-auto">
+          <div className="w-[268px] shrink-0 border-l border-white/[0.07] bg-[#0e0f13] overflow-hidden">
             <WorkflowPresets onSelect={handleLoadPreset} />
           </div>
         )}
@@ -942,8 +1100,8 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
             {/* Modal Header */}
             <div className="px-6 py-4 bg-surface-dark-1 border-b border-white/10 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-purple-500/10 rounded-lg">
-                  <Icons.Info className="w-4 h-4 text-purple-400" />
+                <div className="p-2 bg-white/[0.05] rounded-lg">
+                  <Icons.Info className="w-4 h-4 text-zinc-300" />
                 </div>
                 <div>
                   <h3 className="text-sm font-black uppercase tracking-widest text-white">
@@ -988,6 +1146,16 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                           </div>
                         ))}
                       </div>
+                    ) : inspectedOutputs.video?.src ? (
+                      <video
+                        src={inspectedOutputs.video.src}
+                        poster={inspectedOutputs.video.posterSrc}
+                        controls
+                        muted
+                        loop
+                        playsInline
+                        className="max-w-full max-h-full object-contain rounded shadow-lg bg-black"
+                      />
                     ) : inspectedImage?.src ? (
                       <img
                         src={inspectedImage.src}
@@ -1075,19 +1243,45 @@ export const NodeGraph: React.FC<{ onClose: () => void; onExportToCanvas: (resul
                   </div>
                 </div>
 
-                {inspectedOutputs && (inspectedImage?.src || typeof inspectedImage === 'string') && (
+                {inspectedOutputs && inspectedOutputs?.video?.src && (
                   <button
                     type="button"
-                    data-testid="inspector-send-to-canvas-btn"
+                    data-testid="inspector-composite-video-btn"
                     onClick={() => {
-                      onExportToCanvas(inspectedOutputs);
+                      onExportToCanvas({
+                        video: {
+                          ...inspectedOutputs.video,
+                          aspectRatio: inspectedNode.settings?.aspectRatio || '9:16',
+                          prompt: inspectedNode.settings?.prompt || '',
+                          name:
+                            inspectedNode.settings?.layerName ||
+                            getNodeDefinition(inspectedNode.type)?.label ||
+                            'Cinema Video Shot',
+                        },
+                      });
                       setInspectingNodeId(null);
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-black uppercase tracking-wider transition-colors"
+                    className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition-colors cursor-pointer"
                   >
-                    Send This Node to Canvas
+                    Composite on Editable Canvas
                   </button>
                 )}
+
+                {inspectedOutputs &&
+                  !inspectedOutputs?.video?.src &&
+                  (inspectedImage?.src || typeof inspectedImage === 'string') && (
+                    <button
+                      type="button"
+                      data-testid="inspector-send-to-canvas-btn"
+                      onClick={() => {
+                        onExportToCanvas(inspectedOutputs);
+                        setInspectingNodeId(null);
+                      }}
+                      className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold transition-colors"
+                    >
+                      Send This Node to Canvas
+                    </button>
+                  )}
               </div>
             </div>
           </div>

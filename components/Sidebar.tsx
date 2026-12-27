@@ -12,20 +12,20 @@ interface SidebarProps {
 }
 
 const INSERT_TABS = [
-  { id: NavTab.TEMPLATES, icon: Icons.Templates, label: 'Templates' },
-  { id: NavTab.TEXT, icon: Icons.Text, label: 'Text' },
-  { id: NavTab.ELEMENTS, icon: Icons.Shapes, label: 'Elements' },
-  { id: NavTab.MEDIA, icon: Icons.Image, label: 'Media' },
+  { id: NavTab.TEMPLATES, icon: Icons.Templates, label: 'Templates', title: 'Templates' },
+  { id: NavTab.TEXT, icon: Icons.Text, label: 'Text', title: 'Text (T)' },
+  { id: NavTab.ELEMENTS, icon: Icons.Shapes, label: 'Elements', title: 'Elements & Shapes' },
+  { id: NavTab.MEDIA, icon: Icons.Image, label: 'Media', title: 'Media & Uploads' },
 ];
 
 const SYSTEM_TABS = [
-  { id: NavTab.LAYERS, icon: Icons.Layers, label: 'Layers' },
-  { id: NavTab.BRAND, icon: Icons.Brand, label: 'Brand' },
+  { id: NavTab.LAYERS, icon: Icons.Layers, label: 'Layers', title: 'Layers (L)' },
+  { id: NavTab.BRAND, icon: Icons.Brand, label: 'Brand', title: 'Brand Kits' },
 ];
 
 const STAGE_TABS = [
-  { id: NavTab.MOCKUP, icon: Icons.Mockup, label: 'Mockups' },
-  { id: NavTab.MOTION, icon: Icons.Play, label: 'Motion' },
+  { id: NavTab.MOCKUP, icon: Icons.Mockup, label: 'Mockups', title: '3D Mockup Studio (M)' },
+  { id: NavTab.MOTION, icon: Icons.Play, label: 'Motion', title: 'Motion & Video Studio' },
 ];
 
 const MORE_TABS = [
@@ -79,19 +79,19 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
     );
 
     const renderTool = useCallback(
-      (item: { id: NavTab; icon: any; label: string }) => {
+      (item: { id: NavTab; icon: any; label: string; title?: string }) => {
         const isActive = activeTab === item.id && !isCollapsed;
         return (
           <button
             key={item.id}
             onClick={() => handleSelectTab(item.id)}
-            title={item.label}
+            title={item.title || item.label}
             aria-label={item.label}
             aria-pressed={isActive}
             className={`
               w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1
               transition-all duration-150 relative group rounded-lg
-              ${isActive ? 'text-white bg-white/[0.06]' : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.03]'}
+              ${isActive ? 'text-white bg-white/[0.06]' : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'}
             `}
           >
             {isActive && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-white rounded-r-full" />}
@@ -103,13 +103,13 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
             >
               <item.icon
                 className={`w-[15px] h-[15px] transition-all duration-150 ${
-                  isActive ? 'text-white' : 'group-hover:text-zinc-200'
+                  isActive ? 'text-white' : 'group-hover:text-zinc-100'
                 }`}
               />
             </div>
             <span
               className={`text-micro font-semibold leading-none tracking-normal transition-all duration-150 w-full text-center ${
-                isActive ? 'text-white/95' : 'text-zinc-500 group-hover:text-zinc-300'
+                isActive ? 'text-white/95' : 'text-zinc-400 group-hover:text-zinc-200'
               }`}
             >
               {item.label}
@@ -125,7 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
         id="sidebar"
         role="navigation"
         aria-label="Design tools"
-        className="w-[74px] bg-surface-dark-1/95 backdrop-blur-3xl flex flex-col items-center z-[100] shrink-0 border-r border-white/[0.06] h-full relative shadow-[20px_0_50px_rgba(0,0,0,0.45)]"
+        className="w-[74px] bg-surface-dark-1/95 backdrop-blur-3xl flex flex-col items-center z-panel shrink-0 border-r border-white/[0.06] h-full relative shadow-[20px_0_50px_rgba(0,0,0,0.45)]"
       >
         <ErrorBoundary fallback={<div className="text-xs text-red-400 p-2">Sidebar error</div>}>
           {/* Grouped design tool rail: Insert / System / Stage */}
@@ -152,7 +152,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
             className={`w-full flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-lg transition-all duration-150 relative ${
               isMoreActive || showMoreMenu
                 ? 'text-white bg-white/10'
-                : 'text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]'
+                : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
             }`}
           >
             {isMoreActive && (
@@ -166,7 +166,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
             <div
               role="menu"
               aria-label="Additional studio tools"
-              className="fixed left-[78px] bottom-12 z-[200] w-48 p-1.5 rounded-xl bg-surface-dark-2/95 backdrop-blur-xl border border-white/10 shadow-2xl space-y-1"
+              className="absolute left-full bottom-2 ml-2 z-[200] w-48 p-1.5 rounded-xl bg-surface-dark-2/95 backdrop-blur-xl border border-white/10 shadow-2xl space-y-1"
             >
               {MORE_TABS.map((item) => {
                 const selected = activeTab === item.id;
@@ -206,10 +206,9 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(
             onClick={() => useStore.getState().setShowFeedbackModal(true)}
             aria-label="Send Feedback"
             title="Send Feedback"
-            className="relative w-full flex items-center justify-center h-7 rounded-lg text-gray-500 hover:text-pink-400 hover:bg-pink-500/10 transition-all duration-150"
+            className="relative w-full flex items-center justify-center h-7 rounded-lg text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] transition-colors"
           >
             <Icons.MessageSquare className="w-3.5 h-3.5" />
-            <span className="absolute top-1 right-2 w-1.5 h-1.5 bg-pink-500 rounded-full" aria-hidden="true" />
           </button>
         </div>
       </div>

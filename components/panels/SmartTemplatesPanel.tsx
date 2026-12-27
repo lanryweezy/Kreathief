@@ -93,7 +93,7 @@ export const SmartTemplatesPanel: React.FC<SmartTemplatesPanelProps> = ({ onAppl
             )}
             <div>
               <h3 className="text-white font-bold flex items-center gap-2">
-                <Icons.Magic className="w-5 h-5 text-purple-400" />
+                <Icons.Magic className="w-5 h-5 text-zinc-200" />
                 Smart Templates
               </h3>
               <p className="text-xs text-gray-400">AI-powered template recommendations</p>
@@ -134,7 +134,7 @@ export const SmartTemplatesPanel: React.FC<SmartTemplatesPanelProps> = ({ onAppl
       <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
         {isAnalyzing ? (
           <div className="flex flex-col items-center justify-center py-12">
-            <div className="w-12 h-12 rounded-full border-2 border-purple-500 border-t-transparent animate-spin mb-4" />
+            <div className="w-12 h-12 rounded-full border-2 border-white border-t-transparent animate-spin mb-4" />
             <p className="text-gray-400 text-sm font-medium">Analyzing your brand...</p>
             <p className="text-gray-600 text-xs mt-1">Finding perfect templates</p>
           </div>
@@ -142,9 +142,9 @@ export const SmartTemplatesPanel: React.FC<SmartTemplatesPanelProps> = ({ onAppl
           <div className="space-y-4">
             {/* Context Summary */}
             {activeBrandKit && (
-              <div className="bg-purple-900/20 border border-purple-500/30 rounded-lg p-3 flex items-center gap-3">
-                <div className="w-8 h-8 bg-purple-600/20 rounded-lg flex items-center justify-center">
-                  <Icons.Palette className="w-4 h-4 text-purple-400" />
+              <div className="bg-white/[0.04] border border-white/10 rounded-lg p-3 flex items-center gap-3">
+                <div className="w-8 h-8 bg-white/[0.08] rounded-lg flex items-center justify-center">
+                  <Icons.Palette className="w-4 h-4 text-zinc-200" />
                 </div>
                 <div className="flex-1">
                   <p className="text-white text-xs font-bold">Using Brand: {activeBrandKit.name}</p>
@@ -169,7 +169,7 @@ export const SmartTemplatesPanel: React.FC<SmartTemplatesPanelProps> = ({ onAppl
               {suggestions.map((suggestion, index) => (
                 <div
                   key={suggestion.id}
-                  className="bg-surface-dark-3 border border-gray-700 hover:border-purple-500/50 rounded-xl overflow-hidden transition-all group cursor-pointer"
+                  className="bg-surface-dark-3 border border-gray-700 hover:border-white/30 rounded-xl overflow-hidden transition-all group cursor-pointer"
                   onClick={() => handleApplySuggestion(suggestion)}
                 >
                   {/* WYSIWYG Live Preview */}
@@ -188,8 +188,8 @@ export const SmartTemplatesPanel: React.FC<SmartTemplatesPanelProps> = ({ onAppl
                       }
                       return (
                         <div className="absolute inset-0 flex items-center justify-center">
-                          <div className="w-16 h-16 rounded-2xl bg-purple-600/20 flex items-center justify-center">
-                            <span className="text-2xl font-black text-purple-400">#{index + 1}</span>
+                          <div className="w-16 h-16 rounded-2xl bg-white/[0.08] flex items-center justify-center">
+                            <span className="text-2xl font-black text-zinc-200">#{index + 1}</span>
                           </div>
                         </div>
                       );
@@ -207,7 +207,7 @@ export const SmartTemplatesPanel: React.FC<SmartTemplatesPanelProps> = ({ onAppl
                         e.stopPropagation();
                         handleQuickApply(suggestion);
                       }}
-                      className="absolute bottom-2 right-2 bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-bold px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-all transform translate-y-1 group-hover:translate-y-0"
+                      className="absolute bottom-2 right-2 bg-white hover:bg-zinc-200 text-zinc-950 text-[10px] font-bold px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-all transform translate-y-1 group-hover:translate-y-0"
                     >
                       Quick Apply
                     </button>
@@ -220,7 +220,7 @@ export const SmartTemplatesPanel: React.FC<SmartTemplatesPanelProps> = ({ onAppl
                         <h5 className="text-white font-bold text-sm">{suggestion.templateName}</h5>
                         <div className="flex items-center gap-2 mt-1">
                           {suggestion.purpose && (
-                            <span className="text-[9px] font-medium text-purple-400 bg-purple-900/30 px-1.5 py-0.5 rounded">
+                            <span className="text-[9px] font-medium text-zinc-300 bg-white/[0.08] px-1.5 py-0.5 rounded">
                               {suggestion.purpose}
                             </span>
                           )}
@@ -258,7 +258,7 @@ export const SmartTemplatesPanel: React.FC<SmartTemplatesPanelProps> = ({ onAppl
             </button>
 
             {/* Template Name */}
-            <div className="bg-gradient-to-r from-purple-600/20 to-cyan-600/20 rounded-xl p-4 border border-white/10">
+            <div className="bg-white/[0.04] rounded-xl p-4 border border-white/10">
               <h4 className="text-white font-bold text-lg">{selectedSuggestion.templateName}</h4>
               <p className="text-gray-400 text-sm mt-1">{selectedSuggestion.reasoning}</p>
             </div>
@@ -276,7 +276,7 @@ export const SmartTemplatesPanel: React.FC<SmartTemplatesPanelProps> = ({ onAppl
                     type="text"
                     value={value}
                     onChange={(e) => handleVariableChange(key, e.target.value)}
-                    className="w-full bg-surface-dark-3 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500"
+                    className="w-full bg-surface-dark-3 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-white/40"
                   />
                 </div>
               ))}
@@ -307,7 +307,7 @@ export const SmartTemplatesPanel: React.FC<SmartTemplatesPanelProps> = ({ onAppl
             {/* Apply Button */}
             <button
               onClick={handleConfirmApply}
-              className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2"
+              className="w-full bg-white hover:bg-zinc-200 text-zinc-950 font-bold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2"
             >
               <Icons.Check className="w-5 h-5" />
               Apply Template
@@ -423,8 +423,8 @@ const SearchView: React.FC<{ onSelectTemplate: (s: SmartTemplateSuggestion) => v
                 }
                 className="w-full bg-surface-dark-3 hover:bg-surface-dark-4 border border-gray-700 hover:border-cyan-500 rounded-lg p-3 text-left transition-all flex items-center gap-3"
               >
-                <div className="w-12 h-12 bg-gradient-to-br from-purple-600/20 to-cyan-600/20 rounded-lg flex items-center justify-center">
-                  <Icons.Layout className="w-6 h-6 text-purple-400" />
+                <div className="w-12 h-12 bg-white/[0.06] rounded-lg flex items-center justify-center">
+                  <Icons.Layout className="w-6 h-6 text-zinc-200" />
                 </div>
                 <div className="flex-1">
                   <div className="text-white font-medium text-sm">{template.name}</div>

@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { useStore } from '../../store/useStore';
 import { VectorPoint, VectorPath, PointType } from '../../types';
 import { VectorUtils } from '../../utils/vectorUtils';
-import { v4 as uuidv4 } from 'uuid';
+import { v4 as uuidv4 } from '../../utils/uuid';
 import { useShallow } from 'zustand/react/shallow';
 
 interface PenToolProps {
@@ -37,7 +37,9 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
 
   // Get the currently selected vector layer for editing
   const editingLayer = useStore((state) => {
-    if (!selectedLayerIds || selectedLayerIds.length !== 1) return null;
+    if (!selectedLayerIds || selectedLayerIds.length !== 1) {
+      return null;
+    }
     const artboard = state.artboards?.find((a: any) => a.id === state.activeArtboardId);
     const layer = artboard?.layers.find((l: any) => l.id === selectedLayerIds[0]);
     return layer && (layer.type === 'path' || (layer as any).vectorPath) ? layer : null;
@@ -72,7 +74,9 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
 
   const handleCanvasClick = useCallback(
     (e: React.MouseEvent) => {
-      if (!isPenMode) return;
+      if (!isPenMode) {
+        return;
+      }
 
       const rect = e.currentTarget.getBoundingClientRect();
       const screenX = e.clientX - rect.left;
@@ -112,7 +116,9 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
 
   const handleCanvasMouseMove = useCallback(
     (e: React.MouseEvent) => {
-      if (!isPenMode || !isDrawing || currentPath.points.length === 0) return;
+      if (!isPenMode || !isDrawing || currentPath.points.length === 0) {
+        return;
+      }
 
       const rect = e.currentTarget.getBoundingClientRect();
       const screenX = e.clientX - rect.left;
@@ -148,7 +154,9 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
 
   const completePath = useCallback(
     (path: VectorPath) => {
-      if (path.points.length < 2) return;
+      if (path.points.length < 2) {
+        return;
+      }
 
       saveToHistory();
 
@@ -164,9 +172,9 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
         addShapeLayer('path', {
           pathData,
           vectorPath: path,
-          color: '#7d2ae8',
+          color: '#3b82f6',
           stroke: {
-            color: '#7d2ae8',
+            color: '#3b82f6',
             width: 2,
           },
         });
@@ -185,7 +193,9 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (!isPenMode) return;
+      if (!isPenMode) {
+        return;
+      }
 
       if (e.key === 'Escape') {
         // Cancel current path
@@ -259,7 +269,9 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
     [currentPath, editingLayer, updateLayer]
   );
 
-  if (!isPenMode) return null;
+  if (!isPenMode) {
+    return null;
+  }
 
   return (
     <div
@@ -282,7 +294,7 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
             <path
               d={VectorUtils.serializePath(currentPath)}
               fill="none"
-              stroke="#7d2ae8"
+              stroke="#3b82f6"
               strokeWidth={2 / zoom}
               strokeDasharray="5,5"
             />
@@ -298,7 +310,7 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
                       y1={point.y}
                       x2={point.x + point.handleOut.x}
                       y2={point.y + point.handleOut.y}
-                      stroke="#7d2ae8"
+                      stroke="#3b82f6"
                       strokeWidth={1 / zoom}
                     />
                     <circle
@@ -306,7 +318,7 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
                       cy={point.y + point.handleOut.y}
                       r={4 / zoom}
                       fill="#ffffff"
-                      stroke="#7d2ae8"
+                      stroke="#3b82f6"
                       strokeWidth={1 / zoom}
                       className="pointer-events-auto cursor-move"
                     />
@@ -319,7 +331,7 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
                       y1={point.y}
                       x2={point.x + point.handleIn.x}
                       y2={point.y + point.handleIn.y}
-                      stroke="#7d2ae8"
+                      stroke="#3b82f6"
                       strokeWidth={1 / zoom}
                     />
                     <circle
@@ -327,7 +339,7 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
                       cy={point.y + point.handleIn.y}
                       r={4 / zoom}
                       fill="#ffffff"
-                      stroke="#7d2ae8"
+                      stroke="#3b82f6"
                       strokeWidth={1 / zoom}
                       className="pointer-events-auto cursor-move"
                     />
@@ -339,8 +351,8 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
                   cx={point.x}
                   cy={point.y}
                   r={6 / zoom}
-                  fill={index === 0 ? '#7d2ae8' : '#ffffff'}
-                  stroke="#7d2ae8"
+                  fill={index === 0 ? '#3b82f6' : '#ffffff'}
+                  stroke="#3b82f6"
                   strokeWidth={2 / zoom}
                   className="pointer-events-auto cursor-pointer"
                   onMouseEnter={() => setHoveredPoint(point.id)}
@@ -370,7 +382,7 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
                 cy={currentPath.points[0]?.y}
                 r={12 / zoom}
                 fill="none"
-                stroke="#7d2ae8"
+                stroke="#3b82f6"
                 strokeWidth={2 / zoom}
                 strokeDasharray="3,3"
                 className="animate-pulse"
@@ -402,7 +414,7 @@ export const PenTool: React.FC<PenToolProps> = ({ zoom, panOffset, onPathComplet
               <button
                 key={type}
                 onClick={() => handlePointTypeChange(hoveredPoint, type)}
-                className="px-2 py-1 bg-gray-800 hover:bg-purple-600 text-white text-xs rounded capitalize transition-colors"
+                className="px-2 py-1 bg-zinc-800 hover:bg-white hover:text-zinc-950 text-white text-xs rounded capitalize transition-colors"
               >
                 {type}
               </button>

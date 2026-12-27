@@ -113,7 +113,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
         billingService.redirectToCheckout(checkoutUrl);
       } else {
         addToast?.('Redirecting to Stripe for 1,000 Credit Pack...', 'info');
-        const checkoutUrl = await billingService.createStripeCheckout('price_credit_pack_1000');
+        const checkoutUrl = await billingService.createStripeCheckout('price_credit_pack');
         billingService.redirectToCheckout(checkoutUrl);
       }
     } catch (err: any) {

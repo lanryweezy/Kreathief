@@ -10,8 +10,10 @@ interface FindReplaceResult {
   matches: number;
 }
 
+const EMPTY_ARTBOARDS: never[] = [];
+
 export const FindReplaceText: React.FC = () => {
-  const artboards = useStore((state) => state.artboards) || [];
+  const artboards = useStore((state) => state.artboards) || EMPTY_ARTBOARDS;
   const updateLayer = useStore((state) => state.updateLayer);
   const addToast = useStore((state) => state.addToast);
   const saveToHistory = useStore((state) => state.saveToHistory);
@@ -28,7 +30,9 @@ export const FindReplaceText: React.FC = () => {
     const textLayers: TextLayer[] = [];
     for (let i = 0; i < artboards.length; i++) {
       const artboard = artboards[i];
-      if (!artboard.layers) continue;
+      if (!artboard.layers) {
+        continue;
+      }
       for (let j = 0; j < artboard.layers.length; j++) {
         const layer = artboard.layers[j];
         if (layer.type === 'text' && layer.visible) {

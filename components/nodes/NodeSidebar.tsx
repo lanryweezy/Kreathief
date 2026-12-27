@@ -18,14 +18,14 @@ const CATEGORIES: { id: NodeCategory; label: string; icon: string }[] = [
   { id: 'export', label: 'Export', icon: 'Download' },
 ];
 
-const CATEGORY_COLORS: Record<NodeCategory, string> = {
-  input: 'border-l-blue-500',
-  ai: 'border-l-purple-500',
-  edit: 'border-l-green-500',
-  layout: 'border-l-orange-500',
-  mockup: 'border-l-pink-500',
-  composite: 'border-l-cyan-500',
-  export: 'border-l-red-500',
+const CATEGORY_ICON_STYLE: Record<NodeCategory, string> = {
+  input: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
+  ai: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
+  edit: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
+  layout: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
+  mockup: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
+  composite: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
+  export: 'bg-white/[0.04] text-zinc-300 border-white/[0.08]',
 };
 
 export function NodeSidebar({ onAddNode }: NodeSidebarProps) {
@@ -34,7 +34,9 @@ export function NodeSidebar({ onAddNode }: NodeSidebarProps) {
 
   const filteredNodes = useMemo(() => {
     const nodes = activeCategory ? getNodesByCategory(activeCategory) : NODE_DEFINITIONS;
-    if (!search) return nodes;
+    if (!search.trim()) {
+      return nodes;
+    }
     return nodes.filter(
       (n) => fuzzyMatch(search, n.label) || fuzzyMatch(search, n.description) || fuzzyMatch(search, n.type)
     );
@@ -48,71 +50,104 @@ export function NodeSidebar({ onAddNode }: NodeSidebarProps) {
   );
 
   return (
-    <div className="w-64 bg-surface-dark-2 border-r border-white/10 flex flex-col h-full">
-      <div className="p-3 border-b border-white/10">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search nodes..."
-          className="w-full bg-surface-dark-3 border border-white/10 rounded-md px-3 py-1.5 text-sm text-white placeholder-white/40 focus:outline-none focus:border-brand-600"
-        />
+    <div className="w-[248px] shrink-0 bg-[#0e0f13] border-r border-white/[0.07] flex flex-col h-full">
+      <div className="px-3 pt-3 pb-2.5">
+        <div className="relative">
+          <Icons.Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search nodes..."
+            aria-label="Search nodes"
+            className="w-full bg-[#15171d] border border-white/[0.08] rounded-lg pl-8 pr-7 py-1.5 text-[12px] text-white placeholder-zinc-500 focus:outline-none focus:border-white/25 transition-colors"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear node search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white"
+            >
+              <Icons.X className="w-3 h-3" />
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="flex gap-1 px-3 py-2 border-b border-white/10 overflow-x-auto">
-        <button
-          onClick={() => setActiveCategory(null)}
-          className={`px-2 py-1 rounded text-[10px] whitespace-nowrap transition-colors ${
-            activeCategory === null ? 'bg-brand-600 text-white' : 'bg-surface-dark-3 text-white/60 hover:text-white'
-          }`}
-        >
-          All
-        </button>
-        {CATEGORIES.map((cat) => {
-          const Icon = (Icons as any)[cat.icon] || Icons.Box;
-          return (
+      <div className="relative border-b border-white/[0.06]">
+        <div className="flex gap-1 px-3 pb-2.5 overflow-x-auto no-scrollbar pr-6">
+          <button
+            type="button"
+            onClick={() => setActiveCategory(null)}
+            className={`px-2 py-1 rounded-md text-[10px] font-medium whitespace-nowrap transition-colors shrink-0 ${
+              activeCategory === null
+                ? 'bg-white text-zinc-950'
+                : 'bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.08]'
+            }`}
+          >
+            All
+          </button>
+          {CATEGORIES.map((cat) => (
             <button
               key={cat.id}
+              type="button"
               onClick={() => setActiveCategory(activeCategory === cat.id ? null : cat.id)}
-              className={`flex items-center gap-1.5 px-2 py-1 rounded text-[10px] whitespace-nowrap transition-colors ${
+              className={`px-2 py-1 rounded-md text-[10px] font-medium whitespace-nowrap transition-colors shrink-0 ${
                 activeCategory === cat.id
-                  ? 'bg-brand-600 text-white'
-                  : 'bg-surface-dark-3 text-white/60 hover:text-white'
+                  ? 'bg-white text-zinc-950'
+                  : 'bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.08]'
               }`}
             >
-              <Icon className="w-3 h-3" />
               {cat.label}
             </button>
-          );
-        })}
+          ))}
+        </div>
+        <div className="pointer-events-none absolute right-0 top-0 bottom-2 w-6 bg-gradient-to-l from-[#0e0f13] to-transparent" />
       </div>
 
-      <div className="flex-1 overflow-y-auto p-2 space-y-1">
+      <div className="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar">
         {filteredNodes.map((nodeDef) => {
           const NodeIcon = (Icons as any)[nodeDef.icon] || Icons.Box;
+          const chipStyle = CATEGORY_ICON_STYLE[nodeDef.category];
           return (
             <button
               key={nodeDef.id}
+              type="button"
               onClick={() => handleAddNode(nodeDef.type)}
-              className={`w-full text-left p-2 rounded-md bg-surface-dark-3 border border-white/5 hover:border-white/20 transition-colors border-l-2 ${CATEGORY_COLORS[nodeDef.category]}`}
+              className="group w-full text-left px-2.5 py-2 rounded-lg bg-transparent hover:bg-white/[0.05] border border-transparent hover:border-white/[0.08] transition-all flex items-start gap-2.5 cursor-pointer"
             >
-              <div className="flex items-center gap-2">
-                <NodeIcon className="w-4 h-4 text-white/70" />
-                <span className="text-xs font-medium text-white">{nodeDef.label}</span>
+              <div
+                className={`w-7 h-7 rounded-md border flex items-center justify-center shrink-0 mt-0.5 ${chipStyle}`}
+              >
+                <NodeIcon className="w-3.5 h-3.5" />
               </div>
-              <p className="text-[10px] text-white/40 mt-0.5 ml-6 line-clamp-1">{nodeDef.description}</p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11.5px] font-medium text-zinc-100 truncate">{nodeDef.label}</span>
+                  <span className="text-[10px] text-zinc-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                    +
+                  </span>
+                </div>
+                <p className="text-[10px] text-zinc-500 mt-0.5 line-clamp-1 leading-snug">{nodeDef.description}</p>
+              </div>
             </button>
           );
         })}
         {filteredNodes.length === 0 && (
-          <div className="text-center py-12">
-            <div className="flex justify-center mb-3">
-              <Icons.Search className="w-8 h-8 text-zinc-800" />
+          <div className="text-center py-12 px-4">
+            <div className="flex justify-center mb-2.5">
+              <Icons.Search className="w-6 h-6 text-zinc-700" />
             </div>
-            <div className="text-white/30 text-xs font-bold uppercase tracking-widest">No nodes found</div>
-            <p className="text-[10px] text-white/10 mt-1 uppercase">Try a different keyword</p>
+            <div className="text-zinc-400 text-xs font-medium">No nodes match</div>
+            <p className="text-[10px] text-zinc-600 mt-1">Try another keyword or clear filters</p>
           </div>
         )}
+      </div>
+
+      <div className="px-3 py-2 border-t border-white/[0.06] flex items-center justify-between text-[10px] text-zinc-600">
+        <span>{filteredNodes.length} nodes</span>
+        <span className="font-mono">Shift+A</span>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { log } from '../utils/log';
+import { buildEditableVideoReelArtboard, consumeStagedVideoShotForEditor } from '../services/nodeVideoToCanvasService';
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Icons } from '../constants';
@@ -19,6 +20,9 @@ import { useFileHandler } from '../hooks/useFileHandler';
 import { createShortShareLink, generateShareLink } from '../utils/shareUtils';
 import { storageService } from '../services/storageService';
 const ExportModal = React.lazy(() => import('./modals/ExportModal').then((m) => ({ default: m.ExportModal })));
+const CarouselStudioModal = React.lazy(() =>
+  import('./modals/CarouselStudioModal').then((m) => ({ default: m.CarouselStudioModal }))
+);
 const CreateProjectModal = React.lazy(() =>
   import('./modals/CreateProjectModal').then((m) => ({ default: m.CreateProjectModal }))
 );
@@ -41,7 +45,9 @@ const CommandPalette = React.lazy(() =>
   import('./modals/CommandPalette').then((module) => ({ default: module.CommandPalette }))
 );
 import { Toolbar } from './Toolbar';
-import { ContextSmartPropertiesRail } from './toolbar/ContextSmartPropertiesRail';
+const ContextSmartPropertiesRail = React.lazy(() =>
+  import('./toolbar/ContextSmartPropertiesRail').then((m) => ({ default: m.ContextSmartPropertiesRail }))
+);
 const ShortcutOverlay = React.lazy(() => import('./ShortcutOverlay').then((m) => ({ default: m.ShortcutOverlay })));
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { haptics } from '../utils/haptics';
@@ -49,9 +55,6 @@ import { buildEditorShortcuts } from './editor/EditorShortcuts';
 import { AriaLiveAnnouncer } from './ui/AriaLiveAnnouncer';
 import { analyticsService } from '../services/analyticsService';
 import { computeAutoLayout } from '../utils/autoLayout';
-const MobileQuickActions = React.lazy(() =>
-  import('./MobileQuickActions').then((m) => ({ default: m.MobileQuickActions }))
-);
 import { useShakeToUndo } from '../hooks/useShakeToUndo';
 const MobileToolbar = React.lazy(() => import('./MobileToolbar').then((m) => ({ default: m.MobileToolbar })));
 const MobileContextMenu = React.lazy(() =>
@@ -62,14 +65,15 @@ const MobileTransformController = React.lazy(() =>
 );
 import { useCollaboration } from '../hooks/useCollaboration';
 import { useMcpDeepLinkImport } from '../hooks/useMcpDeepLinkImport';
-import { MlModelProgressToast } from './ui/MlModelProgressToast';
+const MlModelProgressToast = React.lazy(() =>
+  import('./ui/MlModelProgressToast').then((m) => ({ default: m.MlModelProgressToast }))
+);
 import { computeStepZoom, computeZoomAroundPoint, computeFitRectViewport } from '../utils/viewportZoom';
 import { getUnionBoundingBox } from '../utils/distanceGuides';
-import { ConceptCompareBar } from './canvas/ConceptCompareBar';
-import { BrandLoader } from './BrandLoader';
-const VersionDiffModal = React.lazy(() =>
-  import('./modals/VersionDiffModal').then((m) => ({ default: m.VersionDiffModal }))
+const ConceptCompareBar = React.lazy(() =>
+  import('./canvas/ConceptCompareBar').then((m) => ({ default: m.ConceptCompareBar }))
 );
+import { BrandLoader } from './BrandLoader';
 const MotionTimelineBar = React.lazy(() =>
   import('./motion/MotionTimelineBar').then((m) => ({ default: m.MotionTimelineBar }))
 );
@@ -83,6 +87,24 @@ interface EditorProps {
 const EMPTY_ARTBOARDS: any[] = [];
 const EMPTY_LAYER_IDS: string[] = [];
 const DEFAULT_CANVAS_SIZE = { width: 1080, height: 1080, name: 'Square' };
+
+const MOBILE_TAB_TITLES: Partial<Record<NavTab, string>> = {
+  [NavTab.TEMPLATES]: 'Templates',
+  [NavTab.TEXT]: 'Text & Fonts',
+  [NavTab.ELEMENTS]: 'Elements & Shapes',
+  [NavTab.MEDIA]: 'Media & Uploads',
+  [NavTab.BRAND]: 'Brand Kit',
+  [NavTab.LAYERS]: 'Layers',
+  [NavTab.MOCKUP]: '3D Mockups',
+  [NavTab.MOTION]: 'Motion & Video',
+  [NavTab.DRAW]: 'Draw & Vector',
+  [NavTab.TEXTURES]: 'Textures & FX',
+  [NavTab.COMPONENTS]: 'Saved Assets',
+  [NavTab.TEXT_EFFECTS]: 'Text Effects',
+  [NavTab.ACCESSIBILITY]: 'Design Linter',
+  [NavTab.ASSISTANT]: 'Kreathief Agent',
+  [NavTab.TEXT_AGENT]: 'Copy Agent',
+};
 
 export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) => {
   const {
@@ -134,11 +156,13 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
 
   // Responsive "Sidebar Crush" prevention:
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
+  const [isCrushedScreen, setIsCrushedScreen] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 1536
+  );
 
   // When the right AI overlay opens on screens <1536px, auto-collapse the left drawer
   // so the central canvas retains full breathing room.
   const isRightPanelOpen = showAIOverlay && !isMobile;
-  const isCrushedScreen = typeof window !== 'undefined' && window.innerWidth < 1536;
   const shouldAutoCollapse = activeTab === NavTab.MOCKUP || (isRightPanelOpen && isCrushedScreen);
   const selectedLayer = useStore(selectedLayerSelector);
 
@@ -166,6 +190,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   }, [selectedLayerIds]);
 
   const [showExport, setShowExport] = useState(false);
+  const [showCarouselStudio, setShowCarouselStudio] = useState(false);
   const [showCreateProjectModal, setShowCreateProjectModal] = useState(false);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   const [showCommunityModal, setShowCommunityModal] = useState(false);
@@ -211,6 +236,33 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     return groups.join(';');
   }, [artboards]);
 
+  // Consume any staged /node video shot handoff and mount as editable Reel artboard + Timeline
+  React.useEffect(() => {
+    const staged = consumeStagedVideoShotForEditor();
+    if (!staged) {
+      return;
+    }
+    const st = useStore.getState();
+    const activeKit = st.brandKits?.[0];
+    const existing = st.artboards || [];
+    const lastAb = existing[existing.length - 1];
+    const targetX = lastAb ? (lastAb.x || 0) + (lastAb.width || 1080) + 120 : 0;
+    const { artboard, durationSec } = buildEditableVideoReelArtboard(
+      {
+        ...staged,
+        brandPrimaryColor: staged.brandPrimaryColor || activeKit?.colors?.[0] || '#F59E0B',
+        brandFontFamily: staged.brandFontFamily || activeKit?.fonts?.[0] || 'Montserrat',
+      },
+      { targetX }
+    );
+    st.saveToHistory?.();
+    st.setArtboards([...existing, artboard]);
+    st.setActiveArtboardId(artboard.id);
+    st.setShowMotionTimeline?.(true);
+    st.playMotionFromStart?.(durationSec);
+    st.addToast?.('Video shot composited on editable canvas with safe-zone Headline & CTA.', 'success');
+  }, []);
+
   React.useEffect(() => {
     const startIdlePreloads = () => {
       void import('../services/FontLoader').then((m) => m.initFontLoader?.()).catch(() => {});
@@ -224,9 +276,12 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
       fallbackTimer = setTimeout(startIdlePreloads, 300);
     }
     const handleOpenExport = () => setShowExport(true);
+    const handleOpenCarouselStudio = () => setShowCarouselStudio(true);
     window.addEventListener('open-export-modal', handleOpenExport);
+    window.addEventListener('open-carousel-studio', handleOpenCarouselStudio);
     return () => {
       window.removeEventListener('open-export-modal', handleOpenExport);
+      window.removeEventListener('open-carousel-studio', handleOpenCarouselStudio);
       if (idleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
         (window as any).cancelIdleCallback(idleId);
       }
@@ -254,11 +309,15 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     }
 
     const timer = setTimeout(() => {
+      const latestArtboards = useStore.getState().artboards;
+      if (!Array.isArray(latestArtboards) || latestArtboards.length === 0) {
+        return;
+      }
       const allUpdates: Record<string, any> = {};
       let didFindUpdates = false;
       const sigParts: string[] = [];
 
-      for (const artboard of artboards) {
+      for (const artboard of latestArtboards) {
         if (!Array.isArray(artboard?.layers)) {
           continue;
         }
@@ -305,7 +364,10 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     return () => clearTimeout(timer);
   }, [artboardsSignature]); // Only re-run when artboards signature changes
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 768);
+      setIsCrushedScreen(window.innerWidth < 1536);
+    };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -404,6 +466,8 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
       } else if (tool === 'poster-maker') {
         store.setActiveTab(NavTab.BRAND);
         store.setShowAIOverlay(true, 'assistant');
+      } else if (tool === 'carousel' || tool === 'carousel-studio') {
+        setShowCarouselStudio(true);
       } else if (toolTabMap[tool]) {
         store.setActiveTab(toolTabMap[tool]);
         if (typeof window !== 'undefined' && window.innerWidth < 768) {
@@ -515,7 +579,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   return (
     <div id="editor-root" className="flex flex-col h-dvh bg-surface-dark-2 overflow-hidden text-[#e5e7eb] font-sans">
       <AriaLiveAnnouncer />
-      <div className="z-50 shrink-0">
+      <div className="z-dropdown shrink-0">
         <Header
           onDownload={() => setShowExport(true)}
           onBack={handleBack}
@@ -540,7 +604,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         {!isMobile && (
           <div
             id="sidebar-container"
-            className={`hidden md:flex flex-row h-full shrink-0 z-40 border-r border-white/5 shadow-[4px_0_24px_rgba(0,0,0,0.5)] transition-all duration-300 ${isSidebarCollapsed || shouldAutoCollapse ? 'w-[72px]' : 'w-[392px]'}`}
+            className={`hidden md:flex flex-row h-full shrink-0 z-panel border-r border-white/5 shadow-[4px_0_24px_rgba(0,0,0,0.5)] transition-all duration-300 ${isSidebarCollapsed || shouldAutoCollapse ? 'w-[74px]' : 'w-[394px]'}`}
           >
             <ErrorBoundary componentName="Sidebar" variant="widget">
               <Sidebar
@@ -557,7 +621,14 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               {!(isSidebarCollapsed || shouldAutoCollapse) && (
                 <SidePanel
                   onGenerate={handleGenerate}
-                  onApplyTheme={(colors) => useStore.getState().applyBrandColors(colors)}
+                  onApplyTheme={(colors) => {
+                    const st = useStore.getState();
+                    st.applyBrandColors(colors);
+                    st.addToast?.('Applied color theme to artboard', 'success', {
+                      label: 'Undo (Ctrl+Z)',
+                      onClick: () => useStore.getState().undo(),
+                    });
+                  }}
                   onApplyLayout={handleApplyLayout}
                   getCanvasSnapshot={handleExportDataUrl}
                   uploadedImage={uploadedImage}
@@ -583,28 +654,32 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
 
         <div ref={canvasContainerRef} className="flex-1 relative overflow-hidden bg-surface-dark-0 flex flex-col">
           {activeTab === NavTab.ASSISTANT && !isMobile && (
-            <div className="absolute inset-0 z-[100] bg-black/60 backdrop-blur-sm animate-in fade-in duration-300 pointer-events-none" />
+            <div className="absolute inset-0 z-panel-overlay bg-black/60 backdrop-blur-sm animate-in fade-in duration-300 pointer-events-none" />
           )}
 
-          <div
-            data-testid="toolbar"
-            role="toolbar"
-            aria-label="Editor toolbar"
-            className="hidden md:flex h-11 bg-surface-dark-1/95 border-b border-white/10 shadow-[0_4px_24px_rgba(0,0,0,0.3)] items-center z-30 w-full shrink-0 px-4 gap-4 backdrop-blur-xl relative"
-          >
-            <div className="flex items-center gap-4 w-full h-full">
-              <Toolbar
-                documentColors={documentColors}
-                onBooleanOperation={handleBooleanOperation}
-                onJoinPaths={handleJoinPaths}
-                onBooleanHover={handleBooleanHover}
-                uploadedImage={uploadedImage}
-              />
+          {activeTab !== NavTab.MOCKUP && (
+            <div
+              data-testid="toolbar"
+              role="toolbar"
+              aria-label="Editor toolbar"
+              className="hidden md:flex h-11 bg-surface-dark-1/95 border-b border-white/10 shadow-[0_4px_24px_rgba(0,0,0,0.3)] items-center z-floating-bar w-full shrink-0 px-4 gap-4 backdrop-blur-xl relative"
+            >
+              <div className="flex items-center gap-4 w-full h-full">
+                <Toolbar
+                  documentColors={documentColors}
+                  onBooleanOperation={handleBooleanOperation}
+                  onJoinPaths={handleJoinPaths}
+                  onBooleanHover={handleBooleanHover}
+                  uploadedImage={uploadedImage}
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="flex-1 relative overflow-hidden flex flex-row">
-            <ConceptCompareBar canvasContainerRef={canvasContainerRef} />
+            <React.Suspense fallback={null}>
+              <ConceptCompareBar canvasContainerRef={canvasContainerRef} />
+            </React.Suspense>
             <ErrorBoundary componentName="Canvas" variant="widget">
               <Canvas
                 onDoubleClickLayer={handleLayerDoubleClick}
@@ -617,9 +692,11 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
                 previewAnimation={previewAnimation}
               />
             </ErrorBoundary>
-            <ContextSmartPropertiesRail onOpenNewCustomSize={() => setShowCreateProjectModal(true)} />
+            <React.Suspense fallback={null}>
+              <ContextSmartPropertiesRail onOpenNewCustomSize={() => setShowCreateProjectModal(true)} />
+            </React.Suspense>
 
-            <div className="hidden md:flex absolute bottom-4 right-4 z-[90] items-center bg-surface-dark-3/90 backdrop-blur-md rounded-xl p-1 border border-white/10 shadow-2xl">
+            <div className="hidden md:flex absolute bottom-4 right-4 z-floating-bar items-center bg-surface-dark-3/90 backdrop-blur-md rounded-xl p-1 border border-white/10 shadow-2xl">
               <div className="flex items-center px-1 gap-0.5">
                 <button
                   onClick={() => {
@@ -855,7 +932,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
             </div>
 
             {activeTab === NavTab.MOCKUP && (
-              <div className="fixed inset-0 z-[140] md:absolute md:inset-0 md:z-[100] bg-surface-dark-2 flex flex-col md:flex-row animate-in fade-in slide-in-from-right duration-300">
+              <div className="fixed inset-0 z-modal md:absolute md:inset-0 md:z-panel-overlay bg-surface-dark-2 flex flex-col md:flex-row animate-in fade-in slide-in-from-right duration-300">
                 <div className="flex-1 relative overflow-hidden flex flex-col md:flex-row">
                   <React.Suspense
                     fallback={
@@ -892,8 +969,8 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
           <div
             className={
               isMobile
-                ? 'fixed inset-0 z-[150] bg-surface-dark-1 flex flex-col'
-                : 'flex flex-col w-[380px] bg-surface-dark-1/95 backdrop-blur-2xl border-l border-white/10 shrink-0 z-30 shadow-[-20px_0_50px_rgba(0,0,0,0.45)]'
+                ? 'fixed inset-0 z-modal bg-surface-dark-1 flex flex-col'
+                : 'flex flex-col w-[380px] bg-surface-dark-1/95 backdrop-blur-2xl border-l border-white/10 shrink-0 z-panel shadow-[-20px_0_50px_rgba(0,0,0,0.45)]'
             }
           >
             {/* Panel content (Unified Agent Interface) */}
@@ -938,10 +1015,6 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
           />
 
           {!showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && <MobileTransformController />}
-
-          {!showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && selectedLayerIds.length !== 1 && (
-            <MobileQuickActions />
-          )}
 
           {!showAIOverlay && !isBottomSheetOpen && activeTab !== NavTab.MOCKUP && (
             <MobileToolbar
@@ -1002,10 +1075,21 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
           )}
 
           {isBottomSheetOpen && (
-            <BottomSheet isOpen={isBottomSheetOpen} onClose={() => setIsBottomSheetOpen(false)} title={activeTab}>
+            <BottomSheet
+              isOpen={isBottomSheetOpen}
+              onClose={() => setIsBottomSheetOpen(false)}
+              title={MOBILE_TAB_TITLES[activeTab] || String(activeTab)}
+            >
               <SidePanel
                 onGenerate={handleGenerate}
-                onApplyTheme={(colors) => useStore.getState().applyBrandColors(colors)}
+                onApplyTheme={(colors) => {
+                  const st = useStore.getState();
+                  st.applyBrandColors(colors);
+                  st.addToast?.('Applied color theme to artboard', 'success', {
+                    label: 'Undo (Ctrl+Z)',
+                    onClick: () => useStore.getState().undo(),
+                  });
+                }}
                 onApplyLayout={handleApplyLayout}
                 getCanvasSnapshot={handleExportDataUrl}
                 uploadedImage={uploadedImage}
@@ -1039,6 +1123,9 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
               subtitle="Your current project will be saved automatically before opening a brand-new canvas."
               confirmLabel="Save Current & Open New Canvas"
             />
+          )}
+          {showCarouselStudio && (
+            <CarouselStudioModal isOpen={showCarouselStudio} onClose={() => setShowCarouselStudio(false)} />
           )}
           {showExport && (
             <ExportModal
@@ -1116,10 +1203,11 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
       <React.Suspense fallback={null}>
         {showCommunityModal && <CommunityModal onClose={() => setShowCommunityModal(false)} />}
         <CommandPalette />
-        <VersionDiffModal />
       </React.Suspense>
 
-      <MlModelProgressToast />
+      <React.Suspense fallback={null}>
+        <MlModelProgressToast />
+      </React.Suspense>
     </div>
   );
 };

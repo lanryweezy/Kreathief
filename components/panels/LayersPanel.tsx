@@ -120,6 +120,34 @@ const LayerItem = React.memo(
           </div>
         );
       }
+      if (layer.type === 'path') {
+        const pathLayer = layer as ShapeLayer;
+        const strokeColor = pathLayer.stroke?.color || pathLayer.color || '#ffffff';
+        const d = pathLayer.pathData;
+        if (d) {
+          const w = Math.max(1, pathLayer.width || 100);
+          const h = Math.max(1, pathLayer.height || 100);
+          const pad = Math.max(w, h) * 0.14;
+          return (
+            <div className="w-full h-full flex items-center justify-center bg-surface-dark-2 p-1 overflow-hidden">
+              <svg
+                viewBox={`${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`}
+                className="w-full h-full"
+                preserveAspectRatio="xMidYMid meet"
+              >
+                <path
+                  d={d}
+                  fill={pathLayer.brushType === 'splatter' ? strokeColor : 'none'}
+                  stroke={pathLayer.brushType === 'splatter' ? 'none' : strokeColor}
+                  strokeWidth={Math.max(4, Math.max(w, h) * 0.08)}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+          );
+        }
+      }
       return <div className="w-full h-full" style={{ backgroundColor: (layer as ShapeLayer).color }} />;
     };
 

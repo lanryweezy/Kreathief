@@ -95,8 +95,8 @@ export const ShortcutOverlay: React.FC<ShortcutOverlayProps> = ({ isOpen, onClos
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 bg-gradient-to-r from-surface-dark-3 to-transparent">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-brand-600 flex items-center justify-center shadow-lg shadow-purple-500/30">
-              <Icons.Keyboard className="w-4 h-4 text-white" />
+            <div className="w-8 h-8 rounded-xl bg-white/[0.08] border border-white/15 flex items-center justify-center">
+              <Icons.Keyboard className="w-4 h-4 text-zinc-100" />
             </div>
             <div>
               <h2 className="text-sm font-black text-white uppercase tracking-widest">Keyboard Shortcuts</h2>

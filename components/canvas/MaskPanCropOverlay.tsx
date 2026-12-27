@@ -158,7 +158,7 @@ export const MaskPanCropOverlay: React.FC<MaskPanCropOverlayProps> = React.memo(
               } else {
                 useStore
                   .getState()
-                  .updateLayer(layer.id, { imageFill: undefined, backgroundImage: undefined, color: '#7d2ae8' } as any);
+                  .updateLayer(layer.id, { imageFill: undefined, backgroundImage: undefined, color: '#e4e4e7' } as any);
               }
               closeOverlay();
             }}

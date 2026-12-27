@@ -117,7 +117,7 @@ const LayerMiniPreview: React.FC<{ layer: Layer; childLayers?: Layer[] }> = ({ l
       textAlign: textLayer.textAlign || 'center',
       color: hasGradient ? 'transparent' : textLayer.color || '#ffffff',
       backgroundImage: hasGradient
-        ? `linear-gradient(${textLayer.gradient?.angle ?? 90}deg, ${textLayer.gradient?.startColor || '#ffffff'}, ${textLayer.gradient?.endColor || '#a855f7'})`
+        ? `linear-gradient(${textLayer.gradient?.angle ?? 90}deg, ${textLayer.gradient?.startColor || '#ffffff'}, ${textLayer.gradient?.endColor || '#71717a'})`
         : undefined,
       WebkitBackgroundClip: hasGradient ? 'text' : undefined,
       backgroundClip: hasGradient ? 'text' : undefined,
@@ -126,7 +126,7 @@ const LayerMiniPreview: React.FC<{ layer: Layer; childLayers?: Layer[] }> = ({ l
           ? `${Math.min(1.5, textLayer.textStroke.width * 0.25)}px ${textLayer.textStroke.color}`
           : undefined,
       textShadow: textLayer.neonGlow?.enabled
-        ? `0 0 8px ${textLayer.neonGlow.color || textLayer.color || '#a855f7'}`
+        ? `0 0 8px ${textLayer.neonGlow.color || textLayer.color || '#3b82f6'}`
         : textLayer.textShadow
           ? `${Math.round(textLayer.textShadow.offsetX * 0.3)}px ${Math.round(textLayer.textShadow.offsetY * 0.3)}px ${Math.round(textLayer.textShadow.blur * 0.3)}px ${textLayer.textShadow.color}`
           : undefined,
@@ -148,7 +148,7 @@ const LayerMiniPreview: React.FC<{ layer: Layer; childLayers?: Layer[] }> = ({ l
   // Shape / Vector path thumbnail
   const shapeLayer = layer as ShapeLayer;
   if (shapeLayer.pathData) {
-    const fill = shapeLayer.color || '#a855f7';
+    const fill = shapeLayer.color || '#e4e4e7';
     return (
       <svg
         viewBox={shapeLayer.viewBox || '0 0 100 100'}

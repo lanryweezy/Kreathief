@@ -32,7 +32,7 @@ export const VectorTools = React.memo(
     const isPenMode = useStore((state) => state.isPenMode);
 
     return (
-      <div className="flex items-center gap-3 flex-nowrap">
+      <div className="flex items-center gap-1.5 flex-nowrap">
         {!isPenMode && (
           <button
             type="button"
@@ -40,11 +40,11 @@ export const VectorTools = React.memo(
             onClick={() => {
               window.dispatchEvent(new CustomEvent('open-vector-node-editor', { detail: { layerId: layer.id } }));
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-[11px] font-bold shadow-sm transition-all cursor-pointer shrink-0"
-            title="Re-open Bezier anchor points & handles to edit this vector shape"
+            className="flex items-center gap-1.5 h-8 px-2.5 bg-[#FAFAFA] hover:bg-white text-[#0A0A0C] rounded-lg text-[10px] font-bold shadow-sm transition-all cursor-pointer shrink-0"
+            title="Edit Bezier anchor points & handles"
           >
             <Icons.Pen className="w-3.5 h-3.5" />
-            <span>Edit Vector Nodes</span>
+            <span>Nodes</span>
           </button>
         )}
         <IconButton
