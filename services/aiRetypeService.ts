@@ -220,7 +220,7 @@ export async function identifyFontsAndTextInImage(imageSrc: string): Promise<Ret
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: 'google/gemini-2.5-flash',
+      model: 'google/gemini-3.8-flash',
       temperature: 0.1,
       max_tokens: 1400,
       messages: [

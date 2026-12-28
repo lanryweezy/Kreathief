@@ -176,7 +176,7 @@ export async function translateScriptForDubbing(params: {
       headers: { 'Content-Type': 'application/json' },
       signal: params.signal,
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
+        model: 'google/gemini-3.8-flash',
         max_tokens: 320,
         temperature: 0.35,
         messages: [

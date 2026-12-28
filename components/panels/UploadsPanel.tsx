@@ -146,7 +146,7 @@ export const UploadsPanel: React.FC<UploadsPanelProps> = () => {
             }`}
           >
             <Icons.Upload
-              className={`w-5 h-5 mb-2 ${isDragging ? 'text-brand-600' : 'text-gray-400 group-hover:text-white'}`}
+              className={`w-5 h-5 mb-2 ${isDragging ? 'text-emerald-400' : 'text-gray-400 group-hover:text-white'}`}
             />
             <span className="text-[11px] font-bold text-gray-300 group-hover:text-white">Upload Media</span>
             <input

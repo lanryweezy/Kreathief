@@ -288,7 +288,7 @@ export async function generateRecolorPalette(prompt: string): Promise<RecolorPal
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
+        model: 'google/gemini-3.8-flash',
         temperature: 0.4,
         max_tokens: 220,
         messages: [

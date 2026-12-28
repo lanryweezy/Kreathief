@@ -257,7 +257,7 @@ RULES:
 
   try {
     const response = await callBackendGeminiAPI({
-      modelName: 'gemini-2.0-flash',
+      modelName: 'google/gemini-3.8-flash',
       systemInstruction: 'You are an expert design critic. Respond only with valid JSON matching the requested schema.',
       generationConfig: {
         responseMimeType: 'application/json',

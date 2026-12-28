@@ -40,11 +40,15 @@ export const ArrangePanel: React.FC<ArrangePanelProps> = () => {
 
   // ⚡ Bolt Optimization: Replace `artboards.flatMap().filter()` with an imperative loop inside useMemo to avoid O(N) array allocations
   const selectedLayers = React.useMemo(() => {
-    if (!artboards || !selectedLayerIds || selectedLayerIds.length === 0) return [];
+    if (!artboards || !selectedLayerIds || selectedLayerIds.length === 0) {
+      return [];
+    }
     const layers = [];
     for (let i = 0; i < artboards.length; i++) {
       const a = artboards[i];
-      if (!a.layers) continue;
+      if (!a.layers) {
+        continue;
+      }
       for (let j = 0; j < a.layers.length; j++) {
         const l = a.layers[j];
         if (selectedLayerIds.includes(l.id)) {
@@ -123,7 +127,7 @@ export const ArrangePanel: React.FC<ArrangePanelProps> = () => {
     <div className="flex flex-col h-full bg-surface-dark-2 overflow-y-auto custom-scrollbar">
       <div className="p-4 border-b border-gray-700">
         <h3 className="font-bold text-white text-sm tracking-wide flex items-center gap-2">
-          <Icons.Layout className="w-4 h-4 text-brand-600" />
+          <Icons.Layout className="w-4 h-4 text-zinc-200" />
           ARRANGE
         </h3>
       </div>
@@ -161,7 +165,7 @@ export const ArrangePanel: React.FC<ArrangePanelProps> = () => {
               />
               <button
                 onClick={() => setIsAspectRatioLocked?.(!isAspectRatioLocked)}
-                className={`absolute -bottom-4 right-0 z-10 p-1 rounded transition-colors ${isAspectRatioLocked ? 'text-brand-600' : 'text-gray-600 hover:text-gray-400'}`}
+                className={`absolute -bottom-4 right-0 z-10 p-1 rounded transition-colors ${isAspectRatioLocked ? 'text-emerald-400' : 'text-gray-500 hover:text-gray-300'}`}
                 title="Lock Aspect Ratio"
                 aria-label={isAspectRatioLocked ? 'Unlock Aspect Ratio' : 'Lock Aspect Ratio'}
                 aria-pressed={isAspectRatioLocked}

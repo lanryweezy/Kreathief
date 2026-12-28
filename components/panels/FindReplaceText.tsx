@@ -198,7 +198,10 @@ export const FindReplaceText: React.FC = () => {
             <p className="text-[10px] text-gray-500">
               Found {results.reduce((sum, r) => sum + r.matches, 0)} matches in {results.length} layers
             </p>
-            <button onClick={handleReplaceAll} className="text-[10px] text-brand-600 hover:text-[#9d4edd] font-bold">
+            <button
+              onClick={handleReplaceAll}
+              className="text-[10px] text-emerald-400 hover:text-emerald-300 font-bold"
+            >
               Replace All
             </button>
           </div>
@@ -217,7 +220,7 @@ export const FindReplaceText: React.FC = () => {
                     </span>
                     <button
                       onClick={() => handleSelectLayer(result.layerId)}
-                      className="text-[9px] text-brand-600 hover:text-[#9d4edd]"
+                      className="text-[9px] text-emerald-400 hover:text-emerald-300"
                     >
                       Select
                     </button>

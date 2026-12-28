@@ -995,7 +995,7 @@ Return ONLY valid JSON matching the schema.`;
     }
 
     const data = await callBackendGeminiAPI({
-      modelName: 'gemini-2.5-flash',
+      modelName: 'google/gemini-3.8-flash',
       systemInstruction,
       generationConfig: {
         responseMimeType: 'application/json',

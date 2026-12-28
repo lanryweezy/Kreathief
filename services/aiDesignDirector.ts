@@ -370,7 +370,7 @@ Return ONLY valid JSON, no markdown, no explanation:
 }`;
 
     const response = await callBackendGeminiAPI({
-      modelName: getSelectedAiModel() || 'anthropic/claude-sonnet-4',
+      modelName: getSelectedAiModel() || 'anthropic/claude-sonnet-5.6',
       systemInstruction,
       contents: [
         {

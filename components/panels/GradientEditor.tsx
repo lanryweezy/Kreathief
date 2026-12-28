@@ -141,7 +141,7 @@ export const GradientEditor = React.memo(({ gradient, onChange }: GradientEditor
           <button
             onClick={handleAddStop}
             disabled={stops.length >= 10}
-            className="text-[10px] text-brand-600 hover:text-[#9d4edd] disabled:opacity-50 flex items-center gap-1"
+            className="text-[10px] text-zinc-200 hover:text-white disabled:opacity-50 flex items-center gap-1"
           >
             <Icons.Plus className="w-3 h-3" /> Add Stop
           </button>

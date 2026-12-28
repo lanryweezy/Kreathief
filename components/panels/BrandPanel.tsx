@@ -584,7 +584,7 @@ export const BrandPanel = () => {
                   </div>
                 ))}
                 {newLogos.length < 10 && (
-                  <label className="w-12 h-12 rounded border-2 border-dashed border-gray-700 hover:border-brand-600 transition-colors flex flex-col items-center justify-center cursor-pointer text-gray-500 hover:text-brand-600">
+                  <label className="w-12 h-12 rounded border-2 border-dashed border-gray-700 hover:border-white/40 transition-colors flex flex-col items-center justify-center cursor-pointer text-gray-400 hover:text-white">
                     <Icons.Plus className="w-4 h-4" />
                     <input
                       type="file"

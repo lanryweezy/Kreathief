@@ -255,7 +255,7 @@ export const ComponentsPanel: React.FC = () => {
     <div className="flex flex-col h-full bg-surface-dark-2 overflow-hidden">
       <PanelHeader
         title="Asset Library"
-        icon={<Icons.LayoutGrid className="w-5 h-5 text-brand-600" />}
+        icon={<Icons.LayoutGrid className="w-5 h-5 text-zinc-200" />}
         action={
           <span className="text-[10px] text-gray-500 font-mono bg-gray-800 px-1.5 py-0.5 rounded">
             {masterComponents.length} Components

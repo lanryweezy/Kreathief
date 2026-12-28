@@ -162,7 +162,7 @@ export const TextGradientEditor: React.FC<TextGradientEditorProps> = ({ gradient
               <button
                 onClick={handleAddStop}
                 disabled={colors.length >= 10}
-                className="text-[10px] text-brand-600 hover:text-brand-500 disabled:opacity-50 flex items-center gap-1"
+                className="text-[10px] text-zinc-200 hover:text-white disabled:opacity-50 flex items-center gap-1"
               >
                 <Icons.Plus className="w-3 h-3" /> Add
               </button>

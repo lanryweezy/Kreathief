@@ -258,7 +258,7 @@ export async function handleConversation(
         : '';
 
     const response = await callBackendGeminiAPI({
-      modelName: 'gemini-2.0-flash',
+      modelName: 'google/gemini-3.8-flash',
       systemInstruction: `You are Kiro, an AI design assistant built into Kreathief. You help users improve their designs through conversation.
 Context: You can see the current design state and should provide specific, actionable advice.
 Style: Be friendly, encouraging, and specific. Use design terminology but explain it simply.

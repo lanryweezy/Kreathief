@@ -116,7 +116,7 @@ export const CommunityModal: React.FC<CommunityModalProps> = ({ onClose }) => {
 
           <div className="flex items-center gap-4 flex-1 max-w-xl mx-12">
             <div className="relative w-full group">
-              <Icons.Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within:text-brand-600 transition-colors" />
+              <Icons.Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within:text-emerald-400 transition-colors" />
               <input
                 type="text"
                 placeholder="Search templates, authors..."
@@ -224,7 +224,7 @@ export const CommunityModal: React.FC<CommunityModalProps> = ({ onClose }) => {
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-brand-600/20 to-surface-dark-3">
-                            <Icons.Magic className="w-12 h-12 text-brand-600/40" />
+                            <Icons.Magic className="w-12 h-12 text-zinc-500/40" />
                           </div>
                         )}
 
@@ -256,7 +256,7 @@ export const CommunityModal: React.FC<CommunityModalProps> = ({ onClose }) => {
 
                       <div className="mt-4 flex items-center justify-between px-2">
                         <div>
-                          <h3 className="text-sm font-bold text-white group-hover:text-brand-600 transition-colors">
+                          <h3 className="text-sm font-bold text-white group-hover:text-emerald-300 transition-colors">
                             {template.name}
                           </h3>
                           <p className="text-[10px] text-muted-light font-bold uppercase tracking-widest mt-1">
@@ -297,7 +297,7 @@ export const CommunityModal: React.FC<CommunityModalProps> = ({ onClose }) => {
                     setSearchQuery('');
                     setActiveCategory('All');
                   }}
-                  className="mt-6 text-brand-600 text-sm font-bold hover:underline"
+                  className="mt-6 text-emerald-400 text-sm font-bold hover:underline"
                 >
                   Clear all filters
                 </button>
