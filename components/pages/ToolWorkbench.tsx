@@ -423,7 +423,7 @@ export const ToolWorkbench: React.FC<ToolWorkbenchProps> = ({ feature, onLaunchE
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-bold text-white">Live Assignment Workbench</p>
+          <p className="text-xs font-bold text-white">Interactive Browser Workbench</p>
           <p className="text-micro text-zinc-400">
             {isPsdTool
               ? 'Drop a .psd file to inspect and edit its layers locally in your browser.'

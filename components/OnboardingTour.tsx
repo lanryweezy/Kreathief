@@ -33,7 +33,7 @@ const DESKTOP_STEPS: OnboardingStep[] = [
     description:
       'Build from a clean canvas using the left sidebar tools or browse Templates on the left. Press Cmd/Ctrl+K anytime to jump to any tool, font, or export preset.',
     Icon: Icons.Layers,
-    accentColor: '#8b5cf6',
+    accentColor: '#22c55e',
     tip: 'Press Cmd/Ctrl+K for Command Palette',
   },
   {
@@ -66,7 +66,7 @@ const MOBILE_STEPS: OnboardingStep[] = [
     title: 'Touch-First Canvas Gestures',
     description: 'Pinch with two fingers to zoom smoothly, pan with one finger, and two-finger tap anytime to undo.',
     Icon: Icons.Hand,
-    accentColor: '#8b5cf6',
+    accentColor: '#22c55e',
     tip: 'Two-finger tap to Undo',
   },
   {
@@ -124,7 +124,12 @@ export const OnboardingTour: React.FC = () => {
       return;
     }
     const params = new URLSearchParams(location.search);
-    if (params.get('review') === '1' || params.get('mode') === 'comment') {
+    if (
+      params.get('review') === '1' ||
+      params.get('mode') === 'comment' ||
+      params.get('remix') === '1' ||
+      params.has('tool')
+    ) {
       return;
     }
     if (!hasCompletedOnboarding()) {
