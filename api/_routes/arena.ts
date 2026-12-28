@@ -16,7 +16,7 @@ import {
   type ArenaModelId,
 } from '../../data/designArenaData';
 
-const ARENA_REDIS_KEY = 'kreathief_design_arena_v1';
+const ARENA_REDIS_KEY = 'kreathief_design_arena_v2';
 let cachedArenaState: ArenaLiveState | null = null;
 
 function getUpstashConfig(): { url: string; token: string } | null {

@@ -178,11 +178,14 @@ export const tidyUpLayers = (layers: Layer[]): { id: string; changes: Partial<La
 
   const totalWidth = maxX - minX;
   const totalHeight = maxY - minY;
+  const avgWidth = layers.reduce((acc, l) => acc + Math.max(1, l.width), 0) / count;
+  const avgHeight = layers.reduce((acc, l) => acc + Math.max(1, l.height || l.width), 0) / count;
 
   // Sort layers by their current position to preserve relative order (top-to-bottom, left-to-right)
+  const rowBucket = Math.max(40, Math.round(avgHeight * 0.55));
   const sorted = [...layers].sort((a, b) => {
-    const rowA = Math.round(a.y / 50);
-    const rowB = Math.round(b.y / 50);
+    const rowA = Math.round((a.y - minY) / rowBucket);
+    const rowB = Math.round((b.y - minY) / rowBucket);
     if (rowA !== rowB) {
       return rowA - rowB;
     }
@@ -194,19 +197,21 @@ export const tidyUpLayers = (layers: Layer[]): { id: string; changes: Partial<La
   let cols = Math.ceil(Math.sqrt(count * aspectRatio));
   cols = Math.max(1, Math.min(count, cols));
 
-  const horizontalSpacing = Math.max(20, (totalWidth - cols * 100) / Math.max(1, cols - 1));
-  const verticalSpacing = 40;
+  // Compute proportional horizontal spacing using real layer widths so layers never overflow bounds
+  const naturalGap = cols > 1 ? (totalWidth - cols * avgWidth) / (cols - 1) : 24;
+  const horizontalSpacing = Math.round(Math.max(20, Math.min(72, naturalGap)));
+  const verticalSpacing = Math.round(Math.max(24, Math.min(64, avgHeight * 0.16)));
 
-  let currentX = minX;
-  let currentY = minY;
+  let currentX = Math.round(minX);
+  let currentY = Math.round(minY);
   let maxHeightInRow = 0;
 
   return sorted.map((l, i) => {
     const colIndex = i % cols;
 
     if (colIndex === 0 && i !== 0) {
-      currentX = minX;
-      currentY += maxHeightInRow + verticalSpacing;
+      currentX = Math.round(minX);
+      currentY += Math.round(maxHeightInRow + verticalSpacing);
       maxHeightInRow = 0;
     }
 
@@ -216,12 +221,12 @@ export const tidyUpLayers = (layers: Layer[]): { id: string; changes: Partial<La
     const result = {
       id: l.id,
       changes: {
-        x: currentX,
-        y: currentY,
+        x: Math.round(currentX),
+        y: Math.round(currentY),
       },
     };
 
-    currentX += l.width + horizontalSpacing;
+    currentX += Math.round(l.width + horizontalSpacing);
     return result;
   });
 };

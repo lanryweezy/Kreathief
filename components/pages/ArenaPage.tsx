@@ -20,7 +20,7 @@ import {
   type ArenaModelId,
 } from '../../data/designArenaData';
 
-const LOCAL_STORAGE_KEY = 'kreathief_arena_local_v1';
+const LOCAL_STORAGE_KEY = 'kreathief_arena_local_v2';
 
 function readLocalArenaFallback(): ArenaLiveState {
   if (typeof window === 'undefined') {
@@ -97,12 +97,12 @@ export const ArenaPage: React.FC = () => {
   const rankedModels = useMemo(() => {
     return ARENA_MODELS.map((model) => {
       const stats = arenaState.ratings[model.id] || {
-        elo: model.baseElo,
-        wins: model.baseWins,
-        losses: model.baseLosses,
-        ties: model.baseTies,
+        elo: 1000,
+        wins: 0,
+        losses: 0,
+        ties: 0,
       };
-      const adjustedElo = stats.elo + (model.categoryBoosts[category] || 0);
+      const adjustedElo = stats.elo;
       const totalVotes = stats.wins + stats.losses + stats.ties;
       const winRate = totalVotes > 0 ? ((stats.wins + stats.ties * 0.5) / totalVotes) * 100 : 50;
       return {
@@ -613,6 +613,7 @@ export const ArenaPage: React.FC = () => {
               <span className="text-[10px] font-mono text-zinc-500">Latest votes</span>
             </div>
             <div className="space-y-2">
+              {arenaState.recentVotes.length === 0 && <p className="text-xs text-zinc-500">No votes yet.</p>}
               {arenaState.recentVotes.slice(0, 6).map((v) => {
                 const leftName = ARENA_MODEL_MAP[v.leftModelId]?.name || v.leftModelId;
                 const rightName = ARENA_MODEL_MAP[v.rightModelId]?.name || v.rightModelId;
@@ -647,9 +648,7 @@ export const ArenaPage: React.FC = () => {
         <section className="space-y-4">
           <div>
             <h2 className="text-2xl font-black tracking-tight text-white">By Design Criterion</h2>
-            <p className="text-sm text-zinc-400 mt-1">
-              Win rate across 7 commercial graphic design criteria. Best-in-row highlighted.
-            </p>
+            <p className="text-sm text-zinc-400 mt-1">Illustrative figures, not calculated from arena votes.</p>
           </div>
           <div className="rounded-2xl border border-white/12 bg-[#0e0f14]/95 overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[660px] text-xs">

@@ -143,9 +143,8 @@ function validateAndSanitizeFreepikPayload(
     if (typeof payload.hdr === 'number' && Number.isFinite(payload.hdr)) {
       safeBody.hdr = Math.min(100, Math.max(0, Math.round(payload.hdr)));
     }
-    if (typeof payload.filter_nsfw === 'boolean') {
-      safeBody.filter_nsfw = payload.filter_nsfw;
-    }
+    // Always on: a client must not be able to turn the safety filter off.
+    safeBody.filter_nsfw = true;
     if (typeof payload.engine === 'string' && /^[a-z0-9_-]{2,48}$/i.test(payload.engine.trim())) {
       safeBody.engine = payload.engine.trim();
     }

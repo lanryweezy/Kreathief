@@ -37,6 +37,7 @@ import {
 import { generateStaticAdBatch, AD_BATCH_PRODUCT_PRESETS } from '../../services/adBatchEngine';
 import { generateLaunchDropKit } from '../../services/launchDropEngine';
 import { computeDefaultChromePadding, computeFitRectViewport } from '../../utils/viewportZoom';
+import { tidyUpLayers } from '../../utils/layoutUtils';
 import { registerAiArtboardBaseline } from '../../services/aiDirector/evoDesignBrandBrain';
 import { detectUserSkillProfile } from '../../services/skillLevelDetector';
 import type { HybridExplodeResult, LayerExplodeMode } from '../../services/hybridLayerExploder';
@@ -1922,6 +1923,50 @@ export function createUnifiedAISlice(
           break;
         }
         case 'copilot_mutation': {
+          const wantsTidyUp =
+            /\b(tidy\s*up|clean\s*up\s*(?:the\s*)?spacing|align\s+and\s+distribute|auto-align\s+layers|fix\s+layer\s+spacing)\b/i.test(
+              trimmed
+            );
+          if (wantsTidyUp) {
+            const curState = get();
+            curState.addMessage({ id: uuidv4(), role: 'user', content: trimmed, timestamp: now });
+            const board = getActiveArtboard(curState);
+            const boardLayers = Array.isArray(board?.layers) ? board.layers : [];
+            const selectedIds = new Set(curState.selectedLayerIds || []);
+            const selectedTargets = boardLayers.filter((l: any) => selectedIds.has(l.id) && !l.locked);
+            const fallbackTargets = boardLayers.filter(
+              (l: any) => l.visible !== false && !l.locked && !/\b(bg|background|backdrop|canvas)\b/i.test(l.name || '')
+            );
+            const targets = selectedTargets.length >= 3 ? selectedTargets : fallbackTargets;
+
+            if (targets.length >= 3) {
+              const updatesArr = tidyUpLayers(targets);
+              const patchMap: Record<string, any> = {};
+              updatesArr.forEach((u) => {
+                patchMap[u.id] = u.changes;
+              });
+              curState.saveToHistory?.();
+              curState.updateLayers?.(patchMap);
+              curState.addMessage({
+                id: uuidv4(),
+                role: 'assistant',
+                content: `Tidied up spacing and alignment across ${targets.length} layers on the active artboard (0 credits). Press Ctrl+Z or click Undo if you want to revert.`,
+                timestamp: Date.now(),
+                didMutate: true,
+              });
+            } else {
+              curState.addMessage({
+                id: uuidv4(),
+                role: 'assistant',
+                content:
+                  'Select or add at least 3 unlocked layers on the active artboard to run 1-click Tidy Up spacing.',
+                timestamp: Date.now(),
+                didMutate: false,
+              });
+            }
+            break;
+          }
+
           await get().sendMessage(trimmed, options?.overridePin);
           const afterState = get();
           const hist = afterState.conversationHistory || [];

@@ -107,7 +107,7 @@ export const CarouselStudioModal: React.FC<CarouselStudioModalProps> = ({ isOpen
   const [inclusiveRange, setInclusiveRange] = useState(true);
   const [visualRangeEnforcement, setVisualRangeEnforcement] = useState(true);
   const [useRealPeople, setUseRealPeople] = useState(true);
-  const [preferredModelId, setPreferredModelId] = useState('nano-banana-pro');
+  const [preferredModelId, setPreferredModelId] = useState('nano-banana-3');
   const [selectedBrandKitId, setSelectedBrandKitId] = useState<string>('');
   const [singleBrandColor, setSingleBrandColor] = useState('');
 
@@ -429,8 +429,7 @@ export const CarouselStudioModal: React.FC<CarouselStudioModalProps> = ({ isOpen
             <div className="min-w-0">
               <h2 className="text-sm font-bold text-white truncate">Scroll-Stopping Carousel Studio</h2>
               <p className="text-[11px] text-zinc-400 truncate">
-                Goal-briefed storyboards, 3-option Cover Mixer, Nano Banana Pro visuals, locked branding & editable
-                layers
+                Goal-briefed storyboards, 3-option Cover Mixer, Nano Banana 3 visuals, locked branding & editable layers
               </p>
             </div>
           </div>
@@ -779,7 +778,7 @@ export const CarouselStudioModal: React.FC<CarouselStudioModalProps> = ({ isOpen
                     value={preferredModelId}
                     onChange={(e) => setPreferredModelId(e.target.value)}
                     aria-label="AI Image Model"
-                    className="w-full rounded-lg bg-black/40 border border-white/15 px-2.5 py-2 text-xs text-white"
+                    className="w-full rounded-lg bg-black/40 border border-white/15 pl-2.5 pr-8 py-2 text-xs text-white truncate"
                   >
                     {CAROUSEL_IMAGE_MODELS.map((m) => (
                       <option key={m.id} value={m.id}>

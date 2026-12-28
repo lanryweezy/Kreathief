@@ -448,6 +448,12 @@ export const createAssistantCore: StateCreator<StoreState, [], [], AIAssistantSl
       } catch (error) {
         log.error('[AI Assistant] Enhanced analysis failed', error);
         set({ isAnalyzing: false });
+        get().addMessage({
+          id: uuidv4(),
+          role: 'assistant',
+          content: 'AI critique is unavailable right now, so no score was given. Please try again.',
+          timestamp: Date.now(),
+        });
         return null;
       }
     },

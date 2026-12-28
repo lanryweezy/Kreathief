@@ -318,12 +318,12 @@ export const CAROUSEL_AESTHETICS: CarouselAestheticPreset[] = [
 ];
 
 export const CAROUSEL_IMAGE_MODELS: Array<{ id: string; label: string; badge: string; hint: string }> = [
-  { id: 'nano-banana-pro', label: 'Nano Banana Pro', badge: 'Cinema', hint: 'Top photoreal quality & editorial depth' },
-  { id: 'nano-banana-3', label: 'Nano Banana 3', badge: 'Latest', hint: 'Fastest high-fidelity Google photorealism' },
-  { id: 'nano-banana-2', label: 'Nano Banana 2', badge: 'Fast', hint: 'Quick affordable iterations for draft rounds' },
-  { id: 'flux-2-pro', label: 'Flux 2 Pro', badge: 'Studio', hint: 'Crisp studio photography & architectural scenes' },
-  { id: 'seedream-4-5', label: 'Seedream 4.5', badge: 'Stylized', hint: 'Expressive editorial & vibrant color scenes' },
-  { id: 'qwen-image', label: 'Qwen Image', badge: 'Type-Safe', hint: 'Clean scene layout & structured compositions' },
+  { id: 'nano-banana-3', label: 'Nano Banana 3', badge: 'Latest', hint: 'Fastest studio photorealism' },
+  { id: 'nano-banana-pro', label: 'Nano Banana Pro', badge: 'Cinema', hint: 'Cinema photoreal depth' },
+  { id: 'nano-banana-2', label: 'Nano Banana 2', badge: 'Fast', hint: 'Quick draft iterations' },
+  { id: 'flux-2-pro', label: 'Flux 2 Pro', badge: 'Studio', hint: 'Studio product photography' },
+  { id: 'seedream-4-5', label: 'Seedream 4.5', badge: 'Stylized', hint: 'Editorial color scenes' },
+  { id: 'qwen-image', label: 'Qwen Image', badge: 'Type-Safe', hint: 'Clean scene compositions' },
 ];
 
 export const CAROUSEL_TEXTURE_OPTIONS: Array<{ id: CarouselTexturePresetId; label: string }> = [

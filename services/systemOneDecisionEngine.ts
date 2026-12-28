@@ -59,9 +59,12 @@ export function classifyUserIntentFast(context: IntentClassificationContext): De
   const startTime = performance.now();
   const rawPrompt = (context.prompt || '').trim().toLowerCase();
 
-  // Rule 0: Explicit workspace / history / brief inspection commands -> Copilot in-place handler
+  // Rule 0: Explicit workspace / history / brief inspection / 1-click Tidy Up commands -> Copilot in-place handler
   if (
     /^(?:undo|undo\s+that|redo|redo\s+that|show\s+(?:my\s+|the\s+)?brief|active\s+brief|creative\s+brief|what\s+do\s+you\s+know\s+about\s+my\s+brief\??)$/i.test(
+      rawPrompt
+    ) ||
+    /\b(tidy\s*up|clean\s*up\s*(?:the\s*)?spacing|align\s+and\s+distribute|auto-align\s+layers|fix\s+layer\s+spacing)\b/i.test(
       rawPrompt
     )
   ) {
@@ -69,7 +72,7 @@ export function classifyUserIntentFast(context: IntentClassificationContext): De
       decision: 'in_place_transform',
       confidence: 0.99,
       latencyMs: Math.round(performance.now() - startTime),
-      reasoningBrief: 'Workspace history or creative brief inspection command',
+      reasoningBrief: 'Workspace history, creative brief inspection, or 0-credit Tidy Up spacing command',
       source: 'local_fast_kernel',
     };
   }

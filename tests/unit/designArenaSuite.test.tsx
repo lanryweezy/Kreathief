@@ -29,7 +29,7 @@ describe('Kreathief Design Arena (/arena & /api/arena)', () => {
     expect(leftDelta).toBeLessThan(0);
     expect(nextState.ratings['claude-opus-5-6'].wins).toBe(seed.ratings['claude-opus-5-6'].wins + 1);
     expect(nextState.headToHead['claude-opus-5-6::gpt-6-3-astra'].wins).toBe(
-      seed.headToHead['claude-opus-5-6::gpt-6-3-astra'].wins + 1
+      (seed.headToHead['claude-opus-5-6::gpt-6-3-astra']?.wins ?? 0) + 1
     );
   });
 
@@ -87,7 +87,7 @@ describe('Kreathief Design Arena (/arena & /api/arena)', () => {
     const getRes = await arenaHandler(new Request('https://www.kreathief.com/api/arena', { method: 'GET' }));
     expect(getRes.status).toBe(200);
     const getData = await getRes.json();
-    expect(getData.totalRounds).toBeGreaterThan(0);
+    expect(getData.totalRounds).toBe(0);
 
     const badRes = await arenaHandler(
       new Request('https://www.kreathief.com/api/arena', {

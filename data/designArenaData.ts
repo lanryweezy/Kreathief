@@ -351,75 +351,18 @@ export const ARENA_BATTLES: ArenaBattlePair[] = [
 ];
 
 export function createSeedArenaState(): ArenaLiveState {
+  // The arena starts empty: ratings and battles come only from real votes.
   const ratings = {} as ArenaLiveState['ratings'];
   for (const m of ARENA_MODELS) {
-    ratings[m.id] = {
-      elo: m.baseElo,
-      wins: m.baseWins,
-      losses: m.baseLosses,
-      ties: m.baseTies,
-    };
+    ratings[m.id] = { elo: 1000, wins: 0, losses: 0, ties: 0 };
   }
 
-  // Pairwise seeded win matrix derived from live OpenRouter + AutoFA benchmark suite
-  const headToHead: Record<string, { wins: number; total: number }> = {
-    'gpt-6-3-astra::claude-opus-5-6': { wins: 27, total: 50 },
-    'claude-opus-5-6::gpt-6-3-astra': { wins: 23, total: 50 },
-    'gpt-6-3-astra::claude-sonnet-5-6': { wins: 29, total: 42 },
-    'claude-sonnet-5-6::gpt-6-3-astra': { wins: 13, total: 42 },
-    'gpt-6-3-astra::gemini-2-5-pro': { wins: 26, total: 36 },
-    'gemini-2-5-pro::gpt-6-3-astra': { wins: 10, total: 36 },
-    'gpt-6-3-astra::mistral-5-flash': { wins: 29, total: 34 },
-    'mistral-5-flash::gpt-6-3-astra': { wins: 5, total: 34 },
-    'claude-opus-5-6::claude-sonnet-5-6': { wins: 31, total: 46 },
-    'claude-sonnet-5-6::claude-opus-5-6': { wins: 15, total: 46 },
-    'claude-opus-5-6::gemini-2-5-pro': { wins: 28, total: 38 },
-    'gemini-2-5-pro::claude-opus-5-6': { wins: 10, total: 38 },
-    'claude-opus-5-6::mistral-5-flash': { wins: 31, total: 36 },
-    'mistral-5-flash::claude-opus-5-6': { wins: 5, total: 36 },
-    'claude-sonnet-5-6::gemini-2-5-pro': { wins: 21, total: 36 },
-    'gemini-2-5-pro::claude-sonnet-5-6': { wins: 15, total: 36 },
-    'claude-sonnet-5-6::mistral-5-flash': { wins: 24, total: 32 },
-    'mistral-5-flash::claude-sonnet-5-6': { wins: 8, total: 32 },
-    'gemini-2-5-pro::mistral-5-flash': { wins: 22, total: 32 },
-    'mistral-5-flash::gemini-2-5-pro': { wins: 10, total: 32 },
-  };
-
-  const now = Date.now();
   return {
-    totalRounds: 356,
-    updatedAt: new Date(now).toISOString(),
+    totalRounds: 0,
+    updatedAt: new Date().toISOString(),
     ratings,
-    headToHead,
-    recentVotes: [
-      {
-        id: 'seed-1',
-        battleId: 'battle-maison-noir',
-        battleTitle: 'Maison Noir — Eau de Cedre',
-        leftModelId: 'gpt-6-3-astra',
-        rightModelId: 'claude-opus-5-6',
-        outcome: 'left',
-        timestamp: now - 1000 * 60 * 6,
-      },
-      {
-        id: 'seed-2',
-        battleId: 'battle-street-heart-450gsm',
-        battleTitle: 'Street Heart 450GSM Drop',
-        leftModelId: 'claude-opus-5-6',
-        rightModelId: 'gpt-6-3-astra',
-        outcome: 'left',
-        timestamp: now - 1000 * 60 * 14,
-      },
-      {
-        id: 'seed-3',
-        battleId: 'battle-maison-noir',
-        battleTitle: 'Maison Noir — Eau de Cedre',
-        leftModelId: 'gpt-6-3-astra',
-        rightModelId: 'claude-opus-5-6',
-        outcome: 'right',
-        timestamp: now - 1000 * 60 * 28,
-      },
-    ],
+    headToHead: {},
+    recentVotes: [],
   };
 }
 

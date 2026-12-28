@@ -18,8 +18,20 @@ interface ChapterItem {
 
 const CHAPTERS: ChapterItem[] = [
   {
+    id: '00',
+    number: 'LAUNCH FILM',
+    title: 'Master Launch Film (2027)',
+    format: 'Flagship keynote sizzle reel',
+    goal: 'Complete platform overview',
+    duration: '39s',
+    summary:
+      'All flagship workflows in one high-tempo launch film: 1-Click Launch Drop, 12-Angle Ad Batch, 3D Puff-Ink Mockups, 40-Node Pipelines, Motion.md + SFX, Autonomous AI Director, and 300 DPI CMYK Print.',
+    src: '/showcase/videos/00-master-launch-film.mp4',
+    poster: '/showcase/thumbs/00.png',
+  },
+  {
     id: '01',
-    number: '01 / 09',
+    number: '01 / 13',
     title: 'The Product',
     format: 'Cinematic product film',
     goal: 'Brand awareness',
@@ -31,7 +43,7 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '02',
-    number: '02 / 09',
+    number: '02 / 13',
     title: 'The Creation',
     format: 'Creative case study',
     goal: 'Product discovery',
@@ -43,7 +55,7 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '03',
-    number: '03 / 09',
+    number: '03 / 13',
     title: 'The Control',
     format: 'Uninterrupted product demo',
     goal: 'Differentiation',
@@ -55,7 +67,7 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '04',
-    number: '04 / 09',
+    number: '04 / 13',
     title: 'The Production',
     format: 'Creative case study',
     goal: 'Customer acquisition',
@@ -67,7 +79,7 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '05',
-    number: '05 / 09',
+    number: '05 / 13',
     title: 'The Difference',
     format: 'Cinematic product film',
     goal: 'Conversion',
@@ -79,7 +91,7 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '06',
-    number: '06 / 09',
+    number: '06 / 13',
     title: '1-Click Launch Drop',
     format: 'Launch workflow film',
     goal: 'Campaign velocity',
@@ -91,7 +103,7 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '07',
-    number: '07 / 09',
+    number: '07 / 13',
     title: '12-Angle Ad Batch',
     format: 'Performance creative film',
     goal: 'ROAS & ad testing',
@@ -103,7 +115,7 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '08',
-    number: '08 / 09',
+    number: '08 / 13',
     title: 'Motion.md + SFX',
     format: 'Motion design system film',
     goal: 'Launch motion',
@@ -115,7 +127,7 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '09',
-    number: '09 / 09',
+    number: '09 / 13',
     title: 'AI Director + 3D',
     format: 'AI design director film',
     goal: 'Autonomous workflows',
@@ -125,9 +137,64 @@ const CHAPTERS: ChapterItem[] = [
     src: '/showcase/videos/09-ai-director-3d.mp4',
     poster: '/showcase/thumbs/09.png',
   },
+  {
+    id: '10',
+    number: '10 / 13',
+    title: '3D Mockup Studio',
+    format: 'Apparel & 3D mockup film',
+    goal: 'Streetwear & packaging',
+    duration: '31s',
+    summary:
+      'Stage artwork on 93 studio garments and packaging blanks with 3D Puff Ink, Embroidery, live Blank vs Mockup split QA, and 300 DPI warnings.',
+    src: '/showcase/videos/10-3d-mockup-studio.mp4',
+    poster: '/showcase/thumbs/10.png',
+  },
+  {
+    id: '11',
+    number: '11 / 13',
+    title: 'Node Workflow Studio',
+    format: 'Visual AI pipeline film',
+    goal: 'Repeatable automation',
+    duration: '26s',
+    summary:
+      'Wire 40 creative nodes across 32 studio templates—including 0-credit 3D cutout + Brand Kit pipelines—and send outputs straight to editable canvas layers.',
+    src: '/showcase/videos/11-node-workflow-studio.mp4',
+    poster: '/showcase/thumbs/11.png',
+  },
+  {
+    id: '12',
+    number: '12 / 13',
+    title: 'Prompt to CMYK Print',
+    format: 'End-to-end production film',
+    goal: 'AI to print handoff',
+    duration: '31s',
+    summary:
+      'Prompt /ad-batch for 12 editable ads, apply deterministic 0-credit Gold Chrome FX to the headline, and pass true 300 DPI ICC CMYK print preflight.',
+    src: '/showcase/videos/12-ai-adbatch-cmyk.mp4',
+    poster: '/showcase/thumbs/12.png',
+  },
+  {
+    id: '13',
+    number: '13 / 13',
+    title: 'Brand Kit + AI Tidy Up',
+    format: 'Precision layout film',
+    goal: 'Brand DNA & spacing',
+    duration: '25s',
+    summary:
+      'Lock Brand Kit palettes and fonts, then prompt /tidy-up to snap messy canvases into proportional zero-overflow studio grids at 0 credits.',
+    src: '/showcase/videos/13-brandkit-tidyup.mp4',
+    poster: '/showcase/thumbs/13.png',
+  },
 ];
 
 const VERTICAL_REELS = [
+  {
+    label: '9:16 Master Launch Trailer (2027)',
+    spec: '1080 x 1920  |  H.264 + Stereo SFX  |  30 fps  |  19s',
+    desc: 'All-in-one vertical flagship trailer cutting across Launch Drop, 12-Angle Ad Batch, 93 3D Mockups, AI Director + SFX, and 40-Node Pipelines.',
+    src: '/showcase/videos/reel-master-launch-9x16.mp4',
+    filename: 'kreathief-master-launch-trailer-9x16.mp4',
+  },
   {
     label: '9:16 Launch Drop + Ad Batch Reel',
     spec: '1080 x 1920  |  H.264 + Stereo SFX  |  30 fps  |  21s',
@@ -141,6 +208,20 @@ const VERTICAL_REELS = [
     desc: 'Watch Kreathief Agent turn a single prompt into a 6-scene browser-framed launch film with live synthesized SFX waveforms.',
     src: '/showcase/videos/reel-ai-motion-9x16.mp4',
     filename: 'kreathief-ai-motion-reel-9x16.mp4',
+  },
+  {
+    label: '9:16 3D Mockup & 450GSM Streetwear Reel',
+    spec: '1080 x 1920  |  H.264 + Stereo SFX  |  30 fps  |  20s',
+    desc: '93 heavyweight garments and packaging blanks with live 3D Puff Ink, studio lighting, and Blank vs Mockup split QA.',
+    src: '/showcase/videos/reel-3d-mockups-9x16.mp4',
+    filename: 'kreathief-3d-mockups-reel-9x16.mp4',
+  },
+  {
+    label: '9:16 Prompt to 12 Ads + CMYK PDF Reel',
+    spec: '1080 x 1920  |  H.264 + Stereo SFX  |  30 fps  |  20s',
+    desc: 'Prompt /ad-batch for 12 editable ads, apply live Gold Chrome FX, wire 40-node workflows, and export 300 DPI ICC CMYK PDF.',
+    src: '/showcase/videos/reel-node-cmyk-9x16.mp4',
+    filename: 'kreathief-node-cmyk-reel-9x16.mp4',
   },
 ];
 
@@ -215,24 +296,35 @@ const PROOF_SHOTS = [
       'Every price badge, comparison card, headline, and garment cutout opens live on canvas with zero raster traps.',
   },
   {
+    src: '/showcase/shots/mockup-studio-stage.png',
+    title: '3D Mockup Studio (3D Puff Ink)',
+    caption:
+      '93 heavyweight garments & packaging blanks with real-time 3D Puff Ink, studio lighting, and DPI guardrails.',
+  },
+  {
+    src: '/showcase/shots/node-studio-live.png',
+    title: 'Node Workflow Studio (40 Nodes)',
+    caption: 'Wire prompts, AI models, 3D cutouts, Brand Kits, and Mockups across 32 repeatable studio templates.',
+  },
+  {
+    src: '/showcase/shots/cmyk-preflight-live.png',
+    title: '300 DPI ICC CMYK Preflight',
+    caption: 'Live Gold Chrome FX in the WYSIWYG export buffer with RGB-to-CMYK conversion, 3mm bleed, and crop marks.',
+  },
+  {
+    src: '/showcase/shots/ai-tidy-up-live.png',
+    title: 'Brand Kit + 0-Credit AI Tidy Up',
+    caption: 'Snap misaligned cards and 3D mascots into proportional studio grids via /tidy-up or 1-click Tidy Up.',
+  },
+  {
     src: '/showcase/shots/dashboard.png',
     title: 'Studio Dashboard',
     caption: 'Start from a prompt, a template, or a custom print/social canvas.',
   },
-  {
-    src: '/showcase/shots/export-cmyk-pdf.png',
-    title: 'CMYK Preflight Export',
-    caption: 'PNG, SVG, PDF (CMYK with bleed & crop marks), PSD, MP4, WebM, Lottie, and HTML.',
-  },
-  {
-    src: '/showcase/shots/node-graph.png',
-    title: 'Node Workflow Studio',
-    caption: '40 creative nodes and 32 repeatable studio workflow templates on one canvas.',
-  },
 ];
 
 export const ShowcasePage: React.FC = () => {
-  const [activeId, setActiveId] = useState<string>('06');
+  const [activeId, setActiveId] = useState<string>('00');
   const [splitPct, setSplitPct] = useState<number>(50);
   const active = CHAPTERS.find((c) => c.id === activeId) || CHAPTERS[0];
 
@@ -251,8 +343,8 @@ export const ShowcasePage: React.FC = () => {
       finalCtaLabel="Launch Kreathief Free"
     >
       <SEO
-        title="Product Showcase & Nine-Chapter Launch Film Series | Kreathief"
-        description="Watch Kreathief build real campaigns, 12-angle ad batches, Motion.md films, and autonomous AI launch videos live across 9 chapter films and vertical 9:16 reels."
+        title="Product Showcase & Thirteen-Chapter Launch Film Series | Kreathief"
+        description="Watch Kreathief build real campaigns, 12-angle ad batches, 3D mockups, 40-node workflows, and autonomous AI launch videos across 13 chapter films and 5 vertical 9:16 reels."
         url="https://www.kreathief.com/showcase"
       />
 
@@ -284,21 +376,28 @@ export const ShowcasePage: React.FC = () => {
           </div>
         </section>
 
-        {/* Nine-Chapter Story Player */}
+        {/* Twelve-Chapter Story Player */}
         <section id="films" className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-5">
             <div>
               <p className="font-mono text-xs uppercase tracking-widest text-emerald-400 mb-2">
-                Nine-Chapter Launch Series
+                Thirteen-Chapter Launch Series
               </p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 {active.number} — {active.title}
               </h2>
             </div>
-            <div className="flex items-center gap-3 text-xs font-mono text-zinc-400">
+            <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-zinc-400">
               <span className="px-2.5 py-1 rounded border border-white/10 bg-zinc-900">{active.format}</span>
               <span>{active.duration}</span>
               <span>1920x1080</span>
+              <a
+                href={active.src}
+                download={`kreathief-${active.id}-${active.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.mp4`}
+                className="px-2.5 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+              >
+                Download 1080p MP4
+              </a>
             </div>
           </div>
 

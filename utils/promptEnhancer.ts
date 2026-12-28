@@ -208,6 +208,13 @@ export const STUDIO_SLASH_COMMANDS: StudioSlashCommand[] = [
     badge: 'PACK',
   },
   {
+    command: '/tidy-up',
+    label: '1-Click Tidy Up Spacing (0 cr)',
+    description: 'Deterministically align and distribute selected or active layers with even spacing',
+    prompt: 'Tidy up spacing and align layers cleanly on this artboard.',
+    badge: 'GRID',
+  },
+  {
     command: '/ad-batch',
     label: 'Build 12-Angle Static Ad Batch (0 cr)',
     description: 'Autonomously stage 12 editable Meta & TikTok ads across 4:5, 1:1, and 9:16 on canvas',
