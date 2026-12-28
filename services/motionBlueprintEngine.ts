@@ -1107,13 +1107,21 @@ export function selectMotionBlueprintForPrompt(prompt: string): PromptBlueprintS
   let sfxKitId: ProceduralSfxKitId = 'saas-crisp';
 
   if (
-    /\b(screenshot|screen\s*record|app\s*tour|product\s*tour|ui\s*demo|walkthrough|showcase|our\s*app)\b/i.test(lower)
+    /\b(screenshots?|screen\s*record(?:ing)?s?|app\s*tour|product\s*tour|ui\s*demo|walkthrough|showcas(?:e|ing)|our\s*apps?)\b/i.test(
+      lower
+    )
   ) {
     blueprintId = aspectOverride === '9:16' ? 'launch-drop-hype' : 'app-screenshot-launch';
     sfxKitId = 'saas-crisp';
+  } else if (/\b(4-look|four\s*look|outfit|lookbook|fit\s*check)\b/i.test(lower)) {
+    blueprintId = 'four-look-outfit-transition';
+    sfxKitId = 'streetwear-bass';
   } else if (/\b(streetwear|hoodie|merch|drop|apparel|fashion|450gsm|capsule)\b/i.test(lower)) {
     blueprintId = 'streetwear-450gsm-drop';
     sfxKitId = 'streetwear-bass';
+  } else if (/\b(church|gospel|sunday\s*service|revival|conference|worship)\b/i.test(lower)) {
+    blueprintId = 'church-conference-invite';
+    sfxKitId = 'cinematic-riser';
   } else if (/\b(concert|music|festival|dj|party|afrobeats|event|club)\b/i.test(lower)) {
     blueprintId = 'afrobeats-concert-teaser';
     sfxKitId = 'streetwear-bass';
@@ -1181,7 +1189,12 @@ function pickHighContrastColor(bgHex: string, preferred?: string): string {
   }
   const light = '#FAFAFA';
   const dark = '#111113';
-  return getContrastRatio(bgHex, light) >= getContrastRatio(bgHex, dark) ? light : dark;
+  const lightRatio = getContrastRatio(bgHex, light);
+  const darkRatio = getContrastRatio(bgHex, dark);
+  if (Math.max(lightRatio, darkRatio) >= 4.5) {
+    return lightRatio >= darkRatio ? light : dark;
+  }
+  return getContrastRatio(bgHex, '#FFFFFF') >= getContrastRatio(bgHex, '#000000') ? '#FFFFFF' : '#000000';
 }
 
 function deriveSurfaceHex(bgHex: string): string {

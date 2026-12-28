@@ -209,7 +209,7 @@ export const SoundtrackAndSfxSection: React.FC<SoundtrackAndSfxSectionProps> = (
           <Icons.Activity className="w-3.5 h-3.5 text-zinc-400" /> Soundtrack &amp; Auto-SFX
         </span>
         <span className="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[9px] font-mono text-zinc-400">
-          {formatCreditCost(subTab === 'music' ? musicCredits : sfxCredits)}
+          {subTab === 'music' ? formatCreditCost(musicCredits) : '0 cr + AI'}
         </span>
       </div>
 
@@ -233,7 +233,7 @@ export const SoundtrackAndSfxSection: React.FC<SoundtrackAndSfxSectionProps> = (
             subTab === 'sfx' ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
           }`}
         >
-          Auto-SFX ({formatCreditCost(sfxCredits)})
+          SFX (0 cr / AI)
         </button>
       </div>
 

@@ -21,6 +21,7 @@ import {
   type MotionRebuildResult,
 } from '../../../services/motionBlueprintEngine';
 import { ARTBOARD_TRANSITION_OPTIONS } from '../../../utils/motion/artboardTransitions';
+import { PROCEDURAL_SFX_KITS, type ProceduralSfxKitId } from '../../../utils/motion/proceduralSfxSynth';
 import type { ImageLayer } from '../../../types';
 import { log } from '../../../utils/log';
 
@@ -53,9 +54,10 @@ export const ReferenceReelExtractorSection: React.FC = React.memo(() => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mdImportInputRef = useRef<HTMLInputElement>(null);
+  const screenshotInputRef = useRef<HTMLInputElement>(null);
   const exportAbortRef = useRef<AbortController | null>(null);
 
-  const [activeTab, setActiveTab] = useState<RemixTab>('video');
+  const [activeTab, setActiveTab] = useState<RemixTab>('blueprints');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('All');
   const [selectedBlueprintId, setSelectedBlueprintId] = useState<string>(CURATED_MOTION_BLUEPRINTS[0].id);
 
@@ -82,6 +84,9 @@ export const ReferenceReelExtractorSection: React.FC = React.memo(() => {
   const [brandTagline, setBrandTagline] = useState('Design, animate, and launch from one editable studio.');
   const [brandUrl, setBrandUrl] = useState('kreathief.com');
   const [ctaText, setCtaText] = useState('START FREE');
+  const [autoAttachSfx, setAutoAttachSfx] = useState(true);
+  const [sfxKitId, setSfxKitId] = useState<ProceduralSfxKitId>('saas-crisp');
+  const [uploadedScreenshots, setUploadedScreenshots] = useState<string[]>([]);
 
   // Legacy patch-existing toggles
   const [applyDurations, setApplyDurations] = useState(true);
@@ -105,33 +110,71 @@ export const ReferenceReelExtractorSection: React.FC = React.memo(() => {
     return CURATED_MOTION_BLUEPRINTS.filter((bp) => bp.category === categoryFilter);
   }, [categoryFilter]);
 
-  const getHeroImageFromActiveCanvas = (): string | undefined => {
-    if (!useCanvasVisual) {
-      return undefined;
+  const getScreenshotsFromActiveCanvas = (): string[] => {
+    const collected: string[] = [...uploadedScreenshots];
+    if (useCanvasVisual) {
+      const state = useStore.getState();
+      const boards = state.artboards || [];
+      for (const board of boards) {
+        for (const l of board.layers) {
+          if (l.type === 'image' && (l as ImageLayer).src) {
+            const src = (l as ImageLayer).src;
+            if (!collected.includes(src)) {
+              collected.push(src);
+            }
+          }
+        }
+      }
+      if (selectedBrandKit?.productCutouts?.[0]?.src && !collected.includes(selectedBrandKit.productCutouts[0].src)) {
+        collected.push(selectedBrandKit.productCutouts[0].src);
+      }
     }
-    const state = useStore.getState();
-    const activeBoard = state.artboards?.find((b) => b.id === state.activeArtboardId) || state.artboards?.[0];
-    if (!activeBoard) {
-      return undefined;
-    }
-    const imgLayer = activeBoard.layers.find(
-      (l): l is ImageLayer => l.type === 'image' && Boolean((l as ImageLayer).src)
-    );
-    return imgLayer?.src || selectedBrandKit?.productCutouts?.[0]?.src;
+    return collected;
   };
 
-  const buildCurrentBrandContext = () => ({
-    brandName: brandName.trim() || selectedBrandKit?.name || 'Kreathief',
-    tagline: brandTagline.trim() || 'Design and launch faster in one workspace.',
-    productUrl: brandUrl.trim() || selectedBrandKit?.domain || 'kreathief.com',
-    ctaText: ctaText.trim() || 'START FREE',
-    heroImageUrl: getHeroImageFromActiveCanvas(),
-    brandKit: selectedBrandKit,
-    useBrandKitColors: lockBrandKit,
-    useBrandKitFonts: lockBrandKit,
-    includeLogo: lockBrandKit,
-    aspectOverride: aspectOverride === 'auto' ? undefined : aspectOverride,
-  });
+  const handleUploadScreenshots = (files: FileList | null) => {
+    if (!files || files.length === 0) {
+      return;
+    }
+    const nextUrls: string[] = [];
+    for (let i = 0; i < Math.min(files.length, 6); i++) {
+      const f = files[i];
+      if (f && f.type.startsWith('image/')) {
+        nextUrls.push(URL.createObjectURL(f));
+      }
+    }
+    if (nextUrls.length > 0) {
+      setUploadedScreenshots((prev) => [...prev, ...nextUrls].slice(0, 8));
+      useStore
+        .getState()
+        .addToast?.(
+          `Added ${nextUrls.length} app screenshot${nextUrls.length === 1 ? '' : 's'} for launch film shots.`,
+          'success'
+        );
+    }
+    if (screenshotInputRef.current) {
+      screenshotInputRef.current.value = '';
+    }
+  };
+
+  const buildCurrentBrandContext = () => {
+    const shots = getScreenshotsFromActiveCanvas();
+    return {
+      brandName: brandName.trim() || selectedBrandKit?.name || 'Kreathief',
+      tagline: brandTagline.trim() || 'Design and launch faster in one workspace.',
+      productUrl: brandUrl.trim() || selectedBrandKit?.domain || 'kreathief.com',
+      ctaText: ctaText.trim() || 'START FREE',
+      heroImageUrl: shots[0],
+      screenshotUrls: shots,
+      autoAttachSfx,
+      sfxKitId: autoAttachSfx ? sfxKitId : undefined,
+      brandKit: selectedBrandKit,
+      useBrandKitColors: lockBrandKit,
+      useBrandKitFonts: lockBrandKit,
+      includeLogo: lockBrandKit,
+      aspectOverride: aspectOverride === 'auto' ? undefined : aspectOverride,
+    };
+  };
 
   const commitRebuiltFilm = (blueprint: MotionBlueprint, sourceLabel: string) => {
     const state = useStore.getState();
@@ -588,9 +631,54 @@ export const ReferenceReelExtractorSection: React.FC = React.memo(() => {
             ))}
           </select>
         </div>
+
+        {/* Multi-Screenshot Sequence & Procedural SFX Row */}
+        <div className="pt-1.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
+          <button
+            type="button"
+            data-testid="remix-add-screenshots-btn"
+            onClick={() => screenshotInputRef.current?.click()}
+            className="px-2 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] font-medium text-zinc-200 transition-colors cursor-pointer"
+          >
+            {uploadedScreenshots.length > 0 ? `App Shots (${uploadedScreenshots.length}) +` : '+ Add App Screenshots'}
+          </button>
+          <div className="flex items-center gap-1.5">
+            <label className="inline-flex items-center gap-1 text-[10px] text-zinc-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoAttachSfx}
+                onChange={(e) => setAutoAttachSfx(e.target.checked)}
+                className="rounded border-white/20 bg-black/40"
+              />
+              <span>SFX</span>
+            </label>
+            {autoAttachSfx && (
+              <select
+                aria-label="Procedural SFX kit"
+                value={sfxKitId}
+                onChange={(e) => setSfxKitId(e.target.value as ProceduralSfxKitId)}
+                className="rounded-md bg-black/40 border border-white/10 px-1.5 py-0.5 text-[10px] text-zinc-200 outline-none"
+              >
+                {PROCEDURAL_SFX_KITS.map((k) => (
+                  <option key={k.id} value={k.id} className="bg-zinc-900">
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Hidden inputs */}
+      <input
+        ref={screenshotInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        multiple
+        className="hidden"
+        onChange={(e) => handleUploadScreenshots(e.target.files)}
+      />
       <input
         ref={fileInputRef}
         type="file"

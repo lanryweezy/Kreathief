@@ -208,6 +208,35 @@ export const STUDIO_SLASH_COMMANDS: StudioSlashCommand[] = [
     badge: 'PACK',
   },
   {
+    command: '/ad-batch',
+    label: 'Build 12-Angle Static Ad Batch (0 cr)',
+    description: 'Autonomously stage 12 editable Meta & TikTok ads across 4:5, 1:1, and 9:16 on canvas',
+    prompt: 'Create a 12-angle static ad batch for ',
+    badge: '12 ADS',
+  },
+  {
+    command: '/launch-drop',
+    label: 'Build 6-Piece Launch Drop Kit (0 cr)',
+    description: 'Autonomously build Launch Film, 9:16 Reel, Post, X Header, PH Card & 450GSM Mockup',
+    prompt: 'Create a 6-piece launch drop kit for ',
+    badge: 'DROP',
+  },
+  {
+    command: '/launch-video',
+    label: 'Build Motion Launch Film (0 cr)',
+    description: 'Autonomously build a multi-scene Motion.md launch video with browser UI frames and procedural SFX',
+    prompt:
+      'Create a 16:9 motion design launch video showcasing our app screenshots with kinetic typography and procedural SFX: ',
+    badge: 'FILM',
+  },
+  {
+    command: '/launch-reel',
+    label: 'Build 9:16 Launch Hype Reel',
+    description: 'Autonomously build a fast-cut 9:16 vertical launch reel with 0-credit procedural SFX',
+    prompt: 'Build a 9:16 vertical launch reel with browser UI reveal, metric proof, and crisp procedural SFX for ',
+    badge: '9:16',
+  },
+  {
     command: '/mockup',
     label: 'Compose 3D Product Mockup',
     description: 'Stage this artwork inside a photorealistic 3D studio product mockup',

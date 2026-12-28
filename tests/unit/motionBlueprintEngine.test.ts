@@ -231,9 +231,9 @@ describe('motionBlueprintEngine & Launch Video Remix', () => {
     );
     expect(placedSrcs).toEqual(shots);
 
-    // Prompt blueprint selector chooses app-screenshot-launch for app showcase prompts and 9:16 for reel prompts
+    // Prompt blueprint selector chooses app-screenshot-launch for plural screenshots & showcasing prompts
     const tourSelection = selectMotionBlueprintForPrompt(
-      'Create a motion design launch video using screenshots of our app for Kreathief'
+      'Create a 16:9 motion design launch video showcasing our app screenshots for Kreathief'
     );
     expect(tourSelection.blueprint.id).toBe('app-screenshot-launch');
     expect(tourSelection.sfxKitId).toBe('saas-crisp');

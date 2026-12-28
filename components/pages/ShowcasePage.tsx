@@ -19,7 +19,7 @@ interface ChapterItem {
 const CHAPTERS: ChapterItem[] = [
   {
     id: '01',
-    number: '01 / 05',
+    number: '01 / 09',
     title: 'The Product',
     format: 'Cinematic product film',
     goal: 'Brand awareness',
@@ -31,7 +31,7 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '02',
-    number: '02 / 05',
+    number: '02 / 09',
     title: 'The Creation',
     format: 'Creative case study',
     goal: 'Product discovery',
@@ -43,7 +43,7 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '03',
-    number: '03 / 05',
+    number: '03 / 09',
     title: 'The Control',
     format: 'Uninterrupted product demo',
     goal: 'Differentiation',
@@ -55,7 +55,7 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '04',
-    number: '04 / 05',
+    number: '04 / 09',
     title: 'The Production',
     format: 'Creative case study',
     goal: 'Customer acquisition',
@@ -67,7 +67,7 @@ const CHAPTERS: ChapterItem[] = [
   },
   {
     id: '05',
-    number: '05 / 05',
+    number: '05 / 09',
     title: 'The Difference',
     format: 'Cinematic product film',
     goal: 'Conversion',
@@ -76,6 +76,71 @@ const CHAPTERS: ChapterItem[] = [
       "The strongest real moments compressed into one launch film, ending with Kreathief's own exported MP4 proof.",
     src: '/showcase/videos/05-the-difference.mp4',
     poster: '/showcase/thumbs/05.png',
+  },
+  {
+    id: '06',
+    number: '06 / 09',
+    title: '1-Click Launch Drop',
+    format: 'Launch workflow film',
+    goal: 'Campaign velocity',
+    duration: '31s',
+    summary:
+      'Turn one URL or brief into a coordinated 6-piece campaign kit: 16:9 Launch Film, 9:16 Reel, 4:5 Post, X Header, Product Hunt Card, and 450GSM Mockup.',
+    src: '/showcase/videos/06-launch-drop.mp4',
+    poster: '/showcase/thumbs/06.png',
+  },
+  {
+    id: '07',
+    number: '07 / 09',
+    title: '12-Angle Ad Batch',
+    format: 'Performance creative film',
+    goal: 'ROAS & ad testing',
+    duration: '32s',
+    summary:
+      'Generate 12 distinct editable Meta & TikTok static ads across 5 pro art directions with studio-matted cutouts and Meta Ads CSV export.',
+    src: '/showcase/videos/07-ad-batch-studio.mp4',
+    poster: '/showcase/thumbs/07.png',
+  },
+  {
+    id: '08',
+    number: '08 / 09',
+    title: 'Motion.md + SFX',
+    format: 'Motion design system film',
+    goal: 'Launch motion',
+    duration: '31s',
+    summary:
+      'Drop real app screenshots into 11 portable Motion.md blueprints with macOS browser frames and 0-credit frame-synced procedural SFX waveforms.',
+    src: '/showcase/videos/08-motion-remix-sfx.mp4',
+    poster: '/showcase/thumbs/08.png',
+  },
+  {
+    id: '09',
+    number: '09 / 09',
+    title: 'AI Director + 3D',
+    format: 'AI design director film',
+    goal: 'Autonomous workflows',
+    duration: '31s',
+    summary:
+      'Prompt /launch-video and watch Kreathief Agent autonomously build a 6-scene browser-framed film with procedural SFX and 300 zero-cost 3D mascots.',
+    src: '/showcase/videos/09-ai-director-3d.mp4',
+    poster: '/showcase/thumbs/09.png',
+  },
+];
+
+const VERTICAL_REELS = [
+  {
+    label: '9:16 Launch Drop + Ad Batch Reel',
+    spec: '1080 x 1920  |  H.264 + Stereo SFX  |  30 fps  |  21s',
+    desc: 'Fast-cut vertical launch film built from live Kreathief screen recordings and real campaign screenshots for X, TikTok, Reels, and Shorts.',
+    src: '/showcase/videos/reel-launch-drop-9x16.mp4',
+    filename: 'kreathief-launch-drop-reel-9x16.mp4',
+  },
+  {
+    label: '9:16 AI Director + Motion.md Reel',
+    spec: '1080 x 1920  |  H.264 + Stereo SFX  |  30 fps  |  21s',
+    desc: 'Watch Kreathief Agent turn a single prompt into a 6-scene browser-framed launch film with live synthesized SFX waveforms.',
+    src: '/showcase/videos/reel-ai-motion-9x16.mp4',
+    filename: 'kreathief-ai-motion-reel-9x16.mp4',
   },
 ];
 
@@ -116,24 +181,43 @@ const EXPORT_PROOF = [
 
 const PROOF_SHOTS = [
   {
+    src: '/showcase/shots/launch-drop-modal.png',
+    title: '1-Click Launch Drop (6 Pieces)',
+    caption: 'Generate Launch Film, 9:16 Reel, Feed Post, X Header, Product Hunt Card, and 450GSM Mockup from 1 brief.',
+  },
+  {
+    src: '/showcase/shots/ad-batch-studio.png',
+    title: '12-Angle Static Ad Batch Studio',
+    caption:
+      '12 high-ROAS Meta and TikTok ad angles across 5 art directions with studio-matted cutouts and CSV export.',
+  },
+  {
+    src: '/showcase/shots/motion-procedural-sfx.png',
+    title: 'Motion.md Browser Frames + 0-Credit SFX',
+    caption:
+      'Drop app screenshots into macOS browser frames with live synthesized frame-synced procedural SFX waveforms.',
+  },
+  {
+    src: '/showcase/shots/ai-director-launch-film.png',
+    title: 'Autonomous AI Creative Director',
+    caption:
+      'Prompt /launch-video and watch Kreathief Agent build a 6-scene editable launch film and auto-fit the canvas.',
+  },
+  {
+    src: '/showcase/shots/mascots-300-gallery.png',
+    title: '300 Zero-Cost 3D Mascots',
+    caption: 'Studio-matted Nano Banana 3 characters grounded directly by the AI Creative Director at zero API cost.',
+  },
+  {
+    src: '/showcase/shots/ad-batch-canvas.png',
+    title: '100% Editable Ad Artboards',
+    caption:
+      'Every price badge, comparison card, headline, and garment cutout opens live on canvas with zero raster traps.',
+  },
+  {
     src: '/showcase/shots/dashboard.png',
     title: 'Studio Dashboard',
     caption: 'Start from a prompt, a template, or a custom print/social canvas.',
-  },
-  {
-    src: '/showcase/shots/new-design-modal.png',
-    title: 'Print & Social Presets',
-    caption: 'PX, MM, CM, and IN sizing for A4, A3, Reels, Presentations, and Roll-up Banners.',
-  },
-  {
-    src: '/showcase/shots/motion-campaign.png',
-    title: '4-Scene Brief to Motion',
-    caption: 'Turn a post or brief into 4 editable artboards with WCAG contrast readouts.',
-  },
-  {
-    src: '/showcase/shots/editable-layers.png',
-    title: 'Editable Layer Stack',
-    caption: 'Every headline, mark, card, and shape stays live and synchronized to the timeline.',
   },
   {
     src: '/showcase/shots/export-cmyk-pdf.png',
@@ -148,7 +232,7 @@ const PROOF_SHOTS = [
 ];
 
 export const ShowcasePage: React.FC = () => {
-  const [activeId, setActiveId] = useState<string>('05');
+  const [activeId, setActiveId] = useState<string>('06');
   const [splitPct, setSplitPct] = useState<number>(50);
   const active = CHAPTERS.find((c) => c.id === activeId) || CHAPTERS[0];
 
@@ -167,8 +251,8 @@ export const ShowcasePage: React.FC = () => {
       finalCtaLabel="Launch Kreathief Free"
     >
       <SEO
-        title="Product Showcase & Five-Chapter Film Demo | Kreathief"
-        description="Watch Kreathief build real campaigns live across 5 chapter films, an uninterrupted single-take demo, and downloadable MP4, PNG, and Lottie JSON exports."
+        title="Product Showcase & Nine-Chapter Launch Film Series | Kreathief"
+        description="Watch Kreathief build real campaigns, 12-angle ad batches, Motion.md films, and autonomous AI launch videos live across 9 chapter films and vertical 9:16 reels."
         url="https://www.kreathief.com/showcase"
       />
 
@@ -200,11 +284,13 @@ export const ShowcasePage: React.FC = () => {
           </div>
         </section>
 
-        {/* Five-Chapter Story Player */}
+        {/* Nine-Chapter Story Player */}
         <section id="films" className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-5">
             <div>
-              <p className="font-mono text-xs uppercase tracking-widest text-emerald-400 mb-2">Five-Chapter Series</p>
+              <p className="font-mono text-xs uppercase tracking-widest text-emerald-400 mb-2">
+                Nine-Chapter Launch Series
+              </p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 {active.number} — {active.title}
               </h2>
@@ -229,7 +315,7 @@ export const ShowcasePage: React.FC = () => {
           </div>
           <p className="text-zinc-400 text-sm max-w-3xl">{active.summary}</p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
             {CHAPTERS.map((ch) => {
               const selected = ch.id === active.id;
               return (
@@ -252,6 +338,53 @@ export const ShowcasePage: React.FC = () => {
                 </button>
               );
             })}
+          </div>
+        </section>
+
+        {/* Vertical 9:16 Social Launch Reels */}
+        <section id="reels" className="space-y-8">
+          <div className="max-w-2xl">
+            <p className="font-mono text-xs uppercase tracking-widest text-emerald-400 mb-2">Vertical Launch Reels</p>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              9:16 launch reels built for X, TikTok, Reels &amp; Shorts
+            </h2>
+            <p className="text-zinc-400 text-sm mt-2">
+              Fast-cut vertical launch videos combining real live screen recordings, browser-framed app screenshots, and
+              synthesized stereo SFX.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {VERTICAL_REELS.map((reel) => (
+              <div
+                key={reel.src}
+                className="rounded-2xl border border-white/10 bg-zinc-950 overflow-hidden flex flex-col justify-between"
+              >
+                <div className="bg-black border-b border-white/10 p-4 flex items-center justify-center">
+                  <video
+                    src={reel.src}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="h-[460px] rounded-xl bg-black border border-white/10"
+                  />
+                </div>
+                <div className="p-6 space-y-2">
+                  <h3 className="font-semibold text-white">{reel.label}</h3>
+                  <p className="font-mono text-[11px] text-emerald-400">{reel.spec}</p>
+                  <p className="text-sm text-zinc-400">{reel.desc}</p>
+                  <div className="pt-2">
+                    <a
+                      href={reel.src}
+                      download={reel.filename}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-white/15 text-xs font-medium text-white hover:border-emerald-500/60 hover:text-emerald-300 transition-colors"
+                    >
+                      Download 9:16 MP4
+                    </a>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
 

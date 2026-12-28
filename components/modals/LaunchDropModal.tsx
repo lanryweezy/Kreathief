@@ -1400,7 +1400,7 @@ export const LaunchDropModal: React.FC<LaunchDropModalProps> = ({
                               {piece.aspectLabel}
                             </span>
                           </div>
-                          <div className="flex items-center justify-between text-[10px] text-zinc-400">
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-zinc-400">
                             <span className="truncate">{piece.channel}</span>
                             <span className="font-mono shrink-0">
                               {piece.kind === 'video'

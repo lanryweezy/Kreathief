@@ -237,7 +237,7 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
     } catch {
       // Ignore storage errors
     }
-    return 'video';
+    return 'script';
   });
   const setStudioFocusTab = React.useCallback((tab: MotionStudioTab) => {
     setStudioFocusTabState(tab);
