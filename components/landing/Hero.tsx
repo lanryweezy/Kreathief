@@ -150,9 +150,9 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
               rotateY: springX,
               transformOrigin: 'top center',
             }}
-            initial={{ opacity: 0, y: 80 }}
+            initial={{ opacity: 0.94, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1.2, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.45, delay: 0, ease: [0.16, 1, 0.3, 1] }}
             className="w-full rounded-[24px] sm:rounded-[32px] border border-white/15 bg-[#0e0e16]/95 backdrop-blur-3xl shadow-[0_40px_100px_rgba(0,0,0,0.85)] overflow-hidden relative group"
           >
             {/* Real Kreathief Studio Screenshot */}
