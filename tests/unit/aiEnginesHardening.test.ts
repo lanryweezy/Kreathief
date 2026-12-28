@@ -291,9 +291,9 @@ describe('Specialist Subagents (Copywriter, Layout Architect, Critic Panel)', ()
         } as any,
       ],
     };
-    const res = runCriticPanelSubagent(board, { generatorModel: 'google/gemini-2.5-flash' });
+    const res = runCriticPanelSubagent(board, { generatorModel: 'google/gemini-3.8-flash' });
     expect(res.verdict).toBe('revise');
-    expect(res.judgeModel).toBe('anthropic/claude-sonnet-4');
+    expect(res.judgeModel).toBe('anthropic/claude-sonnet-5.6');
     expect(res.topFixes.length).toBeLessThanOrEqual(3);
     expect(new Set(res.topFixes).size).toBe(res.topFixes.length);
   });

@@ -4,6 +4,7 @@ import {
   CURATED_MOTION_BLUEPRINTS,
   parseMotionMd,
   rebuildArtboardsFromMotionBlueprint,
+  selectMotionBlueprintForPrompt,
   serializeMotionBlueprintToMd,
   type MotionBlueprintAspect,
 } from '../../services/motionBlueprintEngine';
@@ -15,8 +16,8 @@ import {
 import type { BrandKit, ImageLayer, TextLayer } from '../../types';
 
 describe('motionBlueprintEngine & Launch Video Remix', () => {
-  it('round-trips all 9 curated Motion.md blueprints cleanly without losing shots or timing', () => {
-    expect(CURATED_MOTION_BLUEPRINTS.length).toBe(9);
+  it('round-trips all 11 curated Motion.md blueprints cleanly without losing shots or timing', () => {
+    expect(CURATED_MOTION_BLUEPRINTS.length).toBe(11);
 
     for (const bp of CURATED_MOTION_BLUEPRINTS) {
       const md = serializeMotionBlueprintToMd(bp);
@@ -196,5 +197,51 @@ describe('motionBlueprintEngine & Launch Video Remix', () => {
     expect(merged!.shots[1].camera).toBe(baseBlueprint.shots[1].camera);
     expect(merged!.shots[2].statValue).toBe('73%');
     expect(merged!.shots[3].ctaLabel).toBe('OPEN STUDIO');
+  });
+
+  it('cycles multiple app screenshots inside app-frame shots and attaches 0-credit procedural SFX', () => {
+    const appTour = CURATED_MOTION_BLUEPRINTS.find((bp) => bp.id === 'app-screenshot-launch');
+    expect(appTour).toBeDefined();
+
+    const shots = ['/showcase/shots/dashboard.png', '/showcase/shots/launch-drop.png', '/showcase/shots/ad-batch.png'];
+
+    const rebuilt = rebuildArtboardsFromMotionBlueprint(appTour!, {
+      brandName: 'Kreathief',
+      tagline: 'Design, animate, and launch from one editable studio.',
+      productUrl: 'kreathief.com',
+      ctaText: 'START FREE',
+      screenshotUrls: shots,
+      autoAttachSfx: true,
+      sfxKitId: 'saas-crisp',
+    });
+
+    expect(rebuilt.sceneCount).toBe(6);
+    expect(rebuilt.sfxKitAttached).toBe('saas-crisp');
+    expect(rebuilt.minContrastRatio).toBeGreaterThanOrEqual(4.5);
+
+    // Every scene has an auto-synthesized procedural SFX track attached
+    for (const board of rebuilt.artboards) {
+      expect(board.motionSettings?.sfxTrack).toBeDefined();
+      expect(board.motionSettings?.sfxTrack?.kind).toBe('sfx');
+    }
+
+    // All 3 distinct app screenshots are placed across the 3 app-frame scenes
+    const placedSrcs = rebuilt.artboards.flatMap((ab) =>
+      ab.layers.filter((l): l is ImageLayer => l.type === 'image').map((img) => img.src)
+    );
+    expect(placedSrcs).toEqual(shots);
+
+    // Prompt blueprint selector chooses app-screenshot-launch for app showcase prompts and 9:16 for reel prompts
+    const tourSelection = selectMotionBlueprintForPrompt(
+      'Create a motion design launch video using screenshots of our app for Kreathief'
+    );
+    expect(tourSelection.blueprint.id).toBe('app-screenshot-launch');
+    expect(tourSelection.sfxKitId).toBe('saas-crisp');
+    expect(tourSelection.brandName).toBe('Kreathief');
+
+    const reelSelection = selectMotionBlueprintForPrompt('Make a 9:16 TikTok launch reel for Street Heart hoodie drop');
+    expect(reelSelection.aspectOverride).toBe('9:16');
+    expect(reelSelection.blueprint.id).toBe('streetwear-450gsm-drop');
+    expect(reelSelection.sfxKitId).toBe('streetwear-bass');
   });
 });

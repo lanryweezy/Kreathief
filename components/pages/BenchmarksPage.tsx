@@ -61,7 +61,7 @@ export const BenchmarksPage: React.FC = () => {
               {copiedThread ? 'Copied X Summary' : 'Copy X Thread'}
             </button>
             <Link
-              to="/editor"
+              to="/editor?tool=assistant"
               className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-bold transition-colors"
             >
               Try Studio Free
@@ -235,12 +235,12 @@ export const BenchmarksPage: React.FC = () => {
           <div className="space-y-1">
             <h3 className="text-base font-bold text-white">Test Both Models On Your Own Brand Brief</h3>
             <p className="text-xs text-zinc-400">
-              Switch between Claude Opus 5.6, Sonnet 5.6, GPT-6.3 Astra, and zero-cost NVIDIA SimReady 3D cutouts inside
-              Kreathief Studio.
+              Switch between Claude Opus 5.6, Sonnet 5.6, GPT-6.3 Astra, and zero-cost 300 3D Mascots + NVIDIA SimReady
+              cutouts inside Kreathief Studio.
             </p>
           </div>
           <Link
-            to="/editor"
+            to="/editor?tool=assistant"
             className="px-5 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-bold flex items-center gap-2 transition-colors"
           >
             <Icons.Sparkles className="w-4 h-4" />

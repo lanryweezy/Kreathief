@@ -2,10 +2,10 @@
  * Agent Model Router & System-Prompt Prefix Caching (Roadmap Phase 3 / Sprint 4 Hygiene)
  *
  * Routes each agent sub-task directly to verified, zero-fallback OpenRouter model tiers:
- *   - intent_routing -> tiny fast model (google/gemini-2.5-flash-lite)
- *   - copywriting    -> fast creative model (google/gemini-2.5-flash)
- *   - planning       -> strong reasoning model (anthropic/claude-sonnet-4)
- *   - execution      -> balanced tool-calling model (user-selected or anthropic/claude-sonnet-4)
+ *   - intent_routing -> tiny fast model (google/gemini-3.5-flash-lite)
+ *   - copywriting    -> fast creative model (google/gemini-3.8-flash)
+ *   - planning       -> strong reasoning model (anthropic/claude-sonnet-5.6)
+ *   - execution      -> balanced tool-calling model (user-selected or anthropic/claude-sonnet-5.6)
  *   - vision_critique / judge -> cross-model independent judge (NEVER same family as generator)
  *
  * Also structures stable system prompts with Anthropic/OpenRouter ephemeral cache_control
@@ -24,10 +24,10 @@ export interface ModelRoutingDecision {
 }
 
 export const MODEL_TIERS = {
-  tiny: 'google/gemini-2.5-flash-lite',
-  fast: 'google/gemini-2.5-flash',
-  reasoning: 'anthropic/claude-sonnet-4',
-  visionJudgeAlt: 'google/gemini-2.5-flash',
+  tiny: 'google/gemini-3.5-flash-lite',
+  fast: 'google/gemini-3.8-flash',
+  reasoning: 'anthropic/claude-sonnet-5.6',
+  visionJudgeAlt: 'google/gemini-3.8-flash',
 } as const;
 
 export function selectModelForAgentTask(task: AgentModelTask, userSelectedModel?: string | null): ModelRoutingDecision {

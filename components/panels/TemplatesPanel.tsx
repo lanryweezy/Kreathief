@@ -371,27 +371,27 @@ export const TemplatesPanel: React.FC<TemplatesPanelProps> = ({
                               className="w-full h-full"
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />
-                            <div className="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between pointer-events-none">
-                              {tmpl.id.startsWith('mp-') || tmpl.id.startsWith('flagship_') ? (
-                                <span className="px-1.5 py-0.5 rounded bg-[#FAFAFA] text-[8px] font-black uppercase tracking-wider text-[#0A0A0C] shadow">
-                                  STUDIO
-                                </span>
-                              ) : (
-                                <span />
-                              )}
-                              {(tmpl.state?.artboards?.length || 1) > 1 && (
+                            {(tmpl.state?.artboards?.length || 1) > 1 && (
+                              <div className="absolute top-1.5 right-1.5 pointer-events-none">
                                 <span className="px-1.5 py-0.5 rounded bg-black/80 border border-white/20 text-[8px] font-black uppercase tracking-wider text-amber-300 shadow">
                                   {tmpl.state.artboards?.length} SLIDES
                                 </span>
-                              )}
-                            </div>
+                              </div>
+                            )}
                             <div className="absolute bottom-0 left-0 right-0 p-2 flex flex-col gap-0.5">
                               <span className="font-semibold text-[10.5px] leading-tight text-white truncate">
                                 {tmpl.name}
                               </span>
-                              <span className="text-[9px] font-mono text-zinc-400">
-                                {tmpl.size.width}x{tmpl.size.height}
-                              </span>
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[9px] font-mono text-zinc-400">
+                                  {tmpl.size.width}x{tmpl.size.height}
+                                </span>
+                                {(tmpl.id.startsWith('mp-') || tmpl.id.startsWith('flagship_')) && (
+                                  <span className="px-1 py-0.2 rounded bg-white/12 text-[7.5px] font-bold uppercase tracking-wider text-zinc-200">
+                                    STUDIO
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </button>
                         );

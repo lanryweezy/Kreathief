@@ -13,6 +13,7 @@ import type {
 } from '../types';
 import { ARTBOARD_TRANSITION_OPTIONS, type ArtboardTransitionId } from '../utils/motion/artboardTransitions';
 import { getContrastRatio, getLuminance, hexToRGB } from '../utils/colorUtils';
+import { buildProceduralSfxTrack, type ProceduralSfxKitId } from '../utils/motion/proceduralSfxSynth';
 import type { ReferenceMotionStyleSheet, ReferencePacingProfile } from './referenceReelExtractor';
 
 /**
@@ -24,7 +25,13 @@ import type { ReferenceMotionStyleSheet, ReferencePacingProfile } from './refere
  *   3. Multi-scene Brand Kit rebuilder generating zero-overlap, WCAG-checked editable Kreathief Artboards
  */
 
-export type MotionShotLayout = 'hero-title' | 'split-showcase' | 'stat-callout' | 'feature-grid' | 'cta-endcard';
+export type MotionShotLayout =
+  | 'hero-title'
+  | 'split-showcase'
+  | 'app-frame'
+  | 'stat-callout'
+  | 'feature-grid'
+  | 'cta-endcard';
 
 export type MotionBlueprintAspect = '16:9' | '9:16' | '4:5' | '1:1';
 
@@ -81,6 +88,12 @@ export interface MotionBrandContext {
   ctaText?: string;
   featurePoints?: string[];
   heroImageUrl?: string;
+  /** Optional multi-screenshot sequence cycled across app-frame and split-showcase shots. */
+  screenshotUrls?: string[];
+  /** When true, automatically synthesizes and attaches frame-synced 0-credit Procedural SFX to every scene. */
+  autoAttachSfx?: boolean;
+  /** Optional Procedural SFX kit override. Defaults to a kit matched to the blueprint category. */
+  sfxKitId?: ProceduralSfxKitId;
   brandKit?: BrandKit | null;
   useBrandKitColors?: boolean;
   useBrandKitFonts?: boolean;
@@ -95,6 +108,7 @@ export interface MotionRebuildResult {
   sceneCount: number;
   minContrastRatio: number;
   brandKitApplied: boolean;
+  sfxKitAttached?: ProceduralSfxKitId;
 }
 
 export const MOTION_BLUEPRINT_DIMENSIONS: Record<
@@ -110,6 +124,7 @@ export const MOTION_BLUEPRINT_DIMENSIONS: Record<
 const VALID_LAYOUTS: MotionShotLayout[] = [
   'hero-title',
   'split-showcase',
+  'app-frame',
   'stat-callout',
   'feature-grid',
   'cta-endcard',
@@ -869,7 +884,266 @@ export const CURATED_MOTION_BLUEPRINTS: ReadonlyArray<MotionBlueprint> = [
       },
     ],
   },
+  {
+    id: 'app-screenshot-launch',
+    name: 'App Screenshot Product Tour',
+    category: 'SaaS Launch',
+    tagline:
+      'Browser-framed UI launch film built around real app screenshots, kinetic callouts, and frame-synced procedural SFX.',
+    aspectRatio: '16:9',
+    bpm: 118,
+    pacingProfile: 'editorial',
+    palette: { background: '#09090B', surface: '#141419', primaryText: '#FAFAFA', accent: '#10B981' },
+    shots: [
+      {
+        index: 1,
+        title: 'Opening Hook',
+        durationSec: 2.2,
+        layout: 'hero-title',
+        eyebrow: 'INTRODUCING {{BRAND}}',
+        headline: '{{TAGLINE}}',
+        subcopy: 'Real interface. Real editable layers. Zero fluff.',
+        camera: 'dolly-push',
+        transition: 'crossfade',
+        easing: 'expo-out',
+        cubicBezier: [0.16, 1, 0.3, 1],
+        kineticText: 'mask-rise',
+      },
+      {
+        index: 2,
+        title: 'Workspace UI Frame',
+        durationSec: 2.8,
+        layout: 'app-frame',
+        eyebrow: '01 / LIVE STUDIO',
+        headline: 'Every layout stays 100% editable.',
+        subcopy: 'Direct typography, vector paths, 3D cutouts, and motion curves in one tab.',
+        camera: 'ken-burns',
+        transition: 'slide-left',
+        easing: 'spring',
+        cubicBezier: [0.22, 1.15, 0.36, 1],
+        kineticText: 'mask-rise',
+      },
+      {
+        index: 3,
+        title: 'Campaign UI Frame',
+        durationSec: 2.8,
+        layout: 'app-frame',
+        eyebrow: '02 / 1-CLICK CAMPAIGNS',
+        headline: 'One brief. Complete launch kit.',
+        subcopy: 'Generate 6-piece Launch Drops and 12-angle ad batches in seconds.',
+        camera: 'dolly-push',
+        transition: 'slide-left',
+        easing: 'expo-out',
+        cubicBezier: [0.16, 1, 0.3, 1],
+        kineticText: 'mask-rise',
+        useAltBackground: true,
+      },
+      {
+        index: 4,
+        title: 'AI Director Frame',
+        durationSec: 2.8,
+        layout: 'app-frame',
+        eyebrow: '03 / AI CREATIVE DIRECTOR',
+        headline: 'Direct edits at the speed of thought.',
+        subcopy: '300 zero-cost 3D mascots, Draft/Studio modes, and automated WCAG checks.',
+        camera: 'ken-burns',
+        transition: 'zoom-in',
+        easing: 'spring',
+        cubicBezier: [0.22, 1.15, 0.36, 1],
+        kineticText: 'word-pop',
+      },
+      {
+        index: 5,
+        title: 'Proof Metric',
+        durationSec: 2.0,
+        layout: 'stat-callout',
+        eyebrow: '04 / VELOCITY',
+        statValue: '10x',
+        headline: 'Faster from brief to final launch exports.',
+        subcopy: '4K PNG, SVG, CMYK Print PDF, PSD, Lottie JSON, and H.264 MP4.',
+        camera: 'beat-punch',
+        transition: 'flash-cut',
+        easing: 'expo-out',
+        cubicBezier: [0.16, 1, 0.3, 1],
+        kineticText: 'word-pop',
+        useAltBackground: true,
+      },
+      {
+        index: 6,
+        title: 'Launch CTA',
+        durationSec: 2.4,
+        layout: 'cta-endcard',
+        eyebrow: 'START SHIPPING TODAY',
+        headline: 'Build your next launch in {{BRAND}}.',
+        subcopy: '{{URL}}',
+        ctaLabel: '{{CTA}}',
+        camera: 'static',
+        transition: 'blur-dissolve',
+        easing: 'ease-out',
+        cubicBezier: [0.25, 0.1, 0.25, 1],
+        kineticText: 'mask-rise',
+      },
+    ],
+  },
+  {
+    id: 'launch-drop-hype',
+    name: 'Launch Drop 9:16 Hype Reel',
+    category: 'SaaS Launch',
+    tagline: 'Punchy 128 BPM vertical 9:16 reel with browser UI reveal, proof stat, and CTA for X, TikTok, and Reels.',
+    aspectRatio: '9:16',
+    bpm: 128,
+    pacingProfile: 'rapid-viral',
+    palette: { background: '#08080C', surface: '#15151E', primaryText: '#FAFAFA', accent: '#22C55E' },
+    shots: [
+      {
+        index: 1,
+        title: 'Scroll-Stop Hook',
+        durationSec: 1.8,
+        layout: 'hero-title',
+        eyebrow: 'LAUNCH DROP',
+        headline: '{{TAGLINE}}',
+        subcopy: 'Built live inside {{BRAND}}.',
+        camera: 'beat-punch',
+        transition: 'flash-cut',
+        easing: 'expo-out',
+        cubicBezier: [0.16, 1, 0.3, 1],
+        kineticText: 'word-pop',
+      },
+      {
+        index: 2,
+        title: 'App UI Reveal',
+        durationSec: 2.4,
+        layout: 'app-frame',
+        eyebrow: 'REAL INTERFACE',
+        headline: 'Zero static AI slop.',
+        subcopy: 'Every layer, font, and cutout stays editable.',
+        camera: 'dolly-push',
+        transition: 'slide-up',
+        easing: 'spring',
+        cubicBezier: [0.22, 1.15, 0.36, 1],
+        kineticText: 'mask-rise',
+      },
+      {
+        index: 3,
+        title: 'Impact Stat',
+        durationSec: 1.8,
+        layout: 'stat-callout',
+        eyebrow: 'OUTPUT VELOCITY',
+        statValue: '12x',
+        headline: 'Campaign assets ready in one click.',
+        subcopy: 'No tab switching across 4 subscriptions.',
+        camera: 'beat-punch',
+        transition: 'zoom-in',
+        easing: 'expo-out',
+        cubicBezier: [0.16, 1, 0.3, 1],
+        kineticText: 'word-pop',
+        useAltBackground: true,
+      },
+      {
+        index: 4,
+        title: 'Core Stack',
+        durationSec: 2.2,
+        layout: 'feature-grid',
+        eyebrow: 'INCLUDED FREE',
+        headline: 'One studio for everything.',
+        bullets: [
+          '1-Click Launch Drop & 12-Angle Ad Batch Studio',
+          '300 Studio 3D Mascots + 450GSM Mockups',
+          'MP4, Lottie JSON, PSD & 300 DPI CMYK PDF',
+        ],
+        camera: 'dolly-push',
+        transition: 'slide-left',
+        easing: 'expo-out',
+        cubicBezier: [0.16, 1, 0.3, 1],
+        kineticText: 'mask-rise',
+      },
+      {
+        index: 5,
+        title: 'Vertical CTA',
+        durationSec: 2.2,
+        layout: 'cta-endcard',
+        eyebrow: 'TRY FREE NOW',
+        headline: 'Launch with {{BRAND}}.',
+        subcopy: '{{URL}}',
+        ctaLabel: '{{CTA}}',
+        camera: 'static',
+        transition: 'blur-dissolve',
+        easing: 'ease-out',
+        cubicBezier: [0.25, 0.1, 0.25, 1],
+        kineticText: 'mask-rise',
+        useAltBackground: true,
+      },
+    ],
+  },
 ];
+
+export interface PromptBlueprintSelection {
+  blueprint: MotionBlueprint;
+  aspectOverride?: MotionBlueprintAspect;
+  sfxKitId: ProceduralSfxKitId;
+  brandName?: string;
+  tagline?: string;
+}
+
+/**
+ * Deterministically selects the best curated MotionBlueprint, aspect ratio, and Procedural SFX kit
+ * for any natural-language launch video prompt (used by AI Creative Director and 1-click quick launch).
+ */
+export function selectMotionBlueprintForPrompt(prompt: string): PromptBlueprintSelection {
+  const lower = String(prompt || '').toLowerCase();
+
+  let aspectOverride: MotionBlueprintAspect | undefined;
+  if (/\b(9:16|vertical|tiktok|reel|reels|shorts|story|stories)\b/i.test(lower)) {
+    aspectOverride = '9:16';
+  } else if (/\b(4:5|portrait|feed|linkedin|carousel)\b/i.test(lower)) {
+    aspectOverride = '4:5';
+  } else if (/\b(1:1|square)\b/i.test(lower)) {
+    aspectOverride = '1:1';
+  } else if (/\b(16:9|widescreen|landscape|youtube|keynote|demo)\b/i.test(lower)) {
+    aspectOverride = '16:9';
+  }
+
+  let blueprintId = 'keynote-reveal';
+  let sfxKitId: ProceduralSfxKitId = 'saas-crisp';
+
+  if (
+    /\b(screenshot|screen\s*record|app\s*tour|product\s*tour|ui\s*demo|walkthrough|showcase|our\s*app)\b/i.test(lower)
+  ) {
+    blueprintId = aspectOverride === '9:16' ? 'launch-drop-hype' : 'app-screenshot-launch';
+    sfxKitId = 'saas-crisp';
+  } else if (/\b(streetwear|hoodie|merch|drop|apparel|fashion|450gsm|capsule)\b/i.test(lower)) {
+    blueprintId = 'streetwear-450gsm-drop';
+    sfxKitId = 'streetwear-bass';
+  } else if (/\b(concert|music|festival|dj|party|afrobeats|event|club)\b/i.test(lower)) {
+    blueprintId = 'afrobeats-concert-teaser';
+    sfxKitId = 'streetwear-bass';
+  } else if (/\b(agency|studio|portfolio|client|case\s*study)\b/i.test(lower)) {
+    blueprintId = 'agency-case-study';
+    sfxKitId = 'swiss-minimal';
+  } else if (/\b(fast\s*cut|linear|product\s*hunt|x\s*launch|twitter|hype)\b/i.test(lower)) {
+    blueprintId = aspectOverride === '9:16' ? 'launch-drop-hype' : 'linear-fast-cut';
+    sfxKitId = 'saas-crisp';
+  } else if (/\b(cinematic|epic|trailer|dramatic|reveal)\b/i.test(lower)) {
+    blueprintId = 'keynote-reveal';
+    sfxKitId = 'cinematic-riser';
+  } else if (aspectOverride === '9:16') {
+    blueprintId = 'launch-drop-hype';
+    sfxKitId = 'saas-crisp';
+  }
+
+  const blueprint = CURATED_MOTION_BLUEPRINTS.find((bp) => bp.id === blueprintId) || CURATED_MOTION_BLUEPRINTS[0];
+
+  // Extract optional brand name ("for <Brand>") when present
+  const forMatch = prompt.match(/\bfor\s+([A-Z][A-Za-z0-9&-]+(?:\s+[A-Z][A-Za-z0-9&-]+){0,2})/);
+  const brandName = forMatch ? forMatch[1].trim() : undefined;
+
+  return {
+    blueprint,
+    aspectOverride,
+    sfxKitId,
+    brandName,
+  };
+}
 
 function isValidHex(val: string | undefined): val is string {
   return typeof val === 'string' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(val.trim());
@@ -1531,6 +1805,29 @@ export function rebuildArtboardsFromMotionBlueprint(
     }
   };
 
+  const screenshotPool: string[] = [
+    ...(Array.isArray(ctx.screenshotUrls) ? ctx.screenshotUrls.filter((u) => Boolean(u && u.trim())) : []),
+    ...(ctx.heroImageUrl && ctx.heroImageUrl.trim() ? [ctx.heroImageUrl.trim()] : []),
+  ];
+  let visualShotCursor = 0;
+  const nextVisualSrc = (): string | undefined => {
+    if (screenshotPool.length === 0) {
+      return undefined;
+    }
+    const chosen = screenshotPool[visualShotCursor % screenshotPool.length];
+    visualShotCursor += 1;
+    return chosen;
+  };
+
+  const resolvedSfxKit: ProceduralSfxKitId | undefined = ctx.autoAttachSfx
+    ? ctx.sfxKitId ||
+      (blueprint.category === 'Streetwear & Merch' || blueprint.category === 'Event & Music'
+        ? 'streetwear-bass'
+        : blueprint.pacingProfile === 'cinematic'
+          ? 'cinematic-riser'
+          : 'saas-crisp')
+    : ctx.sfxKitId;
+
   const totalShots = Math.max(1, blueprint.shots.length);
   const artboards: Artboard[] = blueprint.shots.map((shot, idx) => {
     const sceneBg = shot.useAltBackground ? palette.bgAlt : palette.bg;
@@ -1782,10 +2079,11 @@ export function rebuildArtboardsFromMotionBlueprint(
         const mediaY = blockTop + Math.round(12 * scale);
         const mediaW = rightW - Math.round(48 * scale);
         const mediaH = cardH - Math.round(48 * scale);
+        const splitMediaSrc = nextVisualSrc();
 
-        if (ctx.heroImageUrl) {
+        if (splitMediaSrc) {
           layers.push(
-            makeImage(ctx.heroImageUrl, mediaX, mediaY, mediaW, mediaH, 'Product Visual', {
+            makeImage(splitMediaSrc, mediaX, mediaY, mediaW, mediaH, 'Product Visual', {
               animation: {
                 type: 'zoom',
                 duration: animDur + 0.15,
@@ -1900,10 +2198,11 @@ export function rebuildArtboardsFromMotionBlueprint(
         const mediaY = cardY + Math.round(24 * scale);
         const mediaW = contentW - Math.round(48 * scale);
         const mediaH = cardH - Math.round(48 * scale);
+        const splitPortraitSrc = nextVisualSrc();
 
-        if (ctx.heroImageUrl) {
+        if (splitPortraitSrc) {
           layers.push(
-            makeImage(ctx.heroImageUrl, mediaX, mediaY, mediaW, mediaH, 'Product Visual', {
+            makeImage(splitPortraitSrc, mediaX, mediaY, mediaW, mediaH, 'Product Visual', {
               animation: {
                 type: 'zoom',
                 duration: animDur + 0.12,
@@ -1934,6 +2233,182 @@ export function rebuildArtboardsFromMotionBlueprint(
             )
           );
         }
+      }
+    } else if (shot.layout === 'app-frame') {
+      // Studio Browser-Bezel App Screenshot Showcase (100% editable native Kreathief layers)
+      const frameVisualSrc = nextVisualSrc();
+      const topY = Math.round(H * 0.115);
+      const urlDisplay = (ctx.productUrl || kit?.domain || 'kreathief.com').replace(/^https?:\/\//i, '');
+
+      const titleW = isLandscape ? Math.round(contentW * 0.82) : contentW;
+      layers.push(
+        makeText(eyebrow, padX, topY, titleW, Math.round(28 * scale), 16 * scale, monoFont, accentOnBg, {
+          name: 'App Frame Eyebrow',
+          letterSpacing: 2.4,
+          textTransform: 'uppercase',
+          animation: { type: 'fade', duration: animDur, delay: 0.04, easing: shot.easing, iterationCount: 1 },
+        }),
+        makeText(
+          headline,
+          padX,
+          topY + Math.round(34 * scale),
+          titleW,
+          Math.round(H * (isLandscape ? 0.11 : 0.12)),
+          (isLandscape ? 52 : 50) * scale,
+          displayFont,
+          sceneFg,
+          {
+            name: 'App Frame Headline',
+            fontWeight: '800',
+            letterSpacing: -1.5,
+            lineHeight: 1.04,
+            animation: {
+              type: 'slide',
+              direction: 'up',
+              duration: animDur,
+              delay: beatStagger,
+              easing: shot.easing,
+              cubicBezier: shot.cubicBezier,
+              textKinetic: shot.kineticText,
+              iterationCount: 1,
+            },
+          }
+        )
+      );
+
+      if (subcopy) {
+        layers.push(
+          makeText(
+            subcopy,
+            padX,
+            topY + Math.round(H * (isLandscape ? 0.135 : 0.155)),
+            Math.round(contentW * (isLandscape ? 0.76 : 0.96)),
+            Math.round(H * 0.065),
+            21 * scale,
+            bodyFont,
+            sceneMuted,
+            {
+              name: 'App Frame Caption',
+              fontWeight: '500',
+              lineHeight: 1.32,
+              animation: {
+                type: 'fade',
+                duration: animDur,
+                delay: Number((beatStagger * 1.6).toFixed(2)),
+                easing: shot.easing,
+                iterationCount: 1,
+              },
+            }
+          )
+        );
+      }
+
+      const bezelTop = Math.round(H * (isLandscape ? 0.315 : 0.36));
+      const bezelH = Math.round(H * (isLandscape ? 0.59 : 0.52));
+      const bezelW = contentW;
+      const chromeH = Math.round(40 * scale);
+      const dotSize = Math.max(8, Math.round(11 * scale));
+      const dotY = bezelTop + Math.round((chromeH - dotSize) / 2);
+
+      layers.push(
+        makeRect(padX, bezelTop, bezelW, bezelH, sceneSurface, {
+          name: 'Browser Window Frame',
+          cornerRadius: Math.round(18 * scale),
+          stroke: { color: palette.border, width: 2 },
+          animation: {
+            type: 'slide',
+            direction: 'up',
+            duration: animDur + 0.12,
+            delay: Number((beatStagger * 1.4).toFixed(2)),
+            easing: shot.easing,
+            cubicBezier: shot.cubicBezier,
+            iterationCount: 1,
+          },
+        }),
+        makeRect(padX + Math.round(18 * scale), dotY, dotSize, dotSize, '#EF4444', {
+          name: 'Window Dot Red',
+          cornerRadius: 99,
+        }),
+        makeRect(padX + Math.round(36 * scale), dotY, dotSize, dotSize, '#F59E0B', {
+          name: 'Window Dot Amber',
+          cornerRadius: 99,
+        }),
+        makeRect(padX + Math.round(54 * scale), dotY, dotSize, dotSize, '#10B981', {
+          name: 'Window Dot Green',
+          cornerRadius: 99,
+        }),
+        makeRect(
+          padX + Math.round(bezelW * 0.3),
+          bezelTop + Math.round(8 * scale),
+          Math.round(bezelW * 0.4),
+          chromeH - Math.round(16 * scale),
+          sceneBg,
+          {
+            name: 'Address Bar Pill',
+            cornerRadius: 99,
+          }
+        ),
+        makeText(
+          urlDisplay,
+          padX + Math.round(bezelW * 0.3),
+          bezelTop + Math.round(11 * scale),
+          Math.round(bezelW * 0.4),
+          chromeH - Math.round(18 * scale),
+          13 * scale,
+          monoFont,
+          sceneMuted,
+          {
+            name: 'Address Bar Label',
+            textAlign: 'center',
+            fontWeight: '600',
+            letterSpacing: 0.8,
+          }
+        )
+      );
+
+      const screenPad = Math.round(10 * scale);
+      const screenX = padX + screenPad;
+      const screenY = bezelTop + chromeH;
+      const screenW = bezelW - screenPad * 2;
+      const screenH = bezelH - chromeH - screenPad;
+
+      if (frameVisualSrc) {
+        layers.push(
+          makeImage(frameVisualSrc, screenX, screenY, screenW, screenH, `App Screenshot ${idx + 1}`, {
+            cornerRadius: Math.round(10 * scale),
+            animation: {
+              type: 'zoom',
+              duration: animDur + 0.16,
+              delay: Number((beatStagger * 2).toFixed(2)),
+              easing: shot.easing,
+              cubicBezier: shot.cubicBezier,
+              iterationCount: 1,
+            },
+          })
+        );
+      } else {
+        layers.push(
+          makeRect(screenX, screenY, screenW, screenH, sceneBg, {
+            name: 'App Viewport Placeholder',
+            cornerRadius: Math.round(10 * scale),
+          }),
+          makeText(
+            'DROP APP SCREENSHOT HERE',
+            screenX,
+            screenY + Math.round(screenH * 0.44),
+            screenW,
+            Math.round(42 * scale),
+            18 * scale,
+            monoFont,
+            sceneMuted,
+            {
+              name: 'App Viewport Label',
+              textAlign: 'center',
+              letterSpacing: 2.2,
+              fontWeight: '600',
+            }
+          )
+        );
       }
     } else if (shot.layout === 'stat-callout') {
       const centerTop = Math.round(H * (isLandscape ? 0.2 : 0.25));
@@ -2257,6 +2732,9 @@ export function rebuildArtboardsFromMotionBlueprint(
       }
     }
 
+    const sceneDur = clampDuration(shot.durationSec);
+    const sfxTrack = resolvedSfxKit ? buildProceduralSfxTrack(layers, sceneDur, resolvedSfxKit).track : undefined;
+
     return {
       id: `mb_scene_${idx + 1}_${uuidv4().slice(0, 6)}`,
       name: `${String(idx + 1).padStart(2, '0')} - ${shot.title}`,
@@ -2266,11 +2744,12 @@ export function rebuildArtboardsFromMotionBlueprint(
       height: H,
       backgroundColor: sceneBg,
       motionSettings: {
-        duration: clampDuration(shot.durationSec),
+        duration: sceneDur,
         bpm: blueprint.bpm,
         camera: shot.camera,
         cameraIntensity: shot.camera === 'static' ? 0 : 0.35,
         transition: shot.transition,
+        ...(sfxTrack ? { sfxTrack } : {}),
       },
       layers,
     };
@@ -2287,5 +2766,6 @@ export function rebuildArtboardsFromMotionBlueprint(
     sceneCount: artboards.length,
     minContrastRatio: Number(minContrast.toFixed(2)),
     brandKitApplied: palette.brandKitApplied || useKitFonts || Boolean(logoSrc),
+    sfxKitAttached: resolvedSfxKit,
   };
 }

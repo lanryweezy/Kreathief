@@ -83,15 +83,15 @@ export interface SpecialistOrchestrationResult {
 export function selectIndependentJudgeModel(generatorModel?: string | null): string {
   const gen = String(generatorModel || '').toLowerCase();
   if (gen.startsWith('google/') || gen.includes('gemini')) {
-    return 'anthropic/claude-sonnet-4';
+    return 'anthropic/claude-sonnet-5.6';
   }
   if (gen.startsWith('anthropic/') || gen.includes('claude')) {
-    return 'google/gemini-2.5-flash';
+    return 'google/gemini-3.8-flash';
   }
   if (gen.startsWith('openai/') || gen.includes('gpt')) {
-    return 'google/gemini-2.5-flash';
+    return 'google/gemini-3.8-flash';
   }
-  return 'google/gemini-2.5-flash';
+  return 'google/gemini-3.8-flash';
 }
 
 function inferVoiceFromBrief(prompt: string, rules?: StudioRules | null): StudioBrandVoice {
