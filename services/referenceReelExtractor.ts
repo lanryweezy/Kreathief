@@ -21,12 +21,27 @@ import type {
   KineticTextAnimation,
   Layer,
 } from '../types';
-import type { ArtboardTransitionId } from '../utils/motion/artboardTransitions';
+import { ARTBOARD_TRANSITION_OPTIONS, type ArtboardTransitionId } from '../utils/motion/artboardTransitions';
 import { motionAudioEngine } from '../utils/motion/motionAudioEngine';
 import { getContrastRatio, getLuminance, hexToRGB, rgbToHex } from '../utils/colorUtils';
+import { authFetch } from '../utils/authFetch';
 import { log } from '../utils/log';
+import {
+  buildMotionBlueprintFromStyleSheet,
+  type MotionBlueprint,
+  type MotionBrandContext,
+  type MotionShot,
+  type MotionShotLayout,
+} from './motionBlueprintEngine';
 
 export type ReferencePacingProfile = 'rapid-viral' | 'editorial' | 'cinematic';
+
+export interface ReferenceShotKeyframe {
+  shotIndex: number;
+  timestampSec: number;
+  durationSec: number;
+  dataUrl: string;
+}
 
 export interface ReferenceColorSwatch {
   hex: string;
@@ -67,6 +82,8 @@ export interface ReferenceMotionStyleSheet {
   recommendedCamera: ArtboardCameraPreset;
   palette: ReferenceMotionPalette;
   audioAnalyzed: boolean;
+  keyframes?: ReferenceShotKeyframe[];
+  storyboardDataUrl?: string;
 }
 
 export interface ApplyStyleSheetOptions {
@@ -352,6 +369,8 @@ export interface DeriveStyleSignalsInput {
   beatTimestamps: number[];
   palette: ReferenceMotionPalette;
   audioAnalyzed: boolean;
+  keyframes?: ReferenceShotKeyframe[];
+  storyboardDataUrl?: string;
 }
 
 /**
@@ -647,12 +666,84 @@ export async function extractMotionStyleSheetFromVideo(
     const avgCutSharpness = cutDiffCount > 0 ? cutDiffSum / cutDiffCount : 0.18;
     const palette = extractPaletteFromRgbSamples(rgbAccumulator, 4);
 
+    // Capture up to 6 representative shot midpoint keyframes + contact sheet for VLM breakdown & UI preview
+    onProgress?.(82, 'Capturing shot keyframes');
+    const keyframes: ReferenceShotKeyframe[] = [];
+    let storyboardDataUrl: string | undefined;
+    try {
+      const maxShots = Math.min(6, cutTimestamps.length);
+      const thumbW = 240;
+      const thumbH = Math.max(120, Math.min(320, Math.round((height / Math.max(1, width)) * thumbW)));
+      const thumbCanvas = document.createElement('canvas');
+      thumbCanvas.width = thumbW;
+      thumbCanvas.height = thumbH;
+      const tCtx = thumbCanvas.getContext('2d');
+
+      if (tCtx) {
+        for (let s = 0; s < maxShots; s++) {
+          const start = cutTimestamps[s];
+          const end = s + 1 < cutTimestamps.length ? cutTimestamps[s + 1] : durationSec;
+          const dur = Math.max(0.8, Math.min(8.0, Number((end - start).toFixed(2))));
+          const mid = Math.min(durationSec - 0.05, Math.max(0, start + (end - start) * 0.45));
+          if (Math.abs(video.currentTime - mid) > 0.02) {
+            const seeked = waitForEvent(video, 'seeked', 4000);
+            video.currentTime = mid;
+            await seeked;
+          }
+          tCtx.drawImage(video, 0, 0, thumbW, thumbH);
+          keyframes.push({
+            shotIndex: s + 1,
+            timestampSec: Number(mid.toFixed(2)),
+            durationSec: dur,
+            dataUrl: thumbCanvas.toDataURL('image/jpeg', 0.65),
+          });
+        }
+
+        if (keyframes.length > 0) {
+          const cols = Math.min(3, keyframes.length);
+          const rows = Math.ceil(keyframes.length / cols);
+          const pad = 8;
+          const labelH = 20;
+          const sheetCanvas = document.createElement('canvas');
+          sheetCanvas.width = cols * thumbW + (cols + 1) * pad;
+          sheetCanvas.height = rows * (thumbH + labelH) + (rows + 1) * pad;
+          const sCtx = sheetCanvas.getContext('2d');
+          if (sCtx) {
+            sCtx.fillStyle = '#09090B';
+            sCtx.fillRect(0, 0, sheetCanvas.width, sheetCanvas.height);
+            sCtx.font = '600 12px monospace';
+            for (let k = 0; k < keyframes.length; k++) {
+              const kf = keyframes[k];
+              const col = k % cols;
+              const row = Math.floor(k / cols);
+              const x = pad + col * (thumbW + pad);
+              const y = pad + row * (thumbH + labelH + pad);
+              const img = await new Promise<HTMLImageElement | null>((resolve) => {
+                const el = new Image();
+                el.onload = () => resolve(el);
+                el.onerror = () => resolve(null);
+                el.src = kf.dataUrl;
+              });
+              if (img) {
+                sCtx.drawImage(img, x, y, thumbW, thumbH);
+              }
+              sCtx.fillStyle = '#E4E4E7';
+              sCtx.fillText(`SHOT 0${kf.shotIndex} (${kf.durationSec}s)`, x + 4, y + thumbH + 14);
+            }
+            storyboardDataUrl = sheetCanvas.toDataURL('image/jpeg', 0.72);
+          }
+        }
+      }
+    } catch (kfErr) {
+      log.warn('[referenceReelExtractor] Keyframe contact sheet capture skipped', kfErr);
+    }
+
     // Best-effort audio tempo extraction (reuses Kreathief's motionAudioEngine)
     let detectedBpm: number | null = null;
     let beatTimestamps: number[] = [];
     let audioAnalyzed = false;
 
-    onProgress?.(85, 'Analyzing audio pacing');
+    onProgress?.(90, 'Analyzing audio pacing');
     try {
       const { track } = await motionAudioEngine.decodeAndAnalyzeFile(file, 64);
       const bpmCandidate = track?.detectedBpm;
@@ -667,7 +758,7 @@ export async function extractMotionStyleSheetFromVideo(
 
     onProgress?.(100, 'Style sheet extracted');
 
-    return deriveMotionStyleFromSignals({
+    const baseSheet = deriveMotionStyleFromSignals({
       sourceName: file.name,
       durationSec,
       width,
@@ -679,10 +770,235 @@ export async function extractMotionStyleSheetFromVideo(
       palette,
       audioAnalyzed,
     });
+
+    return {
+      ...baseSheet,
+      keyframes: keyframes.length > 0 ? keyframes : undefined,
+      storyboardDataUrl,
+    };
   } finally {
     video.pause();
     video.removeAttribute('src');
     video.load();
     URL.revokeObjectURL(objectUrl);
   }
+}
+
+const VALID_SHOT_LAYOUTS: MotionShotLayout[] = [
+  'hero-title',
+  'split-showcase',
+  'stat-callout',
+  'feature-grid',
+  'cta-endcard',
+];
+
+const VALID_SHOT_CAMERAS: ArtboardCameraPreset[] = ['static', 'ken-burns', 'dolly-push', 'beat-punch', 'handheld'];
+
+const VALID_SHOT_TRANSITIONS: ArtboardTransitionId[] = ARTBOARD_TRANSITION_OPTIONS.map((t) => t.id);
+
+/**
+ * Pure parser that safely merges multimodal VLM shot-breakdown JSON onto a deterministic
+ * base `MotionBlueprint`, preserving valid timings and rejecting malformed enums.
+ */
+export function parseVisionBreakdownResponse(
+  rawContent: string,
+  baseBlueprint: MotionBlueprint
+): MotionBlueprint | null {
+  try {
+    const cleaned = rawContent
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/```$/i, '')
+      .trim();
+    const parsed = JSON.parse(cleaned);
+    if (!parsed || !Array.isArray(parsed.shots) || parsed.shots.length === 0) {
+      return null;
+    }
+
+    const mergedShots: MotionShot[] = baseBlueprint.shots.map((fallbackShot, idx) => {
+      const candidate = parsed.shots[idx];
+      if (!candidate || typeof candidate !== 'object') {
+        return fallbackShot;
+      }
+
+      const layoutRaw = String(candidate.layout || '').toLowerCase() as MotionShotLayout;
+      const layout: MotionShotLayout = VALID_SHOT_LAYOUTS.includes(layoutRaw) ? layoutRaw : fallbackShot.layout;
+
+      const cameraRaw = String(candidate.camera || '').toLowerCase() as ArtboardCameraPreset;
+      const camera: ArtboardCameraPreset = VALID_SHOT_CAMERAS.includes(cameraRaw) ? cameraRaw : fallbackShot.camera;
+
+      const transRaw = String(candidate.transition || '').toLowerCase() as ArtboardTransitionId;
+      const transition: ArtboardTransitionId = VALID_SHOT_TRANSITIONS.includes(transRaw)
+        ? transRaw
+        : fallbackShot.transition;
+
+      const bullets = Array.isArray(candidate.bullets)
+        ? candidate.bullets
+            .map((b: unknown) => String(b || '').trim())
+            .filter(Boolean)
+            .slice(0, 3)
+        : fallbackShot.bullets;
+
+      return {
+        ...fallbackShot,
+        title:
+          typeof candidate.title === 'string' && candidate.title.trim()
+            ? candidate.title.trim().slice(0, 40)
+            : fallbackShot.title,
+        layout,
+        eyebrow:
+          typeof candidate.eyebrow === 'string' && candidate.eyebrow.trim()
+            ? candidate.eyebrow.trim().slice(0, 42)
+            : fallbackShot.eyebrow,
+        headline:
+          typeof candidate.headline === 'string' && candidate.headline.trim()
+            ? candidate.headline.trim().slice(0, 88)
+            : fallbackShot.headline,
+        subcopy:
+          typeof candidate.subcopy === 'string' && candidate.subcopy.trim()
+            ? candidate.subcopy.trim().slice(0, 140)
+            : fallbackShot.subcopy,
+        statValue:
+          typeof candidate.statValue === 'string' && candidate.statValue.trim()
+            ? candidate.statValue.trim().slice(0, 14)
+            : fallbackShot.statValue,
+        bullets: bullets && bullets.length > 0 ? bullets : fallbackShot.bullets,
+        ctaLabel:
+          typeof candidate.ctaLabel === 'string' && candidate.ctaLabel.trim()
+            ? candidate.ctaLabel.trim().slice(0, 28)
+            : fallbackShot.ctaLabel,
+        camera,
+        transition,
+        useAltBackground: layout === 'stat-callout' || layout === 'cta-endcard',
+      };
+    });
+
+    return {
+      ...baseBlueprint,
+      name:
+        typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim().slice(0, 64) : baseBlueprint.name,
+      shots: mergedShots,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface ReferenceVisionBlueprintResult {
+  blueprint: MotionBlueprint;
+  usedVision: boolean;
+  note?: string;
+}
+
+/**
+ * Analyzes an extracted reference video's storyboard contact sheet via OpenRouter multimodal vision
+ * to reconstruct a shot-by-shot `MotionBlueprint` tailored to the user's brand and product.
+ * Falls back cleanly to deterministic zero-credit reconstruction if offline or unauthenticated.
+ */
+export async function analyzeReferenceVideoToMotionBlueprint(
+  styleSheet: ReferenceMotionStyleSheet,
+  brandContext: Partial<MotionBrandContext>,
+  options?: { useVision?: boolean }
+): Promise<ReferenceVisionBlueprintResult> {
+  const baseBlueprint = buildMotionBlueprintFromStyleSheet(styleSheet, brandContext);
+  const wantVision = options?.useVision !== false;
+
+  if (!wantVision || !styleSheet.storyboardDataUrl) {
+    return {
+      blueprint: baseBlueprint,
+      usedVision: false,
+      note: wantVision ? 'No storyboard frame available; rebuilt deterministically.' : undefined,
+    };
+  }
+
+  const brandName = brandContext.brandName?.trim() || brandContext.brandKit?.name?.trim() || 'Kreathief';
+  const tagline = brandContext.tagline?.trim() || 'Design and launch faster in one editable studio.';
+  const productUrl = brandContext.productUrl?.trim() || brandContext.brandKit?.domain?.trim() || 'kreathief.com';
+  const ctaText = brandContext.ctaText?.trim() || 'START FREE';
+  const shotSummary = baseBlueprint.shots
+    .map((s) => `Shot ${s.index}: ${s.durationSec}s (default layout: ${s.layout})`)
+    .join('\n');
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 22_000) : null;
+
+  try {
+    const res = await authFetch('/api/openrouter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller?.signal,
+      body: JSON.stringify({
+        model: 'anthropic/claude-haiku-5.5',
+        max_tokens: 1100,
+        temperature: 0.25,
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: `You are a senior motion graphics director converting a reference launch video storyboard into an editable shot-by-shot Motion.md plan for a new brand.
+
+Reference video pacing: ${styleSheet.pacingProfile}, ${styleSheet.bpm} BPM, aspect ${styleSheet.aspectRatio}, ${baseBlueprint.shots.length} shots:
+${shotSummary}
+
+Target brand to rebuild this video for:
+- Brand: ${brandName}
+- Offer / Tagline: ${tagline}
+- URL: ${productUrl}
+- Primary CTA: ${ctaText}
+
+Inspect the attached shot contact sheet. Preserve the exact pacing, visual energy, and narrative progression of the reference video, but write original, crisp, zero-fluff copy tailored specifically to ${brandName}. Never use emojis or filler hype.
+
+Return ONLY valid JSON with this exact shape:
+{
+  "name": string,
+  "shots": [
+    {
+      "title": string (2-4 words),
+      "layout": one of ["hero-title", "split-showcase", "stat-callout", "feature-grid", "cta-endcard"],
+      "eyebrow": string (short uppercase kicker, max 30 chars),
+      "headline": string (punchy display headline, max 52 chars),
+      "subcopy": string (1 crisp sentence, max 90 chars),
+      "statValue": string (short metric like "10x" or "450GSM" if layout is "stat-callout", else ""),
+      "bullets": string[] (exactly 3 concise points if layout is "feature-grid", else []),
+      "ctaLabel": string (if layout is "cta-endcard", else ""),
+      "camera": one of ["static", "ken-burns", "dolly-push", "beat-punch", "handheld"],
+      "transition": one of ["crossfade", "slide-left", "slide-up", "zoom-in", "flash-cut", "blur-dissolve"]
+    }
+  ]
+}
+The shots array MUST have exactly ${baseBlueprint.shots.length} items, ending with a "cta-endcard" shot.`,
+              },
+              {
+                type: 'image_url',
+                image_url: { url: styleSheet.storyboardDataUrl },
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    if (res.ok) {
+      const payload = await res.json();
+      const rawContent = payload?.choices?.[0]?.message?.content;
+      const enhanced = typeof rawContent === 'string' ? parseVisionBreakdownResponse(rawContent, baseBlueprint) : null;
+      if (enhanced) {
+        return { blueprint: enhanced, usedVision: true };
+      }
+    }
+  } catch (err) {
+    log.warn('[referenceReelExtractor] VLM shot breakdown unavailable; using deterministic blueprint', err);
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  return {
+    blueprint: baseBlueprint,
+    usedVision: false,
+    note: 'AI shot breakdown unavailable; rebuilt from local cut rhythm (0 credits).',
+  };
 }
