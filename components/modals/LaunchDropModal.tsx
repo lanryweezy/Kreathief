@@ -81,7 +81,7 @@ const AD_BATCH_STARTERS: ReadonlyArray<{
     ctaText: 'Start Free',
     productUrl: 'kreathief.com',
     benefitsText:
-      'Every headline, price tag, and cutout stays 100% editable\n200 studio 3D mascots + 450GSM mockups built in\nFree 4K PNG, SVG, PSD, and 300 DPI CMYK PDF exports',
+      'Every headline, price tag, and cutout stays 100% editable\n300 studio 3D mascots + 450GSM mockups built in\nFree 4K PNG, SVG, PSD, and 300 DPI CMYK PDF exports',
     customerQuote: 'Cut our weekly Meta creative turnaround from 2 days to 15 minutes without losing brand control.',
     customerName: 'Amaka K. · Creative Lead',
     proofStat: '10x',

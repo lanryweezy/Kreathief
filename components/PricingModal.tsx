@@ -16,7 +16,7 @@ interface PricingModalProps {
 
 const COMPACT_STARTER_HIGHLIGHTS = [
   '50 AI credits/mo + 12-Angle Static Ad Batch Studio',
-  '200 Studio 3D Mascots + 450GSM Streetwear Mockups',
+  '300 Studio 3D Mascots + 450GSM Streetwear Mockups',
   'Free 4K PNG, SVG, CMYK PDF, PSD & Motion.md',
   'Live MCP Server (30 tools for Claude & ChatGPT)',
 ];

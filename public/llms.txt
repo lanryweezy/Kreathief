@@ -21,7 +21,7 @@
 - [Compare Kreathief](https://www.kreathief.com/compare): Side-by-side comparisons against Canva, Placeit, Kittl, Photopea, and Adobe Express.
 
 ## Verified Core Capabilities
-- **200 Studio 3D Mascots + 1,000+ Cutouts:** Matte-vinyl blind-box 3D mascots across 8 packs (Tech & AI, Streetwear & Afro-Pop, Food & Coffee, Business & Finance, Fantasy & Esports, Lagos/Africa & World Culture, Holidays & Faith, Living Objects & Services) — transparent 512x512 WebPs ready for commercial use.
+- **300 Studio 3D Mascots + 1,100+ Cutouts:** Matte-vinyl blind-box 3D mascots across 12 packs (Tech & AI, Streetwear & Afro-Pop, Food & Coffee, Business & Finance, Fantasy & Esports, Lagos/Africa & World Culture, Holidays & Faith, Living Objects & Services, Sports & Champions, Music/DJ/Film & Arts, Science/Space & Medicine, Real Estate/Travel/Food & Living Props) — transparent 512x512 WebPs ready for commercial use.
 - **450GSM Heavyweight Streetwear Mockup Studio:** Acid-wash, raw 450GSM, and heather fleece flat-lays with multi-zone chest/sleeve/back placement and 300 DPI print preflight.
 - **Launch Video Remix & Motion.md Studio:** Turn any reference pacing or brief into editable multi-scene animations with H.264 MP4 and Lottie JSON export in the browser.
 - **Print-Ready 300 DPI CMYK PDF & Layered PSD:** Soft-proof FOGRA39 gamut shifts, configure bleed and crop marks, and export press-ready CMYK PDFs and layered PSDs free on Starter.

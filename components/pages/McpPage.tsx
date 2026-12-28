@@ -491,7 +491,7 @@ export const McpPage: React.FC<{ defaultClient?: McpClientId }> = ({ defaultClie
     >
       <SEO
         title="Kreathief MCP | Connect Claude, ChatGPT & AI Marketing Teams to Editable Design"
-        description="Connect Claude Opus 5.6, ChatGPT, Cursor, n8n, and 6-bot AI marketing stacks to Kreathief's live Streamable HTTP MCP server (/api/mcp). 30 live tools & 16 slash skills for 12-angle static ad batches, 200 3D mascots, carousels, and 450GSM mockups."
+        description="Connect Claude Opus 5.6, ChatGPT, Cursor, n8n, and 6-bot AI marketing stacks to Kreathief's live Streamable HTTP MCP server (/api/mcp). 30 live tools & 16 slash skills for 12-angle static ad batches, 300 3D mascots, carousels, and 450GSM mockups."
       />
 
       <main data-testid="mcp-page" className="max-w-6xl mx-auto px-6 pt-10 pb-20 sm:pt-14 sm:pb-24 space-y-16">
@@ -823,10 +823,11 @@ export const McpPage: React.FC<{ defaultClient?: McpClientId }> = ({ defaultClie
             <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
               Built Into search_3d_cutouts
             </span>
-            <h3 className="text-base font-bold text-white">200 3D Mascots + Studio 3D Vault</h3>
+            <h3 className="text-base font-bold text-white">300 3D Mascots + Studio 3D Vault</h3>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              200 transparent matte-vinyl 3D brand mascots (Tech, Lagos/Africa, Holidays, Living Objects) plus NVIDIA
-              SimReady cutouts grounded directly onto layouts at $0 API cost.
+              300 transparent matte-vinyl 3D brand mascots across 12 packs (Tech, Lagos/Africa, Sports, Music/DJ,
+              Science/STEM, Holidays, Commerce & Living Props) plus NVIDIA SimReady cutouts grounded directly onto
+              layouts at $0 API cost.
             </p>
           </div>
           <div className="space-y-1.5">

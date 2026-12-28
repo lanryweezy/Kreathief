@@ -1603,15 +1603,15 @@ export const MINI_TOOL_SEO_PAGES: Record<string, FeaturePageData> = {
   'free-3d-mascots': {
     slug: 'free-3d-mascots',
     category: 'tool',
-    title: '200 Free Studio 3D Mascot Cutouts',
-    metaTitle: '200 Free Transparent 3D Mascot PNG & WebP Cutouts (Commercial Use) | Kreathief',
+    title: '300 Free Studio 3D Mascot Cutouts',
+    metaTitle: '300 Free Transparent 3D Mascot PNG & WebP Cutouts (Commercial Use) | Kreathief',
     metaDescription:
-      'Browse 200 blind-box matte-vinyl 3D brand mascots across 8 packs (Tech & AI, Streetwear, Lagos & Africa Culture, Food, Holidays, Fantasy, Living Objects) — transparent 512x512 cutouts ready for posters and mockups.',
-    badge: '200 Transparent 3D Cutouts',
-    headline: '200 studio-matted 3D brand mascots ready to drop on any canvas.',
+      'Browse 300 blind-box matte-vinyl 3D brand mascots across 12 packs (Tech & AI, Streetwear, Lagos & Africa Culture, Sports, Music/DJ, Science & Medicine, Food, Holidays, Fantasy, Living Props) — transparent 512x512 cutouts ready for posters and mockups.',
+    badge: '300 Transparent 3D Cutouts',
+    headline: '300 studio-matted 3D brand mascots ready to drop on any canvas.',
     subheadline:
-      'Pop Mart matte-vinyl quality across 8 packs including Tech & AI, Streetwear, Lagos/Africa Culture (Agbada Lion, Gele Leopard, Danfo Monkey, Jollof Cheetah), Holidays, and Living Objects.',
-    heroCta: 'Browse 200 3D Mascots Free',
+      'Pop Mart matte-vinyl quality across 12 packs including Tech & AI, Streetwear, Lagos/Africa Culture (Agbada Lion, Gele Leopard, Danfo Monkey, Jollof Cheetah), Sports, Music/DJ, Science/Space, Holidays, and Living Props.',
+    heroCta: 'Browse 300 3D Mascots Free',
     editorToolParam: 'elements',
     demoType: 'styles',
     benefits: [
@@ -1645,7 +1645,7 @@ export const MINI_TOOL_SEO_PAGES: Record<string, FeaturePageData> = {
         step: '01',
         title: 'Open Elements inside Kreathief Studio',
         description:
-          'Browse all 8 dedicated 3D Mascot packs or search by keyword (e.g. Agbada, rocket, robot, knight, chef).',
+          'Browse all 12 dedicated 3D Mascot packs or search by keyword (e.g. Agbada, football, DJ, astronaut, barista, knight).',
       },
       {
         step: '02',
@@ -1659,11 +1659,11 @@ export const MINI_TOOL_SEO_PAGES: Record<string, FeaturePageData> = {
       },
     ],
     overview: [
-      'Most 3D asset marketplaces charge $29+/month for generic clay shapes with zero cultural diversity. Kreathief ships 200 studio-matted matte-vinyl 3D mascots spanning startups, esports, Lagos & global culture, holidays, and living product icons directly inside the browser editor.',
+      'Most 3D asset marketplaces charge $29+/month for generic clay shapes with zero cultural diversity. Kreathief ships 300 studio-matted matte-vinyl 3D mascots across 12 flagship packs spanning startups, sports, music/DJ, science/medicine, esports, Lagos & global culture, holidays, and living product icons directly inside the browser editor.',
     ],
     faqs: [
       {
-        question: 'Are the 200 3D mascots transparent cutouts?',
+        question: 'Are the 300 3D mascots transparent cutouts?',
         answer:
           'Yes. Every mascot is a clean 512x512 RGBA transparent WebP cutout with halo-free edges, ready to drop onto dark or light designs.',
       },
@@ -1756,7 +1756,7 @@ export const MINI_TOOL_SEO_PAGES: Record<string, FeaturePageData> = {
     title: 'Kreathief Remote MCP Server for Claude & ChatGPT',
     metaTitle: 'Kreathief MCP Server — Connect Claude, ChatGPT & AI Agents to Graphic Design | Kreathief',
     metaDescription:
-      'Connect Claude Code, Claude Desktop, ChatGPT, Cursor, n8n, and 6-bot AI marketing teams to Kreathief live remote MCP server (/api/mcp) with 30 tools for 12-angle static ad batches, 200 3D mascots, and editable posters.',
+      'Connect Claude Code, Claude Desktop, ChatGPT, Cursor, n8n, and 6-bot AI marketing teams to Kreathief live remote MCP server (/api/mcp) with 30 tools for 12-angle static ad batches, 300 3D mascots, and editable posters.',
     badge: 'MCP Spec 2025-03-26 · 30 Tools',
     headline: 'Plug Kreathief into Claude & ChatGPT as Bot #5: Your Creative Designer.',
     subheadline:
@@ -1808,7 +1808,7 @@ export const MINI_TOOL_SEO_PAGES: Record<string, FeaturePageData> = {
       },
     ],
     overview: [
-      'AI marketing agents fail when they hand off flattened, uneditable images with broken typography. Kreathief MCP exposes a full deterministic layout engine, 200 3D mascots, and 12-angle Static Ad Batch toolset over standard JSON-RPC 2.0 Streamable HTTP.',
+      'AI marketing agents fail when they hand off flattened, uneditable images with broken typography. Kreathief MCP exposes a full deterministic layout engine, 300 3D mascots, and 12-angle Static Ad Batch toolset over standard JSON-RPC 2.0 Streamable HTTP.',
     ],
     faqs: [
       {

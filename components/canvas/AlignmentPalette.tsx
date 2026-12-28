@@ -2,6 +2,7 @@ import React from 'react';
 import { useStore } from '../../store/useStore';
 import { Layer } from '../../types';
 import { GeometryOracle } from '../../utils/geometryOracle';
+import { tidyUpLayers } from '../../utils/layoutUtils';
 import { Icons } from '../../constants';
 
 interface AlignmentPaletteProps {
@@ -26,13 +27,23 @@ const DistributeV = (props: React.SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
+const TidyGrid = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg {...props} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <rect x="3" y="4" width="7" height="7" rx="1" />
+    <rect x="14" y="4" width="7" height="7" rx="1" />
+    <rect x="3" y="14" width="7" height="7" rx="1" />
+    <rect x="14" y="14" width="7" height="7" rx="1" fill="currentColor" opacity="0.3" />
+  </svg>
+);
+
 export const AlignmentPalette: React.FC<AlignmentPaletteProps> = React.memo(({ selectedLayerIds, layers, zoom }) => {
   const alignLayers = useStore((s) => s.alignLayers);
   const distributeLayers = useStore((s) => s.distributeLayers);
+  const updateLayers = useStore((s) => s.updateLayers);
   const saveToHistory = useStore((s) => s.saveToHistory);
 
   const selectedSet = new Set(selectedLayerIds);
-  const selected = [];
+  const selected: Layer[] = [];
   for (const layer of layers) {
     if (selectedSet.has(layer.id)) {
       selected.push(layer);
@@ -103,6 +114,19 @@ export const AlignmentPalette: React.FC<AlignmentPaletteProps> = React.memo(({ s
         icon={<DistributeV className="w-3.5 h-3.5" />}
         tip="Distribute V"
         onClick={act(() => distributeLayers('vertical'))}
+        disabled={selected.length < 3}
+      />
+      <Btn
+        icon={<TidyGrid className="w-3.5 h-3.5" />}
+        tip="Tidy Up Spacing"
+        onClick={act(() => {
+          const updatesArr = tidyUpLayers(selected);
+          const updates: Record<string, Partial<Layer>> = {};
+          updatesArr.forEach((u) => {
+            updates[u.id] = u.changes;
+          });
+          updateLayers(updates);
+        })}
         disabled={selected.length < 3}
       />
     </div>
