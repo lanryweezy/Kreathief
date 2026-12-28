@@ -32,7 +32,7 @@ export interface RoutedModelDecision {
 export const TIERED_OPENROUTER_MODELS = {
   NEMOTRON_FREE: 'nvidia/llama-3.3-nemotron-super-49b-v1.5',
   MISTRAL_5_FLASH: 'mistralai/mistral-5-flash',
-  GEMINI_FLASH_LITE: 'google/gemini-2.5-flash-lite',
+  GEMINI_FLASH_LITE: 'google/gemini-3.5-flash-lite',
   CLAUDE_SONNET_56: 'anthropic/claude-sonnet-5.6',
   CLAUDE_OPUS_56: 'anthropic/claude-opus-5.6',
   GPT_63_ASTRA: 'openai/gpt-6.3-astra',
