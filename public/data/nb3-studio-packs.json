@@ -1,599 +1,739 @@
 {
-  "version": 1,
+  "version": 2,
   "packs": [
     {
-      "id": "nb3-fruits-50-2027",
-      "title": "50 Fresh 3D Fruits",
-      "subtitle": "50 studio-lit transparent 3D cutouts of classic, African, tropical, citrus, berry & exotic fruits",
-      "accentColor": "#16a34a",
-      "badge": "FRUITS 3D",
+      "id": "nb3-mascots-tech-startup-2027",
+      "title": "3D Mascots: Tech, AI & Creators",
+      "subtitle": "25 blind-box matte vinyl 3D tech, AI robot, coding, startup, podcast & creator brand mascots",
+      "accentColor": "#3b82f6",
+      "badge": "MASCOTS 3D",
       "items": [
         {
-          "id": "nb3-fruit-01-red-apple",
-          "name": "Glossy Red Apple 3D",
+          "id": "nb3-msc-shiba-coder",
+          "name": "Shiba Coder Hoodie Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-01-red-apple.webp",
-          "keywords": ["apple", "red apple", "fresh", "orchard", "juice", "fruit", "fruits", "food", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-shiba-coder.webp",
+          "keywords": ["mascot", "shiba", "dog", "coder", "laptop", "hoodie", "tech", "startup", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-02-green-apple",
-          "name": "Granny Smith Green Apple 3D",
+          "id": "nb3-msc-cobalt-robot",
+          "name": "Cobalt Thumbs-Up Robot Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-02-green-apple.webp",
-          "keywords": ["apple", "green apple", "crisp", "healthy", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-cobalt-robot.webp",
+          "keywords": ["mascot", "robot", "ai", "bot", "thumbs up", "tech", "saas", "assistant", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-03-banana-bunch",
-          "name": "Ripe Golden Banana Bunch 3D",
+          "id": "nb3-msc-lightning-dragon",
+          "name": "Lightning Bolt Dragon Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-03-banana-bunch.webp",
-          "keywords": ["banana", "yellow", "tropical", "smoothie", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-lightning-dragon.webp",
+          "keywords": ["mascot", "dragon", "lightning", "energy", "fast", "sunglasses", "tech", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-04-navel-orange",
-          "name": "Fresh Navel Orange & Slice 3D",
+          "id": "nb3-msc-cyber-cat",
+          "name": "Cyber Visor Cat Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-04-navel-orange.webp",
-          "keywords": ["orange", "citrus", "vitamin c", "juice", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-cyber-cat.webp",
+          "keywords": ["mascot", "cat", "cyber", "visor", "ai", "cube", "futuristic", "tech", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-05-strawberry",
-          "name": "Juicy Red Strawberry 3D",
+          "id": "nb3-msc-rocket-fox",
+          "name": "Jetpack Aviator Fox Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-05-strawberry.webp",
-          "keywords": [
-            "strawberry",
-            "berry",
-            "red",
-            "dessert",
-            "smoothie",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-rocket-fox.webp",
+          "keywords": ["mascot", "fox", "jetpack", "rocket", "launch", "startup", "aviator", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-06-purple-grapes",
-          "name": "Fresh Purple Grapes Bunch 3D",
+          "id": "nb3-msc-cloud-owl",
+          "name": "Cloud Tablet Owl Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-06-purple-grapes.webp",
-          "keywords": ["grapes", "purple grapes", "wine", "vineyard", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-cloud-owl.webp",
+          "keywords": ["mascot", "owl", "cloud", "saas", "wise", "glasses", "tablet", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-07-green-grapes",
-          "name": "Green Seedless Grapes Bunch 3D",
+          "id": "nb3-msc-vr-panda",
+          "name": "VR Headset Panda Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-07-green-grapes.webp",
-          "keywords": ["grapes", "green grapes", "fresh", "snack", "fruit", "fruits", "food", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-vr-panda.webp",
+          "keywords": ["mascot", "panda", "vr", "metaverse", "headset", "hoodie", "tech", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-08-watermelon-slice",
-          "name": "Juicy Red Watermelon Slice 3D",
+          "id": "nb3-msc-hoodie-frog",
+          "name": "Hoodie Peace Frog Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-08-watermelon-slice.webp",
-          "keywords": [
-            "watermelon",
-            "melon",
-            "summer",
-            "slice",
-            "refreshing",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-hoodie-frog.webp",
+          "keywords": ["mascot", "frog", "hoodie", "headphones", "peace", "creator", "chill", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-09-pineapple",
-          "name": "Golden Tropical Pineapple 3D",
+          "id": "nb3-msc-dev-raccoon",
+          "name": "Coffee Developer Raccoon Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-09-pineapple.webp",
-          "keywords": ["pineapple", "tropical", "summer", "juice", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-dev-raccoon.webp",
+          "keywords": ["mascot", "raccoon", "developer", "coffee", "cap", "tablet", "coding", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-10-ripe-mango",
-          "name": "Ripe Sunset Tropical Mango 3D",
+          "id": "nb3-msc-pixel-duck",
+          "name": "Nerd Cursor Duck Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-10-ripe-mango.webp",
-          "keywords": [
-            "mango",
-            "tropical",
-            "sweet",
-            "african",
-            "juice",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-pixel-duck.webp",
+          "keywords": ["mascot", "duck", "cursor", "glasses", "bowtie", "web", "click", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-11-pawpaw-papaya",
-          "name": "Halved Ripe Papaya (Pawpaw) 3D",
+          "id": "nb3-msc-ai-cube-bot",
+          "name": "Pixel AI Cube Bot Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-11-pawpaw-papaya.webp",
-          "keywords": [
-            "papaya",
-            "pawpaw",
-            "tropical",
-            "african",
-            "breakfast",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-ai-cube-bot.webp",
+          "keywords": ["mascot", "robot", "cube", "ai", "agent", "pixel", "cute", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-12-coconut-half",
-          "name": "Cracked Tropical Coconut Halves 3D",
+          "id": "nb3-msc-podcast-bear",
+          "name": "Podcast Studio Bear Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-12-coconut-half.webp",
-          "keywords": [
-            "coconut",
-            "tropical",
-            "palm",
-            "coconut water",
-            "african",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-podcast-bear.webp",
+          "keywords": ["mascot", "bear", "podcast", "microphone", "headphones", "audio", "creator", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-13-golden-plantain",
-          "name": "Ripe Sweet African Plantains 3D",
+          "id": "nb3-msc-crypto-bull",
+          "name": "Growth Chart Bull Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-13-golden-plantain.webp",
-          "keywords": [
-            "plantain",
-            "dodo",
-            "african",
-            "nigerian",
-            "tropical",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-crypto-bull.webp",
+          "keywords": ["mascot", "bull", "finance", "growth", "fintech", "chart", "investing", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-14-african-star-apple",
-          "name": "African Star Apple (Agbalumo / Udara) 3D",
+          "id": "nb3-msc-startup-unicorn",
+          "name": "Startup Rocket Unicorn Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-14-african-star-apple.webp",
-          "keywords": [
-            "agbalumo",
-            "udara",
-            "star apple",
-            "african",
-            "nigerian",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-startup-unicorn.webp",
+          "keywords": ["mascot", "unicorn", "startup", "rocket", "launch", "magic", "saas", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-15-soursop",
-          "name": "Fresh Tropical Soursop (Graviola) 3D",
+          "id": "nb3-msc-drone-bee",
+          "name": "Camera Drone Bee Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-15-soursop.webp",
-          "keywords": [
-            "soursop",
-            "graviola",
-            "tropical",
-            "african",
-            "smoothie",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-drone-bee.webp",
+          "keywords": ["mascot", "bee", "drone", "camera", "delivery", "tech", "goggles", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-16-guava-pink",
-          "name": "Halved Pink Tropical Guava 3D",
+          "id": "nb3-msc-glitch-bunny",
+          "name": "Cyber Gamer Bunny Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-16-guava-pink.webp",
-          "keywords": ["guava", "pink guava", "tropical", "juice", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-glitch-bunny.webp",
+          "keywords": ["mascot", "bunny", "rabbit", "gamer", "controller", "neon", "esports", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-17-passion-fruit",
-          "name": "Halved Purple Passion Fruit 3D",
+          "id": "nb3-msc-terminal-penguin",
+          "name": "Programmer Keyboard Penguin Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-17-passion-fruit.webp",
-          "keywords": [
-            "passion fruit",
-            "maracuja",
-            "tropical",
-            "cocktail",
-            "juice",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-terminal-penguin.webp",
+          "keywords": ["mascot", "penguin", "programmer", "keyboard", "linux", "glasses", "dev", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-18-dragon-fruit",
-          "name": "Vibrant Pink Dragon Fruit (Pitaya) 3D",
+          "id": "nb3-msc-camera-koala",
+          "name": "Creator Camera Koala Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-18-dragon-fruit.webp",
-          "keywords": [
-            "dragon fruit",
-            "pitaya",
-            "exotic",
-            "smoothie bowl",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-camera-koala.webp",
+          "keywords": ["mascot", "koala", "camera", "photography", "youtube", "creator", "vlog", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-19-starfruit-carambola",
-          "name": "Golden Starfruit (Carambola) 3D",
+          "id": "nb3-msc-coffee-octopus",
+          "name": "Multitasker Octopus Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-19-starfruit-carambola.webp",
-          "keywords": [
-            "starfruit",
-            "carambola",
-            "tropical",
-            "exotic",
-            "garnish",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-coffee-octopus.webp",
+          "keywords": ["mascot", "octopus", "multitask", "coffee", "phone", "creative", "agency", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-20-jackfruit",
-          "name": "Ripe Tropical Jackfruit & Bulbs 3D",
+          "id": "nb3-msc-growth-tiger",
+          "name": "Bomber Jacket Tiger Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-20-jackfruit.webp",
-          "keywords": ["jackfruit", "tropical", "exotic", "vegan", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-growth-tiger.webp",
+          "keywords": ["mascot", "tiger", "growth", "bomber", "point", "marketing", "bold", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-21-yellow-lemon",
-          "name": "Fresh Yellow Lemon & Wedge 3D",
+          "id": "nb3-msc-shield-turtle",
+          "name": "Cyber Shield Turtle Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-21-yellow-lemon.webp",
-          "keywords": ["lemon", "citrus", "yellow", "cocktail", "zest", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-shield-turtle.webp",
+          "keywords": ["mascot", "turtle", "security", "shield", "padlock", "trust", "privacy", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-22-green-lime",
-          "name": "Fresh Green Lime & Slice 3D",
+          "id": "nb3-msc-qa-ladybug",
+          "name": "Inspector Ladybug Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-22-green-lime.webp",
-          "keywords": ["lime", "citrus", "green", "mojito", "cocktail", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-qa-ladybug.webp",
+          "keywords": ["mascot", "ladybug", "qa", "magnifying glass", "debug", "audit", "search", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-23-pink-grapefruit",
-          "name": "Halved Ruby Pink Grapefruit 3D",
+          "id": "nb3-msc-design-chameleon",
+          "name": "Artist Beret Chameleon Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-23-pink-grapefruit.webp",
-          "keywords": ["grapefruit", "citrus", "breakfast", "pink", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-design-chameleon.webp",
+          "keywords": ["mascot", "chameleon", "designer", "paintbrush", "palette", "art", "creative", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-24-tangerine",
-          "name": "Sweet Tangerine & Segments 3D",
+          "id": "nb3-msc-rocket-corgi",
+          "name": "Space Rocket Corgi Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-24-tangerine.webp",
-          "keywords": ["tangerine", "mandarin", "citrus", "orange", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-rocket-corgi.webp",
+          "keywords": ["mascot", "corgi", "dog", "rocket", "space", "launch", "boost", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-25-blueberries",
-          "name": "Fresh Dewy Blueberries Cluster 3D",
+          "id": "nb3-msc-synth-wolf",
+          "name": "Synth Producer Wolf Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-25-blueberries.webp",
-          "keywords": [
-            "blueberries",
-            "blueberry",
-            "berry",
-            "antioxidant",
-            "smoothie",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-synth-wolf.webp",
+          "keywords": ["mascot", "wolf", "synth", "music", "producer", "sunglasses", "audio", "3d", "nb3"]
+        }
+      ]
+    },
+    {
+      "id": "nb3-mascots-street-afro-2027",
+      "title": "3D Mascots: Streetwear & Music",
+      "subtitle": "25 matte-vinyl streetwear, Afrobeats, hip-hop, DJ, sneakerhead, skate & hype brand mascots",
+      "accentColor": "#f59e0b",
+      "badge": "STREET 3D",
+      "items": [
+        {
+          "id": "nb3-msc-varsity-lion",
+          "name": "Varsity Jacket Lion Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-varsity-lion.webp",
+          "keywords": ["mascot", "lion", "varsity", "streetwear", "sneakers", "king", "brand", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-26-raspberries",
-          "name": "Velvety Red Raspberries Cluster 3D",
+          "id": "nb3-msc-lagos-panther",
+          "name": "Afrobeats Shades Panther Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-26-raspberries.webp",
-          "keywords": ["raspberries", "raspberry", "berry", "dessert", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-lagos-panther.webp",
+          "keywords": ["mascot", "panther", "afrobeats", "lagos", "shades", "streetwear", "bomber", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-27-blackberries",
-          "name": "Glossy Dark Blackberries Cluster 3D",
+          "id": "nb3-msc-boombox-gorilla",
+          "name": "Boombox Tracksuit Gorilla Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-27-blackberries.webp",
-          "keywords": ["blackberries", "blackberry", "berry", "dark", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-boombox-gorilla.webp",
+          "keywords": ["mascot", "gorilla", "boombox", "hiphop", "music", "tracksuit", "retro", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-28-sweet-cherries",
-          "name": "Twin Glossy Red Cherries 3D",
+          "id": "nb3-msc-sneaker-ape",
+          "name": "Sneakerhead Ape Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-28-sweet-cherries.webp",
-          "keywords": ["cherries", "cherry", "red", "dessert", "sweet", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-sneaker-ape.webp",
+          "keywords": ["mascot", "ape", "sneakerhead", "shoes", "hoodie", "streetwear", "hype", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-29-juicy-peach",
-          "name": "Ripe Velvety Peach with Leaf 3D",
+          "id": "nb3-msc-dj-fox",
+          "name": "DJ Turntable Fox Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-29-juicy-peach.webp",
-          "keywords": ["peach", "stone fruit", "summer", "sweet", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-dj-fox.webp",
+          "keywords": ["mascot", "fox", "dj", "turntable", "club", "party", "headphones", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-30-green-pear",
-          "name": "Fresh Bartlett Green Pear 3D",
+          "id": "nb3-msc-bucket-frog",
+          "name": "Bucket Hat Frog Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-30-green-pear.webp",
-          "keywords": ["pear", "green pear", "orchard", "autumn", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-bucket-frog.webp",
+          "keywords": ["mascot", "frog", "bucket hat", "sunglasses", "streetwear", "chill", "fashion", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-31-plum",
-          "name": "Deep Purple Ripe Plum 3D",
+          "id": "nb3-msc-micdrop-eagle",
+          "name": "Mic Drop Eagle Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-31-plum.webp",
-          "keywords": ["plum", "purple", "stone fruit", "orchard", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-micdrop-eagle.webp",
+          "keywords": ["mascot", "eagle", "microphone", "rap", "concert", "stage", "varsity", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-32-apricot",
-          "name": "Velvety Orange Apricot Halved 3D",
+          "id": "nb3-msc-goldchain-bulldog",
+          "name": "Gold Chain Bulldog Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-32-apricot.webp",
-          "keywords": ["apricot", "orange", "stone fruit", "summer", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-goldchain-bulldog.webp",
+          "keywords": ["mascot", "bulldog", "gold chain", "hiphop", "streetwear", "boss", "shades", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-33-cantaloupe",
-          "name": "Halved Orange Cantaloupe Melon 3D",
+          "id": "nb3-msc-skater-tiger",
+          "name": "Skateboarder Tiger Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-33-cantaloupe.webp",
-          "keywords": ["cantaloupe", "melon", "orange", "summer", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-skater-tiger.webp",
+          "keywords": ["mascot", "tiger", "skateboard", "skater", "hoodie", "youth", "urban", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-34-honeydew-melon",
-          "name": "Fresh Green Honeydew Melon Wedge 3D",
+          "id": "nb3-msc-graffiti-can",
+          "name": "Graffiti Spray Can Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-34-honeydew-melon.webp",
-          "keywords": ["honeydew", "melon", "green", "refreshing", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-graffiti-can.webp",
+          "keywords": ["mascot", "graffiti", "spray can", "street art", "urban", "sneakers", "creative", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-35-pomegranate",
-          "name": "Cracked Ruby Pomegranate 3D",
+          "id": "nb3-msc-vinyl-bear",
+          "name": "Vinyl Record Bear Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-35-pomegranate.webp",
-          "keywords": ["pomegranate", "ruby", "antioxidant", "exotic", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-vinyl-bear.webp",
+          "keywords": ["mascot", "bear", "vinyl", "record", "music", "album", "indie", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-36-green-kiwi",
-          "name": "Halved Emerald Green Kiwi 3D",
+          "id": "nb3-msc-puffer-penguin",
+          "name": "Puffer Jacket Penguin Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-36-green-kiwi.webp",
-          "keywords": [
-            "kiwi",
-            "kiwifruit",
-            "green",
-            "smoothie",
-            "tropical",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-puffer-penguin.webp",
+          "keywords": ["mascot", "penguin", "puffer jacket", "winter", "streetwear", "drop", "fashion", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-37-avocado-half",
-          "name": "Halved Creamy Hass Avocado 3D",
+          "id": "nb3-msc-headphone-shiba",
+          "name": "Studio Headphone Shiba Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-37-avocado-half.webp",
-          "keywords": [
-            "avocado",
-            "guacamole",
-            "healthy",
-            "brunch",
-            "green",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-headphone-shiba.webp",
+          "keywords": ["mascot", "shiba", "headphones", "music", "lofi", "sweatshirt", "vibe", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-38-fresh-fig",
-          "name": "Halved Purple Fresh Fig 3D",
+          "id": "nb3-msc-crown-rhino",
+          "name": "Gold Crown Rhino Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-38-fresh-fig.webp",
-          "keywords": ["fig", "purple fig", "mediterranean", "gourmet", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-crown-rhino.webp",
+          "keywords": ["mascot", "rhino", "crown", "king", "royalty", "luxury", "streetwear", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-39-lychee",
-          "name": "Peeled & Whole Red Lychee 3D",
+          "id": "nb3-msc-guitar-wolf",
+          "name": "Electric Guitar Wolf Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-39-lychee.webp",
-          "keywords": ["lychee", "exotic", "asian", "cocktail", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-guitar-wolf.webp",
+          "keywords": ["mascot", "wolf", "guitar", "rock", "concert", "band", "music", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-40-rambutan",
-          "name": "Spiky Red Tropical Rambutan 3D",
+          "id": "nb3-msc-shades-flamingo",
+          "name": "Heart Shades Flamingo Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-40-rambutan.webp",
-          "keywords": ["rambutan", "exotic", "tropical", "spiky", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-shades-flamingo.webp",
+          "keywords": ["mascot", "flamingo", "sunglasses", "summer", "fashion", "party", "pink", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-41-persimmon",
-          "name": "Glossy Orange Persimmon 3D",
+          "id": "nb3-msc-street-cheetah",
+          "name": "Street Soccer Cheetah Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-41-persimmon.webp",
-          "keywords": ["persimmon", "sharon fruit", "autumn", "orange", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-street-cheetah.webp",
+          "keywords": ["mascot", "cheetah", "football", "soccer", "jersey", "street", "sport", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-42-blood-orange",
-          "name": "Halved Crimson Blood Orange 3D",
+          "id": "nb3-msc-hoodie-goat",
+          "name": "Washed Hoodie Goat Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-42-blood-orange.webp",
-          "keywords": ["blood orange", "citrus", "crimson", "cocktail", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-hoodie-goat.webp",
+          "keywords": ["mascot", "goat", "greatest", "hoodie", "streetwear", "legend", "champion", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-43-cranberries",
-          "name": "Glossy Red Cranberries Cluster 3D",
+          "id": "nb3-msc-afrodrum-monkey",
+          "name": "Talking Drum Monkey Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-43-cranberries.webp",
-          "keywords": [
-            "cranberries",
-            "cranberry",
-            "berry",
-            "holiday",
-            "juice",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-afrodrum-monkey.webp",
+          "keywords": ["mascot", "monkey", "afrobeats", "drum", "lagos", "culture", "festival", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-44-mulberries",
-          "name": "Dark Purple Mulberries Cluster 3D",
+          "id": "nb3-msc-hype-bunny",
+          "name": "Puffer Vest Bunny Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-44-mulberries.webp",
-          "keywords": ["mulberries", "mulberry", "berry", "superfood", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-hype-bunny.webp",
+          "keywords": ["mascot", "bunny", "streetwear", "puffer vest", "sneakers", "hype", "fashion", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-45-mangosteen",
-          "name": "Cracked Purple Mangosteen 3D",
+          "id": "nb3-msc-neon-croc",
+          "name": "Snapback Crocodile Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-45-mangosteen.webp",
-          "keywords": [
-            "mangosteen",
-            "exotic",
-            "tropical",
-            "queen of fruits",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-neon-croc.webp",
+          "keywords": ["mascot", "crocodile", "snapback", "cap", "streetwear", "tee", "urban", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-46-durian",
-          "name": "Spiky Tropical Durian & Pod 3D",
+          "id": "nb3-msc-bucket-octopus",
+          "name": "Bucket Hat Octopus Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-46-durian.webp",
-          "keywords": [
-            "durian",
-            "exotic",
-            "tropical",
-            "king of fruits",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-bucket-octopus.webp",
+          "keywords": ["mascot", "octopus", "bucket hat", "sunglasses", "peace", "festival", "cool", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-47-pomelo",
-          "name": "Halved Pink Pomelo Citrus 3D",
+          "id": "nb3-msc-sneaker-dino",
+          "name": "High-Top Sneaker T-Rex Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-47-pomelo.webp",
-          "keywords": ["pomelo", "citrus", "pink", "grapefruit", "fruit", "fruits", "food", "fresh", "3d", "nb3"]
+          "src": "/images/studio-2026/nb3-msc-sneaker-dino.webp",
+          "keywords": ["mascot", "dinosaur", "trex", "sneakers", "varsity", "hype", "retro", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-48-dates-cluster",
-          "name": "Glossy Medjool Dates on Branch 3D",
+          "id": "nb3-msc-trophy-falcon",
+          "name": "Gold Trophy Falcon Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-48-dates-cluster.webp",
-          "keywords": [
-            "dates",
-            "medjool",
-            "ramadan",
-            "sweet",
-            "middle eastern",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-trophy-falcon.webp",
+          "keywords": ["mascot", "falcon", "trophy", "winner", "champion", "esports", "award", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-49-tamarind",
-          "name": "Cracked Brown Tamarind Pods 3D",
+          "id": "nb3-msc-turntable-owl",
+          "name": "DJ Turntable Owl Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-49-tamarind.webp",
-          "keywords": [
-            "tamarind",
-            "tropical",
-            "african",
-            "spice",
-            "tangy",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-turntable-owl.webp",
+          "keywords": ["mascot", "owl", "dj", "nightlife", "turntable", "club", "music", "3d", "nb3"]
+        }
+      ]
+    },
+    {
+      "id": "nb3-mascots-food-cafe-2027",
+      "title": "3D Mascots: Food, Cafe & Retail",
+      "subtitle": "25 studio-matted coffee, burger, boba, bakery, pizza, sushi, delivery & retail brand mascots",
+      "accentColor": "#ef4444",
+      "badge": "FOOD 3D",
+      "items": [
+        {
+          "id": "nb3-msc-espresso-cup",
+          "name": "Barista Espresso Cup Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-espresso-cup.webp",
+          "keywords": ["mascot", "coffee", "espresso", "cafe", "barista", "latte", "morning", "3d", "nb3"]
         },
         {
-          "id": "nb3-fruit-50-cashew-apple",
-          "name": "Tropical Red-Yellow Cashew Apple 3D",
+          "id": "nb3-msc-smash-burger",
+          "name": "Happy Smash Burger Mascot",
           "svgData": "",
-          "src": "/images/studio-2026/nb3-fruit-50-cashew-apple.webp",
-          "keywords": [
-            "cashew",
-            "cashew apple",
-            "african",
-            "nigerian",
-            "tropical",
-            "fruit",
-            "fruits",
-            "food",
-            "fresh",
-            "3d",
-            "nb3"
-          ]
+          "src": "/images/studio-2026/nb3-msc-smash-burger.webp",
+          "keywords": ["mascot", "burger", "cheeseburger", "fast food", "restaurant", "diner", "menu", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-chef-croissant",
+          "name": "Chef Croissant Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-chef-croissant.webp",
+          "keywords": ["mascot", "croissant", "bakery", "pastry", "chef", "cafe", "brunch", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-boba-bear",
+          "name": "Boba Milk Tea Bear Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-boba-bear.webp",
+          "keywords": ["mascot", "bear", "boba", "bubble tea", "cafe", "drink", "cute", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-pizza-skater",
+          "name": "Skater Pizza Slice Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-pizza-skater.webp",
+          "keywords": ["mascot", "pizza", "pizzeria", "delivery", "skater", "food", "menu", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-ramen-cat",
+          "name": "Ramen Chef Cat Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-ramen-cat.webp",
+          "keywords": ["mascot", "cat", "ramen", "noodles", "japanese", "restaurant", "chef", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-matcha-frog",
+          "name": "Iced Matcha Frog Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-matcha-frog.webp",
+          "keywords": ["mascot", "frog", "matcha", "tea", "cafe", "drink", "aesthetic", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-donut-puppy",
+          "name": "Sprinkle Donut Puppy Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-donut-puppy.webp",
+          "keywords": ["mascot", "puppy", "dog", "donut", "dessert", "bakery", "sweet", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-taco-fox",
+          "name": "Street Taco Fox Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-taco-fox.webp",
+          "keywords": ["mascot", "fox", "taco", "mexican", "food truck", "restaurant", "menu", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-chicken-hero",
+          "name": "Crispy Drumstick Hero Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-chicken-hero.webp",
+          "keywords": ["mascot", "chicken", "fried chicken", "wings", "restaurant", "hero", "food", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-gelato-penguin",
+          "name": "Gelato Cone Penguin Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-gelato-penguin.webp",
+          "keywords": ["mascot", "penguin", "ice cream", "gelato", "dessert", "summer", "shop", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-baker-bear",
+          "name": "Sourdough Baker Bear Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-baker-bear.webp",
+          "keywords": ["mascot", "bear", "bread", "sourdough", "bakery", "artisan", "chef", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-delivery-cheetah",
+          "name": "Express Delivery Cheetah Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-delivery-cheetah.webp",
+          "keywords": ["mascot", "cheetah", "delivery", "fast", "takeaway", "courier", "food", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-avocado-bunny",
+          "name": "Avocado Brunch Bunny Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-avocado-bunny.webp",
+          "keywords": ["mascot", "bunny", "avocado", "healthy", "brunch", "organic", "salad", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-chili-dragon",
+          "name": "Spicy Chili Dragon Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-chili-dragon.webp",
+          "keywords": ["mascot", "dragon", "chili", "spicy", "hot", "sauce", "grill", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-honey-bee",
+          "name": "Golden Honey Jar Bee Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-honey-bee.webp",
+          "keywords": ["mascot", "bee", "honey", "organic", "farm", "natural", "sweet", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-sushi-shiba",
+          "name": "Sushi Chef Shiba Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-sushi-shiba.webp",
+          "keywords": ["mascot", "shiba", "sushi", "japanese", "chef", "restaurant", "nigiri", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-pancake-owl",
+          "name": "Pancake Brunch Owl Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-pancake-owl.webp",
+          "keywords": ["mascot", "owl", "pancakes", "breakfast", "brunch", "syrup", "diner", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-pretzel-dog",
+          "name": "Bavarian Pretzel Dachshund Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-pretzel-dog.webp",
+          "keywords": ["mascot", "dachshund", "dog", "pretzel", "bakery", "snack", "cafe", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-popcorn-duck",
+          "name": "Cinema Popcorn Duck Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-popcorn-duck.webp",
+          "keywords": ["mascot", "duck", "popcorn", "cinema", "movie", "snack", "entertainment", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-smoothie-monkey",
+          "name": "Tropical Smoothie Monkey Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-smoothie-monkey.webp",
+          "keywords": ["mascot", "monkey", "smoothie", "juice", "tropical", "bar", "drink", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-cupcake-unicorn",
+          "name": "Birthday Cupcake Unicorn Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-cupcake-unicorn.webp",
+          "keywords": ["mascot", "unicorn", "cupcake", "birthday", "bakery", "cake", "party", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-ginger-baker",
+          "name": "Gingerbread Cookie Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-ginger-baker.webp",
+          "keywords": ["mascot", "gingerbread", "cookie", "bakery", "holiday", "pastry", "sweet", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-hotsauce-rooster",
+          "name": "Hot Sauce Rooster Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-hotsauce-rooster.webp",
+          "keywords": ["mascot", "rooster", "hot sauce", "spicy", "wings", "bbq", "grill", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-shopping-corgi",
+          "name": "Boutique Shopping Corgi Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-shopping-corgi.webp",
+          "keywords": ["mascot", "corgi", "shopping", "retail", "ecommerce", "sale", "store", "3d", "nb3"]
+        }
+      ]
+    },
+    {
+      "id": "nb3-mascots-pro-sports-2027",
+      "title": "3D Mascots: Business, Pro & Sports",
+      "subtitle": "25 executive, fitness, medical, education, fintech, real estate, esports & sports team mascots",
+      "accentColor": "#10b981",
+      "badge": "PRO 3D",
+      "items": [
+        {
+          "id": "nb3-msc-trophy-lion",
+          "name": "Executive Trophy Lion Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-trophy-lion.webp",
+          "keywords": ["mascot", "lion", "executive", "trophy", "business", "award", "leader", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-fitness-bear",
+          "name": "Gym Dumbbell Bear Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-fitness-bear.webp",
+          "keywords": ["mascot", "bear", "fitness", "gym", "dumbbell", "workout", "strong", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-doctor-puppy",
+          "name": "Doctor Stethoscope Puppy Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-doctor-puppy.webp",
+          "keywords": ["mascot", "puppy", "doctor", "medical", "clinic", "healthcare", "vet", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-teacher-owl",
+          "name": "Professor Book Owl Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-teacher-owl.webp",
+          "keywords": ["mascot", "owl", "teacher", "education", "school", "books", "tutor", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-savings-piggy",
+          "name": "Rocket Savings Piggy Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-savings-piggy.webp",
+          "keywords": ["mascot", "piggy", "savings", "fintech", "bank", "money", "coin", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-lawyer-eagle",
+          "name": "Executive Briefcase Eagle Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-lawyer-eagle.webp",
+          "keywords": ["mascot", "eagle", "lawyer", "corporate", "briefcase", "consulting", "suit", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-delivery-roo",
+          "name": "Logistics Courier Kangaroo Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-delivery-roo.webp",
+          "keywords": ["mascot", "kangaroo", "logistics", "shipping", "parcel", "box", "courier", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-realestate-beaver",
+          "name": "Real Estate Key Beaver Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-realestate-beaver.webp",
+          "keywords": ["mascot", "beaver", "real estate", "key", "home", "property", "builder", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-eco-koala",
+          "name": "Eco Sprout Koala Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-eco-koala.webp",
+          "keywords": ["mascot", "koala", "eco", "sustainability", "green", "solar", "nature", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-astro-cat",
+          "name": "Space Astronaut Cat Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-astro-cat.webp",
+          "keywords": ["mascot", "cat", "astronaut", "space", "explore", "science", "launch", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-gamer-fox",
+          "name": "Esports Gamer Fox Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-gamer-fox.webp",
+          "keywords": ["mascot", "fox", "gamer", "esports", "headset", "controller", "stream", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-boxing-gorilla",
+          "name": "Champion Boxer Gorilla Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-boxing-gorilla.webp",
+          "keywords": ["mascot", "gorilla", "boxing", "fight", "gym", "fitness", "champion", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-yoga-sloth",
+          "name": "Zen Yoga Sloth Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-yoga-sloth.webp",
+          "keywords": ["mascot", "sloth", "yoga", "wellness", "calm", "meditation", "spa", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-chef-panda",
+          "name": "Master Chef Panda Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-chef-panda.webp",
+          "keywords": ["mascot", "panda", "chef", "cooking", "kitchen", "restaurant", "culinary", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-science-rabbit",
+          "name": "Lab Scientist Rabbit Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-science-rabbit.webp",
+          "keywords": ["mascot", "rabbit", "scientist", "lab", "chemistry", "biotech", "research", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-explorer-parrot",
+          "name": "Explorer Compass Parrot Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-explorer-parrot.webp",
+          "keywords": ["mascot", "parrot", "explorer", "travel", "compass", "map", "adventure", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-fire-dalmatian",
+          "name": "Firefighter Dalmatian Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-fire-dalmatian.webp",
+          "keywords": ["mascot", "dalmatian", "dog", "firefighter", "rescue", "safety", "hero", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-builder-bulldog",
+          "name": "Construction Builder Bulldog Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-builder-bulldog.webp",
+          "keywords": ["mascot", "bulldog", "construction", "builder", "wrench", "handyman", "trades", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-security-shepherd",
+          "name": "Security Badge Shepherd Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-security-shepherd.webp",
+          "keywords": ["mascot", "dog", "shepherd", "security", "guard", "trust", "badge", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-travel-penguin",
+          "name": "Suitcase Travel Penguin Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-travel-penguin.webp",
+          "keywords": ["mascot", "penguin", "travel", "suitcase", "vacation", "flight", "agency", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-soccer-cheetah",
+          "name": "Soccer Striker Cheetah Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-soccer-cheetah.webp",
+          "keywords": ["mascot", "cheetah", "soccer", "football", "sports", "team", "club", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-basketball-tiger",
+          "name": "Basketball Star Tiger Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-basketball-tiger.webp",
+          "keywords": ["mascot", "tiger", "basketball", "sports", "dunk", "jersey", "team", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-grad-shiba",
+          "name": "Graduate Scholar Shiba Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-grad-shiba.webp",
+          "keywords": ["mascot", "shiba", "graduation", "university", "education", "diploma", "student", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-wizard-cat",
+          "name": "Magic Wizard Cat Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-wizard-cat.webp",
+          "keywords": ["mascot", "cat", "wizard", "magic", "ai", "wand", "creative", "3d", "nb3"]
+        },
+        {
+          "id": "nb3-msc-wellness-otter",
+          "name": "Heart Wellness Otter Mascot",
+          "svgData": "",
+          "src": "/images/studio-2026/nb3-msc-wellness-otter.webp",
+          "keywords": ["mascot", "otter", "heart", "care", "charity", "wellness", "community", "3d", "nb3"]
         }
       ]
     },
@@ -11171,449 +11311,6 @@
           ]
         }
       ]
-    },
-    {
-      "id": "nb3-vegetables-2027",
-      "title": "50 Fresh 3D Vegetables",
-      "subtitle": "50 studio-lit transparent 3D vegetable cutouts including Nigerian staples (ugu, yam, cassava, ata rodo, bitter leaf) and global produce",
-      "accentColor": "#22c55e",
-      "badge": "3D VEGGIES",
-      "items": [
-        {
-          "id": "nb3-veg-01-red-tomato",
-          "name": "Vine-Ripened Red Tomato",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-01-red-tomato.webp",
-          "keywords": ["tomato", "red", "vegetable", "salad", "stew", "jollof", "food", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-02-roma-tomato",
-          "name": "Plum Roma Tomatoes",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-02-roma-tomato.webp",
-          "keywords": ["roma", "tomato", "plum", "vegetable", "stew", "sauce", "food", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-03-cherry-tomatoes",
-          "name": "Cherry Tomatoes on Vine",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-03-cherry-tomatoes.webp",
-          "keywords": ["cherry", "tomato", "vine", "vegetable", "salad", "fresh", "food", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-04-red-bell-pepper",
-          "name": "Red Bell Pepper (Tatashe)",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-04-red-bell-pepper.webp",
-          "keywords": ["bell pepper", "tatashe", "pepper", "red", "nigerian", "stew", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-05-yellow-bell-pepper",
-          "name": "Sunny Yellow Bell Pepper",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-05-yellow-bell-pepper.webp",
-          "keywords": ["bell pepper", "yellow", "pepper", "sweet", "vegetable", "fresh", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-06-green-bell-pepper",
-          "name": "Crisp Green Bell Pepper",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-06-green-bell-pepper.webp",
-          "keywords": ["bell pepper", "green", "pepper", "capsicum", "vegetable", "fresh", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-07-scotch-bonnet",
-          "name": "Scotch Bonnet (Ata Rodo)",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-07-scotch-bonnet.webp",
-          "keywords": ["scotch bonnet", "ata rodo", "habanero", "spicy", "chili", "pepper", "nigerian", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-08-green-chili",
-          "name": "Fresh Green Chili Peppers",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-08-green-chili.webp",
-          "keywords": ["chili", "jalapeno", "serrano", "green", "spicy", "pepper", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-09-red-onion",
-          "name": "Purple Red Onion Bulb",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-09-red-onion.webp",
-          "keywords": ["onion", "red onion", "purple", "bulb", "vegetable", "cooking", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-10-yellow-onion",
-          "name": "Golden Yellow Onion",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-10-yellow-onion.webp",
-          "keywords": ["onion", "yellow onion", "brown", "bulb", "vegetable", "cooking", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-11-spring-onions",
-          "name": "Fresh Spring Onions",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-11-spring-onions.webp",
-          "keywords": ["spring onion", "scallion", "green onion", "vegetable", "garnish", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-12-garlic-bulb",
-          "name": "White Garlic Bulb & Cloves",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-12-garlic-bulb.webp",
-          "keywords": ["garlic", "clove", "bulb", "spice", "seasoning", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-13-ginger-root",
-          "name": "Fresh Golden Ginger Root",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-13-ginger-root.webp",
-          "keywords": ["ginger", "root", "spice", "rhizome", "healthy", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-14-turmeric-root",
-          "name": "Vibrant Orange Turmeric Root",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-14-turmeric-root.webp",
-          "keywords": ["turmeric", "root", "spice", "orange", "healthy", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-15-carrot",
-          "name": "Crisp Orange Carrots",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-15-carrot.webp",
-          "keywords": ["carrot", "orange", "root", "vegetable", "healthy", "salad", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-16-broccoli",
-          "name": "Lush Green Broccoli Crown",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-16-broccoli.webp",
-          "keywords": ["broccoli", "green", "floret", "healthy", "vegetable", "organic", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-17-cauliflower",
-          "name": "Creamy White Cauliflower",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-17-cauliflower.webp",
-          "keywords": ["cauliflower", "white", "cruciferous", "vegetable", "healthy", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-18-green-cabbage",
-          "name": "Fresh Green Cabbage",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-18-green-cabbage.webp",
-          "keywords": ["cabbage", "green", "coleslaw", "leafy", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-19-red-cabbage",
-          "name": "Deep Purple Red Cabbage",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-19-red-cabbage.webp",
-          "keywords": ["red cabbage", "purple", "cabbage", "salad", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-20-spinach-bunch",
-          "name": "Baby Spinach Leaves",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-20-spinach-bunch.webp",
-          "keywords": ["spinach", "efo", "green", "leafy", "healthy", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-21-ugu-pumpkin-leaves",
-          "name": "Ugu Fluted Pumpkin Leaves",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-21-ugu-pumpkin-leaves.webp",
-          "keywords": ["ugu", "pumpkin leaves", "nigerian", "soup", "egusi", "vegetable", "leafy", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-22-kale-leaves",
-          "name": "Curly Dark Green Kale",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-22-kale-leaves.webp",
-          "keywords": ["kale", "leafy", "superfood", "green", "healthy", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-23-romaine-lettuce",
-          "name": "Crisp Romaine Lettuce",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-23-romaine-lettuce.webp",
-          "keywords": ["lettuce", "romaine", "salad", "green", "fresh", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-24-cucumber",
-          "name": "Dewy Green Cucumber",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-24-cucumber.webp",
-          "keywords": ["cucumber", "slices", "salad", "green", "fresh", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-25-zucchini",
-          "name": "Glossy Green Zucchini",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-25-zucchini.webp",
-          "keywords": ["zucchini", "courgette", "squash", "green", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-26-eggplant",
-          "name": "Deep Purple Eggplant",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-26-eggplant.webp",
-          "keywords": ["eggplant", "aubergine", "purple", "vegetable", "cooking", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-27-garden-egg",
-          "name": "African Garden Egg",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-27-garden-egg.webp",
-          "keywords": ["garden egg", "african", "nigerian", "ivory", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-28-okra-pods",
-          "name": "Fresh Green Okra Pods",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-28-okra-pods.webp",
-          "keywords": ["okra", "okro", "soup", "nigerian", "green", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-29-green-beans",
-          "name": "French Green Beans",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-29-green-beans.webp",
-          "keywords": ["green beans", "haricots", "beans", "pod", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-30-sweet-peas",
-          "name": "Open Green Sweet Pea Pod",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-30-sweet-peas.webp",
-          "keywords": ["peas", "sweet peas", "pod", "green", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-31-sweet-corn",
-          "name": "Golden Sweet Corn Cob",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-31-sweet-corn.webp",
-          "keywords": ["corn", "maize", "sweet corn", "yellow", "cob", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-32-russet-potato",
-          "name": "Earthy Russet Potatoes",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-32-russet-potato.webp",
-          "keywords": ["potato", "russet", "irish potato", "tuber", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-33-sweet-potato",
-          "name": "Orange Sweet Potato",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-33-sweet-potato.webp",
-          "keywords": ["sweet potato", "orange", "tuber", "root", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-34-yam-tuber",
-          "name": "West African Puna Yam",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-34-yam-tuber.webp",
-          "keywords": ["yam", "puna yam", "pounded yam", "nigerian", "tuber", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-35-cassava-root",
-          "name": "Fresh Cassava Root",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-35-cassava-root.webp",
-          "keywords": ["cassava", "yuca", "garri", "fufu", "nigerian", "tuber", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-36-beetroot",
-          "name": "Ruby Red Beetroot",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-36-beetroot.webp",
-          "keywords": ["beetroot", "beet", "red", "root", "healthy", "juice", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-37-radish",
-          "name": "Crisp Red & White Radishes",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-37-radish.webp",
-          "keywords": ["radish", "red", "salad", "root", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-38-pumpkin",
-          "name": "Orange Harvest Pumpkin",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-38-pumpkin.webp",
-          "keywords": ["pumpkin", "squash", "orange", "harvest", "autumn", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-39-butternut-squash",
-          "name": "Smooth Butternut Squash",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-39-butternut-squash.webp",
-          "keywords": ["butternut", "squash", "orange", "soup", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-40-brussels-sprouts",
-          "name": "Fresh Brussels Sprouts Cluster",
-          "src": "/images/studio-2026/nb3-veg-40-brussels-sprouts.webp",
-          "keywords": [
-            "brussels sprouts",
-            "sprouts",
-            "green",
-            "vegetable",
-            "organic",
-            "produce",
-            "healthy",
-            "salad",
-            "food",
-            "3d",
-            "nb3"
-          ]
-        },
-        {
-          "id": "nb3-veg-41-artichoke",
-          "name": "Whole Green Globe Artichoke",
-          "src": "/images/studio-2026/nb3-veg-41-artichoke.webp",
-          "keywords": [
-            "artichoke",
-            "globe artichoke",
-            "green",
-            "vegetable",
-            "gourmet",
-            "mediterranean",
-            "produce",
-            "food",
-            "3d",
-            "nb3"
-          ]
-        },
-        {
-          "id": "nb3-veg-42-asparagus",
-          "name": "Fresh Green Asparagus Spears",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-42-asparagus.webp",
-          "keywords": ["asparagus", "spears", "green", "bundle", "vegetable", "healthy", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-43-celery-stalk",
-          "name": "Crisp Green Celery Bunch",
-          "src": "/images/studio-2026/nb3-veg-43-celery-stalk.webp",
-          "keywords": [
-            "celery",
-            "celery stalk",
-            "green",
-            "detox",
-            "juice",
-            "vegetable",
-            "salad",
-            "fresh",
-            "food",
-            "3d",
-            "nb3"
-          ]
-        },
-        {
-          "id": "nb3-veg-44-leek",
-          "name": "Fresh Whole Garden Leeks",
-          "src": "/images/studio-2026/nb3-veg-44-leek.webp",
-          "keywords": [
-            "leek",
-            "leeks",
-            "allium",
-            "soup",
-            "vegetable",
-            "green",
-            "culinary",
-            "fresh",
-            "food",
-            "3d",
-            "nb3"
-          ]
-        },
-        {
-          "id": "nb3-veg-45-fennel-bulb",
-          "name": "Crisp Fennel Bulb & Fronds",
-          "src": "/images/studio-2026/nb3-veg-45-fennel-bulb.webp",
-          "keywords": [
-            "fennel",
-            "fennel bulb",
-            "anise",
-            "herb",
-            "vegetable",
-            "gourmet",
-            "salad",
-            "fresh",
-            "food",
-            "3d",
-            "nb3"
-          ]
-        },
-        {
-          "id": "nb3-veg-46-bok-choy",
-          "name": "Fresh Baby Bok Choy",
-          "src": "/images/studio-2026/nb3-veg-46-bok-choy.webp",
-          "keywords": [
-            "bok choy",
-            "pak choi",
-            "asian greens",
-            "stir fry",
-            "leafy green",
-            "vegetable",
-            "fresh",
-            "food",
-            "3d",
-            "nb3"
-          ]
-        },
-        {
-          "id": "nb3-veg-47-button-mushroom",
-          "name": "Fresh White Button Mushrooms",
-          "src": "/images/studio-2026/nb3-veg-47-button-mushroom.webp",
-          "keywords": [
-            "button mushroom",
-            "mushroom",
-            "white mushroom",
-            "fungi",
-            "pizza",
-            "pasta",
-            "vegetable",
-            "food",
-            "3d",
-            "nb3"
-          ]
-        },
-        {
-          "id": "nb3-veg-48-shiitake-mushroom",
-          "name": "Gourmet Shiitake Mushrooms",
-          "src": "/images/studio-2026/nb3-veg-48-shiitake-mushroom.webp",
-          "keywords": [
-            "shiitake",
-            "shiitake mushroom",
-            "mushroom",
-            "umami",
-            "ramen",
-            "gourmet",
-            "vegetable",
-            "food",
-            "3d",
-            "nb3"
-          ]
-        },
-        {
-          "id": "nb3-veg-49-bitter-leaf",
-          "name": "West African Bitter Leaf (Ewuro)",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-49-bitter-leaf.webp",
-          "keywords": ["bitter leaf", "ewuro", "onugbu", "nigerian", "soup", "leafy", "vegetable", "3d", "nb3"]
-        },
-        {
-          "id": "nb3-veg-50-scallion-chives",
-          "name": "Fresh Culinary Herbs & Chives",
-          "svgData": "",
-          "src": "/images/studio-2026/nb3-veg-50-scallion-chives.webp",
-          "keywords": ["chives", "herbs", "parsley", "scent leaf", "garnish", "vegetable", "3d", "nb3"]
-        }
-      ]
     }
   ],
   "christmasAssets": [
@@ -15375,6 +15072,174 @@
     }
   ],
   "studioProps": [
+    {
+      "id": "prop-nb3-msc-shiba-coder",
+      "name": "Shiba Coder Hoodie Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-shiba-coder.webp",
+      "keywords": ["mascot", "shiba", "dog", "coder", "laptop", "hoodie", "tech", "startup", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-cobalt-robot",
+      "name": "Cobalt Thumbs-Up Robot Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-cobalt-robot.webp",
+      "keywords": ["mascot", "robot", "ai", "bot", "thumbs up", "tech", "saas", "assistant", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-lightning-dragon",
+      "name": "Lightning Bolt Dragon Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-lightning-dragon.webp",
+      "keywords": ["mascot", "dragon", "lightning", "energy", "fast", "sunglasses", "tech", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-cyber-cat",
+      "name": "Cyber Visor Cat Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-cyber-cat.webp",
+      "keywords": ["mascot", "cat", "cyber", "visor", "ai", "cube", "futuristic", "tech", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-rocket-fox",
+      "name": "Jetpack Aviator Fox Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-rocket-fox.webp",
+      "keywords": ["mascot", "fox", "jetpack", "rocket", "launch", "startup", "aviator", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-cloud-owl",
+      "name": "Cloud Tablet Owl Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-cloud-owl.webp",
+      "keywords": ["mascot", "owl", "cloud", "saas", "wise", "glasses", "tablet", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-varsity-lion",
+      "name": "Varsity Jacket Lion Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-varsity-lion.webp",
+      "keywords": ["mascot", "lion", "varsity", "streetwear", "sneakers", "king", "brand", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-lagos-panther",
+      "name": "Afrobeats Shades Panther Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-lagos-panther.webp",
+      "keywords": ["mascot", "panther", "afrobeats", "lagos", "shades", "streetwear", "bomber", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-boombox-gorilla",
+      "name": "Boombox Tracksuit Gorilla Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-boombox-gorilla.webp",
+      "keywords": ["mascot", "gorilla", "boombox", "hiphop", "music", "tracksuit", "retro", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-sneaker-ape",
+      "name": "Sneakerhead Ape Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-sneaker-ape.webp",
+      "keywords": ["mascot", "ape", "sneakerhead", "shoes", "hoodie", "streetwear", "hype", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-dj-fox",
+      "name": "DJ Turntable Fox Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-dj-fox.webp",
+      "keywords": ["mascot", "fox", "dj", "turntable", "club", "party", "headphones", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-bucket-frog",
+      "name": "Bucket Hat Frog Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-bucket-frog.webp",
+      "keywords": ["mascot", "frog", "bucket hat", "sunglasses", "streetwear", "chill", "fashion", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-espresso-cup",
+      "name": "Barista Espresso Cup Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-espresso-cup.webp",
+      "keywords": ["mascot", "coffee", "espresso", "cafe", "barista", "latte", "morning", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-smash-burger",
+      "name": "Happy Smash Burger Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-smash-burger.webp",
+      "keywords": ["mascot", "burger", "cheeseburger", "fast food", "restaurant", "diner", "menu", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-chef-croissant",
+      "name": "Chef Croissant Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-chef-croissant.webp",
+      "keywords": ["mascot", "croissant", "bakery", "pastry", "chef", "cafe", "brunch", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-boba-bear",
+      "name": "Boba Milk Tea Bear Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-boba-bear.webp",
+      "keywords": ["mascot", "bear", "boba", "bubble tea", "cafe", "drink", "cute", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-pizza-skater",
+      "name": "Skater Pizza Slice Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-pizza-skater.webp",
+      "keywords": ["mascot", "pizza", "pizzeria", "delivery", "skater", "food", "menu", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-ramen-cat",
+      "name": "Ramen Chef Cat Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-ramen-cat.webp",
+      "keywords": ["mascot", "cat", "ramen", "noodles", "japanese", "restaurant", "chef", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-trophy-lion",
+      "name": "Executive Trophy Lion Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-trophy-lion.webp",
+      "keywords": ["mascot", "lion", "executive", "trophy", "business", "award", "leader", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-fitness-bear",
+      "name": "Gym Dumbbell Bear Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-fitness-bear.webp",
+      "keywords": ["mascot", "bear", "fitness", "gym", "dumbbell", "workout", "strong", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-doctor-puppy",
+      "name": "Doctor Stethoscope Puppy Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-doctor-puppy.webp",
+      "keywords": ["mascot", "puppy", "doctor", "medical", "clinic", "healthcare", "vet", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-teacher-owl",
+      "name": "Professor Book Owl Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-teacher-owl.webp",
+      "keywords": ["mascot", "owl", "teacher", "education", "school", "books", "tutor", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-savings-piggy",
+      "name": "Rocket Savings Piggy Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-savings-piggy.webp",
+      "keywords": ["mascot", "piggy", "savings", "fintech", "bank", "money", "coin", "3d", "nb3"]
+    },
+    {
+      "id": "prop-nb3-msc-lawyer-eagle",
+      "name": "Executive Briefcase Eagle Mascot",
+      "subcategory": "decorative",
+      "src": "/images/studio-2026/nb3-msc-lawyer-eagle.webp",
+      "keywords": ["mascot", "eagle", "lawyer", "corporate", "briefcase", "consulting", "suit", "3d", "nb3"]
+    },
     {
       "id": "prop-nb3-27-fth-golden-cross",
       "name": "24K Brushed Gold Cross 3D",
