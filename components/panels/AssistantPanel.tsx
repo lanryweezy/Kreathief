@@ -804,9 +804,46 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
           {showModelPicker && (
             <div
               data-testid="agent-model-popover"
-              className="absolute right-0 top-9 w-56 rounded-xl bg-[#141418] border border-white/15 shadow-2xl p-1.5 z-50 space-y-0.5"
+              className="absolute right-0 top-9 w-60 rounded-xl bg-[#141418] border border-white/15 shadow-2xl p-1.5 z-50 space-y-1"
             >
-              <div className="px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-zinc-400">
+              <div className="px-2 pt-1 text-[9px] font-bold uppercase tracking-wider text-zinc-400">
+                Execution Mode
+              </div>
+              <div className="grid grid-cols-2 gap-1 px-1 pb-1 border-b border-white/[0.08]">
+                <button
+                  type="button"
+                  data-testid="agent-mode-draft"
+                  onClick={() => {
+                    setSelectedAiModel?.('anthropic/claude-haiku-5.5');
+                    setShowModelPicker(false);
+                  }}
+                  className={`px-2 py-1.5 rounded-lg text-left transition-colors ${
+                    AI_MODELS.find((m) => m.id === selectedAiModel)?.category === 'fast'
+                      ? 'bg-zinc-100 text-zinc-950'
+                      : 'bg-white/[0.05] text-zinc-300 hover:bg-white/10'
+                  }`}
+                >
+                  <div className="text-[10.5px] font-bold leading-tight">Draft Mode</div>
+                  <div className="text-[8.5px] opacity-75">Fast · Low Credits</div>
+                </button>
+                <button
+                  type="button"
+                  data-testid="agent-mode-studio"
+                  onClick={() => {
+                    setSelectedAiModel?.('anthropic/claude-opus-5.6');
+                    setShowModelPicker(false);
+                  }}
+                  className={`px-2 py-1.5 rounded-lg text-left transition-colors ${
+                    AI_MODELS.find((m) => m.id === selectedAiModel)?.category !== 'fast'
+                      ? 'bg-zinc-100 text-zinc-950'
+                      : 'bg-white/[0.05] text-zinc-300 hover:bg-white/10'
+                  }`}
+                >
+                  <div className="text-[10.5px] font-bold leading-tight">Studio Finish</div>
+                  <div className="text-[8.5px] opacity-75">Opus 5.6 · Max QA</div>
+                </button>
+              </div>
+              <div className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-zinc-500">
                 Creative Director Model
               </div>
               {AI_MODELS.map((m) => {

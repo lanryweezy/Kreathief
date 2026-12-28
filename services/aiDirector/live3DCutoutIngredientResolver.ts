@@ -38,11 +38,31 @@ interface VerticalProfile {
 
 const VERTICAL_PROFILES: VerticalProfile[] = [
   {
+    id: 'brand-mascots-3d',
+    pattern:
+      /\b(mascot|character|cute|chibi|blind\s*box|vinyl\s*toy|avatar|buddy|cartoon|animal|corgi|shiba|fox|panda|lion|dragon|robot|owl|bear|cat|dog|bunny|penguin|unicorn|gaming|esports|rpg|knight|samurai|ninja|pirate|viking)\b/i,
+    seedTerms: ['mascot', '3d', 'character', 'robot', 'lion', 'fox', 'panda', 'corgi', 'shiba'],
+    preferredPackIds: [
+      'nb3-mascots-tech-startup-2027',
+      'nb3-mascots-street-afro-2027',
+      'nb3-mascots-food-cafe-2027',
+      'nb3-mascots-business-pro-2027',
+      'nb3-mascots-fantasy-gaming-2027',
+      'nb3-mascots-african-global-2027',
+      'nb3-mascots-holidays-celebration-2027',
+      'nb3-mascots-objects-lifestyle-2027',
+    ],
+  },
+  {
     id: 'church-gospel',
     pattern:
       /\b(church|gospel|sunday\s*service|vigil|shiloh|revival|pastor|minister|praise|worship|harvest|crossover|bible|anointing|miracle|fellowship|crusade)\b/i,
     seedTerms: ['church', 'bible', 'dove', 'pastor', 'gold mic', 'trumpet', 'pulpit', 'worship'],
-    preferredPackIds: ['nb3-nigeria-church-gospel-2027', 'nb3-hum27-church-faith-speakers'],
+    preferredPackIds: [
+      'nb3-nigeria-church-gospel-2027',
+      'nb3-hum27-church-faith-speakers',
+      'nb3-mascots-holidays-celebration-2027',
+    ],
   },
   {
     id: 'club-nightlife',
@@ -54,9 +74,15 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
   {
     id: 'lagos-abuja-landmarks',
     pattern:
-      /\b(lagos|abuja|nigeria|naija|eko|lekki|ikoyi|vi\b|victoria\s*island|danfo|keke|aso\s*rock|zuma\s*rock|national\s*theatre|third\s*mainland|balogun|landmark)\b/i,
-    seedTerms: ['lagos', 'abuja', 'danfo', 'lekki bridge', 'landmark', 'talking drum', 'eyo'],
-    preferredPackIds: ['nb3-lagos-eko-culture-2027', 'nb3-nigeria-landmarks-2027', 'nb3-african-contemporary-2027'],
+      /\b(lagos|abuja|nigeria|naija|eko|lekki|ikoyi|vi\b|victoria\s*island|danfo|keke|agbada|gele|owambe|kente|ankara|aso\s*rock|zuma\s*rock|national\s*theatre|third\s*mainland|balogun|landmark)\b/i,
+    seedTerms: ['lagos', 'abuja', 'danfo', 'agbada', 'gele', 'lekki bridge', 'landmark', 'talking drum', 'eyo'],
+    preferredPackIds: [
+      'nb3-mascots-african-global-2027',
+      'nb3-mascots-street-afro-2027',
+      'nb3-lagos-eko-culture-2027',
+      'nb3-nigeria-landmarks-2027',
+      'nb3-african-contemporary-2027',
+    ],
   },
   {
     id: 'medical-healthcare',
@@ -89,6 +115,8 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
       /\b(food|menu|burger|pizza|jollof|suya|pepper\s*soup|puff\s*puff|restaurant|cafe|qsr|kitchen|grill|shawarma|chicken|coffee|espresso|kettle|brunch|catering|buka|meal|dish|chef|bakery)\b/i,
     seedTerms: ['burger', 'jollof', 'pizza', 'coffee', 'kettle', 'mug', 'kitchen', 'chef', 'plate'],
     preferredPackIds: [
+      'nb3-mascots-food-cafe-2027',
+      'nb3-mascots-african-global-2027',
       'nb3-food-cafe-2027',
       'nb3-nigeria-brands-qsr-2027',
       'simready-cafe-food',
@@ -114,6 +142,8 @@ const VERTICAL_PROFILES: VerticalProfile[] = [
       /\b(tech|ai|robot|robotics|software|saas|startup|chip|gpu|drone|spatial|cyber|hackathon|developer|app\s*launch|web3|crypto|fintech|banking|card|transfer|settlement|currency|currencies|fx|laptop|monitor|desk|office)\b/i,
     seedTerms: ['fintech', 'payment card', 'laptop', 'monitor', 'desk', 'robot', 'chip', 'phone', 'founder'],
     preferredPackIds: [
+      'nb3-mascots-tech-startup-2027',
+      'nb3-mascots-objects-lifestyle-2027',
       'nb3-fintech-banking-2026',
       'nb3-ai-robotics-2027',
       'nb3-crypto-web3-2026',

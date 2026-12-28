@@ -15,8 +15,8 @@ import {
 import type { BrandKit, ImageLayer, TextLayer } from '../../types';
 
 describe('motionBlueprintEngine & Launch Video Remix', () => {
-  it('round-trips all 8 curated Motion.md blueprints cleanly without losing shots or timing', () => {
-    expect(CURATED_MOTION_BLUEPRINTS.length).toBe(8);
+  it('round-trips all 9 curated Motion.md blueprints cleanly without losing shots or timing', () => {
+    expect(CURATED_MOTION_BLUEPRINTS.length).toBe(9);
 
     for (const bp of CURATED_MOTION_BLUEPRINTS) {
       const md = serializeMotionBlueprintToMd(bp);

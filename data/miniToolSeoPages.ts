@@ -1523,4 +1523,305 @@ export const MINI_TOOL_SEO_PAGES: Record<string, FeaturePageData> = {
     ],
     relatedSlugs: ['linkedin-carousel-maker', 'ai-brand-poster-maker', 'smart-resize'],
   },
+
+  'static-ad-batch-generator': {
+    slug: 'static-ad-batch-generator',
+    category: 'tool',
+    title: 'Static Ad Batch Generator (12 Meta & IG Angles)',
+    metaTitle: 'Free Meta & Instagram Static Ad Batch Generator (12 Editable Angles) | Kreathief',
+    metaDescription:
+      'Turn 1 product photo, headline, and offer price into 12 editable high-ROAS Meta and Instagram static ad angles (4:5, 1:1, 9:16) with 5 visual styles, WCAG checks, and Meta Ads CSV ZIP export.',
+    badge: 'Performance Ad Studio · 0 Credits',
+    headline: 'Turn 1 product photo into 12 editable Meta & IG ad angles in 1 click.',
+    subheadline:
+      'Generate Us-vs-Them comparisons, 5-Star Social Proof, 3-Benefit Stacks, Price Anchors, Founder Notes, and 9:16 Story Drops — every text layer stays 100% editable with zero image regen.',
+    heroCta: 'Launch 12-Ad Batch Studio',
+    editorToolParam: 'ad-batch',
+    demoType: 'styles',
+    benefits: [
+      {
+        title: '12 Proven Direct-Response Frameworks',
+        description:
+          'Covers Hero Offer, Us vs. Old Way, 3-Feature Callout, 5-Star Social Proof, Bold Proof Metric, Founder Note, Problem-Solution, 9:16 Story Drop, 4-Spec Bento, Price Anchor, Reels Spotlight, and Minimal Editorial.',
+        iconName: 'Grid',
+      },
+      {
+        title: '1-Click Multi-Style Switcher',
+        description:
+          'Instantly restyle all 12 ads across Obsidian DTC, Swiss Chalk, Streetwear Drop, Editorial Sand, Cobalt Performance, or your locked Brand Kit.',
+        iconName: 'Sparkles',
+      },
+      {
+        title: 'Meta Ads Manager & Scheduler CSV Included',
+        description:
+          'Every ZIP download ships with all 12 crisp PNGs plus an RFC-4180 meta-ads-copy.csv ready for Meta Ads Manager, Postiz, Mixpost, or Buffer.',
+        iconName: 'Download',
+      },
+      {
+        title: '100% Editable Layers ($0 Regen)',
+        description:
+          'Open any single ad or all 12 side-by-side on the Kreathief canvas to tweak copy, swap prices, or add 3D mascots without re-rolling AI images.',
+        iconName: 'Wand',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Drop 1 product photo and your offer price',
+        description: 'Upload a local photo, pull from your active canvas, or pick a 450GSM mockup or 3D mascot.',
+      },
+      {
+        step: '02',
+        title: 'Switch visual styles and preview all 12 angles',
+        description: 'Filter by 4:5 Feed, 1:1 Square, or 9:16 Stories with deterministic WCAG contrast verification.',
+      },
+      {
+        step: '03',
+        title: 'Export 12 PNGs + Meta CSV or edit live',
+        description:
+          'Download the complete campaign ZIP or load all 12 artboards side-by-side inside Kreathief Studio.',
+      },
+    ],
+    overview: [
+      'Winning Meta and TikTok paid social campaigns require constant creative testing across multiple positioning angles and visual styles. Kreathief Static Ad Batch Studio replaces flat AI ad slop with 12 structured, editable direct-response layouts built in seconds at zero credit cost.',
+    ],
+    faqs: [
+      {
+        question: 'Are all 12 static ad angles free and editable?',
+        answer:
+          'Yes. Static Ad Batch Studio runs at 0 AI credits on Kreathief Starter with full layer editing, zero watermarks, and commercial ad rights.',
+      },
+      {
+        question: 'Which ad placements are included?',
+        answer:
+          'Each 12-ad batch includes 4:5 Feed (1080x1350), 1:1 Square/Carousel (1080x1080), and safe-zone-locked 9:16 Stories/Reels (1080x1920).',
+      },
+    ],
+    relatedSlugs: ['fintech-ad-banner-maker', '450gsm-hoodie-mockup', 'smart-resize'],
+  },
+
+  'free-3d-mascots': {
+    slug: 'free-3d-mascots',
+    category: 'tool',
+    title: '200 Free Studio 3D Mascot Cutouts',
+    metaTitle: '200 Free Transparent 3D Mascot PNG & WebP Cutouts (Commercial Use) | Kreathief',
+    metaDescription:
+      'Browse 200 blind-box matte-vinyl 3D brand mascots across 8 packs (Tech & AI, Streetwear, Lagos & Africa Culture, Food, Holidays, Fantasy, Living Objects) — transparent 512x512 cutouts ready for posters and mockups.',
+    badge: '200 Transparent 3D Cutouts',
+    headline: '200 studio-matted 3D brand mascots ready to drop on any canvas.',
+    subheadline:
+      'Pop Mart matte-vinyl quality across 8 packs including Tech & AI, Streetwear, Lagos/Africa Culture (Agbada Lion, Gele Leopard, Danfo Monkey, Jollof Cheetah), Holidays, and Living Objects.',
+    heroCta: 'Browse 200 3D Mascots Free',
+    editorToolParam: 'elements',
+    demoType: 'styles',
+    benefits: [
+      {
+        title: 'Clean Neural-Matted Alpha Edges',
+        description:
+          'Every mascot is GPU-matted with white-halo decontamination and visually audited on dark checkerboards so zero white fringes appear on dark posters.',
+        iconName: 'Sparkles',
+      },
+      {
+        title: 'Exclusive Lagos, Africa & Global Packs',
+        description:
+          'Featuring Agbada King Lion, Owambe Gold Gele Leopard, Kente Elephant, Danfo Monkey, Smoky Jollof Cheetah, Suya Rhino, plus Tokyo, Paris, London, and Rio mascots.',
+        iconName: 'Grid',
+      },
+      {
+        title: '1-Click Contact Shadow Grounding',
+        description:
+          'Pair any 3D mascot with Kreathief automatic directional contact shadows and color temperature matching so cutouts sit naturally inside your scene.',
+        iconName: 'Wand',
+      },
+      {
+        title: '100% Commercial Use on Starter',
+        description:
+          'Use across client posters, streetwear tees, app onboarding, YouTube thumbnails, and Meta ads with zero attribution lock-in.',
+        iconName: 'Shield',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Open Elements inside Kreathief Studio',
+        description:
+          'Browse all 8 dedicated 3D Mascot packs or search by keyword (e.g. Agbada, rocket, robot, knight, chef).',
+      },
+      {
+        step: '02',
+        title: 'Drop onto any poster, ad, or 450GSM mockup',
+        description: 'Scale crisply with clean alpha transparency and optional 1-click floor contact shadows.',
+      },
+      {
+        step: '03',
+        title: 'Export 4K PNG, SVG, PSD, or CMYK PDF',
+        description: 'Download watermark-free production files ready for print, web, or social campaigns.',
+      },
+    ],
+    overview: [
+      'Most 3D asset marketplaces charge $29+/month for generic clay shapes with zero cultural diversity. Kreathief ships 200 studio-matted matte-vinyl 3D mascots spanning startups, esports, Lagos & global culture, holidays, and living product icons directly inside the browser editor.',
+    ],
+    faqs: [
+      {
+        question: 'Are the 200 3D mascots transparent cutouts?',
+        answer:
+          'Yes. Every mascot is a clean 512x512 RGBA transparent WebP cutout with halo-free edges, ready to drop onto dark or light designs.',
+      },
+      {
+        question: 'Can I use these mascots on client flyers, hoodies, and paid ads?',
+        answer: 'Yes. Full commercial usage is included on Kreathief Starter ($0 forever) and Studio Pro.',
+      },
+    ],
+    relatedSlugs: ['450gsm-hoodie-mockup', 'static-ad-batch-generator', 'church-flyer-maker'],
+  },
+
+  'launch-video-maker': {
+    slug: 'launch-video-maker',
+    category: 'tool',
+    title: '1-Click Launch Video & Motion.md Studio',
+    metaTitle: 'Free Product Launch Video Maker & Motion.md Studio in Browser | Kreathief',
+    metaDescription:
+      'Turn 1 product URL or brief into a 16:9 Launch Film, 9:16 Vertical Reel, 4-Look Outfit Transition, and frame-synced procedural sound kit exported as H.264 MP4 right in your browser.',
+    badge: 'Motion.md + 0-Credit SFX',
+    headline: 'Ship sound-synced product launch films directly from your browser.',
+    subheadline:
+      'Paste a URL or brief to generate a 6-piece Launch Drop (16:9 film, 9:16 reel, feed post, X header, PH card, 450GSM mockup) with 0-credit procedural sound kits and real editable scenes.',
+    heroCta: 'Create Launch Video Free',
+    editorToolParam: 'launch-drop',
+    demoType: 'styles',
+    benefits: [
+      {
+        title: 'Procedural Frame-Synced SFX (0 Credits)',
+        description:
+          'Synthesize Swiss Minimal, Streetwear Bass, SaaS Crisp, or Cinematic Riser sound effects 100% in code locked to every layer entrance frame.',
+        iconName: 'Zap',
+      },
+      {
+        title: '4-Look Outfit & Drop Transition Preset',
+        description:
+          'Drop 4 garment photos or colorway mockups to export beat-synced 9:16 TikTok and Instagram Reels transitions with $0 video API cost.',
+        iconName: 'Sparkles',
+      },
+      {
+        title: 'Portable Motion.md Spec & Editable Scenes',
+        description:
+          'Every scene stays editable as native Kreathief artboards — change a headline, swap a logo, and re-export H.264 MP4 or Lottie JSON in seconds.',
+        iconName: 'Grid',
+      },
+      {
+        title: 'Scheduler-Ready Launch ZIP',
+        description:
+          'Includes high-res PNGs, Motion.md scripts, and a social-schedule.csv ready for Postiz, Mixpost, or Buffer.',
+        iconName: 'Download',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Paste your product URL or short brief',
+        description: 'Open 1-Click Launch Drop inside Kreathief Studio and lock your Brand Kit colors and fonts.',
+      },
+      {
+        step: '02',
+        title: 'Attach a free Procedural Sound Kit',
+        description: 'Sync frame-accurate whooshes, clicks, or 808 drops to your timeline with 0 credits.',
+      },
+      {
+        step: '03',
+        title: 'Export H.264 MP4 or full Launch ZIP',
+        description: 'Download 16:9 X/YouTube films, 9:16 TikTok/Reels videos, and social-schedule.csv in one click.',
+      },
+    ],
+    overview: [
+      'Black-box AI video generators warp product logos and misspell taglines. Kreathief Launch Video Studio combines portable Motion.md shot blueprints, editable typography layers, and 0-credit procedural WebAudio SFX so founders ship crisp launch films in minutes.',
+    ],
+    faqs: [
+      {
+        question: 'Does the browser MP4 export include sound effects?',
+        answer:
+          'Yes. Procedural Sound Kits synthesize real 44.1 kHz WAV audio locked to your layer delays and mux directly into MP4/WebM exports.',
+      },
+      {
+        question: 'How many credits does 1-Click Launch Drop cost?',
+        answer:
+          'Zero credits. Generating the 6-piece Launch Drop, procedural SFX kits, and browser MP4/ZIP exports is 100% free.',
+      },
+    ],
+    relatedSlugs: ['static-ad-batch-generator', '360-turntable-mockup-video', '450gsm-hoodie-mockup'],
+  },
+
+  'mcp-design-server': {
+    slug: 'mcp-design-server',
+    category: 'tool',
+    title: 'Kreathief Remote MCP Server for Claude & ChatGPT',
+    metaTitle: 'Kreathief MCP Server — Connect Claude, ChatGPT & AI Agents to Graphic Design | Kreathief',
+    metaDescription:
+      'Connect Claude Code, Claude Desktop, ChatGPT, Cursor, n8n, and 6-bot AI marketing teams to Kreathief live remote MCP server (/api/mcp) with 30 tools for 12-angle static ad batches, 200 3D mascots, and editable posters.',
+    badge: 'MCP Spec 2025-03-26 · 30 Tools',
+    headline: 'Plug Kreathief into Claude & ChatGPT as Bot #5: Your Creative Designer.',
+    subheadline:
+      'One command connects any AI agent to 30 live design tools — generate 12 editable Meta ads, 450GSM mockup packs, carousels, and auto-fixed layouts that open live in your browser.',
+    heroCta: 'Open MCP Setup Guide',
+    editorToolParam: 'assistant',
+    demoType: 'vector',
+    benefits: [
+      {
+        title: '30 Live Tools Over Streamable HTTP',
+        description:
+          'Includes generate_static_ad_batch, generate_headline_variants, media_designer_generate_poster, critique_design, auto_fix_layout, and open_in_studio.',
+        iconName: 'Wand',
+      },
+      {
+        title: 'Built for 6-Bot AI Marketing Teams',
+        description:
+          'Bridges Bot #4 (Copywriter) and Bot #6 (Postiz, Mixpost, Buffer) with real layered creatives and RFC-4180 Meta Ads CSV.',
+        iconName: 'Grid',
+      },
+      {
+        title: '10-Second Hosted Setup or Docker Self-Host',
+        description:
+          'Connect directly to https://www.kreathief.com/api/mcp with zero local setup, or deploy Dockerfile.mcp in your own cloud.',
+        iconName: 'Zap',
+      },
+      {
+        title: 'Deterministic Layout & Contrast QA',
+        description:
+          'Agents automatically audit their own work for text collisions and contrast ratios before returning an editable browser link.',
+        iconName: 'Shield',
+      },
+    ],
+    steps: [
+      {
+        step: '01',
+        title: 'Run the 1-line Claude Code or ChatGPT install',
+        description: 'Register https://www.kreathief.com/api/mcp via claude mcp add or ChatGPT Connectors.',
+      },
+      {
+        step: '02',
+        title: 'Invoke any of the 16 slash skills',
+        description: 'Run /static-ad-batch, /launch-drop, /headline-multiplier, or /streetwear-drop.',
+      },
+      {
+        step: '03',
+        title: 'Click open_in_studio to polish & export',
+        description: 'Every generated asset opens as real editable layers in Kreathief Studio.',
+      },
+    ],
+    overview: [
+      'AI marketing agents fail when they hand off flattened, uneditable images with broken typography. Kreathief MCP exposes a full deterministic layout engine, 200 3D mascots, and 12-angle Static Ad Batch toolset over standard JSON-RPC 2.0 Streamable HTTP.',
+    ],
+    faqs: [
+      {
+        question: 'What is the live Kreathief MCP endpoint URL?',
+        answer:
+          'The hosted Streamable HTTP endpoint is https://www.kreathief.com/api/mcp, with interactive setup tabs at https://www.kreathief.com/mcp.',
+      },
+      {
+        question: 'Can I self-host the Kreathief MCP server?',
+        answer:
+          'Yes. The repository includes Dockerfile.mcp and mcp/deploy-config.json for 30-second deployment on Docker, Railway, Fly.io, or Render.',
+      },
+    ],
+    relatedSlugs: ['static-ad-batch-generator', 'launch-video-maker', 'free-3d-mascots'],
+  },
 };

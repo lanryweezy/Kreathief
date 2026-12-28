@@ -15,6 +15,11 @@ import {
   type AiMusicPresetId,
   type VideoSfxPresetId,
 } from '../../../services/falMusicSfxService';
+import {
+  buildProceduralSfxTrack,
+  PROCEDURAL_SFX_KITS,
+  type ProceduralSfxKitId,
+} from '../../../utils/motion/proceduralSfxSynth';
 
 interface SoundtrackAndSfxSectionProps {
   activeArtboard: Artboard | undefined;
@@ -39,6 +44,7 @@ export const SoundtrackAndSfxSection: React.FC<SoundtrackAndSfxSectionProps> = (
   const [sfxPrompt, setSfxPrompt] = useState<string>('');
   const [isGeneratingSfx, setIsGeneratingSfx] = useState<boolean>(false);
   const [sfxStatus, setSfxStatus] = useState<string>('');
+  const [proceduralKitId, setProceduralKitId] = useState<ProceduralSfxKitId>('swiss-minimal');
 
   const audioTrack: ArtboardAudioTrack | null = activeArtboard?.motionSettings?.audioTrack || null;
   const sfxTrack: ArtboardAudioTrack | null = activeArtboard?.motionSettings?.sfxTrack || null;
@@ -143,6 +149,30 @@ export const SoundtrackAndSfxSection: React.FC<SoundtrackAndSfxSectionProps> = (
       setIsGeneratingSfx(false);
       setSfxStatus('');
     }
+  };
+
+  const handleApplyProceduralSfx = (kitOverride?: ProceduralSfxKitId) => {
+    if (!activeArtboard) {
+      return;
+    }
+    const chosenKit = kitOverride || proceduralKitId;
+    if (kitOverride) {
+      setProceduralKitId(kitOverride);
+    }
+    const st = useStore.getState();
+    const { track, cues } = buildProceduralSfxTrack(timelineLayers, targetDurationSec, chosenKit);
+    onBpmChange(track.detectedBpm || bpm);
+    st.saveToHistory?.();
+    st.updateArtboard?.(activeArtboard.id, {
+      motionSettings: {
+        ...(activeArtboard.motionSettings || {}),
+        bpm: track.detectedBpm || bpm,
+        sfxTrack: track,
+      },
+    });
+    st.setShowMotionTimeline?.(true);
+    st.playMotionFromStart?.(targetDurationSec);
+    st.addToast?.(`Synced ${cues.length} frame-accurate ${track.name} cues to Timeline & MP4 export.`, 'success');
   };
 
   const handleUploadSoundtrack = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -363,52 +393,104 @@ export const SoundtrackAndSfxSection: React.FC<SoundtrackAndSfxSectionProps> = (
           )}
         </div>
       ) : (
-        <div className="space-y-2.5">
-          <p className="text-[10.5px] text-zinc-400 leading-relaxed">
-            Run MMAudio v2 against your rendered motion graphic or AI video clip to automatically synthesize
-            frame-synced whooshes, hits, and studio foley.
-          </p>
-
-          <div className="grid grid-cols-2 gap-1.5">
-            {VIDEO_SFX_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                data-testid={`sfx-preset-${preset.id}`}
-                onClick={() => setSfxPresetId(preset.id)}
-                className={`p-2 rounded-lg text-left border transition-colors cursor-pointer ${
-                  sfxPresetId === preset.id
-                    ? 'bg-white/[0.12] border-white/30 text-white'
-                    : 'bg-white/[0.03] border-white/[0.08] text-zinc-300 hover:border-white/25'
-                }`}
-              >
-                <div className="text-[10px] font-medium truncate">{preset.shortLabel}</div>
-                <div className="text-[8.5px] text-zinc-500 truncate mt-0.5">{preset.tagline}</div>
-              </button>
-            ))}
+        <div className="space-y-3">
+          {/* Free 0-Credit Procedural Frame-Synced Sound Kits (Earshot Pattern) */}
+          <div className="p-2.5 rounded-xl bg-emerald-500/[0.06] border border-emerald-500/25 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-semibold text-emerald-200">Procedural Sound Kits (Frame-Synced)</span>
+              <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-[8.5px] font-mono font-bold text-emerald-300">
+                0 CREDITS
+              </span>
+            </div>
+            <p className="text-[10px] text-zinc-400 leading-relaxed">
+              Synthesized 100% in code and locked to every layer entrance frame. Plays live and muxes directly into MP4
+              exports with zero API spend.
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {PROCEDURAL_SFX_KITS.map((kit) => (
+                <button
+                  key={kit.id}
+                  type="button"
+                  data-testid={`procedural-sfx-kit-${kit.id}`}
+                  onClick={() => setProceduralKitId(kit.id)}
+                  className={`p-2 rounded-lg text-left border transition-colors cursor-pointer ${
+                    proceduralKitId === kit.id
+                      ? 'bg-zinc-100 border-white text-zinc-950'
+                      : 'bg-black/40 border-white/[0.08] text-zinc-200 hover:border-white/25'
+                  }`}
+                >
+                  <div className="text-[10px] font-semibold truncate">{kit.label}</div>
+                  <div
+                    className={`text-[8.5px] truncate mt-0.5 ${
+                      proceduralKitId === kit.id ? 'text-zinc-600' : 'text-zinc-500'
+                    }`}
+                  >
+                    {kit.tagline}
+                  </div>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              data-testid="apply-procedural-sfx-btn"
+              disabled={!activeArtboard}
+              onClick={() => handleApplyProceduralSfx()}
+              className="w-full py-2 px-3 rounded-lg bg-zinc-100 hover:bg-white disabled:opacity-45 text-zinc-950 text-[11px] font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <Icons.Zap className="w-3.5 h-3.5" />
+              <span>Sync Free Sound Kit to Timeline (0 Credits)</span>
+            </button>
           </div>
 
-          <input
-            type="text"
-            aria-label="Custom SFX Direction"
-            value={sfxPrompt}
-            onChange={(e) => setSfxPrompt(e.target.value)}
-            placeholder="Optional foley cue (e.g., camera shutter flash, crowd cheer)..."
-            className="w-full rounded-lg bg-black/40 border border-white/[0.1] focus:border-white/30 focus:outline-none px-2.5 py-1.5 text-[10px] text-zinc-100 placeholder-zinc-500"
-          />
-
-          <button
-            type="button"
-            data-testid="generate-auto-sfx-btn"
-            disabled={!activeArtboard || isGeneratingSfx}
-            onClick={handleGenerateSfx}
-            className="w-full py-2 px-3 rounded-lg bg-white hover:bg-zinc-200 disabled:bg-white/[0.08] disabled:text-zinc-500 text-zinc-950 text-[11px] font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2"
-          >
-            <Icons.Sparkles className="w-3.5 h-3.5" />
-            <span>
-              {isGeneratingSfx ? sfxStatus || 'Synthesizing Synced SFX...' : 'Generate Video-to-SFX (MMAudio v2)'}
+          <div className="border-t border-white/[0.07] pt-2.5 space-y-2">
+            <span className="text-[9.5px] font-mono uppercase tracking-wider text-zinc-500 block">
+              AI Video-to-Foley (MMAudio v2)
             </span>
-          </button>
+            <p className="text-[10px] text-zinc-400 leading-relaxed">
+              Optional cloud foley pass against rendered video frames.
+            </p>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {VIDEO_SFX_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  data-testid={`sfx-preset-${preset.id}`}
+                  onClick={() => setSfxPresetId(preset.id)}
+                  className={`p-2 rounded-lg text-left border transition-colors cursor-pointer ${
+                    sfxPresetId === preset.id
+                      ? 'bg-white/[0.12] border-white/30 text-white'
+                      : 'bg-white/[0.03] border-white/[0.08] text-zinc-300 hover:border-white/25'
+                  }`}
+                >
+                  <div className="text-[10px] font-medium truncate">{preset.shortLabel}</div>
+                  <div className="text-[8.5px] text-zinc-500 truncate mt-0.5">{preset.tagline}</div>
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="text"
+              aria-label="Custom SFX Direction"
+              value={sfxPrompt}
+              onChange={(e) => setSfxPrompt(e.target.value)}
+              placeholder="Optional foley cue (e.g., camera shutter flash, crowd cheer)..."
+              className="w-full rounded-lg bg-black/40 border border-white/[0.1] focus:border-white/30 focus:outline-none px-2.5 py-1.5 text-[10px] text-zinc-100 placeholder-zinc-500"
+            />
+
+            <button
+              type="button"
+              data-testid="generate-auto-sfx-btn"
+              disabled={!activeArtboard || isGeneratingSfx}
+              onClick={handleGenerateSfx}
+              className="w-full py-2 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 disabled:opacity-45 text-zinc-100 text-[11px] font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2"
+            >
+              <Icons.Sparkles className="w-3.5 h-3.5" />
+              <span>
+                {isGeneratingSfx ? sfxStatus || 'Synthesizing Synced SFX...' : 'Generate Video-to-SFX (MMAudio v2)'}
+              </span>
+            </button>
+          </div>
 
           {sfxTrack && (
             <div

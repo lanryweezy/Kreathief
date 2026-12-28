@@ -1118,7 +1118,62 @@ export async function exportLaunchDropKitZip(
     }
   }
 
-  onProgress?.(92, 'Packing Launch Drop ZIP...');
+  onProgress?.(92, 'Packing Launch Drop ZIP & Scheduler CSV...');
+  const csvEsc = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const scheduleRows = [
+    ['day_offset', 'platform', 'media_file', 'post_copy', 'reply_link', 'hashtags'].join(','),
+    [
+      'Day 0',
+      'X / Twitter',
+      '01-launch-film-16x9/01-launch-film-16x9-cover.png',
+      `${kit.brief.brandName}: ${kit.brief.tagline} ${kit.brief.subcopy}`,
+      `Try ${kit.brief.brandName} -> https://${kit.brief.productUrl}`,
+      '#launch #design #ai',
+    ]
+      .map(csvEsc)
+      .join(','),
+    [
+      'Day 1',
+      'Instagram Reels / TikTok',
+      '02-vertical-reel-9x16/02-vertical-reel-9x16-cover.png',
+      `${kit.brief.tagline} (${kit.brief.statValue} ${kit.brief.statLabel}).`,
+      `https://${kit.brief.productUrl}`,
+      '#reels #branding #creative',
+    ]
+      .map(csvEsc)
+      .join(','),
+    [
+      'Day 2',
+      'Instagram / LinkedIn Feed',
+      '03-ig-feed-4x5.png',
+      `${kit.brief.brandName} — ${kit.brief.featurePoints.join(' · ')}`,
+      `https://${kit.brief.productUrl}`,
+      '#productlaunch #designstudio',
+    ]
+      .map(csvEsc)
+      .join(','),
+    [
+      'Day 3',
+      'Product Hunt',
+      '05-product-hunt-card.png',
+      `${kit.brief.brandName} is live: ${kit.brief.tagline}`,
+      `https://${kit.brief.productUrl}`,
+      '#producthunt #saas',
+    ]
+      .map(csvEsc)
+      .join(','),
+    [
+      'Day 4',
+      'Instagram / Shopify Drop',
+      '06-merch-mockup-450gsm.png',
+      `${kit.brief.brandName} 450GSM Capsule Merch Drop. ${kit.brief.ctaText}.`,
+      `https://${kit.brief.productUrl}`,
+      '#streetwear #450gsm #merch',
+    ]
+      .map(csvEsc)
+      .join(','),
+  ];
+  zip.file('social-schedule.csv', scheduleRows.join('\n'));
   zip.file(
     'launch-manifest.json',
     JSON.stringify(
