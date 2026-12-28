@@ -179,14 +179,17 @@ export const StudioShell: React.FC<StudioShellProps> = ({
           window.location.pathname === '/editor' &&
           (new URLSearchParams(window.location.search).get('review') === '1' ||
             new URLSearchParams(window.location.search).get('remix') === '1' ||
+            new URLSearchParams(window.location.search).has('tool') ||
             new URLSearchParams(window.location.search).get('mode')?.toLowerCase() === 'comment')
         ) {
-          const isRemix = new URLSearchParams(window.location.search).get('remix') === '1';
-          // Preserve anonymous review or 1-click viral remix sessions without forcing an auth wall
+          const params = new URLSearchParams(window.location.search);
+          const isRemix = params.get('remix') === '1';
+          const isToolEntry = params.has('tool');
+          // Preserve anonymous review, direct tool launches (?tool=ad-batch/mockups/elements), or 1-click viral remix sessions without forcing an auth wall
           setUser({
-            id: `${isRemix ? 'remix' : 'reviewer'}_${crypto.randomUUID().slice(0, 7)}`,
-            email: isRemix ? 'remix@kreathief.app' : 'reviewer@kreathief.app',
-            name: isRemix ? 'Remix Creator' : 'Client Reviewer',
+            id: `${isRemix ? 'remix' : isToolEntry ? 'guest' : 'reviewer'}_${crypto.randomUUID().slice(0, 7)}`,
+            email: isRemix ? 'remix@kreathief.app' : isToolEntry ? 'guest@kreathief.app' : 'reviewer@kreathief.app',
+            name: isRemix ? 'Remix Creator' : isToolEntry ? 'Studio Guest' : 'Client Reviewer',
             plan: 'free',
             isGuest: true,
           });

@@ -843,6 +843,13 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose }) => {
                   <div className="text-[8.5px] opacity-75">Opus 5.6 · Max QA</div>
                 </button>
               </div>
+              <div
+                data-testid="agent-grounding-badge"
+                className="mx-1 px-2 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between text-[9.5px] text-emerald-300"
+              >
+                <span className="font-semibold">Zero-Cost 3D Grounding</span>
+                <span className="font-mono text-[9px] text-emerald-200/90">300 Mascots</span>
+              </div>
               <div className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-zinc-500">
                 Creative Director Model
               </div>

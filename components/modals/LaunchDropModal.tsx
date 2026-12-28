@@ -87,7 +87,7 @@ const AD_BATCH_STARTERS: ReadonlyArray<{
     proofStat: '10x',
     proofStatLabel: 'Faster ad creative output across Meta & TikTok',
     styleId: 'obsidian-dtc',
-    productImageUrl: AD_BATCH_PRODUCT_PRESETS[3].src,
+    productImageUrl: AD_BATCH_PRODUCT_PRESETS[4].src,
   },
   {
     label: 'DTC Skincare',
@@ -105,7 +105,7 @@ const AD_BATCH_STARTERS: ReadonlyArray<{
     proofStat: '94%',
     proofStatLabel: 'Saw brighter, smoother tone within 14 days',
     styleId: 'luxury-sand',
-    productImageUrl: AD_BATCH_PRODUCT_PRESETS[4].src,
+    productImageUrl: AD_BATCH_PRODUCT_PRESETS[6].src,
   },
 ];
 
@@ -122,7 +122,7 @@ const STARTER_BRIEFS: ReadonlyArray<{
     brief: `https://kreathief.com
 Design, animate, and launch from one editable browser studio.
 Every poster, 450GSM mockup, and Motion.md launch film stays 100% editable as real layers.
-- 970+ studio 3D cutouts and blind-box mascots built in
+- 1,100+ studio 3D cutouts and 300 blind-box mascots built in
 - Free 4K PNG, SVG, CMYK Print PDF, and PSD exports on Starter
 - 10x faster campaign shipping with zero tab switching`,
     brandName: 'Kreathief',

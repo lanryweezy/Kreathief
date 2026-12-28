@@ -74,7 +74,7 @@ Design, animate, and launch from one editable browser studio.
     expect(mockupPiece.width).toBe(1080);
     expect(mockupPiece.height).toBe(1080);
     const mockupImages = mockupPiece.artboards[0].layers.filter((l): l is ImageLayer => l.type === 'image');
-    expect(mockupImages.some((img) => img.src === '/mockups/streetwear-hoodie-flatlay.webp')).toBe(true);
+    expect(mockupImages.some((img) => img.src === '/mockups/streetwear-hoodie-flatlay-cutout.webp')).toBe(true);
     expect(mockupImages.some((img) => img.src === 'https://cdn.example.com/kreathief-mark.png')).toBe(true);
 
     // Ensure zero leaked template variables across every text layer of all 6 pieces

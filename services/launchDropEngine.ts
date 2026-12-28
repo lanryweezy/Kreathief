@@ -45,7 +45,7 @@ export const LAUNCH_MOCKUP_BLANKS: ReadonlyArray<LaunchMockupBlankOption> = [
   {
     id: 'hoodie',
     label: '450GSM Hoodie',
-    src: '/mockups/streetwear-hoodie-flatlay.webp',
+    src: '/mockups/streetwear-hoodie-flatlay-cutout.webp',
     specLabel: '450GSM HEAVYWEIGHT HOODIE',
     chestYRatio: 0.43,
     chestWidthRatio: 0.28,
@@ -53,7 +53,7 @@ export const LAUNCH_MOCKUP_BLANKS: ReadonlyArray<LaunchMockupBlankOption> = [
   {
     id: 'crewneck',
     label: 'Heavy Crewneck',
-    src: '/mockups/streetwear-crewneck-flatlay.webp',
+    src: '/mockups/streetwear-crewneck-flatlay-cutout.webp',
     specLabel: '420GSM BOXY CREWNECK',
     chestYRatio: 0.41,
     chestWidthRatio: 0.3,
@@ -61,7 +61,7 @@ export const LAUNCH_MOCKUP_BLANKS: ReadonlyArray<LaunchMockupBlankOption> = [
   {
     id: 'quarterzip',
     label: 'Quarter-Zip',
-    src: '/mockups/streetwear-quarterzip-flatlay.webp',
+    src: '/mockups/streetwear-quarterzip-flatlay-cutout.webp',
     specLabel: '440GSM QUARTER-ZIP FLEECE',
     chestYRatio: 0.45,
     chestWidthRatio: 0.26,
@@ -100,10 +100,15 @@ export const LAUNCH_FABRIC_WASHES: ReadonlyArray<{
 
 export const LAUNCH_DROP_MASCOT_PRESETS: ReadonlyArray<{ id: string; label: string; src: string }> = [
   { id: 'rocket-corgi', label: 'Rocket Corgi', src: '/images/studio-2026/nb3-msc-rocket-corgi.webp' },
+  { id: 'agbada-lion', label: 'Agbada Lion', src: '/images/studio-2026/nb3-msc2-agbada-lion.webp' },
+  { id: 'afrobeats-lion', label: 'Afrobeats Lion', src: '/images/studio-2026/nb3-msc3-afrobeats-lion.webp' },
+  { id: 'astronaut-corgi', label: 'Astronaut Corgi', src: '/images/studio-2026/nb3-msc3-astronaut-corgi.webp' },
+  { id: 'football-lion', label: 'Striker Lion', src: '/images/studio-2026/nb3-msc3-football-lion.webp' },
+  { id: 'dj-cat', label: 'DJ Cat', src: '/images/studio-2026/nb3-msc3-dj-cat.webp' },
+  { id: 'iced-coffee', label: 'Iced Coffee', src: '/images/studio-2026/nb3-msc3-coffee-cup-buddy.webp' },
+  { id: 'trophy-buddy', label: 'Gold Trophy', src: '/images/studio-2026/nb3-msc3-trophy-buddy.webp' },
   { id: 'cobalt-robot', label: 'AI Robot', src: '/images/studio-2026/nb3-msc-cobalt-robot.webp' },
-  { id: 'varsity-lion', label: 'Varsity Lion', src: '/images/studio-2026/nb3-msc-varsity-lion.webp' },
-  { id: 'shiba-coder', label: 'Shiba Coder', src: '/images/studio-2026/nb3-msc-shiba-coder.webp' },
-  { id: 'lagos-panther', label: 'Shades Panther', src: '/images/studio-2026/nb3-msc-lagos-panther.webp' },
+  { id: 'samurai-shiba', label: 'Samurai Shiba', src: '/images/studio-2026/nb3-msc2-samurai-shiba.webp' },
 ];
 
 export interface LaunchDropInput {

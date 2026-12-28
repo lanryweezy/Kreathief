@@ -130,12 +130,14 @@ export const AD_BATCH_STYLES: ReadonlyArray<AdBatchStylePreset> = [
 ];
 
 export const AD_BATCH_PRODUCT_PRESETS: ReadonlyArray<{ id: string; label: string; src: string }> = [
-  { id: 'hoodie-450gsm', label: '450GSM Hoodie', src: '/mockups/streetwear-hoodie-flatlay.webp' },
-  { id: 'crewneck-420gsm', label: 'Boxy Crewneck', src: '/mockups/streetwear-crewneck-flatlay.webp' },
+  { id: 'hoodie-450gsm', label: '450GSM Hoodie', src: '/mockups/streetwear-hoodie-flatlay-cutout.webp' },
+  { id: 'crewneck-420gsm', label: 'Boxy Crewneck', src: '/mockups/streetwear-crewneck-flatlay-cutout.webp' },
   { id: 'agbada-lion', label: 'Agbada Lion 3D', src: '/images/studio-2026/nb3-msc2-agbada-lion.webp' },
+  { id: 'afrobeats-lion', label: 'Afrobeats Lion 3D', src: '/images/studio-2026/nb3-msc3-afrobeats-lion.webp' },
   { id: 'rocket-buddy', label: 'Rocket Mascot', src: '/images/studio-2026/nb3-msc2-rocket-buddy.webp' },
+  { id: 'iced-coffee', label: 'Iced Coffee Buddy', src: '/images/studio-2026/nb3-msc3-coffee-cup-buddy.webp' },
   { id: 'serum-bunny', label: 'Skincare Bunny', src: '/images/studio-2026/nb3-msc2-serum-bunny.webp' },
-  { id: 'blackfriday-bulldog', label: 'Sale Bulldog', src: '/images/studio-2026/nb3-msc2-blackfriday-bulldog.webp' },
+  { id: 'astronaut-corgi', label: 'Astronaut Corgi', src: '/images/studio-2026/nb3-msc3-astronaut-corgi.webp' },
 ];
 
 export interface AdBatchInput {
