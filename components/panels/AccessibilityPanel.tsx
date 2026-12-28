@@ -102,15 +102,16 @@ export const AccessibilityPanel: React.FC = () => {
     <div className="flex flex-col h-full bg-surface-dark-2 overflow-hidden">
       <PanelHeader
         tabs={[
-          { id: 'linter', label: 'Design Linter', count: issues.length },
-          { id: 'vision', label: 'Vision Sim' },
+          { id: 'linter', label: 'Linter', count: issues.length },
+          { id: 'vision', label: 'Vision' },
         ]}
         activeTabId={activeTab}
         onTabChange={(id) => setActiveTab(id as any)}
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
             <div
-              className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border tracking-wider ${
+              title={`Design Health Score: ${score}%`}
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black border tracking-wider whitespace-nowrap ${
                 score >= 85
                   ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30 shadow-glow-emerald'
                   : score >= 65
@@ -118,7 +119,7 @@ export const AccessibilityPanel: React.FC = () => {
                     : 'bg-red-500/20 text-red-400 border-red-500/30'
               }`}
             >
-              HEALTH: {score}%
+              {score}%
             </div>
           </div>
         }
@@ -257,9 +258,9 @@ export const AccessibilityPanel: React.FC = () => {
                   {issue.autoFix && (
                     <button
                       onClick={(e) => handleApplyFix(issue, e)}
-                      className="w-full py-1.5 px-3 bg-white/5 hover:bg-brand-600/20 border border-white/10 hover:border-brand-500/40 rounded-lg text-[10px] font-bold text-brand-300 hover:text-white transition-all flex items-center justify-center gap-1.5"
+                      className="w-full py-1.5 px-3 bg-white/5 hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-500/40 rounded-lg text-[10px] font-bold text-emerald-300 hover:text-white transition-all flex items-center justify-center gap-1.5"
                     >
-                      <Icons.Wand className="w-3 h-3 text-brand-400" />
+                      <Icons.Wand className="w-3 h-3 text-emerald-400" />
                       {issue.autoFix.label}
                     </button>
                   )}
@@ -293,13 +294,13 @@ export const AccessibilityPanel: React.FC = () => {
                 onClick={() => setSimulatedVision(mode.id as any)}
                 className={`w-full p-3 rounded-xl border text-left transition-all ${
                   simulatedVision === mode.id
-                    ? 'bg-brand-600/20 border-brand-500 text-white shadow-lg'
+                    ? 'bg-white/10 border-white/40 text-white shadow-lg'
                     : 'bg-white/[0.02] border-white/5 text-gray-400 hover:border-white/10 hover:text-gray-200'
                 }`}
               >
                 <div className="flex items-center justify-between mb-0.5">
                   <span className="text-xs font-black">{mode.name}</span>
-                  {simulatedVision === mode.id && <Icons.Check className="w-3.5 h-3.5 text-brand-400" />}
+                  {simulatedVision === mode.id && <Icons.Check className="w-3.5 h-3.5 text-emerald-400" />}
                 </div>
                 <span className="text-[10px] text-gray-500 block">{mode.desc}</span>
               </button>

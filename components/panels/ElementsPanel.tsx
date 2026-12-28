@@ -2078,30 +2078,61 @@ export const ElementsPanel = () => {
               </div>
             </div>
 
-            {/* Lane 3: Microsoft Fluent 3D Render Vault */}
+            {/* Lane 3: 300 Studio 3D Mascots (Locally Hosted Zero-Latency Cutouts) */}
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
-                  <Icons.Box className="w-3.5 h-3.5 text-zinc-300" />
-                  Fluent 3D Render Vault ({FLUENT_3D_CATALOG.length}+)
+                  <Icons.Box className="w-3.5 h-3.5 text-emerald-400" />
+                  300 Studio 3D Mascots
                 </span>
                 <button
-                  onClick={() => handleFilterClick('fluent-3d')}
+                  onClick={() => handleFilterClick('packs')}
                   className="text-[10px] font-bold text-zinc-300 hover:text-white hover:underline cursor-pointer flex items-center gap-1"
                 >
                   Browse all <Icons.ChevronRight className="w-3 h-3" />
                 </button>
               </div>
               <div className="flex items-center gap-2.5 overflow-x-auto pb-2 custom-scrollbar">
-                {FLUENT_3D_CATALOG.slice(0, 14).map((asset) => (
+                {[
+                  {
+                    id: 'nb3-afrodrum',
+                    name: 'Afrodrum Monkey',
+                    url: '/images/studio-2026/nb3-msc-afrodrum-monkey.webp',
+                  },
+                  { id: 'nb3-ai-bot', name: 'AI Cube Bot', url: '/images/studio-2026/nb3-msc-ai-cube-bot.webp' },
+                  { id: 'nb3-astro-cat', name: 'Astro Cat', url: '/images/studio-2026/nb3-msc-astro-cat.webp' },
+                  { id: 'nb3-boba-bear', name: 'Boba Bear', url: '/images/studio-2026/nb3-msc-boba-bear.webp' },
+                  {
+                    id: 'nb3-boombox',
+                    name: 'Boombox Gorilla',
+                    url: '/images/studio-2026/nb3-msc-boombox-gorilla.webp',
+                  },
+                  { id: 'nb3-bucket-frog', name: 'Bucket Frog', url: '/images/studio-2026/nb3-msc-bucket-frog.webp' },
+                  {
+                    id: 'nb3-camera-koala',
+                    name: 'Camera Koala',
+                    url: '/images/studio-2026/nb3-msc-camera-koala.webp',
+                  },
+                  {
+                    id: 'nb3-basketball-tiger',
+                    name: 'Basketball Tiger',
+                    url: '/images/studio-2026/nb3-msc-basketball-tiger.webp',
+                  },
+                  { id: 'nb3-baker-bear', name: 'Baker Bear', url: '/images/studio-2026/nb3-msc-baker-bear.webp' },
+                  {
+                    id: 'nb3-chef-croissant',
+                    name: 'Chef Croissant',
+                    url: '/images/studio-2026/nb3-msc-chef-croissant.webp',
+                  },
+                ].map((asset) => (
                   <button
                     key={asset.id}
-                    onClick={() => internalAddImageLayer(asset.url, asset.name, 280, 280)}
-                    className="group relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-white/40 rounded-xl flex items-center justify-center p-2 transition-all hover:scale-[1.05] cursor-pointer"
-                    title={asset.name}
+                    onClick={() => internalAddImageLayer(asset.url, asset.name, 320, 320)}
+                    className="group relative w-20 h-20 shrink-0 bg-surface-dark-3 border border-gray-800 hover:border-white/40 rounded-xl flex items-center justify-center p-1.5 transition-all hover:scale-[1.05] cursor-pointer"
+                    title={`${asset.name} — Click to drop on canvas`}
                   >
                     {renderBadge('3d')}
-                    <img src={asset.url} alt={asset.name} className="w-14 h-14 object-contain" loading="lazy" />
+                    <img src={asset.url} alt={asset.name} className="w-16 h-16 object-contain" loading="lazy" />
                   </button>
                 ))}
               </div>

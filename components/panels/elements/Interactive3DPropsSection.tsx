@@ -49,6 +49,7 @@ export const Interactive3DPropsSection: React.FC<Interactive3DPropsSectionProps>
   const [selectedAngleId, setSelectedAngleId] = useState<string>('hero_3q');
   const [viewMode, setViewMode] = useState<'360' | 'angles'>('360');
   const [autoContactShadow, setAutoContactShadow] = useState<boolean>(true);
+  const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let mounted = true;
@@ -372,12 +373,23 @@ export const Interactive3DPropsSection: React.FC<Interactive3DPropsSectionProps>
                     </span>
                   )}
                   <div className="w-full aspect-square rounded-lg bg-[#111115] flex items-center justify-center p-1.5 overflow-hidden">
-                    <img
-                      src={preview.thumbUrl}
-                      alt={obj.name}
-                      loading="lazy"
-                      className="w-full h-full object-contain group-hover:scale-105 transition-transform"
-                    />
+                    {failedThumbIds[obj.id] ? (
+                      <div className="flex flex-col items-center justify-center gap-1 text-zinc-400">
+                        <Icons.Box className="w-6 h-6 text-zinc-500 group-hover:text-zinc-200 transition-colors" />
+                        <span className="text-[8px] font-mono uppercase tracking-wider text-zinc-500">
+                          {obj.hasGlb ? 'GLB 3D' : '3D PROP'}
+                        </span>
+                      </div>
+                    ) : (
+                      <img
+                        src={preview.thumbUrl}
+                        alt={obj.name}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={() => setFailedThumbIds((prev) => (prev[obj.id] ? prev : { ...prev, [obj.id]: true }))}
+                        className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                      />
+                    )}
                   </div>
                   <span className="w-full text-[10px] font-semibold text-zinc-200 truncate text-center">
                     {obj.name}
