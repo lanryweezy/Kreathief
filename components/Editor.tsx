@@ -195,6 +195,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
   const [showExport, setShowExport] = useState(false);
   const [showCarouselStudio, setShowCarouselStudio] = useState(false);
   const [showLaunchDrop, setShowLaunchDrop] = useState(false);
+  const [launchDropMode, setLaunchDropMode] = useState<'launch-drop' | 'ad-batch'>('launch-drop');
   const [showCreateProjectModal, setShowCreateProjectModal] = useState(false);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   const [showCommunityModal, setShowCommunityModal] = useState(false);
@@ -281,7 +282,11 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     }
     const handleOpenExport = () => setShowExport(true);
     const handleOpenCarouselStudio = () => setShowCarouselStudio(true);
-    const handleOpenLaunchDrop = () => setShowLaunchDrop(true);
+    const handleOpenLaunchDrop = (e: Event) => {
+      const detail = (e as CustomEvent<{ mode?: 'launch-drop' | 'ad-batch' }>)?.detail;
+      setLaunchDropMode(detail?.mode === 'ad-batch' ? 'ad-batch' : 'launch-drop');
+      setShowLaunchDrop(true);
+    };
     window.addEventListener('open-export-modal', handleOpenExport);
     window.addEventListener('open-carousel-studio', handleOpenCarouselStudio);
     window.addEventListener('open-launch-drop', handleOpenLaunchDrop);
@@ -476,6 +481,10 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
       } else if (tool === 'carousel' || tool === 'carousel-studio') {
         setShowCarouselStudio(true);
       } else if (tool === 'launch-drop' || tool === 'launch-kit') {
+        setLaunchDropMode('launch-drop');
+        setShowLaunchDrop(true);
+      } else if (tool === 'ad-batch' || tool === 'static-ads' || tool === 'ad-studio') {
+        setLaunchDropMode('ad-batch');
         setShowLaunchDrop(true);
       } else if (toolTabMap[tool]) {
         store.setActiveTab(toolTabMap[tool]);
@@ -1136,7 +1145,13 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
           {showCarouselStudio && (
             <CarouselStudioModal isOpen={showCarouselStudio} onClose={() => setShowCarouselStudio(false)} />
           )}
-          {showLaunchDrop && <LaunchDropModal isOpen={showLaunchDrop} onClose={() => setShowLaunchDrop(false)} />}
+          {showLaunchDrop && (
+            <LaunchDropModal
+              isOpen={showLaunchDrop}
+              initialMode={launchDropMode}
+              onClose={() => setShowLaunchDrop(false)}
+            />
+          )}
           {showExport && (
             <ExportModal
               onClose={() => setShowExport(false)}

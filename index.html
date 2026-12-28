@@ -15,6 +15,7 @@
   <meta name="author" content="Kreathief Inc." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://www.kreathief.com/" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="Kreathief LLM Context" />
 
   <!-- Open Graph / Facebook -->
   <meta property="og:site_name" content="Kreathief" />
@@ -68,7 +69,10 @@
           "name": "Kreathief",
           "url": "https://www.kreathief.com/",
           "logo": "https://www.kreathief.com/logo.svg",
-          "sameAs": ["https://twitter.com/kreathief"]
+          "sameAs": [
+            "https://x.com/lanreadeb",
+            "https://github.com/lanryweezy/Kreathief"
+          ]
         },
         {
           "@type": "SoftwareApplication",
@@ -77,12 +81,35 @@
           "operatingSystem": "Web browser, Windows, macOS",
           "applicationCategory": "DesignApplication",
           "publisher": { "@id": "https://www.kreathief.com/#organization" },
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-          },
-          "description": "Browser-based AI creative studio for vector graphics, multi-format marketing campaigns, 3D product mockups, and print-ready CMYK and SVG exports.",
+          "offers": [
+            {
+              "@type": "Offer",
+              "name": "Starter",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            {
+              "@type": "Offer",
+              "name": "Studio Pro (Annual)",
+              "price": "15",
+              "priceCurrency": "USD"
+            },
+            {
+              "@type": "Offer",
+              "name": "Starter Credit Top-Up",
+              "price": "5",
+              "priceCurrency": "USD"
+            }
+          ],
+          "featureList": [
+            "12-Angle Static Ad Batch Studio for Meta and Instagram with CSV export",
+            "Remote Streamable HTTP MCP Server (/api/mcp) with 30 tools for Claude, ChatGPT, and Cursor",
+            "200 Studio 3D Mascots and 1,000+ transparent studio cutouts",
+            "450GSM Heavyweight Streetwear Mockup Studio",
+            "1-Click 6-Piece Launch Drop and Motion.md browser launch videos",
+            "Free 4K PNG, SVG, layered PSD, and 300 DPI CMYK print-ready PDF exports"
+          ],
+          "description": "Browser-based editable AI creative studio for 12-angle Meta/IG static ad batches, 200 studio 3D mascots, 450GSM streetwear mockups, Motion.md launch films, remote MCP agent workflows, and free 300 DPI CMYK PDF and PSD exports.",
           "screenshot": "https://www.kreathief.com/og-image.png"
         },
         {
@@ -111,6 +138,14 @@
               "acceptedAnswer": {
                 "@type": "Answer",
                 "text": "Kreathief supports transparent PNG, JPG, WEBP, SVG, layered PSD, and 300 DPI CMYK print-ready PDF exports across all plans, with zero watermarks."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does Kreathief have an MCP server for Claude and ChatGPT?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Kreathief hosts a public Streamable HTTP MCP server at https://www.kreathief.com/api/mcp with 30 live tools and 16 slash skills including generate_static_ad_batch, media_designer_generate_poster, and open_in_studio. Setup instructions are at https://www.kreathief.com/mcp."
               }
             },
             {

@@ -1,0 +1,22 @@
+# Standalone Kreathief Streamable HTTP MCP Server
+# Builds and serves dist-server/server.mjs on port 3000 (/mcp, /api/mcp, /health)
+# Deployable to Fly.io, Railway, Render, Cloud Run, or any Docker host in 30 seconds.
+
+FROM node:20-alpine AS builder
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile --ignore-scripts
+COPY . .
+RUN node scripts/build-mcp-server.mjs
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+ENV PORT=3000
+COPY --from=builder /app/dist-server/server.mjs ./dist-server/server.mjs
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:3000/health || exit 1
+CMD ["node", "dist-server/server.mjs"]

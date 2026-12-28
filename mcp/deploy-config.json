@@ -1,0 +1,37 @@
+{
+  "name": "kreathief-mcp-launch-pack",
+  "version": "4.1.0",
+  "role": "Bot #5: Creative Designer (Editable Canvas, 12-Angle Static Ad Batch, 200 3D Mascots, 450GSM Mockups & Motion.md)",
+  "hostedEndpoint": "https://www.kreathief.com/api/mcp",
+  "docsUrl": "https://www.kreathief.com/mcp",
+  "llmsTxt": "https://www.kreathief.com/llms.txt",
+  "clients": {
+    "claudeCode": "claude mcp add --transport http kreathief https://www.kreathief.com/api/mcp",
+    "claudeDesktop": {
+      "mcpServers": {
+        "kreathief": {
+          "url": "https://www.kreathief.com/api/mcp"
+        }
+      }
+    },
+    "cursor": {
+      "mcpServers": {
+        "kreathief": {
+          "url": "https://www.kreathief.com/api/mcp",
+          "transport": "streamable-http"
+        }
+      }
+    },
+    "chatgptConnector": {
+      "name": "Kreathief Studio",
+      "transport": "streamable-http",
+      "url": "https://www.kreathief.com/api/mcp"
+    },
+    "selfHostedDocker": {
+      "build": "docker build -f Dockerfile.mcp -t kreathief-mcp .",
+      "run": "docker run -p 3000:3000 kreathief-mcp",
+      "healthcheck": "http://localhost:3000/health",
+      "endpoint": "http://localhost:3000/api/mcp"
+    }
+  }
+}

@@ -15,18 +15,18 @@ interface PricingModalProps {
 }
 
 const COMPACT_STARTER_HIGHLIGHTS = [
-  '50 AI credits / month',
-  'Unlimited projects & Brand Kits',
-  'Free 4K PNG, SVG, CMYK PDF & PSD',
-  'Custom fonts, Dev Mode & 0 watermarks',
+  '50 AI credits/mo + 12-Angle Static Ad Batch Studio',
+  '200 Studio 3D Mascots + 450GSM Streetwear Mockups',
+  'Free 4K PNG, SVG, CMYK PDF, PSD & Motion.md',
+  'Live MCP Server (30 tools for Claude & ChatGPT)',
 ];
 
 const COMPACT_PRO_HIGHLIGHTS = [
-  '500 fast-queue AI credits / month',
-  'AI Cutouts, Magic Erase & Generative Inpaint',
-  '300+ DPI Auto-Upscale & AI Video Reels',
-  'Priority GPU routing & 3-concept art direction',
-  '20 GB cloud sync + every Starter tool free forever',
+  '500 fast-queue AI credits/mo (Opus 5.6 & GPT-6.3 Astra)',
+  'AI Cutouts, Precision Eraser & Generative Inpaint',
+  '300+ DPI Auto-Upscale, Lookbooks & AI Video Reels',
+  'Priority GPU routing & 1-Click 6-Piece Launch Drop',
+  '20 GB cloud sync + pay-as-you-go rollover packs',
 ];
 
 export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
@@ -42,7 +42,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ onClose }) => {
   );
   const [isLoading, setIsLoading] = useState(false);
   const [isTopUpLoading, setIsTopUpLoading] = useState(false);
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
   const dialogRef = useRef<HTMLDivElement>(null);
   const hasTrackedViewRef = useRef(false);
 

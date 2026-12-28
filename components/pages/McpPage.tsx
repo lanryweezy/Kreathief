@@ -13,7 +13,7 @@ const MCP_ENDPOINT_URL = 'https://www.kreathief.com/api/mcp';
 const MCP_INSTALL_FALLBACK =
   'If Kreathief MCP is not connected yet, ask me to connect https://www.kreathief.com/api/mcp (setup guide at https://www.kreathief.com/mcp) before continuing.';
 
-export type McpClientId = 'claude-code' | 'claude-desktop' | 'chatgpt' | 'cursor-n8n';
+export type McpClientId = 'claude-code' | 'claude-desktop' | 'chatgpt' | 'cursor-n8n' | 'six-bot-stack' | 'self-host';
 type SkillCategory = 'all' | 'trending' | 'ads' | 'brand' | 'social';
 
 interface ClientSetupTab {
@@ -107,6 +107,53 @@ const CLIENT_TABS: ClientSetupTab[] = [
       2
     ),
   },
+  {
+    id: 'six-bot-stack',
+    label: '6-Bot Marketing Team',
+    transport: 'Bot #5 Creative Designer',
+    steps: [
+      'Wire Kreathief MCP as Bot #5 (Creative Designer) in OpenSoul, Stark AI, Claude Code teams, or n8n.',
+      'Pass structured campaign briefs from Bot #4 (Writer) straight into generate_static_ad_batch (12 editable ads + Meta CSV).',
+      'Hand the rendered PNGs and CSV directly to Bot #6 (Postiz, Mixpost, PostSider, or Buffer MCP) for multi-channel scheduling.',
+    ],
+    snippetLabel: 'Bot #5 JSON-RPC Tool Call Example',
+    snippet: JSON.stringify(
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'generate_static_ad_batch',
+          arguments: {
+            brandName: 'Street Heart',
+            productName: '450GSM Acid-Wash Boxy Hoodie',
+            headline: 'Heavyweight 450GSM cotton engineered to hold its boxy silhouette.',
+            offerPrice: '$88',
+            compareAtPrice: '$130',
+            styleId: 'streetwear-drop',
+          },
+        },
+      },
+      null,
+      2
+    ),
+  },
+  {
+    id: 'self-host',
+    label: 'Self-Host (Docker)',
+    transport: 'Standalone Node 20 HTTP',
+    steps: [
+      'Prefer running Kreathief MCP inside your own VPC, Railway, Fly.io, or Render cluster?',
+      'Build the included Dockerfile.mcp which bundles dist-server/server.mjs with /api/mcp and /health.',
+      'Point Claude Code, ChatGPT, or internal agents to your private endpoint in under 30 seconds.',
+    ],
+    snippetLabel: 'Docker 30-second deploy',
+    snippet: `git clone https://github.com/lanryweezy/Kreathief.git
+cd Kreathief
+docker build -f Dockerfile.mcp -t kreathief-mcp .
+docker run -p 3000:3000 kreathief-mcp
+# Live at http://localhost:3000/api/mcp  (health: /health)`,
+  },
 ];
 
 const SKILL_CATEGORIES: Array<{ id: SkillCategory; label: string }> = [
@@ -118,6 +165,32 @@ const SKILL_CATEGORIES: Array<{ id: SkillCategory; label: string }> = [
 ];
 
 export const MCP_SKILL_CARDS: McpSkillCard[] = [
+  {
+    id: 'static-ad-batch',
+    slash: '/static-ad-batch',
+    title: '12-Angle Static Ad Batch (Meta/IG)',
+    category: 'ads',
+    trending: true,
+    isNew: true,
+    summary:
+      'Turn 1 product photo, headline, and offer price into 12 proven editable ad angles (4:5, 1:1, 9:16) + Meta Ads CSV at $0 image regen.',
+    promptBody:
+      'Use @Kreathief to run /static-ad-batch. Ask me for my brand, product name, main hook, and offer price, then call generate_static_ad_batch to build all 12 editable Meta/IG static ad angles across 4:5, 1:1, and 9:16 with Meta Ads CSV and return open_in_studio.',
+    tools: ['generate_static_ad_batch', 'critique_design', 'open_in_studio'],
+  },
+  {
+    id: 'launch-drop',
+    slash: '/launch-drop',
+    title: '1-Click 6-Piece Launch Drop',
+    category: 'brand',
+    trending: true,
+    isNew: true,
+    summary:
+      'Turn 1 product URL or brief into a coordinated 16:9 Launch Film, 9:16 Reel, 4:5 Feed Post, X Header, Product Hunt Card, and 450GSM Mockup.',
+    promptBody:
+      'Use @Kreathief to run /launch-drop. Ask me for my product URL and 3 value points, then generate a coordinated editable launch campaign pack plus 450GSM merch mockup blueprint and return open_in_studio.',
+    tools: ['media_designer_generate_poster', 'generate_campaign_pack', 'media_designer_brand_kit_mockups'],
+  },
   {
     id: 'headline-multiplier',
     slash: '/headline-multiplier',
@@ -232,8 +305,12 @@ export const MCP_SKILL_CARDS: McpSkillCard[] = [
 
 const TOOL_GROUPS = [
   {
-    group: 'Autonomous Media Designer',
+    group: 'Autonomous Media Designer (Bot #5)',
     tools: [
+      {
+        name: 'generate_static_ad_batch',
+        desc: 'Turn 1 product brief + price into 12 editable high-ROAS Meta/IG static ad angles + Meta CSV ($0 regen).',
+      },
       {
         name: 'media_designer_generate_poster',
         desc: 'Compose complete layered posters from a single structured brief.',
@@ -313,6 +390,12 @@ function resolveInitialClient(propClient: McpClientId | undefined, tabParam: str
   if (raw === 'cursor' || raw === 'n8n' || raw === 'agents') {
     return 'cursor-n8n';
   }
+  if (raw === '6bot' || raw === 'six-bot' || raw === 'marketing') {
+    return 'six-bot-stack';
+  }
+  if (raw === 'docker' || raw === 'self-host') {
+    return 'self-host';
+  }
   return propClient || 'claude-code';
 }
 
@@ -385,8 +468,8 @@ export const McpPage: React.FC<{ defaultClient?: McpClientId }> = ({ defaultClie
         serverName: data?.server?.name || 'kreathief-mcp',
         version: data?.server?.version || '4.0.0',
         protocolVersion: data?.protocolVersion || '2025-03-26',
-        toolCount: data?.capabilities?.toolCount ?? (Array.isArray(data?.tools) ? data.tools.length : 29),
-        promptCount: data?.capabilities?.promptCount ?? (Array.isArray(data?.prompts) ? data.prompts.length : 14),
+        toolCount: data?.capabilities?.toolCount ?? (Array.isArray(data?.tools) ? data.tools.length : 30),
+        promptCount: data?.capabilities?.promptCount ?? (Array.isArray(data?.prompts) ? data.prompts.length : 16),
       });
     } catch (err: any) {
       setProbe({
@@ -407,8 +490,8 @@ export const McpPage: React.FC<{ defaultClient?: McpClientId }> = ({ defaultClie
       finalCtaLabel="Open Studio Free"
     >
       <SEO
-        title="Kreathief MCP | Connect Claude, ChatGPT & AI Agents to Editable Graphic Design"
-        description="Connect Claude Opus 5.6, ChatGPT, Cursor, and n8n to Kreathief's remote Streamable HTTP MCP server (/api/mcp). 29 live tools and 14 slash skills for editable posters, 10x ad headline variants, carousels, and 450GSM mockups."
+        title="Kreathief MCP | Connect Claude, ChatGPT & AI Marketing Teams to Editable Design"
+        description="Connect Claude Opus 5.6, ChatGPT, Cursor, n8n, and 6-bot AI marketing stacks to Kreathief's live Streamable HTTP MCP server (/api/mcp). 30 live tools & 16 slash skills for 12-angle static ad batches, 200 3D mascots, carousels, and 450GSM mockups."
       />
 
       <main data-testid="mcp-page" className="max-w-6xl mx-auto px-6 pt-10 pb-20 sm:pt-14 sm:pb-24 space-y-16">
@@ -418,9 +501,11 @@ export const McpPage: React.FC<{ defaultClient?: McpClientId }> = ({ defaultClie
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
             <span>MCP SPEC 2025-03-26</span>
             <span className="text-zinc-500">·</span>
-            <span>29 LIVE TOOLS</span>
+            <span>30 LIVE TOOLS</span>
             <span className="text-zinc-500">·</span>
-            <span>14 SLASH SKILLS</span>
+            <span>16 SLASH SKILLS</span>
+            <span className="text-zinc-500">·</span>
+            <span>BOT #5 CREATIVE DESIGNER</span>
           </div>
 
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter leading-[0.98] text-transparent bg-clip-text bg-gradient-to-b from-white via-white to-neutral-400">
@@ -491,12 +576,62 @@ export const McpPage: React.FC<{ defaultClient?: McpClientId }> = ({ defaultClie
           )}
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Link to="/editor" className={MARKETING_PRIMARY_CTA_CLASS}>
+            <Link to="/editor?tool=ad-batch" className={MARKETING_PRIMARY_CTA_CLASS}>
+              Try 12-Ad Batch Studio
+            </Link>
+            <Link to="/editor" className={MARKETING_SECONDARY_CTA_CLASS}>
               Open Studio Free
             </Link>
-            <Link to="/arena" className={MARKETING_SECONDARY_CTA_CLASS}>
-              Vote in Design Arena
-            </Link>
+          </div>
+        </section>
+
+        {/* Bot #5 Architecture Strip for 6-Bot AI Marketing Teams */}
+        <section className="rounded-[24px] border border-white/12 bg-[#0e0f14]/95 p-6 sm:p-8 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-emerald-300 block mb-1">
+                Built for 6-Bot AI Marketing Teams
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                Plug Kreathief In as Bot #5: Your Editable Creative Designer
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveClient('six-bot-stack')}
+              className="px-3 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/15 text-xs font-semibold text-zinc-100 transition-colors cursor-pointer self-start sm:self-auto"
+            >
+              View Bot #5 Config
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {[
+              { num: '01', role: 'Brand Strategist', sub: 'Positioning & ICP', active: false },
+              { num: '02', role: 'Trend Scout', sub: 'Hooks & Competitor Ads', active: false },
+              { num: '03', role: 'Content Planner', sub: '7-Day Calendar', active: false },
+              { num: '04', role: 'Copywriter', sub: 'Angles & Scripts', active: false },
+              { num: '05', role: 'Kreathief MCP', sub: '12 Ads · Mascots · Mockups', active: true },
+              { num: '06', role: 'Social Publisher', sub: 'Postiz / Mixpost / Buffer', active: false },
+            ].map((bot) => (
+              <div
+                key={bot.num}
+                className={`rounded-xl p-3 border ${
+                  bot.active
+                    ? 'bg-zinc-100 text-zinc-950 border-white shadow-lg'
+                    : 'bg-black/40 text-zinc-200 border-white/10'
+                }`}
+              >
+                <span
+                  className={`text-[10px] font-mono font-bold block ${bot.active ? 'text-zinc-600' : 'text-zinc-500'}`}
+                >
+                  BOT {bot.num}
+                </span>
+                <span className="text-xs font-bold block mt-0.5">{bot.role}</span>
+                <span className={`text-[10px] block mt-0.5 ${bot.active ? 'text-zinc-700' : 'text-zinc-400'}`}>
+                  {bot.sub}
+                </span>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -688,10 +823,10 @@ export const McpPage: React.FC<{ defaultClient?: McpClientId }> = ({ defaultClie
             <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
               Built Into search_3d_cutouts
             </span>
-            <h3 className="text-base font-bold text-white">NVIDIA SimReady 3D Vault</h3>
+            <h3 className="text-base font-bold text-white">200 3D Mascots + Studio 3D Vault</h3>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              CC-BY-4.0 commercial 3D objects, packaging props, and studio cutouts grounded directly onto agent layouts
-              with $0 image API cost.
+              200 transparent matte-vinyl 3D brand mascots (Tech, Lagos/Africa, Holidays, Living Objects) plus NVIDIA
+              SimReady cutouts grounded directly onto layouts at $0 API cost.
             </p>
           </div>
           <div className="space-y-1.5">
@@ -722,7 +857,7 @@ export const McpPage: React.FC<{ defaultClient?: McpClientId }> = ({ defaultClie
               </p>
             </div>
             <span className="text-xs font-mono text-zinc-500">
-              JSON-RPC 2.0 · 29 Tools · 14 Slash Skills · 4 Resources
+              JSON-RPC 2.0 · 30 Tools · 16 Slash Skills · 4 Resources
             </span>
           </div>
 

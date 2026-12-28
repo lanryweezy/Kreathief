@@ -18,6 +18,8 @@
  *       `kreathief://templates`, `kreathief://catalog/packs`)
  */
 
+import { generateStaticAdBatch, AD_BATCH_STYLES, type AdBatchStyleId } from '../services/adBatchEngine';
+
 export interface McpLayerBase {
   id: string;
   type: string;
@@ -1231,6 +1233,31 @@ export const KREATHIEF_MCP_PROMPTS = [
       },
     ],
   },
+  {
+    name: 'static-ad-batch',
+    description:
+      'Turn 1 product image, headline, and offer price into 12 editable high-ROAS Meta/IG static ad angles (4:5, 1:1, 9:16) with Meta Ads CSV.',
+    arguments: [
+      { name: 'brandName', description: 'Brand name', required: true },
+      { name: 'productName', description: 'Product or offer name', required: true },
+      { name: 'headline', description: 'Main direct-response ad hook', required: true },
+      { name: 'offerPrice', description: 'Offer price (e.g., $78 or NGN 45,000)', required: true },
+      {
+        name: 'styleId',
+        description: 'Visual preset: obsidian-dtc, swiss-chalk, streetwear-drop, luxury-sand, cobalt-saas',
+        required: false,
+      },
+    ],
+  },
+  {
+    name: 'launch-drop',
+    description:
+      'Generate a coordinated 6-piece editable Launch Drop (16:9 Film, 9:16 Reel, 4:5 Feed, X Header, Product Hunt Card, 450GSM Mockup) from one URL or brief.',
+    arguments: [
+      { name: 'brandName', description: 'Product or startup name', required: true },
+      { name: 'brief', description: 'Product URL and 2-3 key value points', required: true },
+    ],
+  },
 ];
 
 export const KREATHIEF_MCP_TOOLS = [
@@ -1708,6 +1735,41 @@ export const KREATHIEF_MCP_TOOLS = [
     },
   },
   {
+    name: 'generate_static_ad_batch',
+    description:
+      'Bot #5 (Creative Designer): Turn 1 product image, headline, and offer price into 12 editable high-ROAS Meta/IG static ad angles across 4:5 Feed, 1:1 Square, and 9:16 Stories with WCAG contrast verification and Meta Ads Manager / Postiz / Mixpost CSV copy.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    inputSchema: {
+      type: 'object',
+      required: ['brandName', 'productName', 'headline', 'offerPrice'],
+      properties: {
+        brandName: { type: 'string', description: 'Brand name shown on the ads.' },
+        productName: { type: 'string', description: 'Product or offer title.' },
+        headline: { type: 'string', description: 'Primary direct-response hook.' },
+        offerPrice: { type: 'string', description: 'Offer price (e.g. "$78", "$15/mo", "NGN 45,000").' },
+        compareAtPrice: { type: 'string', description: 'Optional regular/anchor price (e.g. "$118").' },
+        ctaText: { type: 'string', description: 'Optional CTA label (default "Shop the Drop").' },
+        productUrl: { type: 'string', description: 'Destination domain or landing URL.' },
+        productImageUrl: { type: 'string', description: 'Optional HTTPS product photo or 3D cutout URL.' },
+        benefits: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Up to 3 concise benefit bullets used across comparison, feature stack, and bento angles.',
+        },
+        customerQuote: {
+          type: 'string',
+          description: 'Optional customer review quote for the 5-star social proof ad.',
+        },
+        proofStat: { type: 'string', description: 'Optional headline stat (e.g. "4.9/5", "10x", "94%").' },
+        styleId: {
+          type: 'string',
+          enum: AD_BATCH_STYLES.map((s) => s.id),
+          description: '1-click visual style preset (default: obsidian-dtc).',
+        },
+      },
+    },
+  },
+  {
     name: 'export',
     description:
       'Export the active or target Kreathief artboard to standalone SVG, PNG (local stdio with sharp), or Kreathief project JSON.',
@@ -1731,6 +1793,7 @@ const MUTATING_HISTORY_TOOLS = new Set([
   'apply_brand_skin',
   'generate_campaign_pack',
   'generate_headline_variants',
+  'generate_static_ad_batch',
   'auto_fix_layout',
   'reorder_layers',
   'align_layers',
@@ -1869,6 +1932,14 @@ export async function handleKreathiefMcpRequest(
         };
       }
       const skillPromptMap: Record<string, { description: string; text: string }> = {
+        'static-ad-batch': {
+          description: 'Generate 12 editable high-ROAS static Meta/IG ad angles from 1 product brief.',
+          text: `Call generate_static_ad_batch(brandName="${pArgs.brandName || 'Street Heart'}", productName="${pArgs.productName || '450GSM Acid-Wash Hoodie'}", headline="${pArgs.headline || 'Heavyweight 450GSM cotton engineered to hold its silhouette.'}", offerPrice="${pArgs.offerPrice || '$88'}", styleId="${pArgs.styleId || 'obsidian-dtc'}"). Return the 12 ad angles summary, Meta CSV headlines, and call open_in_studio so all 12 editable artboards open live in Kreathief.`,
+        },
+        'launch-drop': {
+          description: 'Generate a coordinated 6-piece launch drop from one URL or brief.',
+          text: `Build a coordinated launch drop for "${pArgs.brandName || 'Kreathief'}" (${pArgs.brief || 'Editable browser design studio with 200 3D mascots and 450GSM mockups'}). Call media_designer_generate_poster, generate_campaign_pack, and media_designer_brand_kit_mockups, audit with critique_design, and return open_in_studio.`,
+        },
         'headline-multiplier': {
           description: 'Generate multiple headline-only static ad variants with locked layout.',
           text: `Inspect the active canvas with inspect_canvas. Write ${pArgs.count || '10'} distinct, high-converting headline angles${pArgs.offer ? ` for "${pArgs.offer}"` : ''}, then call generate_headline_variants(headlines=[...]) so ONLY the headline layer changes while product, background, and brand stay untouched. Run critique_design and return open_in_studio.`,
@@ -3442,6 +3513,89 @@ export async function handleKreathiefMcpRequest(
             lockedNonHeadlineLayers: Math.max(0, (sourceBoard.layers || []).length - 1),
             imageGenerationCostUsd: 0,
             variants: createdVariants,
+          }),
+        };
+      }
+
+      if (toolName === 'generate_static_ad_batch') {
+        const brandName = String(args.brandName || '').trim();
+        const productName = String(args.productName || '').trim();
+        const headline = String(args.headline || '').trim();
+        const offerPrice = String(args.offerPrice || '').trim();
+        if (!brandName || !productName || !headline || !offerPrice) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            result: toolError('brandName, productName, headline, and offerPrice are all required.'),
+          };
+        }
+        const styleId = (
+          AD_BATCH_STYLES.some((s) => s.id === args.styleId) ? args.styleId : 'obsidian-dtc'
+        ) as AdBatchStyleId;
+        const batch = generateStaticAdBatch({
+          brandName,
+          productName,
+          headline,
+          offerPrice,
+          compareAtPrice: args.compareAtPrice ? String(args.compareAtPrice) : undefined,
+          ctaText: args.ctaText ? String(args.ctaText) : undefined,
+          productUrl: args.productUrl ? String(args.productUrl) : undefined,
+          productImageUrl: args.productImageUrl ? String(args.productImageUrl) : undefined,
+          benefits: Array.isArray(args.benefits) ? args.benefits.map((b: unknown) => String(b || '')) : undefined,
+          customerQuote: args.customerQuote ? String(args.customerQuote) : undefined,
+          proofStat: args.proofStat ? String(args.proofStat) : undefined,
+          styleId,
+        });
+
+        const project = await adapter.getProject(args.projectId);
+        let cursorX = 0;
+        const placedBoards: Artboard[] = batch.ads.map((ad) => {
+          const positioned: Artboard = {
+            id: ad.artboard.id,
+            name: `${String(ad.index).padStart(2, '0')} ${ad.title}`,
+            x: cursorX,
+            y: 0,
+            width: ad.artboard.width,
+            height: ad.artboard.height,
+            backgroundColor: ad.artboard.backgroundColor || batch.palette.bg,
+            layers: (ad.artboard.layers || []).map((l) => ({
+              ...l,
+              name: l.name || 'Layer',
+            })) as unknown as Layer[],
+          };
+          cursorX += ad.width + 120;
+          return positioned;
+        });
+        project.name = `${batch.brief.brandName} — 12 Static Ads`;
+        project.artboards = placedBoards;
+        project.activeArtboardId = placedBoards[0].id;
+        project.updatedAt = Date.now();
+        await adapter.saveProject(project);
+
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: toolOk({
+            botRole: 'Bot #5: Creative Designer (Static Ad Batch Studio)',
+            batchId: batch.id,
+            styleId: batch.styleId,
+            adCount: batch.ads.length,
+            minContrastRatio: batch.minContrastRatio,
+            imageGenerationCostUsd: 0,
+            ads: batch.ads.map((a) => ({
+              id: a.id,
+              artboardId: a.artboard.id,
+              title: a.title,
+              framework: a.framework,
+              placement: a.placement,
+              aspectLabel: a.aspectLabel,
+              dimensions: `${a.width}x${a.height}`,
+              adHeadline: a.adHeadline,
+              primaryText: a.primaryText,
+              ctaLabel: a.ctaLabel,
+            })),
+            metaAdsCsv: batch.csvContent,
+            nextStep: 'Call open_in_studio to edit all 12 artboards live or download the ZIP + CSV pack in Kreathief.',
           }),
         };
       }

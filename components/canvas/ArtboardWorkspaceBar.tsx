@@ -151,12 +151,24 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
                   data-testid="artboard-launch-drop-pack-btn"
                   onClick={() => {
                     setPacksOpen(false);
-                    window.dispatchEvent(new CustomEvent('open-launch-drop'));
+                    window.dispatchEvent(new CustomEvent('open-launch-drop', { detail: { mode: 'launch-drop' } }));
                   }}
                   className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-zinc-950 bg-zinc-100 hover:bg-white transition-colors flex items-center justify-between mb-1"
                 >
                   <span>1-Click Launch Drop</span>
                   <span className="text-[9px] font-mono text-zinc-700">6-Piece</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="artboard-ad-batch-pack-btn"
+                  onClick={() => {
+                    setPacksOpen(false);
+                    window.dispatchEvent(new CustomEvent('open-launch-drop', { detail: { mode: 'ad-batch' } }));
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-emerald-200 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 transition-colors flex items-center justify-between mb-1"
+                >
+                  <span>Static Ad Batch Studio</span>
+                  <span className="text-[9px] font-mono text-emerald-300">12x Ads</span>
                 </button>
                 <button
                   type="button"
