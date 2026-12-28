@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Serializes constants/nb3Studio2026Packs.ts (42 Studio 3D packs, 800+ WebP cutouts)
+ * Serializes constants/nb3Studio2026Packs.ts (50 Studio 3D packs, 1,000+ WebP cutouts)
  * into public/data/nb3-studio-packs.json so the browser lazy-loads pack metadata
- * over HTTP instead of bundling 270KB+ of static asset arrays into the initial JS chunk.
+ * over HTTP instead of bundling 300KB+ of static asset arrays into the initial JS chunk.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,7 +32,7 @@ await esbuild.build({
 
 const mod = await import(`${pathToFileURL(tmpOutFile).href}?t=${Date.now()}`);
 const payload = {
-  version: 2,
+  version: 3,
   packs: mod.NB3_2026_TREND_PACKS || [],
   christmasAssets: mod.NB3_CHRISTMAS_3D_ASSETS || [],
   studioProps: mod.NB3_STUDIO_3D_PROPS || [],

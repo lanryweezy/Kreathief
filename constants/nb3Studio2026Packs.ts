@@ -2,12 +2,13 @@ import type { PremiumGraphicPack } from './premiumGraphicPacks';
 import type { Studio3DProp } from './studioAssetsLibrary';
 import { NB3_HOLIDAY_2027_ALL_ASSETS, NB3_HOLIDAY_2027_PACKS } from './nb3Holiday2027Packs';
 import { NB3_MASCOTS_100_PACKS } from './nb3Mascots100Packs';
+import { NB3_MASCOTS_WAVE2_PACKS } from './nb3MascotsWave2Packs';
 import { NB3_WAVE3_CUTOUT_PACKS } from './nb3Wave3CutoutPacks';
 import { NB3_WAVE4_CUTOUT_PACKS } from './nb3Wave4CutoutPacks';
 
 /**
- * 900+ studio-grade transparent WebP 2026/2027 design & industry assets across 46 trending packs
- * (including 100 dedicated NB3 3D Mascots + 200 Holiday 2027 cutouts + 360 Wave 3/4 cutouts).
+ * 1,000+ studio-grade transparent WebP 2026/2027 design & industry assets across 50 trending packs
+ * (including 200 dedicated NB3 3D Mascots across 8 packs + 200 Holiday 2027 cutouts + 360 Wave 3/4 cutouts).
  */
 export const NB3_CHRISTMAS_3D_PACK: PremiumGraphicPack = {
   id: 'nb3-christmas-luxury-2026',
@@ -107,6 +108,7 @@ export const NB3_CHRISTMAS_3D_ASSETS = [...NB3_CHRISTMAS_3D_PACK.items, ...NB3_H
 
 export const NB3_2026_TREND_PACKS: PremiumGraphicPack[] = [
   ...NB3_MASCOTS_100_PACKS,
+  ...NB3_MASCOTS_WAVE2_PACKS,
   ...NB3_WAVE4_CUTOUT_PACKS,
   ...NB3_WAVE3_CUTOUT_PACKS,
   ...NB3_HOLIDAY_2027_PACKS,

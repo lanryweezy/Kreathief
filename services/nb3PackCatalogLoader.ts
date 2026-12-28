@@ -10,7 +10,7 @@ export interface Nb3CatalogPayload {
 }
 
 const NB3_CATALOG_URL = '/data/nb3-studio-packs.json';
-const SESSION_CACHE_KEY = 'kreathief_nb3_catalog_v2';
+const SESSION_CACHE_KEY = 'kreathief_nb3_catalog_v3';
 
 let cachedCatalog: Nb3CatalogPayload | null = null;
 let inFlightPromise: Promise<Nb3CatalogPayload> | null = null;
