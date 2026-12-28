@@ -523,6 +523,23 @@ export const MotionPanel = React.memo(({ onPreviewMotion }: MotionPanelProps) =>
 
           {/* Keep Campaign Builder mounted so generated QC strip & export buttons persist across tab switches */}
           <div className={studioFocusTab === 'script' ? 'space-y-6' : 'hidden'}>
+            <button
+              type="button"
+              data-testid="motion-open-launch-drop-btn"
+              onClick={() => window.dispatchEvent(new CustomEvent('open-launch-drop'))}
+              className="w-full text-left p-3 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 transition-colors cursor-pointer flex items-center justify-between gap-2"
+            >
+              <div>
+                <div className="text-xs font-bold">1-Click Launch Drop</div>
+                <div className="text-[10px] text-zinc-700">
+                  1 URL or brief -&gt; 6-piece Launch Film, Reel, Post, X Header, PH Card &amp; 450GSM Mockup
+                </div>
+              </div>
+              <span className="px-1.5 py-0.5 rounded bg-zinc-950 text-zinc-100 text-[9px] font-mono shrink-0">
+                OPEN
+              </span>
+            </button>
+
             <MotionCampaignBuilderSection />
 
             <div className="h-px bg-white/10 w-full my-4" />

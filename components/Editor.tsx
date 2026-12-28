@@ -23,6 +23,9 @@ const ExportModal = React.lazy(() => import('./modals/ExportModal').then((m) => 
 const CarouselStudioModal = React.lazy(() =>
   import('./modals/CarouselStudioModal').then((m) => ({ default: m.CarouselStudioModal }))
 );
+const LaunchDropModal = React.lazy(() =>
+  import('./modals/LaunchDropModal').then((m) => ({ default: m.LaunchDropModal }))
+);
 const CreateProjectModal = React.lazy(() =>
   import('./modals/CreateProjectModal').then((m) => ({ default: m.CreateProjectModal }))
 );
@@ -191,6 +194,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
 
   const [showExport, setShowExport] = useState(false);
   const [showCarouselStudio, setShowCarouselStudio] = useState(false);
+  const [showLaunchDrop, setShowLaunchDrop] = useState(false);
   const [showCreateProjectModal, setShowCreateProjectModal] = useState(false);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   const [showCommunityModal, setShowCommunityModal] = useState(false);
@@ -277,11 +281,14 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
     }
     const handleOpenExport = () => setShowExport(true);
     const handleOpenCarouselStudio = () => setShowCarouselStudio(true);
+    const handleOpenLaunchDrop = () => setShowLaunchDrop(true);
     window.addEventListener('open-export-modal', handleOpenExport);
     window.addEventListener('open-carousel-studio', handleOpenCarouselStudio);
+    window.addEventListener('open-launch-drop', handleOpenLaunchDrop);
     return () => {
       window.removeEventListener('open-export-modal', handleOpenExport);
       window.removeEventListener('open-carousel-studio', handleOpenCarouselStudio);
+      window.removeEventListener('open-launch-drop', handleOpenLaunchDrop);
       if (idleId !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
         (window as any).cancelIdleCallback(idleId);
       }
@@ -468,6 +475,8 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
         store.setShowAIOverlay(true, 'assistant');
       } else if (tool === 'carousel' || tool === 'carousel-studio') {
         setShowCarouselStudio(true);
+      } else if (tool === 'launch-drop' || tool === 'launch-kit') {
+        setShowLaunchDrop(true);
       } else if (toolTabMap[tool]) {
         store.setActiveTab(toolTabMap[tool]);
         if (typeof window !== 'undefined' && window.innerWidth < 768) {
@@ -1127,6 +1136,7 @@ export const Editor: React.FC<EditorProps> = ({ initialProject, onBack, user }) 
           {showCarouselStudio && (
             <CarouselStudioModal isOpen={showCarouselStudio} onClose={() => setShowCarouselStudio(false)} />
           )}
+          {showLaunchDrop && <LaunchDropModal isOpen={showLaunchDrop} onClose={() => setShowLaunchDrop(false)} />}
           {showExport && (
             <ExportModal
               onClose={() => setShowExport(false)}

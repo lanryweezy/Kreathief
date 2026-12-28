@@ -148,6 +148,18 @@ export const ArtboardWorkspaceBar: React.FC<ArtboardWorkspaceBarProps> = React.m
               <div className="absolute bottom-full right-0 mb-2 w-56 rounded-2xl bg-surface-dark-2/98 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl space-y-0.5">
                 <button
                   type="button"
+                  data-testid="artboard-launch-drop-pack-btn"
+                  onClick={() => {
+                    setPacksOpen(false);
+                    window.dispatchEvent(new CustomEvent('open-launch-drop'));
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-semibold text-zinc-950 bg-zinc-100 hover:bg-white transition-colors flex items-center justify-between mb-1"
+                >
+                  <span>1-Click Launch Drop</span>
+                  <span className="text-[9px] font-mono text-zinc-700">6-Piece</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setPacksOpen(false);
                     window.dispatchEvent(new CustomEvent('open-carousel-studio'));
